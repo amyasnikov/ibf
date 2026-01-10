@@ -1,0 +1,63 @@
+package dataservice
+
+import (
+	"context"
+	"io/fs"
+
+	"os"
+	"path/filepath"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+)
+
+type WritedownService struct {
+	DataFileRepository DataFileRepository
+	FileDir            string
+}
+
+// write down the data source to the file system
+// already present files are not overwritten
+func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDataSource) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	files, err := s.DataFileRepository.GetBriefByDataSourceID(ctx, ds.ID)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.FileDir, ds.Name)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	fileMap := filemap(files, dir)
+	ds.LocalPath = dir
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if file, ok := fileMap[path]; ok {
+			if hasChanged, err := file.HasChanged(dir); err != nil {
+				return err
+			} else if hasChanged {
+				if err := s.DataFileRepository.FillContents(ctx, &file); err != nil {
+					return err
+				}
+				return file.WriteDown(dir)
+			}
+		} else {
+			return os.Remove(path)
+		}
+		return nil
+	})
+}
+
+func (s *WritedownService) Delete(datasource string) error {
+	dir := filepath.Join(s.FileDir, datasource)
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return nil
+}

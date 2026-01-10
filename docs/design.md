@@ -1,0 +1,172 @@
+# IaCinator
+
+## What it is
+
+Web app for low-code network (primary focus) and infrastructure automation. The app divides its users into two main roles - infra owners and infra customers. Infra owners provide IaC templates (terraform modules) + custom validation. For customers this looks like web forms + infra inventory.
+
+Customer is able to:
+1. View available infra tenants (pieces of insfrastructure granted to customers)
+2. List blocks (resources) and their properties in an infra tenant.
+3. Add/edit/delete blocks via web forms.
+4. View diff between the intendned state (the blocks provisioned by the user)
+6. View status per each block (new/changed/applied/deleted)
+7. Apply the changes (all at once or individually)
+
+
+Owner is able to:
+1. Set up new templates, providers, infrastructures.
+2. Create infra tenants and grant permissions to customers.
+3. Deliver available providers ("drivers" which interact with the real infra)
+4. Define web forms, validation, and IaC implementation - all of this is bound to templates.
+5. Act as a customer for their own infra
+
+
+## Intended Audience
+
+Mostly - IT stuff of middle-to-large companies, mostly infra-related (Network engineers, SREs, DevOps, System administrators). This tool helps to create intra-company self-service portal where one team/department can safely share the change management of their infra with other teams/departments.
+
+## What it is not
+
+* IaCinator automates change management. All other types of automation are out of scope.
+* Iacinator does not host or execute custom scripts
+* Iacinator works with infrastructure only (network, cloud, VMs and so on), generic business process automation is out of scope
+
+
+## Implementation stages
+
+1. Make iac management (terraform module based) + forms + validation
+2. Add permissions
+3. sensitive data mgmt
+4. Add multitenancy
+5. Add branching support (netbox like)
+6. Add terraform support
+
+
+## Permission model
+Infra owners can create/modify infra tenants and grant permissions to these tenants to groups of users.
+Infra tenant is a "piece" of infra. Access to this piece can be granted to certain group of customers.
+Infra tenant can be shared or private - it impacts RO visibility of the tenant.
+Group owner can manage its group and add/delete users.
+
+
+## Data model
+
+User
+- id
+- username
+- email
+- password_hash
+- api_token
+- is_superuser
+
+Group
+- id
+- name
+- owner (fk -> User)
+- users (m2m -> User)
+
+
+ProviderType
+- id
+- name
+- iac_link  # technical name understandable by particular IaC tool
+- schema (Json)
+- infra (fk -> Infra)
+
+
+Provider
+- id
+- name
+- type (fk -> ProviderType)
+- values (Json)
+
+
+Infra
+- id
+- name
+- description
+- owner (fk -> Group)
+
+
+BlockTemplate
+- id
+- name
+- form_schema
+- provider_var  # how provider is referenced inside a module
+- validate_file (fk -> DataFile)
+- validation_context (json)
+- iac_data_source (fk -> DataSource)
+- iac_path   # path to folder inside data_source, defaults to "/"
+- infra (fk -> Infra)
+
+
+InfraTenant
+- id
+- name
+- infra (fk -> Infra)
+- anticollision_prefix  # prefix for resource names to avoid name collisions
+- is_shared
+
+
+Block
+- id
+- name
+- tenant (fk -> InfraTenant)
+- template (fk -> BlockTemplate)
+- values (Json)
+- provider (fk -> Provider)
+
+
+BlockDependency
+- id
+- requestor (fk -> Block)
+- requestor_var
+- dependency
+- dependency_var (fk -> Block)
+
+
+DataSource
+- id
+- name
+- type (local/git)
+- type_values (Json)
+- last_synced
+- include_patterns
+
+DataFile
+- id
+- data_source (fk -> DataSource)
+- path
+- data
+- checksum
+- is_used
+
+
+Job
+- id
+- workflow
+- arguments (Json)
+- logs
+- status
+
+## architecture
+
+- web backend - golang
+- background worker - golang
+- database - postgres
+- task queue - postgres
+- frontend - SPA (react)
+
+
+## Libraries used (go)
+
+Webserver - chi
+DB - GORM
+migrations - Goose
+task queue - river
+iac tool - opentofu
+validation code - goja
+
+
+## Code guidelines
+* Use clean architecture + DDD.

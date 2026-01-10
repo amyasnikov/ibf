@@ -1,0 +1,30 @@
+package dataservice
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+)
+
+type DataFileRepository interface {
+	GetBriefByDataSourceID(ctx context.Context, id int64) ([]datasource.DataFile, error)
+	FillContents(ctx context.Context, df *datasource.DataFile) error
+}
+
+type DataFileRWRepository interface {
+	DataFileRepository
+	BulkCreate(ctx context.Context, datafiles []datasource.DataFile) error
+	BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error
+	BulkDelete(ctx context.Context, ids []int64) error
+}
+
+type UoW interface {
+	DataFileRepo() DataFileRWRepository
+	Begin(ctx context.Context) error
+	Commit(ctx context.Context) error
+	Rollback(ctx context.Context) error
+}
+
+type GitCloner interface {
+	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error
+}

@@ -1,0 +1,40 @@
+### Go build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.a
+*.o
+*.out
+
+### Go tooling (optional; keep vendor/ if you commit dependencies)
+/vendor/
+/bin/
+/dist/
+
+### Coverage and profiling
+*.test
+*.coverprofile
+*.prof
+*.pprof
+coverage.*
+
+### Logs
+*.log
+
+### OS / filesystem junk
+.DS_Store
+Thumbs.db
+
+### IDEs / editors
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+### Environment files (do not commit secrets)
+.env
+.env.*
+
