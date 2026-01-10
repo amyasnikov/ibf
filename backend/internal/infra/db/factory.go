@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -25,12 +24,14 @@ func NewUoWFactory(connString string) (*uoWFactory, error) {
 	}, nil
 }
 
-func (f *uoWFactory) GetUoW(ctx context.Context) (*uow, error) {
+func (f *uoWFactory) GetUoW(ctx context.Context) (*UoW, error) {
 	conn, err := f.Pool.Acquire(ctx)
 	if err != nil {
-		return &uow{}, err
+		return &UoW{}, err
 	}
-	return &uow{
-		conn: conn,
+	return &UoW{
+		proxy: &connProxy{
+			conn: conn,
+		},
 	}, nil
 }
