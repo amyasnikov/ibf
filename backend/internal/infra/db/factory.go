@@ -7,7 +7,7 @@ import (
 )
 
 type uoWFactory struct {
-	Pool *pgxpool.Pool
+	pool *pgxpool.Pool
 }
 
 func NewUoWFactory(connString string) (*uoWFactory, error) {
@@ -20,12 +20,12 @@ func NewUoWFactory(connString string) (*uoWFactory, error) {
 		return nil, err
 	}
 	return &uoWFactory{
-		Pool: pool,
+		pool: pool,
 	}, nil
 }
 
 func (f *uoWFactory) GetUoW(ctx context.Context) (*UoW, error) {
-	conn, err := f.Pool.Acquire(ctx)
+	conn, err := f.pool.Acquire(ctx)
 	if err != nil {
 		return &UoW{}, err
 	}
