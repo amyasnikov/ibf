@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type GitSyncService struct {
@@ -22,11 +23,11 @@ func (s *GitSyncService) Sync(ctx context.Context, ds *datasource.GitDataSource)
 	if err := s.CLoner.CloneTo(ctx, ds, cloneDir); err != nil {
 		return err
 	}
-	files, err := dataFileRepo.GetBriefByDataSourceID(ctx, ds.ID)
+	filesWithMeta, err := dataFileRepo.GetBriefByDataSourceID(ctx, ds.ID)
 	if err != nil {
 		return err
 	}
-	fileMap := filemap(files, cloneDir)
+	fileMap := filemap(meta.NoMeta(filesWithMeta), cloneDir)
 	newFiles := []string{}
 	filesToUpdate := []datasource.DataFile{}
 	filesToDelete := []int64{}

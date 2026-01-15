@@ -1,0 +1,162 @@
+package db
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
+
+type DataSourceRepository struct {
+	db *connProxy
+}
+
+func (r *DataSourceRepository) GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+	return r.getList(ctx, `SELECT
+			ds.id,
+			ds.name,
+			ds.type,
+			ds.type_values,
+			ds.last_synced,
+			ds.created_at,
+			ds.updated_at,
+			COUNT(df.id) AS datafile_count
+		FROM data_sources ds
+		LEFT JOIN data_files df ON df.data_source_id = ds.id
+		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.last_synced, ds.created_at, ds.updated_at
+		ORDER BY ds.created_at DESC
+		LIMIT $1 OFFSET $2`,
+		pageSize,
+		getPageOffset(page, pageSize),
+	)
+}
+
+	func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...any) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+	rows, err := r.db.getExec().Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	datasources := []meta.WithMeta[datasource.GenericDataSource]{}
+
+	for rows.Next() {
+		var ds datasource.GenericDataSource
+		var createdAt time.Time
+		var updatedAt time.Time
+		dfCount := meta.Counter{Name: "DataFile", Count: 0}
+		err := rows.Scan(&ds.ID, &ds.Name, &ds.Type, &ds.TypeValues, &ds.LastSynced, &createdAt, &updatedAt, &dfCount.Count)
+		if err != nil {
+			return nil, err
+		}
+		metaDS := meta.NewMetaWithCounters(ds, createdAt, updatedAt, []meta.Counter{dfCount})
+		datasources = append(datasources, metaDS)
+	}
+	return datasources, nil
+}
+
+
+func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.WithMeta[datasource.GenericDataSource], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT
+			ds.id,
+			ds.name,
+			ds.type,
+			ds.type_values,
+			ds.last_synced,
+			ds.created_at,
+			ds.updated_at,
+			COUNT(df.id) AS datafile_count
+		FROM data_sources ds
+		LEFT JOIN data_files df ON df.data_source_id = ds.id
+		WHERE ds.id = $1
+		GROUP BY
+			ds.id, ds.name, ds.type, ds.type_values, ds.last_synced, ds.include_patterns, ds.created_at, ds.updated_at`,
+		id,
+	)
+
+	var (
+		ds             datasource.GenericDataSource
+		typeStr        string
+		typeValuesJSON []byte
+		createdAt      time.Time
+		updatedAt      time.Time
+		datafileCount  int64
+	)
+
+	if err := row.Scan(
+		&ds.ID,
+		&ds.Name,
+		&typeStr,
+		&typeValuesJSON,
+		&ds.LastSynced,
+		&createdAt,
+		&updatedAt,
+		&datafileCount,
+	); err != nil {
+		return nil, err
+	}
+
+	t, err := datasource.ParseDataSourceType(typeStr)
+	if err != nil {
+		return nil, err
+	}
+	ds.Type = t
+
+	if len(typeValuesJSON) > 0 {
+		var m map[string]any
+		if err := json.Unmarshal(typeValuesJSON, &m); err != nil {
+			return nil, err
+		}
+		ds.TypeValues = m
+	}
+	if ds.TypeValues == nil {
+		ds.TypeValues = map[string]any{}
+	}
+
+	res := meta.NewMetaWithCounters(
+		ds,
+		createdAt,
+		updatedAt,
+		[]meta.Counter{{Name: "DataFile", Count: int(datafileCount)}},
+	)
+	return &res, nil
+}
+
+
+func (r *DataSourceRepository) Create(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		"INSERT INTO data_sources (name, type, type_values, last_synced) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at",
+		ds.Name,
+		ds.Type,
+		ds.TypeValues,
+		ds.LastSynced,
+	)
+	var metaDS meta.WithMeta[datasource.GenericDataSource]
+	err := row.Scan(&metaDS.Obj.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt)
+	if err != nil {
+		return metaDS, err
+	}
+	return metaDS.WithObj(ds), nil
+}
+
+func (r *DataSourceRepository) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+	_, err := r.db.getExec().Exec(
+		ctx,
+		"UPDATE data_sources SET name = $2, type = $3, type_values = $4, last_synced = $5 WHERE id = $1",
+		ds.ID,
+		ds.Name,
+		ds.Type,
+		ds.TypeValues,
+		ds.LastSynced,
+	)
+	return err
+}
+
+func (r *DataSourceRepository) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.getExec().Exec(ctx, "DELETE FROM data_sources WHERE id = $1", id)
+	return err
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -12,23 +13,48 @@ type DataFileRepository struct {
 	db *connProxy
 }
 
-func (r *DataFileRepository) GetBriefByDataSourceID(ctx context.Context, id int64) ([]datasource.DataFile, error) {
-	rows, err := r.db.getExec().Query(ctx, "SELECT id, path, checksum, is_used FROM data_files WHERE data_source_id = $1", id)
+func (r *DataFileRepository) GetBriefByDataSourceID(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+	return r.getList(ctx, "SELECT id, path, checksum, is_used, created_at, updated_at FROM data_files WHERE data_source_id = $1", id)
+}
+
+func (r *DataFileRepository) GetBriefByDataSourceIDPage(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error) {
+	return r.getList(
+		ctx,
+		`SELECT
+			id,
+			path,
+			checksum,
+			is_used,
+			created_at,
+			updated_at
+		FROM data_files df
+		WHERE df.data_source_id = $1
+		ORDER BY df.created_at DESC
+		LIMIT $2 OFFSET $3`,
+		id,
+		pageSize,
+		getPageOffset(page, pageSize),
+	)
+}
+
+func (r *DataFileRepository) getList(ctx context.Context, sql string, args ...any) ([]meta.WithMeta[datasource.DataFile], error) {
+	rows, err := r.db.getExec().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	files := []datasource.DataFile{}
+	files := []meta.WithMeta[datasource.DataFile]{}
 	for rows.Next() {
-		var file datasource.DataFile
-		err := rows.Scan(&file.ID, &file.Path, &file.Checksum, &file.IsUsed)
+		var meta meta.WithMeta[datasource.DataFile]
+		err := rows.Scan(&meta.Obj.ID, &meta.Obj.Path, &meta.Obj.Checksum, &meta.Obj.IsUsed, &meta.CreatedAt, &meta.UpdatedAt)
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, file)
+		files = append(files, meta)
 	}
 	return files, nil
 }
+
 
 func (r *DataFileRepository) FillContents(ctx context.Context, df *datasource.DataFile) error {
 	row := r.db.getExec().QueryRow(ctx, "SELECT data FROM data_files WHERE id = $1", df.ID)
@@ -82,5 +108,52 @@ func (r *DataFileRepository) BulkDelete(ctx context.Context, ids []int64) error 
 		return nil
 	}
 	_, err := r.db.getExec().Exec(ctx, "DELETE FROM data_files WHERE id = ANY($1::bigint[])", ids)
+	return err
+}
+
+
+func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (*meta.WithMeta[datasource.DataFile], error) {
+	row := r.db.getExec().QueryRow(ctx, "SELECT id, path, checksum, data, is_used, created_at, updated_at FROM data_files WHERE id = $1", id)
+	var meta meta.WithMeta[datasource.DataFile]
+	err := row.Scan(&meta.Obj.ID, &meta.Obj.Path, &meta.Obj.Checksum, &meta.Obj.Data, &meta.Obj.IsUsed, &meta.CreatedAt, &meta.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &meta, nil
+}
+
+func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		"INSERT INTO data_files (data_source_id, path, checksum, data, is_used) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at, updated_at",
+		datasourceId,
+		datafile.Path,
+		datafile.Checksum,
+		datafile.Data,
+		datafile.IsUsed,
+	)
+	var metafile meta.WithMeta[datasource.DataFile]
+	err := row.Scan(&metafile.Obj.ID, &metafile.CreatedAt, &metafile.UpdatedAt)
+	if err != nil {
+		return meta.WithMeta[datasource.DataFile]{}, err
+	}
+	return metafile.WithObj(datafile), nil
+}
+
+func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.DataFile) error {
+	_, err := r.db.getExec().Exec(
+		ctx,
+		"UPDATE data_files SET path = $2, checksum = $3, data = $4, is_used = $5 WHERE id = $1",
+		datafile.ID,
+		datafile.Path,
+		datafile.Checksum,
+		datafile.Data,
+		datafile.IsUsed,
+	)
+	return err
+}
+
+func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.getExec().Exec(ctx, "DELETE FROM data_files WHERE id = $1", id)
 	return err
 }

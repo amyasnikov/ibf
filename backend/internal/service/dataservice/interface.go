@@ -4,10 +4,11 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type DataFileRepository interface {
-	GetBriefByDataSourceID(ctx context.Context, id int64) ([]datasource.DataFile, error)
+	GetBriefByDataSourceID(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error)
 	FillContents(ctx context.Context, df *datasource.DataFile) error
 }
 

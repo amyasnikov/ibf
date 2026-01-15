@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type WritedownService struct {
@@ -21,7 +22,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	files, err := s.DataFileRepository.GetBriefByDataSourceID(ctx, ds.ID)
+	filesWithMeta, err := s.DataFileRepository.GetBriefByDataSourceID(ctx, ds.ID)
 	if err != nil {
 		return err
 	}
@@ -29,7 +30,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	fileMap := filemap(files, dir)
+	fileMap := filemap(meta.NoMeta(filesWithMeta), dir)
 	ds.LocalPath = dir
 	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {
