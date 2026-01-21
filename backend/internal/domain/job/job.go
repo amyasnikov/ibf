@@ -1,0 +1,77 @@
+package job
+
+import (
+	"encoding/json"
+	"time"
+)
+
+
+type JobStatus string
+const (
+	JobStatusPending JobStatus = "pending"
+	JobStatusRunning JobStatus = "running"
+	JobStatusCompleted JobStatus = "completed"
+	JobStatusFailed JobStatus = "failed"
+)
+
+type Workflow string
+const (
+	WorkflowSync Workflow = "sync"
+)
+
+type LogLevel string
+const (
+	LogLevelInfo LogLevel = "info"
+	LogLevelWarning LogLevel = "warning"
+	LogLevelError LogLevel = "error"
+)
+
+
+type LogMessage struct {
+	Timestamp time.Time `json:"timestamp"`
+	Message string `json:"message"`
+	Level LogLevel `json:"level"`
+	Extra map[string]any `json:"extra,omitempty"`
+}
+
+
+
+type Job struct {
+	ID int64
+	Workflow Workflow
+	Arguments []byte
+	Logs []LogMessage
+	Status JobStatus
+	StartedAt *time.Time
+	CompletedAt *time.Time
+}
+
+func (j *Job) UnmarshalArgs (args any) error {
+	if err := json.Unmarshal(j.Arguments, args); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (j *Job) Start() {
+	j.Status = JobStatusRunning
+	now := time.Now()
+	j.StartedAt = &now
+}
+
+func (j *Job) Complete() {
+	j.Status = JobStatusCompleted
+	now := time.Now()
+	j.CompletedAt = &now
+}
+
+func (j *Job) Fail(error string) {
+	j.Status = JobStatusFailed
+	now := time.Now()
+	j.CompletedAt = &now
+	j.Logs = append(j.Logs, LogMessage{
+		Timestamp: time.Now(),
+		Message: error,
+		Level: LogLevelError,
+	})
+}

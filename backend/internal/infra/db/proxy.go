@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -29,3 +30,35 @@ func (u *connProxy) getExec() queryExecutor {
 	return u.conn
 }
 
+func (u *connProxy) Begin(ctx context.Context) error {
+	if u.tx != nil {
+		return errors.New("transaction already started")
+	}
+	tx, err := u.conn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	u.tx = tx
+	return nil
+}
+
+func (u *connProxy) Commit(ctx context.Context) error {
+	if u.tx == nil {
+		return errors.New("no transaction to commit")
+	}
+	defer func() { u.tx = nil }()
+	return u.tx.Commit(ctx)
+
+}
+
+func (u *connProxy) Rollback(ctx context.Context) error {
+	if u.tx == nil {
+		return errors.New("no transaction to rollback")
+	}
+	defer func() { u.tx = nil }()
+	return u.tx.Rollback(ctx)
+}
+
+func (u *connProxy) Release() {
+	u.conn.Release()
+}

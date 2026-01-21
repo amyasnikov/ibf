@@ -6,30 +6,22 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type uoWFactory struct {
+type pgUoWFactory struct {
 	pool *pgxpool.Pool
 }
 
-func NewUoWFactory(connString string) (*uoWFactory, error) {
-	config, err := pgxpool.ParseConfig(connString)
-	if err != nil {
-		return nil, err
-	}
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		return nil, err
-	}
-	return &uoWFactory{
+func NewPgUoWFactory(pool *pgxpool.Pool) *pgUoWFactory {
+	return &pgUoWFactory{
 		pool: pool,
-	}, nil
+	}
 }
 
-func (f *uoWFactory) GetUoW(ctx context.Context) (*UoW, error) {
+func (f *pgUoWFactory) GetUoW(ctx context.Context) (*PgUoW, error) {
 	conn, err := f.pool.Acquire(ctx)
 	if err != nil {
-		return &UoW{}, err
+		return &PgUoW{}, err
 	}
-	return &UoW{
+	return &PgUoW{
 		proxy: &connProxy{
 			conn: conn,
 		},

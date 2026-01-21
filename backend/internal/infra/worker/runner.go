@@ -1,0 +1,53 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+)
+
+type RiverRunner struct {
+	pool   *pgxpool.Pool
+	client *river.Client[pgx.Tx]
+}
+
+func NewRiverRunner(pool *pgxpool.Pool, workers *river.Workers) (*RiverRunner, error) {
+	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+		Workers: workers,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &RiverRunner{
+		client: client,
+		pool:   pool,
+	}, nil
+}
+
+func (r *RiverRunner) RunJob(ctx context.Context, args JobArgs) (job.Job, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return job.Job{}, err
+	}
+	defer tx.Rollback(ctx)
+	marshalledArgs, err := json.Marshal(args)
+	if err != nil {
+		return job.Job{}, err
+	}
+	row := tx.QueryRow(ctx, "INSERT INTO jobs (workflow, status, arguments) VALUES ($1, $2, $3) RETURNING id", args.Kind(), job.JobStatusPending, marshalledArgs)
+	var id int64
+	if err := row.Scan(&id); err != nil {
+		return job.Job{}, err
+	}
+	args.SetJobID(id)
+	_, err = r.client.InsertTx(ctx, tx, args, nil)
+	if err != nil {
+		return job.Job{}, err
+	}
+	return job.Job{ID: id, Workflow: job.Workflow(args.Kind()), Status: job.JobStatusPending, Arguments: marshalledArgs}, nil
+}

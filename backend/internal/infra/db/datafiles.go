@@ -55,7 +55,6 @@ func (r *DataFileRepository) getList(ctx context.Context, sql string, args ...an
 	return files, nil
 }
 
-
 func (r *DataFileRepository) FillContents(ctx context.Context, df *datasource.DataFile) error {
 	row := r.db.getExec().QueryRow(ctx, "SELECT data FROM data_files WHERE id = $1", df.ID)
 	if err := row.Scan(&df.Data); err != nil {
@@ -82,15 +81,13 @@ func (r *DataFileRepository) BulkUpdate(ctx context.Context, datafiles []datasou
 	if len(datafiles) == 0 {
 		return nil
 	}
-
-	exec := r.db.getExec()
 	for _, df := range datafiles {
 		if df.ID == 0 {
 			return errors.New("bulk update data_files: missing id")
 		}
-		if _, err := exec.Exec(
+		if _, err := r.db.getExec().Exec(
 			ctx,
-			"UPDATE data_files SET path = $2, data = $3, checksum = $4, is_used = $5 WHERE id = $1",
+			"UPDATE data_files SET path = $2, data = $3, checksum = $4, is_used = $5, updated_at = DEFAULT WHERE id = $1",
 			df.ID,
 			df.Path,
 			df.Data,
@@ -111,12 +108,14 @@ func (r *DataFileRepository) BulkDelete(ctx context.Context, ids []int64) error 
 	return err
 }
 
-
 func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (*meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(ctx, "SELECT id, path, checksum, data, is_used, created_at, updated_at FROM data_files WHERE id = $1", id)
 	var meta meta.WithMeta[datasource.DataFile]
 	err := row.Scan(&meta.Obj.ID, &meta.Obj.Path, &meta.Obj.Checksum, &meta.Obj.Data, &meta.Obj.IsUsed, &meta.CreatedAt, &meta.UpdatedAt)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	return &meta, nil
@@ -141,19 +140,31 @@ func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, dat
 }
 
 func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.DataFile) error {
-	_, err := r.db.getExec().Exec(
+	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE data_files SET path = $2, checksum = $3, data = $4, is_used = $5 WHERE id = $1",
+		"UPDATE data_files SET path = $2, checksum = $3, data = $4, is_used = $5, updated_at = DEFAULT WHERE id = $1",
 		datafile.ID,
 		datafile.Path,
 		datafile.Checksum,
 		datafile.Data,
 		datafile.IsUsed,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
-	_, err := r.db.getExec().Exec(ctx, "DELETE FROM data_files WHERE id = $1", id)
-	return err
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM data_files WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

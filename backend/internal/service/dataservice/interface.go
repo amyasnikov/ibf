@@ -19,13 +19,25 @@ type DataFileRWRepository interface {
 	BulkDelete(ctx context.Context, ids []int64) error
 }
 
+type DataSourceRepository interface {
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+}
+
 type UoW interface {
 	DataFileRepo() DataFileRWRepository
 	Begin(ctx context.Context) error
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
+	DataSourceRepo() DataSourceRepository
+	Release()
 }
 
 type GitCloner interface {
 	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error
+}
+
+type Logger interface {
+	Info(message string, extra ...any)
+	Warning(message string, extra ...any)
+	Error(message string, extra ...any)
 }

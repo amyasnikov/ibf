@@ -11,19 +11,24 @@ import (
 )
 
 type GitSyncService struct {
-	db                 UoW
-	TmpDir             string
-	CLoner             GitCloner
-	BatchSize          int
+	db        UoW
+	tmpDir    string
+	cloner    GitCloner
+	batchSize int
+	logger    Logger
 }
 
-func (s *GitSyncService) Sync(ctx context.Context, ds *datasource.GitDataSource) error {
-	dataFileRepo := s.db.DataFileRepo()
-	cloneDir := filepath.Join(s.TmpDir, ds.Name)
-	if err := s.CLoner.CloneTo(ctx, ds, cloneDir); err != nil {
+func (s *GitSyncService) Sync(ctx context.Context, ds datasource.GenericDataSource) error {
+	gitDS, err := ds.AsGitDataSource()
+	if err != nil {
 		return err
 	}
-	filesWithMeta, err := dataFileRepo.GetBriefByDataSourceID(ctx, ds.ID)
+	dataFileRepo := s.db.DataFileRepo()
+	cloneDir := filepath.Join(s.tmpDir, gitDS.Name)
+	if err := s.cloner.CloneTo(ctx, &gitDS, cloneDir); err != nil {
+		return err
+	}
+	filesWithMeta, err := dataFileRepo.GetBriefByDataSourceID(ctx, gitDS.ID)
 	if err != nil {
 		return err
 	}
@@ -41,7 +46,7 @@ func (s *GitSyncService) Sync(ctx context.Context, ds *datasource.GitDataSource)
 		if d.IsDir() {
 			return nil
 		}
-		shouldInclude := ds.ShouldInclude(path)
+		shouldInclude := gitDS.ShouldInclude(path)
 		f, fileExists := fileMap[path]
 		delete(fileMap, path)
 		if !fileExists && shouldInclude {
@@ -71,18 +76,19 @@ func (s *GitSyncService) Sync(ctx context.Context, ds *datasource.GitDataSource)
 	if err := s.db.Begin(ctx); err != nil {
 		return err
 	}
+	defer s.db.Rollback(ctx)
 	if err := s.updateDB(ctx, cloneDir, newFiles, filesToUpdate, filesToDelete, dataFileRepo); err != nil {
-		s.db.Rollback(ctx)
 		return err
 	}
 	if err := s.db.Commit(ctx); err != nil {
 		return err
 	}
+	s.logger.Info("Sync completed", "new_files", len(newFiles), "updated_files", len(filesToUpdate), "deleted_files", len(filesToDelete))
 	return nil
 }
 
 func (s *GitSyncService) createFiles(ctx context.Context, cloneDir string, newFiles []string, repo DataFileRWRepository) error {
-	datafiles := make([]datasource.DataFile, 0, s.BatchSize)
+	datafiles := make([]datasource.DataFile, 0, s.batchSize)
 	for _, f := range newFiles {
 		df := datasource.DataFile{
 			Path: strings.TrimPrefix(f, cloneDir),
@@ -91,11 +97,11 @@ func (s *GitSyncService) createFiles(ctx context.Context, cloneDir string, newFi
 			return err
 		}
 		datafiles = append(datafiles, df)
-		if len(datafiles) >= s.BatchSize {
+		if len(datafiles) >= s.batchSize {
 			if err := repo.BulkCreate(ctx, datafiles); err != nil {
 				return err
 			}
-			datafiles = make([]datasource.DataFile, 0, s.BatchSize)
+			datafiles = make([]datasource.DataFile, 0, s.batchSize)
 		}
 	}
 	if len(datafiles) > 0 {
@@ -109,13 +115,13 @@ func (s *GitSyncService) updateFiles(ctx context.Context, cloneDir string, files
 		if err := f.ReadFrom(cloneDir); err != nil {
 			return err
 		}
-		if s.BatchSize == 1 || i%s.BatchSize == s.BatchSize-1 {
-			if err := repo.BulkUpdate(ctx, filesToUpdate[i-s.BatchSize+1:i+1]); err != nil {
+		if s.batchSize == 1 || i%s.batchSize == s.batchSize-1 {
+			if err := repo.BulkUpdate(ctx, filesToUpdate[i-s.batchSize+1:i+1]); err != nil {
 				return err
 			}
 		}
 	}
-	leftoverCount := len(filesToUpdate) % s.BatchSize
+	leftoverCount := len(filesToUpdate) % s.batchSize
 	if leftoverCount > 0 {
 		if err := repo.BulkUpdate(ctx, filesToUpdate[len(filesToUpdate)-leftoverCount:]); err != nil {
 			return err
@@ -135,4 +141,14 @@ func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles
 		return err
 	}
 	return nil
+}
+
+func (s GitSyncService) WithUoW(uow UoW) GitSyncService {
+	s.db = uow
+	return s
+}
+
+func (s GitSyncService) WithLogger(logger Logger) GitSyncService {
+	s.logger = logger
+	return s
 }
