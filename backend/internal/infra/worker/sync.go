@@ -3,8 +3,7 @@ package worker
 import (
 	"context"
 
-	jobs "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/service/dataservice"
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/riverqueue/river"
 )
 
@@ -23,23 +22,13 @@ func (a *SyncArgs) SetJobID(id int64) {
 
 type SyncWorker struct {
 	river.WorkerDefaults[SyncArgs]
-	dbFactory func (ctx context.Context) (dataservice.UoW, error)
 	syncService SyncService
 }
 
 
 
-func (w *SyncWorker) Work(ctx context.Context, job *river.Job[SyncArgs]) error {
-    logger := ctx.Value("logger").(*jobs.JobLogger)
-	db, err := w.dbFactory(ctx)
-	if err != nil {
-		return err
-	}
-	defer db.Release()
-	svc := w.syncService.WithUoW(db).WithLogger(logger)
-	dsWithMeta, err := db.DataSourceRepo().GetByID(ctx, job.Args.DataSourceID)
-	if err != nil {
-		return err
-	}
-	return svc.Sync(ctx, dsWithMeta.Obj)
+func (w *SyncWorker) Work(ctx context.Context, jb *river.Job[SyncArgs]) error {
+    logger := ctx.Value("logger").(*job.JobLogger)
+	svc := w.syncService.WithLogger(logger)
+	return svc.Sync(ctx, jb.Args.DataSourceID)
 }

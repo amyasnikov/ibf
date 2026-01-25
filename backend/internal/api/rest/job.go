@@ -1,0 +1,60 @@
+package rest
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type JobController struct {
+	svc JobService
+}
+
+func (ctrl *JobController) list(r gin.IRouter) {
+	r.GET("/jobs", func(c *gin.Context) {
+		var query pageQuery
+		c.BindQuery(&query)
+		items, err := ctrl.svc.GetAllPage(c.Request.Context(), query.Page, query.Size)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, items)
+	})
+}
+
+func (ctrl *JobController) getByID(r gin.IRouter) {
+	r.GET("/jobs/:id", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		item, err := ctrl.svc.GetByID(c.Request.Context(), id)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, item)
+	})
+}
+
+func (ctrl *JobController) delete(r gin.IRouter) {
+	r.DELETE("/jobs/:id", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		err := ctrl.svc.Delete(c.Request.Context(), id)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+}
+
+func (ctrl *JobController) Register(r gin.IRouter) {
+	ctrl.list(r)
+	ctrl.getByID(r)
+	ctrl.delete(r)
+}

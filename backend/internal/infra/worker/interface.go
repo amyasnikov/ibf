@@ -3,13 +3,12 @@ package worker
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/service/dataservice"
 )
 
 type SyncService interface {
-	Sync(ctx context.Context, ds datasource.GenericDataSource) error
+	Sync(ctx context.Context, datasourceId int64) error
 	WithLogger(logger dataservice.Logger) SyncService
 	WithUoW(uow dataservice.UoW) SyncService
 }

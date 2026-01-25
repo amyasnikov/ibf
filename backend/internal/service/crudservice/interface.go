@@ -12,7 +12,6 @@ type BaseUoW interface {
 	Begin(ctx context.Context) error
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
-	Release()
 }
 
 type DataSourceRepository interface {
@@ -28,6 +27,9 @@ type DataSourceUoW interface {
 	BaseUoW
 	DataSourceRepo() DataSourceRepository
 }
+
+type WithDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
+
 
 type DataFileRepository interface {
 	CountByDataSourceID(ctx context.Context, id int64) (int, error)
@@ -45,9 +47,8 @@ type DataFileUoW interface {
 	DataSourceRepo() DataSourceRepository
 }
 
-type validatable interface {
-	Validate() error
-}
+
+type WithDataFileUoW func(context.Context, func(DataFileUoW) error) error
 
 
 type JobArgs interface {
@@ -69,3 +70,5 @@ type JobUoW interface {
 	BaseUoW
 	JobRepo() JobRepository
 }
+
+type WithJobUoW func(context.Context, func(JobUoW) error) error

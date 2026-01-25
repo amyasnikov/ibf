@@ -3,8 +3,8 @@ package meta
 import "strings"
 
 type FieldError struct {
-	FieldName string
-	ErrorMessage string
+	FieldName string `json:"field_name"`
+	ErrorMessage string `json:"error_message"`
 }
 
 func NewFieldError(fieldName string, errorMessage string) FieldError {
@@ -19,9 +19,9 @@ func(e FieldError) Error() string {
 }
 
 type EntityValidationError struct {
-	Entity string
-	FieldErrors []FieldError
-	GeneralErrors []string
+	Entity string `json:"entity"`
+	FieldErrors []FieldError `json:"field_errors"`
+	GeneralErrors []string `json:"general_errors"`
 }
 
 func NewEntityValidationError(entity string) EntityValidationError {
@@ -72,8 +72,8 @@ func (e *EntityValidationError) AddError(err error) {
 }
 
 type DuplicateFieldError struct {
-	Entity string
-	Fields map[string]string // key is the field name, value is the duplicate value
+	Entity string `json:"entity"`
+	Fields map[string]string `json:"fields"`  // key is the field name, value is the duplicate value
 }
 
 func NewDuplicateFieldError(entity string, fields map[string]string) DuplicateFieldError {

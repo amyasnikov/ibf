@@ -9,36 +9,51 @@ import (
 )
 
 type JobService struct {
-	uow JobUoW
+	withUoW WithJobUoW
+	withUoWTX WithJobUoW
 }
 
-func (s *JobService) GetByID(ctx context.Context, id int64) (Job, error) {
-	item, err := s.uow.JobRepo().GetByID(ctx, id)
-	if err != nil {
-		return Job{}, err
-	}
-	return mapJob(item)
+func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
+	e = s.withUoW(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		mapped, err := mapJob(item)
+		if err != nil {
+			return err
+		}
+		res = mapped
+		return nil
+	})
+	return res, e
 }
 
-func (s *JobService) GetAllPage(ctx context.Context, page int, pageSize int) (ListContainer[Job], error) {
-	items, err := s.uow.JobRepo().GetAllPage(ctx, page, pageSize)
-	if err != nil {
-		return ListContainer[Job]{}, err
-	}
-	mapped, err := mapJobs(items)
-	if err != nil {
-		return ListContainer[Job]{}, err
-	}
-	return ListContainer[Job]{
-		Total: len(items),
-		Page: page,
-		PageSize: pageSize,
-		Items: mapped,
-	}, nil
+func (s *JobService) GetAllPage(ctx context.Context, page int, pageSize int) (res ListContainer[Job], e error) {
+	e = s.withUoW(ctx, func(uow JobUoW) error {
+		items, err := uow.JobRepo().GetAllPage(ctx, page, pageSize)
+		if err != nil {
+			return err
+		}
+		mapped, err := mapJobs(items)
+		if err != nil {
+			return err
+		}
+		res = ListContainer[Job]{
+			Total: len(items),
+			Page: page,
+			PageSize: pageSize,
+			Items: mapped,
+		}
+		return nil
+	})
+	return res, e
 }
 
 func (s *JobService) Delete(ctx context.Context, id int64) error {
-	return s.uow.JobRepo().Delete(ctx, id)
+	return s.withUoWTX(ctx, func(uow JobUoW) error {
+		return uow.JobRepo().Delete(ctx, id)
+	})
 }
 
 func mapJobs(items []job.Job) ([]Job, error) {

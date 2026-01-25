@@ -29,8 +29,9 @@ type UoW interface {
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
 	DataSourceRepo() DataSourceRepository
-	Release()
 }
+
+type WithUoW func(context.Context, func(UoW) error) error
 
 type GitCloner interface {
 	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error

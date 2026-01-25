@@ -11,19 +11,30 @@ import (
 )
 
 type GitSyncService struct {
-	db        UoW
+	withUoWTX WithUoW
 	tmpDir    string
 	cloner    GitCloner
 	batchSize int
 	logger    Logger
 }
 
-func (s *GitSyncService) Sync(ctx context.Context, ds datasource.GenericDataSource) error {
+func (s *GitSyncService) Sync(ctx context.Context, datasourceId int64) error {
+	return s.withUoWTX(ctx, func(db UoW) error {
+		return s.sync(ctx, datasourceId, db)
+	})
+}
+
+func (s *GitSyncService) sync(ctx context.Context, datasourceId int64, db UoW) error {
+	dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
+	if err != nil {
+		return err
+	}
+	ds := dsMeta.Obj
 	gitDS, err := ds.AsGitDataSource()
 	if err != nil {
 		return err
 	}
-	dataFileRepo := s.db.DataFileRepo()
+	dataFileRepo := db.DataFileRepo()
 	cloneDir := filepath.Join(s.tmpDir, gitDS.Name)
 	if err := s.cloner.CloneTo(ctx, &gitDS, cloneDir); err != nil {
 		return err
@@ -73,14 +84,7 @@ func (s *GitSyncService) Sync(ctx context.Context, ds datasource.GenericDataSour
 	for _, f := range fileMap {
 		filesToDelete = append(filesToDelete, f.ID)
 	}
-	if err := s.db.Begin(ctx); err != nil {
-		return err
-	}
-	defer s.db.Rollback(ctx)
 	if err := s.updateDB(ctx, cloneDir, newFiles, filesToUpdate, filesToDelete, dataFileRepo); err != nil {
-		return err
-	}
-	if err := s.db.Commit(ctx); err != nil {
 		return err
 	}
 	s.logger.Info("Sync completed", "new_files", len(newFiles), "updated_files", len(filesToUpdate), "deleted_files", len(filesToDelete))
@@ -141,11 +145,6 @@ func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles
 		return err
 	}
 	return nil
-}
-
-func (s GitSyncService) WithUoW(uow UoW) GitSyncService {
-	s.db = uow
-	return s
 }
 
 func (s GitSyncService) WithLogger(logger Logger) GitSyncService {
