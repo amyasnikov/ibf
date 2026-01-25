@@ -1,9 +1,7 @@
 package datasource
 
-import "fmt"
+import "github.com/amyasnikov/iacinator/internal/domain/meta"
 
-// DataSourceType is a string-backed enum describing the kind of a datasource.
-// Values are persisted (e.g. DB) and are part of the public domain model.
 type DataSourceType string
 
 const (
@@ -25,7 +23,7 @@ func (t DataSourceType) String() string { return string(t) }
 func ParseDataSourceType(s string) (DataSourceType, error) {
 	t := DataSourceType(s)
 	if !t.IsValid() {
-		return "", fmt.Errorf("invalid datasource type %q", s)
+		return "", meta.NewFieldError("type", "invalid datasource type")
 	}
 	return t, nil
 }

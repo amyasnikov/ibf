@@ -130,7 +130,6 @@ DataSource
 - name
 - type (local/git)
 - type_values (Json)
-- last_synced
 - include_patterns
 
 DataFile

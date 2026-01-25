@@ -7,6 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type DataFile struct {
@@ -15,6 +18,33 @@ type DataFile struct {
 	Data     []byte
 	Checksum string
 	IsUsed   bool
+}
+
+func (d *DataFile) validatePath() error {
+	if err := meta.ValidateFieldLength("path", d.Path, 1, 255); err != nil {
+		return err
+	}
+	path := filepath.Clean(d.Path)
+	if path == "." {
+		return meta.NewFieldError("path", "path cannot be the current directory")
+	}
+	if strings.HasPrefix(path, "/") {
+		return meta.NewFieldError("path", "path must be relative")
+	}
+	return nil
+}
+
+func (d *DataFile) Validate() error {
+	errs := meta.NewEntityValidationError("Data File")
+	if err := d.validatePath(); err != nil {
+		errs := meta.NewEntityValidationError("Data File")
+		errs.AddError(err)
+		return errs.Err()
+	}
+	if err := d.CalculateChecksum(); err != nil {
+		errs.AddError(err)
+	}
+	return errs.Err()
 }
 
 func (d *DataFile) CalculateChecksum() error {

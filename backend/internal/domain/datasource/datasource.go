@@ -1,11 +1,12 @@
 package datasource
 
 import (
-	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 var gitBranchFormatRe = regexp.MustCompile(
@@ -17,7 +18,6 @@ var dataSourceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]+$`)
 type LocalDataSource struct {
 	ID         int64
 	Name       string
-	LastSynced time.Time
 	LocalPath  string // path to the local directory where the data source is written down
 }
 
@@ -25,8 +25,29 @@ func (d LocalDataSource) IsWrittenDown() bool {
 	return d.LocalPath != ""
 }
 
-func (d LocalDataSource) SyncAvailable() bool {
-	return false
+func (d LocalDataSource) TypeValues() map[string]any {
+	return map[string]any{}
+}
+
+func (d LocalDataSource) validateName() error {
+	if err := meta.ValidateFieldLength("name", d.Name, 1, 255); err != nil {
+		return err
+	}
+	if d.Name == "." || d.Name == ".." {
+		return meta.NewFieldError("name", "Name must not be '.' or '..'")
+	}
+	if !dataSourceNameRe.MatchString(d.Name) {
+		return meta.NewFieldError("name", "Name contains invalid characters; allowed: A-Z a-z 0-9 . _ -")
+	}
+	return nil
+}
+
+func (d *LocalDataSource) Validate() error {
+	errs := meta.NewEntityValidationError("Data Source")
+	if err := d.validateName(); err != nil {
+		errs.AddError(err)
+	}
+	return errs.Err()
 }
 
 type GitDataSource struct {
@@ -36,72 +57,62 @@ type GitDataSource struct {
 	Username        string
 	Password        string
 	IncludePatterns []string
+	LastSynced      *time.Time
 }
 
-func (d GitDataSource) SyncAvailable() bool {
-	return true
+func (d GitDataSource) TypeValues() map[string]any {
+	return map[string]any{
+		"url": d.URL,
+		"branch": d.Branch,
+		"username": d.Username,
+		"password": d.Password,
+		"include_patterns": d.IncludePatterns,
+		"last_synced": d.LastSynced,
+	}
 }
 
 func (d GitDataSource) validateURL() error {
-	if d.URL == "" {
-		return errors.New("URL is required")
+	if err := meta.ValidateFieldLength("url", d.URL, 1, 255); err != nil {
+		return err
 	}
 	if !strings.HasPrefix(d.URL, "https://") && !strings.HasPrefix(d.URL, "http://") {
-		return errors.New("URL must start with http:// or https://")
+		return meta.NewFieldError("url", "URL must start with http:// or https://")
 	}
 	return nil
 }
 
 func (d GitDataSource) validateBranch() error {
-	if d.Branch == "" {
-		return errors.New("Branch is required")
-	}
-	if len(d.Branch) > 255 {
-		return errors.New("Branch must be less than 255 characters")
+	if err := meta.ValidateFieldLength("branch", d.Branch, 1, 255); err != nil {
+		return err
 	}
 	if !gitBranchFormatRe.MatchString(d.Branch) {
-		return errors.New("Branch has invalid format")
-	}
-	return nil
-}
-
-func (d GitDataSource) ValidateName() error {
-	if d.Name == "" {
-		return errors.New("Name is required")
-	}
-	if len(d.Name) > 255 {
-		return errors.New("Name must be less than 255 characters")
-	}
-	if d.Name == "." || d.Name == ".." {
-		return errors.New("Name must not be '.' or '..'")
-	}
-	if !dataSourceNameRe.MatchString(d.Name) {
-		return errors.New("Name contains invalid characters; allowed: A-Z a-z 0-9 . _ -")
+		return meta.NewFieldError("branch", "Field has invalid format")
 	}
 	return nil
 }
 
 func (d GitDataSource) validateUsernamePassword() error {
 	if d.Username == "" && d.Password != "" {
-		return errors.New("username is required if password is provided")
+		return meta.NewFieldError("username", "Field is required if password is provided")
 	}
 	return nil
 }
 
-func (d GitDataSource) Validate() error {
+func (d *GitDataSource) Validate() error {
+	errs := meta.NewEntityValidationError("Data Source")
 	if err := d.validateURL(); err != nil {
-		return err
+		errs.AddError(err)
 	}
 	if err := d.validateBranch(); err != nil {
-		return err
+		errs.AddError(err)
 	}
-	if err := d.ValidateName(); err != nil {
-		return err
+	if err := d.validateName(); err != nil {
+		errs.AddError(err)
 	}
 	if err := d.validateUsernamePassword(); err != nil {
-		return err
+		errs.AddError(err)
 	}
-	return nil
+	return errs.Err()
 }
 
 func (d GitDataSource) ShouldInclude(path string) bool {

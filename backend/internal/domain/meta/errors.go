@@ -1,0 +1,98 @@
+package meta
+
+import "strings"
+
+type FieldError struct {
+	FieldName string
+	ErrorMessage string
+}
+
+func NewFieldError(fieldName string, errorMessage string) FieldError {
+	return FieldError{
+		FieldName: fieldName,
+		ErrorMessage: errorMessage,
+	}
+}
+
+func(e FieldError) Error() string {
+	return e.FieldName + ": " + e.ErrorMessage
+}
+
+type EntityValidationError struct {
+	Entity string
+	FieldErrors []FieldError
+	GeneralErrors []string
+}
+
+func NewEntityValidationError(entity string) EntityValidationError {
+	return EntityValidationError{
+		Entity: entity,
+		FieldErrors: []FieldError{},
+		GeneralErrors: []string{},
+	}
+}
+
+func NewEntityValErrorGeneral(entity string, errorMessage string) EntityValidationError {
+	return EntityValidationError{
+		Entity: entity,
+		FieldErrors: []FieldError{},
+		GeneralErrors: []string{errorMessage},
+	}
+}
+
+func (e EntityValidationError) Error() string {
+	b := strings.Builder{}
+	b.WriteString(e.Entity)
+	b.WriteString(" validation failed.")
+	for _, fieldError := range e.FieldErrors {
+		b.WriteString(" " + fieldError.Error() + ";")
+	}
+	for _, generalError := range e.GeneralErrors {
+		b.WriteString(" " + generalError + ";")
+	}
+	return b.String()
+}
+
+func (e EntityValidationError) Err() error {
+	if len(e.FieldErrors) == 0 && len(e.GeneralErrors) == 0 {
+		return nil
+	}
+	return e
+}
+
+func (e *EntityValidationError) AddError(err error) {
+	if err == nil {
+		return
+	}
+	if fieldError, ok := err.(FieldError); ok {
+		e.FieldErrors = append(e.FieldErrors, fieldError)
+	} else {
+		e.GeneralErrors = append(e.GeneralErrors, err.Error())
+	}
+}
+
+type DuplicateFieldError struct {
+	Entity string
+	Fields map[string]string // key is the field name, value is the duplicate value
+}
+
+func NewDuplicateFieldError(entity string, fields map[string]string) DuplicateFieldError {
+	return DuplicateFieldError{
+		Entity: entity,
+		Fields: fields,
+	}
+}
+
+func (e DuplicateFieldError) Error() string {
+	b := strings.Builder{}
+	b.WriteString(e.Entity)
+	b.WriteString(" with the following field")
+	if len(e.Fields) > 1 {
+		b.WriteString("s")
+	}
+	b.WriteString(" already exists:")
+	for key, val := range e.Fields {
+		b.WriteString(" " + key + "=" + val)
+	}
+	return b.String()
+}

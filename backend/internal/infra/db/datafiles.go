@@ -3,14 +3,26 @@ package db
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type DataFileRepository struct {
 	db *connProxy
+}
+
+func (r *DataFileRepository) CountByDataSourceID(ctx context.Context, id int64) (int, error) {
+	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM data_files WHERE data_source_id = $1", id)
+	var count int
+	err := row.Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func (r *DataFileRepository) GetBriefByDataSourceID(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
@@ -108,17 +120,17 @@ func (r *DataFileRepository) BulkDelete(ctx context.Context, ids []int64) error 
 	return err
 }
 
-func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (*meta.WithMeta[datasource.DataFile], error) {
+func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(ctx, "SELECT id, path, checksum, data, is_used, created_at, updated_at FROM data_files WHERE id = $1", id)
-	var meta meta.WithMeta[datasource.DataFile]
-	err := row.Scan(&meta.Obj.ID, &meta.Obj.Path, &meta.Obj.Checksum, &meta.Obj.Data, &meta.Obj.IsUsed, &meta.CreatedAt, &meta.UpdatedAt)
+	var metafile meta.WithMeta[datasource.DataFile]
+	err := row.Scan(&metafile.Obj.ID, &metafile.Obj.Path, &metafile.Obj.Checksum, &metafile.Obj.Data, &metafile.Obj.IsUsed, &metafile.CreatedAt, &metafile.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
+			return metafile, ErrNotFound
 		}
-		return nil, err
+		return metafile, err
 	}
-	return &meta, nil
+	return metafile, nil
 }
 
 func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error) {
@@ -134,6 +146,9 @@ func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, dat
 	var metafile meta.WithMeta[datasource.DataFile]
 	err := row.Scan(&metafile.Obj.ID, &metafile.CreatedAt, &metafile.UpdatedAt)
 	if err != nil {
+		if dupErr := r.mapDataFileDuplicate(err, datasourceId, datafile.Path); dupErr != nil {
+			return meta.WithMeta[datasource.DataFile]{}, dupErr
+		}
 		return meta.WithMeta[datasource.DataFile]{}, err
 	}
 	return metafile.WithObj(datafile), nil
@@ -150,6 +165,9 @@ func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.Dat
 		datafile.IsUsed,
 	)
 	if err != nil {
+		if dupErr := r.mapDataFileDuplicate(err, 0, datafile.Path); dupErr != nil {
+			return dupErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
@@ -167,4 +185,16 @@ func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (r *DataFileRepository) mapDataFileDuplicate(err error, dataSourceID int64, path string) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != "data_files_data_source_id_path_uniq" {
+		return nil
+	}
+	fields := map[string]string{"Path": path}
+	if dataSourceID != 0 {
+		fields["Data Source ID"] = strconv.FormatInt(dataSourceID, 10)
+	}
+	return meta.NewDuplicateFieldError("Data File", fields)
 }

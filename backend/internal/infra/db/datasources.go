@@ -9,10 +9,21 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type DataSourceRepository struct {
 	db *connProxy
+}
+
+func (r *DataSourceRepository) Count(ctx context.Context) (int, error) {
+	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM data_sources")
+	var count int
+	err := row.Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func (r *DataSourceRepository) GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error) {
@@ -21,13 +32,12 @@ func (r *DataSourceRepository) GetAllPage(ctx context.Context, page int, pageSiz
 			ds.name,
 			ds.type,
 			ds.type_values,
-			ds.last_synced,
 			ds.created_at,
 			ds.updated_at,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
-		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.last_synced, ds.created_at, ds.updated_at
+		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at
 		ORDER BY ds.created_at DESC
 		LIMIT $1 OFFSET $2`,
 		pageSize,
@@ -55,7 +65,6 @@ func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...
 			&ds.Name,
 			&typeStr,
 			&typeValuesJSON,
-			&ds.LastSynced,
 			&createdAt,
 			&updatedAt,
 			&dfCount.Count,
@@ -86,7 +95,6 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 			ds.name,
 			ds.type,
 			ds.type_values,
-			ds.last_synced,
 			ds.created_at,
 			ds.updated_at,
 			COUNT(df.id) AS datafile_count
@@ -94,7 +102,7 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.last_synced, ds.created_at, ds.updated_at`,
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`,
 		id,
 	)
 
@@ -112,7 +120,6 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 		&ds.Name,
 		&typeStr,
 		&typeValuesJSON,
-		&ds.LastSynced,
 		&createdAt,
 		&updatedAt,
 		&datafileCount,
@@ -146,15 +153,17 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 func (r *DataSourceRepository) Create(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"INSERT INTO data_sources (name, type, type_values, last_synced) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at",
+		"INSERT INTO data_sources (name, type, type_values) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at",
 		ds.Name,
 		ds.Type,
 		normalizeTypeValues(ds.TypeValues),
-		ds.LastSynced,
 	)
 	var metaDS meta.WithMeta[datasource.GenericDataSource]
 	err := row.Scan(&metaDS.Obj.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt)
 	if err != nil {
+		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {
+			return metaDS, dupErr
+		}
 		return metaDS, err
 	}
 	return metaDS.WithObj(ds), nil
@@ -163,14 +172,16 @@ func (r *DataSourceRepository) Create(ctx context.Context, ds datasource.Generic
 func (r *DataSourceRepository) Update(ctx context.Context, ds datasource.GenericDataSource) error {
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE data_sources SET name = $2, type = $3, type_values = $4, last_synced = $5, updated_at = DEFAULT WHERE id = $1",
+		"UPDATE data_sources SET name = $2, type = $3, type_values = $4, updated_at = DEFAULT WHERE id = $1",
 		ds.ID,
 		ds.Name,
 		ds.Type,
 		normalizeTypeValues(ds.TypeValues),
-		ds.LastSynced,
 	)
 	if err != nil {
+		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {
+			return dupErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
@@ -209,4 +220,12 @@ func normalizeTypeValues(values map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	return values
+}
+
+func mapDataSourceNameDuplicate(err error, name string) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "data_sources_name_uniq" {
+		return meta.NewDuplicateFieldError("Data Source", map[string]string{"Name": name})
+	}
+	return nil
 }

@@ -4,9 +4,9 @@ CREATE TABLE data_sources (
     name VARCHAR(255) NOT NULL,
     type VARCHAR(64) NOT NULL,
     type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
-    last_synced TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT data_sources_name_uniq UNIQUE (name)
 );
 
 CREATE TABLE data_files (
@@ -17,7 +17,8 @@ CREATE TABLE data_files (
     checksum VARCHAR(32) NOT NULL,
     is_used BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT data_files_data_source_id_path_uniq UNIQUE (data_source_id, path)
 );
 
 CREATE INDEX data_files_data_source_id_created_at_idx

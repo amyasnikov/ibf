@@ -1,50 +1,90 @@
 package datasource
 
 import (
-	"errors"
 	"fmt"
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type GenericDataSource struct {
 	ID         int64
 	Name       string
 	Type       DataSourceType
-	TypeValues map[string]any //snake case keys
-	LastSynced time.Time
+	TypeValues map[string]any  //snake case keys
+}
+
+
+func (d GenericDataSource) SyncAvailable() bool {
+	switch d.Type {
+	case DataSourceTypeLocal:
+		return false
+	case DataSourceTypeGit:
+		return true
+	}
+	return false
 }
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
-	localPath, err := d.getStringOptional("local_path")
-	if err != nil {
-		return LocalDataSource{}, err
+	if d.Type != DataSourceTypeLocal {
+		return LocalDataSource{}, fmt.Errorf("data source type is %q, not %q", d.Type, DataSourceTypeLocal)
 	}
 	return LocalDataSource{
-		ID:         d.ID,
-		Name:       d.Name,
-		LastSynced: d.LastSynced,
-		LocalPath:  localPath,
+		ID:        d.ID,
+		Name:      d.Name,
+		LocalPath: "",
 	}, nil
+}
+
+func (d *GenericDataSource) Validate() error {
+	switch d.Type {
+	case DataSourceTypeLocal:
+		local, err := d.AsLocalDataSource()
+		if err != nil {
+			return err
+		}
+		err = local.Validate()
+		if err != nil {
+			return err
+		}
+		d.TypeValues = local.TypeValues()
+		return nil
+	case DataSourceTypeGit:
+		git, err := d.AsGitDataSource()
+		if err != nil {
+			return err
+		}
+		err = git.Validate()
+		if err != nil {
+			return err
+		}
+		d.TypeValues = git.TypeValues()
+		return nil
+	default:
+		return fmt.Errorf("invalid datasource type %q", d.Type)
+	}
 }
 
 func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 	if d.Type != DataSourceTypeGit {
 		return GitDataSource{}, fmt.Errorf("data source type is %q, not %q", d.Type, DataSourceTypeGit)
 	}
-	errs := []error{}
+	errs := meta.NewEntityValidationError("Data Source")
 	local, err := d.AsLocalDataSource()
-	errs = append(errs, err)
+	errs.AddError(err)
 	url, err := d.getStringRequired("url")
-	errs = append(errs, err)
+	errs.AddError(err)
 	branch, err := d.getStringRequired("branch")
-	errs = append(errs, err)
+	errs.AddError(err)
 	username, err := d.getStringOptional("username")
-	errs = append(errs, err)
+	errs.AddError(err)
 	password, err := d.getStringOptional("password")
-	errs = append(errs, err)
+	errs.AddError(err)
 	includePatterns, err := d.getStringSliceOptional("include_patterns")
-	errs = append(errs, err)
-	if finalErr := errors.Join(errs...); finalErr != nil {
+	errs.AddError(err)
+	lastSynced, err := d.getTimeOptional("last_synced")
+	errs.AddError(err)
+	if finalErr := errs.Err(); finalErr != nil {
 		return GitDataSource{}, finalErr
 	}
 	ds := GitDataSource{
@@ -54,24 +94,25 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
+		LastSynced:      lastSynced,
 	}
 	return ds, nil
 }
 
 func (d GenericDataSource) getStringRequired(key string) (string, error) {
 	if d.TypeValues == nil {
-		return "", fmt.Errorf("type_values.%s is required", key)
+		return "", meta.NewFieldError("type_values."+key, "is required")
 	}
 	v, ok := d.TypeValues[key]
 	if !ok || v == nil {
-		return "", fmt.Errorf("type_values.%s is required", key)
+		return "", meta.NewFieldError("type_values."+key, "is required")
 	}
 	s, ok := v.(string)
 	if !ok {
-		return "", fmt.Errorf("type_values.%s must be a string", key)
+		return "", meta.NewFieldError("type_values."+key, "must be a string")
 	}
 	if s == "" {
-		return "", fmt.Errorf("type_values.%s is required", key)
+		return "", meta.NewFieldError("type_values."+key, "is required")
 	}
 	return s, nil
 }
@@ -86,7 +127,7 @@ func (d GenericDataSource) getStringOptional(key string) (string, error) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		return "", fmt.Errorf("type_values.%s must be a string", key)
+		return "", meta.NewFieldError("type_values."+key, "must be a string")
 	}
 	return s, nil
 }
@@ -109,7 +150,7 @@ func (d GenericDataSource) getStringSliceOptional(key string) ([]string, error) 
 			}
 			s, ok := item.(string)
 			if !ok {
-				return nil, fmt.Errorf("type_values.%s items must be strings", key)
+				return nil, meta.NewFieldError("type_values."+key, "items must be strings")
 			}
 			out = append(out, s)
 		}
@@ -120,5 +161,30 @@ func (d GenericDataSource) getStringSliceOptional(key string) ([]string, error) 
 		return raw, nil
 	}
 
-	return nil, errors.New("type_values." + key + " must be an array of strings")
+	return nil, meta.NewFieldError("type_values."+key, "must be an array of strings")
+}
+
+func (d GenericDataSource) getTimeOptional(key string) (*time.Time, error) {
+	if d.TypeValues == nil {
+		return nil, nil
+	}
+	v, ok := d.TypeValues[key]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	if t, ok := v.(time.Time); ok {
+		return &t, nil
+	}
+	s, ok := v.(string)
+	if !ok {
+		return nil, meta.NewFieldError("type_values."+key, "must be a timestamp string")
+	}
+	if s == "" {
+		return nil, nil
+	}
+	parsed, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return nil, meta.NewFieldError("type_values."+key, "must be RFC3339 timestamp")
+	}
+	return &parsed, nil
 }
