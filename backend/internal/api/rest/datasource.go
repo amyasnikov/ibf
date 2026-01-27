@@ -3,8 +3,8 @@ package rest
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/gin-gonic/gin"
 )
 
 type DataSourceController struct {

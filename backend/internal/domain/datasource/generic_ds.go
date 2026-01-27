@@ -11,9 +11,8 @@ type GenericDataSource struct {
 	ID         int64
 	Name       string
 	Type       DataSourceType
-	TypeValues map[string]any  //snake case keys
+	TypeValues map[string]any //snake case keys
 }
-
 
 func (d GenericDataSource) SyncAvailable() bool {
 	switch d.Type {

@@ -16,12 +16,10 @@ type queryExecutor interface {
 	CopyFrom(ctx context.Context, tableName pgx.Identifier, columnNames []string, rowSrc pgx.CopyFromSource) (int64, error)
 }
 
-
 type connProxy struct {
 	conn *pgxpool.Conn
 	tx   pgx.Tx
 }
-
 
 func (u *connProxy) getExec() queryExecutor {
 	if u.tx != nil {

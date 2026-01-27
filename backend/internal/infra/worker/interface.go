@@ -13,8 +13,6 @@ type SyncService interface {
 	WithUoW(uow dataservice.UoW) SyncService
 }
 
-
-
 type JobRepository interface {
 	GetByID(ctx context.Context, id int64) (job.Job, error)
 	Update(ctx context.Context, jb job.Job) error

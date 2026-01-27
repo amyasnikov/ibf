@@ -6,8 +6,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-
-
 type PgUoW struct {
 	proxy *connProxy
 }
@@ -32,21 +30,18 @@ func (u *PgUoW) Rollback(ctx context.Context) error {
 	return u.proxy.Rollback(ctx)
 }
 
-
 func (u *PgUoW) Release() {
 	u.proxy.Release()
 }
 
-
-
-func (u *PgUoW) DataFileRepo() DataFileRepository {
-	return DataFileRepository{
+func (u *PgUoW) DataFileRepo() *DataFileRepository {
+	return &DataFileRepository{
 		db: u.proxy,
 	}
 }
 
-func (u *PgUoW) DataSourceRepo() DataSourceRepository {
-	return DataSourceRepository{
+func (u *PgUoW) DataSourceRepo() *DataSourceRepository {
+	return &DataSourceRepository{
 		db: u.proxy,
 	}
 }

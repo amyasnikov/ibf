@@ -20,7 +20,7 @@ func (m *JobLogMiddleware) Work(ctx context.Context, job *rivertype.JobRow, doIn
 	if err != nil {
 		slog.Error("Job failed", "error", err)
 	}
-	return nil  // do not retry
+	return nil // do not retry
 }
 
 func (m *JobLogMiddleware) work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error) error {

@@ -3,39 +3,39 @@ package meta
 import "strings"
 
 type FieldError struct {
-	FieldName string `json:"field_name"`
+	FieldName    string `json:"field_name"`
 	ErrorMessage string `json:"error_message"`
 }
 
 func NewFieldError(fieldName string, errorMessage string) FieldError {
 	return FieldError{
-		FieldName: fieldName,
+		FieldName:    fieldName,
 		ErrorMessage: errorMessage,
 	}
 }
 
-func(e FieldError) Error() string {
+func (e FieldError) Error() string {
 	return e.FieldName + ": " + e.ErrorMessage
 }
 
 type EntityValidationError struct {
-	Entity string `json:"entity"`
-	FieldErrors []FieldError `json:"field_errors"`
-	GeneralErrors []string `json:"general_errors"`
+	Entity        string       `json:"entity"`
+	FieldErrors   []FieldError `json:"field_errors"`
+	GeneralErrors []string     `json:"general_errors"`
 }
 
 func NewEntityValidationError(entity string) EntityValidationError {
 	return EntityValidationError{
-		Entity: entity,
-		FieldErrors: []FieldError{},
+		Entity:        entity,
+		FieldErrors:   []FieldError{},
 		GeneralErrors: []string{},
 	}
 }
 
 func NewEntityValErrorGeneral(entity string, errorMessage string) EntityValidationError {
 	return EntityValidationError{
-		Entity: entity,
-		FieldErrors: []FieldError{},
+		Entity:        entity,
+		FieldErrors:   []FieldError{},
 		GeneralErrors: []string{errorMessage},
 	}
 }
@@ -72,8 +72,8 @@ func (e *EntityValidationError) AddError(err error) {
 }
 
 type DuplicateFieldError struct {
-	Entity string `json:"entity"`
-	Fields map[string]string `json:"fields"`  // key is the field name, value is the duplicate value
+	Entity string            `json:"entity"`
+	Fields map[string]string `json:"fields"` // key is the field name, value is the duplicate value
 }
 
 func NewDuplicateFieldError(entity string, fields map[string]string) DuplicateFieldError {

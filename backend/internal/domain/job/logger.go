@@ -1,8 +1,8 @@
 package job
 
 import (
-	"time"
 	"log/slog"
+	"time"
 )
 
 type JobLogger struct {

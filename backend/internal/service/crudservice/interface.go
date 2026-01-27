@@ -30,7 +30,6 @@ type DataSourceUoW interface {
 
 type WithDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
 
-
 type DataFileRepository interface {
 	CountByDataSourceID(ctx context.Context, id int64) (int, error)
 	GetBriefByDataSourceIDPage(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error)
@@ -47,9 +46,7 @@ type DataFileUoW interface {
 	DataSourceRepo() DataSourceRepository
 }
 
-
 type WithDataFileUoW func(context.Context, func(DataFileUoW) error) error
-
 
 type JobArgs interface {
 	Kind() string

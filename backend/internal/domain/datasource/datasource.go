@@ -16,9 +16,9 @@ var gitBranchFormatRe = regexp.MustCompile(
 var dataSourceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]+$`)
 
 type LocalDataSource struct {
-	ID         int64
-	Name       string
-	LocalPath  string // path to the local directory where the data source is written down
+	ID        int64
+	Name      string
+	LocalPath string // path to the local directory where the data source is written down
 }
 
 func (d LocalDataSource) IsWrittenDown() bool {
@@ -62,12 +62,12 @@ type GitDataSource struct {
 
 func (d GitDataSource) TypeValues() map[string]any {
 	return map[string]any{
-		"url": d.URL,
-		"branch": d.Branch,
-		"username": d.Username,
-		"password": d.Password,
+		"url":              d.URL,
+		"branch":           d.Branch,
+		"username":         d.Username,
+		"password":         d.Password,
 		"include_patterns": d.IncludePatterns,
-		"last_synced": d.LastSynced,
+		"last_synced":      d.LastSynced,
 	}
 }
 

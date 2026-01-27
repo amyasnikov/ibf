@@ -2,6 +2,7 @@ package dataservice
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,19 @@ type GitSyncService struct {
 	logger    Logger
 }
 
+func NewGitSyncService(withUoWTX WithUoW, tmpDir string, batchSize int) *GitSyncService {
+	return &GitSyncService{
+		withUoWTX: withUoWTX,
+		tmpDir:    tmpDir,
+		batchSize: batchSize,
+		cloner:    GoGitCloner{},
+	}
+}
+
 func (s *GitSyncService) Sync(ctx context.Context, datasourceId int64) error {
+	if s.logger == nil {
+		return fmt.Errorf("logger is required. Did you forget to call WithLogger()?")
+	}
 	return s.withUoWTX(ctx, func(db UoW) error {
 		return s.sync(ctx, datasourceId, db)
 	})

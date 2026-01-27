@@ -11,6 +11,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
+	for _, controller := range controllers {
+		controller.Register(r.Group(prefix))
+	}
+}
+
 func handleError(c *gin.Context, err error) {
 	if errors.Is(err, context.Canceled) {
 		c.JSON(http.StatusRequestTimeout, gin.H{"error": "request canceled"})
@@ -34,7 +40,6 @@ func handleError(c *gin.Context, err error) {
 	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
-
 
 func extractPathID(c *gin.Context, param string) int64 {
 	idParam := c.Param(param)

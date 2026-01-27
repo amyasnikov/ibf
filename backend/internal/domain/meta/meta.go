@@ -3,12 +3,11 @@ package meta
 import "time"
 
 type WithMeta[T any] struct {
-	Obj T
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Obj             T
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 	relatedCounters map[string]int
 }
-
 
 func NewMetaWithCounters[T any](obj T, createdAt time.Time, updatedAt time.Time, relatedCounters []Counter) WithMeta[T] {
 	relatedCountersMap := make(map[string]int)
@@ -16,9 +15,9 @@ func NewMetaWithCounters[T any](obj T, createdAt time.Time, updatedAt time.Time,
 		relatedCountersMap[counter.Name] = counter.Count
 	}
 	return WithMeta[T]{
-		Obj: obj,
-		CreatedAt: createdAt,
-		UpdatedAt: updatedAt,
+		Obj:             obj,
+		CreatedAt:       createdAt,
+		UpdatedAt:       updatedAt,
 		relatedCounters: relatedCountersMap,
 	}
 }
@@ -51,8 +50,7 @@ func ListRelatedCounters(objs []WithMeta[any]) map[string]int {
 	return res
 }
 
-
-type Counter struct{
-	Name string
+type Counter struct {
+	Name  string
 	Count int
 }

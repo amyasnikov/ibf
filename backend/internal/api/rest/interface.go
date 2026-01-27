@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/service/crudservice"
-
+	"github.com/gin-gonic/gin"
 )
 
 type DataSourceService interface {
@@ -15,7 +15,6 @@ type DataSourceService interface {
 	Delete(ctx context.Context, id int64) error
 	ScheduleSync(ctx context.Context, id int64) (crudservice.Job, error)
 }
-
 
 type DataFileService interface {
 	List(ctx context.Context, datasourceId int64, page int, pageSize int) (crudservice.ListContainer[crudservice.DataFileBrief], error)
@@ -31,3 +30,6 @@ type JobService interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+type Controller interface {
+	Register(gin.IRouter)
+}

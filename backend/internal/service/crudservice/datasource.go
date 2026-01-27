@@ -10,9 +10,8 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 )
 
-
 type DataSourceService struct {
-	withUoW WithDataSourceUoW
+	withUoW   WithDataSourceUoW
 	withUoWTX WithDataSourceUoW
 	jobRunner JobRunner
 }
@@ -28,10 +27,10 @@ func (s *DataSourceService) List(ctx context.Context, page int, pageSize int) (r
 			return err
 		}
 		res = ListContainer[DataSource]{
-			Total: count,
-			Page: page,
+			Total:    count,
+			Page:     page,
 			PageSize: pageSize,
-			Items: mapDataSources(items),
+			Items:    mapDataSources(items),
 		}
 		return nil
 	})
@@ -50,7 +49,6 @@ func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSour
 	return res, e
 }
 
-
 func (s *DataSourceService) Create(ctx context.Context, request DataSourceCreateRequest) (res DataSourceCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		typ, err := datasource.ParseDataSourceType(request.Type)
@@ -58,8 +56,8 @@ func (s *DataSourceService) Create(ctx context.Context, request DataSourceCreate
 			return err
 		}
 		ds := datasource.GenericDataSource{
-			Name: request.Name,
-			Type: typ,
+			Name:       request.Name,
+			Type:       typ,
 			TypeValues: request.TypeValues,
 		}
 		if err := ds.Validate(); err != nil {
@@ -70,7 +68,7 @@ func (s *DataSourceService) Create(ctx context.Context, request DataSourceCreate
 			return err
 		}
 		res = DataSourceCreateResponse{
-			ID: metaDS.Obj.ID,
+			ID:   metaDS.Obj.ID,
 			Name: metaDS.Obj.Name,
 		}
 		return nil
@@ -137,12 +135,12 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res job
 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
 	return DataSource{
-		ID: item.Obj.ID,
-		Name: item.Obj.Name,
-		Type: item.Obj.Type.String(),
-		TypeValues: item.Obj.TypeValues,
-		CreatedAt: item.CreatedAt,
-		UpdatedAt: item.UpdatedAt,
+		ID:            item.Obj.ID,
+		Name:          item.Obj.Name,
+		Type:          item.Obj.Type.String(),
+		TypeValues:    item.Obj.TypeValues,
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
 	}
 }

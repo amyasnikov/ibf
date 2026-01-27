@@ -8,7 +8,7 @@ import (
 )
 
 type DataFileService struct {
-	withUoW WithDataFileUoW
+	withUoW   WithDataFileUoW
 	withUoWTX WithDataFileUoW
 }
 
@@ -23,10 +23,10 @@ func (s *DataFileService) List(ctx context.Context, ds_id int64, page int, pageS
 			return err
 		}
 		res = ListContainer[DataFileBrief]{
-			Total: count,
-			Page: page,
+			Total:    count,
+			Page:     page,
 			PageSize: pageSize,
-			Items: mapDataFilesBrief(items),
+			Items:    mapDataFilesBrief(items),
 		}
 		return nil
 	})
@@ -46,7 +46,7 @@ func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFu
 		brief := mapDataFileBrief(item)
 		res = DataFileFull{
 			DataFileBrief: brief,
-			Data: item.Obj.Data,
+			Data:          item.Obj.Data,
 		}
 		return nil
 	})
@@ -70,8 +70,8 @@ func (s *DataFileService) Create(ctx context.Context, ds_id int64, request DataF
 			return err
 		}
 		res = DataFileCreateResponse{
-			ID: metaDatafile.Obj.ID,
-			Path: metaDatafile.Obj.Path,
+			ID:       metaDatafile.Obj.ID,
+			Path:     metaDatafile.Obj.Path,
 			Checksum: metaDatafile.Obj.Checksum,
 		}
 		return nil
@@ -131,10 +131,10 @@ func mapDataFilesBrief(items []meta.WithMeta[datasource.DataFile]) []DataFileBri
 
 func mapDataFileBrief(item meta.WithMeta[datasource.DataFile]) DataFileBrief {
 	return DataFileBrief{
-		ID: item.Obj.ID,
-		Path: item.Obj.Path,
-		Checksum: item.Obj.Checksum,
-		IsUsed: item.Obj.IsUsed,
+		ID:        item.Obj.ID,
+		Path:      item.Obj.Path,
+		Checksum:  item.Obj.Checksum,
+		IsUsed:    item.Obj.IsUsed,
 		CreatedAt: item.CreatedAt,
 		UpdatedAt: item.UpdatedAt,
 	}

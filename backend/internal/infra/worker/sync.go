@@ -8,7 +8,7 @@ import (
 )
 
 type SyncArgs struct {
-	JobID int64 `json:"job_id,omitempty"`
+	JobID        int64 `json:"job_id,omitempty"`
 	DataSourceID int64 `json:"data_source_id"`
 }
 
@@ -25,10 +25,14 @@ type SyncWorker struct {
 	syncService SyncService
 }
 
-
+func NewSyncWorker(syncService SyncService) *SyncWorker {
+	return &SyncWorker{
+		syncService: syncService,
+	}
+}
 
 func (w *SyncWorker) Work(ctx context.Context, jb *river.Job[SyncArgs]) error {
-    logger := ctx.Value("logger").(*job.JobLogger)
+	logger := ctx.Value("logger").(*job.JobLogger)
 	svc := w.syncService.WithLogger(logger)
 	return svc.Sync(ctx, jb.Args.DataSourceID)
 }

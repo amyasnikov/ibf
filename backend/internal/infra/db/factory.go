@@ -14,8 +14,8 @@ type transactional interface {
 
 func WithPgUoW[U any](
 	pool *pgxpool.Pool,
-	build func (conn *pgxpool.Conn) (U, error),
-	autoTX bool,
+	createTX bool,
+	build func(conn *pgxpool.Conn) U,
 ) func(ctx context.Context, fn func(U) error) error {
 	return func(ctx context.Context, fn func(U) error) error {
 		conn, err := pool.Acquire(ctx)
@@ -23,11 +23,8 @@ func WithPgUoW[U any](
 			return err
 		}
 		defer conn.Release()
-		u, err := build(conn)
-		if err != nil {
-			return err
-		}
-		if autoTX {
+		u := build(conn)
+		if createTX {
 			err := any(u).(transactional).Begin(ctx)
 			if err != nil {
 				return err
@@ -37,7 +34,7 @@ func WithPgUoW[U any](
 		if err := fn(u); err != nil {
 			return err
 		}
-		if autoTX {
+		if createTX {
 			return any(u).(transactional).Commit(ctx)
 		}
 		return nil

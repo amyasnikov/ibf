@@ -9,7 +9,7 @@ import (
 )
 
 type JobService struct {
-	withUoW WithJobUoW
+	withUoW   WithJobUoW
 	withUoWTX WithJobUoW
 }
 
@@ -40,10 +40,10 @@ func (s *JobService) GetAllPage(ctx context.Context, page int, pageSize int) (re
 			return err
 		}
 		res = ListContainer[Job]{
-			Total: len(items),
-			Page: page,
+			Total:    len(items),
+			Page:     page,
 			PageSize: pageSize,
-			Items: mapped,
+			Items:    mapped,
 		}
 		return nil
 	})
@@ -82,18 +82,18 @@ func mapJob(item job.Job) (Job, error) {
 	for i, log := range item.Logs {
 		logs[i] = LogMessage{
 			Timestamp: log.Timestamp,
-			Message: log.Message,
-			Level: string(log.Level),
-			Extra: log.Extra,
+			Message:   log.Message,
+			Level:     string(log.Level),
+			Extra:     log.Extra,
 		}
 	}
 	return Job{
-		ID: item.ID,
-		Workflow: string(item.Workflow),
-		Status: string(item.Status),
-		Arguments: args,
-		Logs: logs,
-		StartedAt: item.StartedAt,
+		ID:          item.ID,
+		Workflow:    string(item.Workflow),
+		Status:      string(item.Status),
+		Arguments:   args,
+		Logs:        logs,
+		StartedAt:   item.StartedAt,
 		CompletedAt: item.CompletedAt,
 	}, nil
 }
