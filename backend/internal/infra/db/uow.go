@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -34,14 +35,20 @@ func (u *PgUoW) Release() {
 	u.proxy.Release()
 }
 
-func (u *PgUoW) DataFileRepo() *DataFileRepository {
+func (u *PgUoW) DataFileRepo() repository.DataFileRepository {
 	return &DataFileRepository{
 		db: u.proxy,
 	}
 }
 
-func (u *PgUoW) DataSourceRepo() *DataSourceRepository {
+func (u *PgUoW) DataSourceRepo() repository.DataSourceRepository {
 	return &DataSourceRepository{
+		db: u.proxy,
+	}
+}
+
+func (u *PgUoW) JobRepo() repository.JobRepository {
+	return &JobRepository{
 		db: u.proxy,
 	}
 }

@@ -1,4 +1,4 @@
-package commands
+package entrypoints
 
 import (
 	"context"
@@ -9,11 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
 )
+
+
+type SyncConfig struct {
+	FileBatchSize int
+	TmpDir    string
+}
 
 type WorkerConfig struct {
 	DBString    string
 	MaxParallel int
+	SyncConfig  SyncConfig
 }
 
 func (c WorkerConfig) Run(ctx context.Context) error {
@@ -23,11 +31,17 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 	}
 	workers := c.buildWorkers(pool)
 	defer pool.Close()
+	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) worker.JobUoW {
+		return db.NewPgUoW(conn)
+	})
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: c.MaxParallel},
 		},
 		Workers: workers,
+		Middleware: []rivertype.Middleware{
+			worker.NewJobLogMiddleware(withUoW),
+		},
 	})
 	if err != nil {
 		return err
@@ -37,18 +51,14 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 
 func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	workers := river.NewWorkers()
-
-	syncWorker := worker.SyncWorker{
-		syncService: syncService,
-	}
-	river.AddWorker(workers, syncWorker)
+	river.AddWorker(workers, c.buildSyncWorker(pool))
 	return workers
 }
 
-func (c WorkerConfig) buildSyncService(pool *pgxpool.Pool) *worker.SyncService {
+func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) dataservice.UoW {
 		return db.NewPgUoW(conn)
 	})
+	svc := dataservice.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
+	return worker.NewSyncWorker(svc)
 }
-
-var d dataservice.DataFileRWRepository = &db.DataFileRepository{}

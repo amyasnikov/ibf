@@ -87,7 +87,7 @@ func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...
 	return datasources, nil
 }
 
-func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT
@@ -125,20 +125,20 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
+			return meta.WithMeta[datasource.GenericDataSource]{}, ErrNotFound
 		}
-		return nil, err
+		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 
 	t, err := datasource.ParseDataSourceType(typeStr)
 	if err != nil {
-		return nil, err
+		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 	ds.Type = t
 
 	ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 	if err != nil {
-		return nil, err
+		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 
 	res := meta.NewMetaWithCounters(
@@ -147,7 +147,7 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (*meta.Wit
 		updatedAt,
 		[]meta.Counter{{Name: "DataFile", Count: int(datafileCount)}},
 	)
-	return &res, nil
+	return res, nil
 }
 
 func (r *DataSourceRepository) Create(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {

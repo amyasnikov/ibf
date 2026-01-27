@@ -9,10 +9,11 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type WritedownService struct {
-	DataFileRepository DataFileRepository
+	DataFileRepository repository.DataFileRepository
 	FileDir            string
 }
 

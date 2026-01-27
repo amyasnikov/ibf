@@ -130,6 +130,17 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 	return nil
 }
 
+func (r *JobRepository) Delete(ctx context.Context, id int64) error {
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM jobs WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *JobRepository) StartNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error) {
 	jb := job.Job{
 		Workflow: wf,

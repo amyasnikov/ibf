@@ -3,21 +3,12 @@ package worker
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/service/dataservice"
+	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type SyncService interface {
-	Sync(ctx context.Context, datasourceId int64) error
-	WithLogger(logger dataservice.Logger) SyncService
-	WithUoW(uow dataservice.UoW) SyncService
-}
-
-type JobRepository interface {
-	GetByID(ctx context.Context, id int64) (job.Job, error)
-	Update(ctx context.Context, jb job.Job) error
-	StartNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error)
-	ScheduleNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error)
+	Sync(ctx context.Context, logger portslogger.Logger, datasourceId int64) error
 }
 
 type BaseUoW interface {
@@ -28,9 +19,10 @@ type BaseUoW interface {
 
 type JobUoW interface {
 	BaseUoW
-	JobRepo() JobRepository
-	Release()
+	JobRepo() repository.JobRepository
 }
+
+type WithJobUoW func(context.Context, func(JobUoW) error) error
 
 type JobArgs interface {
 	Kind() string

@@ -2,13 +2,14 @@ package dataservice
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type GitSyncService struct {
@@ -16,7 +17,6 @@ type GitSyncService struct {
 	tmpDir    string
 	cloner    GitCloner
 	batchSize int
-	logger    Logger
 }
 
 func NewGitSyncService(withUoWTX WithUoW, tmpDir string, batchSize int) *GitSyncService {
@@ -28,16 +28,13 @@ func NewGitSyncService(withUoWTX WithUoW, tmpDir string, batchSize int) *GitSync
 	}
 }
 
-func (s *GitSyncService) Sync(ctx context.Context, datasourceId int64) error {
-	if s.logger == nil {
-		return fmt.Errorf("logger is required. Did you forget to call WithLogger()?")
-	}
+func (s *GitSyncService) Sync(ctx context.Context, logger portslogger.Logger, datasourceId int64) error {
 	return s.withUoWTX(ctx, func(db UoW) error {
-		return s.sync(ctx, datasourceId, db)
+		return s.sync(ctx, logger, datasourceId, db)
 	})
 }
 
-func (s *GitSyncService) sync(ctx context.Context, datasourceId int64, db UoW) error {
+func (s *GitSyncService) sync(ctx context.Context, logger portslogger.Logger, datasourceId int64, db UoW) error {
 	dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
 	if err != nil {
 		return err
@@ -100,11 +97,11 @@ func (s *GitSyncService) sync(ctx context.Context, datasourceId int64, db UoW) e
 	if err := s.updateDB(ctx, cloneDir, newFiles, filesToUpdate, filesToDelete, dataFileRepo); err != nil {
 		return err
 	}
-	s.logger.Info("Sync completed", "new_files", len(newFiles), "updated_files", len(filesToUpdate), "deleted_files", len(filesToDelete))
+	logger.Info("Sync completed", "new_files", len(newFiles), "updated_files", len(filesToUpdate), "deleted_files", len(filesToDelete))
 	return nil
 }
 
-func (s *GitSyncService) createFiles(ctx context.Context, cloneDir string, newFiles []string, repo DataFileRWRepository) error {
+func (s *GitSyncService) createFiles(ctx context.Context, cloneDir string, newFiles []string, repo repository.DataFileRepository) error {
 	datafiles := make([]datasource.DataFile, 0, s.batchSize)
 	for _, f := range newFiles {
 		df := datasource.DataFile{
@@ -127,7 +124,7 @@ func (s *GitSyncService) createFiles(ctx context.Context, cloneDir string, newFi
 	return nil
 }
 
-func (s *GitSyncService) updateFiles(ctx context.Context, cloneDir string, filesToUpdate []datasource.DataFile, repo DataFileRWRepository) error {
+func (s *GitSyncService) updateFiles(ctx context.Context, cloneDir string, filesToUpdate []datasource.DataFile, repo repository.DataFileRepository) error {
 	for i, f := range filesToUpdate {
 		if err := f.ReadFrom(cloneDir); err != nil {
 			return err
@@ -147,7 +144,7 @@ func (s *GitSyncService) updateFiles(ctx context.Context, cloneDir string, files
 	return nil
 }
 
-func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles []string, filesToUpdate []datasource.DataFile, filesToDelete []int64, repo DataFileRWRepository) error {
+func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles []string, filesToUpdate []datasource.DataFile, filesToDelete []int64, repo repository.DataFileRepository) error {
 	if err := s.createFiles(ctx, cloneDir, newFiles, repo); err != nil {
 		return err
 	}
@@ -160,7 +157,3 @@ func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles
 	return nil
 }
 
-func (s GitSyncService) WithLogger(logger Logger) GitSyncService {
-	s.logger = logger
-	return s
-}

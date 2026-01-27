@@ -10,25 +10,29 @@ import (
 	"log/slog"
 )
 
+// Wraps job execution with Job DB object. Inserts logger into context.
 type JobLogMiddleware struct {
 	river.MiddlewareDefaults
-	dbFactory func(ctx context.Context) (JobUoW, error)
+	withUoWTX WithJobUoW
+}
+
+func NewJobLogMiddleware(withUoWTX WithJobUoW) *JobLogMiddleware {
+	return &JobLogMiddleware{
+		withUoWTX: withUoWTX,
+	}
 }
 
 func (m *JobLogMiddleware) Work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error) error {
-	err := m.work(ctx, job, doInner)
+	err := m.withUoWTX(ctx, func(db JobUoW) error {
+		return m.work(ctx, job, doInner, db)
+	})
 	if err != nil {
 		slog.Error("Job failed", "error", err)
 	}
 	return nil // do not retry
 }
 
-func (m *JobLogMiddleware) work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error) error {
-	db, err := m.dbFactory(ctx)
-	if err != nil {
-		return err
-	}
-	defer db.Release()
+func (m *JobLogMiddleware) work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error, db JobUoW) error {
 	dbJobID := m.extractJobID(job)
 	dbJob, err := m.ensureJob(ctx, db, dbJobID, jobs.Workflow(job.Kind), job.EncodedArgs)
 	if err != nil {

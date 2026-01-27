@@ -33,6 +33,5 @@ func NewSyncWorker(syncService SyncService) *SyncWorker {
 
 func (w *SyncWorker) Work(ctx context.Context, jb *river.Job[SyncArgs]) error {
 	logger := ctx.Value("logger").(*job.JobLogger)
-	svc := w.syncService.WithLogger(logger)
-	return svc.Sync(ctx, jb.Args.DataSourceID)
+	return w.syncService.Sync(ctx, logger, jb.Args.DataSourceID)
 }
