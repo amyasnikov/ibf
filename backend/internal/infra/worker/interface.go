@@ -23,8 +23,3 @@ type JobUoW interface {
 }
 
 type WithJobUoW func(context.Context, func(JobUoW) error) error
-
-type JobArgs interface {
-	Kind() string
-	SetJobID(id int64)
-}

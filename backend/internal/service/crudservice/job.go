@@ -13,6 +13,13 @@ type JobService struct {
 	withUoWTX WithJobUoW
 }
 
+func NewJobService(withReadUoW WithJobUoW, withWriteUoW WithJobUoW) *JobService {
+	return &JobService{
+		withUoW:   withReadUoW,
+		withUoWTX: withWriteUoW,
+	}
+}
+
 func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		item, err := uow.JobRepo().GetByID(ctx, id)

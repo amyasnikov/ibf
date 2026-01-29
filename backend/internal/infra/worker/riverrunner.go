@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -29,7 +30,7 @@ func NewRiverRunner(pool *pgxpool.Pool, workers *river.Workers) (*RiverRunner, e
 	}, nil
 }
 
-func (r *RiverRunner) RunJob(ctx context.Context, args JobArgs) (job.Job, error) {
+func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return job.Job{}, err

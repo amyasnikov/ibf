@@ -81,16 +81,31 @@ func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...
 		if err != nil {
 			return nil, err
 		}
-		metaDS := meta.NewMetaWithCounters(ds, createdAt, updatedAt, []meta.Counter{dfCount})
+		metaDS := meta.NewMeta(ds, createdAt, updatedAt, dfCount)
 		datasources = append(datasources, metaDS)
 	}
 	return datasources, nil
 }
 
+func (r *DataSourceRepository) GetByDataFileID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+	sql := `SELECT
+			ds.id,
+			ds.name,
+			ds.type,
+			ds.type_values,
+			ds.created_at,
+			ds.updated_at,
+			COUNT(df.id) AS datafile_count
+		FROM data_sources ds
+		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
+		LEFT JOIN data_files df ON df.data_source_id = ds.id
+		GROUP BY
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`
+	return r.getOne(ctx, sql, id)
+}
+
 func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
-	row := r.db.getExec().QueryRow(
-		ctx,
-		`SELECT
+	sql := `SELECT
 			ds.id,
 			ds.name,
 			ds.type,
@@ -102,10 +117,11 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.With
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`,
-		id,
-	)
-
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`
+	return r.getOne(ctx, sql, id)
+}
+func (r *DataSourceRepository) getOne(ctx context.Context, sql string, args ...any) (meta.WithMeta[datasource.GenericDataSource], error) {
+	row := r.db.getExec().QueryRow(ctx, sql, args...)
 	var (
 		ds             datasource.GenericDataSource
 		typeStr        string
@@ -141,11 +157,11 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.With
 		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 
-	res := meta.NewMetaWithCounters(
+	res := meta.NewMeta(
 		ds,
 		createdAt,
 		updatedAt,
-		[]meta.Counter{{Name: "DataFile", Count: int(datafileCount)}},
+		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
 	)
 	return res, nil
 }

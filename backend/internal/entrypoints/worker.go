@@ -2,6 +2,9 @@ package entrypoints
 
 import (
 	"context"
+	"fmt"
+
+	"log/slog"
 
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
@@ -12,10 +15,9 @@ import (
 	"github.com/riverqueue/river/rivertype"
 )
 
-
 type SyncConfig struct {
 	FileBatchSize int
-	TmpDir    string
+	TmpDir        string
 }
 
 type WorkerConfig struct {
@@ -46,6 +48,8 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	host := fmt.Sprintf("%s:%d", pool.Config().ConnConfig.Host, pool.Config().ConnConfig.Port)
+	slog.Info("Worker started", "connected_to", host)
 	return client.Start(ctx)
 }
 

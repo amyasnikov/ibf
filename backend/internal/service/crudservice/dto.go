@@ -36,12 +36,13 @@ type DataSource struct {
 }
 
 type DataFileBrief struct {
-	ID        int64     `json:"id"`
-	Path      string    `json:"path"`
-	Checksum  string    `json:"checksum"`
-	IsUsed    bool      `json:"is_used"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	Path         string    `json:"path"`
+	Checksum     string    `json:"checksum"`
+	IsUsed       bool      `json:"is_used"`
+	DataSourceID int64     `json:"data_source_id"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type DataFileFull struct {

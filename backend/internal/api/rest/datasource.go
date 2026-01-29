@@ -11,6 +11,12 @@ type DataSourceController struct {
 	svc DataSourceService
 }
 
+func NewDataSourceController(svc DataSourceService) *DataSourceController {
+	return &DataSourceController{
+		svc: svc,
+	}
+}
+
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/datasources", func(c *gin.Context) {
 		var query pageQuery

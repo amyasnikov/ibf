@@ -11,8 +11,14 @@ type DataFileController struct {
 	svc DataFileService
 }
 
+func NewDataFileController(svc DataFileService) *DataFileController {
+	return &DataFileController{
+		svc: svc,
+	}
+}
+
 func (ctrl *DataFileController) list(r gin.IRouter) {
-	r.GET(":datasource_id/files", func(c *gin.Context) {
+	r.GET("/datasources/:datasource_id/files", func(c *gin.Context) {
 		datasourceID := extractDataSourceID(c)
 		if datasourceID <= 0 {
 			return

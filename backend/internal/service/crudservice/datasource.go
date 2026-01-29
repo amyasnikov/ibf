@@ -5,15 +5,23 @@ import (
 	"errors"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 )
 
 type DataSourceService struct {
 	withUoW   WithDataSourceUoW
 	withUoWTX WithDataSourceUoW
-	jobRunner JobRunner
+	jobRunner portsjobrunner.JobRunner
+}
+
+func NewDataSourceService(withReadUoW WithDataSourceUoW, withWriteUoW WithDataSourceUoW, jobRunner portsjobrunner.JobRunner) *DataSourceService {
+	return &DataSourceService{
+		withUoW:   withReadUoW,
+		withUoWTX: withWriteUoW,
+		jobRunner: jobRunner,
+	}
 }
 
 func (s *DataSourceService) List(ctx context.Context, page int, pageSize int) (res ListContainer[DataSource], e error) {
@@ -116,7 +124,7 @@ func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataS
 	return res
 }
 
-func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res job.Job, e error) {
+func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res Job, e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
@@ -125,10 +133,14 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res job
 		if !ds.Obj.SyncAvailable() {
 			return errors.New("data source is not syncable")
 		}
-		res, err = s.jobRunner.RunJob(ctx, &worker.SyncArgs{
+		jb, err := s.jobRunner.RunJob(ctx, &worker.SyncArgs{
 			DataSourceID: id,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		res, err = mapJob(jb)
+		return nil
 	})
 	return res, e
 }

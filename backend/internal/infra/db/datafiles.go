@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -26,7 +27,7 @@ func (r *DataFileRepository) CountByDataSourceID(ctx context.Context, id int64) 
 }
 
 func (r *DataFileRepository) GetBriefByDataSourceID(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
-	return r.getList(ctx, "SELECT id, path, checksum, is_used, created_at, updated_at FROM data_files WHERE data_source_id = $1", id)
+	return r.getList(ctx, "SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE data_source_id = $1", id)
 }
 
 func (r *DataFileRepository) GetBriefByDataSourceIDPage(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error) {
@@ -37,6 +38,7 @@ func (r *DataFileRepository) GetBriefByDataSourceIDPage(ctx context.Context, id 
 			path,
 			checksum,
 			is_used,
+			data_source_id,
 			created_at,
 			updated_at
 		FROM data_files df
@@ -57,12 +59,22 @@ func (r *DataFileRepository) getList(ctx context.Context, sql string, args ...an
 	defer rows.Close()
 	files := []meta.WithMeta[datasource.DataFile]{}
 	for rows.Next() {
-		var meta meta.WithMeta[datasource.DataFile]
-		err := rows.Scan(&meta.Obj.ID, &meta.Obj.Path, &meta.Obj.Checksum, &meta.Obj.IsUsed, &meta.CreatedAt, &meta.UpdatedAt)
+		var metafile meta.WithMeta[datasource.DataFile]
+		var dataSourceID int64
+		err := rows.Scan(
+			&metafile.Obj.ID,
+			&metafile.Obj.Path,
+			&metafile.Obj.Checksum,
+			&metafile.Obj.IsUsed,
+			&dataSourceID,
+			&metafile.CreatedAt,
+			&metafile.UpdatedAt,
+		)
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, meta)
+		metafile.SetRelatedFieldID("DataSource", dataSourceID)
+		files = append(files, metafile)
 	}
 	return files, nil
 }
@@ -121,16 +133,31 @@ func (r *DataFileRepository) BulkDelete(ctx context.Context, ids []int64) error 
 }
 
 func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT id, path, checksum, data, is_used, created_at, updated_at FROM data_files WHERE id = $1", id)
+	row := r.db.getExec().QueryRow(
+		ctx,
+		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE id = $1",
+		id,
+	)
+	var datafile datasource.DataFile
 	var metafile meta.WithMeta[datasource.DataFile]
-	err := row.Scan(&metafile.Obj.ID, &metafile.Obj.Path, &metafile.Obj.Checksum, &metafile.Obj.Data, &metafile.Obj.IsUsed, &metafile.CreatedAt, &metafile.UpdatedAt)
+	var dataSourceID int64
+	err := row.Scan(
+		&metafile.Obj.ID,
+		&metafile.Obj.Path,
+		&metafile.Obj.Checksum,
+		&metafile.Obj.IsUsed,
+		&dataSourceID,
+		&metafile.CreatedAt,
+		&metafile.UpdatedAt,
+	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return metafile, ErrNotFound
+			return meta.WithMeta[datasource.DataFile]{}, ErrNotFound
 		}
-		return metafile, err
+		return meta.WithMeta[datasource.DataFile]{}, err
 	}
-	return metafile, nil
+	metafile.SetRelatedFieldID("DataSource", dataSourceID)
+	return metafile.WithObj(datafile), nil
 }
 
 func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error) {
@@ -143,7 +170,7 @@ func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, dat
 		datafile.Data,
 		datafile.IsUsed,
 	)
-	var metafile meta.WithMeta[datasource.DataFile]
+	metafile := meta.NewMeta(datafile, time.Time{}, time.Time{}, meta.RelatedField{Name: "DataSource", ID: datasourceId})
 	err := row.Scan(&metafile.Obj.ID, &metafile.CreatedAt, &metafile.UpdatedAt)
 	if err != nil {
 		if dupErr := r.mapDataFileDuplicate(err, datasourceId, datafile.Path); dupErr != nil {

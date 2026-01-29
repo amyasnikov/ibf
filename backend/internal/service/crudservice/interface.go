@@ -3,7 +3,6 @@ package crudservice
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -27,15 +26,6 @@ type DataFileUoW interface {
 }
 
 type WithDataFileUoW func(context.Context, func(DataFileUoW) error) error
-
-type JobArgs interface {
-	Kind() string
-	SetJobID(id int64)
-}
-
-type JobRunner interface {
-	RunJob(ctx context.Context, args JobArgs) (job.Job, error)
-}
 
 type JobUoW interface {
 	BaseUoW

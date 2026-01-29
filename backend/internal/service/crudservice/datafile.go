@@ -12,6 +12,13 @@ type DataFileService struct {
 	withUoWTX WithDataFileUoW
 }
 
+func NewDataFileService(withReadUoW WithDataFileUoW, withWriteUoW WithDataFileUoW) *DataFileService {
+	return &DataFileService{
+		withUoW:   withReadUoW,
+		withUoWTX: withWriteUoW,
+	}
+}
+
 func (s *DataFileService) List(ctx context.Context, ds_id int64, page int, pageSize int) (res ListContainer[DataFileBrief], e error) {
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		count, err := uow.DataFileRepo().CountByDataSourceID(ctx, ds_id)
@@ -53,9 +60,9 @@ func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFu
 	return res, e
 }
 
-func (s *DataFileService) Create(ctx context.Context, ds_id int64, request DataFileCreateRequest) (res DataFileCreateResponse, e error) {
+func (s *DataFileService) Create(ctx context.Context, dsID int64, request DataFileCreateRequest) (res DataFileCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataFileUoW) error {
-		if err := s.checkDataSourceLocal(ctx, ds_id, uow); err != nil {
+		if err := s.getAndCheckDataSource(ctx, dsID, uow); err != nil {
 			return err
 		}
 		datafile := datasource.DataFile{
@@ -65,7 +72,7 @@ func (s *DataFileService) Create(ctx context.Context, ds_id int64, request DataF
 		if err := datafile.Validate(); err != nil {
 			return err
 		}
-		metaDatafile, err := uow.DataFileRepo().Create(ctx, ds_id, datafile)
+		metaDatafile, err := uow.DataFileRepo().Create(ctx, dsID, datafile)
 		if err != nil {
 			return err
 		}
@@ -79,24 +86,32 @@ func (s *DataFileService) Create(ctx context.Context, ds_id int64, request DataF
 	return res, e
 }
 
-func (s *DataFileService) checkDataSourceLocal(ctx context.Context, dsID int64, uow DataFileUoW) error {
-	ds, err := uow.DataSourceRepo().GetByID(ctx, dsID)
-	if err != nil {
-		return err
-	}
-	if ds.Obj.Type != datasource.DataSourceTypeLocal {
+func (s *DataFileService) checkDataSource(ds datasource.GenericDataSource) error {
+	if ds.Type != datasource.DataSourceTypeLocal {
 		return meta.NewEntityValErrorGeneral("Data File", "Data source is not a local data source")
 	}
 	return nil
 }
 
-func (s *DataFileService) Update(ctx context.Context, ds_id int64, id int64, request DataFileUpdateRequest) error {
+func (s *DataFileService) getAndCheckDataSource(ctx context.Context, dsID int64, uow DataFileUoW) error {
+	ds, err := uow.DataSourceRepo().GetByID(ctx, dsID)
+	if err != nil {
+		return err
+	}
+	return s.checkDataSource(ds.Obj)
+}
+
+func (s *DataFileService) Update(ctx context.Context, id int64, request DataFileUpdateRequest) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
 		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.checkDataSourceLocal(ctx, ds_id, uow); err != nil {
+		ds_id := datafile.GetRelatedFieldID("DataSource")
+		if ds_id <= 0 {
+			return meta.NewEntityValErrorGeneral("Data File", "Data source not found")
+		}
+		if err := s.getAndCheckDataSource(ctx, ds_id, uow); err != nil {
 			return err
 		}
 		if request.Path != nil {
@@ -112,9 +127,13 @@ func (s *DataFileService) Update(ctx context.Context, ds_id int64, id int64, req
 	})
 }
 
-func (s *DataFileService) Delete(ctx context.Context, ds_id int64, id int64) error {
+func (s *DataFileService) Delete(ctx context.Context, id int64) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
-		if err := s.checkDataSourceLocal(ctx, ds_id, uow); err != nil {
+		datasource, err := uow.DataSourceRepo().GetByDataFileID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.checkDataSource(datasource.Obj); err != nil {
 			return err
 		}
 		return uow.DataFileRepo().Delete(ctx, id)
@@ -131,11 +150,12 @@ func mapDataFilesBrief(items []meta.WithMeta[datasource.DataFile]) []DataFileBri
 
 func mapDataFileBrief(item meta.WithMeta[datasource.DataFile]) DataFileBrief {
 	return DataFileBrief{
-		ID:        item.Obj.ID,
-		Path:      item.Obj.Path,
-		Checksum:  item.Obj.Checksum,
-		IsUsed:    item.Obj.IsUsed,
-		CreatedAt: item.CreatedAt,
-		UpdatedAt: item.UpdatedAt,
+		ID:           item.Obj.ID,
+		Path:         item.Obj.Path,
+		Checksum:     item.Obj.Checksum,
+		IsUsed:       item.Obj.IsUsed,
+		DataSourceID: item.GetRelatedFieldID("DataSource"),
+		CreatedAt:    item.CreatedAt,
+		UpdatedAt:    item.UpdatedAt,
 	}
 }

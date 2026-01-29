@@ -156,4 +156,3 @@ func (s *GitSyncService) updateDB(ctx context.Context, cloneDir string, newFiles
 	}
 	return nil
 }
-

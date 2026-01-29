@@ -26,6 +26,7 @@ type DataSourceRepository interface {
 	Count(ctx context.Context) (int, error)
 	GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+	GetByDataFileID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	Create(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
 	Update(ctx context.Context, ds datasource.GenericDataSource) error
 	Delete(ctx context.Context, id int64) error

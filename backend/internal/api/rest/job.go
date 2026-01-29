@@ -10,6 +10,12 @@ type JobController struct {
 	svc JobService
 }
 
+func NewJobController(svc JobService) *JobController {
+	return &JobController{
+		svc: svc,
+	}
+}
+
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", func(c *gin.Context) {
 		var query pageQuery

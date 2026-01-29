@@ -1,24 +1,37 @@
 package meta
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 type WithMeta[T any] struct {
 	Obj             T
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	relatedCounters map[string]int
+	relatedFieldIDs map[string]int64
 }
 
-func NewMetaWithCounters[T any](obj T, createdAt time.Time, updatedAt time.Time, relatedCounters []Counter) WithMeta[T] {
-	relatedCountersMap := make(map[string]int)
-	for _, counter := range relatedCounters {
-		relatedCountersMap[counter.Name] = counter.Count
+func NewMeta[T any](obj T, createdAt time.Time, updatedAt time.Time, attrs ...metaAttr) WithMeta[T] {
+	counters := make(map[string]int)
+	fields := make(map[string]int64)
+	for _, attr := range attrs {
+		switch a := attr.(type) {
+		case Counter:
+			counters[a.Name] = a.Count
+		case RelatedField:
+			fields[a.Name] = a.ID
+		default:
+			panic(fmt.Sprintf("unknown meta attribute type: %T", a))
+		}
 	}
 	return WithMeta[T]{
 		Obj:             obj,
 		CreatedAt:       createdAt,
 		UpdatedAt:       updatedAt,
-		relatedCounters: relatedCountersMap,
+		relatedCounters: counters,
+		relatedFieldIDs: fields,
 	}
 }
 
@@ -40,6 +53,29 @@ func (w *WithMeta[T]) GetRelatedCounter(name string) int {
 	return -1
 }
 
+// -1 if not found
+// Keys = domain model name, e.g. "DataFile"
+func (w *WithMeta[T]) GetRelatedFieldID(name string) int64 {
+	if _, ok := w.relatedFieldIDs[name]; ok {
+		return w.relatedFieldIDs[name]
+	}
+	return -1
+}
+
+func (w *WithMeta[T]) SetCounter(name string, count int) {
+	if w.relatedCounters == nil {
+		w.relatedCounters = make(map[string]int)
+	}
+	w.relatedCounters[name] = count
+}
+
+func (w *WithMeta[T]) SetRelatedFieldID(name string, id int64) {
+	if w.relatedFieldIDs == nil {
+		w.relatedFieldIDs = make(map[string]int64)
+	}
+	w.relatedFieldIDs[name] = id
+}
+
 func ListRelatedCounters(objs []WithMeta[any]) map[string]int {
 	res := make(map[string]int)
 	for _, obj := range objs {
@@ -48,9 +84,4 @@ func ListRelatedCounters(objs []WithMeta[any]) map[string]int {
 		}
 	}
 	return res
-}
-
-type Counter struct {
-	Name  string
-	Count int
 }
