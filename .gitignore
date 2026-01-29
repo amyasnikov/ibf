@@ -28,6 +28,7 @@ coverage.*
 Thumbs.db
 
 ### IDEs / editors
+.cursor/
 .idea/
 *.iml
 .vscode/
