@@ -13,7 +13,12 @@ type WithMeta[T any] struct {
 	relatedFieldIDs map[string]int64
 }
 
-func NewMeta[T any](obj T, createdAt time.Time, updatedAt time.Time, attrs ...metaAttr) WithMeta[T] {
+func NewMeta[T any](
+	obj T,
+	createdAt time.Time,
+	updatedAt time.Time,
+	attrs ...metaAttr,
+) WithMeta[T] {
 	counters := make(map[string]int)
 	fields := make(map[string]int64)
 	for _, attr := range attrs {

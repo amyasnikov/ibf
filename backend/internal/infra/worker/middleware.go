@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 
+	"log/slog"
+
 	jobs "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
-	"log/slog"
 )
 
 // Wraps job execution with Job DB object. Inserts logger into context.
@@ -22,7 +23,11 @@ func NewJobLogMiddleware(withUoWTX WithJobUoW) *JobLogMiddleware {
 	}
 }
 
-func (m *JobLogMiddleware) Work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error) error {
+func (m *JobLogMiddleware) Work(
+	ctx context.Context,
+	job *rivertype.JobRow,
+	doInner func(ctx context.Context) error,
+) error {
 	err := m.withUoWTX(ctx, func(db JobUoW) error {
 		return m.work(ctx, job, doInner, db)
 	})
@@ -32,7 +37,12 @@ func (m *JobLogMiddleware) Work(ctx context.Context, job *rivertype.JobRow, doIn
 	return nil // do not retry
 }
 
-func (m *JobLogMiddleware) work(ctx context.Context, job *rivertype.JobRow, doInner func(ctx context.Context) error, db JobUoW) error {
+func (m *JobLogMiddleware) work(
+	ctx context.Context,
+	job *rivertype.JobRow,
+	doInner func(ctx context.Context) error,
+	db JobUoW,
+) error {
 	dbJobID := m.extractJobID(job)
 	dbJob, err := m.ensureJob(ctx, db, dbJobID, jobs.Workflow(job.Kind), job.EncodedArgs)
 	if err != nil {
@@ -47,7 +57,13 @@ func (m *JobLogMiddleware) work(ctx context.Context, job *rivertype.JobRow, doIn
 	}
 }
 
-func (m *JobLogMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64, workflow jobs.Workflow, encodedArgs []byte) (jobs.Job, error) {
+func (m *JobLogMiddleware) ensureJob(
+	ctx context.Context,
+	db JobUoW,
+	jobID int64,
+	workflow jobs.Workflow,
+	encodedArgs []byte,
+) (jobs.Job, error) {
 	if jobID == 0 {
 		return db.JobRepo().StartNew(ctx, workflow, encodedArgs)
 	}
@@ -67,7 +83,13 @@ func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {
 	return args.JobID
 }
 
-func (m *JobLogMiddleware) failJob(ctx context.Context, db JobUoW, dbJob jobs.Job, logger *jobs.JobLogger, cause error) error {
+func (m *JobLogMiddleware) failJob(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	logger *jobs.JobLogger,
+	cause error,
+) error {
 	if logger != nil {
 		dbJob.Logs = append(dbJob.Logs, logger.Logs()...)
 	}
@@ -78,7 +100,12 @@ func (m *JobLogMiddleware) failJob(ctx context.Context, db JobUoW, dbJob jobs.Jo
 	return cause
 }
 
-func (m *JobLogMiddleware) completeJob(ctx context.Context, db JobUoW, dbJob jobs.Job, logger *jobs.JobLogger) error {
+func (m *JobLogMiddleware) completeJob(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	logger *jobs.JobLogger,
+) error {
 	if logger != nil {
 		dbJob.Logs = append(dbJob.Logs, logger.Logs()...)
 	}

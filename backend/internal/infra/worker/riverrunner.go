@@ -40,7 +40,13 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 	if err != nil {
 		return job.Job{}, err
 	}
-	row := tx.QueryRow(ctx, "INSERT INTO jobs (workflow, status, arguments) VALUES ($1, $2, $3) RETURNING id", args.Kind(), job.JobStatusPending, marshalledArgs)
+	row := tx.QueryRow(
+		ctx,
+		"INSERT INTO jobs (workflow, status, arguments) VALUES ($1, $2, $3) RETURNING id",
+		args.Kind(),
+		job.JobStatusPending,
+		marshalledArgs,
+	)
 	var id int64
 	if err := row.Scan(&id); err != nil {
 		return job.Job{}, err
@@ -50,5 +56,10 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 	if err != nil {
 		return job.Job{}, err
 	}
-	return job.Job{ID: id, Workflow: job.Workflow(args.Kind()), Status: job.JobStatusPending, Arguments: marshalledArgs}, nil
+	return job.Job{
+		ID:        id,
+		Workflow:  job.Workflow(args.Kind()),
+		Status:    job.JobStatusPending,
+		Arguments: marshalledArgs,
+	}, nil
 }

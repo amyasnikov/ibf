@@ -26,7 +26,11 @@ func (r *DataSourceRepository) Count(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func (r *DataSourceRepository) GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) GetAllPage(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) ([]meta.WithMeta[datasource.GenericDataSource], error) {
 	return r.getList(ctx, `SELECT
 			ds.id,
 			ds.name,
@@ -45,7 +49,11 @@ func (r *DataSourceRepository) GetAllPage(ctx context.Context, page int, pageSiz
 	)
 }
 
-func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...any) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) getList(
+	ctx context.Context,
+	sql string,
+	args ...any,
+) ([]meta.WithMeta[datasource.GenericDataSource], error) {
 	rows, err := r.db.getExec().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -87,7 +95,10 @@ func (r *DataSourceRepository) getList(ctx context.Context, sql string, args ...
 	return datasources, nil
 }
 
-func (r *DataSourceRepository) GetByDataFileID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) GetByDataFileID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
 	sql := `SELECT
 			ds.id,
 			ds.name,
@@ -104,7 +115,10 @@ func (r *DataSourceRepository) GetByDataFileID(ctx context.Context, id int64) (m
 	return r.getOne(ctx, sql, id)
 }
 
-func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
 	sql := `SELECT
 			ds.id,
 			ds.name,
@@ -120,7 +134,12 @@ func (r *DataSourceRepository) GetByID(ctx context.Context, id int64) (meta.With
 			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`
 	return r.getOne(ctx, sql, id)
 }
-func (r *DataSourceRepository) getOne(ctx context.Context, sql string, args ...any) (meta.WithMeta[datasource.GenericDataSource], error) {
+
+func (r *DataSourceRepository) getOne(
+	ctx context.Context,
+	sql string,
+	args ...any,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(ctx, sql, args...)
 	var (
 		ds             datasource.GenericDataSource
@@ -166,7 +185,10 @@ func (r *DataSourceRepository) getOne(ctx context.Context, sql string, args ...a
 	return res, nil
 }
 
-func (r *DataSourceRepository) Create(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
+func (r *DataSourceRepository) Create(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
 		"INSERT INTO data_sources (name, type, type_values) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at",
@@ -240,7 +262,8 @@ func normalizeTypeValues(values map[string]any) map[string]any {
 
 func mapDataSourceNameDuplicate(err error, name string) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "data_sources_name_uniq" {
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
+		pgErr.ConstraintName == "data_sources_name_uniq" {
 		return meta.NewDuplicateFieldError("Data Source", map[string]string{"Name": name})
 	}
 	return nil

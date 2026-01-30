@@ -10,8 +10,8 @@ type ListContainer[T any] struct {
 }
 
 type DataSourceCreateRequest struct {
-	Name       string         `json:"name" binding:"required"`
-	Type       string         `json:"type" binding:"required"`
+	Name       string         `json:"name"        binding:"required"`
+	Type       string         `json:"type"        binding:"required"`
 	TypeValues map[string]any `json:"type_values"`
 }
 

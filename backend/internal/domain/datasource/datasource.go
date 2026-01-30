@@ -37,7 +37,10 @@ func (d LocalDataSource) validateName() error {
 		return meta.NewFieldError("name", "Name must not be '.' or '..'")
 	}
 	if !dataSourceNameRe.MatchString(d.Name) {
-		return meta.NewFieldError("name", "Name contains invalid characters; allowed: A-Z a-z 0-9 . _ -")
+		return meta.NewFieldError(
+			"name",
+			"Name contains invalid characters; allowed: A-Z a-z 0-9 . _ -",
+		)
 	}
 	return nil
 }

@@ -17,7 +17,8 @@ type DataFileRepository struct {
 }
 
 func (r *DataFileRepository) CountByDataSourceID(ctx context.Context, id int64) (int, error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM data_files WHERE data_source_id = $1", id)
+	row := r.db.getExec().
+		QueryRow(ctx, "SELECT COUNT(*) FROM data_files WHERE data_source_id = $1", id)
 	var count int
 	err := row.Scan(&count)
 	if err != nil {
@@ -26,11 +27,23 @@ func (r *DataFileRepository) CountByDataSourceID(ctx context.Context, id int64) 
 	return count, nil
 }
 
-func (r *DataFileRepository) GetBriefByDataSourceID(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
-	return r.getList(ctx, "SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE data_source_id = $1", id)
+func (r *DataFileRepository) GetBriefByDataSourceID(
+	ctx context.Context,
+	id int64,
+) ([]meta.WithMeta[datasource.DataFile], error) {
+	return r.getList(
+		ctx,
+		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE data_source_id = $1",
+		id,
+	)
 }
 
-func (r *DataFileRepository) GetBriefByDataSourceIDPage(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error) {
+func (r *DataFileRepository) GetBriefByDataSourceIDPage(
+	ctx context.Context,
+	id int64,
+	page int,
+	pageSize int,
+) ([]meta.WithMeta[datasource.DataFile], error) {
 	return r.getList(
 		ctx,
 		`SELECT
@@ -51,7 +64,11 @@ func (r *DataFileRepository) GetBriefByDataSourceIDPage(ctx context.Context, id 
 	)
 }
 
-func (r *DataFileRepository) getList(ctx context.Context, sql string, args ...any) ([]meta.WithMeta[datasource.DataFile], error) {
+func (r *DataFileRepository) getList(
+	ctx context.Context,
+	sql string,
+	args ...any,
+) ([]meta.WithMeta[datasource.DataFile], error) {
 	rows, err := r.db.getExec().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -87,7 +104,10 @@ func (r *DataFileRepository) FillContents(ctx context.Context, df *datasource.Da
 	return nil
 }
 
-func (r *DataFileRepository) BulkCreate(ctx context.Context, datafiles []datasource.DataFile) error {
+func (r *DataFileRepository) BulkCreate(
+	ctx context.Context,
+	datafiles []datasource.DataFile,
+) error {
 	rows := make([][]any, 0, len(datafiles))
 	for _, df := range datafiles {
 		rows = append(rows, []any{df.Path, df.Data, df.Checksum, df.IsUsed})
@@ -101,7 +121,10 @@ func (r *DataFileRepository) BulkCreate(ctx context.Context, datafiles []datasou
 	return err
 }
 
-func (r *DataFileRepository) BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error {
+func (r *DataFileRepository) BulkUpdate(
+	ctx context.Context,
+	datafiles []datasource.DataFile,
+) error {
 	if len(datafiles) == 0 {
 		return nil
 	}
@@ -132,7 +155,10 @@ func (r *DataFileRepository) BulkDelete(ctx context.Context, ids []int64) error 
 	return err
 }
 
-func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+func (r *DataFileRepository) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
 		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE id = $1",
@@ -160,7 +186,11 @@ func (r *DataFileRepository) GetByID(ctx context.Context, id int64) (meta.WithMe
 	return metafile.WithObj(datafile), nil
 }
 
-func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error) {
+func (r *DataFileRepository) Create(
+	ctx context.Context,
+	datasourceId int64,
+	datafile datasource.DataFile,
+) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
 		"INSERT INTO data_files (data_source_id, path, checksum, data, is_used) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at, updated_at",
@@ -170,7 +200,12 @@ func (r *DataFileRepository) Create(ctx context.Context, datasourceId int64, dat
 		datafile.Data,
 		datafile.IsUsed,
 	)
-	metafile := meta.NewMeta(datafile, time.Time{}, time.Time{}, meta.RelatedField{Name: "DataSource", ID: datasourceId})
+	metafile := meta.NewMeta(
+		datafile,
+		time.Time{},
+		time.Time{},
+		meta.RelatedField{Name: "DataSource", ID: datasourceId},
+	)
 	err := row.Scan(&metafile.Obj.ID, &metafile.CreatedAt, &metafile.UpdatedAt)
 	if err != nil {
 		if dupErr := r.mapDataFileDuplicate(err, datasourceId, datafile.Path); dupErr != nil {
@@ -214,9 +249,14 @@ func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *DataFileRepository) mapDataFileDuplicate(err error, dataSourceID int64, path string) error {
+func (r *DataFileRepository) mapDataFileDuplicate(
+	err error,
+	dataSourceID int64,
+	path string,
+) error {
 	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != "data_files_data_source_id_path_uniq" {
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" ||
+		pgErr.ConstraintName != "data_files_data_source_id_path_uniq" {
 		return nil
 	}
 	fields := map[string]string{"Path": path}

@@ -50,10 +50,22 @@ func migrationCommandDefs() []migrationCommandDef {
 		{use: "up", short: "Apply all pending migrations", command: entrypoints.CommandUp},
 		{use: "down", short: "Rollback a single migration", command: entrypoints.CommandDown},
 		{use: "status", short: "Show migration status", command: entrypoints.CommandStatus},
-		{use: "up-to", short: "Apply migrations up to a target version", command: entrypoints.CommandUpTo},
+		{
+			use:     "up-to",
+			short:   "Apply migrations up to a target version",
+			command: entrypoints.CommandUpTo,
+		},
 		{use: "up-by-one", short: "Apply a single migration", command: entrypoints.CommandUpByOne},
-		{use: "down-to", short: "Rollback migrations down to a target version", command: entrypoints.CommandDownTo},
-		{use: "redo", short: "Rollback and re-apply the latest migration", command: entrypoints.CommandRedo},
+		{
+			use:     "down-to",
+			short:   "Rollback migrations down to a target version",
+			command: entrypoints.CommandDownTo,
+		},
+		{
+			use:     "redo",
+			short:   "Rollback and re-apply the latest migration",
+			command: entrypoints.CommandRedo,
+		},
 		{use: "reset", short: "Rollback all migrations", command: entrypoints.CommandReset},
 	}
 }

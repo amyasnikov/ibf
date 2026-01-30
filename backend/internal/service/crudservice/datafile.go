@@ -12,14 +12,22 @@ type DataFileService struct {
 	withUoWTX WithDataFileUoW
 }
 
-func NewDataFileService(withReadUoW WithDataFileUoW, withWriteUoW WithDataFileUoW) *DataFileService {
+func NewDataFileService(
+	withReadUoW WithDataFileUoW,
+	withWriteUoW WithDataFileUoW,
+) *DataFileService {
 	return &DataFileService{
 		withUoW:   withReadUoW,
 		withUoWTX: withWriteUoW,
 	}
 }
 
-func (s *DataFileService) List(ctx context.Context, ds_id int64, page int, pageSize int) (res ListContainer[DataFileBrief], e error) {
+func (s *DataFileService) List(
+	ctx context.Context,
+	ds_id int64,
+	page int,
+	pageSize int,
+) (res ListContainer[DataFileBrief], e error) {
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		count, err := uow.DataFileRepo().CountByDataSourceID(ctx, ds_id)
 		if err != nil {
@@ -60,7 +68,11 @@ func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFu
 	return res, e
 }
 
-func (s *DataFileService) Create(ctx context.Context, dsID int64, request DataFileCreateRequest) (res DataFileCreateResponse, e error) {
+func (s *DataFileService) Create(
+	ctx context.Context,
+	dsID int64,
+	request DataFileCreateRequest,
+) (res DataFileCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataFileUoW) error {
 		if err := s.getAndCheckDataSource(ctx, dsID, uow); err != nil {
 			return err
@@ -93,7 +105,11 @@ func (s *DataFileService) checkDataSource(ds datasource.GenericDataSource) error
 	return nil
 }
 
-func (s *DataFileService) getAndCheckDataSource(ctx context.Context, dsID int64, uow DataFileUoW) error {
+func (s *DataFileService) getAndCheckDataSource(
+	ctx context.Context,
+	dsID int64,
+	uow DataFileUoW,
+) error {
 	ds, err := uow.DataSourceRepo().GetByID(ctx, dsID)
 	if err != nil {
 		return err
@@ -101,7 +117,11 @@ func (s *DataFileService) getAndCheckDataSource(ctx context.Context, dsID int64,
 	return s.checkDataSource(ds.Obj)
 }
 
-func (s *DataFileService) Update(ctx context.Context, id int64, request DataFileUpdateRequest) error {
+func (s *DataFileService) Update(
+	ctx context.Context,
+	id int64,
+	request DataFileUpdateRequest,
+) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
 		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
 		if err != nil {

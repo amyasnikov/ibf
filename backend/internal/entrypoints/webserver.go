@@ -44,7 +44,11 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
 }
 
-func (c WebServerConfig) addDatasources(r gin.IRouter, pool *pgxpool.Pool, runner jobrunner.JobRunner) {
+func (c WebServerConfig) addDatasources(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	runner jobrunner.JobRunner,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.DataSourceUoW {
 		return db.NewPgUoW(conn)
 	})

@@ -16,7 +16,11 @@ type DataSourceService struct {
 	jobRunner portsjobrunner.JobRunner
 }
 
-func NewDataSourceService(withReadUoW WithDataSourceUoW, withWriteUoW WithDataSourceUoW, jobRunner portsjobrunner.JobRunner) *DataSourceService {
+func NewDataSourceService(
+	withReadUoW WithDataSourceUoW,
+	withWriteUoW WithDataSourceUoW,
+	jobRunner portsjobrunner.JobRunner,
+) *DataSourceService {
 	return &DataSourceService{
 		withUoW:   withReadUoW,
 		withUoWTX: withWriteUoW,
@@ -24,7 +28,11 @@ func NewDataSourceService(withReadUoW WithDataSourceUoW, withWriteUoW WithDataSo
 	}
 }
 
-func (s *DataSourceService) List(ctx context.Context, page int, pageSize int) (res ListContainer[DataSource], e error) {
+func (s *DataSourceService) List(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) (res ListContainer[DataSource], e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		count, err := uow.DataSourceRepo().Count(ctx)
 		if err != nil {
@@ -57,7 +65,10 @@ func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSour
 	return res, e
 }
 
-func (s *DataSourceService) Create(ctx context.Context, request DataSourceCreateRequest) (res DataSourceCreateResponse, e error) {
+func (s *DataSourceService) Create(
+	ctx context.Context,
+	request DataSourceCreateRequest,
+) (res DataSourceCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		typ, err := datasource.ParseDataSourceType(request.Type)
 		if err != nil {
@@ -84,7 +95,11 @@ func (s *DataSourceService) Create(ctx context.Context, request DataSourceCreate
 	return res, e
 }
 
-func (s *DataSourceService) Update(ctx context.Context, id int64, request DataSourceUpdateRequest) error {
+func (s *DataSourceService) Update(
+	ctx context.Context,
+	id int64,
+	request DataSourceUpdateRequest,
+) error {
 	return s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		changes := false
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)

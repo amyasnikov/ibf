@@ -36,7 +36,11 @@ func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 	return res, e
 }
 
-func (s *JobService) GetAllPage(ctx context.Context, page int, pageSize int) (res ListContainer[Job], e error) {
+func (s *JobService) GetAllPage(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) (res ListContainer[Job], e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		items, err := uow.JobRepo().GetAllPage(ctx, page, pageSize)
 		if err != nil {

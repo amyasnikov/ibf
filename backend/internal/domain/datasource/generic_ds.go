@@ -26,7 +26,11 @@ func (d GenericDataSource) SyncAvailable() bool {
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 	if d.Type != DataSourceTypeLocal {
-		return LocalDataSource{}, fmt.Errorf("data source type is %q, not %q", d.Type, DataSourceTypeLocal)
+		return LocalDataSource{}, fmt.Errorf(
+			"data source type is %q, not %q",
+			d.Type,
+			DataSourceTypeLocal,
+		)
 	}
 	return LocalDataSource{
 		ID:        d.ID,
@@ -66,7 +70,11 @@ func (d *GenericDataSource) Validate() error {
 
 func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 	if d.Type != DataSourceTypeGit {
-		return GitDataSource{}, fmt.Errorf("data source type is %q, not %q", d.Type, DataSourceTypeGit)
+		return GitDataSource{}, fmt.Errorf(
+			"data source type is %q, not %q",
+			d.Type,
+			DataSourceTypeGit,
+		)
 	}
 	errs := meta.NewEntityValidationError("Data Source")
 	local, err := d.AsLocalDataSource()

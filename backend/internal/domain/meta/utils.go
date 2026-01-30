@@ -19,7 +19,10 @@ func ValidateFieldLength(fieldName string, value string, minLength int, maxLengt
 		return NewFieldError(fieldName, msg)
 	}
 	if len(value) > maxLength {
-		return NewFieldError(fieldName, fmt.Sprintf("Field must be less than %d characters", maxLength))
+		return NewFieldError(
+			fieldName,
+			fmt.Sprintf("Field must be less than %d characters", maxLength),
+		)
 	}
 	return nil
 }

@@ -50,7 +50,15 @@ func (r *JobRepository) getList(ctx context.Context, sql string, args ...any) ([
 			startedAt  time.Time
 			finishedAt time.Time
 		)
-		if err := rows.Scan(&jb.ID, &workflow, &status, &argsJSON, &logsJSON, &startedAt, &finishedAt); err != nil {
+		if err := rows.Scan(
+			&jb.ID,
+			&workflow,
+			&status,
+			&argsJSON,
+			&logsJSON,
+			&startedAt,
+			&finishedAt,
+		); err != nil {
 			return nil, err
 		}
 		jb.Workflow = job.Workflow(workflow)
@@ -83,7 +91,15 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		startedAt  time.Time
 		finishedAt time.Time
 	)
-	if err := row.Scan(&jb.ID, &workflow, &status, &argsJSON, &logsJSON, &startedAt, &finishedAt); err != nil {
+	if err := row.Scan(
+		&jb.ID,
+		&workflow,
+		&status,
+		&argsJSON,
+		&logsJSON,
+		&startedAt,
+		&finishedAt,
+	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return job.Job{}, ErrNotFound
 		}
@@ -141,7 +157,11 @@ func (r *JobRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *JobRepository) StartNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error) {
+func (r *JobRepository) StartNew(
+	ctx context.Context,
+	wf job.Workflow,
+	arguments []byte,
+) (job.Job, error) {
 	jb := job.Job{
 		Workflow: wf,
 		Status:   job.JobStatusRunning,
