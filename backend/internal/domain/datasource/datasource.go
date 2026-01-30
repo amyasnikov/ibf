@@ -9,9 +9,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
-var gitBranchFormatRe = regexp.MustCompile(
-	`^(?!-)(?!.*\.\.)(?!.*//)(?!.*\/$)(?!.*(?:^|/)\.)(?!.*\.(?:/|$))(?!.*(?:^|/)[^/]*\.lock(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$`,
-)
+var gitBranchFormatRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$`)
 
 var dataSourceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]+$`)
 
@@ -63,7 +61,7 @@ type GitDataSource struct {
 	LastSynced      *time.Time
 }
 
-func (d GitDataSource) TypeValues() map[string]any {
+func (d *GitDataSource) TypeValues() map[string]any {
 	return map[string]any{
 		"url":              d.URL,
 		"branch":           d.Branch,
@@ -74,7 +72,7 @@ func (d GitDataSource) TypeValues() map[string]any {
 	}
 }
 
-func (d GitDataSource) validateURL() error {
+func (d *GitDataSource) validateURL() error {
 	if err := meta.ValidateFieldLength("url", d.URL, 1, 255); err != nil {
 		return err
 	}
@@ -84,17 +82,41 @@ func (d GitDataSource) validateURL() error {
 	return nil
 }
 
-func (d GitDataSource) validateBranch() error {
+func (d *GitDataSource) validateBranch() error {
 	if err := meta.ValidateFieldLength("branch", d.Branch, 1, 255); err != nil {
 		return err
 	}
+	invalidFormatError := meta.NewFieldError("branch", "Field has invalid format")
+	if strings.HasPrefix(d.Branch, "-") {
+		return invalidFormatError
+	}
+	if strings.Contains(d.Branch, "..") {
+		return invalidFormatError
+	}
+	if strings.Contains(d.Branch, "//") {
+		return invalidFormatError
+	}
+	if strings.HasSuffix(d.Branch, "/") {
+		return invalidFormatError
+	}
+	if strings.HasPrefix(d.Branch, ".") || strings.Contains(d.Branch, "/.") {
+		return invalidFormatError
+	}
+	if strings.Contains(d.Branch, ".lock") {
+		parts := strings.Split(d.Branch, "/")
+		for _, part := range parts {
+			if strings.HasSuffix(part, ".lock") {
+				return invalidFormatError
+			}
+		}
+	}
 	if !gitBranchFormatRe.MatchString(d.Branch) {
-		return meta.NewFieldError("branch", "Field has invalid format")
+		return invalidFormatError
 	}
 	return nil
 }
 
-func (d GitDataSource) validateUsernamePassword() error {
+func (d *GitDataSource) validateUsernamePassword() error {
 	if d.Username == "" && d.Password != "" {
 		return meta.NewFieldError("username", "Field is required if password is provided")
 	}
@@ -118,7 +140,7 @@ func (d *GitDataSource) Validate() error {
 	return errs.Err()
 }
 
-func (d GitDataSource) ShouldInclude(path string) bool {
+func (d *GitDataSource) ShouldInclude(path string) bool {
 	for _, pattern := range d.IncludePatterns {
 		if match, err := filepath.Match(pattern, path); err == nil && match {
 			return true

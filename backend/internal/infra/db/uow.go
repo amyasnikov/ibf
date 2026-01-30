@@ -3,8 +3,9 @@ package db
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type PgUoW struct {

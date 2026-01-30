@@ -1,5 +1,5 @@
 package db
 
-func getPageOffset(page int, pageSize int) int {
+func getPageOffset(page, pageSize int) int {
 	return (page - 1) * pageSize
 }

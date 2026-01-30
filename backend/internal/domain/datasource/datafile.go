@@ -70,7 +70,7 @@ func (d *DataFile) WriteDown(dir string) error {
 	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filePath, d.Data, 0644)
+	return os.WriteFile(filePath, d.Data, 0o644)
 }
 
 func (d *DataFile) HasChanged(dir string) (bool, error) {
@@ -82,9 +82,9 @@ func (d *DataFile) HasChanged(dir string) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	if md5, err := d.GetChecksum(); err != nil {
+	if checksum, err := d.GetChecksum(); err != nil {
 		return true, err
-	} else if md5 == realMd5 {
+	} else if checksum == realMd5 {
 		return false, nil
 	}
 	return true, nil

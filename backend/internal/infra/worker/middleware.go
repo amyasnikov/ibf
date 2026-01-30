@@ -6,10 +6,15 @@ import (
 
 	"log/slog"
 
-	jobs "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
+
+	jobs "github.com/amyasnikov/iacinator/internal/domain/job"
 )
+
+type contextKey string
+
+const loggerContextKey contextKey = "logger"
 
 // Wraps job execution with Job DB object. Inserts logger into context.
 type JobLogMiddleware struct {
@@ -49,7 +54,7 @@ func (m *JobLogMiddleware) work(
 		return err
 	}
 	logger := &jobs.JobLogger{}
-	ctx = context.WithValue(ctx, "logger", logger)
+	ctx = context.WithValue(ctx, loggerContextKey, logger)
 	if err := doInner(ctx); err != nil {
 		return m.failJob(ctx, db, dbJob, logger, err)
 	} else {

@@ -3,8 +3,9 @@ package rest
 import (
 	"net/http"
 
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 )
 
 type DataSourceController struct {
@@ -20,7 +21,10 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/datasources", func(c *gin.Context) {
 		var query pageQuery
-		c.BindQuery(&query)
+		if err := c.BindQuery(&query); err != nil {
+			handleError(c, err)
+			return
+		}
 		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
 		if err != nil {
 			handleError(c, err)
@@ -48,7 +52,10 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 func (ctrl *DataSourceController) create(r gin.IRouter) {
 	r.POST("/datasources", func(c *gin.Context) {
 		var request crudservice.DataSourceCreateRequest
-		c.BindJSON(&request)
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
 		item, err := ctrl.svc.Create(c.Request.Context(), request)
 		if err != nil {
 			handleError(c, err)
@@ -65,7 +72,10 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 			return
 		}
 		var request crudservice.DataSourceUpdateRequest
-		c.BindJSON(&request)
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
 		err := ctrl.svc.Update(c.Request.Context(), id, request)
 		if err != nil {
 			handleError(c, err)

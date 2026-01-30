@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
 	"github.com/spf13/cobra"
+
+	"github.com/amyasnikov/iacinator/internal/entrypoints"
 )
 
 const (

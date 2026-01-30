@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+
+	"github.com/amyasnikov/iacinator/internal/domain/job"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 )
 
 type RiverRunner struct {

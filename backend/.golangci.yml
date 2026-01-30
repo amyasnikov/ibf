@@ -10,41 +10,46 @@ linters:
   disable-all: true
   enable:
     - bodyclose
-    - errcheck
+    - errorlint
     - gocritic
     - govet
     - ineffassign
     - staticcheck
     - unused
+    # - recvcheck
+  disable:
+    - errcheck
+  settings:
+    gocritic:
+      disabled-checks:
+        - ifElseChain
+        - unnamedResult
+        - hugeParam
+      enabled-tags:
+       - diagnostic
+       - performance
+       - style
 
 formatters:
   enable:
     - gofmt
     - goimports
     - golines
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/amyasnikov/iacinator
+    golines:
+      max-len: 120
 
-linters-settings:
-  gocritic:
-    enabled-tags:
-      - diagnostic
-      - performance
-      - style
 
-formatters-settings:
-  goimports:
-    local-prefixes:
-      - github.com/amyasnikov/iacinator
-  golines:
-    max-len: 120
 
 issues:
   exclude-use-default: true
   exclude-rules:
     - path: ".*_test\\.go"
       linters:
-        - errcheck
         - gocritic
     - path: ".*(generated|gen)\\.go"
       linters:
-        - errcheck
         - gocritic

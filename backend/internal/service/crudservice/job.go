@@ -13,7 +13,7 @@ type JobService struct {
 	withUoWTX WithJobUoW
 }
 
-func NewJobService(withReadUoW WithJobUoW, withWriteUoW WithJobUoW) *JobService {
+func NewJobService(withReadUoW, withWriteUoW WithJobUoW) *JobService {
 	return &JobService{
 		withUoW:   withReadUoW,
 		withUoWTX: withWriteUoW,

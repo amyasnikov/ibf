@@ -3,8 +3,9 @@ package rest
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 )
 
 type DataSourceService interface {

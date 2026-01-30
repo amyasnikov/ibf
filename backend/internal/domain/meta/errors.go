@@ -1,13 +1,16 @@
 package meta
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 type FieldError struct {
 	FieldName    string `json:"field_name"`
 	ErrorMessage string `json:"error_message"`
 }
 
-func NewFieldError(fieldName string, errorMessage string) FieldError {
+func NewFieldError(fieldName, errorMessage string) FieldError {
 	return FieldError{
 		FieldName:    fieldName,
 		ErrorMessage: errorMessage,
@@ -32,7 +35,7 @@ func NewEntityValidationError(entity string) EntityValidationError {
 	}
 }
 
-func NewEntityValErrorGeneral(entity string, errorMessage string) EntityValidationError {
+func NewEntityValErrorGeneral(entity, errorMessage string) EntityValidationError {
 	return EntityValidationError{
 		Entity:        entity,
 		FieldErrors:   []FieldError{},
@@ -64,7 +67,8 @@ func (e *EntityValidationError) AddError(err error) {
 	if err == nil {
 		return
 	}
-	if fieldError, ok := err.(FieldError); ok {
+	var fieldError FieldError
+	if errors.As(err, &fieldError) {
 		e.FieldErrors = append(e.FieldErrors, fieldError)
 	} else {
 		e.GeneralErrors = append(e.GeneralErrors, err.Error())

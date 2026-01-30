@@ -149,11 +149,11 @@ func (s *DataFileService) Update(
 
 func (s *DataFileService) Delete(ctx context.Context, id int64) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
-		datasource, err := uow.DataSourceRepo().GetByDataFileID(ctx, id)
+		ds, err := uow.DataSourceRepo().GetByDataFileID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.checkDataSource(datasource.Obj); err != nil {
+		if err := s.checkDataSource(ds.Obj); err != nil {
 			return err
 		}
 		return uow.DataFileRepo().Delete(ctx, id)

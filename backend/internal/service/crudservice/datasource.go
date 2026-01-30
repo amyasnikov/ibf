@@ -155,7 +155,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res Job
 			return err
 		}
 		res, err = mapJob(jb)
-		return nil
+		return err
 	})
 	return res, e
 }

@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
 	"github.com/spf13/cobra"
+
+	"github.com/amyasnikov/iacinator/internal/entrypoints"
 )
 
 const defaultBind = "127.0.0.1:8009"

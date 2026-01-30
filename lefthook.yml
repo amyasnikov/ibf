@@ -1,0 +1,7 @@
+pre-commit:
+  parallel: false
+  commands:
+    golangci-lint-fmt:
+      run: golangci-lint fmt --config backend/.golangci.yml backend/...
+    golangci-lint-run:
+      run: golangci-lint run --config backend/.golangci.yml backend/...

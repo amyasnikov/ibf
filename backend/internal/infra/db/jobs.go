@@ -6,15 +6,16 @@ import (
 	"errors"
 	"time"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 )
 
 type JobRepository struct {
 	db *connProxy
 }
 
-func (r *JobRepository) GetAllPage(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+func (r *JobRepository) GetAllPage(ctx context.Context, page, pageSize int) ([]job.Job, error) {
 	return r.getList(
 		ctx,
 		`SELECT

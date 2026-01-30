@@ -66,7 +66,10 @@ func (s *GitSyncService) sync(
 	newFiles := []string{}
 	filesToUpdate := []datasource.DataFile{}
 	filesToDelete := []int64{}
-	err = filepath.WalkDir(cloneDir, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(cloneDir, func(path string, d fs.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}

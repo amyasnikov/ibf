@@ -64,13 +64,13 @@ func (j *Job) Complete() {
 	j.CompletedAt = &now
 }
 
-func (j *Job) Fail(error string) {
+func (j *Job) Fail(errStr string) {
 	j.Status = JobStatusFailed
 	now := time.Now()
 	j.CompletedAt = &now
 	j.Logs = append(j.Logs, LogMessage{
 		Timestamp: time.Now(),
-		Message:   error,
+		Message:   errStr,
 		Level:     LogLevelError,
 	})
 }

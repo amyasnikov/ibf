@@ -3,8 +3,9 @@ package rest
 import (
 	"net/http"
 
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 )
 
 type DataFileController struct {
@@ -24,7 +25,10 @@ func (ctrl *DataFileController) list(r gin.IRouter) {
 			return
 		}
 		var query pageQuery
-		c.BindQuery(&query)
+		if err := c.BindQuery(&query); err != nil {
+			handleError(c, err)
+			return
+		}
 		items, err := ctrl.svc.List(c.Request.Context(), datasourceID, query.Page, query.Size)
 		if err != nil {
 			handleError(c, err)
@@ -56,7 +60,10 @@ func (ctrl *DataFileController) create(r gin.IRouter) {
 			return
 		}
 		var request crudservice.DataFileCreateRequest
-		c.BindJSON(&request)
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
 		item, err := ctrl.svc.Create(c.Request.Context(), datasourceID, request)
 		if err != nil {
 			handleError(c, err)
@@ -73,7 +80,10 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 			return
 		}
 		var request crudservice.DataFileUpdateRequest
-		c.BindJSON(&request)
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
 		err := ctrl.svc.Update(c.Request.Context(), id, request)
 		if err != nil {
 			handleError(c, err)

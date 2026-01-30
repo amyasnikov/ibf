@@ -6,13 +6,14 @@ import (
 
 	"log/slog"
 
-	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
-	"github.com/amyasnikov/iacinator/internal/service/dataservice"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
+
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	"github.com/amyasnikov/iacinator/internal/service/dataservice"
 )
 
 type SyncConfig struct {

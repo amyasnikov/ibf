@@ -28,7 +28,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 		return err
 	}
 	dir := filepath.Join(s.FileDir, ds.Name)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	fileMap := filemap(meta.NoMeta(filesWithMeta), dir)
@@ -56,8 +56,8 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	})
 }
 
-func (s *WritedownService) Delete(datasource string) error {
-	dir := filepath.Join(s.FileDir, datasource)
+func (s *WritedownService) Delete(datasourceName string) error {
+	dir := filepath.Join(s.FileDir, datasourceName)
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}

@@ -6,9 +6,10 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/gin-gonic/gin"
 )
 
 func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
@@ -18,6 +19,11 @@ func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
 }
 
 func handleError(c *gin.Context, err error) {
+	var ginError gin.Error
+	if errors.As(err, &ginError) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": ginError.JSON()})
+		return
+	}
 	if errors.Is(err, context.Canceled) {
 		c.JSON(http.StatusRequestTimeout, gin.H{"error": "request canceled"})
 		return
@@ -30,12 +36,15 @@ func handleError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	if e, ok := err.(meta.EntityValidationError); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "validation failed", "details": e})
+	var valError meta.EntityValidationError
+	var dupError meta.DuplicateFieldError
+
+	if errors.As(err, &valError) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "validation failed", "details": valError})
 		return
 	}
-	if e, ok := err.(meta.DuplicateFieldError); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "duplicate field", "details": e})
+	if errors.As(err, &dupError) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "duplicate field", "details": dupError})
 		return
 	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
