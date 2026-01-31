@@ -7,6 +7,7 @@
 *.a
 *.o
 *.out
+iacinator
 
 ### Go tooling (optional; keep vendor/ if you commit dependencies)
 /vendor/
@@ -38,4 +39,3 @@ Thumbs.db
 ### Environment files (do not commit secrets)
 .env
 .env.*
-
