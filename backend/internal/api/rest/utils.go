@@ -63,7 +63,3 @@ func extractPathID(c *gin.Context, param string) int64 {
 func extractID(c *gin.Context) int64 {
 	return extractPathID(c, "id")
 }
-
-func extractDataSourceID(c *gin.Context) int64 {
-	return extractPathID(c, "datasource_id")
-}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 
 	"github.com/amyasnikov/iacinator/internal/entrypoints"
 )
@@ -31,6 +32,7 @@ func newWebCommand() *cobra.Command {
 				Host:     host,
 				Port:     port,
 				DBString: dbURL,
+				Debug:    viper.GetBool("mode"),
 			}
 			return cfg.StartServer(ctx)
 		},

@@ -17,9 +17,8 @@ func newRootCommand() (*cobra.Command, error) {
 	if err := viper.BindPFlag("dburl", root.PersistentFlags().Lookup("dburl")); err != nil {
 		return nil, fmt.Errorf("bind dburl flag: %w", err)
 	}
-	if err := viper.BindEnv("dburl", "ICN_DBURL"); err != nil {
-		return nil, fmt.Errorf("bind ICN_DBURL env: %w", err)
-	}
+	viper.BindEnv("dburl", "ICN_DBURL")
+	viper.BindEnv("mode", "ICN_DEBUG")
 
 	root.AddCommand(
 		newMigrateCommand(),

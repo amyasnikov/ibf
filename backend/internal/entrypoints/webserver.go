@@ -21,6 +21,7 @@ type WebServerConfig struct {
 	Host     string
 	Port     int
 	DBString string
+	Debug    bool
 }
 
 func (c WebServerConfig) StartServer(ctx context.Context) error {
@@ -28,10 +29,16 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer pool.Close()
 	runner, err := worker.NewRiverRunner(pool, nil)
 	if err != nil {
 		return fmt.Errorf("failed to create river runner: %w", err)
 	}
+	mode := gin.ReleaseMode
+	if c.Debug {
+		mode = gin.DebugMode
+	}
+	gin.SetMode(mode)
 	r := gin.New()
 	r.Use(gin.Recovery(), gin.Logger())
 	r.GET("/health", func(c *gin.Context) {

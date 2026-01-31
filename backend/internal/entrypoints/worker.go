@@ -51,7 +51,11 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 	}
 	host := fmt.Sprintf("%s:%d", pool.Config().ConnConfig.Host, pool.Config().ConnConfig.Port)
 	slog.Info("Worker started", "connected_to", host)
-	return client.Start(ctx)
+	if err := client.Start(ctx); err != nil {
+		return fmt.Errorf("failed to start river client: %w", err)
+	}
+	<-ctx.Done()
+	return nil
 }
 
 func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {

@@ -19,8 +19,8 @@ func NewDataFileController(svc DataFileService) *DataFileController {
 }
 
 func (ctrl *DataFileController) list(r gin.IRouter) {
-	r.GET("/datasources/:datasource_id/files", func(c *gin.Context) {
-		datasourceID := extractDataSourceID(c)
+	r.GET("/datasources/:id/files", func(c *gin.Context) {
+		datasourceID := extractID(c)
 		if datasourceID <= 0 {
 			return
 		}
@@ -54,8 +54,8 @@ func (ctrl *DataFileController) getByID(r gin.IRouter) {
 }
 
 func (ctrl *DataFileController) create(r gin.IRouter) {
-	r.POST("/datasources/:datasource_id/files", func(c *gin.Context) {
-		datasourceID := extractDataSourceID(c)
+	r.POST("/datasources/:id/files", func(c *gin.Context) {
+		datasourceID := extractID(c)
 		if datasourceID <= 0 {
 			return
 		}

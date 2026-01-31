@@ -44,6 +44,6 @@ func newWorkerCommand() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().Int("max-parallel", defaultMaxParallel, "Max concurrent jobs")
+	cmd.Flags().Int("maxparallel", defaultMaxParallel, "Max concurrent jobs")
 	return cmd
 }
