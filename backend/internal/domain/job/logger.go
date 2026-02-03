@@ -10,7 +10,7 @@ type JobLogger struct {
 }
 
 func (l *JobLogger) log(level LogLevel, message string, extra ...any) {
-	now := time.Now()
+	now := time.Now().UTC()
 	l.logs = append(l.logs, LogMessage{
 		Timestamp: now,
 		Message:   message,

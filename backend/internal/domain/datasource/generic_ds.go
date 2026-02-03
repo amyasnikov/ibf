@@ -14,6 +14,15 @@ type GenericDataSource struct {
 	TypeValues map[string]any // snake case keys
 }
 
+var gitTypeValueKeys = map[string]struct{}{
+	"url":              {},
+	"branch":           {},
+	"username":         {},
+	"password":         {},
+	"include_patterns": {},
+	"last_synced":      {},
+}
+
 func (d GenericDataSource) SyncAvailable() bool {
 	switch d.Type {
 	case DataSourceTypeLocal:
@@ -27,9 +36,16 @@ func (d GenericDataSource) SyncAvailable() bool {
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 	if d.Type != DataSourceTypeLocal {
 		return LocalDataSource{}, fmt.Errorf(
-			"data source type is %q, not %q",
+			"data source type is %v, not %v",
 			d.Type,
 			DataSourceTypeLocal,
+		)
+	}
+	if len(d.TypeValues) > 0 {
+		return LocalDataSource{}, meta.NewEntityValErrorField(
+			"Data Source",
+			"type_values",
+			"must be empty for local data source",
 		)
 	}
 	return LocalDataSource{
@@ -71,14 +87,20 @@ func (d *GenericDataSource) Validate() error {
 func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 	if d.Type != DataSourceTypeGit {
 		return GitDataSource{}, fmt.Errorf(
-			"data source type is %q, not %q",
+			"data source type is %v, not %v",
 			d.Type,
 			DataSourceTypeGit,
 		)
 	}
+	if err := d.validateGitTypeValues(); err != nil {
+		return GitDataSource{}, err
+	}
 	errs := meta.NewEntityValidationError("Data Source")
-	local, err := d.AsLocalDataSource()
-	errs.AddError(err)
+	local := LocalDataSource{
+		ID:        d.ID,
+		Name:      d.Name,
+		LocalPath: "",
+	}
 	url, err := d.getStringRequired("url")
 	errs.AddError(err)
 	branch, err := d.getStringRequired("branch")
@@ -104,6 +126,15 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		LastSynced:      lastSynced,
 	}
 	return ds, nil
+}
+
+func (d GenericDataSource) validateGitTypeValues() error {
+	for key := range d.TypeValues {
+		if _, ok := gitTypeValueKeys[key]; !ok {
+			return meta.NewEntityValErrorField("Data Source", "type_values."+key, "field is not allowed")
+		}
+	}
+	return nil
 }
 
 func (d GenericDataSource) getStringRequired(key string) (string, error) {
@@ -178,6 +209,9 @@ func (d GenericDataSource) getTimeOptional(key string) (*time.Time, error) {
 	v, ok := d.TypeValues[key]
 	if !ok || v == nil {
 		return nil, nil
+	}
+	if t, ok := v.(*time.Time); ok {
+		return t, nil
 	}
 	if t, ok := v.(time.Time); ok {
 		return &t, nil

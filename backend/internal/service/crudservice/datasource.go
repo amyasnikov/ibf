@@ -121,6 +121,9 @@ func (s *DataSourceService) Update(
 		if !changes {
 			return meta.NewEntityValErrorGeneral("Data Source", "no changes to update")
 		}
+		if err := ds.Obj.Validate(); err != nil {
+			return err
+		}
 		return uow.DataSourceRepo().Update(ctx, ds.Obj)
 	})
 }

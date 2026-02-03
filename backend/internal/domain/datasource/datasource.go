@@ -32,12 +32,12 @@ func (d LocalDataSource) validateName() error {
 		return err
 	}
 	if d.Name == "." || d.Name == ".." {
-		return meta.NewFieldError("name", "Name must not be '.' or '..'")
+		return meta.NewFieldError("name", "name must not be '.' or '..'")
 	}
 	if !dataSourceNameRe.MatchString(d.Name) {
 		return meta.NewFieldError(
 			"name",
-			"Name contains invalid characters; allowed: A-Z a-z 0-9 . _ -",
+			"name contains invalid characters; allowed: A-Z a-z 0-9 . _ -",
 		)
 	}
 	return nil
@@ -77,7 +77,7 @@ func (d *GitDataSource) validateURL() error {
 		return err
 	}
 	if !strings.HasPrefix(d.URL, "https://") && !strings.HasPrefix(d.URL, "http://") {
-		return meta.NewFieldError("url", "URL must start with http:// or https://")
+		return meta.NewFieldError("url", "url must start with http:// or https://")
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func (d *GitDataSource) validateBranch() error {
 	if err := meta.ValidateFieldLength("branch", d.Branch, 1, 255); err != nil {
 		return err
 	}
-	invalidFormatError := meta.NewFieldError("branch", "Field has invalid format")
+	invalidFormatError := meta.NewFieldError("branch", "field has invalid format")
 	if strings.HasPrefix(d.Branch, "-") {
 		return invalidFormatError
 	}
@@ -118,7 +118,7 @@ func (d *GitDataSource) validateBranch() error {
 
 func (d *GitDataSource) validateUsernamePassword() error {
 	if d.Username == "" && d.Password != "" {
-		return meta.NewFieldError("username", "Field is required if password is provided")
+		return meta.NewFieldError("username", "field is required if password is provided")
 	}
 	return nil
 }

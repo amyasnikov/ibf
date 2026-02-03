@@ -43,6 +43,14 @@ func NewEntityValErrorGeneral(entity, errorMessage string) EntityValidationError
 	}
 }
 
+func NewEntityValErrorField(entity, fieldName, errorMessage string) EntityValidationError {
+	return EntityValidationError{
+		Entity:        entity,
+		FieldErrors:   []FieldError{NewFieldError(fieldName, errorMessage)},
+		GeneralErrors: []string{},
+	}
+}
+
 func (e EntityValidationError) Error() string {
 	b := strings.Builder{}
 	b.WriteString(e.Entity)

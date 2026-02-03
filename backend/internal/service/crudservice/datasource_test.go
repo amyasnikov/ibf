@@ -1,0 +1,488 @@
+package crudservice
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+)
+
+func TestDataSourceService_List(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	createdAt := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	updatedAt := createdAt.Add(time.Hour)
+
+	items := []meta.WithMeta[datasource.GenericDataSource]{
+		meta.NewMeta(
+			datasource.GenericDataSource{
+				ID:         1,
+				Name:       "local-one",
+				Type:       datasource.DataSourceTypeLocal,
+				TypeValues: map[string]any{},
+			},
+			createdAt,
+			updatedAt,
+			meta.Counter{Name: "DataFile", Count: 2},
+		),
+		meta.NewMeta(
+			datasource.GenericDataSource{
+				ID:   2,
+				Name: "git-one",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url":    "https://example.com/repo.git",
+					"branch": "main",
+				},
+			},
+			createdAt,
+			updatedAt,
+			meta.Counter{Name: "DataFile", Count: 5},
+		),
+	}
+
+	repo := fakeDataSourceRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return len(items), nil
+		},
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+			return items, nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	res, err := service.List(ctx, 3, 50)
+	assert.NoError(t, err)
+	assert.Equal(t, len(items), res.Total)
+	assert.Equal(t, 3, res.Page)
+	assert.Equal(t, 50, res.PageSize)
+	if assert.Len(t, res.Items, 2) {
+		assert.Equal(t, int64(1), res.Items[0].ID)
+		assert.Equal(t, "local-one", res.Items[0].Name)
+		assert.Equal(t, "local", res.Items[0].Type)
+		assert.Equal(t, 2, res.Items[0].DataFileCount)
+		assert.Equal(t, createdAt, res.Items[0].CreatedAt)
+		assert.Equal(t, updatedAt, res.Items[0].UpdatedAt)
+		assert.Equal(t, int64(2), res.Items[1].ID)
+		assert.Equal(t, "git", res.Items[1].Type)
+		assert.Equal(t, 5, res.Items[1].DataFileCount)
+	}
+}
+
+func TestDataSourceService_ListPropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeDataSourceRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return 0, errors.New("count failed")
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.List(ctx, 1, 10)
+	assert.ErrorContains(t, err, "count failed")
+}
+
+func TestDataSourceService_GetByID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	item := meta.NewMeta(
+		datasource.GenericDataSource{
+			ID:   9,
+			Name: "source",
+			Type: datasource.DataSourceTypeLocal,
+		},
+		now,
+		now,
+		meta.Counter{Name: "DataFile", Count: 4},
+	)
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return item, nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	res, err := service.GetByID(ctx, 9)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(9), res.ID)
+	assert.Equal(t, "source", res.Name)
+	assert.Equal(t, "local", res.Type)
+	assert.Equal(t, 4, res.DataFileCount)
+	assert.Equal(t, now, res.CreatedAt)
+	assert.Equal(t, now, res.UpdatedAt)
+}
+
+func TestDataSourceService_Create(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	var created datasource.GenericDataSource
+
+	repo := fakeDataSourceRepo{
+		createFunc: func(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
+			created = ds
+			ds.ID = 21
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	res, err := service.Create(ctx, DataSourceCreateRequest{
+		Name: "local-source",
+		Type: "local",
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(21), res.ID)
+	assert.Equal(t, "local-source", res.Name)
+	assert.Equal(t, "local-source", created.Name)
+	assert.Equal(t, datasource.DataSourceTypeLocal, created.Type)
+}
+
+func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.Create(ctx, DataSourceCreateRequest{
+		Name: "bad",
+		Type: "unknown",
+	})
+	assert.ErrorContains(t, err, "invalid datasource type")
+}
+
+func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.Create(ctx, DataSourceCreateRequest{
+		Name: "git-source",
+		Type: "git",
+		TypeValues: map[string]any{
+			"url":     "https://example.com/repo.git",
+			"branch":  "main",
+			"unknown": "value",
+		},
+	})
+	assert.ErrorContains(t, err, "type_values.unknown")
+}
+
+func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.Create(ctx, DataSourceCreateRequest{
+		Name: "git-source",
+		Type: "git",
+		TypeValues: map[string]any{
+			"url":    123,
+			"branch": "main",
+		},
+	})
+	assert.ErrorContains(t, err, "type_values.url")
+}
+
+func TestDataSourceService_UpdateLocalName(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	var updated datasource.GenericDataSource
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "old",
+				Type:       datasource.DataSourceTypeLocal,
+				TypeValues: map[string]any{},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+			updated = ds
+			return nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	name := "new-name"
+	err := service.Update(ctx, 2, DataSourceUpdateRequest{Name: &name})
+	assert.NoError(t, err)
+	assert.Equal(t, "new-name", updated.Name)
+}
+
+func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	var updated datasource.GenericDataSource
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:   id,
+				Name: "git-one",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url":    "https://example.com/repo.git",
+					"branch": "main",
+				},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+			updated = ds
+			return nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	err := service.Update(ctx, 5, DataSourceUpdateRequest{
+		TypeValues: map[string]any{
+			"branch": "develop",
+		},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "develop", updated.TypeValues["branch"])
+}
+
+func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "local",
+				Type:       datasource.DataSourceTypeLocal,
+				TypeValues: map[string]any{},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	err := service.Update(ctx, 1, DataSourceUpdateRequest{})
+	assert.ErrorContains(t, err, "no changes to update")
+}
+
+func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	var updated datasource.GenericDataSource
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:   id,
+				Name: "git",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url":    "https://example.com/repo.git",
+					"branch": "main",
+				},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+			updated = ds
+			return nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	err := service.Update(ctx, 1, DataSourceUpdateRequest{
+		TypeValues: map[string]any{
+			"branch":  "dev",
+			"unknown": "value",
+		},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "dev", updated.TypeValues["branch"])
+	_, exists := updated.TypeValues["unknown"]
+	assert.False(t, exists)
+}
+
+func TestDataSourceService_UpdateRejectsInvalidTypeValue(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:   id,
+				Name: "git",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url":    "https://example.com/repo.git",
+					"branch": "main",
+				},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	err := service.Update(ctx, 1, DataSourceUpdateRequest{
+		TypeValues: map[string]any{
+			"url": 123,
+		},
+	})
+	assert.ErrorContains(t, err, "type_values.url")
+}
+
+func TestDataSourceService_Delete(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	deletedID := int64(0)
+
+	repo := fakeDataSourceRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			deletedID = id
+			return nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	err := service.Delete(ctx, 13)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(13), deletedID)
+}
+
+func TestDataSourceService_ScheduleSync(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	argsJSON, err := json.Marshal(map[string]any{"data_source_id": 44})
+	assert.NoError(t, err)
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "git-one",
+				Type:       datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	var capturedArgs portsjobrunner.JobArgs
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
+			capturedArgs = args
+			return job.Job{
+				ID:        99,
+				Workflow:  job.WorkflowSync,
+				Status:    job.JobStatusPending,
+				Arguments: argsJSON,
+			}, nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), jobRunner)
+
+	res, err := service.ScheduleSync(ctx, 44)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(99), res.ID)
+	assert.Equal(t, "sync", res.Workflow)
+	assert.Equal(t, "pending", res.Status)
+	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
+		assert.Equal(t, int64(44), syncArgs.DataSourceID)
+	}
+}
+
+func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "local",
+				Type:       datasource.DataSourceTypeLocal,
+				TypeValues: map[string]any{},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.ScheduleSync(ctx, 1)
+	assert.ErrorContains(t, err, "data source is not syncable")
+}
+
+func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "git",
+				Type:       datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
+			return job.Job{}, errors.New("job runner failed")
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), jobRunner)
+
+	_, err := service.ScheduleSync(ctx, 1)
+	assert.ErrorContains(t, err, "job runner failed")
+}

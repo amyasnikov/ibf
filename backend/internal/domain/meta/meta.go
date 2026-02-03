@@ -44,9 +44,9 @@ func (w *WithMeta[T]) GetObj() T {
 	return w.Obj
 }
 
-func (w *WithMeta[T]) WithObj(obj T) WithMeta[T] {
+func (w WithMeta[T]) WithObj(obj T) WithMeta[T] {
 	w.Obj = obj
-	return *w
+	return w
 }
 
 // -1 if not found
@@ -81,7 +81,7 @@ func (w *WithMeta[T]) SetRelatedFieldID(name string, id int64) {
 	w.relatedFieldIDs[name] = id
 }
 
-func ListRelatedCounters(objs []WithMeta[any]) map[string]int {
+func ListRelatedCounters[T any](objs []WithMeta[T]) map[string]int {
 	res := make(map[string]int)
 	for _, obj := range objs {
 		for name, counter := range obj.relatedCounters {

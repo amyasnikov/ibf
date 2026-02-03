@@ -1,0 +1,330 @@
+package datasource
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+)
+
+type localDataSourceOption func(*LocalDataSource)
+
+func newValidLocalDataSource(opts ...localDataSourceOption) LocalDataSource {
+	ds := LocalDataSource{
+		ID:        1,
+		Name:      "source-1",
+		LocalPath: "",
+	}
+	for _, opt := range opts {
+		opt(&ds)
+	}
+	return ds
+}
+
+func withLocalName(name string) localDataSourceOption {
+	return func(ds *LocalDataSource) {
+		ds.Name = name
+	}
+}
+
+func withLocalPath(path string) localDataSourceOption {
+	return func(ds *LocalDataSource) {
+		ds.LocalPath = path
+	}
+}
+
+type gitDataSourceOption func(*GitDataSource)
+
+func newValidGitDataSource(opts ...gitDataSourceOption) GitDataSource {
+	ds := GitDataSource{
+		LocalDataSource: newValidLocalDataSource(),
+		URL:             "https://example.com/org/repo.git",
+		Branch:          "main",
+		Username:        "",
+		Password:        "",
+		IncludePatterns: []string{"**/*.txt"},
+		LastSynced:      nil,
+	}
+	for _, opt := range opts {
+		opt(&ds)
+	}
+	return ds
+}
+
+func withGitName(name string) gitDataSourceOption {
+	return func(ds *GitDataSource) {
+		ds.Name = name
+	}
+}
+
+func withGitURL(url string) gitDataSourceOption {
+	return func(ds *GitDataSource) {
+		ds.URL = url
+	}
+}
+
+func withGitBranch(branch string) gitDataSourceOption {
+	return func(ds *GitDataSource) {
+		ds.Branch = branch
+	}
+}
+
+func withGitPassword(password string) gitDataSourceOption {
+	return func(ds *GitDataSource) {
+		ds.Password = password
+	}
+}
+
+func withGitIncludePatterns(patterns []string) gitDataSourceOption {
+	return func(ds *GitDataSource) {
+		ds.IncludePatterns = patterns
+	}
+}
+
+func newValidGenericLocalDataSource(opts ...localDataSourceOption) GenericDataSource {
+	local := newValidLocalDataSource(opts...)
+	return GenericDataSource{
+		ID:         local.ID,
+		Name:       local.Name,
+		Type:       DataSourceTypeLocal,
+		TypeValues: local.TypeValues(),
+	}
+}
+
+func newValidGenericGitDataSource(opts ...gitDataSourceOption) GenericDataSource {
+	git := newValidGitDataSource(opts...)
+	return GenericDataSource{
+		ID:         git.ID,
+		Name:       git.Name,
+		Type:       DataSourceTypeGit,
+		TypeValues: git.TypeValues(),
+	}
+}
+
+func TestLocalDataSourceValidateName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		value       string
+		wantErrText string
+	}{
+		{
+			name:        "empty name",
+			value:       "",
+			wantErrText: "field is required",
+		},
+		{
+			name:        "dot name",
+			value:       ".",
+			wantErrText: "must not be '.' or '..'",
+		},
+		{
+			name:        "double dot name",
+			value:       "..",
+			wantErrText: "must not be '.' or '..'",
+		},
+		{
+			name:        "invalid characters",
+			value:       "bad name",
+			wantErrText: "invalid characters",
+		},
+		{
+			name:        "valid name",
+			value:       "valid_name-1",
+			wantErrText: "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ds := newValidLocalDataSource(withLocalName(test.value))
+			err := ds.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.wantErrText)
+		})
+	}
+}
+
+func TestLocalDataSourceIsWrittenDown(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidLocalDataSource()
+	assert.False(t, ds.IsWrittenDown())
+
+	ds = newValidLocalDataSource(withLocalPath("/tmp/ds"))
+	assert.True(t, ds.IsWrittenDown())
+}
+
+func TestGitDataSourceValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		opts        []gitDataSourceOption
+		wantErrText string
+	}{
+		{
+			name:        "empty url",
+			opts:        []gitDataSourceOption{withGitURL("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "invalid url scheme",
+			opts:        []gitDataSourceOption{withGitURL("git@github.com/org/repo.git")},
+			wantErrText: "url must start with http:// or https://",
+		},
+		{
+			name:        "empty branch",
+			opts:        []gitDataSourceOption{withGitBranch("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "invalid branch format",
+			opts:        []gitDataSourceOption{withGitBranch("-bad")},
+			wantErrText: "field has invalid format",
+		},
+		{
+			name:        "empty name",
+			opts:        []gitDataSourceOption{withGitName("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "password without username",
+			opts:        []gitDataSourceOption{withGitPassword("secret")},
+			wantErrText: "field is required if password is provided",
+		},
+		{
+			name:        "valid datasource",
+			opts:        nil,
+			wantErrText: "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ds := newValidGitDataSource(test.opts...)
+			err := ds.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.wantErrText)
+		})
+	}
+}
+
+func TestGitDataSourceShouldInclude(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGitDataSource(withGitIncludePatterns([]string{"*.txt", "configs/*.yml"}))
+	assert.True(t, ds.ShouldInclude("readme.txt"))
+	assert.True(t, ds.ShouldInclude("configs/app.yml"))
+	assert.False(t, ds.ShouldInclude("configs/app.yaml"))
+
+	ds = newValidGitDataSource(withGitIncludePatterns([]string{"[invalid"}))
+	assert.False(t, ds.ShouldInclude("readme.txt"))
+}
+
+func TestGenericDataSourceSyncAvailable(t *testing.T) {
+	t.Parallel()
+
+	local := newValidGenericLocalDataSource()
+	assert.False(t, local.SyncAvailable())
+
+	git := newValidGenericGitDataSource()
+	assert.True(t, git.SyncAvailable())
+}
+
+func TestGenericDataSourceValidateLocal(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericLocalDataSource()
+	err := ds.Validate()
+	assert.NoError(t, err)
+	assert.NotNil(t, ds.TypeValues)
+	assert.Len(t, ds.TypeValues, 0)
+}
+
+func TestGenericDataSourceValidateLocalRejectsTypeValues(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericLocalDataSource()
+	ds.TypeValues = map[string]any{
+		"url": "https://example.com/repo.git",
+	}
+	err := ds.Validate()
+	assert.ErrorContains(t, err, "type_values")
+}
+
+func TestGenericDataSourceValidateGit(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	ds := newValidGenericGitDataSource(func(git *GitDataSource) {
+		git.LastSynced = &now
+	})
+	err := ds.Validate()
+	assert.NoError(t, err)
+	assert.Equal(t, "https://example.com/org/repo.git", ds.TypeValues["url"])
+	assert.Equal(t, "main", ds.TypeValues["branch"])
+}
+
+func TestGenericDataSourceInvalidType(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericLocalDataSource()
+	ds.Type = "invalid"
+	err := ds.Validate()
+	assert.ErrorContains(t, err, "invalid datasource type")
+}
+
+func TestGenericDataSourceAsGitDataSourceTypeMismatch(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericLocalDataSource()
+	_, err := ds.AsGitDataSource()
+	assert.ErrorContains(t, err, "data source type is local")
+}
+
+func TestGenericDataSourceAsLocalDataSourceTypeMismatch(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericGitDataSource()
+	_, err := ds.AsLocalDataSource()
+	assert.ErrorContains(t, err, "data source type is git")
+}
+
+func TestGenericDataSourceAsGitDataSourceMissingFields(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericGitDataSource()
+	ds.TypeValues = map[string]any{}
+	_, err := ds.AsGitDataSource()
+	assert.ErrorContains(t, err, "type_values.url: is required")
+}
+
+func TestGenericDataSourceAsGitDataSourceRejectsUnknownTypeValue(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericGitDataSource()
+	ds.TypeValues["unknown"] = "value"
+	_, err := ds.AsGitDataSource()
+	assert.ErrorContains(t, err, "type_values.unknown")
+}
+
+func TestGenericDataSourceAsGitDataSourceRejectsInvalidTypeValue(t *testing.T) {
+	t.Parallel()
+
+	ds := newValidGenericGitDataSource()
+	ds.TypeValues["url"] = 123
+	_, err := ds.AsGitDataSource()
+	assert.ErrorContains(t, err, "type_values.url")
+}

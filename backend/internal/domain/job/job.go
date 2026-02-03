@@ -54,22 +54,22 @@ func (j *Job) UnmarshalArgs(args any) error {
 
 func (j *Job) Start() {
 	j.Status = JobStatusRunning
-	now := time.Now()
+	now := time.Now().UTC()
 	j.StartedAt = &now
 }
 
 func (j *Job) Complete() {
 	j.Status = JobStatusCompleted
-	now := time.Now()
+	now := time.Now().UTC()
 	j.CompletedAt = &now
 }
 
 func (j *Job) Fail(errStr string) {
 	j.Status = JobStatusFailed
-	now := time.Now()
+	now := time.Now().UTC()
 	j.CompletedAt = &now
 	j.Logs = append(j.Logs, LogMessage{
-		Timestamp: time.Now(),
+		Timestamp: time.Now().UTC(),
 		Message:   errStr,
 		Level:     LogLevelError,
 	})

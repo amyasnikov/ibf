@@ -1,0 +1,194 @@
+package crudservice
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/job"
+)
+
+func TestJobService_GetByID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	argsJSON, err := json.Marshal(map[string]any{"source_id": 10})
+	assert.NoError(t, err)
+
+	repo := fakeJobRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
+			return job.Job{
+				ID:        id,
+				Workflow:  job.WorkflowSync,
+				Status:    job.JobStatusRunning,
+				Arguments: argsJSON,
+				Logs: []job.LogMessage{
+					{
+						Timestamp: now,
+						Message:   "started",
+						Level:     job.LogLevelInfo,
+						Extra:     map[string]any{"key": "val"},
+					},
+				},
+			}, nil
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	res, err := service.GetByID(ctx, 5)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), res.ID)
+	assert.Equal(t, "sync", res.Workflow)
+	assert.Equal(t, "running", res.Status)
+	assert.Equal(t, map[string]any{"source_id": float64(10)}, res.Arguments)
+	if assert.Len(t, res.Logs, 1) {
+		assert.Equal(t, now, res.Logs[0].Timestamp)
+		assert.Equal(t, "started", res.Logs[0].Message)
+		assert.Equal(t, "info", res.Logs[0].Level)
+		assert.Equal(t, map[string]any{"key": "val"}, res.Logs[0].Extra)
+	}
+}
+
+func TestJobService_GetByIDPropagatesRepoError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeJobRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
+			return job.Job{}, errors.New("get failed")
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	_, err := service.GetByID(ctx, 1)
+	assert.ErrorContains(t, err, "get failed")
+}
+
+func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeJobRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
+			return job.Job{
+				ID:        id,
+				Workflow:  job.WorkflowSync,
+				Status:    job.JobStatusPending,
+				Arguments: []byte("{bad"),
+			}, nil
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	_, err := service.GetByID(ctx, 1)
+	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
+}
+
+func TestJobService_GetAllPage(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	argsJSON, err := json.Marshal(map[string]any{"source_id": 10})
+	assert.NoError(t, err)
+
+	items := []job.Job{
+		{ID: 1, Workflow: job.WorkflowSync, Status: job.JobStatusPending, Arguments: argsJSON},
+		{ID: 2, Workflow: job.WorkflowSync, Status: job.JobStatusCompleted, Arguments: argsJSON},
+	}
+	repo := fakeJobRepo{
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+			return items, nil
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	res, err := service.GetAllPage(ctx, 2, 25)
+	assert.NoError(t, err)
+	assert.Equal(t, len(items), res.Total)
+	assert.Equal(t, 2, res.Page)
+	assert.Equal(t, 25, res.PageSize)
+	assert.Len(t, res.Items, 2)
+	assert.Equal(t, int64(1), res.Items[0].ID)
+	assert.Equal(t, "pending", res.Items[0].Status)
+	assert.Equal(t, "completed", res.Items[1].Status)
+
+}
+
+func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeJobRepo{
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+			return nil, errors.New("list failed")
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	_, err := service.GetAllPage(ctx, 1, 10)
+	assert.ErrorContains(t, err, "list failed")
+}
+
+func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	items := []job.Job{
+		{ID: 1, Workflow: job.WorkflowSync, Status: job.JobStatusPending, Arguments: []byte("{bad")},
+	}
+	repo := fakeJobRepo{
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+			return items, nil
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	_, err := service.GetAllPage(ctx, 1, 10)
+	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
+}
+
+func TestJobService_Delete(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	deletedID := int64(0)
+	repo := fakeJobRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			deletedID = id
+			return nil
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	err := service.Delete(ctx, 44)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(44), deletedID)
+}
+
+func TestJobService_DeletePropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeJobRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			return errors.New("delete failed")
+		},
+	}
+	uow := fakeJobUoW{jobRepo: repo}
+	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
+
+	err := service.Delete(ctx, 1)
+	assert.ErrorContains(t, err, "delete failed")
+}
