@@ -33,7 +33,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	}
 	fileMap := filemap(meta.NoMeta(filesWithMeta), dir)
 	ds.LocalPath = dir
-	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -41,6 +41,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 			return nil
 		}
 		if file, ok := fileMap[path]; ok {
+			delete(fileMap, path)
 			if hasChanged, err := file.HasChanged(dir); err != nil {
 				return err
 			} else if hasChanged {
@@ -53,7 +54,18 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 			return os.Remove(path)
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	for _, file := range fileMap {
+		if err := s.DataFileRepository.FillContents(ctx, &file); err != nil {
+			return err
+		}
+		if err := file.WriteDown(dir); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *WritedownService) Delete(datasourceName string) error {

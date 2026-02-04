@@ -162,8 +162,8 @@ func (s *GitSyncService) updateFiles(
 	filesToUpdate []datasource.DataFile,
 	repo repository.DataFileRepository,
 ) error {
-	for i, f := range filesToUpdate {
-		if err := f.ReadFrom(cloneDir); err != nil {
+	for i := range filesToUpdate {
+		if err := filesToUpdate[i].ReadFrom(cloneDir); err != nil {
 			return err
 		}
 		if s.batchSize == 1 || i%s.batchSize == s.batchSize-1 {

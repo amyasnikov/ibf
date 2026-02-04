@@ -12,7 +12,7 @@ type transactional interface {
 	Rollback(ctx context.Context) error
 }
 
-func WithPgUoW[U any](
+func WithPgUoW[U transactional](
 	pool *pgxpool.Pool,
 	createTX bool,
 	build func(conn *pgxpool.Conn) U,
@@ -25,17 +25,17 @@ func WithPgUoW[U any](
 		defer conn.Release()
 		u := build(conn)
 		if createTX {
-			err := any(u).(transactional).Begin(ctx)
+			err := u.Begin(ctx)
 			if err != nil {
 				return err
 			}
-			defer any(u).(transactional).Rollback(ctx)
+			defer u.Rollback(ctx)
 		}
 		if err := fn(u); err != nil {
 			return err
 		}
 		if createTX {
-			return any(u).(transactional).Commit(ctx)
+			return u.Commit(ctx)
 		}
 		return nil
 	}
