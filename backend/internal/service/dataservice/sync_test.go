@@ -51,7 +51,7 @@ func TestGitSyncService_Sync_HappyPath(t *testing.T) {
 			}
 			return items, nil
 		},
-		bulkCreateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
 			createCalls++
 			created = append(created, datafiles...)
 			return nil
@@ -256,7 +256,7 @@ func TestGitSyncService_Sync_ReturnsBulkCreateError(t *testing.T) {
 		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
 			return nil, nil
 		},
-		bulkCreateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
 			return expected
 		},
 	}

@@ -61,7 +61,7 @@ func TestJobStart(t *testing.T) {
 	j.Start()
 	assert.Equal(t, JobStatusRunning, j.Status)
 	assert.NotNil(t, j.StartedAt)
-	assert.Nil(t, j.CompletedAt)
+	assert.Nil(t, j.FinishedAt)
 }
 
 func TestJobComplete(t *testing.T) {
@@ -72,7 +72,7 @@ func TestJobComplete(t *testing.T) {
 	j.Complete()
 	assert.Equal(t, JobStatusCompleted, j.Status)
 	assert.NotNil(t, j.StartedAt)
-	assert.NotNil(t, j.CompletedAt)
+	assert.NotNil(t, j.FinishedAt)
 }
 
 func TestJobFail(t *testing.T) {
@@ -83,7 +83,7 @@ func TestJobFail(t *testing.T) {
 	}))
 	j.Fail("boom")
 	assert.Equal(t, JobStatusFailed, j.Status)
-	assert.NotNil(t, j.CompletedAt)
+	assert.NotNil(t, j.FinishedAt)
 	if assert.Len(t, j.Logs, 2) {
 		last := j.Logs[1]
 		assert.Equal(t, "boom", last.Message)

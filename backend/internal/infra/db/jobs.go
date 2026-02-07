@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -43,13 +42,11 @@ func (r *JobRepository) getList(ctx context.Context, sql string, args ...any) ([
 	jobs := []job.Job{}
 	for rows.Next() {
 		var (
-			jb         job.Job
-			workflow   string
-			status     string
-			argsJSON   []byte
-			logsJSON   []byte
-			startedAt  time.Time
-			finishedAt time.Time
+			jb       job.Job
+			workflow string
+			status   string
+			argsJSON []byte
+			logsJSON []byte
 		)
 		if err := rows.Scan(
 			&jb.ID,
@@ -57,8 +54,8 @@ func (r *JobRepository) getList(ctx context.Context, sql string, args ...any) ([
 			&status,
 			&argsJSON,
 			&logsJSON,
-			&startedAt,
-			&finishedAt,
+			&jb.StartedAt,
+			&jb.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -70,8 +67,6 @@ func (r *JobRepository) getList(ctx context.Context, sql string, args ...any) ([
 		}
 		jb.Arguments = normalizeJobArguments(argsJSON)
 		jb.Logs = parsedLogs
-		jb.StartedAt = &startedAt
-		jb.CompletedAt = &finishedAt
 		jobs = append(jobs, jb)
 	}
 	return jobs, nil
@@ -84,13 +79,11 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		id,
 	)
 	var (
-		jb         job.Job
-		workflow   string
-		status     string
-		argsJSON   []byte
-		logsJSON   []byte
-		startedAt  time.Time
-		finishedAt time.Time
+		jb       job.Job
+		workflow string
+		status   string
+		argsJSON []byte
+		logsJSON []byte
 	)
 	if err := row.Scan(
 		&jb.ID,
@@ -98,8 +91,8 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&status,
 		&argsJSON,
 		&logsJSON,
-		&startedAt,
-		&finishedAt,
+		&jb.StartedAt,
+		&jb.FinishedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return job.Job{}, ErrNotFound
@@ -114,8 +107,6 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 	}
 	jb.Arguments = normalizeJobArguments(argsJSON)
 	jb.Logs = logs
-	jb.StartedAt = &startedAt
-	jb.CompletedAt = &finishedAt
 	return jb, nil
 }
 
@@ -126,7 +117,7 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 		SET workflow = $2,
 			status = $3,
 			arguments = $4,
-			logs = $5,
+			logs = COALESCE($5, logs),
 			started_at = COALESCE($6, started_at),
 			finished_at = COALESCE($7, finished_at)
 		WHERE id = $1`,
@@ -136,7 +127,7 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 		jb.Arguments,
 		jb.Logs,
 		jb.StartedAt,
-		jb.CompletedAt,
+		jb.FinishedAt,
 	)
 	if err != nil {
 		return err
@@ -180,13 +171,16 @@ func (r *JobRepository) newJob(ctx context.Context, jb *job.Job, arguments []byt
 	jb.Arguments = arguments
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"INSERT INTO jobs (workflow, status, arguments, started_at) VALUES ($1, $2, $3, $4) RETURNING id",
+		`INSERT INTO jobs (workflow, status, arguments, started_at, finished_at)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
 		jb.Workflow,
 		jb.Status,
 		arguments,
 		jb.StartedAt,
+		jb.FinishedAt,
 	)
-	if err := row.Scan(jb.ID); err != nil {
+	if err := row.Scan(&jb.ID); err != nil {
 		return err
 	}
 	return nil

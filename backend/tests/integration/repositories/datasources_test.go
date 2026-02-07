@@ -1,0 +1,189 @@
+//go:build integration
+
+package repositories
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type DataSourceRepositorySuite struct {
+	helpers.DBSuite
+}
+
+func (s *DataSourceRepositorySuite) SetupTest() {
+	s.TruncateTables("data_files", "data_sources")
+}
+
+func (s *DataSourceRepositorySuite) TestCount() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		_, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, newLocalDataSource("ds-two"))
+		s.Require().NoError(err)
+
+		count, err := repo.Count(ctx)
+		s.Require().NoError(err)
+		s.Equal(2, count)
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestGetAllPage() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		_, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, newLocalDataSource("ds-two"))
+		s.Require().NoError(err)
+
+		items, err := repo.GetAllPage(ctx, 1, 10)
+		s.Require().NoError(err)
+		s.Len(items, 2)
+		s.containsDataSourceNames(items, []string{"ds-one", "ds-two"})
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestGetByID() {
+	ctx := context.Background()
+	var dsID int64
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		dsID = created.Obj.ID
+	})
+
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		got, err := repo.GetByID(ctx, dsID)
+		s.Require().NoError(err)
+		s.Equal(dsID, got.Obj.ID)
+		s.Equal("ds-one", got.Obj.Name)
+		s.Equal(datasource.DataSourceTypeLocal, got.Obj.Type)
+		s.Equal(0, got.GetRelatedCounter("DataFile"))
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestGetByDataFileID() {
+	ctx := context.Background()
+	var dataFileID int64
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		dataFileID = s.insertDataFile(ctx, created.Obj.ID)
+	})
+
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		got, err := repo.GetByDataFileID(ctx, dataFileID)
+		s.Require().NoError(err)
+		s.Equal("ds-one", got.Obj.Name)
+		s.Equal(1, got.GetRelatedCounter("DataFile"))
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestCreate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		s.NotZero(created.Obj.ID)
+		s.False(created.CreatedAt.IsZero())
+		s.False(created.UpdatedAt.IsZero())
+		s.Equal("ds-one", created.Obj.Name)
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestUpdate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+
+		updated := created.Obj
+		updated.Name = "ds-updated"
+		err = repo.Update(ctx, updated)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, updated.ID)
+		s.Require().NoError(err)
+		s.Equal("ds-updated", got.Obj.Name)
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestDelete() {
+	ctx := context.Background()
+	var dsID int64
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		s.Require().NoError(err)
+		dsID = created.Obj.ID
+
+		err = repo.Delete(ctx, dsID)
+		s.Require().NoError(err)
+	})
+
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		_, err := repo.GetByID(ctx, dsID)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *DataSourceRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.DataSourceRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.DataSourceRepo())
+}
+
+func (s *DataSourceRepositorySuite) insertDataFile(ctx context.Context, dataSourceID int64) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_files (data_source_id, path, data, checksum, is_used)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		dataSourceID,
+		"file.txt",
+		[]byte("data"),
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *DataSourceRepositorySuite) containsDataSourceNames(
+	items []meta.WithMeta[datasource.GenericDataSource],
+	names []string,
+) {
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		seen[item.Obj.Name] = struct{}{}
+	}
+	for _, name := range names {
+		_, ok := seen[name]
+		s.Require().True(ok)
+	}
+}
+
+func newLocalDataSource(name string) datasource.GenericDataSource {
+	return datasource.GenericDataSource{
+		Name:       name,
+		Type:       datasource.DataSourceTypeLocal,
+		TypeValues: map[string]any{},
+	}
+}
+
+func TestDataSourceRepositorySuite(t *testing.T) {
+	suite.Run(t, new(DataSourceRepositorySuite))
+}

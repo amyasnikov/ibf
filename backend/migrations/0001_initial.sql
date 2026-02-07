@@ -30,8 +30,8 @@ CREATE TABLE jobs (
     status VARCHAR NOT NULL,
     arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
     logs JSONB NOT NULL DEFAULT '[]'::jsonb,
-    started_at TIMESTAMPTZ NOT NULL,
-    finished_at TIMESTAMPTZ NOT NULL,
+    started_at TIMESTAMPTZ NULL,
+    finished_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

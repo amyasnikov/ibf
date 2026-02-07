@@ -198,7 +198,7 @@ func (r *DataSourceRepository) Create(
 		normalizeTypeValues(ds.TypeValues),
 	)
 	var metaDS meta.WithMeta[datasource.GenericDataSource]
-	err := row.Scan(&metaDS.Obj.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt)
+	err := row.Scan(&ds.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt)
 	if err != nil {
 		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {
 			return metaDS, dupErr

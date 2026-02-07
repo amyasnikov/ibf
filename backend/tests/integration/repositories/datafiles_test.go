@@ -1,0 +1,296 @@
+//go:build integration
+
+package repositories
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type DataFileRepositorySuite struct {
+	helpers.DBSuite
+}
+
+func (s *DataFileRepositorySuite) SetupTest() {
+	s.TruncateTables("data_files", "data_sources")
+}
+
+func (s *DataFileRepositorySuite) TestCountByDataSourceID() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		_, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
+		s.Require().NoError(err)
+
+		count, err := repo.CountByDataSourceID(ctx, dsID)
+		s.Require().NoError(err)
+		s.Equal(2, count)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestGetBriefByDataSourceID() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		_, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
+		s.Require().NoError(err)
+
+		items, err := repo.GetBriefByDataSourceID(ctx, dsID)
+		s.Require().NoError(err)
+		s.Len(items, 2)
+		s.containsDataFilePaths(items, []string{"one.txt", "two.txt"})
+	})
+}
+
+func (s *DataFileRepositorySuite) TestGetBriefByDataSourceIDPage() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		_, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, dsID, newDataFile("three.txt", []byte("three")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, dsID, newDataFile("four.txt", []byte("four")))
+		s.Require().NoError(err)
+
+		firstPage, err := repo.GetBriefByDataSourceIDPage(ctx, dsID, 1, 2)
+		s.Require().NoError(err)
+		s.Len(firstPage, 2)
+
+		secondPage, err := repo.GetBriefByDataSourceIDPage(ctx, dsID, 2, 2)
+		s.Require().NoError(err)
+		s.Len(secondPage, 2)
+
+		s.assertDistinctPages(firstPage, secondPage)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestFillContents() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	payload := []byte("payload")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", payload))
+		s.Require().NoError(err)
+
+		df := datasource.DataFile{ID: created.Obj.ID}
+		err = repo.FillContents(ctx, &df)
+		s.Require().NoError(err)
+		s.Equal(payload, df.Data)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestBulkCreate() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		first := newDataFile("one.txt", []byte("one"))
+		second := newDataFile("two.txt", []byte("two"))
+
+		err := repo.BulkCreate(ctx, dsID, []datasource.DataFile{first, second})
+		s.Require().NoError(err)
+
+		count, err := repo.CountByDataSourceID(ctx, dsID)
+		s.Require().NoError(err)
+		s.Equal(2, count)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestBulkUpdate() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+
+		updated := created.Obj
+		updated.Path = "renamed.txt"
+		updated.Data = []byte("updated")
+		s.Require().NoError(updated.CalculateChecksum())
+		updated.IsUsed = true
+
+		err = repo.BulkUpdate(ctx, []datasource.DataFile{updated})
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, updated.ID)
+		s.Require().NoError(err)
+		s.Equal("renamed.txt", got.Obj.Path)
+		s.Equal(updated.Checksum, got.Obj.Checksum)
+		s.True(got.Obj.IsUsed)
+
+		df := datasource.DataFile{ID: updated.ID}
+		err = repo.FillContents(ctx, &df)
+		s.Require().NoError(err)
+		s.Equal([]byte("updated"), df.Data)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestBulkDelete() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		first, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		second, err := repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
+		s.Require().NoError(err)
+
+		err = repo.BulkDelete(ctx, []int64{first.Obj.ID, second.Obj.ID})
+		s.Require().NoError(err)
+
+		count, err := repo.CountByDataSourceID(ctx, dsID)
+		s.Require().NoError(err)
+		s.Equal(0, count)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestGetByID() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal("one.txt", got.Obj.Path)
+		s.Equal(created.Obj.Checksum, got.Obj.Checksum)
+		s.Equal(dsID, got.GetRelatedFieldID("DataSource"))
+	})
+}
+
+func (s *DataFileRepositorySuite) TestCreate() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		s.NotZero(created.Obj.ID)
+		s.Equal("one.txt", created.Obj.Path)
+		s.Equal(dsID, created.GetRelatedFieldID("DataSource"))
+		s.False(created.CreatedAt.IsZero())
+		s.False(created.UpdatedAt.IsZero())
+	})
+}
+
+func (s *DataFileRepositorySuite) TestUpdate() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+
+		updated := created.Obj
+		updated.Path = "renamed.txt"
+		updated.Data = []byte("updated")
+		s.Require().NoError(updated.CalculateChecksum())
+		updated.IsUsed = true
+
+		err = repo.Update(ctx, updated)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, updated.ID)
+		s.Require().NoError(err)
+		s.Equal("renamed.txt", got.Obj.Path)
+		s.Equal(updated.Checksum, got.Obj.Checksum)
+		s.True(got.Obj.IsUsed)
+	})
+}
+
+func (s *DataFileRepositorySuite) TestDelete() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	var fileID int64
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+		fileID = created.Obj.ID
+
+		err = repo.Delete(ctx, fileID)
+		s.Require().NoError(err)
+	})
+
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		_, err := repo.GetByID(ctx, fileID)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *DataFileRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.DataFileRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.DataFileRepo())
+}
+
+func (s *DataFileRepositorySuite) createDataSource(ctx context.Context, name string) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.DataSourceRepo().Create(ctx, datasource.GenericDataSource{
+		Name:       name,
+		Type:       datasource.DataSourceTypeLocal,
+		TypeValues: map[string]any{},
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *DataFileRepositorySuite) containsDataFilePaths(
+	items []meta.WithMeta[datasource.DataFile],
+	paths []string,
+) {
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		seen[item.Obj.Path] = struct{}{}
+	}
+	for _, path := range paths {
+		_, ok := seen[path]
+		s.Require().True(ok)
+	}
+}
+
+func (s *DataFileRepositorySuite) assertDistinctPages(
+	first []meta.WithMeta[datasource.DataFile],
+	second []meta.WithMeta[datasource.DataFile],
+) {
+	seen := make(map[int64]struct{}, len(first))
+	for _, item := range first {
+		seen[item.Obj.ID] = struct{}{}
+	}
+	for _, item := range second {
+		_, ok := seen[item.Obj.ID]
+		s.Require().False(ok)
+	}
+}
+
+func newDataFile(path string, data []byte) datasource.DataFile {
+	df := datasource.DataFile{
+		Path: path,
+		Data: data,
+	}
+	_ = df.CalculateChecksum()
+	return df
+}
+
+func TestDataFileRepositorySuite(t *testing.T) {
+	suite.Run(t, new(DataFileRepositorySuite))
+}

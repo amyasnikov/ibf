@@ -21,7 +21,7 @@ type DataFileRepository interface {
 		pageSize int,
 	) ([]meta.WithMeta[datasource.DataFile], error)
 	FillContents(ctx context.Context, df *datasource.DataFile) error
-	BulkCreate(ctx context.Context, datafiles []datasource.DataFile) error
+	BulkCreate(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
 	BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error
 	BulkDelete(ctx context.Context, ids []int64) error
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)

@@ -42,7 +42,7 @@ type fakeDataFileRepo struct {
 	getBriefByDataSourceIDFunc     func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error)
 	getBriefByDataSourceIDPageFunc func(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error)
 	fillContentsFunc               func(ctx context.Context, df *datasource.DataFile) error
-	bulkCreateFunc                 func(ctx context.Context, datafiles []datasource.DataFile) error
+	bulkCreateFunc                 func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
 	bulkUpdateFunc                 func(ctx context.Context, datafiles []datasource.DataFile) error
 	bulkDeleteFunc                 func(ctx context.Context, ids []int64) error
 	getByIDFunc                    func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
@@ -87,9 +87,9 @@ func (f fakeDataFileRepo) FillContents(ctx context.Context, df *datasource.DataF
 	panic("FillContents not implemented")
 }
 
-func (f fakeDataFileRepo) BulkCreate(ctx context.Context, datafiles []datasource.DataFile) error {
+func (f fakeDataFileRepo) BulkCreate(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
 	if f.bulkCreateFunc != nil {
-		return f.bulkCreateFunc(ctx, datafiles)
+		return f.bulkCreateFunc(ctx, datasourceId, datafiles)
 	}
 	panic("BulkCreate not implemented")
 }

@@ -36,13 +36,13 @@ type LogMessage struct {
 }
 
 type Job struct {
-	ID          int64
-	Workflow    Workflow
-	Arguments   []byte
-	Logs        []LogMessage
-	Status      JobStatus
-	StartedAt   *time.Time
-	CompletedAt *time.Time
+	ID         int64
+	Workflow   Workflow
+	Arguments  []byte
+	Logs       []LogMessage
+	Status     JobStatus
+	StartedAt  *time.Time
+	FinishedAt *time.Time
 }
 
 func (j *Job) UnmarshalArgs(args any) error {
@@ -61,13 +61,13 @@ func (j *Job) Start() {
 func (j *Job) Complete() {
 	j.Status = JobStatusCompleted
 	now := time.Now().UTC()
-	j.CompletedAt = &now
+	j.FinishedAt = &now
 }
 
 func (j *Job) Fail(errStr string) {
 	j.Status = JobStatusFailed
 	now := time.Now().UTC()
-	j.CompletedAt = &now
+	j.FinishedAt = &now
 	j.Logs = append(j.Logs, LogMessage{
 		Timestamp: time.Now().UTC(),
 		Message:   errStr,

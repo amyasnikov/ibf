@@ -107,16 +107,17 @@ func (r *DataFileRepository) FillContents(ctx context.Context, df *datasource.Da
 
 func (r *DataFileRepository) BulkCreate(
 	ctx context.Context,
+	datasourceId int64,
 	datafiles []datasource.DataFile,
 ) error {
 	rows := make([][]any, 0, len(datafiles))
 	for _, df := range datafiles {
-		rows = append(rows, []any{df.Path, df.Data, df.Checksum, df.IsUsed})
+		rows = append(rows, []any{datasourceId, df.Path, df.Data, df.Checksum, df.IsUsed})
 	}
 	_, err := r.db.getExec().CopyFrom(
 		ctx,
 		pgx.Identifier{"data_files"},
-		[]string{"path", "data", "checksum", "is_used"},
+		[]string{"data_source_id", "path", "data", "checksum", "is_used"},
 		pgx.CopyFromRows(rows),
 	)
 	return err
@@ -165,7 +166,6 @@ func (r *DataFileRepository) GetByID(
 		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE id = $1",
 		id,
 	)
-	var datafile datasource.DataFile
 	var metafile meta.WithMeta[datasource.DataFile]
 	var dataSourceID int64
 	err := row.Scan(
@@ -184,7 +184,7 @@ func (r *DataFileRepository) GetByID(
 		return meta.WithMeta[datasource.DataFile]{}, err
 	}
 	metafile.SetRelatedFieldID("DataSource", dataSourceID)
-	return metafile.WithObj(datafile), nil
+	return metafile, nil
 }
 
 func (r *DataFileRepository) Create(
@@ -214,7 +214,7 @@ func (r *DataFileRepository) Create(
 		}
 		return meta.WithMeta[datasource.DataFile]{}, err
 	}
-	return metafile.WithObj(datafile), nil
+	return metafile, nil
 }
 
 func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.DataFile) error {

@@ -99,12 +99,12 @@ func mapJob(item job.Job) (Job, error) {
 		}
 	}
 	return Job{
-		ID:          item.ID,
-		Workflow:    string(item.Workflow),
-		Status:      string(item.Status),
-		Arguments:   args,
-		Logs:        logs,
-		StartedAt:   item.StartedAt,
-		CompletedAt: item.CompletedAt,
+		ID:         item.ID,
+		Workflow:   string(item.Workflow),
+		Status:     string(item.Status),
+		Arguments:  args,
+		Logs:       logs,
+		StartedAt:  item.StartedAt,
+		FinishedAt: item.FinishedAt,
 	}, nil
 }

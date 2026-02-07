@@ -108,6 +108,7 @@ func (s *GitSyncService) sync(
 	}
 	if err := s.updateDB(
 		ctx,
+		datasourceId,
 		cloneDir,
 		newFiles,
 		filesToUpdate,
@@ -130,6 +131,7 @@ func (s *GitSyncService) sync(
 
 func (s *GitSyncService) createFiles(
 	ctx context.Context,
+	datasourceId int64,
 	cloneDir string,
 	newFiles []string,
 	repo repository.DataFileRepository,
@@ -144,14 +146,14 @@ func (s *GitSyncService) createFiles(
 		}
 		datafiles = append(datafiles, df)
 		if len(datafiles) >= s.batchSize {
-			if err := repo.BulkCreate(ctx, datafiles); err != nil {
+			if err := repo.BulkCreate(ctx, datasourceId, datafiles); err != nil {
 				return err
 			}
 			datafiles = make([]datasource.DataFile, 0, s.batchSize)
 		}
 	}
 	if len(datafiles) > 0 {
-		return repo.BulkCreate(ctx, datafiles)
+		return repo.BulkCreate(ctx, datasourceId, datafiles)
 	}
 	return nil
 }
@@ -186,13 +188,14 @@ func (s *GitSyncService) updateFiles(
 
 func (s *GitSyncService) updateDB(
 	ctx context.Context,
+	datasourceId int64,
 	cloneDir string,
 	newFiles []string,
 	filesToUpdate []datasource.DataFile,
 	filesToDelete []int64,
 	repo repository.DataFileRepository,
 ) error {
-	if err := s.createFiles(ctx, cloneDir, newFiles, repo); err != nil {
+	if err := s.createFiles(ctx, datasourceId, cloneDir, newFiles, repo); err != nil {
 		return err
 	}
 	if err := s.updateFiles(ctx, cloneDir, filesToUpdate, repo); err != nil {
