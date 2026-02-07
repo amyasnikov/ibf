@@ -139,6 +139,10 @@ func (s *DataFileService) Update(
 		}
 		if request.Data != nil {
 			datafile.Obj.Data = *request.Data
+		} else {
+			if err := uow.DataFileRepo().FillContents(ctx, &datafile.Obj); err != nil {
+				return err
+			}
 		}
 		if err := datafile.Obj.Validate(); err != nil {
 			return err

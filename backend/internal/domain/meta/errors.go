@@ -23,8 +23,8 @@ func (e FieldError) Error() string {
 
 type EntityValidationError struct {
 	Entity        string       `json:"entity"`
-	FieldErrors   []FieldError `json:"field_errors"`
-	GeneralErrors []string     `json:"general_errors"`
+	FieldErrors   []FieldError `json:"field_errors,omitempty"`
+	GeneralErrors []string     `json:"general_errors,omitempty"`
 }
 
 func NewEntityValidationError(entity string) EntityValidationError {
