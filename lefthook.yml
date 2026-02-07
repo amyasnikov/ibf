@@ -2,6 +2,9 @@ pre-commit:
   parallel: false
   commands:
     golangci-lint-fmt:
-      run: golangci-lint fmt --config backend/.golangci.yml backend/...
+      glob: "backend/**/*.go"
+      run: golangci-lint fmt --config backend/.golangci.yml {staged_files}
+      stage_fixed: true
     golangci-lint-run:
-      run: golangci-lint run --config backend/.golangci.yml backend/...
+      glob: "backend/**/*.go"
+      run: golangci-lint run --config backend/.golangci.yml ./backend/...

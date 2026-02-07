@@ -165,6 +165,16 @@ func (r *JobRepository) StartNew(
 	return jb, nil
 }
 
+func (r *JobRepository) Count(ctx context.Context) (int, error) {
+	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM jobs")
+	var count int
+	err := row.Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (r *JobRepository) newJob(ctx context.Context, jb *job.Job, arguments []byte) error {
 	arguments = normalizeJobArguments(arguments)
 

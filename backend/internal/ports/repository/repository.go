@@ -55,6 +55,7 @@ type DataSourceRepository interface {
 }
 
 type JobRepository interface {
+	Count(ctx context.Context) (int, error)
 	GetAllPage(ctx context.Context, page int, pageSize int) ([]job.Job, error)
 	GetByID(ctx context.Context, id int64) (job.Job, error)
 	Update(ctx context.Context, jb job.Job) error

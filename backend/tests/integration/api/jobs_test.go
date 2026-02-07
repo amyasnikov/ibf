@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
@@ -26,9 +28,9 @@ func (s *JobAPISuite) SetupTest() {
 
 func (s *JobAPISuite) TestGetJobByID() {
 	ctx := context.Background()
-	jobID := s.insertJob(ctx)
+	expected := s.insertJob(ctx)
 
-	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs/%d", s.BaseURL, jobID))
+	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs/%d", s.BaseURL, expected.ID))
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -36,35 +38,181 @@ func (s *JobAPISuite) TestGetJobByID() {
 
 	var got jobResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
-	s.Equal(jobID, got.ID)
-	s.Equal(string(job.WorkflowSync), got.Workflow)
-	s.Equal(string(job.JobStatusRunning), got.Status)
+	s.assertJobEqual(expected, got)
+}
+
+func (s *JobAPISuite) TestListJobsPagination() {
+	ctx := context.Background()
+	var jobIDs []int64
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		for range 4 {
+			created, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"seed":1}`))
+			s.Require().NoError(err)
+			jobIDs = append(jobIDs, created.ID)
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+
+	firstPage := s.fetchJobsPage(1, 2)
+	secondPage := s.fetchJobsPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(4, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(4, secondPage.Total)
+	s.Len(secondPage.Items, 2)
+
+	s.assertDistinctPages(firstPage.Items, secondPage.Items)
+	s.assertJobsPresent(append(firstPage.Items, secondPage.Items...), jobIDs)
 }
 
 type jobResponse struct {
-	ID       int64  `json:"ID"`
-	Workflow string `json:"Workflow"`
-	Status   string `json:"Status"`
+	ID         int64            `json:"id"`
+	Workflow   string           `json:"workflow"`
+	Status     string           `json:"status"`
+	Arguments  map[string]any   `json:"arguments"`
+	Logs       []jobLogResponse `json:"logs"`
+	StartedAt  *time.Time       `json:"started_at"`
+	FinishedAt *time.Time       `json:"finished_at"`
 }
 
-func (s *JobAPISuite) insertJob(ctx context.Context) int64 {
-	startedAt := time.Now().UTC()
-	finishedAt := startedAt.Add(time.Minute)
-	row := s.Pool.QueryRow(
-		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, logs, started_at, finished_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING id`,
-		job.WorkflowSync,
-		job.JobStatusRunning,
-		[]byte("{}"),
-		[]byte("[]"),
-		startedAt,
-		finishedAt,
-	)
-	var id int64
-	s.Require().NoError(row.Scan(&id))
-	return id
+type jobLogResponse struct {
+	Timestamp time.Time      `json:"timestamp"`
+	Message   string         `json:"message"`
+	Level     string         `json:"level"`
+	Extra     map[string]any `json:"extra,omitempty"`
+}
+
+type expectedJob struct {
+	ID         int64
+	Workflow   string
+	Status     string
+	Arguments  map[string]any
+	Logs       []jobLogResponse
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+}
+
+func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
+	var expected expectedJob
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		args := map[string]any{"flag": true, "note": "ok"}
+		argsJSON, err := json.Marshal(args)
+		s.Require().NoError(err)
+
+		created, err := repo.StartNew(ctx, job.WorkflowSync, argsJSON)
+		s.Require().NoError(err)
+		logTime := time.Now().UTC().Truncate(time.Millisecond)
+		completedAt := logTime.Add(time.Second)
+		created.Logs = []job.LogMessage{
+			{
+				Timestamp: logTime,
+				Message:   "done",
+				Level:     job.LogLevelInfo,
+				Extra: map[string]any{
+					"source": "api_test",
+				},
+			},
+		}
+		created.Status = job.JobStatusCompleted
+		created.FinishedAt = &completedAt
+		created.Arguments = argsJSON
+
+		err = repo.Update(ctx, created)
+		s.Require().NoError(err)
+
+		expected = expectedJob{
+			ID:         created.ID,
+			Workflow:   string(job.WorkflowSync),
+			Status:     string(job.JobStatusCompleted),
+			Arguments:  args,
+			Logs:       s.mapLogs(created.Logs),
+			StartedAt:  created.StartedAt,
+			FinishedAt: created.FinishedAt,
+		}
+	})
+	return expected
+}
+
+func (s *JobAPISuite) fetchJobsPage(page, size int) jobListResponse {
+	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs?page=%d&size=%d", s.BaseURL, page, size))
+	s.Require().NoError(err)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got jobListResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+type jobListResponse struct {
+	Total    int           `json:"total"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"page_size"`
+	Items    []jobResponse `json:"items"`
+}
+
+func (s *JobAPISuite) assertDistinctPages(first, second []jobResponse) {
+	seen := make(map[int64]struct{}, len(first))
+	for _, item := range first {
+		seen[item.ID] = struct{}{}
+	}
+	for _, item := range second {
+		_, ok := seen[item.ID]
+		s.Require().False(ok)
+	}
+}
+
+func (s *JobAPISuite) assertJobsPresent(items []jobResponse, jobIDs []int64) {
+	seen := make(map[int64]struct{}, len(items))
+	for _, item := range items {
+		seen[item.ID] = struct{}{}
+	}
+	for _, id := range jobIDs {
+		_, ok := seen[id]
+		s.Require().True(ok)
+	}
+}
+
+func (s *JobAPISuite) assertJobEqual(expected expectedJob, got jobResponse) {
+	s.Equal(expected.ID, got.ID)
+	s.Equal(expected.Workflow, got.Workflow)
+	s.Equal(expected.Status, got.Status)
+	s.Equal(expected.Arguments, got.Arguments)
+	s.Equal(expected.Logs, got.Logs)
+	s.Require().NotNil(expected.StartedAt)
+	s.Require().NotNil(expected.FinishedAt)
+	s.Require().NotNil(got.StartedAt)
+	s.Require().NotNil(got.FinishedAt)
+	s.WithinDuration(*expected.StartedAt, *got.StartedAt, 5*time.Millisecond)
+	s.WithinDuration(*expected.FinishedAt, *got.FinishedAt, 5*time.Millisecond)
+}
+
+func (s *JobAPISuite) mapLogs(logs []job.LogMessage) []jobLogResponse {
+	out := make([]jobLogResponse, len(logs))
+	for i, log := range logs {
+		out[i] = jobLogResponse{
+			Timestamp: log.Timestamp,
+			Message:   log.Message,
+			Level:     string(log.Level),
+			Extra:     log.Extra,
+		}
+	}
+	return out
+}
+
+func (s *JobAPISuite) withRepo(ctx context.Context, fn func(repo repository.JobRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.JobRepo())
 }
 
 func TestJobAPISuite(t *testing.T) {

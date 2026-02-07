@@ -42,6 +42,10 @@ func (s *JobService) GetAllPage(
 	pageSize int,
 ) (res ListContainer[Job], e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
+		count, err := uow.JobRepo().Count(ctx)
+		if err != nil {
+			return err
+		}
 		items, err := uow.JobRepo().GetAllPage(ctx, page, pageSize)
 		if err != nil {
 			return err
@@ -51,7 +55,7 @@ func (s *JobService) GetAllPage(
 			return err
 		}
 		res = ListContainer[Job]{
-			Total:    len(items),
+			Total:    count,
 			Page:     page,
 			PageSize: pageSize,
 			Items:    mapped,

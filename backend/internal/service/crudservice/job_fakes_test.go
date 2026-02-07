@@ -8,11 +8,19 @@ import (
 )
 
 type fakeJobRepo struct {
+	countFunc      func(ctx context.Context) (int, error)
 	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]job.Job, error)
 	getByIDFunc    func(ctx context.Context, id int64) (job.Job, error)
 	updateFunc     func(ctx context.Context, jb job.Job) error
 	startNewFunc   func(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error)
 	deleteFunc     func(ctx context.Context, id int64) error
+}
+
+func (f fakeJobRepo) Count(ctx context.Context) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx)
+	}
+	panic("Count not implemented")
 }
 
 func (f fakeJobRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]job.Job, error) {
