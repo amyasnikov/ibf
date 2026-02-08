@@ -57,6 +57,9 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 	if err != nil {
 		return job.Job{}, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return job.Job{}, err
+	}
 	return job.Job{
 		ID:        id,
 		Workflow:  job.Workflow(args.Kind()),

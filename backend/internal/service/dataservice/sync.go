@@ -79,7 +79,11 @@ func (s *GitSyncService) sync(
 		if d.IsDir() {
 			return nil
 		}
-		shouldInclude := gitDS.ShouldInclude(path)
+		relPath, err := filepath.Rel(cloneDir, path)
+		if err != nil {
+			return err
+		}
+		shouldInclude := gitDS.ShouldInclude(relPath)
 		f, fileExists := fileMap[path]
 		delete(fileMap, path)
 		if !fileExists && shouldInclude {

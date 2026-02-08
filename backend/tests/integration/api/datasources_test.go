@@ -7,12 +7,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/entrypoints"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
@@ -108,6 +111,39 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
 	s.Equal("git", got.Type)
 	s.Equal("https://example.com/repo.git", got.TypeValues["url"])
 	s.Equal("main", got.TypeValues["branch"])
+}
+
+func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
+	ctx := context.Background()
+	name := "ds-git-sync"
+	cancel := s.startWorker()
+	defer func() {
+		cancel()
+		time.Sleep(500 * time.Millisecond)
+	}()
+
+	body := dataSourceCreateRequest{
+		Name: name,
+		Type: "git",
+		TypeValues: map[string]any{
+			"url":              "https://github.com/octocat/Hello-World",
+			"branch":           "master",
+			"include_patterns": []string{"README*"},
+		},
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created dataSourceCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+
+	syncResp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/sync", created.ID), nil)
+	defer syncResp.Body.Close()
+	s.Equal(http.StatusOK, syncResp.StatusCode)
+
+	s.waitForDataFiles(ctx, created.ID, 40*time.Second)
 }
 
 func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
@@ -285,6 +321,58 @@ func (s *DataSourceAPISuite) createDataSourceViaRepo(
 
 func ptr(value string) *string {
 	return &value
+}
+
+func (s *DataSourceAPISuite) startWorker() context.CancelFunc {
+	tmpDir := s.syncTmpDir()
+	s.Require().NoError(os.MkdirAll(tmpDir, 0o755))
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	cfg := entrypoints.WorkerConfig{
+		DBString:    s.DBURL,
+		MaxParallel: 1,
+		SyncConfig: entrypoints.SyncConfig{
+			FileBatchSize: 2,
+			TmpDir:        tmpDir,
+		},
+	}
+	go func() {
+		_ = cfg.Run(ctx)
+	}()
+	time.Sleep(200 * time.Millisecond)
+	return cancel
+}
+
+func (s *DataSourceAPISuite) waitForDataFiles(
+	ctx context.Context,
+	dsID int64,
+	timeout time.Duration,
+) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		count := s.countDataFiles(ctx, dsID)
+		if count > 0 {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	s.Require().Fail("data files were not synced in time")
+}
+
+func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	count, err := uow.DataFileRepo().CountByDataSourceID(ctx, dsID)
+	s.Require().NoError(err)
+	return count
+}
+
+func (s *DataSourceAPISuite) syncTmpDir() string {
+	return filepath.Join(os.TempDir(), "iacinator_sync_test")
 }
 
 func TestDataSourceAPISuite(t *testing.T) {

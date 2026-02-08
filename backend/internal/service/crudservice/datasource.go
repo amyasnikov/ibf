@@ -3,6 +3,7 @@ package crudservice
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -155,7 +156,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res Job
 			DataSourceID: id,
 		})
 		if err != nil {
-			return err
+			return fmt.Errorf("failed to schedule sync job: %w", err)
 		}
 		res, err = mapJob(jb)
 		return err
