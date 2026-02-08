@@ -3,7 +3,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -21,10 +20,12 @@ import (
 
 type DataFileAPISuite struct {
 	helpers.APISuite
+	http httpHelpers
 }
 
 func (s *DataFileAPISuite) SetupTest() {
 	s.TruncateTables("data_files", "data_sources")
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
 func (s *DataFileAPISuite) TestCreateDataFileValidationFailed() {
@@ -35,7 +36,7 @@ func (s *DataFileAPISuite) TestCreateDataFileValidationFailed() {
 		Path: "/abs/path.txt", // invalid path
 		Data: []byte("data"),
 	}
-	resp := s.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -51,7 +52,7 @@ func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
 		Path: "file.txt",
 		Data: []byte("data2"),
 	}
-	resp := s.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -67,7 +68,7 @@ func (s *DataFileAPISuite) TestCreateDataFileHappyPath() {
 		Path: "file.txt",
 		Data: payload,
 	}
-	resp := s.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -86,7 +87,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileValidationFailed() {
 	body := dataFileUpdateRequest{
 		Path: "/abs/path.txt",
 	}
-	resp := s.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -102,7 +103,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileDuplicateError() {
 	body := dataFileUpdateRequest{
 		Path: "file-two.txt",
 	}
-	resp := s.patchJSON(fmt.Sprintf("/api/v1/files/%d", firstID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", firstID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -118,7 +119,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
 		Path: "renamed.txt",
 		Data: []byte("updated"),
 	}
-	resp := s.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -134,7 +135,7 @@ func (s *DataFileAPISuite) TestDeleteDataFileValidationFailed() {
 	dsID := s.createGitDataSource(ctx, "ds-git")
 	fileID := s.createDataFileViaRepo(ctx, dsID, "file.txt", []byte("data"))
 
-	resp := s.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
+	resp := s.http.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -146,12 +147,12 @@ func (s *DataFileAPISuite) TestDeleteDataFileHappyPath() {
 	dsID := s.createLocalDataSource(ctx, "ds-one")
 	fileID := s.createDataFileViaRepo(ctx, dsID, "file.txt", []byte("data"))
 
-	resp := s.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
+	resp := s.http.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.get(fmt.Sprintf("/api/v1/files/%d", fileID))
+	check := s.http.get(fmt.Sprintf("/api/v1/files/%d", fileID))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -211,19 +212,8 @@ type dataFileFullResponse struct {
 	Data []byte `json:"data"`
 }
 
-type listResponse[T any] struct {
-	Total    int `json:"total"`
-	Page     int `json:"page"`
-	PageSize int `json:"page_size"`
-	Items    []T `json:"items"`
-}
-
-type errorResponse struct {
-	Error string `json:"error"`
-}
-
 func (s *DataFileAPISuite) fetchDataFile(id int64) dataFileFullResponse {
-	resp := s.get(fmt.Sprintf("/api/v1/files/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/v1/files/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -237,7 +227,7 @@ func (s *DataFileAPISuite) fetchDataFilesPage(
 	page int,
 	size int,
 ) listResponse[dataFileBriefResponse] {
-	resp := s.get(fmt.Sprintf("/api/v1/datasources/%d/files?page=%d&size=%d", dsID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/v1/datasources/%d/files?page=%d&size=%d", dsID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -268,39 +258,6 @@ func (s *DataFileAPISuite) assertError(resp *http.Response, expected string) {
 		s.T().Log(string(body))
 	}
 	s.Equal(expected, errResp.Error)
-}
-
-func (s *DataFileAPISuite) postJSON(path string, body any) *http.Response {
-	payload, err := json.Marshal(body)
-	s.Require().NoError(err)
-	resp, err := http.Post(s.BaseURL+path, "application/json", bytes.NewReader(payload))
-	s.Require().NoError(err)
-	return resp
-}
-
-func (s *DataFileAPISuite) patchJSON(path string, body any) *http.Response {
-	payload, err := json.Marshal(body)
-	s.Require().NoError(err)
-	req, err := http.NewRequest(http.MethodPatch, s.BaseURL+path, bytes.NewReader(payload))
-	s.Require().NoError(err)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	s.Require().NoError(err)
-	return resp
-}
-
-func (s *DataFileAPISuite) delete(path string) *http.Response {
-	req, err := http.NewRequest(http.MethodDelete, s.BaseURL+path, nil)
-	s.Require().NoError(err)
-	resp, err := http.DefaultClient.Do(req)
-	s.Require().NoError(err)
-	return resp
-}
-
-func (s *DataFileAPISuite) get(path string) *http.Response {
-	resp, err := http.Get(s.BaseURL + path)
-	s.Require().NoError(err)
-	return resp
 }
 
 func (s *DataFileAPISuite) createLocalDataSource(ctx context.Context, name string) int64 {

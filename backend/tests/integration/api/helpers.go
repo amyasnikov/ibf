@@ -1,0 +1,67 @@
+//go:build integration
+
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type listResponse[T any] struct {
+	Total    int `json:"total"`
+	Page     int `json:"page"`
+	PageSize int `json:"page_size"`
+	Items    []T `json:"items"`
+}
+
+type errorResponse struct {
+	Error string `json:"error"`
+}
+
+type httpHelpers struct {
+	require *suite.Suite
+	baseURL string
+}
+
+func newHTTPHelpers(s *suite.Suite, baseURL string) httpHelpers {
+	return httpHelpers{
+		require: s,
+		baseURL: baseURL,
+	}
+}
+
+func (h *httpHelpers) postJSON(path string, body any) *http.Response {
+	payload, err := json.Marshal(body)
+	h.require.Require().NoError(err)
+	resp, err := http.Post(h.baseURL+path, "application/json", bytes.NewReader(payload))
+	h.require.Require().NoError(err)
+	return resp
+}
+
+func (h *httpHelpers) patchJSON(path string, body any) *http.Response {
+	payload, err := json.Marshal(body)
+	h.require.Require().NoError(err)
+	req, err := http.NewRequest(http.MethodPatch, h.baseURL+path, bytes.NewReader(payload))
+	h.require.Require().NoError(err)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	h.require.Require().NoError(err)
+	return resp
+}
+
+func (h *httpHelpers) delete(path string) *http.Response {
+	req, err := http.NewRequest(http.MethodDelete, h.baseURL+path, nil)
+	h.require.Require().NoError(err)
+	resp, err := http.DefaultClient.Do(req)
+	h.require.Require().NoError(err)
+	return resp
+}
+
+func (h *httpHelpers) get(path string) *http.Response {
+	resp, err := http.Get(h.baseURL + path)
+	h.require.Require().NoError(err)
+	return resp
+}

@@ -1,6 +1,8 @@
 package datasource
 
-import "github.com/amyasnikov/iacinator/internal/domain/meta"
+import (
+	"errors"
+)
 
 type DataSourceType string
 
@@ -23,7 +25,7 @@ func (t DataSourceType) String() string { return string(t) }
 func ParseDataSourceType(s string) (DataSourceType, error) {
 	t := DataSourceType(s)
 	if !t.IsValid() {
-		return "", meta.NewFieldError("type", "invalid datasource type")
+		return "", errors.New("invalid datasource type")
 	}
 	return t, nil
 }

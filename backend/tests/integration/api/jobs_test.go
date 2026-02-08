@@ -138,23 +138,16 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 	return expected
 }
 
-func (s *JobAPISuite) fetchJobsPage(page, size int) jobListResponse {
+func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {
 	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs?page=%d&size=%d", s.BaseURL, page, size))
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	var got jobListResponse
+	var got listResponse[jobResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	return got
-}
-
-type jobListResponse struct {
-	Total    int           `json:"total"`
-	Page     int           `json:"page"`
-	PageSize int           `json:"page_size"`
-	Items    []jobResponse `json:"items"`
 }
 
 func (s *JobAPISuite) assertDistinctPages(first, second []jobResponse) {

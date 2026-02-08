@@ -72,7 +72,7 @@ func (s *DataSourceService) Create(
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		typ, err := datasource.ParseDataSourceType(request.Type)
 		if err != nil {
-			return err
+			return meta.NewEntityValErrorField("Data Source", "type", err.Error())
 		}
 		ds := datasource.GenericDataSource{
 			Name:       request.Name,

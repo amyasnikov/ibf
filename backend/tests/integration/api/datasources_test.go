@@ -1,0 +1,292 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type DataSourceAPISuite struct {
+	helpers.APISuite
+	http httpHelpers
+}
+
+func (s *DataSourceAPISuite) SetupTest() {
+	s.TruncateTables("data_files", "data_sources")
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *DataSourceAPISuite) TestCreateDataSourceValidationFailed() {
+	body := dataSourceCreateRequest{
+		Name: "ds-one",
+		Type: "bad",
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
+	ctx := context.Background()
+	_ = s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+
+	body := dataSourceCreateRequest{
+		Name: "ds-one",
+		Type: "local",
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "duplicate field")
+}
+
+func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
+	body := dataSourceCreateRequest{
+		Name: "ds-one",
+		Type: "local",
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var got dataSourceCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.NotZero(got.ID)
+	s.Equal("ds-one", got.Name)
+}
+
+func (s *DataSourceAPISuite) TestCreateGitDataSourceValidationFailed() {
+	body := dataSourceCreateRequest{
+		Name: "ds-git",
+		Type: "git",
+		TypeValues: map[string]any{
+			"url": "not-a-url",
+		},
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
+	body := dataSourceCreateRequest{
+		Name: "ds-git",
+		Type: "git",
+		TypeValues: map[string]any{
+			"url":    "https://example.com/repo.git",
+			"branch": "main",
+		},
+	}
+	resp := s.http.postJSON("/api/v1/datasources", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created dataSourceCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+
+	got := s.fetchDataSource(created.ID)
+	s.Equal("ds-git", got.Name)
+	s.Equal("git", got.Type)
+	s.Equal("https://example.com/repo.git", got.TypeValues["url"])
+	s.Equal("main", got.TypeValues["branch"])
+}
+
+func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
+	ctx := context.Background()
+	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+
+	body := dataSourceUpdateRequest{}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *DataSourceAPISuite) TestUpdateDataSourceDuplicateError() {
+	ctx := context.Background()
+	firstID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+	_ = s.createDataSourceViaRepo(ctx, "ds-two", datasource.DataSourceTypeLocal)
+
+	body := dataSourceUpdateRequest{
+		Name: ptr("ds-two"),
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", firstID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "duplicate field")
+}
+
+func (s *DataSourceAPISuite) TestUpdateDataSourceHappyPath() {
+	ctx := context.Background()
+	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+
+	body := dataSourceUpdateRequest{
+		Name: ptr("ds-updated"),
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchDataSource(dsID)
+	s.Equal("ds-updated", got.Name)
+}
+
+func (s *DataSourceAPISuite) TestDeleteDataSourceValidationFailed() {
+	resp := s.http.delete("/api/v1/datasources/0")
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "invalid id")
+}
+
+func (s *DataSourceAPISuite) TestDeleteDataSourceHappyPath() {
+	ctx := context.Background()
+	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *DataSourceAPISuite) TestListDataSourcesPagination() {
+	ctx := context.Background()
+	_ = s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
+	_ = s.createDataSourceViaRepo(ctx, "ds-two", datasource.DataSourceTypeLocal)
+	_ = s.createDataSourceViaRepo(ctx, "ds-three", datasource.DataSourceTypeLocal)
+	_ = s.createDataSourceViaRepo(ctx, "ds-four", datasource.DataSourceTypeLocal)
+
+	firstPage := s.fetchDataSourcesPage(1, 2)
+	secondPage := s.fetchDataSourcesPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(4, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(4, secondPage.Total)
+	s.Len(secondPage.Items, 2)
+
+	s.assertDistinctDataSourcePages(firstPage.Items, secondPage.Items)
+}
+
+type dataSourceCreateRequest struct {
+	Name       string         `json:"name"`
+	Type       string         `json:"type"`
+	TypeValues map[string]any `json:"type_values,omitempty"`
+}
+
+type dataSourceUpdateRequest struct {
+	Name       *string        `json:"name,omitempty"`
+	TypeValues map[string]any `json:"type_values,omitempty"`
+}
+
+type dataSourceCreateResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type dataSourceResponse struct {
+	ID            int64          `json:"id"`
+	Name          string         `json:"name"`
+	Type          string         `json:"type"`
+	TypeValues    map[string]any `json:"type_values"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	DataFileCount int            `json:"data_file_count"`
+}
+
+func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/datasources/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got dataSourceResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *DataSourceAPISuite) fetchDataSourcesPage(page, size int) listResponse[dataSourceResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/datasources?page=%d&size=%d", page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[dataSourceResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *DataSourceAPISuite) assertDistinctDataSourcePages(
+	first []dataSourceResponse,
+	second []dataSourceResponse,
+) {
+	seen := make(map[int64]struct{}, len(first))
+	for _, item := range first {
+		seen[item.ID] = struct{}{}
+	}
+	for _, item := range second {
+		_, ok := seen[item.ID]
+		s.Require().False(ok)
+	}
+}
+
+func (s *DataSourceAPISuite) assertError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *DataSourceAPISuite) createDataSourceViaRepo(
+	ctx context.Context,
+	name string,
+	dsType datasource.DataSourceType,
+) int64 {
+	ds := datasource.GenericDataSource{
+		Name:       name,
+		Type:       dsType,
+		TypeValues: map[string]any{},
+	}
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.DataSourceRepo().Create(ctx, ds)
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func ptr(value string) *string {
+	return &value
+}
+
+func TestDataSourceAPISuite(t *testing.T) {
+	suite.Run(t, new(DataSourceAPISuite))
+}
