@@ -33,11 +33,14 @@ func (m *JobLogMiddleware) Work(
 	job *rivertype.JobRow,
 	doInner func(ctx context.Context) error,
 ) error {
+	slog.Info("Job started", "river_job_id", job.ID, "kind", job.Kind, "args", string(job.EncodedArgs))
 	err := m.withUoWTX(ctx, func(db JobUoW) error {
 		return m.work(ctx, job, doInner, db)
 	})
 	if err != nil {
-		slog.Error("Job failed", "error", err)
+		slog.Error("Job failed", "river_job_id", job.ID, "error", err)
+	} else {
+		slog.Info("Job completed", "river_job_id", job.ID)
 	}
 	return nil // do not retry
 }
@@ -53,6 +56,7 @@ func (m *JobLogMiddleware) work(
 	if err != nil {
 		return err
 	}
+	slog.Info("Job is tracked in the app", "river_job_id", job.ID, "job_id", dbJob.ID)
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
 	if err := doInner(ctx); err != nil {
@@ -72,7 +76,15 @@ func (m *JobLogMiddleware) ensureJob(
 	if jobID == 0 {
 		return db.JobRepo().StartNew(ctx, workflow, encodedArgs)
 	}
-	return db.JobRepo().GetByID(ctx, jobID)
+	job, err := db.JobRepo().GetByID(ctx, jobID)
+	if err != nil {
+		return jobs.Job{}, err
+	}
+	job.Start()
+	if err := db.JobRepo().Update(ctx, job); err != nil {
+		return jobs.Job{}, err
+	}
+	return job, nil
 }
 
 func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {
@@ -80,7 +92,7 @@ func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {
 		return 0
 	}
 	var args struct {
-		JobID int64 `json:"JobID"`
+		JobID int64 `json:"job_id"`
 	}
 	if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 		return 0
