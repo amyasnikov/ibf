@@ -1,0 +1,176 @@
+//go:build integration
+
+package worker
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/entrypoints"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	infraworker "github.com/amyasnikov/iacinator/internal/infra/worker"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type WorkerIntegrationSuite struct {
+	helpers.DBSuite
+	workerCancel context.CancelFunc
+	tmpDir       string
+}
+
+func (s *WorkerIntegrationSuite) SetupSuite() {
+	s.DBSuite.SetupSuite()
+	s.tmpDir = filepath.Join(os.TempDir(), "iacinator_worker_test")
+	s.Require().NoError(os.MkdirAll(s.tmpDir, 0o755))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cfg := entrypoints.WorkerConfig{
+		DBString:    s.DBURL,
+		MaxParallel: 1,
+		SyncConfig: entrypoints.SyncConfig{
+			FileBatchSize: 1,
+			TmpDir:        s.tmpDir,
+		},
+	}
+	go func() {
+		_ = cfg.Run(ctx)
+	}()
+	time.Sleep(200 * time.Millisecond)
+	s.workerCancel = cancel
+}
+
+func (s *WorkerIntegrationSuite) TearDownSuite() {
+	if s.workerCancel != nil {
+		s.workerCancel()
+	}
+	s.DBSuite.TearDownSuite()
+}
+
+func (s *WorkerIntegrationSuite) SetupTest() {
+	s.TruncateTables("jobs")
+}
+
+func (s *WorkerIntegrationSuite) TestSampleJobRunsAndCompletes() {
+	ctx := context.Background()
+	created, err := s.enqueueSampleJob(ctx, "hello", false)
+	s.Require().NoError(err)
+	s.NotZero(created.ID)
+
+	s.True(
+		created.Status == job.JobStatusPending,
+		"unexpected initial status: %s",
+		created.Status,
+	)
+
+	completed := s.waitForJobStatus(ctx, created.ID, job.JobStatusCompleted, 5*time.Second)
+	s.Equal(job.JobStatusCompleted, completed.Status)
+	s.NotNil(completed.FinishedAt)
+}
+
+func (s *WorkerIntegrationSuite) TestSampleJobLogsWritten() {
+	ctx := context.Background()
+	created, err := s.enqueueSampleJob(ctx, "hello", false)
+	s.Require().NoError(err)
+
+	completed := s.waitForJobStatus(ctx, created.ID, job.JobStatusCompleted, 5*time.Second)
+	s.True(
+		logContainsMessage(completed.Logs, "Sample job started"),
+		"expected SampleWorker log entry to be present",
+	)
+}
+
+func (s *WorkerIntegrationSuite) TestSampleJobFails() {
+	ctx := context.Background()
+	created, err := s.enqueueSampleJob(ctx, "hello", true)
+	s.Require().NoError(err)
+
+	failed := s.waitForJobStatus(ctx, created.ID, job.JobStatusFailed, 5*time.Second)
+	s.Equal(job.JobStatusFailed, failed.Status)
+	s.NotNil(failed.FinishedAt)
+	s.True(
+		logContainsMessage(failed.Logs, "Sample job started"),
+		"expected SampleWorker log entry to be present",
+	)
+	s.True(
+		logContainsMessage(failed.Logs, "sample job was supposed to fail"),
+		"expected failure log entry to be present",
+	)
+}
+
+func (s *WorkerIntegrationSuite) enqueueSampleJob(
+	ctx context.Context,
+	message string,
+	fail bool,
+) (job.Job, error) {
+	workers := river.NewWorkers()
+	river.AddWorker(workers, infraworker.NewSampleWorker())
+	runner, err := infraworker.NewRiverRunner(s.Pool, workers)
+	if err != nil {
+		return job.Job{}, err
+	}
+	return runner.RunJob(ctx, &infraworker.SampleArgs{
+		Message: message,
+		Fail:    fail,
+	})
+}
+
+func (s *WorkerIntegrationSuite) waitForJobStatus(
+	ctx context.Context,
+	jobID int64,
+	status job.JobStatus,
+	timeout time.Duration,
+) job.Job {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		got := s.getJob(ctx, jobID)
+		if got.Status == status {
+			return got
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	s.Require().Fail("job was not updated to expected status in time")
+	return job.Job{}
+}
+
+func (s *WorkerIntegrationSuite) getJob(ctx context.Context, jobID int64) job.Job {
+	var got job.Job
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		var err error
+		got, err = repo.GetByID(ctx, jobID)
+		s.Require().NoError(err)
+	})
+	return got
+}
+
+func (s *WorkerIntegrationSuite) withRepo(
+	ctx context.Context,
+	fn func(repo repository.JobRepository),
+) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.JobRepo())
+}
+
+func logContainsMessage(logs []job.LogMessage, message string) bool {
+	for _, entry := range logs {
+		if entry.Message == message {
+			return true
+		}
+	}
+	return false
+}
+
+func TestWorkerIntegrationSuite(t *testing.T) {
+	suite.Run(t, new(WorkerIntegrationSuite))
+}

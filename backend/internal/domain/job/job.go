@@ -69,7 +69,7 @@ func (j *Job) Fail(errStr string) {
 	now := time.Now().UTC()
 	j.FinishedAt = &now
 	j.Logs = append(j.Logs, LogMessage{
-		Timestamp: time.Now().UTC(),
+		Timestamp: now,
 		Message:   errStr,
 		Level:     LogLevelError,
 	})

@@ -60,6 +60,7 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 
 func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	workers := river.NewWorkers()
+	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
 	return workers
 }

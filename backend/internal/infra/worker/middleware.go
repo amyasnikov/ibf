@@ -60,10 +60,12 @@ func (m *JobLogMiddleware) work(
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
 	if err := doInner(ctx); err != nil {
-		return m.failJob(ctx, db, dbJob, logger, err)
-	} else {
-		return m.completeJob(ctx, db, dbJob, logger)
+		if err := m.failJob(ctx, db, dbJob, logger, err); err != nil {
+			return err
+		}
+		return nil
 	}
+	return m.completeJob(ctx, db, dbJob, logger)
 }
 
 func (m *JobLogMiddleware) ensureJob(
@@ -114,7 +116,7 @@ func (m *JobLogMiddleware) failJob(
 	if err := db.JobRepo().Update(ctx, dbJob); err != nil {
 		return err
 	}
-	return cause
+	return nil
 }
 
 func (m *JobLogMiddleware) completeJob(
