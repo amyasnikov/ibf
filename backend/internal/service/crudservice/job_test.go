@@ -107,6 +107,9 @@ func TestJobService_GetAllPage(t *testing.T) {
 		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
 			return items, nil
 		},
+		countFunc: func(ctx context.Context) (int, error) {
+			return len(items), nil
+		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
@@ -131,6 +134,9 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
 			return nil, errors.New("list failed")
 		},
+		countFunc: func(ctx context.Context) (int, error) {
+			return 0, nil
+		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil))
@@ -149,6 +155,9 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 	repo := fakeJobRepo{
 		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
 			return items, nil
+		},
+		countFunc: func(ctx context.Context) (int, error) {
+			return len(items), nil
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
