@@ -56,14 +56,13 @@ User
 - username
 - email
 - password_hash
-- api_token
 - is_superuser
 
-Group
+
+Session
 - id
-- name
-- owner (fk -> User)
-- users (m2m -> User)
+- user (fk -> User)
+- expires_at
 
 
 ProviderType
@@ -85,7 +84,6 @@ Infra
 - id
 - name
 - description
-- owner (fk -> Group)
 
 
 BlockTemplate
@@ -105,7 +103,6 @@ InfraTenant
 - name
 - infra (fk -> Infra)
 - anticollision_prefix  # prefix for resource names to avoid name collisions
-- is_shared
 
 
 Block
@@ -148,6 +145,13 @@ Job
 - logs
 - status
 
+Permission
+- id
+- type
+- user (fk -> User)
+- entity  # db table name
+- entity_id
+
 ## architecture
 
 - web backend - golang
@@ -159,8 +163,8 @@ Job
 
 ## Libraries used (go)
 
-Webserver - chi
-DB - GORM
+Webserver - Gin
+DB - pure SQL (pgx, repository + uow patterns)
 migrations - Goose
 task queue - river
 iac tool - opentofu
