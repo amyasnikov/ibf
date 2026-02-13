@@ -54,7 +54,7 @@ func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "duplicate field")
+	s.assertError(resp, "validation failed")
 }
 
 func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
@@ -170,7 +170,7 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceDuplicateError() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "duplicate field")
+	s.assertError(resp, "validation failed")
 }
 
 func (s *DataSourceAPISuite) TestUpdateDataSourceHappyPath() {

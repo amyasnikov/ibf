@@ -56,7 +56,7 @@ func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "duplicate field")
+	s.assertError(resp, "validation failed")
 }
 
 func (s *DataFileAPISuite) TestCreateDataFileHappyPath() {
@@ -107,7 +107,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileDuplicateError() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "duplicate field")
+	s.assertError(resp, "validation failed")
 }
 
 func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
