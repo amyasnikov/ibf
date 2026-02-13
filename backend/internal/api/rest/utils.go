@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -36,16 +37,18 @@ func handleError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	var valError meta.EntityValidationError
-	var dupError meta.DuplicateFieldError
-
-	if errors.As(err, &valError) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "validation failed", "details": valError})
-		return
-	}
-	if errors.As(err, &dupError) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "duplicate field", "details": dupError})
-		return
+	if e, ok := err.(ExpectedError); ok {
+		switch e.ErrorKind() {
+		case meta.ErrorKindValidation:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "validation failed", "details": e})
+			return
+		case meta.ErrorKindAuthentication:
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication failed", "details": e})
+			return
+		case meta.ErrorKindAuthorization:
+			c.JSON(http.StatusForbidden, gin.H{"error": "access denied", "details": e})
+			return
+		}
 	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
@@ -62,4 +65,20 @@ func extractPathID(c *gin.Context, param string) int64 {
 
 func extractID(c *gin.Context) int64 {
 	return extractPathID(c, "id")
+}
+
+func setSessionCookie(c *gin.Context, sessionID string, maxAge time.Duration) {
+	c.SetCookie(
+		sessionCookieName,
+		sessionID,
+		int(maxAge.Seconds()),
+		"/",
+		"",
+		false, // secure
+		true,  // httpOnly
+	)
+}
+
+func clearSessionCookie(c *gin.Context) {
+	c.SetCookie(sessionCookieName, "", -1, "/", "", false, true)
 }

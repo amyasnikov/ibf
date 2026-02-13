@@ -18,10 +18,12 @@ import (
 )
 
 type WebServerConfig struct {
-	Host     string
-	Port     int
-	DBString string
-	Debug    bool
+	Host               string
+	Port               int
+	DBString           string
+	Debug              bool
+	DisableAuth        bool
+	CORSAllowedOrigins []string
 }
 
 func (c WebServerConfig) StartServer(ctx context.Context) error {
@@ -41,15 +43,46 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	gin.SetMode(mode)
 	r := gin.New()
 	r.Use(gin.Recovery(), gin.Logger())
+
+	if len(c.CORSAllowedOrigins) > 0 {
+		r.Use(rest.CORSMiddleware(c.CORSAllowedOrigins))
+	}
+
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"healthy": true})
 	})
+
+	// Auth service (needed for middleware and login/logout routes)
+	authSvc := c.buildAuthService(pool)
+
+	// Public routes (no auth required)
 	api := r.Group("/api/v1")
-	c.addDatasources(api, pool, runner)
-	c.addJobs(api, pool)
-	c.addDatafiles(api, pool)
+	authCtrl := rest.NewAuthController(authSvc)
+	authCtrl.Register(api)
+
+	// Protected routes (auth required unless disabled)
+	protected := r.Group("/api/v1")
+	if !c.DisableAuth {
+		protected.Use(rest.AuthMiddleware(authSvc))
+	}
+
+	c.addDatasources(protected, pool, runner)
+	c.addJobs(protected, pool)
+	c.addDatafiles(protected, pool)
+	c.addUsers(protected, pool)
+
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
+}
+
+func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *crudservice.AuthService {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.AuthUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.AuthUoW {
+		return db.NewPgUoW(conn)
+	})
+	return crudservice.NewAuthService(withReadUoW, withWriteUoW)
 }
 
 func (c WebServerConfig) addDatasources(
@@ -89,5 +122,17 @@ func (c WebServerConfig) addDatafiles(r gin.IRouter, pool *pgxpool.Pool) {
 	})
 	svc := crudservice.NewDataFileService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewDataFileController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addUsers(r gin.IRouter, pool *pgxpool.Pool) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.UserUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.UserUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := crudservice.NewUserService(withReadUoW, withWriteUoW)
+	ctrl := rest.NewUserController(svc)
 	ctrl.Register(r)
 }

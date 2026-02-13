@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -14,6 +16,7 @@ func newWebCommand() *cobra.Command {
 		Use:   "runweb",
 		Short: "Run web server",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			viper.BindEnv("cors_origins", "ICN_CORS_ORIGINS")
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err
@@ -29,10 +32,11 @@ func newWebCommand() *cobra.Command {
 			ctx, cancel := signalContext()
 			defer cancel()
 			cfg := entrypoints.WebServerConfig{
-				Host:     host,
-				Port:     port,
-				DBString: dbURL,
-				Debug:    viper.GetBool("mode"),
+				Host:               host,
+				Port:               port,
+				DBString:           dbURL,
+				Debug:              viper.GetBool("mode"),
+				CORSAllowedOrigins: parseCORSOrigins(viper.GetString("cors_origins")),
 			}
 			return cfg.StartServer(ctx)
 		},
@@ -40,4 +44,19 @@ func newWebCommand() *cobra.Command {
 
 	cmd.Flags().String("bind", defaultBind, "Host and port to bind to")
 	return cmd
+}
+
+func parseCORSOrigins(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	origins := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed != "" {
+			origins = append(origins, trimmed)
+		}
+	}
+	return origins
 }

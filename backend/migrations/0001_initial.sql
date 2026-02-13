@@ -1,4 +1,25 @@
 -- +goose Up
+CREATE TABLE users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    is_superuser BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT users_username_uniq UNIQUE (username),
+    CONSTRAINT users_email_uniq UNIQUE (email)
+);
+
+CREATE TABLE sessions (
+    id VARCHAR(64) PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -39,3 +60,5 @@ CREATE TABLE jobs (
 DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS data_sources;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;

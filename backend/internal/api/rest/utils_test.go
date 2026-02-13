@@ -60,7 +60,7 @@ func TestHandleError(t *testing.T) {
 			name:       "duplicate field",
 			err:        meta.NewDuplicateFieldError("DataSource", map[string]string{"name": "main"}),
 			wantStatus: http.StatusBadRequest,
-			wantError:  "duplicate field",
+			wantError:  "validation failed",
 			wantDetail: true,
 		},
 		{

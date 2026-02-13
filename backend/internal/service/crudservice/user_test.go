@@ -1,0 +1,310 @@
+package crudservice
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+)
+
+func TestUserService_Create(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var createdUser user.User
+
+	userRepo := fakeUserRepo{
+		createFunc: func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error) {
+			u.ID = 42
+			createdUser = u
+			return meta.NewMeta(u, now, now), nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	resp, err := svc.Create(ctx, caller, UserCreateRequest{
+		Username: "bob",
+		Email:    "bob@example.com",
+		Password: "securepassword",
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(42), resp.ID)
+	assert.Equal(t, "bob", resp.Username)
+	assert.NotEmpty(t, createdUser.PasswordHash)
+}
+
+func TestUserService_CreateNonSuperuserRejected(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: false}
+	_, err := svc.Create(ctx, caller, UserCreateRequest{
+		Username: "bob",
+		Email:    "bob@example.com",
+		Password: "securepassword",
+	})
+	assert.ErrorContains(t, err, "only superusers can create users")
+}
+
+func TestUserService_CreateValidationError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	_, err := svc.Create(ctx, caller, UserCreateRequest{
+		Username: "bob",
+		Email:    "not-an-email",
+		Password: "securepassword",
+	})
+	assert.ErrorContains(t, err, "invalid email format")
+}
+
+func TestUserService_CreateShortPassword(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	_, err := svc.Create(ctx, caller, UserCreateRequest{
+		Username: "bob",
+		Email:    "bob@example.com",
+		Password: "short",
+	})
+	assert.ErrorContains(t, err, "must be at least 8 characters")
+}
+
+func TestUserService_List(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	users := []meta.WithMeta[user.User]{
+		meta.NewMeta(user.User{ID: 1, Username: "alice"}, now, now),
+		meta.NewMeta(user.User{ID: 2, Username: "bob"}, now, now),
+	}
+
+	userRepo := fakeUserRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return len(users), nil
+		},
+		getAllPageFunc: func(ctx context.Context, page, pageSize int) ([]meta.WithMeta[user.User], error) {
+			return users, nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	res, err := svc.List(ctx, 1, 10)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, res.Total)
+	assert.Len(t, res.Items, 2)
+	assert.Equal(t, "alice", res.Items[0].Username)
+	assert.Equal(t, "bob", res.Items[1].Username)
+}
+
+func TestUserService_ListPropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	userRepo := fakeUserRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return 0, errors.New("count failed")
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	_, err := svc.List(ctx, 1, 10)
+	assert.ErrorContains(t, err, "count failed")
+}
+
+func TestUserService_GetByID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := user.User{ID: 5, Username: "alice", Email: "alice@example.com"}
+
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	res, err := svc.GetByID(ctx, 5)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), res.ID)
+	assert.Equal(t, "alice", res.Username)
+}
+
+func TestUserService_Update(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+
+	var updatedUser user.User
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, u user.User) error {
+			updatedUser = u
+			return nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	newEmail := "newalice@example.com"
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{
+		Email: &newEmail,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "newalice@example.com", updatedUser.Email)
+}
+
+func TestUserService_UpdatePassword(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+
+	var updatedUser user.User
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, u user.User) error {
+			updatedUser = u
+			return nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: false}
+	newPassword := "newsecurepassword"
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{
+		Password: &newPassword,
+	})
+	assert.NoError(t, err)
+	assert.NotEqual(t, u.PasswordHash, updatedUser.PasswordHash)
+	assert.True(t, updatedUser.CheckPassword("newsecurepassword"))
+}
+
+func TestUserService_UpdateNonSuperuserCannotEditOthers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := user.User{ID: 2, Username: "bob"}
+
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: false}
+	newEmail := "hacked@example.com"
+	err := svc.Update(ctx, caller, 2, UserUpdateRequest{
+		Email: &newEmail,
+	})
+	assert.ErrorContains(t, err, "not allowed")
+}
+
+func TestUserService_UpdateNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{})
+	assert.ErrorContains(t, err, "no changes")
+}
+
+func TestUserService_UpdateIsSuperuser(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+
+	var updatedUser user.User
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, u user.User) error {
+			updatedUser = u
+			return nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 99, IsSuperuser: true}
+	makeSuperuser := true
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{
+		IsSuperuser: &makeSuperuser,
+	})
+	assert.NoError(t, err)
+	assert.True(t, updatedUser.IsSuperuser)
+}
+
+func TestUserService_UpdateIsSuperuserNonSuperuserRejected(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+
+	caller := user.User{ID: 1, IsSuperuser: false}
+	makeSuperuser := true
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{
+		IsSuperuser: &makeSuperuser,
+	})
+	assert.ErrorContains(t, err, "only superusers can change superuser status")
+}

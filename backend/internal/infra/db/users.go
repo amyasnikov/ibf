@@ -1,0 +1,155 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+)
+
+type UserRepository struct {
+	db *connProxy
+}
+
+func (r *UserRepository) Count(ctx context.Context) (int, error) {
+	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM users")
+	var count int
+	if err := row.Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func (r *UserRepository) GetAllPage(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) ([]meta.WithMeta[user.User], error) {
+	rows, err := r.db.getExec().Query(ctx,
+		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
+		 FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+		pageSize, getPageOffset(page, pageSize),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []meta.WithMeta[user.User]
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	if users == nil {
+		users = []meta.WithMeta[user.User]{}
+	}
+	return users, nil
+}
+
+func (r *UserRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
+		 FROM users WHERE id = $1`, id,
+	)
+	return scanUser(row)
+}
+
+func (r *UserRepository) GetByUsername(
+	ctx context.Context,
+	username string,
+) (meta.WithMeta[user.User], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
+		 FROM users WHERE username = $1`, username,
+	)
+	return scanUser(row)
+}
+
+func (r *UserRepository) Create(
+	ctx context.Context,
+	u user.User,
+) (meta.WithMeta[user.User], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`INSERT INTO users (username, email, password_hash, is_superuser)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id, created_at, updated_at`,
+		u.Username, u.Email, u.PasswordHash, u.IsSuperuser,
+	)
+	var metaUser meta.WithMeta[user.User]
+	if err := row.Scan(&u.ID, &metaUser.CreatedAt, &metaUser.UpdatedAt); err != nil {
+		if dupErr := mapUserDuplicate(err, u); dupErr != nil {
+			return metaUser, dupErr
+		}
+		return metaUser, err
+	}
+	return metaUser.WithObj(u), nil
+}
+
+func (r *UserRepository) Update(ctx context.Context, u user.User) error {
+	cmdTag, err := r.db.getExec().Exec(ctx,
+		`UPDATE users SET username = $2, email = $3, password_hash = $4,
+		 is_superuser = $5, updated_at = DEFAULT WHERE id = $1`,
+		u.ID, u.Username, u.Email, u.PasswordHash, u.IsSuperuser,
+	)
+	if err != nil {
+		if dupErr := mapUserDuplicate(err, u); dupErr != nil {
+			return dupErr
+		}
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *UserRepository) Delete(ctx context.Context, id int64) error {
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+type scannable interface {
+	Scan(dest ...any) error
+}
+
+func scanUser(row scannable) (meta.WithMeta[user.User], error) {
+	var u user.User
+	var createdAt, updatedAt time.Time
+	if err := row.Scan(
+		&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.IsSuperuser,
+		&createdAt, &updatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[user.User]{}, ErrNotFound
+		}
+		return meta.WithMeta[user.User]{}, err
+	}
+	return meta.NewMeta(u, createdAt, updatedAt), nil
+}
+
+func mapUserDuplicate(err error, u user.User) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		switch pgErr.ConstraintName {
+		case "users_username_uniq":
+			return meta.NewDuplicateFieldError("User", map[string]string{"Username": u.Username})
+		case "users_email_uniq":
+			return meta.NewDuplicateFieldError("User", map[string]string{"Email": u.Email})
+		}
+	}
+	return nil
+}

@@ -33,3 +33,18 @@ type JobUoW interface {
 }
 
 type WithJobUoW func(context.Context, func(JobUoW) error) error
+
+type AuthUoW interface {
+	BaseUoW
+	UserRepo() repository.UserRepository
+	SessionRepo() repository.SessionRepository
+}
+
+type WithAuthUoW func(context.Context, func(AuthUoW) error) error
+
+type UserUoW interface {
+	BaseUoW
+	UserRepo() repository.UserRepository
+}
+
+type WithUserUoW func(context.Context, func(UserUoW) error) error

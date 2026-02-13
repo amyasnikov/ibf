@@ -1,0 +1,102 @@
+package rest
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+)
+
+type UserController struct {
+	svc UserService
+}
+
+func NewUserController(svc UserService) *UserController {
+	return &UserController{svc: svc}
+}
+
+func (ctrl *UserController) list(r gin.IRouter) {
+	r.GET("/users", func(c *gin.Context) {
+		var query pageQuery
+		if err := c.BindQuery(&query); err != nil {
+			handleError(c, err)
+			return
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, items)
+	})
+}
+
+func (ctrl *UserController) getByID(r gin.IRouter) {
+	r.GET("/users/:id", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		item, err := ctrl.svc.GetByID(c.Request.Context(), id)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, item)
+	})
+}
+
+func (ctrl *UserController) create(r gin.IRouter) {
+	r.POST("/users", func(c *gin.Context) {
+		caller, ok := user.UserFromContext(c.Request.Context())
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			return
+		}
+		var request crudservice.UserCreateRequest
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, request)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, item)
+	})
+}
+
+func (ctrl *UserController) update(r gin.IRouter) {
+	r.PATCH("/users/:id", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		caller, ok := user.UserFromContext(c.Request.Context())
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			return
+		}
+		var request crudservice.UserUpdateRequest
+		if err := c.BindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
+		err := ctrl.svc.Update(c.Request.Context(), caller, id, request)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "user updated"})
+	})
+}
+
+func (ctrl *UserController) Register(r gin.IRouter) {
+	ctrl.list(r)
+	ctrl.getByID(r)
+	ctrl.create(r)
+	ctrl.update(r)
+}

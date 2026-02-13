@@ -5,6 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/crudservice"
 )
 
@@ -53,4 +55,25 @@ type JobService interface {
 
 type Controller interface {
 	Register(gin.IRouter)
+}
+
+type ExpectedError interface {
+	ErrorKind() meta.ErrorKind
+}
+
+type AuthService interface {
+	Login(ctx context.Context, request crudservice.LoginRequest) (string, crudservice.LoginResponse, error)
+	Authenticate(ctx context.Context, sessionID string) (user.User, error)
+	Logout(ctx context.Context, sessionID string) error
+}
+
+type UserService interface {
+	Create(
+		ctx context.Context,
+		caller user.User,
+		request crudservice.UserCreateRequest,
+	) (crudservice.UserCreateResponse, error)
+	List(ctx context.Context, page int, pageSize int) (crudservice.ListContainer[crudservice.UserDTO], error)
+	GetByID(ctx context.Context, id int64) (crudservice.UserDTO, error)
+	Update(ctx context.Context, caller user.User, id int64, request crudservice.UserUpdateRequest) error
 }

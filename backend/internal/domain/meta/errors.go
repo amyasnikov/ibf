@@ -5,6 +5,14 @@ import (
 	"strings"
 )
 
+type ErrorKind string
+
+const (
+	ErrorKindValidation     ErrorKind = "validation"
+	ErrorKindAuthentication ErrorKind = "authentication"
+	ErrorKindAuthorization  ErrorKind = "authorization"
+)
+
 type FieldError struct {
 	FieldName    string `json:"field_name"`
 	ErrorMessage string `json:"error_message"`
@@ -19,6 +27,10 @@ func NewFieldError(fieldName, errorMessage string) FieldError {
 
 func (e FieldError) Error() string {
 	return e.FieldName + ": " + e.ErrorMessage
+}
+
+func (e FieldError) ErrorKind() ErrorKind {
+	return ErrorKindValidation
 }
 
 type EntityValidationError struct {
@@ -83,6 +95,10 @@ func (e *EntityValidationError) AddError(err error) {
 	}
 }
 
+func (e EntityValidationError) ErrorKind() ErrorKind {
+	return ErrorKindValidation
+}
+
 type DuplicateFieldError struct {
 	Entity string            `json:"entity"`
 	Fields map[string]string `json:"fields"` // key is the field name, value is the duplicate value
@@ -107,4 +123,35 @@ func (e DuplicateFieldError) Error() string {
 		b.WriteString(" " + key + "=" + val)
 	}
 	return b.String()
+}
+
+func (e DuplicateFieldError) ErrorKind() ErrorKind {
+	return ErrorKindValidation
+}
+
+type SimpleError struct {
+	Message string `json:"message"`
+	Kind    ErrorKind
+}
+
+func NewAuthenticationError(message string) SimpleError {
+	return SimpleError{
+		Message: message,
+		Kind:    ErrorKindAuthentication,
+	}
+}
+
+func NewAuthorizationError(message string) SimpleError {
+	return SimpleError{
+		Message: message,
+		Kind:    ErrorKindAuthorization,
+	}
+}
+
+func (e SimpleError) Error() string {
+	return e.Message
+}
+
+func (e SimpleError) ErrorKind() ErrorKind {
+	return e.Kind
 }

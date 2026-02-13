@@ -1,0 +1,223 @@
+//go:build integration
+
+package repositories
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type UserRepositorySuite struct {
+	helpers.DBSuite
+}
+
+func (s *UserRepositorySuite) SetupTest() {
+	s.TruncateTables("sessions", "users")
+}
+
+func (s *UserRepositorySuite) TestCount() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
+		s.Require().NoError(err)
+
+		count, err := repo.Count(ctx)
+		s.Require().NoError(err)
+		s.Equal(2, count)
+	})
+}
+
+func (s *UserRepositorySuite) TestGetAllPage() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
+		s.Require().NoError(err)
+
+		items, err := repo.GetAllPage(ctx, 1, 10)
+		s.Require().NoError(err)
+		s.Len(items, 2)
+	})
+}
+
+func (s *UserRepositorySuite) TestGetAllPagePagination() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
+		s.Require().NoError(err)
+
+		items, err := repo.GetAllPage(ctx, 1, 1)
+		s.Require().NoError(err)
+		s.Len(items, 1)
+
+		items, err = repo.GetAllPage(ctx, 2, 1)
+		s.Require().NoError(err)
+		s.Len(items, 1)
+
+		items, err = repo.GetAllPage(ctx, 3, 1)
+		s.Require().NoError(err)
+		s.Len(items, 0)
+	})
+}
+
+func (s *UserRepositorySuite) TestCreate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		created, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+		s.NotZero(created.Obj.ID)
+		s.Equal("alice", created.Obj.Username)
+		s.Equal("alice@example.com", created.Obj.Email)
+		s.False(created.CreatedAt.IsZero())
+		s.False(created.UpdatedAt.IsZero())
+	})
+}
+
+func (s *UserRepositorySuite) TestCreateDuplicateUsername() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		_, err = repo.Create(ctx, newUser("alice", "alice2@example.com"))
+		s.Require().Error(err)
+		s.Contains(err.Error(), "Username")
+	})
+}
+
+func (s *UserRepositorySuite) TestCreateDuplicateEmail() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		_, err = repo.Create(ctx, newUser("alice2", "alice@example.com"))
+		s.Require().Error(err)
+		s.Contains(err.Error(), "Email")
+	})
+}
+
+func (s *UserRepositorySuite) TestGetByID() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		created, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(created.Obj.ID, got.Obj.ID)
+		s.Equal("alice", got.Obj.Username)
+	})
+}
+
+func (s *UserRepositorySuite) TestGetByIDNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.GetByID(ctx, 999)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *UserRepositorySuite) TestGetByUsername() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		got, err := repo.GetByUsername(ctx, "alice")
+		s.Require().NoError(err)
+		s.Equal("alice", got.Obj.Username)
+	})
+}
+
+func (s *UserRepositorySuite) TestGetByUsernameNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		_, err := repo.GetByUsername(ctx, "nonexistent")
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *UserRepositorySuite) TestUpdate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		created, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		updated := created.Obj
+		updated.Email = "newalice@example.com"
+		err = repo.Update(ctx, updated)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, updated.ID)
+		s.Require().NoError(err)
+		s.Equal("newalice@example.com", got.Obj.Email)
+	})
+}
+
+func (s *UserRepositorySuite) TestUpdateNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		u := newUser("alice", "alice@example.com")
+		u.ID = 999
+		err := repo.Update(ctx, u)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *UserRepositorySuite) TestDelete() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		created, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
+		s.Require().NoError(err)
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *UserRepositorySuite) TestDeleteNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.UserRepository) {
+		err := repo.Delete(ctx, 999)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *UserRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.UserRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.UserRepo())
+}
+
+func newUser(username, email string) user.User {
+	u := user.User{
+		Username: username,
+		Email:    email,
+	}
+	_ = u.SetPassword("password123")
+	return u
+}
+
+func TestUserRepositorySuite(t *testing.T) {
+	suite.Run(t, new(UserRepositorySuite))
+}

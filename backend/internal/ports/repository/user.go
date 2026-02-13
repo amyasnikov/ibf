@@ -1,0 +1,26 @@
+package repository
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+)
+
+type UserRepository interface {
+	Count(ctx context.Context) (int, error)
+	GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[user.User], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
+	GetByUsername(ctx context.Context, username string) (meta.WithMeta[user.User], error)
+	Create(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
+	Update(ctx context.Context, u user.User) error
+	Delete(ctx context.Context, id int64) error
+}
+
+type SessionRepository interface {
+	GetByID(ctx context.Context, id string) (user.Session, error)
+	Create(ctx context.Context, session user.Session) error
+	Delete(ctx context.Context, id string) error
+	DeleteByUserID(ctx context.Context, userID int64) error
+	DeleteExpired(ctx context.Context) (int64, error)
+}

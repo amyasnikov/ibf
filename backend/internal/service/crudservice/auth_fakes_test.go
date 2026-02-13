@@ -1,0 +1,159 @@
+package crudservice
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+// --- Fake UserRepository ---
+
+type fakeUserRepo struct {
+	countFunc         func(ctx context.Context) (int, error)
+	getAllPageFunc    func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[user.User], error)
+	getByIDFunc       func(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
+	getByUsernameFunc func(ctx context.Context, username string) (meta.WithMeta[user.User], error)
+	createFunc        func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
+	updateFunc        func(ctx context.Context, u user.User) error
+	deleteFunc        func(ctx context.Context, id int64) error
+}
+
+func (f fakeUserRepo) Count(ctx context.Context) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeUserRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]meta.WithMeta[user.User], error) {
+	if f.getAllPageFunc != nil {
+		return f.getAllPageFunc(ctx, page, pageSize)
+	}
+	panic("GetAllPage not implemented")
+}
+
+func (f fakeUserRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeUserRepo) GetByUsername(ctx context.Context, username string) (meta.WithMeta[user.User], error) {
+	if f.getByUsernameFunc != nil {
+		return f.getByUsernameFunc(ctx, username)
+	}
+	panic("GetByUsername not implemented")
+}
+
+func (f fakeUserRepo) Create(ctx context.Context, u user.User) (meta.WithMeta[user.User], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, u)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeUserRepo) Update(ctx context.Context, u user.User) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, u)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeUserRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+// --- Fake SessionRepository ---
+
+type fakeSessionRepo struct {
+	getByIDFunc      func(ctx context.Context, id string) (user.Session, error)
+	createFunc       func(ctx context.Context, session user.Session) error
+	deleteFunc       func(ctx context.Context, id string) error
+	deleteByUserFunc func(ctx context.Context, userID int64) error
+	deleteExpFunc    func(ctx context.Context) (int64, error)
+}
+
+func (f fakeSessionRepo) GetByID(ctx context.Context, id string) (user.Session, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeSessionRepo) Create(ctx context.Context, session user.Session) error {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, session)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeSessionRepo) Delete(ctx context.Context, id string) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+func (f fakeSessionRepo) DeleteByUserID(ctx context.Context, userID int64) error {
+	if f.deleteByUserFunc != nil {
+		return f.deleteByUserFunc(ctx, userID)
+	}
+	panic("DeleteByUserID not implemented")
+}
+
+func (f fakeSessionRepo) DeleteExpired(ctx context.Context) (int64, error) {
+	if f.deleteExpFunc != nil {
+		return f.deleteExpFunc(ctx)
+	}
+	panic("DeleteExpired not implemented")
+}
+
+// --- Fake AuthUoW ---
+
+type fakeAuthUoW struct {
+	userRepo    repository.UserRepository
+	sessionRepo repository.SessionRepository
+}
+
+func (u fakeAuthUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeAuthUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeAuthUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeAuthUoW) UserRepo() repository.UserRepository       { return u.userRepo }
+func (u fakeAuthUoW) SessionRepo() repository.SessionRepository { return u.sessionRepo }
+
+func withAuthUoW(uow AuthUoW, err error) WithAuthUoW {
+	return func(ctx context.Context, fn func(AuthUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}
+
+// --- Fake UserUoW ---
+
+type fakeUserUoW struct {
+	userRepo repository.UserRepository
+}
+
+func (u fakeUserUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeUserUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeUserUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeUserUoW) UserRepo() repository.UserRepository { return u.userRepo }
+
+func withUserUoW(uow UserUoW, err error) WithUserUoW {
+	return func(ctx context.Context, fn func(UserUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}

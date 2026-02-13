@@ -1,0 +1,154 @@
+package crudservice
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+)
+
+type UserService struct {
+	withUoW   WithUserUoW
+	withUoWTX WithUserUoW
+}
+
+func NewUserService(withReadUoW, withWriteUoW WithUserUoW) *UserService {
+	return &UserService{
+		withUoW:   withReadUoW,
+		withUoWTX: withWriteUoW,
+	}
+}
+
+func (s *UserService) Create(
+	ctx context.Context,
+	caller user.User,
+	request UserCreateRequest,
+) (res UserCreateResponse, e error) {
+	if !caller.IsSuperuser {
+		return res, meta.NewAuthorizationError("only superusers can create users")
+	}
+	e = s.withUoWTX(ctx, func(uow UserUoW) error {
+		u := user.User{
+			Username:    request.Username,
+			Email:       request.Email,
+			IsSuperuser: request.IsSuperuser,
+		}
+		if err := u.SetPassword(request.Password); err != nil {
+			return err
+		}
+		if err := u.Validate(); err != nil {
+			return err
+		}
+		metaUser, err := uow.UserRepo().Create(ctx, u)
+		if err != nil {
+			return err
+		}
+		res = UserCreateResponse{
+			ID:       metaUser.Obj.ID,
+			Username: metaUser.Obj.Username,
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *UserService) List(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) (res ListContainer[UserDTO], e error) {
+	e = s.withUoW(ctx, func(uow UserUoW) error {
+		count, err := uow.UserRepo().Count(ctx)
+		if err != nil {
+			return err
+		}
+		items, err := uow.UserRepo().GetAllPage(ctx, page, pageSize)
+		if err != nil {
+			return err
+		}
+		res = ListContainer[UserDTO]{
+			Total:    count,
+			Page:     page,
+			PageSize: pageSize,
+			Items:    mapUserDTOs(items),
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *UserService) GetByID(ctx context.Context, id int64) (res UserDTO, e error) {
+	e = s.withUoW(ctx, func(uow UserUoW) error {
+		item, err := uow.UserRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = mapUserDTO(item)
+		return nil
+	})
+	return res, e
+}
+
+func (s *UserService) Update(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	request UserUpdateRequest,
+) error {
+	return s.withUoWTX(ctx, func(uow UserUoW) error {
+		metaUser, err := uow.UserRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !caller.IsSuperuser && caller.ID != metaUser.Obj.ID {
+			return meta.NewEntityValErrorGeneral("User", "not allowed to update this user")
+		}
+
+		changes := false
+		u := metaUser.Obj
+
+		if request.Email != nil {
+			u.Email = *request.Email
+			changes = true
+		}
+		if request.Password != nil {
+			if err := u.SetPassword(*request.Password); err != nil {
+				return err
+			}
+			changes = true
+		}
+		if request.IsSuperuser != nil {
+			if !caller.IsSuperuser {
+				return meta.NewEntityValErrorGeneral("User", "only superusers can change superuser status")
+			}
+			u.IsSuperuser = *request.IsSuperuser
+			changes = true
+		}
+		if !changes {
+			return meta.NewEntityValErrorGeneral("User", "no changes to update")
+		}
+		if err := u.Validate(); err != nil {
+			return err
+		}
+		return uow.UserRepo().Update(ctx, u)
+	})
+}
+
+func mapUserDTO(item meta.WithMeta[user.User]) UserDTO {
+	return UserDTO{
+		ID:          item.Obj.ID,
+		Username:    item.Obj.Username,
+		Email:       item.Obj.Email,
+		IsSuperuser: item.Obj.IsSuperuser,
+		CreatedAt:   item.CreatedAt,
+		UpdatedAt:   item.UpdatedAt,
+	}
+}
+
+func mapUserDTOs(items []meta.WithMeta[user.User]) []UserDTO {
+	res := make([]UserDTO, 0, len(items))
+	for _, item := range items {
+		res = append(res, mapUserDTO(item))
+	}
+	return res
+}

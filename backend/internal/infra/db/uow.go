@@ -53,3 +53,15 @@ func (u *PgUoW) JobRepo() repository.JobRepository {
 		db: u.proxy,
 	}
 }
+
+func (u *PgUoW) UserRepo() repository.UserRepository {
+	return &UserRepository{
+		db: u.proxy,
+	}
+}
+
+func (u *PgUoW) SessionRepo() repository.SessionRepository {
+	return &SessionRepository{
+		db: u.proxy,
+	}
+}
