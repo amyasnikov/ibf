@@ -1,0 +1,499 @@
+{
+  "info": {
+    "name": "IaCinator API",
+    "description": "Postman collection for the IaCinator backend API.\n\nAuthentication is cookie-based (session_id). Use the Login request first to obtain a session cookie, which will be automatically sent with subsequent requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8009",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "admin",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "password",
+      "type": "string"
+    },
+    {
+      "key": "datasource_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "file_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "job_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Returns the health status of the server. No authentication required."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login successful', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Session cookie is set', function () {",
+                  "    var cookie = pm.cookies.get('session_id');",
+                  "    pm.expect(cookie).to.not.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "login"]
+            },
+            "description": "Authenticate with username and password. On success, a `session_id` cookie is set automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logout",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "logout"]
+            },
+            "description": "Log out the current session. Clears the `session_id` cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "DataSources",
+      "item": [
+        {
+          "name": "List DataSources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources?page=1&size=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "size",
+                  "value": "50",
+                  "description": "Page size (default: 50)"
+                }
+              ]
+            },
+            "description": "List all datasources with pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Get DataSource",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}"]
+            },
+            "description": "Get a single datasource by ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Create DataSource",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"my-datasource\",\n  \"type\": \"local\",\n  \"type_values\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources"]
+            },
+            "description": "Create a new datasource. Type must be `local` or `git`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update DataSource",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"updated-datasource\",\n  \"type_values\": {}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}"]
+            },
+            "description": "Partially update a datasource. All fields are optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete DataSource",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}"]
+            },
+            "description": "Delete a datasource by ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Sync DataSource",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}/sync",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}", "sync"]
+            },
+            "description": "Trigger a sync job for the datasource."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "DataFiles",
+      "item": [
+        {
+          "name": "List DataFiles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}/files?page=1&size=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}", "files"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "size",
+                  "value": "50",
+                  "description": "Page size (default: 50)"
+                }
+              ]
+            },
+            "description": "List all files belonging to a datasource with pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Get DataFile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/files/{{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "files", "{{file_id}}"]
+            },
+            "description": "Get a single data file by ID, including its content."
+          },
+          "response": []
+        },
+        {
+          "name": "Create DataFile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"configs/main.tf\",\n  \"data\": \"IyBUZXJyYWZvcm0gY29uZmlndXJhdGlvbg==\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/datasources/{{datasource_id}}/files",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "datasources", "{{datasource_id}}", "files"]
+            },
+            "description": "Create a new file under a datasource. The `data` field contains the file content as base64-encoded bytes."
+          },
+          "response": []
+        },
+        {
+          "name": "Update DataFile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"configs/updated.tf\",\n  \"data\": \"IyBVcGRhdGVkIGNvbmZpZw==\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/files/{{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "files", "{{file_id}}"]
+            },
+            "description": "Partially update a data file. All fields are optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete DataFile",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/files/{{file_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "files", "{{file_id}}"]
+            },
+            "description": "Delete a data file by ID."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Jobs",
+      "item": [
+        {
+          "name": "List Jobs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs?page=1&size=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "jobs"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "size",
+                  "value": "50",
+                  "description": "Page size (default: 50)"
+                }
+              ]
+            },
+            "description": "List all jobs with pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{job_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "jobs", "{{job_id}}"]
+            },
+            "description": "Get a single job by ID, including logs."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Job",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{job_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "jobs", "{{job_id}}"]
+            },
+            "description": "Delete a job by ID."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users?page=1&size=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "size",
+                  "value": "50",
+                  "description": "Page size (default: 50)"
+                }
+              ]
+            },
+            "description": "List all users with pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "{{user_id}}"]
+            },
+            "description": "Get a single user by ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"newuser\",\n  \"email\": \"newuser@example.com\",\n  \"password\": \"securepassword\",\n  \"is_superuser\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/users",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users"]
+            },
+            "description": "Create a new user. Requires superuser privileges. Password must be at least 8 characters."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"updated@example.com\",\n  \"password\": \"newpassword123\",\n  \"is_superuser\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "{{user_id}}"]
+            },
+            "description": "Partially update a user. All fields are optional."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
