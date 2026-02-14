@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/amyasnikov/iacinator/internal/service/data"
 )
 
 type DataSourceController struct {
@@ -51,7 +51,7 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 
 func (ctrl *DataSourceController) create(r gin.IRouter) {
 	r.POST("/datasources", func(c *gin.Context) {
-		var request crudservice.DataSourceCreateRequest
+		var request data.DataSourceCreateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return
@@ -71,7 +71,7 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 		if id <= 0 {
 			return
 		}
-		var request crudservice.DataSourceUpdateRequest
+		var request data.DataSourceUpdateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return

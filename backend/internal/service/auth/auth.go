@@ -1,4 +1,4 @@
-package crudservice
+package auth
 
 import (
 	"context"

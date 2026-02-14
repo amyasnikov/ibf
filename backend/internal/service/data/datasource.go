@@ -1,4 +1,4 @@
-package crudservice
+package data
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
 type DataSourceService struct {
@@ -33,7 +35,7 @@ func (s *DataSourceService) List(
 	ctx context.Context,
 	page int,
 	pageSize int,
-) (res ListContainer[DataSource], e error) {
+) (res service.ListContainer[DataSource], e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		count, err := uow.DataSourceRepo().Count(ctx)
 		if err != nil {
@@ -43,7 +45,7 @@ func (s *DataSourceService) List(
 		if err != nil {
 			return err
 		}
-		res = ListContainer[DataSource]{
+		res = service.ListContainer[DataSource]{
 			Total:    count,
 			Page:     page,
 			PageSize: pageSize,
@@ -143,7 +145,7 @@ func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataS
 	return res
 }
 
-func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res Job, e error) {
+func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res jobs.Job, e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
@@ -158,7 +160,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res Job
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
 		}
-		res, err = mapJob(jb)
+		res, err = jobs.MapJob(jb)
 		return err
 	})
 	return res, e

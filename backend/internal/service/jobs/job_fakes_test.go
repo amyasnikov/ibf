@@ -1,18 +1,18 @@
-package crudservice
+package jobs
 
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type fakeJobRepo struct {
 	countFunc      func(ctx context.Context) (int, error)
-	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]job.Job, error)
-	getByIDFunc    func(ctx context.Context, id int64) (job.Job, error)
-	updateFunc     func(ctx context.Context, jb job.Job) error
-	startNewFunc   func(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error)
+	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error)
+	getByIDFunc    func(ctx context.Context, id int64) (domainjob.Job, error)
+	updateFunc     func(ctx context.Context, jb domainjob.Job) error
+	startNewFunc   func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
 	deleteFunc     func(ctx context.Context, id int64) error
 }
 
@@ -23,28 +23,28 @@ func (f fakeJobRepo) Count(ctx context.Context) (int, error) {
 	panic("Count not implemented")
 }
 
-func (f fakeJobRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]job.Job, error) {
+func (f fakeJobRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]domainjob.Job, error) {
 	if f.getAllPageFunc != nil {
 		return f.getAllPageFunc(ctx, page, pageSize)
 	}
 	panic("GetAllPage not implemented")
 }
 
-func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (job.Job, error) {
+func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {
 	if f.getByIDFunc != nil {
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
 }
 
-func (f fakeJobRepo) Update(ctx context.Context, jb job.Job) error {
+func (f fakeJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
 	if f.updateFunc != nil {
 		return f.updateFunc(ctx, jb)
 	}
 	panic("Update not implemented")
 }
 
-func (f fakeJobRepo) StartNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error) {
+func (f fakeJobRepo) StartNew(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error) {
 	if f.startNewFunc != nil {
 		return f.startNewFunc(ctx, wf, arguments)
 	}

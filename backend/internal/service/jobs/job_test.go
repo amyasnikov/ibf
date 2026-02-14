@@ -1,4 +1,4 @@
-package crudservice
+package jobs
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 )
 
 func TestJobService_GetByID(t *testing.T) {
@@ -21,17 +21,17 @@ func TestJobService_GetByID(t *testing.T) {
 	assert.NoError(t, err)
 
 	repo := fakeJobRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
-			return job.Job{
+		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+			return domainjob.Job{
 				ID:        id,
-				Workflow:  job.WorkflowSync,
-				Status:    job.JobStatusRunning,
+				Workflow:  domainjob.WorkflowSync,
+				Status:    domainjob.JobStatusRunning,
 				Arguments: argsJSON,
-				Logs: []job.LogMessage{
+				Logs: []domainjob.LogMessage{
 					{
 						Timestamp: now,
 						Message:   "started",
-						Level:     job.LogLevelInfo,
+						Level:     domainjob.LogLevelInfo,
 						Extra:     map[string]any{"key": "val"},
 					},
 				},
@@ -60,8 +60,8 @@ func TestJobService_GetByIDPropagatesRepoError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeJobRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
-			return job.Job{}, errors.New("get failed")
+		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+			return domainjob.Job{}, errors.New("get failed")
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
@@ -76,11 +76,11 @@ func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeJobRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
-			return job.Job{
+		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+			return domainjob.Job{
 				ID:        id,
-				Workflow:  job.WorkflowSync,
-				Status:    job.JobStatusPending,
+				Workflow:  domainjob.WorkflowSync,
+				Status:    domainjob.JobStatusPending,
 				Arguments: []byte("{bad"),
 			}, nil
 		},
@@ -99,12 +99,12 @@ func TestJobService_GetAllPage(t *testing.T) {
 	argsJSON, err := json.Marshal(map[string]any{"source_id": 10})
 	assert.NoError(t, err)
 
-	items := []job.Job{
-		{ID: 1, Workflow: job.WorkflowSync, Status: job.JobStatusPending, Arguments: argsJSON},
-		{ID: 2, Workflow: job.WorkflowSync, Status: job.JobStatusCompleted, Arguments: argsJSON},
+	items := []domainjob.Job{
+		{ID: 1, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusPending, Arguments: argsJSON},
+		{ID: 2, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusCompleted, Arguments: argsJSON},
 	}
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
 			return items, nil
 		},
 		countFunc: func(ctx context.Context) (int, error) {
@@ -131,7 +131,7 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
 			return nil, errors.New("list failed")
 		},
 		countFunc: func(ctx context.Context) (int, error) {
@@ -149,11 +149,11 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	items := []job.Job{
-		{ID: 1, Workflow: job.WorkflowSync, Status: job.JobStatusPending, Arguments: []byte("{bad")},
+	items := []domainjob.Job{
+		{ID: 1, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusPending, Arguments: []byte("{bad")},
 	}
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]job.Job, error) {
+		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
 			return items, nil
 		},
 		countFunc: func(ctx context.Context) (int, error) {

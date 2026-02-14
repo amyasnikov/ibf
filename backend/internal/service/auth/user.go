@@ -1,10 +1,11 @@
-package crudservice
+package auth
 
 import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type UserService struct {
@@ -56,7 +57,7 @@ func (s *UserService) List(
 	ctx context.Context,
 	page int,
 	pageSize int,
-) (res ListContainer[UserDTO], e error) {
+) (res service.ListContainer[UserDTO], e error) {
 	e = s.withUoW(ctx, func(uow UserUoW) error {
 		count, err := uow.UserRepo().Count(ctx)
 		if err != nil {
@@ -66,7 +67,7 @@ func (s *UserService) List(
 		if err != nil {
 			return err
 		}
-		res = ListContainer[UserDTO]{
+		res = service.ListContainer[UserDTO]{
 			Total:    count,
 			Page:     page,
 			PageSize: pageSize,

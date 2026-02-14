@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/amyasnikov/iacinator/internal/service/auth"
 )
 
 type AuthController struct {
@@ -19,7 +19,7 @@ func NewAuthController(svc AuthService) *AuthController {
 
 func (ctrl *AuthController) login(r gin.IRouter) {
 	r.POST("/login", func(c *gin.Context) {
-		var request crudservice.LoginRequest
+		var request auth.LoginRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return

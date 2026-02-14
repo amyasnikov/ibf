@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/amyasnikov/iacinator/internal/service/data"
 )
 
 type DataFileController struct {
@@ -59,7 +59,7 @@ func (ctrl *DataFileController) create(r gin.IRouter) {
 		if datasourceID <= 0 {
 			return
 		}
-		var request crudservice.DataFileCreateRequest
+		var request data.DataFileCreateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return
@@ -79,7 +79,7 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 		if id <= 0 {
 			return
 		}
-		var request crudservice.DataFileUpdateRequest
+		var request data.DataFileUpdateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return

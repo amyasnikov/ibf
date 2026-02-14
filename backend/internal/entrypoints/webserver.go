@@ -12,7 +12,9 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/amyasnikov/iacinator/internal/service/auth"
+	"github.com/amyasnikov/iacinator/internal/service/data"
+	"github.com/amyasnikov/iacinator/internal/service/jobs"
 
 	"log/slog"
 )
@@ -75,14 +77,14 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
 }
 
-func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *crudservice.AuthService {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.AuthUoW {
+func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.AuthUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.AuthUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.AuthUoW {
 		return db.NewPgUoW(conn)
 	})
-	return crudservice.NewAuthService(withReadUoW, withWriteUoW)
+	return auth.NewAuthService(withReadUoW, withWriteUoW)
 }
 
 func (c WebServerConfig) addDatasources(
@@ -90,49 +92,49 @@ func (c WebServerConfig) addDatasources(
 	pool *pgxpool.Pool,
 	runner jobrunner.JobRunner,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.DataSourceUoW {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataSourceUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.DataSourceUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataSourceUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := crudservice.NewDataSourceService(withReadUoW, withWriteUoW, runner)
+	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, runner)
 	ctrl := rest.NewDataSourceController(svc)
 	ctrl.Register(r)
 }
 
 func (c WebServerConfig) addJobs(r gin.IRouter, pool *pgxpool.Pool) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.JobUoW {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) jobs.JobUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.JobUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) jobs.JobUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := crudservice.NewJobService(withReadUoW, withWriteUoW)
+	svc := jobs.NewJobService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewJobController(svc)
 	ctrl.Register(r)
 }
 
 func (c WebServerConfig) addDatafiles(r gin.IRouter, pool *pgxpool.Pool) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.DataFileUoW {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.DataFileUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := crudservice.NewDataFileService(withReadUoW, withWriteUoW)
+	svc := data.NewDataFileService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewDataFileController(svc)
 	ctrl.Register(r)
 }
 
 func (c WebServerConfig) addUsers(r gin.IRouter, pool *pgxpool.Pool) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) crudservice.UserUoW {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.UserUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) crudservice.UserUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.UserUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := crudservice.NewUserService(withReadUoW, withWriteUoW)
+	svc := auth.NewUserService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewUserController(svc)
 	ctrl.Register(r)
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/service/crudservice"
+	"github.com/amyasnikov/iacinator/internal/service/auth"
 )
 
 type UserController struct {
@@ -55,7 +55,7 @@ func (ctrl *UserController) create(r gin.IRouter) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
 			return
 		}
-		var request crudservice.UserCreateRequest
+		var request auth.UserCreateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return
@@ -80,7 +80,7 @@ func (ctrl *UserController) update(r gin.IRouter) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
 			return
 		}
-		var request crudservice.UserUpdateRequest
+		var request auth.UserUpdateRequest
 		if err := c.BindJSON(&request); err != nil {
 			handleError(c, err)
 			return

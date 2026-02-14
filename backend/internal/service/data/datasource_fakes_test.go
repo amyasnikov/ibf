@@ -1,4 +1,4 @@
-package crudservice
+package data
 
 import (
 	"context"

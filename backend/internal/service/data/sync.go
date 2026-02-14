@@ -1,4 +1,4 @@
-package dataservice
+package data
 
 import (
 	"context"
@@ -13,13 +13,13 @@ import (
 )
 
 type GitSyncService struct {
-	withUoWTX WithUoW
+	withUoWTX WithDataFileUoW
 	tmpDir    string
 	cloner    GitCloner
 	batchSize int
 }
 
-func NewGitSyncService(withUoWTX WithUoW, tmpDir string, batchSize int) *GitSyncService {
+func NewGitSyncService(withUoWTX WithDataFileUoW, tmpDir string, batchSize int) *GitSyncService {
 	return &GitSyncService{
 		withUoWTX: withUoWTX,
 		tmpDir:    tmpDir,
@@ -33,7 +33,7 @@ func (s *GitSyncService) Sync(
 	logger portslogger.Logger,
 	datasourceId int64,
 ) error {
-	return s.withUoWTX(ctx, func(db UoW) error {
+	return s.withUoWTX(ctx, func(db DataFileUoW) error {
 		return s.sync(ctx, logger, datasourceId, db)
 	})
 }
@@ -42,7 +42,7 @@ func (s *GitSyncService) sync(
 	ctx context.Context,
 	logger portslogger.Logger,
 	datasourceId int64,
-	db UoW,
+	db DataFileUoW,
 ) error {
 	dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
 	if err != nil {

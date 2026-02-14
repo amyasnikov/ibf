@@ -1,4 +1,4 @@
-package dataservice
+package data
 
 import (
 	"context"
@@ -109,7 +109,7 @@ func TestGitSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
 	ctx := context.Background()
 	expected := errors.New("uow error")
 	service := &GitSyncService{
-		withUoWTX: func(ctx context.Context, fn func(UoW) error) error {
+		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			return expected
 		},
 	}
@@ -132,7 +132,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 		},
 	}
 
-	uow := fakeUoW{
+	uow := fakeDataFileUoW{
 		dataFileRepo:   fakeDataFileRepo{},
 		dataSourceRepo: dataSourceRepo,
 		beginFunc: func(ctx context.Context) error {
@@ -150,7 +150,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	}
 
 	service := &GitSyncService{
-		withUoWTX: func(ctx context.Context, fn func(UoW) error) error {
+		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			if err := uow.Begin(ctx); err != nil {
 				return err
 			}
@@ -349,12 +349,12 @@ func newGitSyncService(
 	batchSize int,
 	tmpDir string,
 ) *GitSyncService {
-	uow := fakeUoW{
+	uow := fakeDataFileUoW{
 		dataFileRepo:   dataFileRepo,
 		dataSourceRepo: dataSourceRepo,
 	}
 	return &GitSyncService{
-		withUoWTX: func(ctx context.Context, fn func(UoW) error) error {
+		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			return fn(uow)
 		},
 		tmpDir:    tmpDir,

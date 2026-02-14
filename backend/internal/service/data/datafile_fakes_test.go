@@ -1,4 +1,4 @@
-package crudservice
+package data
 
 import (
 	"context"
@@ -220,7 +220,7 @@ func (u fakeDataFileUoW) DataSourceRepo() repository.DataSourceRepository {
 	return u.dataSourceRepo
 }
 
-func withUoW(uow DataFileUoW, err error) WithDataFileUoW {
+func withDataFileUoW(uow DataFileUoW, err error) WithDataFileUoW {
 	return func(ctx context.Context, fn func(DataFileUoW) error) error {
 		if err != nil {
 			return err

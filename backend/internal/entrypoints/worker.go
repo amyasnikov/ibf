@@ -13,7 +13,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
-	"github.com/amyasnikov/iacinator/internal/service/dataservice"
+	"github.com/amyasnikov/iacinator/internal/service/data"
 )
 
 type SyncConfig struct {
@@ -66,9 +66,9 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 }
 
 func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
-	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) dataservice.UoW {
+	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := dataservice.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
+	svc := data.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
 	return worker.NewSyncWorker(svc)
 }

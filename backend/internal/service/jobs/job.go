@@ -1,11 +1,12 @@
-package crudservice
+package jobs
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type JobService struct {
@@ -26,7 +27,7 @@ func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 		if err != nil {
 			return err
 		}
-		mapped, err := mapJob(item)
+		mapped, err := MapJob(item)
 		if err != nil {
 			return err
 		}
@@ -40,7 +41,7 @@ func (s *JobService) GetAllPage(
 	ctx context.Context,
 	page int,
 	pageSize int,
-) (res ListContainer[Job], e error) {
+) (res service.ListContainer[Job], e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		count, err := uow.JobRepo().Count(ctx)
 		if err != nil {
@@ -54,7 +55,7 @@ func (s *JobService) GetAllPage(
 		if err != nil {
 			return err
 		}
-		res = ListContainer[Job]{
+		res = service.ListContainer[Job]{
 			Total:    count,
 			Page:     page,
 			PageSize: pageSize,
@@ -71,10 +72,10 @@ func (s *JobService) Delete(ctx context.Context, id int64) error {
 	})
 }
 
-func mapJobs(items []job.Job) ([]Job, error) {
+func mapJobs(items []domainjob.Job) ([]Job, error) {
 	res := make([]Job, len(items))
 	for i, item := range items {
-		mapped, err := mapJob(item)
+		mapped, err := MapJob(item)
 		if err != nil {
 			return nil, err
 		}
@@ -83,7 +84,9 @@ func mapJobs(items []job.Job) ([]Job, error) {
 	return res, nil
 }
 
-func mapJob(item job.Job) (Job, error) {
+// MapJob converts a domain job to a Job DTO.
+// Exported for use by the data package (DataSourceService.ScheduleSync).
+func MapJob(item domainjob.Job) (Job, error) {
 	args := map[string]any{}
 	if len(item.Arguments) > 0 {
 		if err := json.Unmarshal(item.Arguments, &args); err != nil {

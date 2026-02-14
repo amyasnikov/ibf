@@ -1,10 +1,11 @@
-package crudservice
+package data
 
 import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type DataFileService struct {
@@ -27,7 +28,7 @@ func (s *DataFileService) List(
 	ds_id int64,
 	page int,
 	pageSize int,
-) (res ListContainer[DataFileBrief], e error) {
+) (res service.ListContainer[DataFileBrief], e error) {
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		count, err := uow.DataFileRepo().CountByDataSourceID(ctx, ds_id)
 		if err != nil {
@@ -37,7 +38,7 @@ func (s *DataFileService) List(
 		if err != nil {
 			return err
 		}
-		res = ListContainer[DataFileBrief]{
+		res = service.ListContainer[DataFileBrief]{
 			Total:    count,
 			Page:     page,
 			PageSize: pageSize,
