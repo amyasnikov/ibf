@@ -122,9 +122,9 @@ func TestGitSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
 func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	ctx := context.Background()
 	expected := errors.New("get by id error")
-	beginCalls := 0
-	commitCalls := 0
-	rollbackCalls := 0
+	syncBeginCalls := 0
+	syncCommitCalls := 0
+	syncRollbackCalls := 0
 
 	dataSourceRepo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
@@ -135,30 +135,28 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	uow := fakeDataFileUoW{
 		dataFileRepo:   fakeDataFileRepo{},
 		dataSourceRepo: dataSourceRepo,
-		beginFunc: func(ctx context.Context) error {
-			beginCalls++
-			return nil
-		},
-		commitFunc: func(ctx context.Context) error {
-			commitCalls++
-			return nil
-		},
-		rollbackFunc: func(ctx context.Context) error {
-			rollbackCalls++
-			return nil
-		},
 	}
 
+	callCount := 0
 	service := &GitSyncService{
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
-			if err := uow.Begin(ctx); err != nil {
-				return err
+			callCount++
+			if callCount == 1 {
+				// First call: the sync transaction
+				uow.beginFunc = func(ctx context.Context) error { syncBeginCalls++; return nil }
+				uow.commitFunc = func(ctx context.Context) error { syncCommitCalls++; return nil }
+				uow.rollbackFunc = func(ctx context.Context) error { syncRollbackCalls++; return nil }
+				if err := uow.Begin(ctx); err != nil {
+					return err
+				}
+				if err := fn(uow); err != nil {
+					_ = uow.Rollback(ctx)
+					return err
+				}
+				return uow.Commit(ctx)
 			}
-			if err := fn(uow); err != nil {
-				_ = uow.Rollback(ctx)
-				return err
-			}
-			return uow.Commit(ctx)
+			// Second call: the setSyncing cleanup
+			return fn(uow)
 		},
 		tmpDir:    "tmp",
 		batchSize: 1,
@@ -168,9 +166,10 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	err := service.Sync(ctx, &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
-	require.Equal(t, 1, beginCalls)
-	require.Equal(t, 0, commitCalls)
-	require.Equal(t, 1, rollbackCalls)
+	require.Equal(t, 1, syncBeginCalls)
+	require.Equal(t, 0, syncCommitCalls)
+	require.Equal(t, 1, syncRollbackCalls)
+	require.Equal(t, 2, callCount) // sync + setSyncing
 }
 
 func TestGitSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
@@ -342,6 +341,69 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	assert.ErrorIs(t, err, expected)
 }
 
+func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+
+	ds := gitGenericDataSource(1, "", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	var updatedFields []repository.Field
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
+		},
+	}
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			return nil, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			return nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "is_syncing", updatedFields[0].Name)
+	assert.Equal(t, false, updatedFields[0].Value)
+}
+
+func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {
+	ctx := context.Background()
+	expected := errors.New("get by id error")
+
+	var updatedFields []repository.Field
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return meta.WithMeta[datasource.GenericDataSource]{}, expected
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
+		},
+	}
+
+	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	assert.ErrorIs(t, err, expected)
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "is_syncing", updatedFields[0].Name)
+	assert.Equal(t, false, updatedFields[0].Value)
+}
+
 func newGitSyncService(
 	dataFileRepo repository.DataFileRepository,
 	dataSourceRepo repository.DataSourceRepository,
@@ -373,6 +435,7 @@ func gitGenericDataSource(id int64, name string, includePatterns []string) datas
 			"branch":           "main",
 			"include_patterns": includePatterns,
 		},
+		Syncable: true,
 	}
 }
 

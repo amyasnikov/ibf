@@ -118,6 +118,7 @@ type fakeDataSourceRepo struct {
 	getByDataFileIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	createFunc          func(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
 	updateFunc          func(ctx context.Context, ds datasource.GenericDataSource) error
+	updateFieldsFunc    func(ctx context.Context, id int64, fields ...repository.Field) error
 	deleteFunc          func(ctx context.Context, id int64) error
 }
 
@@ -174,6 +175,13 @@ func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDat
 		return f.updateFunc(ctx, ds)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeDataSourceRepo) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
+	if f.updateFieldsFunc != nil {
+		return f.updateFieldsFunc(ctx, id, fields...)
+	}
+	return nil
 }
 
 func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {

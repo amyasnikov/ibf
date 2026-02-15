@@ -12,6 +12,7 @@ type GenericDataSource struct {
 	Name       string
 	Type       DataSourceType
 	TypeValues map[string]any // snake case keys
+	Syncable   bool
 }
 
 var gitTypeValueKeys = map[string]struct{}{
@@ -23,14 +24,9 @@ var gitTypeValueKeys = map[string]struct{}{
 	"last_synced":      {},
 }
 
-func (d GenericDataSource) SyncAvailable() bool {
-	switch d.Type {
-	case DataSourceTypeLocal:
-		return false
-	case DataSourceTypeGit:
-		return true
-	}
-	return false
+// SetIsSyncing derives the Syncable flag from the given is_syncing DB value.
+func (d *GenericDataSource) SetIsSyncing(isSyncing bool) {
+	d.Syncable = d.Type != DataSourceTypeLocal && !isSyncing
 }
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
@@ -124,6 +120,7 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Password:        password,
 		IncludePatterns: includePatterns,
 		LastSynced:      lastSynced,
+		IsSyncing:       !d.Syncable,
 	}
 	return ds, nil
 }

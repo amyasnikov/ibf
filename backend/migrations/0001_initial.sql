@@ -27,6 +27,7 @@ CREATE TABLE data_sources (
     type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT data_sources_name_uniq UNIQUE (name)
 );
 

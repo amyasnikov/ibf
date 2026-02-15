@@ -33,8 +33,20 @@ func (s *GitSyncService) Sync(
 	logger portslogger.Logger,
 	datasourceId int64,
 ) error {
-	return s.withUoWTX(ctx, func(db DataFileUoW) error {
+	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
 		return s.sync(ctx, logger, datasourceId, db)
+	})
+	if err := s.setSyncing(ctx, datasourceId, false); err != nil {
+		logger.Error("failed to clear is_syncing flag", "error", err)
+	}
+	return syncErr
+}
+
+func (s *GitSyncService) setSyncing(ctx context.Context, datasourceId int64, syncing bool) error {
+	return s.withUoWTX(ctx, func(db DataFileUoW) error {
+		return db.DataSourceRepo().UpdateFields(
+			ctx, datasourceId, repository.Field{Name: "is_syncing", Value: syncing},
+		)
 	})
 }
 

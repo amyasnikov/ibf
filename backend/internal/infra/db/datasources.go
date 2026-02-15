@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type DataSourceRepository struct {
@@ -39,10 +42,11 @@ func (r *DataSourceRepository) GetAllPage(
 			ds.type_values,
 			ds.created_at,
 			ds.updated_at,
+			ds.is_syncing,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
-		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at
+		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing
 		ORDER BY ds.created_at DESC
 		LIMIT $1 OFFSET $2`,
 		pageSize,
@@ -68,6 +72,7 @@ func (r *DataSourceRepository) getList(
 		var typeValuesJSON []byte
 		var createdAt time.Time
 		var updatedAt time.Time
+		var isSyncing bool
 		dfCount := meta.Counter{Name: "DataFile", Count: 0}
 		err := rows.Scan(
 			&ds.ID,
@@ -76,6 +81,7 @@ func (r *DataSourceRepository) getList(
 			&typeValuesJSON,
 			&createdAt,
 			&updatedAt,
+			&isSyncing,
 			&dfCount.Count,
 		)
 		if err != nil {
@@ -86,6 +92,7 @@ func (r *DataSourceRepository) getList(
 			return nil, err
 		}
 		ds.Type = t
+		ds.SetIsSyncing(isSyncing)
 		ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 		if err != nil {
 			return nil, err
@@ -107,12 +114,13 @@ func (r *DataSourceRepository) GetByDataFileID(
 			ds.type_values,
 			ds.created_at,
 			ds.updated_at,
+			ds.is_syncing,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -127,12 +135,13 @@ func (r *DataSourceRepository) GetByID(
 			ds.type_values,
 			ds.created_at,
 			ds.updated_at,
+			ds.is_syncing,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at`
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -148,6 +157,7 @@ func (r *DataSourceRepository) getOne(
 		typeValuesJSON []byte
 		createdAt      time.Time
 		updatedAt      time.Time
+		isSyncing      bool
 		datafileCount  int64
 	)
 
@@ -158,6 +168,7 @@ func (r *DataSourceRepository) getOne(
 		&typeValuesJSON,
 		&createdAt,
 		&updatedAt,
+		&isSyncing,
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -171,6 +182,7 @@ func (r *DataSourceRepository) getOne(
 		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 	ds.Type = t
+	ds.SetIsSyncing(isSyncing)
 
 	ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 	if err != nil {
@@ -221,6 +233,31 @@ func (r *DataSourceRepository) Update(ctx context.Context, ds datasource.Generic
 		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {
 			return dupErr
 		}
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *DataSourceRepository) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	setClauses := make([]string, 0, len(fields))
+	args := make([]any, 0, len(fields)+1)
+	args = append(args, id)
+	for i, f := range fields {
+		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", f.Name, i+2))
+		args = append(args, f.Value)
+	}
+	query := fmt.Sprintf(
+		"UPDATE data_sources SET %s WHERE id = $1",
+		strings.Join(setClauses, ", "),
+	)
+	cmdTag, err := r.db.getExec().Exec(ctx, query, args...)
+	if err != nil {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {

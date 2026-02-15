@@ -60,6 +60,7 @@ type GitDataSource struct {
 	Password        string
 	IncludePatterns []string
 	LastSynced      *time.Time
+	IsSyncing       bool
 }
 
 func (d *GitDataSource) TypeValues() map[string]any {

@@ -25,6 +25,7 @@ type DataSource struct {
 	Name          string         `json:"name"`
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`
+	Syncable      bool           `json:"syncable"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`

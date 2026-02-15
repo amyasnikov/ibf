@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestDataSourceService_List(t *testing.T) {
@@ -400,6 +402,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	argsJSON, err := json.Marshal(map[string]any{"data_source_id": 44})
 	assert.NoError(t, err)
 
+	var updatedFields []repository.Field
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
@@ -407,8 +410,13 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 				Name:       "git-one",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
 		},
 	}
 	var capturedArgs portsjobrunner.JobArgs
@@ -434,6 +442,9 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)
 	}
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "is_syncing", updatedFields[0].Name)
+	assert.Equal(t, true, updatedFields[0].Value)
 }
 
 func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
@@ -448,6 +459,7 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
 				Name:       "local",
 				Type:       datasource.DataSourceTypeLocal,
 				TypeValues: map[string]any{},
+				Syncable:   false,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
@@ -456,7 +468,31 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
 	_, err := service.ScheduleSync(ctx, 1)
-	assert.ErrorContains(t, err, "data source is not syncable")
+	assert.ErrorContains(t, err, "data source sync is not available")
+}
+
+func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "git-syncing",
+				Type:       datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				Syncable:   false, // is_syncing=true means Syncable=false
+			}
+			return meta.NewMeta(ds, now, now), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+
+	_, err := service.ScheduleSync(ctx, 1)
+	assert.ErrorContains(t, err, "data source sync is not available")
 }
 
 func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
@@ -471,8 +507,12 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 				Name:       "git",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			return nil
 		},
 	}
 	jobRunner := fakeJobRunner{

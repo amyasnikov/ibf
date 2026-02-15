@@ -34,6 +34,12 @@ type DataFileRepository interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+// Field represents a single database column update.
+type Field struct {
+	Name  string // db column name
+	Value any
+}
+
 type DataSourceRepository interface {
 	Count(ctx context.Context) (int, error)
 	GetAllPage(
@@ -51,6 +57,7 @@ type DataSourceRepository interface {
 		ds datasource.GenericDataSource,
 	) (meta.WithMeta[datasource.GenericDataSource], error)
 	Update(ctx context.Context, ds datasource.GenericDataSource) error
+	UpdateFields(ctx context.Context, id int64, fields ...Field) error
 	Delete(ctx context.Context, id int64) error
 }
 

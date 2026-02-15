@@ -9,6 +9,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
@@ -146,13 +147,18 @@ func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataS
 }
 
 func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res jobs.Job, e error) {
-	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
+	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if !ds.Obj.SyncAvailable() {
-			return errors.New("data source is not syncable")
+		if !ds.Obj.Syncable {
+			return errors.New("data source sync is not available")
+		}
+		if err := uow.DataSourceRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "is_syncing", Value: true},
+		); err != nil {
+			return fmt.Errorf("failed to set is_syncing: %w", err)
 		}
 		jb, err := s.jobRunner.RunJob(ctx, &worker.SyncArgs{
 			DataSourceID: id,
@@ -172,6 +178,7 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		Name:          item.Obj.Name,
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
+		Syncable:      item.Obj.Syncable,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
