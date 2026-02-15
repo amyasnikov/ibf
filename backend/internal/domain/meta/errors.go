@@ -130,8 +130,8 @@ func (e DuplicateFieldError) ErrorKind() ErrorKind {
 }
 
 type SimpleError struct {
-	Message string `json:"message"`
-	Kind    ErrorKind
+	Message string    `json:"message"`
+	Kind    ErrorKind `json:"-"`
 }
 
 func NewAuthenticationError(message string) SimpleError {

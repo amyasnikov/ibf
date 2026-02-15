@@ -42,12 +42,12 @@ type DataFileBrief struct {
 
 type DataFileFull struct {
 	DataFileBrief
-	Data []byte `json:"data"`
+	Data string `json:"data"`
 }
 
 type DataFileCreateRequest struct {
 	Path string `json:"path" binding:"required"`
-	Data []byte `json:"data" binding:"required"`
+	Data string `json:"data" binding:"required"`
 }
 
 type DataFileCreateResponse struct {
@@ -58,5 +58,5 @@ type DataFileCreateResponse struct {
 
 type DataFileUpdateRequest struct {
 	Path *string `json:"path"`
-	Data *[]byte `json:"data"`
+	Data *string `json:"data"`
 }

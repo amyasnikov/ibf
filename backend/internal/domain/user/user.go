@@ -10,10 +10,7 @@ import (
 
 var emailRegexp = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 
-const (
-	bcryptCost     = bcrypt.DefaultCost
-	sessionIDBytes = 32 // 32 bytes = 64 hex chars
-)
+const bcryptCost = bcrypt.DefaultCost
 
 type User struct {
 	ID           int64
@@ -26,7 +23,7 @@ type User struct {
 func (u *User) Validate() error {
 	errs := meta.NewEntityValidationError("User")
 	errs.AddError(meta.ValidateFieldLength("username", u.Username, 1, 255))
-	errs.AddError(meta.ValidateFieldLength("email", u.Email, 1, 255))
+	errs.AddError(meta.ValidateFieldLength("email", u.Email, 0, 255))
 	if u.Email != "" && !emailRegexp.MatchString(u.Email) {
 		errs.AddError(meta.NewFieldError("email", "invalid email format"))
 	}

@@ -74,7 +74,7 @@ func TestDataFileService_GetByID(t *testing.T) {
 	dsID := int64(11)
 	createdAt := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
 	updatedAt := createdAt.Add(30 * time.Minute)
-	data := []byte("payload")
+	data := "payload"
 	df := datasource.DataFile{ID: 7, Path: "file.txt", Checksum: "sum", IsUsed: true}
 
 	contentsFilled := false
@@ -84,7 +84,7 @@ func TestDataFileService_GetByID(t *testing.T) {
 		},
 		fillContentsFunc: func(ctx context.Context, file *datasource.DataFile) error {
 			contentsFilled = true
-			file.Data = data
+			file.Data = []byte(data)
 			return nil
 		},
 	}
@@ -146,7 +146,7 @@ func TestDataFileService_Create(t *testing.T) {
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil))
 
-	req := DataFileCreateRequest{Path: "dir/file.txt", Data: []byte("content")}
+	req := DataFileCreateRequest{Path: "dir/file.txt", Data: "content"}
 	res, err := service.Create(ctx, dsID, req)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(55), res.ID)
@@ -154,7 +154,7 @@ func TestDataFileService_Create(t *testing.T) {
 	assert.Equal(t, created.Checksum, res.Checksum)
 	assert.Equal(t, dsID, createdDSID)
 	assert.Equal(t, req.Path, created.Path)
-	assert.Equal(t, req.Data, created.Data)
+	assert.Equal(t, req.Data, string(created.Data))
 	assert.NotEmpty(t, created.Checksum)
 }
 
@@ -170,7 +170,7 @@ func TestDataFileService_CreateRejectsNonLocalDataSource(t *testing.T) {
 	uow := fakeDataFileUoW{dataFileRepo: fakeDataFileRepo{}, dataSourceRepo: dsRepo}
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil))
 
-	_, err := service.Create(ctx, 1, DataFileCreateRequest{Path: "file.txt", Data: []byte("data")})
+	_, err := service.Create(ctx, 1, DataFileCreateRequest{Path: "file.txt", Data: "data"})
 	assert.ErrorContains(t, err, "Data source is not a local data source")
 }
 
@@ -201,12 +201,12 @@ func TestDataFileService_Update(t *testing.T) {
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil))
 
 	newPath := "new.txt"
-	newData := []byte("new")
+	newData := "new"
 	err := service.Update(ctx, 99, DataFileUpdateRequest{Path: &newPath, Data: &newData})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(99), updated.ID)
 	assert.Equal(t, newPath, updated.Path)
-	assert.Equal(t, newData, updated.Data)
+	assert.Equal(t, newData, string(updated.Data))
 	assert.NotEmpty(t, updated.Checksum)
 }
 

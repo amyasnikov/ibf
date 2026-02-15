@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const DefaultSessionTTL = 30 * 24 * time.Hour // 30 days
+const (
+	DefaultSessionTTL = 30 * 24 * time.Hour // 30 days
+	sessionIDBytes    = 32                  // 32 bytes = 64 hex chars
+)
 
 type Session struct {
 	ID        string

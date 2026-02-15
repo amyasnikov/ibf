@@ -34,7 +34,7 @@ func (s *DataFileAPISuite) TestCreateDataFileValidationFailed() {
 
 	body := dataFileCreateRequest{
 		Path: "/abs/path.txt", // invalid path
-		Data: []byte("data"),
+		Data: "data",
 	}
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
@@ -50,7 +50,7 @@ func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
 
 	body := dataFileCreateRequest{
 		Path: "file.txt",
-		Data: []byte("data2"),
+		Data: "data2",
 	}
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
@@ -66,7 +66,7 @@ func (s *DataFileAPISuite) TestCreateDataFileHappyPath() {
 
 	body := dataFileCreateRequest{
 		Path: "file.txt",
-		Data: payload,
+		Data: string(payload),
 	}
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
@@ -117,7 +117,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
 
 	body := dataFileUpdateRequest{
 		Path: "renamed.txt",
-		Data: []byte("updated"),
+		Data: "updated",
 	}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
 	defer resp.Body.Close()
@@ -127,7 +127,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
 	got := s.fetchDataFile(fileID)
 	s.Equal("renamed.txt", got.Path)
 	s.Equal(checksum([]byte("updated")), got.Checksum)
-	s.Equal([]byte("updated"), got.Data)
+	s.Equal("updated", got.Data)
 }
 
 func (s *DataFileAPISuite) TestDeleteDataFileValidationFailed() {
@@ -183,12 +183,12 @@ func (s *DataFileAPISuite) TestListDataFilesPagination() {
 
 type dataFileCreateRequest struct {
 	Path string `json:"path"`
-	Data []byte `json:"data"`
+	Data string `json:"data"`
 }
 
 type dataFileUpdateRequest struct {
 	Path string `json:"path,omitempty"`
-	Data []byte `json:"data,omitempty"`
+	Data string `json:"data,omitempty"`
 }
 
 type dataFileCreateResponse struct {
@@ -209,7 +209,7 @@ type dataFileBriefResponse struct {
 
 type dataFileFullResponse struct {
 	dataFileBriefResponse
-	Data []byte `json:"data"`
+	Data string `json:"data"`
 }
 
 func (s *DataFileAPISuite) fetchDataFile(id int64) dataFileFullResponse {

@@ -62,7 +62,7 @@ func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFu
 		brief := mapDataFileBrief(item)
 		res = DataFileFull{
 			DataFileBrief: brief,
-			Data:          item.Obj.Data,
+			Data:          string(item.Obj.Data),
 		}
 		return nil
 	})
@@ -80,7 +80,7 @@ func (s *DataFileService) Create(
 		}
 		datafile := datasource.DataFile{
 			Path: request.Path,
-			Data: request.Data,
+			Data: []byte(request.Data),
 		}
 		if err := datafile.Validate(); err != nil {
 			return err
@@ -139,7 +139,7 @@ func (s *DataFileService) Update(
 			datafile.Obj.Path = *request.Path
 		}
 		if request.Data != nil {
-			datafile.Obj.Data = *request.Data
+			datafile.Obj.Data = []byte(*request.Data)
 		} else {
 			if err := uow.DataFileRepo().FillContents(ctx, &datafile.Obj); err != nil {
 				return err

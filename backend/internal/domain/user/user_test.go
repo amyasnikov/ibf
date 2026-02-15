@@ -53,7 +53,7 @@ func TestUserValidate(t *testing.T) {
 		{
 			name:        "empty email",
 			opts:        []userOption{withEmail("")},
-			wantErrText: "field is required",
+			wantErrText: "", // empty email is allowed
 		},
 		{
 			name:        "invalid email format",

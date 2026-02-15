@@ -24,6 +24,7 @@ func newRootCommand() (*cobra.Command, error) {
 		newMigrateCommand(),
 		newWorkerCommand(),
 		newWebCommand(),
+		newAddSuperuserCommand(),
 	)
 	return root, nil
 }
