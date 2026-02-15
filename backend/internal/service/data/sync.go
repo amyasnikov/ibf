@@ -2,9 +2,9 @@ package data
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"path/filepath"
-	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -84,10 +84,10 @@ func (s *GitSyncService) sync(
 			return err
 		}
 		shouldInclude := gitDS.ShouldInclude(relPath)
-		f, fileExists := fileMap[path]
-		delete(fileMap, path)
+		f, fileExists := fileMap[relPath]
+		delete(fileMap, relPath)
 		if !fileExists && shouldInclude {
-			newFiles = append(newFiles, path)
+			newFiles = append(newFiles, relPath)
 			return nil
 		} else if fileExists && !shouldInclude {
 			filesToDelete = append(filesToDelete, f.ID)
@@ -105,7 +105,7 @@ func (s *GitSyncService) sync(
 		return nil
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to walk clone dir: %w", err)
 	}
 	for _, f := range fileMap {
 		filesToDelete = append(filesToDelete, f.ID)
@@ -123,12 +123,9 @@ func (s *GitSyncService) sync(
 	}
 	logger.Info(
 		"Sync completed",
-		"new_files",
-		len(newFiles),
-		"updated_files",
-		len(filesToUpdate),
-		"deleted_files",
-		len(filesToDelete),
+		"new_files", len(newFiles),
+		"updated_files", len(filesToUpdate),
+		"deleted_files", len(filesToDelete),
 	)
 	return nil
 }
@@ -143,7 +140,7 @@ func (s *GitSyncService) createFiles(
 	datafiles := make([]datasource.DataFile, 0, s.batchSize)
 	for _, f := range newFiles {
 		df := datasource.DataFile{
-			Path: strings.TrimPrefix(f, cloneDir),
+			Path: f,
 		}
 		if err := df.ReadFrom(cloneDir); err != nil {
 			return err

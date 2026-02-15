@@ -1,10 +1,11 @@
 package datasource
 
 import (
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/bmatcuk/doublestar/v4"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
@@ -142,7 +143,7 @@ func (d *GitDataSource) Validate() error {
 
 func (d *GitDataSource) ShouldInclude(path string) bool {
 	for _, pattern := range d.IncludePatterns {
-		if match, err := filepath.Match(pattern, path); err == nil && match {
+		if match, err := doublestar.Match(pattern, path); err == nil && match {
 			return true
 		}
 	}

@@ -3,6 +3,8 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 
 	"log/slog"
 
@@ -15,6 +17,8 @@ import (
 type contextKey string
 
 const loggerContextKey contextKey = "logger"
+
+var ErrJob = errors.New("job error")
 
 // Wraps job execution with Job DB object. Inserts logger into context.
 type JobLogMiddleware struct {
@@ -34,8 +38,14 @@ func (m *JobLogMiddleware) Work(
 	doInner func(ctx context.Context) error,
 ) error {
 	slog.Info("Job started", "river_job_id", job.ID, "kind", job.Kind, "args", string(job.EncodedArgs))
-	err := m.withUoWTX(ctx, func(db JobUoW) error {
-		return m.work(ctx, job, doInner, db)
+	var err error
+	m.withUoWTX(ctx, func(db JobUoW) error {
+		e := m.work(ctx, job, doInner, db)
+		if e != nil && errors.Is(e, ErrJob) {
+			err = e
+			return nil
+		}
+		return e
 	})
 	if err != nil {
 		slog.Error("Job failed", "river_job_id", job.ID, "error", err)
@@ -56,14 +66,13 @@ func (m *JobLogMiddleware) work(
 	if err != nil {
 		return err
 	}
-	slog.Info("Job is tracked in the app", "river_job_id", job.ID, "job_id", dbJob.ID)
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
-	if err := doInner(ctx); err != nil {
-		if err := m.failJob(ctx, db, dbJob, logger, err); err != nil {
+	if jobErr := doInner(ctx); jobErr != nil {
+		if err := m.failJob(ctx, db, dbJob, logger, jobErr); err != nil {
 			return err
 		}
-		return nil
+		return fmt.Errorf("%w: %w", ErrJob, jobErr)
 	}
 	return m.completeJob(ctx, db, dbJob, logger)
 }
