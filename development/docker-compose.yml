@@ -14,26 +14,34 @@ services:
       - db_data:/var/lib/postgresql/data
 
   api:
-    image: alpine:3.20
+    build:
+      context: ../backend
+      dockerfile: ../development/Dockerfile
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     env_file:
       - .env
     volumes:
-      - ../iacinator:/usr/local/bin/iacinator:ro
-    command: ["/usr/local/bin/iacinator", "runweb", "--bind", "0.0.0.0:8009"]
+      - ./.air.api.toml:/app/.air.api.toml
+      - ../backend:/app
+    command: ["air", "-c", ".air.api.toml"]
     ports:
       - "8009:8009"
 
   worker:
-    image: alpine:3.20
+    build:
+      context: ../backend
+      dockerfile: ../development/Dockerfile
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     env_file:
       - .env
     volumes:
-      - ../iacinator:/usr/local/bin/iacinator:ro
-    command: ["/usr/local/bin/iacinator", "runworker"]
+      - ./.air.worker.toml:/app/.air.worker.toml
+      - ../backend:/app
+    command: ["air", "-c", ".air.worker.toml"]
 
 volumes:
   db_data:

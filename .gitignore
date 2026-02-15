@@ -8,6 +8,8 @@
 *.o
 *.out
 iacinator
+backend/.air.api.toml
+backend/.air.worker.toml
 
 ### Go tooling (optional; keep vendor/ if you commit dependencies)
 /vendor/
