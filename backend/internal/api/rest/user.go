@@ -20,7 +20,7 @@ func NewUserController(svc UserService) *UserController {
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", func(c *gin.Context) {
 		var query pageQuery
-		if err := c.BindQuery(&query); err != nil {
+		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -56,7 +56,7 @@ func (ctrl *UserController) create(r gin.IRouter) {
 			return
 		}
 		var request auth.UserCreateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -81,7 +81,7 @@ func (ctrl *UserController) update(r gin.IRouter) {
 			return
 		}
 		var request auth.UserUpdateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}

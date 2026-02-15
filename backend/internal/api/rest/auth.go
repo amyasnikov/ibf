@@ -20,7 +20,7 @@ func NewAuthController(svc AuthService) *AuthController {
 func (ctrl *AuthController) login(r gin.IRouter) {
 	r.POST("/login", func(c *gin.Context) {
 		var request auth.LoginRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}

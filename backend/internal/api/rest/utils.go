@@ -2,7 +2,9 @@ package rest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -20,6 +22,20 @@ func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
 }
 
 func handleError(c *gin.Context, err error) {
+	if errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "request body is required"})
+		return
+	}
+	var syntaxError *json.SyntaxError
+	if errors.As(err, &syntaxError) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
+		return
+	}
+	var unmarshalTypeError *json.UnmarshalTypeError
+	if errors.As(err, &unmarshalTypeError) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
+		return
+	}
 	var ginError gin.Error
 	if errors.As(err, &ginError) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": ginError.JSON()})

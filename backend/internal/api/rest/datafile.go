@@ -25,7 +25,7 @@ func (ctrl *DataFileController) list(r gin.IRouter) {
 			return
 		}
 		var query pageQuery
-		if err := c.BindQuery(&query); err != nil {
+		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -60,7 +60,7 @@ func (ctrl *DataFileController) create(r gin.IRouter) {
 			return
 		}
 		var request data.DataFileCreateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -80,7 +80,7 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 			return
 		}
 		var request data.DataFileUpdateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}

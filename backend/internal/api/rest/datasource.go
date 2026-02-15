@@ -21,7 +21,7 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/datasources", func(c *gin.Context) {
 		var query pageQuery
-		if err := c.BindQuery(&query); err != nil {
+		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -52,7 +52,7 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 func (ctrl *DataSourceController) create(r gin.IRouter) {
 	r.POST("/datasources", func(c *gin.Context) {
 		var request data.DataSourceCreateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}
@@ -72,7 +72,7 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 			return
 		}
 		var request data.DataSourceUpdateRequest
-		if err := c.BindJSON(&request); err != nil {
+		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}
