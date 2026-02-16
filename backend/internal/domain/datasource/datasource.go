@@ -70,7 +70,6 @@ func (d *GitDataSource) TypeValues() map[string]any {
 		"username":         d.Username,
 		"password":         d.Password,
 		"include_patterns": d.IncludePatterns,
-		"last_synced":      d.LastSynced,
 	}
 }
 

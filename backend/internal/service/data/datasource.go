@@ -179,6 +179,7 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
 		Syncable:      item.Obj.Syncable,
+		LastSynced:    item.Obj.LastSynced,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),

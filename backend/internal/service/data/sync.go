@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -36,17 +37,21 @@ func (s *GitSyncService) Sync(
 	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
 		return s.sync(ctx, logger, datasourceId, db)
 	})
-	if err := s.setSyncing(ctx, datasourceId, false); err != nil {
-		logger.Error("failed to clear is_syncing flag", "error", err)
+	if err := s.completeSyncing(ctx, datasourceId, syncErr == nil); err != nil {
+		logger.Error("failed to complete syncing", "error", err)
 	}
 	return syncErr
 }
 
-func (s *GitSyncService) setSyncing(ctx context.Context, datasourceId int64, syncing bool) error {
+func (s *GitSyncService) completeSyncing(ctx context.Context, datasourceId int64, success bool) error {
 	return s.withUoWTX(ctx, func(db DataFileUoW) error {
-		return db.DataSourceRepo().UpdateFields(
-			ctx, datasourceId, repository.Field{Name: "is_syncing", Value: syncing},
-		)
+		fields := []repository.Field{
+			{Name: "is_syncing", Value: false},
+		}
+		if success {
+			fields = append(fields, repository.Field{Name: "last_synced", Value: time.Now()})
+		}
+		return db.DataSourceRepo().UpdateFields(ctx, datasourceId, fields...)
 	})
 }
 

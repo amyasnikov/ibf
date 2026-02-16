@@ -28,6 +28,7 @@ CREATE TABLE data_sources (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
+    last_synced TIMESTAMPTZ NULL,
     CONSTRAINT data_sources_name_uniq UNIQUE (name)
 );
 

@@ -43,10 +43,11 @@ func (r *DataSourceRepository) GetAllPage(
 			ds.created_at,
 			ds.updated_at,
 			ds.is_syncing,
+			ds.last_synced,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
-		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing
+		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced
 		ORDER BY ds.created_at DESC
 		LIMIT $1 OFFSET $2`,
 		pageSize,
@@ -82,6 +83,7 @@ func (r *DataSourceRepository) getList(
 			&createdAt,
 			&updatedAt,
 			&isSyncing,
+			&ds.LastSynced,
 			&dfCount.Count,
 		)
 		if err != nil {
@@ -115,12 +117,13 @@ func (r *DataSourceRepository) GetByDataFileID(
 			ds.created_at,
 			ds.updated_at,
 			ds.is_syncing,
+			ds.last_synced,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing`
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -136,12 +139,13 @@ func (r *DataSourceRepository) GetByID(
 			ds.created_at,
 			ds.updated_at,
 			ds.is_syncing,
+			ds.last_synced,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing`
+			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -169,6 +173,7 @@ func (r *DataSourceRepository) getOne(
 		&createdAt,
 		&updatedAt,
 		&isSyncing,
+		&ds.LastSynced,
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -13,6 +13,7 @@ type GenericDataSource struct {
 	Type       DataSourceType
 	TypeValues map[string]any // snake case keys
 	Syncable   bool
+	LastSynced *time.Time
 }
 
 var gitTypeValueKeys = map[string]struct{}{
@@ -21,7 +22,6 @@ var gitTypeValueKeys = map[string]struct{}{
 	"username":         {},
 	"password":         {},
 	"include_patterns": {},
-	"last_synced":      {},
 }
 
 // SetIsSyncing derives the Syncable flag from the given is_syncing DB value.
@@ -107,8 +107,6 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 	errs.AddError(err)
 	includePatterns, err := d.getStringSliceOptional("include_patterns")
 	errs.AddError(err)
-	lastSynced, err := d.getTimeOptional("last_synced")
-	errs.AddError(err)
 	if finalErr := errs.Err(); finalErr != nil {
 		return GitDataSource{}, finalErr
 	}
@@ -119,7 +117,7 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
-		LastSynced:      lastSynced,
+		LastSynced:      d.LastSynced,
 		IsSyncing:       !d.Syncable,
 	}
 	return ds, nil
@@ -197,32 +195,4 @@ func (d GenericDataSource) getStringSliceOptional(key string) ([]string, error) 
 	}
 
 	return nil, meta.NewFieldError("type_values."+key, "must be an array of strings")
-}
-
-func (d GenericDataSource) getTimeOptional(key string) (*time.Time, error) {
-	if d.TypeValues == nil {
-		return nil, nil
-	}
-	v, ok := d.TypeValues[key]
-	if !ok || v == nil {
-		return nil, nil
-	}
-	if t, ok := v.(*time.Time); ok {
-		return t, nil
-	}
-	if t, ok := v.(time.Time); ok {
-		return &t, nil
-	}
-	s, ok := v.(string)
-	if !ok {
-		return nil, meta.NewFieldError("type_values."+key, "must be a timestamp string")
-	}
-	if s == "" {
-		return nil, nil
-	}
-	parsed, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		return nil, meta.NewFieldError("type_values."+key, "must be RFC3339 timestamp")
-	}
-	return &parsed, nil
 }

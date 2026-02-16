@@ -98,6 +98,7 @@ func newValidGenericGitDataSource(opts ...gitDataSourceOption) GenericDataSource
 		Name:       git.Name,
 		Type:       DataSourceTypeGit,
 		TypeValues: git.TypeValues(),
+		LastSynced: git.LastSynced,
 	}
 }
 
@@ -283,6 +284,7 @@ func TestGenericDataSourceValidateGit(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "https://example.com/org/repo.git", ds.TypeValues["url"])
 	assert.Equal(t, "main", ds.TypeValues["branch"])
+	assert.Equal(t, &now, ds.LastSynced)
 }
 
 func TestGenericDataSourceInvalidType(t *testing.T) {
