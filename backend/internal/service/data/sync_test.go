@@ -409,6 +409,337 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {
 	assert.Equal(t, false, updatedFields[0].Value)
 }
 
+func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/a.tf", []byte("updated-content-a"))
+	writeFile(t, "repo/b.tf", []byte("updated-content-b"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "a.tf", []byte("old-a")),
+		dataFileWithChecksum(2, "b.tf", []byte("old-b")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	var updated []datasource.DataFile
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			updated = append(updated, datafiles...)
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	require.Len(t, updated, 2)
+
+	updatedByPath := make(map[string]datasource.DataFile)
+	for _, u := range updated {
+		updatedByPath[u.Path] = u
+	}
+
+	a := updatedByPath["a.tf"]
+	assert.Equal(t, []byte("updated-content-a"), a.Data)
+	assert.NotEmpty(t, a.Checksum)
+
+	b := updatedByPath["b.tf"]
+	assert.Equal(t, []byte("updated-content-b"), b.Data)
+	assert.NotEmpty(t, b.Checksum)
+}
+
+func TestGitSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/a.tf", []byte("new-a"))
+	writeFile(t, "repo/b.tf", []byte("new-b"))
+	writeFile(t, "repo/c.tf", []byte("new-c"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "a.tf", []byte("old-a")),
+		dataFileWithChecksum(2, "b.tf", []byte("old-b")),
+		dataFileWithChecksum(3, "c.tf", []byte("old-c")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	updateCalls := 0
+	var updateBatchSizes []int
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			updateCalls++
+			updateBatchSizes = append(updateBatchSizes, len(datafiles))
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 2, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, 2, updateCalls)
+	assert.Equal(t, []int{2, 1}, updateBatchSizes)
+}
+
+func TestGitSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/unchanged.tf", []byte("same-content"))
+	writeFile(t, "repo/changed.tf", []byte("new-content"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "changed.tf", []byte("old-content")),
+		dataFileWithChecksum(2, "unchanged.tf", []byte("same-content")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	var updated []datasource.DataFile
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			updated = append(updated, datafiles...)
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	require.Len(t, updated, 1)
+	assert.Equal(t, "changed.tf", updated[0].Path)
+	assert.Equal(t, int64(1), updated[0].ID)
+}
+
+func TestGitSyncService_Sync_DeletesFilesNotOnDisk(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/present.tf", []byte("here"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "present.tf", []byte("here")),
+		dataFileWithChecksum(2, "gone.tf", []byte("was-here")),
+		dataFileWithChecksum(3, "also_gone.tf", []byte("was-also-here")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	var deleted []int64
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			deleted = append(deleted, ids...)
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []int64{2, 3}, deleted)
+}
+
+func TestGitSyncService_Sync_DeletesExcludedExistingFiles(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/keep.tf", []byte("keep"))
+	writeFile(t, "repo/exclude.yaml", []byte("excluded"))
+	writeFile(t, "repo/exclude.json", []byte("excluded"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "keep.tf", []byte("keep")),
+		dataFileWithChecksum(2, "exclude.yaml", []byte("excluded")),
+		dataFileWithChecksum(3, "exclude.json", []byte("excluded")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	var deleted []int64
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			deleted = append(deleted, ids...)
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []int64{2, 3}, deleted)
+}
+
+func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
+	ctx := context.Background()
+	setTempWorkingDir(t)
+	mkDir(t, "repo")
+
+	writeFile(t, "repo/a.tf", []byte("content-a"))
+	writeFile(t, "repo/b.tf", []byte("content-b"))
+
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "a.tf", []byte("content-a")),
+		dataFileWithChecksum(2, "b.tf", []byte("content-b")),
+	}
+
+	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+
+	deleteCalls := 0
+	var deleted []int64
+
+	dataFileRepo := fakeDataFileRepo{
+		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
+			for _, f := range existing {
+				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
+			}
+			return items, nil
+		},
+		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkUpdateFunc: func(ctx context.Context, datafiles []datasource.DataFile) error {
+			return nil
+		},
+		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
+			deleteCalls++
+			deleted = append(deleted, ids...)
+			return nil
+		},
+	}
+
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return dsMeta, nil
+		},
+	}
+
+	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	err := service.Sync(ctx, &fakeLogger{}, 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, deleteCalls)
+	assert.Empty(t, deleted)
+}
+
 func newGitSyncService(
 	dataFileRepo repository.DataFileRepository,
 	dataSourceRepo repository.DataSourceRepository,
@@ -467,6 +798,13 @@ func setTempWorkingDir(t *testing.T) {
 	t.Cleanup(func() {
 		_ = os.Chdir(old)
 	})
+}
+
+func mkDir(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", path, err)
+	}
 }
 
 func writeFile(t *testing.T, path string, data []byte) {

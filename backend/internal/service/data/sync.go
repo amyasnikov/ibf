@@ -79,7 +79,7 @@ func (s *GitSyncService) sync(
 	if err != nil {
 		return err
 	}
-	fileMap := filemap(meta.NoMeta(filesWithMeta), cloneDir)
+	fileMap := filemap(meta.NoMeta(filesWithMeta), "")
 	newFiles := []string{}
 	filesToUpdate := []datasource.DataFile{}
 	filesToDelete := []int64{}
