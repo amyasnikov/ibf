@@ -2,24 +2,23 @@
 
 ## Requirements
 
-Two main entities all the permissions spin around - Infra and InfraTenant.
+Users are either superusers (everything is allowed) or members of some team where permissions apply.
+
+Team is a group of users (a user should be in one team only but exceptions are allowed) and the main subject of permissions.
+
+- Team can own Infra. This means all the members of the team have FULL access to all Infra-related entities (providers, tenants, block templates and so on)
+
+- Team can own data sources. Data sources are used to set up block templates.
+
+- Team can grant other team government over an instance of infra tenant. This means the guest team has full control over child entities of an infra tenant like block and dependency.
+
+- Only superusers can create other users and assign them to team(s)
 
 
-Infra-based permissions:
-- infra admin: is able to share infra permissions with other users/groups. Is able to delete infra. This is the default permission when a user creates new infra.
-- All the other users are able to just view infra and attached tenants, but not the other objects
+Read permission rules:
 
-Tenant-based permissions (tenant member):
- - CRUD for attached blocks and dependencies
- - read all objects for attached infra (like providers and provider types)
+- List of teams is public. List of users is public. Team's own infra list is public. List of infra tenants is public. All the other entities are forbidden to see by default.
 
+- Guest team is able to read all the objects bound to the underlying infra
 
-Of course there is superadmin permission which allows everything
-
-
-## Implementation
-
-We should have at least 2 kinds of Permission object in the database:
-
-1. Infra admin. Permission is bound to one specific Infra object. This gives full control over all infra-related entities + an option to grant permissions (infra admin or tenant member)
-2. Tenant member. This gives full control under one specific infra tenant + RO permissions for the underlying infra.
+- If you own an infra, you can see everything related to that infra including everything related to attached tenants.

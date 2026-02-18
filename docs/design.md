@@ -8,7 +8,7 @@ Customer is able to:
 1. View available infra tenants (pieces of insfrastructure granted to customers)
 2. List blocks (resources) and their properties in an infra tenant.
 3. Add/edit/delete blocks via web forms.
-4. View diff between the intendned state (the blocks provisioned by the user)
+4. View diff between the intended state (the blocks provisioned by the user) and the real state of the infra
 6. View status per each block (new/changed/applied/deleted)
 7. Apply the changes (all at once or individually)
 
@@ -59,6 +59,15 @@ User
 - is_superuser
 
 
+Team
+- id
+- short_name
+- full_name
+
+TeamUsers
+- user (fk -> User)
+- team (fk -> Team)
+
 Session
 - id
 - user (fk -> User)
@@ -84,7 +93,8 @@ Infra
 - id
 - name
 - description
-
+- Team (fk -> Team)
+- dedup_is_suffix  # prefix/suffix switch for all tenants
 
 BlockTemplate
 - id
@@ -102,8 +112,8 @@ InfraTenant
 - id
 - name
 - infra (fk -> Infra)
-- anticollision_prefix  # prefix for resource names to avoid name collisions
-
+- deduplicator  # prefix/suffix for resource names to avoid name collisions
+- granted_to (fk -> Team)
 
 Block
 - id
@@ -128,6 +138,7 @@ DataSource
 - type (local/git)
 - type_values (Json)
 - include_patterns
+- team (fk -> Team)
 
 DataFile
 - id
@@ -144,13 +155,6 @@ Job
 - arguments (Json)
 - logs
 - status
-
-Permission
-- id
-- type
-- user (fk -> User)
-- entity  # db table name
-- entity_id
 
 ## architecture
 

@@ -1,0 +1,170 @@
+# API Design
+
+Base path: `/api/v1`
+
+## Conventions
+
+- All entity paths use plural, lowercase, concatenated names
+- One path contains at most one ID
+- Top-level entities: `GET /api/v1/<entities>` for listing
+- Dependent entities: `GET /api/v1/<parent>/:id/<children>` for listing within parent context
+- Individual entity: `GET`, `PATCH`, `DELETE` on `/api/v1/<entities>/:id`
+- Create: `POST` to the same path as the list endpoint
+- Custom actions: `POST /api/v1/<entities>/:id/<action>`
+
+
+## Auth
+
+```
+POST   /api/v1/login                              # login
+POST   /api/v1/logout                             # logout
+```
+
+
+## Users
+
+Superuser-only for create/update/delete. List is public. Team membership is managed through this API.
+
+```
+GET    /api/v1/users                              # list all users
+POST   /api/v1/users                              # create user
+GET    /api/v1/users/:id                          # read user
+PATCH  /api/v1/users/:id                          # update user
+DELETE /api/v1/users/:id                          # delete user
+```
+
+
+## Teams
+
+List is public.
+
+```
+GET    /api/v1/teams                              # list all teams
+POST   /api/v1/teams                              # create team
+GET    /api/v1/teams/:id                          # read team
+PATCH  /api/v1/teams/:id                          # update team
+DELETE /api/v1/teams/:id                          # delete team
+```
+
+
+## Infras
+
+Top-level, owned by a Team. List is public.
+
+```
+GET    /api/v1/infras                             # list all infras
+POST   /api/v1/infras                             # create infra
+GET    /api/v1/infras/:id                         # read infra
+PATCH  /api/v1/infras/:id                         # update infra
+DELETE /api/v1/infras/:id                         # delete infra
+```
+
+
+## Data Sources
+
+Dependent on Team.
+
+```
+GET    /api/v1/teams/:id/datasources              # list data sources for a team
+POST   /api/v1/teams/:id/datasources              # create data source in a team
+GET    /api/v1/datasources/:id                    # read data source
+PATCH  /api/v1/datasources/:id                    # update data source
+DELETE /api/v1/datasources/:id                    # delete data source
+POST   /api/v1/datasources/:id/sync              # trigger sync (git-type)
+```
+
+
+## Data Files
+
+Dependent on Data Source.
+
+```
+GET    /api/v1/datasources/:id/files              # list files in a data source
+POST   /api/v1/datasources/:id/files              # create file in a data source
+GET    /api/v1/datafiles/:id                      # read file
+PATCH  /api/v1/datafiles/:id                      # update file
+DELETE /api/v1/datafiles/:id                      # delete file
+```
+
+
+## Provider Types
+
+Dependent on Infra.
+
+```
+GET    /api/v1/infras/:id/providertypes           # list provider types for an infra
+POST   /api/v1/infras/:id/providertypes           # create provider type
+GET    /api/v1/providertypes/:id                  # read provider type
+PATCH  /api/v1/providertypes/:id                  # update provider type
+DELETE /api/v1/providertypes/:id                  # delete provider type
+```
+
+
+## Providers
+
+Dependent on Infra.
+
+```
+GET    /api/v1/infras/:id/providers               # list providers for an infra
+POST   /api/v1/infras/:id/providers               # create provider
+GET    /api/v1/providers/:id                      # read provider
+PATCH  /api/v1/providers/:id                      # update provider
+DELETE /api/v1/providers/:id                      # delete provider
+```
+
+
+## Block Templates
+
+Dependent on Infra.
+
+```
+GET    /api/v1/infras/:id/blocktemplates          # list block templates for an infra
+POST   /api/v1/infras/:id/blocktemplates          # create block template
+GET    /api/v1/blocktemplates/:id                 # read block template
+PATCH  /api/v1/blocktemplates/:id                 # update block template
+DELETE /api/v1/blocktemplates/:id                 # delete block template
+```
+
+
+## Infra Tenants
+
+Dependent on Infra. Granted to a Team. List is public.
+
+```
+GET    /api/v1/tenants                            # list all visible tenants (customer entry point)
+POST   /api/v1/tenants                            # create a tenant
+GET    /api/v1/tenants/:id                        # read tenant
+PATCH  /api/v1/tenants/:id                        # update tenant
+DELETE /api/v1/tenants/:id                        # delete tenant
+```
+
+
+## Blocks
+
+Dependent on Infra Tenant.
+
+```
+GET    /api/v1/tenants/:id/blocks                 # list blocks in a tenant
+POST   /api/v1/tenants/:id/blocks                 # create block
+GET    /api/v1/blocks/:id                         # read block
+PATCH  /api/v1/blocks/:id                         # update block
+DELETE /api/v1/blocks/:id                         # delete block
+```
+
+## Jobs
+
+```
+GET    /api/v1/jobs                               # list jobs
+GET    /api/v1/jobs/:id                           # read job (status, logs)
+DELETE /api/v1/jobs/:id
+```
+
+
+## Actions
+
+Non-CRUD operations that trigger background work.
+
+```
+POST   /api/v1/datasources/:id/sync              # pull latest files for a git data source
+POST   /api/v1/tenants/:id/apply                  # apply all pending changes in a tenant
+```
