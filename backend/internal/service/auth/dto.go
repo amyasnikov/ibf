@@ -39,3 +39,26 @@ type UserUpdateRequest struct {
 	Password    *string `json:"password"`
 	IsSuperuser *bool   `json:"is_superuser"`
 }
+
+type TeamDTO struct {
+	ID        int64     `json:"id"`
+	ShortName string    `json:"short_name"`
+	FullName  string    `json:"full_name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type TeamCreateRequest struct {
+	ShortName string `json:"short_name" binding:"required"`
+	FullName  string `json:"full_name"  binding:"required"`
+}
+
+type TeamCreateResponse struct {
+	ID        int64  `json:"id"`
+	ShortName string `json:"short_name"`
+}
+
+type TeamUpdateRequest struct {
+	ShortName *string `json:"short_name"`
+	FullName  *string `json:"full_name"`
+}

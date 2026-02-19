@@ -1,0 +1,254 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type TeamAPISuite struct {
+	helpers.APISuite
+	http httpHelpers
+}
+
+func (s *TeamAPISuite) SetupTest() {
+	s.TruncateTables("teams")
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *TeamAPISuite) TestCreateTeamValidationFailed() {
+	body := teamCreateRequest{
+		ShortName: "lowercase",
+		FullName:  "Some Team",
+	}
+	resp := s.http.postJSON("/api/v1/teams", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *TeamAPISuite) TestCreateTeamDuplicateError() {
+	ctx := context.Background()
+	_ = s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+
+	body := teamCreateRequest{
+		ShortName: "ALPHA",
+		FullName:  "Different Name",
+	}
+	resp := s.http.postJSON("/api/v1/teams", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *TeamAPISuite) TestCreateTeamHappyPath() {
+	body := teamCreateRequest{
+		ShortName: "PLAT",
+		FullName:  "Platform Engineering",
+	}
+	resp := s.http.postJSON("/api/v1/teams", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var got teamCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.NotZero(got.ID)
+	s.Equal("PLAT", got.ShortName)
+}
+
+func (s *TeamAPISuite) TestGetTeamByID() {
+	ctx := context.Background()
+	id := s.createTeamViaRepo(ctx, "PLAT", "Platform Engineering")
+
+	got := s.fetchTeam(id)
+	s.Equal("PLAT", got.ShortName)
+	s.Equal("Platform Engineering", got.FullName)
+}
+
+func (s *TeamAPISuite) TestUpdateTeamValidationFailed() {
+	ctx := context.Background()
+	id := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+
+	body := teamUpdateRequest{}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", id), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *TeamAPISuite) TestUpdateTeamDuplicateError() {
+	ctx := context.Background()
+	firstID := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	_ = s.createTeamViaRepo(ctx, "BETA", "Beta Team")
+
+	body := teamUpdateRequest{
+		ShortName: strPtr("BETA"),
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", firstID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *TeamAPISuite) TestUpdateTeamHappyPath() {
+	ctx := context.Background()
+	id := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+
+	newFullName := "Updated Alpha Team"
+	body := teamUpdateRequest{
+		FullName: &newFullName,
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", id), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchTeam(id)
+	s.Equal("Updated Alpha Team", got.FullName)
+}
+
+func (s *TeamAPISuite) TestDeleteTeamValidationFailed() {
+	resp := s.http.delete("/api/v1/teams/0")
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "invalid id")
+}
+
+func (s *TeamAPISuite) TestDeleteTeamHappyPath() {
+	ctx := context.Background()
+	id := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/teams/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/teams/%d", id))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *TeamAPISuite) TestListTeamsPagination() {
+	ctx := context.Background()
+	_ = s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	_ = s.createTeamViaRepo(ctx, "BETA", "Beta Team")
+	_ = s.createTeamViaRepo(ctx, "GAMMA", "Gamma Team")
+	_ = s.createTeamViaRepo(ctx, "DELTA", "Delta Team")
+
+	firstPage := s.fetchTeamsPage(1, 2)
+	secondPage := s.fetchTeamsPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(4, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(4, secondPage.Total)
+	s.Len(secondPage.Items, 2)
+
+	s.assertDistinctTeamPages(firstPage.Items, secondPage.Items)
+}
+
+type teamCreateRequest struct {
+	ShortName string `json:"short_name"`
+	FullName  string `json:"full_name"`
+}
+
+type teamUpdateRequest struct {
+	ShortName *string `json:"short_name,omitempty"`
+	FullName  *string `json:"full_name,omitempty"`
+}
+
+type teamCreateResponse struct {
+	ID        int64  `json:"id"`
+	ShortName string `json:"short_name"`
+}
+
+type teamResponse struct {
+	ID        int64     `json:"id"`
+	ShortName string    `json:"short_name"`
+	FullName  string    `json:"full_name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (s *TeamAPISuite) fetchTeam(id int64) teamResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/teams/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got teamResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *TeamAPISuite) fetchTeamsPage(page, size int) listResponse[teamResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/teams?page=%d&size=%d", page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[teamResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *TeamAPISuite) assertDistinctTeamPages(
+	first []teamResponse,
+	second []teamResponse,
+) {
+	seen := make(map[int64]struct{}, len(first))
+	for _, item := range first {
+		seen[item.ID] = struct{}{}
+	}
+	for _, item := range second {
+		_, ok := seen[item.ID]
+		s.Require().False(ok)
+	}
+}
+
+func (s *TeamAPISuite) assertError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *TeamAPISuite) createTeamViaRepo(ctx context.Context, shortName, fullName string) int64 {
+	t := team.Team{
+		ShortName: shortName,
+		FullName:  fullName,
+	}
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.TeamRepo().Create(ctx, t)
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func strPtr(value string) *string {
+	return &value
+}
+
+func TestTeamAPISuite(t *testing.T) {
+	suite.Run(t, new(TeamAPISuite))
+}

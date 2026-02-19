@@ -20,6 +20,15 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_user_id_idx ON sessions (user_id);
 
+CREATE TABLE teams (
+    id BIGSERIAL PRIMARY KEY,
+    short_name VARCHAR(8) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT teams_short_name_uniq UNIQUE (short_name)
+);
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -62,5 +71,6 @@ CREATE TABLE jobs (
 DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS data_sources;
+DROP TABLE IF EXISTS teams;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS users;

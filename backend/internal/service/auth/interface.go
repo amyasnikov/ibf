@@ -21,3 +21,10 @@ type UserUoW interface {
 }
 
 type WithUserUoW func(context.Context, func(UserUoW) error) error
+
+type TeamUoW interface {
+	service.BaseUoW
+	TeamRepo() repository.TeamRepository
+}
+
+type WithTeamUoW func(context.Context, func(TeamUoW) error) error

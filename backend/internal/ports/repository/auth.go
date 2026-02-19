@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
@@ -23,4 +24,13 @@ type SessionRepository interface {
 	Delete(ctx context.Context, id string) error
 	DeleteByUserID(ctx context.Context, userID int64) error
 	DeleteExpired(ctx context.Context) (int64, error)
+}
+
+type TeamRepository interface {
+	Count(ctx context.Context) (int, error)
+	GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[team.Team], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+	Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
+	Update(ctx context.Context, t team.Team) error
+	Delete(ctx context.Context, id int64) error
 }

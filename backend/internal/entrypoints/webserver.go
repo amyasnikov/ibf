@@ -72,6 +72,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addJobs(protected, pool)
 	c.addDatafiles(protected, pool)
 	c.addUsers(protected, pool)
+	c.addTeams(protected, pool)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -136,5 +137,17 @@ func (c WebServerConfig) addUsers(r gin.IRouter, pool *pgxpool.Pool) {
 	})
 	svc := auth.NewUserService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewUserController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addTeams(r gin.IRouter, pool *pgxpool.Pool) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.TeamUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.TeamUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := auth.NewTeamService(withReadUoW, withWriteUoW)
+	ctrl := rest.NewTeamController(svc)
 	ctrl.Register(r)
 }

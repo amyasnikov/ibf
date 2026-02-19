@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
@@ -151,6 +152,80 @@ func (u fakeUserUoW) UserRepo() repository.UserRepository { return u.userRepo }
 
 func withUserUoW(uow UserUoW, err error) WithUserUoW {
 	return func(ctx context.Context, fn func(UserUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}
+
+// --- Fake TeamRepository ---
+
+type fakeTeamRepo struct {
+	countFunc      func(ctx context.Context) (int, error)
+	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[team.Team], error)
+	getByIDFunc    func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+	createFunc     func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
+	updateFunc     func(ctx context.Context, t team.Team) error
+	deleteFunc     func(ctx context.Context, id int64) error
+}
+
+func (f fakeTeamRepo) Count(ctx context.Context) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeTeamRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]meta.WithMeta[team.Team], error) {
+	if f.getAllPageFunc != nil {
+		return f.getAllPageFunc(ctx, page, pageSize)
+	}
+	panic("GetAllPage not implemented")
+}
+
+func (f fakeTeamRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeTeamRepo) Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, t)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeTeamRepo) Update(ctx context.Context, t team.Team) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, t)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeTeamRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+// --- Fake TeamUoW ---
+
+type fakeTeamUoW struct {
+	teamRepo repository.TeamRepository
+}
+
+func (u fakeTeamUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeTeamUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeTeamUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeTeamUoW) TeamRepo() repository.TeamRepository { return u.teamRepo }
+
+func withTeamUoW(uow TeamUoW, err error) WithTeamUoW {
+	return func(ctx context.Context, fn func(TeamUoW) error) error {
 		if err != nil {
 			return err
 		}

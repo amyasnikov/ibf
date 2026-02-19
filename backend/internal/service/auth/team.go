@@ -1,0 +1,139 @@
+package auth
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/service"
+)
+
+type TeamService struct {
+	withUoW   WithTeamUoW
+	withUoWTX WithTeamUoW
+}
+
+func NewTeamService(withReadUoW, withWriteUoW WithTeamUoW) *TeamService {
+	return &TeamService{
+		withUoW:   withReadUoW,
+		withUoWTX: withWriteUoW,
+	}
+}
+
+func (s *TeamService) Create(
+	ctx context.Context,
+	request TeamCreateRequest,
+) (res TeamCreateResponse, e error) {
+	e = s.withUoWTX(ctx, func(uow TeamUoW) error {
+		t := team.Team{
+			ShortName: request.ShortName,
+			FullName:  request.FullName,
+		}
+		if err := t.Validate(); err != nil {
+			return err
+		}
+		metaTeam, err := uow.TeamRepo().Create(ctx, t)
+		if err != nil {
+			return err
+		}
+		res = TeamCreateResponse{
+			ID:        metaTeam.Obj.ID,
+			ShortName: metaTeam.Obj.ShortName,
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *TeamService) List(
+	ctx context.Context,
+	page int,
+	pageSize int,
+) (res service.ListContainer[TeamDTO], e error) {
+	e = s.withUoW(ctx, func(uow TeamUoW) error {
+		count, err := uow.TeamRepo().Count(ctx)
+		if err != nil {
+			return err
+		}
+		items, err := uow.TeamRepo().GetAllPage(ctx, page, pageSize)
+		if err != nil {
+			return err
+		}
+		res = service.ListContainer[TeamDTO]{
+			Total:    count,
+			Page:     page,
+			PageSize: pageSize,
+			Items:    mapTeamDTOs(items),
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *TeamService) GetByID(ctx context.Context, id int64) (res TeamDTO, e error) {
+	e = s.withUoW(ctx, func(uow TeamUoW) error {
+		item, err := uow.TeamRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = mapTeamDTO(item)
+		return nil
+	})
+	return res, e
+}
+
+func (s *TeamService) Update(
+	ctx context.Context,
+	id int64,
+	request TeamUpdateRequest,
+) error {
+	return s.withUoWTX(ctx, func(uow TeamUoW) error {
+		metaTeam, err := uow.TeamRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+
+		changes := false
+		t := metaTeam.Obj
+
+		if request.ShortName != nil {
+			t.ShortName = *request.ShortName
+			changes = true
+		}
+		if request.FullName != nil {
+			t.FullName = *request.FullName
+			changes = true
+		}
+		if !changes {
+			return meta.NewEntityValErrorGeneral("Team", "no changes to update")
+		}
+		if err := t.Validate(); err != nil {
+			return err
+		}
+		return uow.TeamRepo().Update(ctx, t)
+	})
+}
+
+func (s *TeamService) Delete(ctx context.Context, id int64) error {
+	return s.withUoWTX(ctx, func(uow TeamUoW) error {
+		return uow.TeamRepo().Delete(ctx, id)
+	})
+}
+
+func mapTeamDTO(item meta.WithMeta[team.Team]) TeamDTO {
+	return TeamDTO{
+		ID:        item.Obj.ID,
+		ShortName: item.Obj.ShortName,
+		FullName:  item.Obj.FullName,
+		CreatedAt: item.CreatedAt,
+		UpdatedAt: item.UpdatedAt,
+	}
+}
+
+func mapTeamDTOs(items []meta.WithMeta[team.Team]) []TeamDTO {
+	res := make([]TeamDTO, 0, len(items))
+	for _, item := range items {
+		res = append(res, mapTeamDTO(item))
+	}
+	return res
+}

@@ -80,3 +80,11 @@ type UserService interface {
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
 }
+
+type TeamService interface {
+	List(ctx context.Context, page int, pageSize int) (service.ListContainer[auth.TeamDTO], error)
+	GetByID(ctx context.Context, id int64) (auth.TeamDTO, error)
+	Create(ctx context.Context, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
+	Update(ctx context.Context, id int64, request auth.TeamUpdateRequest) error
+	Delete(ctx context.Context, id int64) error
+}

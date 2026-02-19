@@ -1,0 +1,230 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+)
+
+func TestTeamService_Create(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	teamRepo := fakeTeamRepo{
+		createFunc: func(ctx context.Context, tm team.Team) (meta.WithMeta[team.Team], error) {
+			tm.ID = 10
+			return meta.NewMeta(tm, now, now), nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	resp, err := svc.Create(ctx, TeamCreateRequest{
+		ShortName: "PLAT",
+		FullName:  "Platform Engineering",
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(10), resp.ID)
+	assert.Equal(t, "PLAT", resp.ShortName)
+}
+
+func TestTeamService_CreateValidationError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeTeamUoW{teamRepo: fakeTeamRepo{}}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	_, err := svc.Create(ctx, TeamCreateRequest{
+		ShortName: "lowercase",
+		FullName:  "Some team",
+	})
+	assert.ErrorContains(t, err, "must contain only uppercase English letters")
+}
+
+func TestTeamService_List(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	teams := []meta.WithMeta[team.Team]{
+		meta.NewMeta(team.Team{ID: 1, ShortName: "ALPHA", FullName: "Alpha Team"}, now, now),
+		meta.NewMeta(team.Team{ID: 2, ShortName: "BETA", FullName: "Beta Team"}, now, now),
+	}
+
+	teamRepo := fakeTeamRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return len(teams), nil
+		},
+		getAllPageFunc: func(ctx context.Context, page, pageSize int) ([]meta.WithMeta[team.Team], error) {
+			return teams, nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	res, err := svc.List(ctx, 1, 10)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, res.Total)
+	assert.Len(t, res.Items, 2)
+	assert.Equal(t, "ALPHA", res.Items[0].ShortName)
+	assert.Equal(t, "BETA", res.Items[1].ShortName)
+}
+
+func TestTeamService_ListPropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	teamRepo := fakeTeamRepo{
+		countFunc: func(ctx context.Context) (int, error) {
+			return 0, errors.New("count failed")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	_, err := svc.List(ctx, 1, 10)
+	assert.ErrorContains(t, err, "count failed")
+}
+
+func TestTeamService_GetByID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 5, ShortName: "PLAT", FullName: "Platform Team"}
+
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	res, err := svc.GetByID(ctx, 5)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), res.ID)
+	assert.Equal(t, "PLAT", res.ShortName)
+	assert.Equal(t, "Platform Team", res.FullName)
+}
+
+func TestTeamService_Update(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "OLD", FullName: "Old Team"}
+
+	var updatedTeam team.Team
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, t team.Team) error {
+			updatedTeam = t
+			return nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	newName := "NEW"
+	err := svc.Update(ctx, 1, TeamUpdateRequest{
+		ShortName: &newName,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "NEW", updatedTeam.ShortName)
+	assert.Equal(t, "Old Team", updatedTeam.FullName)
+}
+
+func TestTeamService_UpdateFullName(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Old Name"}
+
+	var updatedTeam team.Team
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, t team.Team) error {
+			updatedTeam = t
+			return nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	newFullName := "New Full Name"
+	err := svc.Update(ctx, 1, TeamUpdateRequest{
+		FullName: &newFullName,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "PLAT", updatedTeam.ShortName)
+	assert.Equal(t, "New Full Name", updatedTeam.FullName)
+}
+
+func TestTeamService_UpdateNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
+
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.Update(ctx, 1, TeamUpdateRequest{})
+	assert.ErrorContains(t, err, "no changes")
+}
+
+func TestTeamService_Delete(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var deletedID int64
+	teamRepo := fakeTeamRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			deletedID = id
+			return nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.Delete(ctx, 42)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(42), deletedID)
+}
+
+func TestTeamService_DeletePropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	teamRepo := fakeTeamRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			return errors.New("delete failed")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.Delete(ctx, 1)
+	assert.ErrorContains(t, err, "delete failed")
+}
