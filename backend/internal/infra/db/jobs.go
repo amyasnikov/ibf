@@ -6,34 +6,35 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type JobRepository struct {
 	db *connProxy
 }
 
-func (r *JobRepository) GetAllPage(ctx context.Context, page, pageSize int) ([]job.Job, error) {
-	return r.getList(
-		ctx,
-		`SELECT
-			id,
-			workflow,
-			status,
-			arguments,
-			logs,
-			started_at,
-			finished_at
-		FROM jobs
-		ORDER BY created_at DESC
-		LIMIT $1 OFFSET $2`,
-		pageSize,
-		getPageOffset(page, pageSize),
+func (r *JobRepository) GetList(ctx context.Context, opts ...repository.QueryOption) ([]job.Job, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns("id", "workflow", "status", "arguments", "logs", "started_at", "finished_at"),
+		sm.From("jobs"),
 	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "-created_at")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return r.scanJobs(ctx, query, args...)
 }
 
-func (r *JobRepository) getList(ctx context.Context, sql string, args ...any) ([]job.Job, error) {
+func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) ([]job.Job, error) {
 	rows, err := r.db.getExec().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -165,11 +166,20 @@ func (r *JobRepository) StartNew(
 	return jb, nil
 }
 
-func (r *JobRepository) Count(ctx context.Context) (int, error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM jobs")
-	var count int
-	err := row.Scan(&count)
+func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("jobs"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
 	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
+	var count int
+	if err := row.Scan(&count); err != nil {
 		return 0, err
 	}
 	return count, nil

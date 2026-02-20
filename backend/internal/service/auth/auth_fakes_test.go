@@ -12,8 +12,8 @@ import (
 // --- Fake UserRepository ---
 
 type fakeUserRepo struct {
-	countFunc         func(ctx context.Context) (int, error)
-	getAllPageFunc    func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[user.User], error)
+	countFunc         func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc       func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[user.User], error)
 	getByIDFunc       func(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
 	getByUsernameFunc func(ctx context.Context, username string) (meta.WithMeta[user.User], error)
 	createFunc        func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
@@ -21,18 +21,18 @@ type fakeUserRepo struct {
 	deleteFunc        func(ctx context.Context, id int64) error
 }
 
-func (f fakeUserRepo) Count(ctx context.Context) (int, error) {
+func (f fakeUserRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	if f.countFunc != nil {
-		return f.countFunc(ctx)
+		return f.countFunc(ctx, opts...)
 	}
 	panic("Count not implemented")
 }
 
-func (f fakeUserRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]meta.WithMeta[user.User], error) {
-	if f.getAllPageFunc != nil {
-		return f.getAllPageFunc(ctx, page, pageSize)
+func (f fakeUserRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[user.User], error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
 	}
-	panic("GetAllPage not implemented")
+	panic("GetList not implemented")
 }
 
 func (f fakeUserRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
@@ -162,26 +162,26 @@ func withUserUoW(uow UserUoW, err error) WithUserUoW {
 // --- Fake TeamRepository ---
 
 type fakeTeamRepo struct {
-	countFunc      func(ctx context.Context) (int, error)
-	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[team.Team], error)
-	getByIDFunc    func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
-	createFunc     func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
-	updateFunc     func(ctx context.Context, t team.Team) error
-	deleteFunc     func(ctx context.Context, id int64) error
+	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+	createFunc  func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
+	updateFunc  func(ctx context.Context, t team.Team) error
+	deleteFunc  func(ctx context.Context, id int64) error
 }
 
-func (f fakeTeamRepo) Count(ctx context.Context) (int, error) {
+func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	if f.countFunc != nil {
-		return f.countFunc(ctx)
+		return f.countFunc(ctx, opts...)
 	}
 	panic("Count not implemented")
 }
 
-func (f fakeTeamRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]meta.WithMeta[team.Team], error) {
-	if f.getAllPageFunc != nil {
-		return f.getAllPageFunc(ctx, page, pageSize)
+func (f fakeTeamRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
 	}
-	panic("GetAllPage not implemented")
+	panic("GetList not implemented")
 }
 
 func (f fakeTeamRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {

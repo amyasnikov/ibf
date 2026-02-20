@@ -10,6 +10,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestTeamService_Create(t *testing.T) {
@@ -61,10 +62,10 @@ func TestTeamService_List(t *testing.T) {
 	}
 
 	teamRepo := fakeTeamRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(teams), nil
 		},
-		getAllPageFunc: func(ctx context.Context, page, pageSize int) ([]meta.WithMeta[team.Team], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error) {
 			return teams, nil
 		},
 	}
@@ -84,7 +85,7 @@ func TestTeamService_ListPropagatesError(t *testing.T) {
 
 	ctx := context.Background()
 	teamRepo := fakeTeamRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return 0, errors.New("count failed")
 		},
 	}

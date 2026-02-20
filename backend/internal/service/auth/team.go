@@ -5,6 +5,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
@@ -50,12 +51,16 @@ func (s *TeamService) List(
 	page int,
 	pageSize int,
 ) (res service.ListContainer[TeamDTO], e error) {
+	opts := []repository.QueryOption{
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
 	e = s.withUoW(ctx, func(uow TeamUoW) error {
-		count, err := uow.TeamRepo().Count(ctx)
+		count, err := uow.TeamRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.TeamRepo().GetAllPage(ctx, page, pageSize)
+		items, err := uow.TeamRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

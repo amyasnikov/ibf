@@ -7,17 +7,31 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type UserRepository struct {
 	db *connProxy
 }
 
-func (r *UserRepository) Count(ctx context.Context) (int, error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM users")
+func (r *UserRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("users"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
 	var count int
 	if err := row.Scan(&count); err != nil {
 		return 0, err
@@ -25,16 +39,23 @@ func (r *UserRepository) Count(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func (r *UserRepository) GetAllPage(
+func (r *UserRepository) GetList(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[user.User], error) {
-	rows, err := r.db.getExec().Query(ctx,
-		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
-		 FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
-		pageSize, getPageOffset(page, pageSize),
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns("id", "username", "email", "password_hash", "is_superuser", "created_at", "updated_at"),
+		sm.From("users"),
 	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "username")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

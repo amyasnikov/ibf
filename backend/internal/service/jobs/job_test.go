@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestJobService_GetByID(t *testing.T) {
@@ -104,10 +105,10 @@ func TestJobService_GetAllPage(t *testing.T) {
 		{ID: 2, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusCompleted, Arguments: argsJSON},
 	}
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
 			return items, nil
 		},
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(items), nil
 		},
 	}
@@ -131,10 +132,10 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
 			return nil, errors.New("list failed")
 		},
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return 0, nil
 		},
 	}
@@ -153,10 +154,10 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 		{ID: 1, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusPending, Arguments: []byte("{bad")},
 	}
 	repo := fakeJobRepo{
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
 			return items, nil
 		},
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(items), nil
 		},
 	}

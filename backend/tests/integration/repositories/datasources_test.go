@@ -38,7 +38,7 @@ func (s *DataSourceRepositorySuite) TestCount() {
 	})
 }
 
-func (s *DataSourceRepositorySuite) TestGetAllPage() {
+func (s *DataSourceRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
 		_, err := repo.Create(ctx, newLocalDataSource("ds-one"))
@@ -46,7 +46,7 @@ func (s *DataSourceRepositorySuite) TestGetAllPage() {
 		_, err = repo.Create(ctx, newLocalDataSource("ds-two"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 10)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
 		s.Len(items, 2)
 		s.containsDataSourceNames(items, []string{"ds-one", "ds-two"})

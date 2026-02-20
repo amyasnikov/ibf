@@ -37,12 +37,16 @@ func (s *DataSourceService) List(
 	page int,
 	pageSize int,
 ) (res service.ListContainer[DataSource], e error) {
+	opts := []repository.QueryOption{
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
-		count, err := uow.DataSourceRepo().Count(ctx)
+		count, err := uow.DataSourceRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.DataSourceRepo().GetAllPage(ctx, page, pageSize)
+		items, err := uow.DataSourceRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

@@ -8,26 +8,26 @@ import (
 )
 
 type fakeJobRepo struct {
-	countFunc      func(ctx context.Context) (int, error)
-	getAllPageFunc func(ctx context.Context, page int, pageSize int) ([]domainjob.Job, error)
-	getByIDFunc    func(ctx context.Context, id int64) (domainjob.Job, error)
-	updateFunc     func(ctx context.Context, jb domainjob.Job) error
-	startNewFunc   func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
-	deleteFunc     func(ctx context.Context, id int64) error
+	countFunc    func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc  func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error)
+	getByIDFunc  func(ctx context.Context, id int64) (domainjob.Job, error)
+	updateFunc   func(ctx context.Context, jb domainjob.Job) error
+	startNewFunc func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
+	deleteFunc   func(ctx context.Context, id int64) error
 }
 
-func (f fakeJobRepo) Count(ctx context.Context) (int, error) {
+func (f fakeJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	if f.countFunc != nil {
-		return f.countFunc(ctx)
+		return f.countFunc(ctx, opts...)
 	}
 	panic("Count not implemented")
 }
 
-func (f fakeJobRepo) GetAllPage(ctx context.Context, page, pageSize int) ([]domainjob.Job, error) {
-	if f.getAllPageFunc != nil {
-		return f.getAllPageFunc(ctx, page, pageSize)
+func (f fakeJobRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
 	}
-	panic("GetAllPage not implemented")
+	panic("GetList not implemented")
 }
 
 func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {

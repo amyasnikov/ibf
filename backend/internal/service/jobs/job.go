@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
@@ -42,12 +43,16 @@ func (s *JobService) GetAllPage(
 	page int,
 	pageSize int,
 ) (res service.ListContainer[Job], e error) {
+	opts := []repository.QueryOption{
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
 	e = s.withUoW(ctx, func(uow JobUoW) error {
-		count, err := uow.JobRepo().Count(ctx)
+		count, err := uow.JobRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.JobRepo().GetAllPage(ctx, page, pageSize)
+		items, err := uow.JobRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

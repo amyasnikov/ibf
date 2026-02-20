@@ -10,6 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -20,42 +23,63 @@ type DataSourceRepository struct {
 	db *connProxy
 }
 
-func (r *DataSourceRepository) Count(ctx context.Context) (int, error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM data_sources")
-	var count int
-	err := row.Scan(&count)
+func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("data_sources"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
 	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
+	var count int
+	if err := row.Scan(&count); err != nil {
 		return 0, err
 	}
 	return count, nil
 }
 
-func (r *DataSourceRepository) GetAllPage(
+func (r *DataSourceRepository) GetList(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[datasource.GenericDataSource], error) {
-	return r.getList(ctx, `SELECT
-			ds.id,
-			ds.name,
-			ds.type,
-			ds.type_values,
-			ds.created_at,
-			ds.updated_at,
-			ds.is_syncing,
-			ds.last_synced,
-			COUNT(df.id) AS datafile_count
-		FROM data_sources ds
-		LEFT JOIN data_files df ON df.data_source_id = ds.id
-		GROUP BY ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced
-		ORDER BY ds.created_at DESC
-		LIMIT $1 OFFSET $2`,
-		pageSize,
-		getPageOffset(page, pageSize),
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(
+			psql.Raw("ds.id"),
+			psql.Raw("ds.name"),
+			psql.Raw("ds.type"),
+			psql.Raw("ds.type_values"),
+			psql.Raw("ds.created_at"),
+			psql.Raw("ds.updated_at"),
+			psql.Raw("ds.is_syncing"),
+			psql.Raw("ds.last_synced"),
+			psql.Raw("COUNT(df.id) AS datafile_count"),
+		),
+		sm.From(psql.Raw("data_sources ds")),
+		sm.LeftJoin(psql.Raw("data_files df")).On(
+			psql.Raw("df.data_source_id = ds.id"),
+		),
+		sm.GroupBy(
+			psql.Raw(
+				"ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced",
+			),
+		),
 	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "-ds.created_at")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return r.scanDataSources(ctx, query, args...)
 }
 
-func (r *DataSourceRepository) getList(
+func (r *DataSourceRepository) scanDataSources(
 	ctx context.Context,
 	sql string,
 	args ...any,

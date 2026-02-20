@@ -8,17 +8,8 @@ import (
 )
 
 type DataFileRepository interface {
-	CountByDataSourceID(ctx context.Context, id int64) (int, error)
-	GetBriefByDataSourceID(
-		ctx context.Context,
-		id int64,
-	) ([]meta.WithMeta[datasource.DataFile], error)
-	GetBriefByDataSourceIDPage(
-		ctx context.Context,
-		id int64,
-		page int,
-		pageSize int,
-	) ([]meta.WithMeta[datasource.DataFile], error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[datasource.DataFile], error)
 	FillContents(ctx context.Context, df *datasource.DataFile) error
 	BulkCreate(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
 	BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error
@@ -34,12 +25,8 @@ type DataFileRepository interface {
 }
 
 type DataSourceRepository interface {
-	Count(ctx context.Context) (int, error)
-	GetAllPage(
-		ctx context.Context,
-		page int,
-		pageSize int,
-	) ([]meta.WithMeta[datasource.GenericDataSource], error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	GetByDataFileID(
 		ctx context.Context,
@@ -52,4 +39,14 @@ type DataSourceRepository interface {
 	Update(ctx context.Context, ds datasource.GenericDataSource) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
 	Delete(ctx context.Context, id int64) error
+}
+
+func WithDataSourceID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "data_source_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
 }

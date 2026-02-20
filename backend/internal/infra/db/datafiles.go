@@ -8,64 +8,61 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type DataFileRepository struct {
 	db *connProxy
 }
 
-func (r *DataFileRepository) CountByDataSourceID(ctx context.Context, id int64) (int, error) {
-	row := r.db.getExec().
-		QueryRow(ctx, "SELECT COUNT(*) FROM data_files WHERE data_source_id = $1", id)
-	var count int
-	err := row.Scan(&count)
+func (r *DataFileRepository) Count(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("data_files"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
 	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
+	var count int
+	if err := row.Scan(&count); err != nil {
 		return 0, err
 	}
 	return count, nil
 }
 
-func (r *DataFileRepository) GetBriefByDataSourceID(
+func (r *DataFileRepository) GetList(
 	ctx context.Context,
-	id int64,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[datasource.DataFile], error) {
-	return r.getList(
-		ctx,
-		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE data_source_id = $1",
-		id,
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns("id", "path", "checksum", "is_used", "data_source_id", "created_at", "updated_at"),
+		sm.From("data_files"),
 	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "path")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return r.scanDataFiles(ctx, query, args...)
 }
 
-func (r *DataFileRepository) GetBriefByDataSourceIDPage(
-	ctx context.Context,
-	id int64,
-	page int,
-	pageSize int,
-) ([]meta.WithMeta[datasource.DataFile], error) {
-	return r.getList(
-		ctx,
-		`SELECT
-			id,
-			path,
-			checksum,
-			is_used,
-			data_source_id,
-			created_at,
-			updated_at
-		FROM data_files df
-		WHERE df.data_source_id = $1
-		ORDER BY df.created_at DESC
-		LIMIT $2 OFFSET $3`,
-		id,
-		pageSize,
-		getPageOffset(page, pageSize),
-	)
-}
-
-func (r *DataFileRepository) getList(
+func (r *DataFileRepository) scanDataFiles(
 	ctx context.Context,
 	sql string,
 	args ...any,
