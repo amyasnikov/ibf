@@ -24,7 +24,7 @@ func (s *DataFileRepositorySuite) SetupTest() {
 	s.TruncateTables("data_files", "data_sources")
 }
 
-func (s *DataFileRepositorySuite) TestCountByDataSourceID() {
+func (s *DataFileRepositorySuite) TestCount() {
 	ctx := context.Background()
 	dsID := s.createDataSource(ctx, "ds-one")
 	s.withRepo(ctx, func(repo repository.DataFileRepository) {
@@ -33,13 +33,13 @@ func (s *DataFileRepositorySuite) TestCountByDataSourceID() {
 		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
 		s.Require().NoError(err)
 
-		count, err := repo.CountByDataSourceID(ctx, dsID)
+		count, err := repo.Count(ctx, repository.WithDataSourceID(dsID))
 		s.Require().NoError(err)
 		s.Equal(2, count)
 	})
 }
 
-func (s *DataFileRepositorySuite) TestGetBriefByDataSourceID() {
+func (s *DataFileRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	dsID := s.createDataSource(ctx, "ds-one")
 	s.withRepo(ctx, func(repo repository.DataFileRepository) {
@@ -48,14 +48,14 @@ func (s *DataFileRepositorySuite) TestGetBriefByDataSourceID() {
 		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
 		s.Require().NoError(err)
 
-		items, err := repo.GetBriefByDataSourceID(ctx, dsID)
+		items, err := repo.GetList(ctx, repository.WithDataSourceID(dsID))
 		s.Require().NoError(err)
 		s.Len(items, 2)
 		s.containsDataFilePaths(items, []string{"one.txt", "two.txt"})
 	})
 }
 
-func (s *DataFileRepositorySuite) TestGetBriefByDataSourceIDPage() {
+func (s *DataFileRepositorySuite) TestGetListPaginated() {
 	ctx := context.Background()
 	dsID := s.createDataSource(ctx, "ds-one")
 	s.withRepo(ctx, func(repo repository.DataFileRepository) {
@@ -68,11 +68,19 @@ func (s *DataFileRepositorySuite) TestGetBriefByDataSourceIDPage() {
 		_, err = repo.Create(ctx, dsID, newDataFile("four.txt", []byte("four")))
 		s.Require().NoError(err)
 
-		firstPage, err := repo.GetBriefByDataSourceIDPage(ctx, dsID, 1, 2)
+		firstPage, err := repo.GetList(ctx,
+			repository.WithDataSourceID(dsID),
+			repository.WithPage(1),
+			repository.WithPageSize(2),
+		)
 		s.Require().NoError(err)
 		s.Len(firstPage, 2)
 
-		secondPage, err := repo.GetBriefByDataSourceIDPage(ctx, dsID, 2, 2)
+		secondPage, err := repo.GetList(ctx,
+			repository.WithDataSourceID(dsID),
+			repository.WithPage(2),
+			repository.WithPageSize(2),
+		)
 		s.Require().NoError(err)
 		s.Len(secondPage, 2)
 
@@ -105,7 +113,7 @@ func (s *DataFileRepositorySuite) TestBulkCreate() {
 		err := repo.BulkCreate(ctx, dsID, []datasource.DataFile{first, second})
 		s.Require().NoError(err)
 
-		count, err := repo.CountByDataSourceID(ctx, dsID)
+		count, err := repo.Count(ctx, repository.WithDataSourceID(dsID))
 		s.Require().NoError(err)
 		s.Equal(2, count)
 	})
@@ -152,7 +160,7 @@ func (s *DataFileRepositorySuite) TestBulkDelete() {
 		err = repo.BulkDelete(ctx, []int64{first.Obj.ID, second.Obj.ID})
 		s.Require().NoError(err)
 
-		count, err := repo.CountByDataSourceID(ctx, dsID)
+		count, err := repo.Count(ctx, repository.WithDataSourceID(dsID))
 		s.Require().NoError(err)
 		s.Equal(0, count)
 	})

@@ -37,7 +37,7 @@ func (s *TeamRepositorySuite) TestCount() {
 	})
 }
 
-func (s *TeamRepositorySuite) TestGetAllPage() {
+func (s *TeamRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		_, err := repo.Create(ctx, newTeam("ALPHA", "Alpha Team"))
@@ -45,13 +45,13 @@ func (s *TeamRepositorySuite) TestGetAllPage() {
 		_, err = repo.Create(ctx, newTeam("BETA", "Beta Team"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 10)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
 		s.Len(items, 2)
 	})
 }
 
-func (s *TeamRepositorySuite) TestGetAllPagePagination() {
+func (s *TeamRepositorySuite) TestGetListPaginated() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		_, err := repo.Create(ctx, newTeam("ALPHA", "Alpha Team"))
@@ -59,15 +59,15 @@ func (s *TeamRepositorySuite) TestGetAllPagePagination() {
 		_, err = repo.Create(ctx, newTeam("BETA", "Beta Team"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 1)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 1)
 
-		items, err = repo.GetAllPage(ctx, 2, 1)
+		items, err = repo.GetList(ctx, repository.WithPage(2), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 1)
 
-		items, err = repo.GetAllPage(ctx, 3, 1)
+		items, err = repo.GetList(ctx, repository.WithPage(3), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 0)
 	})

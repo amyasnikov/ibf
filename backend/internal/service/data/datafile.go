@@ -5,6 +5,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
@@ -25,16 +26,21 @@ func NewDataFileService(
 
 func (s *DataFileService) List(
 	ctx context.Context,
-	ds_id int64,
+	dsID int64,
 	page int,
 	pageSize int,
 ) (res service.ListContainer[DataFileBrief], e error) {
+	opts := []repository.QueryOption{
+		repository.WithDataSourceID(dsID),
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
-		count, err := uow.DataFileRepo().CountByDataSourceID(ctx, ds_id)
+		count, err := uow.DataFileRepo().Count(ctx, repository.WithDataSourceID(dsID))
 		if err != nil {
 			return err
 		}
-		items, err := uow.DataFileRepo().GetBriefByDataSourceIDPage(ctx, ds_id, page, pageSize)
+		items, err := uow.DataFileRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

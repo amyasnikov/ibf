@@ -23,7 +23,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	filesWithMeta, err := s.DataFileRepository.GetBriefByDataSourceID(ctx, ds.ID)
+	filesWithMeta, err := s.DataFileRepository.GetList(ctx, repository.WithDataSourceID(ds.ID))
 	if err != nil {
 		return err
 	}

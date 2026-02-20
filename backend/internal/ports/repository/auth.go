@@ -9,8 +9,8 @@ import (
 )
 
 type UserRepository interface {
-	Count(ctx context.Context) (int, error)
-	GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[user.User], error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[user.User], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
 	GetByUsername(ctx context.Context, username string) (meta.WithMeta[user.User], error)
 	Create(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
@@ -27,8 +27,8 @@ type SessionRepository interface {
 }
 
 type TeamRepository interface {
-	Count(ctx context.Context) (int, error)
-	GetAllPage(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[team.Team], error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[team.Team], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
 	Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
 	Update(ctx context.Context, t team.Team) error

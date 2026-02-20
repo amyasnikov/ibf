@@ -17,6 +17,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/entrypoints"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
@@ -366,7 +367,7 @@ func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	count, err := uow.DataFileRepo().CountByDataSourceID(ctx, dsID)
+	count, err := uow.DataFileRepo().Count(ctx, repository.WithDataSourceID(dsID))
 	s.Require().NoError(err)
 	return count
 }

@@ -7,17 +7,31 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type TeamRepository struct {
 	db *connProxy
 }
 
-func (r *TeamRepository) Count(ctx context.Context) (int, error) {
-	row := r.db.getExec().QueryRow(ctx, "SELECT COUNT(*) FROM teams")
+func (r *TeamRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("teams"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
 	var count int
 	if err := row.Scan(&count); err != nil {
 		return 0, err
@@ -25,16 +39,23 @@ func (r *TeamRepository) Count(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func (r *TeamRepository) GetAllPage(
+func (r *TeamRepository) GetList(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[team.Team], error) {
-	rows, err := r.db.getExec().Query(ctx,
-		`SELECT id, short_name, full_name, created_at, updated_at
-		 FROM teams ORDER BY short_name DESC LIMIT $1 OFFSET $2`,
-		pageSize, getPageOffset(page, pageSize),
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns("id", "short_name", "full_name", "created_at", "updated_at"),
+		sm.From("teams"),
 	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "short_name")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

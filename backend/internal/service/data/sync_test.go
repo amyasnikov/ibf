@@ -44,7 +44,7 @@ func TestGitSyncService_Sync_HappyPath(t *testing.T) {
 	deleteCalls := 0
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -225,7 +225,7 @@ func TestGitSyncService_Sync_ReturnsGetBriefError(t *testing.T) {
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			return nil, expected
 		},
 	}
@@ -252,7 +252,7 @@ func TestGitSyncService_Sync_ReturnsBulkCreateError(t *testing.T) {
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			return nil, nil
 		},
 		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
@@ -286,7 +286,7 @@ func TestGitSyncService_Sync_ReturnsBulkUpdateError(t *testing.T) {
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -323,7 +323,7 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -360,7 +360,7 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			return nil, nil
 		},
 		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
@@ -428,7 +428,7 @@ func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
 	var updated []datasource.DataFile
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -495,7 +495,7 @@ func TestGitSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
 	var updateBatchSizes []int
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -548,7 +548,7 @@ func TestGitSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
 	var updated []datasource.DataFile
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -601,7 +601,7 @@ func TestGitSyncService_Sync_DeletesFilesNotOnDisk(t *testing.T) {
 	var deleted []int64
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -654,7 +654,7 @@ func TestGitSyncService_Sync_DeletesExcludedExistingFiles(t *testing.T) {
 	var deleted []int64
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -706,7 +706,7 @@ func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 	var deleted []int64
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))

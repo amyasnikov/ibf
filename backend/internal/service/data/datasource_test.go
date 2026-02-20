@@ -54,10 +54,10 @@ func TestDataSourceService_List(t *testing.T) {
 	}
 
 	repo := fakeDataSourceRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(items), nil
 		},
-		getAllPageFunc: func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error) {
 			return items, nil
 		},
 	}
@@ -87,7 +87,7 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeDataSourceRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return 0, errors.New("count failed")
 		},
 	}

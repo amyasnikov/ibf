@@ -5,6 +5,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
@@ -58,12 +59,16 @@ func (s *UserService) List(
 	page int,
 	pageSize int,
 ) (res service.ListContainer[UserDTO], e error) {
+	opts := []repository.QueryOption{
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
 	e = s.withUoW(ctx, func(uow UserUoW) error {
-		count, err := uow.UserRepo().Count(ctx)
+		count, err := uow.UserRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.UserRepo().GetAllPage(ctx, page, pageSize)
+		items, err := uow.UserRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

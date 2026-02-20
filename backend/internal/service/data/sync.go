@@ -75,7 +75,7 @@ func (s *GitSyncService) sync(
 	if err := s.cloner.CloneTo(ctx, &gitDS, cloneDir); err != nil {
 		return err
 	}
-	filesWithMeta, err := dataFileRepo.GetBriefByDataSourceID(ctx, gitDS.ID)
+	filesWithMeta, err := dataFileRepo.GetList(ctx, repository.WithDataSourceID(gitDS.ID))
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestUserService_Create(t *testing.T) {
@@ -100,10 +101,10 @@ func TestUserService_List(t *testing.T) {
 	}
 
 	userRepo := fakeUserRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(users), nil
 		},
-		getAllPageFunc: func(ctx context.Context, page, pageSize int) ([]meta.WithMeta[user.User], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[user.User], error) {
 			return users, nil
 		},
 	}
@@ -123,7 +124,7 @@ func TestUserService_ListPropagatesError(t *testing.T) {
 
 	ctx := context.Background()
 	userRepo := fakeUserRepo{
-		countFunc: func(ctx context.Context) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return 0, errors.New("count failed")
 		},
 	}

@@ -43,7 +43,7 @@ func (s *JobRepositorySuite) TestGetByID() {
 	})
 }
 
-func (s *JobRepositorySuite) TestGetAllPage() {
+func (s *JobRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
 		first, err := repo.StartNew(ctx, job.WorkflowSync, nil)
@@ -51,7 +51,7 @@ func (s *JobRepositorySuite) TestGetAllPage() {
 		second, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"bar":1}`))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 10)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
 		s.Len(items, 2)
 		s.containsJobIDs(items, []int64{first.ID, second.ID})

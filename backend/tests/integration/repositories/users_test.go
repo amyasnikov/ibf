@@ -37,7 +37,7 @@ func (s *UserRepositorySuite) TestCount() {
 	})
 }
 
-func (s *UserRepositorySuite) TestGetAllPage() {
+func (s *UserRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.UserRepository) {
 		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
@@ -45,13 +45,13 @@ func (s *UserRepositorySuite) TestGetAllPage() {
 		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 10)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
 		s.Len(items, 2)
 	})
 }
 
-func (s *UserRepositorySuite) TestGetAllPagePagination() {
+func (s *UserRepositorySuite) TestGetListPaginated() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.UserRepository) {
 		_, err := repo.Create(ctx, newUser("alice", "alice@example.com"))
@@ -59,15 +59,15 @@ func (s *UserRepositorySuite) TestGetAllPagePagination() {
 		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetAllPage(ctx, 1, 1)
+		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 1)
 
-		items, err = repo.GetAllPage(ctx, 2, 1)
+		items, err = repo.GetList(ctx, repository.WithPage(2), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 1)
 
-		items, err = repo.GetAllPage(ctx, 3, 1)
+		items, err = repo.GetList(ctx, repository.WithPage(3), repository.WithPageSize(1))
 		s.Require().NoError(err)
 		s.Len(items, 0)
 	})

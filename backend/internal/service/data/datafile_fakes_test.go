@@ -9,46 +9,33 @@ import (
 )
 
 type fakeDataFileRepo struct {
-	countByDataSourceIDFunc        func(ctx context.Context, id int64) (int, error)
-	getBriefByDataSourceIDFunc     func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error)
-	getBriefByDataSourceIDPageFunc func(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error)
-	fillContentsFunc               func(ctx context.Context, df *datasource.DataFile) error
-	bulkCreateFunc                 func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
-	bulkUpdateFunc                 func(ctx context.Context, datafiles []datasource.DataFile) error
-	bulkDeleteFunc                 func(ctx context.Context, ids []int64) error
-	getByIDFunc                    func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
-	createFunc                     func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc                     func(ctx context.Context, datafile datasource.DataFile) error
-	deleteFunc                     func(ctx context.Context, id int64) error
+	countFunc        func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc      func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error)
+	fillContentsFunc func(ctx context.Context, df *datasource.DataFile) error
+	bulkCreateFunc   func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
+	bulkUpdateFunc   func(ctx context.Context, datafiles []datasource.DataFile) error
+	bulkDeleteFunc   func(ctx context.Context, ids []int64) error
+	getByIDFunc      func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	createFunc       func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
+	updateFunc       func(ctx context.Context, datafile datasource.DataFile) error
+	deleteFunc       func(ctx context.Context, id int64) error
 }
 
-func (f fakeDataFileRepo) CountByDataSourceID(ctx context.Context, id int64) (int, error) {
-	if f.countByDataSourceIDFunc != nil {
-		return f.countByDataSourceIDFunc(ctx, id)
+func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx, opts...)
 	}
-	panic("CountByDataSourceID not implemented")
+	panic("Count not implemented")
 }
 
-func (f fakeDataFileRepo) GetBriefByDataSourceID(
+func (f fakeDataFileRepo) GetList(
 	ctx context.Context,
-	id int64,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[datasource.DataFile], error) {
-	if f.getBriefByDataSourceIDFunc != nil {
-		return f.getBriefByDataSourceIDFunc(ctx, id)
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
 	}
-	panic("GetBriefByDataSourceID not implemented")
-}
-
-func (f fakeDataFileRepo) GetBriefByDataSourceIDPage(
-	ctx context.Context,
-	id int64,
-	page int,
-	pageSize int,
-) ([]meta.WithMeta[datasource.DataFile], error) {
-	if f.getBriefByDataSourceIDPageFunc != nil {
-		return f.getBriefByDataSourceIDPageFunc(ctx, id, page, pageSize)
-	}
-	panic("GetBriefByDataSourceIDPage not implemented")
+	panic("GetList not implemented")
 }
 
 func (f fakeDataFileRepo) FillContents(ctx context.Context, df *datasource.DataFile) error {
@@ -112,8 +99,8 @@ func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeDataSourceRepo struct {
-	countFunc           func(ctx context.Context) (int, error)
-	getAllPageFunc      func(ctx context.Context, page int, pageSize int) ([]meta.WithMeta[datasource.GenericDataSource], error)
+	countFunc           func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc         func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
 	getByIDFunc         func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	getByDataFileIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	createFunc          func(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
@@ -122,22 +109,21 @@ type fakeDataSourceRepo struct {
 	deleteFunc          func(ctx context.Context, id int64) error
 }
 
-func (f fakeDataSourceRepo) Count(ctx context.Context) (int, error) {
+func (f fakeDataSourceRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	if f.countFunc != nil {
-		return f.countFunc(ctx)
+		return f.countFunc(ctx, opts...)
 	}
 	panic("Count not implemented")
 }
 
-func (f fakeDataSourceRepo) GetAllPage(
+func (f fakeDataSourceRepo) GetList(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) ([]meta.WithMeta[datasource.GenericDataSource], error) {
-	if f.getAllPageFunc != nil {
-		return f.getAllPageFunc(ctx, page, pageSize)
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
 	}
-	panic("GetAllPage not implemented")
+	panic("GetList not implemented")
 }
 
 func (f fakeDataSourceRepo) GetByID(

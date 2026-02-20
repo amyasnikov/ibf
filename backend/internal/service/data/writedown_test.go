@@ -13,6 +13,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestWritedownService_WriteDown_ContextError(t *testing.T) {
@@ -21,7 +22,7 @@ func TestWritedownService_WriteDown_ContextError(t *testing.T) {
 
 	service := WritedownService{
 		DataFileRepository: fakeDataFileRepo{
-			getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 				return nil, errors.New("unexpected call")
 			},
 		},
@@ -39,7 +40,7 @@ func TestWritedownService_WriteDown_RepoError(t *testing.T) {
 
 	service := WritedownService{
 		DataFileRepository: fakeDataFileRepo{
-			getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+			getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 				return nil, expected
 			},
 		},
@@ -69,7 +70,7 @@ func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 
 	fillCalls := 0
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))
@@ -109,7 +110,7 @@ func TestWritedownService_WriteDown_CreatesNestedFilesWhenDirMissing(t *testing.
 	}
 
 	dataFileRepo := fakeDataFileRepo{
-		getBriefByDataSourceIDFunc: func(ctx context.Context, id int64) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			items := make([]meta.WithMeta[datasource.DataFile], 0, len(existing))
 			for _, f := range existing {
 				items = append(items, meta.NewMeta(f, time.Time{}, time.Time{}))

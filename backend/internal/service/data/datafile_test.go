@@ -10,6 +10,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestDataFileService_List(t *testing.T) {
@@ -26,10 +27,10 @@ func TestDataFileService_List(t *testing.T) {
 	}
 
 	repo := fakeDataFileRepo{
-		countByDataSourceIDFunc: func(ctx context.Context, id int64) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return len(items), nil
 		},
-		getBriefByDataSourceIDPageFunc: func(ctx context.Context, id int64, page int, pageSize int) ([]meta.WithMeta[datasource.DataFile], error) {
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
 			return items, nil
 		},
 	}
@@ -56,7 +57,7 @@ func TestDataFileService_ListPropagatesError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeDataFileRepo{
-		countByDataSourceIDFunc: func(ctx context.Context, id int64) (int, error) {
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			return 0, errors.New("count failed")
 		},
 	}
