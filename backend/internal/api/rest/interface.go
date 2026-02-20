@@ -87,4 +87,7 @@ type TeamService interface {
 	Create(ctx context.Context, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
 	Update(ctx context.Context, id int64, request auth.TeamUpdateRequest) error
 	Delete(ctx context.Context, id int64) error
+	ListMembers(ctx context.Context, teamID int64) ([]auth.UserDTO, error)
+	AddMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
+	RemoveMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
 }

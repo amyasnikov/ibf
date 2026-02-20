@@ -29,6 +29,12 @@ CREATE TABLE teams (
     CONSTRAINT teams_short_name_uniq UNIQUE (short_name)
 );
 
+CREATE TABLE team_users (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, team_id)
+);
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -71,6 +77,7 @@ CREATE TABLE jobs (
 DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS data_sources;
+DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS users;

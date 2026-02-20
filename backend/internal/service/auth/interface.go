@@ -18,6 +18,7 @@ type WithAuthUoW func(context.Context, func(AuthUoW) error) error
 type UserUoW interface {
 	service.BaseUoW
 	UserRepo() repository.UserRepository
+	TeamRepo() repository.TeamRepository
 }
 
 type WithUserUoW func(context.Context, func(UserUoW) error) error

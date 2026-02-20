@@ -98,10 +98,68 @@ func (ctrl *TeamController) delete(r gin.IRouter) {
 	})
 }
 
+func (ctrl *TeamController) listMembers(r gin.IRouter) {
+	r.GET("/teams/:id/members", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		items, err := ctrl.svc.ListMembers(c.Request.Context(), id)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, items)
+	})
+}
+
+func (ctrl *TeamController) addMembers(r gin.IRouter) {
+	r.POST("/teams/:id/members", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		var request auth.TeamMembersRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
+		err := ctrl.svc.AddMembers(c.Request.Context(), id, request)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "members added"})
+	})
+}
+
+func (ctrl *TeamController) removeMembers(r gin.IRouter) {
+	r.DELETE("/teams/:id/members", func(c *gin.Context) {
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		var request auth.TeamMembersRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
+			handleError(c, err)
+			return
+		}
+		err := ctrl.svc.RemoveMembers(c.Request.Context(), id, request)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+}
+
 func (ctrl *TeamController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.listMembers(r)
+	ctrl.addMembers(r)
+	ctrl.removeMembers(r)
 }

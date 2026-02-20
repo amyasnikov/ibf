@@ -44,6 +44,10 @@ POST   /api/v1/teams                              # create team
 GET    /api/v1/teams/:id                          # read team
 PATCH  /api/v1/teams/:id                          # update team
 DELETE /api/v1/teams/:id                          # delete team
+
+GET /api/v1/teams/:id/members                     # list users in a team
+POST /api/v1/teams/:id/members                    # add existing user(s) in a team
+DELETE /api/v1/teams/:id/members                  # delete existing user(s) from a team
 ```
 
 

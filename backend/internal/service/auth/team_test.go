@@ -10,6 +10,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -228,4 +229,159 @@ func TestTeamService_DeletePropagatesError(t *testing.T) {
 
 	err := svc.Delete(ctx, 1)
 	assert.ErrorContains(t, err, "delete failed")
+}
+
+func TestTeamService_ListMembers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
+	members := []meta.WithMeta[user.User]{
+		meta.NewMeta(user.User{ID: 10, Username: "alice", Email: "alice@example.com"}, now, now),
+		meta.NewMeta(user.User{ID: 20, Username: "bob", Email: "bob@example.com"}, now, now),
+	}
+
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		getMembersFunc: func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error) {
+			return members, nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	res, err := svc.ListMembers(ctx, 1)
+	assert.NoError(t, err)
+	assert.Len(t, res, 2)
+	assert.Equal(t, "alice", res[0].Username)
+	assert.Equal(t, "bob", res[1].Username)
+}
+
+func TestTeamService_ListMembersTeamNotFound(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{}, errors.New("team not found")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	_, err := svc.ListMembers(ctx, 999)
+	assert.ErrorContains(t, err, "team not found")
+}
+
+func TestTeamService_AddMembers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
+
+	var addedTeamID int64
+	var addedUserIDs []int64
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		addMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
+			addedTeamID = teamID
+			addedUserIDs = userIDs
+			return nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.AddMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{10, 20}})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(1), addedTeamID)
+	assert.Equal(t, []int64{10, 20}, addedUserIDs)
+}
+
+func TestTeamService_AddMembersTeamNotFound(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{}, errors.New("team not found")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.AddMembers(ctx, 999, TeamMembersRequest{UserIDs: []int64{1}})
+	assert.ErrorContains(t, err, "team not found")
+}
+
+func TestTeamService_AddMembersUserNotFound(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
+
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		addMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
+			return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users not found")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.AddMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{99}})
+	assert.ErrorContains(t, err, "users not found")
+}
+
+func TestTeamService_RemoveMembers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
+
+	var removedTeamID int64
+	var removedUserIDs []int64
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.NewMeta(tm, now, now), nil
+		},
+		removeMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
+			removedTeamID = teamID
+			removedUserIDs = userIDs
+			return nil
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.RemoveMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{10}})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(1), removedTeamID)
+	assert.Equal(t, []int64{10}, removedUserIDs)
+}
+
+func TestTeamService_RemoveMembersTeamNotFound(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	teamRepo := fakeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{}, errors.New("team not found")
+		},
+	}
+	uow := fakeTeamUoW{teamRepo: teamRepo}
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+
+	err := svc.RemoveMembers(ctx, 999, TeamMembersRequest{UserIDs: []int64{1}})
+	assert.ErrorContains(t, err, "team not found")
 }

@@ -90,6 +90,11 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (res UserDTO, e err
 			return err
 		}
 		res = mapUserDTO(item)
+		teamIDs, err := uow.TeamRepo().GetTeamIDsByUserID(ctx, id)
+		if err != nil {
+			return err
+		}
+		res.Teams = teamIDs
 		return nil
 	})
 	return res, e

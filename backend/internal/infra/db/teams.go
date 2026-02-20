@@ -13,6 +13,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -130,6 +131,95 @@ func (r *TeamRepository) Delete(ctx context.Context, id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (r *TeamRepository) GetMembers(
+	ctx context.Context,
+	teamID int64,
+) ([]meta.WithMeta[user.User], error) {
+	rows, err := r.db.getExec().Query(ctx,
+		`SELECT u.id, u.username, u.email, u.password_hash, u.is_superuser, u.created_at, u.updated_at
+		 FROM users u
+		 JOIN team_users tu ON tu.user_id = u.id
+		 WHERE tu.team_id = $1
+		 ORDER BY u.username`, teamID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []meta.WithMeta[user.User]
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	if users == nil {
+		users = []meta.WithMeta[user.User]{}
+	}
+	return users, nil
+}
+
+func (r *TeamRepository) AddMembers(
+	ctx context.Context,
+	teamID int64,
+	userIDs []int64,
+) error {
+	for _, uid := range userIDs {
+		_, err := r.db.getExec().Exec(ctx,
+			`INSERT INTO team_users (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+			uid, teamID,
+		)
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users not found")
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *TeamRepository) RemoveMembers(
+	ctx context.Context,
+	teamID int64,
+	userIDs []int64,
+) error {
+	_, err := r.db.getExec().Exec(ctx,
+		`DELETE FROM team_users WHERE team_id = $1 AND user_id = ANY($2)`,
+		teamID, userIDs,
+	)
+	return err
+}
+
+func (r *TeamRepository) GetTeamIDsByUserID(
+	ctx context.Context,
+	userID int64,
+) ([]int64, error) {
+	rows, err := r.db.getExec().Query(ctx,
+		`SELECT team_id FROM team_users WHERE user_id = $1 ORDER BY team_id`, userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var teamIDs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		teamIDs = append(teamIDs, id)
+	}
+	if teamIDs == nil {
+		teamIDs = []int64{}
+	}
+	return teamIDs, nil
 }
 
 func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {

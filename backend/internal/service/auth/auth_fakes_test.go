@@ -142,6 +142,7 @@ func withAuthUoW(uow AuthUoW, err error) WithAuthUoW {
 
 type fakeUserUoW struct {
 	userRepo repository.UserRepository
+	teamRepo repository.TeamRepository
 }
 
 func (u fakeUserUoW) Begin(ctx context.Context) error    { return nil }
@@ -149,6 +150,7 @@ func (u fakeUserUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeUserUoW) Rollback(ctx context.Context) error { return nil }
 
 func (u fakeUserUoW) UserRepo() repository.UserRepository { return u.userRepo }
+func (u fakeUserUoW) TeamRepo() repository.TeamRepository { return u.teamRepo }
 
 func withUserUoW(uow UserUoW, err error) WithUserUoW {
 	return func(ctx context.Context, fn func(UserUoW) error) error {
@@ -162,12 +164,16 @@ func withUserUoW(uow UserUoW, err error) WithUserUoW {
 // --- Fake TeamRepository ---
 
 type fakeTeamRepo struct {
-	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
-	createFunc  func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
-	updateFunc  func(ctx context.Context, t team.Team) error
-	deleteFunc  func(ctx context.Context, id int64) error
+	countFunc              func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc            func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
+	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+	createFunc             func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
+	updateFunc             func(ctx context.Context, t team.Team) error
+	deleteFunc             func(ctx context.Context, id int64) error
+	getMembersFunc         func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
+	addMembersFunc         func(ctx context.Context, teamID int64, userIDs []int64) error
+	removeMembersFunc      func(ctx context.Context, teamID int64, userIDs []int64) error
+	getTeamIDsByUserIDFunc func(ctx context.Context, userID int64) ([]int64, error)
 }
 
 func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -210,6 +216,34 @@ func (f fakeTeamRepo) Delete(ctx context.Context, id int64) error {
 		return f.deleteFunc(ctx, id)
 	}
 	panic("Delete not implemented")
+}
+
+func (f fakeTeamRepo) GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error) {
+	if f.getMembersFunc != nil {
+		return f.getMembersFunc(ctx, teamID)
+	}
+	panic("GetMembers not implemented")
+}
+
+func (f fakeTeamRepo) AddMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+	if f.addMembersFunc != nil {
+		return f.addMembersFunc(ctx, teamID, userIDs)
+	}
+	panic("AddMembers not implemented")
+}
+
+func (f fakeTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+	if f.removeMembersFunc != nil {
+		return f.removeMembersFunc(ctx, teamID, userIDs)
+	}
+	panic("RemoveMembers not implemented")
+}
+
+func (f fakeTeamRepo) GetTeamIDsByUserID(ctx context.Context, userID int64) ([]int64, error) {
+	if f.getTeamIDsByUserIDFunc != nil {
+		return f.getTeamIDsByUserIDFunc(ctx, userID)
+	}
+	panic("GetTeamIDsByUserID not implemented")
 }
 
 // --- Fake TeamUoW ---

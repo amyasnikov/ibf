@@ -147,13 +147,19 @@ func TestUserService_GetByID(t *testing.T) {
 			return meta.NewMeta(u, now, now), nil
 		},
 	}
-	uow := fakeUserUoW{userRepo: userRepo}
+	teamRepo := fakeTeamRepo{
+		getTeamIDsByUserIDFunc: func(ctx context.Context, userID int64) ([]int64, error) {
+			return []int64{1, 3}, nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
 	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
 
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, "alice", res.Username)
+	assert.Equal(t, []int64{1, 3}, res.Teams)
 }
 
 func TestUserService_Update(t *testing.T) {

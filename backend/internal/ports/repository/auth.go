@@ -33,4 +33,8 @@ type TeamRepository interface {
 	Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
 	Update(ctx context.Context, t team.Team) error
 	Delete(ctx context.Context, id int64) error
+	GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
+	AddMembers(ctx context.Context, teamID int64, userIDs []int64) error
+	RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error
+	GetTeamIDsByUserID(ctx context.Context, userID int64) ([]int64, error)
 }

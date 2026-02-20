@@ -18,6 +18,7 @@ type UserDTO struct {
 	Username    string    `json:"username"`
 	Email       string    `json:"email"`
 	IsSuperuser bool      `json:"is_superuser"`
+	Teams       []int64   `json:"teams,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -61,4 +62,8 @@ type TeamCreateResponse struct {
 type TeamUpdateRequest struct {
 	ShortName *string `json:"short_name"`
 	FullName  *string `json:"full_name"`
+}
+
+type TeamMembersRequest struct {
+	UserIDs []int64 `json:"user_ids" binding:"required,min=1"`
 }

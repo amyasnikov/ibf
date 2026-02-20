@@ -125,6 +125,39 @@ func (s *TeamService) Delete(ctx context.Context, id int64) error {
 	})
 }
 
+func (s *TeamService) ListMembers(ctx context.Context, teamID int64) (res []UserDTO, e error) {
+	e = s.withUoW(ctx, func(uow TeamUoW) error {
+		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
+			return err
+		}
+		items, err := uow.TeamRepo().GetMembers(ctx, teamID)
+		if err != nil {
+			return err
+		}
+		res = mapUserDTOs(items)
+		return nil
+	})
+	return res, e
+}
+
+func (s *TeamService) AddMembers(ctx context.Context, teamID int64, request TeamMembersRequest) error {
+	return s.withUoWTX(ctx, func(uow TeamUoW) error {
+		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
+			return err
+		}
+		return uow.TeamRepo().AddMembers(ctx, teamID, request.UserIDs)
+	})
+}
+
+func (s *TeamService) RemoveMembers(ctx context.Context, teamID int64, request TeamMembersRequest) error {
+	return s.withUoWTX(ctx, func(uow TeamUoW) error {
+		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
+			return err
+		}
+		return uow.TeamRepo().RemoveMembers(ctx, teamID, request.UserIDs)
+	})
+}
+
 func mapTeamDTO(item meta.WithMeta[team.Team]) TeamDTO {
 	return TeamDTO{
 		ID:        item.Obj.ID,
