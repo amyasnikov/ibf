@@ -19,13 +19,17 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 }
 
 func (ctrl *DataSourceController) list(r gin.IRouter) {
-	r.GET("/datasources", func(c *gin.Context) {
+	r.GET("/teams/:id/datasources", func(c *gin.Context) {
+		teamID := extractID(c)
+		if teamID <= 0 {
+			return
+		}
 		var query pageQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
+		items, err := ctrl.svc.List(c.Request.Context(), teamID, query.Page, query.Size)
 		if err != nil {
 			handleError(c, err)
 			return
@@ -50,13 +54,17 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 }
 
 func (ctrl *DataSourceController) create(r gin.IRouter) {
-	r.POST("/datasources", func(c *gin.Context) {
+	r.POST("/teams/:id/datasources", func(c *gin.Context) {
+		teamID := extractID(c)
+		if teamID <= 0 {
+			return
+		}
 		var request data.DataSourceCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			handleError(c, err)
 			return
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), request)
+		item, err := ctrl.svc.Create(c.Request.Context(), teamID, request)
 		if err != nil {
 			handleError(c, err)
 			return

@@ -23,11 +23,13 @@ import (
 
 type DataSourceAPISuite struct {
 	helpers.APISuite
-	http httpHelpers
+	http   httpHelpers
+	teamID int64
 }
 
 func (s *DataSourceAPISuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources")
+	s.TruncateTables("data_files", "data_sources", "teams")
+	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
@@ -36,7 +38,7 @@ func (s *DataSourceAPISuite) TestCreateDataSourceValidationFailed() {
 		Name: "ds-one",
 		Type: "bad",
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -51,7 +53,7 @@ func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
 		Name: "ds-one",
 		Type: "local",
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -63,7 +65,7 @@ func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
 		Name: "ds-one",
 		Type: "local",
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -71,6 +73,7 @@ func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
 	var got dataSourceCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.NotZero(got.ID)
+	s.Equal(s.teamID, got.TeamID)
 	s.Equal("ds-one", got.Name)
 }
 
@@ -82,7 +85,7 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceValidationFailed() {
 			"url": "not-a-url",
 		},
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -98,7 +101,7 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
 			"branch": "main",
 		},
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -132,7 +135,7 @@ func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
 			"include_patterns": []string{"README*"},
 		},
 	}
-	resp := s.http.postJSON("/api/v1/datasources", body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
@@ -246,12 +249,14 @@ type dataSourceUpdateRequest struct {
 }
 
 type dataSourceCreateResponse struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64  `json:"id"`
+	TeamID int64  `json:"team_id"`
+	Name   string `json:"name"`
 }
 
 type dataSourceResponse struct {
 	ID            int64          `json:"id"`
+	TeamID        int64          `json:"team_id"`
 	Name          string         `json:"name"`
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`
@@ -271,7 +276,7 @@ func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {
 }
 
 func (s *DataSourceAPISuite) fetchDataSourcesPage(page, size int) listResponse[dataSourceResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/datasources?page=%d&size=%d", page, size))
+	resp := s.http.get(fmt.Sprintf("/api/v1/teams/%d/datasources?page=%d&size=%d", s.teamID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -315,9 +320,20 @@ func (s *DataSourceAPISuite) createDataSourceViaRepo(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.DataSourceRepo().Create(ctx, ds)
+	created, err := uow.DataSourceRepo().Create(ctx, s.teamID, ds)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *DataSourceAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST", "Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func ptr(value string) *string {

@@ -18,18 +18,20 @@ import (
 
 type DataSourceRepositorySuite struct {
 	helpers.DBSuite
+	teamID int64
 }
 
 func (s *DataSourceRepositorySuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources")
+	s.TruncateTables("data_files", "data_sources", "teams")
+	s.teamID = s.createTeam()
 }
 
 func (s *DataSourceRepositorySuite) TestCount() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		_, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		_, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, newLocalDataSource("ds-two"))
+		_, err = repo.Create(ctx, s.teamID, newLocalDataSource("ds-two"))
 		s.Require().NoError(err)
 
 		count, err := repo.Count(ctx)
@@ -41,9 +43,9 @@ func (s *DataSourceRepositorySuite) TestCount() {
 func (s *DataSourceRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		_, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		_, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, newLocalDataSource("ds-two"))
+		_, err = repo.Create(ctx, s.teamID, newLocalDataSource("ds-two"))
 		s.Require().NoError(err)
 
 		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
@@ -57,7 +59,7 @@ func (s *DataSourceRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	var dsID int64
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
 		dsID = created.Obj.ID
 	})
@@ -76,7 +78,7 @@ func (s *DataSourceRepositorySuite) TestGetByDataFileID() {
 	ctx := context.Background()
 	var dataFileID int64
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
 		dataFileID = s.insertDataFile(ctx, created.Obj.ID)
 	})
@@ -92,7 +94,7 @@ func (s *DataSourceRepositorySuite) TestGetByDataFileID() {
 func (s *DataSourceRepositorySuite) TestCreate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
 		s.NotZero(created.Obj.ID)
 		s.False(created.CreatedAt.IsZero())
@@ -104,7 +106,7 @@ func (s *DataSourceRepositorySuite) TestCreate() {
 func (s *DataSourceRepositorySuite) TestUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
 
 		updated := created.Obj
@@ -122,7 +124,7 @@ func (s *DataSourceRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	var dsID int64
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
-		created, err := repo.Create(ctx, newLocalDataSource("ds-one"))
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("ds-one"))
 		s.Require().NoError(err)
 		dsID = created.Obj.ID
 
@@ -174,6 +176,17 @@ func (s *DataSourceRepositorySuite) containsDataSourceNames(
 		_, ok := seen[name]
 		s.Require().True(ok)
 	}
+}
+
+func (s *DataSourceRepositorySuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST", "Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func newLocalDataSource(name string) datasource.GenericDataSource {

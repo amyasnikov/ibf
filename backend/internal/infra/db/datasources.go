@@ -50,6 +50,7 @@ func (r *DataSourceRepository) GetList(
 	q := psql.Select(
 		sm.Columns(
 			psql.Raw("ds.id"),
+			psql.Raw("ds.team_id"),
 			psql.Raw("ds.name"),
 			psql.Raw("ds.type"),
 			psql.Raw("ds.type_values"),
@@ -65,7 +66,7 @@ func (r *DataSourceRepository) GetList(
 		),
 		sm.GroupBy(
 			psql.Raw(
-				"ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced",
+				"ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced",
 			),
 		),
 	)
@@ -93,6 +94,7 @@ func (r *DataSourceRepository) scanDataSources(
 
 	for rows.Next() {
 		var ds datasource.GenericDataSource
+		var teamID int64
 		var typeStr string
 		var typeValuesJSON []byte
 		var createdAt time.Time
@@ -101,6 +103,7 @@ func (r *DataSourceRepository) scanDataSources(
 		dfCount := meta.Counter{Name: "DataFile", Count: 0}
 		err := rows.Scan(
 			&ds.ID,
+			&teamID,
 			&ds.Name,
 			&typeStr,
 			&typeValuesJSON,
@@ -123,7 +126,7 @@ func (r *DataSourceRepository) scanDataSources(
 		if err != nil {
 			return nil, err
 		}
-		metaDS := meta.NewMeta(ds, createdAt, updatedAt, dfCount)
+		metaDS := meta.NewMeta(ds, createdAt, updatedAt, dfCount, meta.RelatedField{Name: "Team", ID: teamID})
 		datasources = append(datasources, metaDS)
 	}
 	return datasources, nil
@@ -135,6 +138,7 @@ func (r *DataSourceRepository) GetByDataFileID(
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	sql := `SELECT
 			ds.id,
+			ds.team_id,
 			ds.name,
 			ds.type,
 			ds.type_values,
@@ -147,7 +151,7 @@ func (r *DataSourceRepository) GetByDataFileID(
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
+			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -157,6 +161,7 @@ func (r *DataSourceRepository) GetByID(
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	sql := `SELECT
 			ds.id,
+			ds.team_id,
 			ds.name,
 			ds.type,
 			ds.type_values,
@@ -169,7 +174,7 @@ func (r *DataSourceRepository) GetByID(
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
+			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -181,6 +186,7 @@ func (r *DataSourceRepository) getOne(
 	row := r.db.getExec().QueryRow(ctx, sql, args...)
 	var (
 		ds             datasource.GenericDataSource
+		teamID         int64
 		typeStr        string
 		typeValuesJSON []byte
 		createdAt      time.Time
@@ -191,6 +197,7 @@ func (r *DataSourceRepository) getOne(
 
 	if err := row.Scan(
 		&ds.ID,
+		&teamID,
 		&ds.Name,
 		&typeStr,
 		&typeValuesJSON,
@@ -223,17 +230,20 @@ func (r *DataSourceRepository) getOne(
 		createdAt,
 		updatedAt,
 		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
+		meta.RelatedField{Name: "Team", ID: teamID},
 	)
 	return res, nil
 }
 
 func (r *DataSourceRepository) Create(
 	ctx context.Context,
+	teamID int64,
 	ds datasource.GenericDataSource,
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"INSERT INTO data_sources (name, type, type_values) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at",
+		"INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at",
+		teamID,
 		ds.Name,
 		ds.Type,
 		normalizeTypeValues(ds.TypeValues),
@@ -246,6 +256,7 @@ func (r *DataSourceRepository) Create(
 		}
 		return metaDS, err
 	}
+	metaDS.SetRelatedFieldID("Team", teamID)
 	return metaDS.WithObj(ds), nil
 }
 
@@ -330,7 +341,7 @@ func normalizeTypeValues(values map[string]any) map[string]any {
 func mapDataSourceNameDuplicate(err error, name string) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
-		pgErr.ConstraintName == "data_sources_name_uniq" {
+		pgErr.ConstraintName == "data_sources_team_name_uniq" {
 		return meta.NewDuplicateFieldError("Data Source", map[string]string{"Name": name})
 	}
 	return nil

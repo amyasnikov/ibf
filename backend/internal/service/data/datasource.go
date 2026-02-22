@@ -34,10 +34,12 @@ func NewDataSourceService(
 
 func (s *DataSourceService) List(
 	ctx context.Context,
+	teamID int64,
 	page int,
 	pageSize int,
 ) (res service.ListContainer[DataSource], e error) {
 	opts := []repository.QueryOption{
+		repository.WithTeamID(teamID),
 		repository.WithPage(page),
 		repository.WithPageSize(pageSize),
 	}
@@ -68,6 +70,7 @@ func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSour
 			return err
 		}
 		res = mapDataSource(item)
+		res.TeamID = item.GetRelatedFieldID("Team")
 		return nil
 	})
 	return res, e
@@ -75,6 +78,7 @@ func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSour
 
 func (s *DataSourceService) Create(
 	ctx context.Context,
+	teamID int64,
 	request DataSourceCreateRequest,
 ) (res DataSourceCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
@@ -90,13 +94,14 @@ func (s *DataSourceService) Create(
 		if err := ds.Validate(); err != nil {
 			return err
 		}
-		metaDS, err := uow.DataSourceRepo().Create(ctx, ds)
+		metaDS, err := uow.DataSourceRepo().Create(ctx, teamID, ds)
 		if err != nil {
 			return err
 		}
 		res = DataSourceCreateResponse{
-			ID:   metaDS.Obj.ID,
-			Name: metaDS.Obj.Name,
+			ID:     metaDS.Obj.ID,
+			TeamID: metaDS.GetRelatedFieldID("Team"),
+			Name:   metaDS.Obj.Name,
 		}
 		return nil
 	})

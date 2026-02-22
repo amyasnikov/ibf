@@ -20,11 +20,13 @@ import (
 
 type DataFileAPISuite struct {
 	helpers.APISuite
-	http httpHelpers
+	http   httpHelpers
+	teamID int64
 }
 
 func (s *DataFileAPISuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources")
+	s.TruncateTables("data_files", "data_sources", "teams")
+	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
@@ -295,7 +297,7 @@ func (s *DataFileAPISuite) createDataSource(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.DataSourceRepo().Create(ctx, ds)
+	created, err := uow.DataSourceRepo().Create(ctx, s.teamID, ds)
 	s.Require().NoError(err)
 	return created.Obj.ID
 }
@@ -320,6 +322,17 @@ func (s *DataFileAPISuite) createDataFileViaRepo(
 	created, err := uow.DataFileRepo().Create(ctx, dsID, df)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *DataFileAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST", "Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func checksum(data []byte) string {

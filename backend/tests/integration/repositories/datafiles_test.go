@@ -18,10 +18,12 @@ import (
 
 type DataFileRepositorySuite struct {
 	helpers.DBSuite
+	teamID int64
 }
 
 func (s *DataFileRepositorySuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources")
+	s.TruncateTables("data_files", "data_sources", "teams")
+	s.teamID = s.createTeam()
 }
 
 func (s *DataFileRepositorySuite) TestCount() {
@@ -253,7 +255,7 @@ func (s *DataFileRepositorySuite) createDataSource(ctx context.Context, name str
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.DataSourceRepo().Create(ctx, datasource.GenericDataSource{
+	created, err := uow.DataSourceRepo().Create(ctx, s.teamID, datasource.GenericDataSource{
 		Name:       name,
 		Type:       datasource.DataSourceTypeLocal,
 		TypeValues: map[string]any{},
@@ -288,6 +290,17 @@ func (s *DataFileRepositorySuite) assertDistinctPages(
 		_, ok := seen[item.Obj.ID]
 		s.Require().False(ok)
 	}
+}
+
+func (s *DataFileRepositorySuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST", "Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func newDataFile(path string, data []byte) datasource.DataFile {

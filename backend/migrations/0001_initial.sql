@@ -37,6 +37,7 @@ CREATE TABLE team_users (
 
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
+    team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     type VARCHAR(64) NOT NULL,
     type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -44,7 +45,7 @@ CREATE TABLE data_sources (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
     last_synced TIMESTAMPTZ NULL,
-    CONSTRAINT data_sources_name_uniq UNIQUE (name)
+    CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
 CREATE TABLE data_files (

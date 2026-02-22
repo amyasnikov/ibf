@@ -4,7 +4,7 @@
 
 Users are either superusers (everything is allowed) or members of some team where permissions apply.
 
-Team is a group of users (a user should be in one team only but exceptions are allowed) and the main subject of permissions.
+Team is a group of users (a user typically should be in one team only but exceptions may apply) and the main subject of permissions.
 
 - Team can own Infra. This means all the members of the team have FULL access to all Infra-related entities (providers, tenants, block templates and so on)
 

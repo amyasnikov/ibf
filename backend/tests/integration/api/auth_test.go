@@ -79,7 +79,7 @@ func (s *AuthAPISuite) TestLogoutHappyPath() {
 	s.Equal(http.StatusOK, logoutResp.StatusCode)
 
 	// After logout, protected routes should be 401
-	getResp := s.GetWithClient(client, "/api/v1/datasources")
+	getResp := s.GetWithClient(client, "/api/v1/users")
 	defer getResp.Body.Close()
 	s.Equal(http.StatusUnauthorized, getResp.StatusCode)
 }
@@ -87,7 +87,7 @@ func (s *AuthAPISuite) TestLogoutHappyPath() {
 // --- Auth middleware tests ---
 
 func (s *AuthAPISuite) TestProtectedRouteWithoutAuth() {
-	resp := s.GetNoAuth("/api/v1/datasources")
+	resp := s.GetNoAuth("/api/v1/users")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnauthorized, resp.StatusCode)
@@ -98,7 +98,7 @@ func (s *AuthAPISuite) TestProtectedRouteWithValidSession() {
 
 	client := s.LoginAs("alice", "password123")
 
-	getResp := s.GetWithClient(client, "/api/v1/datasources")
+	getResp := s.GetWithClient(client, "/api/v1/users")
 	defer getResp.Body.Close()
 	s.Equal(http.StatusOK, getResp.StatusCode)
 }

@@ -34,6 +34,7 @@ type DataSourceRepository interface {
 	) (meta.WithMeta[datasource.GenericDataSource], error)
 	Create(
 		ctx context.Context,
+		teamID int64,
 		ds datasource.GenericDataSource,
 	) (meta.WithMeta[datasource.GenericDataSource], error)
 	Update(ctx context.Context, ds datasource.GenericDataSource) error
@@ -45,6 +46,16 @@ func WithDataSourceID(id int64) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{
 			Field: "data_source_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}
+
+func WithTeamID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "team_id",
 			Op:    OpEq,
 			Value: id,
 		})

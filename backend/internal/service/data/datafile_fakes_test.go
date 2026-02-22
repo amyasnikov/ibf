@@ -103,7 +103,7 @@ type fakeDataSourceRepo struct {
 	getListFunc         func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
 	getByIDFunc         func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	getByDataFileIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
-	createFunc          func(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
+	createFunc          func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
 	updateFunc          func(ctx context.Context, ds datasource.GenericDataSource) error
 	updateFieldsFunc    func(ctx context.Context, id int64, fields ...repository.Field) error
 	deleteFunc          func(ctx context.Context, id int64) error
@@ -148,10 +148,11 @@ func (f fakeDataSourceRepo) GetByDataFileID(
 
 func (f fakeDataSourceRepo) Create(
 	ctx context.Context,
+	teamID int64,
 	ds datasource.GenericDataSource,
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	if f.createFunc != nil {
-		return f.createFunc(ctx, ds)
+		return f.createFunc(ctx, teamID, ds)
 	}
 	panic("Create not implemented")
 }

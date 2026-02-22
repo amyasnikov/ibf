@@ -11,8 +11,9 @@ type DataSourceCreateRequest struct {
 }
 
 type DataSourceCreateResponse struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64  `json:"id"`
+	TeamID int64  `json:"team_id"`
+	Name   string `json:"name"`
 }
 
 type DataSourceUpdateRequest struct {
@@ -22,6 +23,7 @@ type DataSourceUpdateRequest struct {
 
 type DataSource struct {
 	ID            int64          `json:"id"`
+	TeamID        int64          `json:"team_id,omitempty"`
 	Name          string         `json:"name"`
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`

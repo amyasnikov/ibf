@@ -64,7 +64,7 @@ func TestDataSourceService_List(t *testing.T) {
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	res, err := service.List(ctx, 3, 50)
+	res, err := service.List(ctx, 10, 3, 50)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.Equal(t, 3, res.Page)
@@ -94,7 +94,7 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	_, err := service.List(ctx, 1, 10)
+	_, err := service.List(ctx, 10, 1, 10)
 	assert.ErrorContains(t, err, "count failed")
 }
 
@@ -139,24 +139,28 @@ func TestDataSourceService_Create(t *testing.T) {
 	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
 	var created datasource.GenericDataSource
 
+	var capturedTeamID int64
 	repo := fakeDataSourceRepo{
-		createFunc: func(ctx context.Context, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
+		createFunc: func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
 			created = ds
+			capturedTeamID = teamID
 			ds.ID = 21
-			return meta.NewMeta(ds, now, now), nil
+			return meta.NewMeta(ds, now, now, meta.RelatedField{Name: "Team", ID: teamID}), nil
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	res, err := service.Create(ctx, DataSourceCreateRequest{
+	res, err := service.Create(ctx, 10, DataSourceCreateRequest{
 		Name: "local-source",
 		Type: "local",
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(21), res.ID)
+	assert.Equal(t, int64(10), res.TeamID)
 	assert.Equal(t, "local-source", res.Name)
 	assert.Equal(t, "local-source", created.Name)
+	assert.Equal(t, int64(10), capturedTeamID)
 	assert.Equal(t, datasource.DataSourceTypeLocal, created.Type)
 }
 
@@ -167,7 +171,7 @@ func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	_, err := service.Create(ctx, DataSourceCreateRequest{
+	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
 		Name: "bad",
 		Type: "unknown",
 	})
@@ -181,7 +185,7 @@ func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	_, err := service.Create(ctx, DataSourceCreateRequest{
+	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
 		Name: "git-source",
 		Type: "git",
 		TypeValues: map[string]any{
@@ -200,7 +204,7 @@ func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
 	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
 
-	_, err := service.Create(ctx, DataSourceCreateRequest{
+	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
 		Name: "git-source",
 		Type: "git",
 		TypeValues: map[string]any{

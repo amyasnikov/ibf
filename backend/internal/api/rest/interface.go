@@ -16,12 +16,14 @@ import (
 type DataSourceService interface {
 	List(
 		ctx context.Context,
+		teamID int64,
 		page int,
 		pageSize int,
 	) (service.ListContainer[data.DataSource], error)
 	GetByID(ctx context.Context, id int64) (data.DataSource, error)
 	Create(
 		ctx context.Context,
+		teamID int64,
 		request data.DataSourceCreateRequest,
 	) (data.DataSourceCreateResponse, error)
 	Update(ctx context.Context, id int64, request data.DataSourceUpdateRequest) error
