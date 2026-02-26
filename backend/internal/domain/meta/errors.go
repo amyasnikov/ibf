@@ -87,8 +87,7 @@ func (e *EntityValidationError) AddError(err error) {
 	if err == nil {
 		return
 	}
-	var fieldError FieldError
-	if errors.As(err, &fieldError) {
+	if fieldError, ok := errors.AsType[FieldError](err); ok {
 		e.FieldErrors = append(e.FieldErrors, fieldError)
 	} else {
 		e.GeneralErrors = append(e.GeneralErrors, err.Error())

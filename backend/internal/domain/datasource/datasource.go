@@ -104,8 +104,8 @@ func (d *GitDataSource) validateBranch() error {
 		return invalidFormatError
 	}
 	if strings.Contains(d.Branch, ".lock") {
-		parts := strings.Split(d.Branch, "/")
-		for _, part := range parts {
+		parts := strings.SplitSeq(d.Branch, "/")
+		for part := range parts {
 			if strings.HasSuffix(part, ".lock") {
 				return invalidFormatError
 			}

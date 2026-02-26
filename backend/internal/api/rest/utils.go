@@ -26,18 +26,15 @@ func handleError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "request body is required"})
 		return
 	}
-	var syntaxError *json.SyntaxError
-	if errors.As(err, &syntaxError) {
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
 		return
 	}
-	var unmarshalTypeError *json.UnmarshalTypeError
-	if errors.As(err, &unmarshalTypeError) {
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
 		return
 	}
-	var ginError gin.Error
-	if errors.As(err, &ginError) {
+	if ginError, ok := errors.AsType[gin.Error](err); ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": ginError.JSON()})
 		return
 	}
