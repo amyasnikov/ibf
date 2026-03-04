@@ -29,6 +29,9 @@ func (d *GenericDataSource) SetIsSyncing(isSyncing bool) {
 	d.Syncable = d.Type != DataSourceTypeLocal && !isSyncing
 }
 
+func (d GenericDataSource) GetID() int64             { return d.ID }
+func (d GenericDataSource) GetType() meta.EntityType { return meta.EntityTypeDataSource }
+
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 	if d.Type != DataSourceTypeLocal {
 		return LocalDataSource{}, fmt.Errorf(

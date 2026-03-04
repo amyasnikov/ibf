@@ -1,0 +1,103 @@
+package authz
+
+import (
+	"context"
+	"errors"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type Authorizer struct {
+	disabled bool
+}
+
+func NewAuthorizer(disabled bool) *Authorizer {
+	return &Authorizer{disabled: disabled}
+}
+
+func (a *Authorizer) RequireSuperuser(ctx context.Context, caller user.User) error {
+	if a.disabled {
+		return nil
+	}
+	if !caller.IsSuperuser {
+		return meta.NewAuthorizationError("only superusers can perform this action")
+	}
+	return nil
+}
+
+// user must be in a team that owns the infra the entity belongs to
+func (a *Authorizer) RequireInfraOwner(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity Entity,
+	opts ...AuthorizerOption,
+) (err error) {
+	o := getOptions(opts...)
+	if a.disabled {
+		return nil
+	}
+	if caller.IsSuperuser {
+		return nil
+	}
+	var ownerTeamID int64
+	if o.owningTeamID == 0 {
+		ownerTeamID, err = repo.GetOwnerTeamID(ctx, entity.GetType(), entity.GetID())
+		if err != nil {
+			return
+		}
+	} else {
+		ownerTeamID = o.owningTeamID
+	}
+	isUserInTeam, err := repo.IsUserInTeam(ctx, caller.ID, ownerTeamID)
+	if err != nil {
+		return err
+	}
+	if !isUserInTeam {
+		return meta.NewAuthorizationError("user is not in the team that owns the infra")
+	}
+	return nil
+}
+
+// user must be in a team that is granted access to the tenant the entity belongs to
+func (a *Authorizer) RequireTenantGrantee(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity Entity,
+	opts ...AuthorizerOption,
+) (err error) {
+	o := getOptions(opts...)
+	if a.disabled {
+		return
+	}
+	if caller.IsSuperuser {
+		return
+	}
+	err = a.RequireInfraOwner(ctx, repo, caller, entity, opts...)
+	if err == nil {
+		return
+	}
+	if e, ok := errors.AsType[meta.SimpleError](err); !ok || e.Kind != meta.ErrorKindAuthorization {
+		return
+	}
+	var granteeTeamID int64
+	if o.granteeTeamID == 0 {
+		granteeTeamID, err = repo.GetGranteeTeamID(ctx, entity.GetType(), entity.GetID())
+		if err != nil {
+			return
+		}
+	} else {
+		granteeTeamID = o.granteeTeamID
+	}
+	isUserInTeam, err := repo.IsUserInTeam(ctx, caller.ID, granteeTeamID)
+	if err != nil {
+		return err
+	}
+	if !isUserInTeam {
+		return meta.NewAuthorizationError("user is not in the team that is granted access to the tenant")
+	}
+	return nil
+}

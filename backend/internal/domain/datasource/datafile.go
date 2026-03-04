@@ -34,6 +34,9 @@ func (d *DataFile) validatePath() error {
 	return nil
 }
 
+func (d DataFile) GetID() int64             { return d.ID }
+func (d DataFile) GetType() meta.EntityType { return meta.EntityTypeDataFile }
+
 func (d *DataFile) Validate() error {
 	errs := meta.NewEntityValidationError("Data File")
 	if err := d.validatePath(); err != nil {

@@ -1,0 +1,384 @@
+package authz
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+)
+
+func superuser() user.User {
+	return user.User{ID: 1, IsSuperuser: true}
+}
+
+func regularUser(id int64) user.User {
+	return user.User{ID: id, IsSuperuser: false}
+}
+
+func entity(id int64, t meta.EntityType) fakeEntity {
+	return fakeEntity{id: id, entityType: t}
+}
+
+func enabledAuthorizer() *Authorizer {
+	return NewAuthorizer(false)
+}
+
+func disabledAuthorizer() *Authorizer {
+	return NewAuthorizer(true)
+}
+
+// --- RequireSuperuser ---
+
+func TestRequireSuperuser_Allowed(t *testing.T) {
+	t.Parallel()
+	err := enabledAuthorizer().RequireSuperuser(context.Background(), superuser())
+	assert.NoError(t, err)
+}
+
+func TestRequireSuperuser_Rejected(t *testing.T) {
+	t.Parallel()
+	err := enabledAuthorizer().RequireSuperuser(context.Background(), regularUser(1))
+	assert.ErrorContains(t, err, "only superusers")
+}
+
+func TestRequireSuperuser_DisabledBypasses(t *testing.T) {
+	t.Parallel()
+	err := disabledAuthorizer().RequireSuperuser(context.Background(), regularUser(1))
+	assert.NoError(t, err)
+}
+
+// --- RequireInfraOwner ---
+
+func TestRequireInfraOwner_SuperuserBypasses(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, superuser(), entity(10, meta.EntityTypeDataSource))
+	assert.NoError(t, err)
+}
+
+func TestRequireInfraOwner_DisabledBypasses(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{}
+	err := disabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	assert.NoError(t, err)
+}
+
+func TestRequireInfraOwner_UserInOwnerTeam(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return userID == 5 && teamID == 100, nil
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	assert.NoError(t, err)
+}
+
+func TestRequireInfraOwner_UserNotInOwnerTeam(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, nil
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	assert.Error(t, err)
+	assert.ErrorContains(t, err, "not in the team that owns")
+}
+
+func TestRequireInfraOwner_GetOwnerTeamIDError(t *testing.T) {
+	t.Parallel()
+	dbErr := errors.New("db connection failed")
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 0, dbErr
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	assert.ErrorIs(t, err, dbErr)
+}
+
+func TestRequireInfraOwner_IsUserInTeamError(t *testing.T) {
+	t.Parallel()
+	dbErr := errors.New("db connection failed")
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, dbErr
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	assert.ErrorIs(t, err, dbErr)
+}
+
+func TestRequireInfraOwner_PassesEntityTypeAndID(t *testing.T) {
+	t.Parallel()
+	var capturedType meta.EntityType
+	var capturedID int64
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, et meta.EntityType, eid int64) (int64, error) {
+			capturedType = et
+			capturedID = eid
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return true, nil
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(42, meta.EntityTypeDataFile))
+	assert.NoError(t, err)
+	assert.Equal(t, meta.EntityTypeDataFile, capturedType)
+	assert.Equal(t, int64(42), capturedID)
+}
+
+func TestRequireInfraOwner_WithOwningTeamIDSkipsRepoLookup(t *testing.T) {
+	t.Parallel()
+	repoCalled := false
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			repoCalled = true
+			return 0, errors.New("should not be called")
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return userID == 5 && teamID == 300, nil
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource),
+		WithOwningTeamID(300),
+	)
+	assert.NoError(t, err)
+	assert.False(t, repoCalled)
+}
+
+func TestRequireInfraOwner_WithOwningTeamIDStillChecksTeamMembership(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, nil
+		},
+	}
+	err := enabledAuthorizer().RequireInfraOwner(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource),
+		WithOwningTeamID(300),
+	)
+	assert.Error(t, err)
+	assert.ErrorContains(t, err, "not in the team that owns")
+}
+
+// --- RequireTenantGrantee ---
+
+func TestRequireTenantGrantee_SuperuserBypasses(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, superuser(), entity(10, meta.EntityTypeBlock))
+	assert.NoError(t, err)
+}
+
+func TestRequireTenantGrantee_DisabledBypasses(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{}
+	err := disabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.NoError(t, err)
+}
+
+func TestRequireTenantGrantee_UserIsInfraOwner(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return userID == 5 && teamID == 100, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.NoError(t, err)
+}
+
+func TestRequireTenantGrantee_UserIsGrantee(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return teamID == 200 && userID == 5, nil
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 200, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.NoError(t, err)
+}
+
+func TestRequireTenantGrantee_UserIsNeitherOwnerNorGrantee(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, nil
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 200, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.Error(t, err)
+	assert.ErrorContains(t, err, "not in the team that is granted access")
+}
+
+func TestRequireTenantGrantee_GetOwnerTeamIDNonAuthzError(t *testing.T) {
+	t.Parallel()
+	dbErr := errors.New("db connection failed")
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 0, dbErr
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.ErrorIs(t, err, dbErr)
+}
+
+func TestRequireTenantGrantee_GetGranteeTeamIDError(t *testing.T) {
+	t.Parallel()
+	dbErr := errors.New("db connection failed")
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, nil
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 0, dbErr
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.ErrorIs(t, err, dbErr)
+}
+
+func TestRequireTenantGrantee_IsUserInTeamErrorOnGranteeCheck(t *testing.T) {
+	t.Parallel()
+	dbErr := errors.New("db connection failed")
+	callCount := 0
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			callCount++
+			if callCount == 1 {
+				return false, nil
+			}
+			return false, dbErr
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 200, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock))
+	assert.ErrorIs(t, err, dbErr)
+}
+
+func TestRequireTenantGrantee_WithOwningTeamIDPassedToInfraOwnerCheck(t *testing.T) {
+	t.Parallel()
+	ownerRepoCalled := false
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			ownerRepoCalled = true
+			return 0, errors.New("should not be called")
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return userID == 5 && teamID == 300, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock),
+		WithOwningTeamID(300),
+	)
+	assert.NoError(t, err)
+	assert.False(t, ownerRepoCalled)
+}
+
+func TestRequireTenantGrantee_WithGranteeTeamIDSkipsRepoLookup(t *testing.T) {
+	t.Parallel()
+	granteeRepoCalled := false
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return teamID == 400 && userID == 5, nil
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			granteeRepoCalled = true
+			return 0, errors.New("should not be called")
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock),
+		WithGranteeTeamID(400),
+	)
+	assert.NoError(t, err)
+	assert.False(t, granteeRepoCalled)
+}
+
+func TestRequireTenantGrantee_WithGranteeTeamIDStillChecksTeamMembership(t *testing.T) {
+	t.Parallel()
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			return 100, nil
+		},
+		isUserInTeamFunc: func(_ context.Context, _ int64, _ int64) (bool, error) {
+			return false, nil
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock),
+		WithGranteeTeamID(400),
+	)
+	assert.Error(t, err)
+	assert.ErrorContains(t, err, "not in the team that is granted access")
+}
+
+func TestRequireTenantGrantee_WithBothOptions(t *testing.T) {
+	t.Parallel()
+	ownerRepoCalled := false
+	granteeRepoCalled := false
+	repo := fakePermissionRepo{
+		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			ownerRepoCalled = true
+			return 0, errors.New("should not be called")
+		},
+		isUserInTeamFunc: func(_ context.Context, userID, teamID int64) (bool, error) {
+			return teamID == 400 && userID == 5, nil
+		},
+		getGranteeTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
+			granteeRepoCalled = true
+			return 0, errors.New("should not be called")
+		},
+	}
+	err := enabledAuthorizer().RequireTenantGrantee(
+		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeBlock),
+		WithOwningTeamID(300), WithGranteeTeamID(400),
+	)
+	assert.NoError(t, err)
+	assert.False(t, ownerRepoCalled)
+	assert.False(t, granteeRepoCalled)
+}

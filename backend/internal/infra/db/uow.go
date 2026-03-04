@@ -71,3 +71,9 @@ func (u *PgUoW) SessionRepo() repository.SessionRepository {
 		db: u.proxy,
 	}
 }
+
+func (u *PgUoW) PermissionRepo() repository.PermissionRepository {
+	return &PermissionRepository{
+		db: u.proxy,
+	}
+}

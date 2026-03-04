@@ -14,6 +14,9 @@ type Team struct {
 	FullName  string
 }
 
+func (t Team) GetID() int64             { return t.ID }
+func (t Team) GetType() meta.EntityType { return meta.EntityTypeTeam }
+
 func (t *Team) Validate() error {
 	errs := meta.NewEntityValidationError("Team")
 	errs.AddError(meta.ValidateFieldLength("short_name", t.ShortName, 1, 8))
