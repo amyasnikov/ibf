@@ -1,0 +1,17 @@
+package repository
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
+
+type InfraRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[infra.Infra], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error)
+	Create(ctx context.Context, teamID int64, i infra.Infra) (meta.WithMeta[infra.Infra], error)
+	Update(ctx context.Context, teamID int64, i infra.Infra) error
+	Delete(ctx context.Context, id int64) error
+}

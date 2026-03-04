@@ -35,6 +35,17 @@ CREATE TABLE team_users (
     PRIMARY KEY (user_id, team_id)
 );
 
+CREATE TABLE infras (
+    id BIGSERIAL PRIMARY KEY,
+    team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    dedup_is_suffix BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT infras_team_name_uniq UNIQUE (team_id, name)
+);
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
@@ -78,6 +89,7 @@ CREATE TABLE jobs (
 DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS data_sources;
+DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;
 DROP TABLE IF EXISTS sessions;

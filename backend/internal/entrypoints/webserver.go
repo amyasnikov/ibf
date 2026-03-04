@@ -14,6 +14,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 
 	"log/slog"
@@ -73,6 +74,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addDatafiles(protected, pool)
 	c.addUsers(protected, pool)
 	c.addTeams(protected, pool)
+	c.addInfras(protected, pool)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -149,5 +151,17 @@ func (c WebServerConfig) addTeams(r gin.IRouter, pool *pgxpool.Pool) {
 	})
 	svc := auth.NewTeamService(withReadUoW, withWriteUoW)
 	ctrl := rest.NewTeamController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addInfras(r gin.IRouter, pool *pgxpool.Pool) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW)
+	ctrl := rest.NewInfraController(svc)
 	ctrl.Register(r)
 }

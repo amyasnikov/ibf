@@ -1,0 +1,260 @@
+package infra
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+func TestInfraService_Create(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	repo := fakeInfraRepo{
+		createFunc: func(
+			ctx context.Context,
+			teamID int64,
+			i domaininfra.Infra,
+		) (meta.WithMeta[domaininfra.Infra], error) {
+			i.ID = 10
+			return meta.NewMeta(i, now, now, meta.RelatedField{Name: "Team", ID: teamID}), nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	res, err := svc.Create(ctx, InfraCreateRequest{
+		TeamID:        1,
+		Name:          "core-network",
+		Description:   "Core network infra",
+		DedupIsSuffix: true,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(10), res.ID)
+	assert.Equal(t, "core-network", res.Name)
+}
+
+func TestInfraService_CreateValidationError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeInfraUoW{infraRepo: fakeInfraRepo{}}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	_, err := svc.Create(ctx, InfraCreateRequest{
+		TeamID:        1,
+		Name:          "",
+		Description:   "desc",
+		DedupIsSuffix: false,
+	})
+	assert.ErrorContains(t, err, "field is required")
+}
+
+func TestInfraService_List(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	items := []meta.WithMeta[domaininfra.Infra]{
+		meta.NewMeta(
+			domaininfra.Infra{ID: 1, Name: "core", Description: "Core infra", DedupIsSuffix: true},
+			now,
+			now,
+			meta.RelatedField{Name: "Team", ID: 10},
+		),
+		meta.NewMeta(
+			domaininfra.Infra{ID: 2, Name: "edge", Description: "Edge infra", DedupIsSuffix: false},
+			now,
+			now,
+			meta.RelatedField{Name: "Team", ID: 10},
+		),
+	}
+
+	repo := fakeInfraRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			return len(items), nil
+		},
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domaininfra.Infra], error) {
+			return items, nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	res, err := svc.List(ctx, 1, 20)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, res.Total)
+	assert.Len(t, res.Items, 2)
+	assert.Equal(t, "core", res.Items[0].Name)
+}
+
+func TestInfraService_ListPropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeInfraRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			return 0, errors.New("count failed")
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	_, err := svc.List(ctx, 1, 10)
+	assert.ErrorContains(t, err, "count failed")
+}
+
+func TestInfraService_GetByID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	item := meta.NewMeta(
+		domaininfra.Infra{ID: 5, Name: "core", Description: "Core infra", DedupIsSuffix: true},
+		now,
+		now,
+		meta.RelatedField{Name: "Team", ID: 10},
+	)
+
+	repo := fakeInfraRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+			return item, nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	res, err := svc.GetByID(ctx, 5)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), res.ID)
+	assert.Equal(t, int64(10), res.TeamID)
+	assert.Equal(t, "core", res.Name)
+}
+
+func TestInfraService_Update(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updated domaininfra.Infra
+	repo := fakeInfraRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+			return meta.NewMeta(
+				domaininfra.Infra{
+					ID:            id,
+					Name:          "core",
+					Description:   "Core infra",
+					DedupIsSuffix: false,
+				},
+				now,
+				now,
+			), nil
+		},
+		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+			assert.Equal(t, int64(2), teamID)
+			updated = i
+			return nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	newName := "core-updated"
+	newDedup := true
+	err := svc.Update(ctx, 1, InfraUpdateRequest{
+		TeamID:        2,
+		Name:          &newName,
+		DedupIsSuffix: &newDedup,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "core-updated", updated.Name)
+	assert.True(t, updated.DedupIsSuffix)
+}
+
+func TestInfraService_UpdateNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+			return meta.NewMeta(
+				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				now,
+				now,
+				meta.RelatedField{Name: "Team", ID: 1},
+			), nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	err := svc.Update(ctx, 1, InfraUpdateRequest{TeamID: 1})
+	assert.ErrorContains(t, err, "no changes")
+}
+
+func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+			return meta.NewMeta(
+				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				now,
+				now,
+				meta.RelatedField{Name: "Team", ID: 1},
+			), nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	err := svc.Update(ctx, 1, InfraUpdateRequest{})
+	assert.ErrorContains(t, err, "team_id")
+}
+
+func TestInfraService_Delete(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var deletedID int64
+	repo := fakeInfraRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			deletedID = id
+			return nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	err := svc.Delete(ctx, 42)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(42), deletedID)
+}
+
+func TestInfraService_DeletePropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeInfraRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			return errors.New("delete failed")
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil))
+
+	err := svc.Delete(ctx, 1)
+	assert.ErrorContains(t, err, "delete failed")
+}

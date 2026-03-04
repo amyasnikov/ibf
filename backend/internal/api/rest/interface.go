@@ -10,6 +10,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	infsvc "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
@@ -92,4 +93,12 @@ type TeamService interface {
 	ListMembers(ctx context.Context, teamID int64) ([]auth.UserDTO, error)
 	AddMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
 	RemoveMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
+}
+
+type InfraService interface {
+	List(ctx context.Context, page int, pageSize int) (service.ListContainer[infsvc.Infra], error)
+	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
+	Create(ctx context.Context, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
+	Update(ctx context.Context, id int64, request infsvc.InfraUpdateRequest) error
+	Delete(ctx context.Context, id int64) error
 }

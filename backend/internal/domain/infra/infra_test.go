@@ -1,0 +1,85 @@
+package infra
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+type infraOption func(*Infra)
+
+func newValidInfra(opts ...infraOption) Infra {
+	i := Infra{
+		ID:            1,
+		Name:          "core-network",
+		Description:   "Core network infrastructure",
+		DedupIsSuffix: true,
+	}
+	for _, opt := range opts {
+		opt(&i)
+	}
+	return i
+}
+
+func withName(name string) infraOption {
+	return func(i *Infra) {
+		i.Name = name
+	}
+}
+
+func withDescription(description string) infraOption {
+	return func(i *Infra) {
+		i.Description = description
+	}
+}
+
+func TestInfraValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		opts        []infraOption
+		wantErrText string
+	}{
+		{
+			name:        "valid infra",
+			opts:        nil,
+			wantErrText: "",
+		},
+		{
+			name:        "empty name",
+			opts:        []infraOption{withName("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "name too long",
+			opts:        []infraOption{withName(strings.Repeat("n", 256))},
+			wantErrText: "field must be less than 255 characters",
+		},
+		{
+			name:        "empty description is allowed",
+			opts:        []infraOption{withDescription("")},
+			wantErrText: "",
+		},
+		{
+			name:        "very long description is allowed",
+			opts:        []infraOption{withDescription(strings.Repeat("d", 20001))},
+			wantErrText: "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			entity := newValidInfra(test.opts...)
+			err := entity.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.wantErrText)
+		})
+	}
+}

@@ -1,0 +1,95 @@
+package infra
+
+import (
+	"context"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type fakeInfraRepo struct {
+	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc func(
+		ctx context.Context,
+		opts ...repository.QueryOption,
+	) ([]meta.WithMeta[domaininfra.Infra], error)
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
+	createFunc  func(
+		ctx context.Context,
+		teamID int64,
+		i domaininfra.Infra,
+	) (meta.WithMeta[domaininfra.Infra], error)
+	updateFunc func(ctx context.Context, teamID int64, i domaininfra.Infra) error
+	deleteFunc func(ctx context.Context, id int64) error
+}
+
+func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx, opts...)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeInfraRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) ([]meta.WithMeta[domaininfra.Infra], error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
+	}
+	panic("GetList not implemented")
+}
+
+func (f fakeInfraRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeInfraRepo) Create(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+) (meta.WithMeta[domaininfra.Infra], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, teamID, i)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, teamID, i)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+type fakeInfraUoW struct {
+	infraRepo repository.InfraRepository
+}
+
+func (u fakeInfraUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeInfraUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeInfraUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeInfraUoW) InfraRepo() repository.InfraRepository {
+	return u.infraRepo
+}
+
+func withInfraUoW(uow InfraUoW, err error) WithInfraUoW {
+	return func(ctx context.Context, fn func(InfraUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}

@@ -1,0 +1,336 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type InfraAPISuite struct {
+	helpers.APISuite
+	http   httpHelpers
+	teamID int64
+}
+
+func (s *InfraAPISuite) SetupTest() {
+	s.TruncateTables("infras", "teams")
+	s.teamID = s.createTeam()
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
+	body := infraCreateRequest{
+		TeamID:      s.teamID,
+		Name:        strings.Repeat("n", 256),
+		Description: "desc",
+	}
+	resp := s.http.postJSON("/api/v1/infras", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
+	ctx := context.Background()
+	_ = s.createInfraViaRepo(ctx, "core", "Core infra", true)
+
+	body := infraCreateRequest{
+		TeamID:        s.teamID,
+		Name:          "core",
+		Description:   "Different",
+		DedupIsSuffix: false,
+	}
+	resp := s.http.postJSON("/api/v1/infras", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *InfraAPISuite) TestCreateInfraHappyPath() {
+	body := infraCreateRequest{
+		TeamID:        s.teamID,
+		Name:          "core",
+		Description:   "Core infra",
+		DedupIsSuffix: true,
+	}
+	resp := s.http.postJSON("/api/v1/infras", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var got infraCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.NotZero(got.ID)
+	s.Equal("core", got.Name)
+}
+
+func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
+	body := map[string]any{
+		"team_id":         s.teamID,
+		"name":            "core-no-desc",
+		"dedup_is_suffix": false,
+	}
+	resp := s.http.postJSON("/api/v1/infras", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created infraCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+
+	got := s.fetchInfra(created.ID)
+	s.Equal("core-no-desc", got.Name)
+	s.Equal("", got.Description)
+}
+
+func (s *InfraAPISuite) TestGetInfraByIDIncludesEmptyDescriptionKey() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core-empty-desc", "", true)
+
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var payload map[string]any
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&payload))
+	description, exists := payload["description"]
+	s.True(exists)
+	s.Equal("", description)
+}
+
+func (s *InfraAPISuite) TestGetInfraByID() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+
+	got := s.fetchInfra(id)
+	s.Equal("core", got.Name)
+	s.Equal("Core infra", got.Description)
+	s.Equal(s.teamID, got.TeamID)
+	s.True(got.DedupIsSuffix)
+}
+
+func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+
+	body := infraUpdateRequest{}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+
+	newName := "core-updated"
+	newDescription := "Updated description"
+	newDedup := false
+	body := infraUpdateRequest{
+		TeamID:        s.teamID,
+		Name:          &newName,
+		Description:   &newDescription,
+		DedupIsSuffix: &newDedup,
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchInfra(id)
+	s.Equal("core-updated", got.Name)
+	s.Equal("Updated description", got.Description)
+	s.False(got.DedupIsSuffix)
+}
+
+func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
+	resp := s.http.delete("/api/v1/infras/0")
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "invalid id")
+}
+
+func (s *InfraAPISuite) TestDeleteInfraHappyPath() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/infras/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *InfraAPISuite) TestListInfrasPagination() {
+	ctx := context.Background()
+	_ = s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	_ = s.createInfraViaRepo(ctx, "edge", "Edge infra", false)
+	_ = s.createInfraViaRepo(ctx, "dc1", "Datacenter 1", true)
+	_ = s.createInfraViaRepo(ctx, "dc2", "Datacenter 2", false)
+
+	firstPage := s.fetchInfrasPage(1, 2)
+	secondPage := s.fetchInfrasPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(4, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(4, secondPage.Total)
+	s.Len(secondPage.Items, 2)
+
+	s.assertDistinctInfraPages(firstPage.Items, secondPage.Items)
+}
+
+func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
+	ctx := context.Background()
+	_ = s.createInfraViaRepo(ctx, "core", strings.Repeat("x", 5000), true)
+
+	resp := s.http.get("/api/v1/infras?page=1&size=10")
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var payload map[string]any
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&payload))
+	items, ok := payload["items"].([]any)
+	s.Require().True(ok)
+	s.Require().NotEmpty(items)
+
+	first, ok := items[0].(map[string]any)
+	s.Require().True(ok)
+	_, hasDescription := first["description"]
+	s.False(hasDescription)
+}
+
+type infraCreateRequest struct {
+	TeamID        int64  `json:"team_id"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	DedupIsSuffix bool   `json:"dedup_is_suffix"`
+}
+
+type infraUpdateRequest struct {
+	TeamID        int64   `json:"team_id"`
+	Name          *string `json:"name,omitempty"`
+	Description   *string `json:"description,omitempty"`
+	DedupIsSuffix *bool   `json:"dedup_is_suffix,omitempty"`
+}
+
+type infraCreateResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type infraResponse struct {
+	ID            int64     `json:"id"`
+	TeamID        int64     `json:"team_id"`
+	Name          string    `json:"name"`
+	Description   string    `json:"description"`
+	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type infraListResponse struct {
+	ID            int64     `json:"id"`
+	TeamID        int64     `json:"team_id"`
+	Name          string    `json:"name"`
+	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+func (s *InfraAPISuite) fetchInfra(id int64) infraResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got infraResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *InfraAPISuite) fetchInfrasPage(page, size int) listResponse[infraListResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras?page=%d&size=%d", page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[infraListResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *InfraAPISuite) assertDistinctInfraPages(first []infraListResponse, second []infraListResponse) {
+	seen := make(map[int64]struct{}, len(first))
+	for _, item := range first {
+		seen[item.ID] = struct{}{}
+	}
+	for _, item := range second {
+		_, ok := seen[item.ID]
+		s.Require().False(ok)
+	}
+}
+
+func (s *InfraAPISuite) assertError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *InfraAPISuite) createInfraViaRepo(
+	ctx context.Context,
+	name string,
+	description string,
+	dedupIsSuffix bool,
+) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.InfraRepo().Create(ctx, s.teamID, domaininfra.Infra{
+		Name:          name,
+		Description:   description,
+		DedupIsSuffix: dedupIsSuffix,
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *InfraAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST",
+		"Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func TestInfraAPISuite(t *testing.T) {
+	suite.Run(t, new(InfraAPISuite))
+}

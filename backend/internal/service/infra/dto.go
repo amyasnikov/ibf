@@ -1,0 +1,32 @@
+package infra
+
+import "time"
+
+type InfraCreateRequest struct {
+	TeamID        int64  `json:"team_id"`
+	Name          string `json:"name"            binding:"required"`
+	Description   string `json:"description"`
+	DedupIsSuffix bool   `json:"dedup_is_suffix"`
+}
+
+type InfraCreateResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type InfraUpdateRequest struct {
+	TeamID        int64   `json:"team_id"`
+	Name          *string `json:"name"`
+	Description   *string `json:"description"`
+	DedupIsSuffix *bool   `json:"dedup_is_suffix"`
+}
+
+type Infra struct {
+	ID            int64     `json:"id"`
+	TeamID        int64     `json:"team_id"`
+	Name          string    `json:"name"`
+	Description   *string   `json:"description,omitempty"`
+	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}

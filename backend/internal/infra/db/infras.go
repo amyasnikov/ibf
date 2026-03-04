@@ -1,0 +1,169 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
+
+	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type InfraRepository struct {
+	db *connProxy
+}
+
+func (r *InfraRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("infras"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
+	var count int
+	if err := row.Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func (r *InfraRepository) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) ([]meta.WithMeta[infra.Infra], error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns("id", "team_id", "name", "description", "dedup_is_suffix", "created_at", "updated_at"),
+		sm.From("infras"),
+	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "name")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []meta.WithMeta[infra.Infra]{}
+	for rows.Next() {
+		item, err := scanInfra(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`SELECT id, team_id, name, description, dedup_is_suffix, created_at, updated_at
+		 FROM infras WHERE id = $1`, id,
+	)
+	return scanInfra(row)
+}
+
+func (r *InfraRepository) Create(
+	ctx context.Context,
+	teamID int64,
+	i infra.Infra,
+) (meta.WithMeta[infra.Infra], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`INSERT INTO infras (team_id, name, description, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id, created_at, updated_at`,
+		teamID, i.Name, i.Description, i.DedupIsSuffix,
+	)
+	var metaInfra meta.WithMeta[infra.Infra]
+	if err := row.Scan(&i.ID, &metaInfra.CreatedAt, &metaInfra.UpdatedAt); err != nil {
+		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
+			return metaInfra, dupErr
+		}
+		return metaInfra, err
+	}
+	metaInfra.SetRelatedFieldID("Team", teamID)
+	return metaInfra.WithObj(i), nil
+}
+
+func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infra) error {
+	cmdTag, err := r.db.getExec().Exec(ctx,
+		`UPDATE infras SET team_id = $2, name = $3, description = $4, dedup_is_suffix = $5,
+		 updated_at = DEFAULT WHERE id = $1`,
+		i.ID, teamID, i.Name, i.Description, i.DedupIsSuffix,
+	)
+	if err != nil {
+		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
+			return dupErr
+		}
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infras WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
+	var i infra.Infra
+	var teamID int64
+	var createdAt, updatedAt time.Time
+	if err := row.Scan(
+		&i.ID,
+		&teamID,
+		&i.Name,
+		&i.Description,
+		&i.DedupIsSuffix,
+		&createdAt,
+		&updatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[infra.Infra]{}, ErrNotFound
+		}
+		return meta.WithMeta[infra.Infra]{}, err
+	}
+	return meta.NewMeta(i, createdAt, updatedAt, meta.RelatedField{Name: "Team", ID: teamID}), nil
+}
+
+func mapInfraDuplicate(err error, i infra.Infra, teamID int64) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
+		pgErr.ConstraintName == "infras_team_name_uniq" {
+		return meta.NewDuplicateFieldError(
+			"Infra",
+			map[string]string{
+				"TeamID": strconv.FormatInt(teamID, 10),
+				"Name":   i.Name,
+			},
+		)
+	}
+	return nil
+}

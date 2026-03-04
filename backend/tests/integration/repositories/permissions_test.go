@@ -20,7 +20,7 @@ type PermissionRepositorySuite struct {
 }
 
 func (s *PermissionRepositorySuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources", "team_users", "teams", "users")
+	s.TruncateTables("data_files", "data_sources", "infras", "team_users", "teams", "users")
 }
 
 func (s *PermissionRepositorySuite) withRepo(
@@ -71,6 +71,17 @@ func (s *PermissionRepositorySuite) createDataSource(teamID int64, name string) 
 		`INSERT INTO data_sources (team_id, name, type, type_values)
 		 VALUES ($1, $2, 'local', '{}') RETURNING id`,
 		teamID, name,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *PermissionRepositorySuite) createInfra(teamID int64, name string) int64 {
+	row := s.Pool.QueryRow(s.Ctx,
+		`INSERT INTO infras (team_id, name, description, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4) RETURNING id`,
+		teamID, name, "desc", false,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))
@@ -176,6 +187,29 @@ func (s *PermissionRepositorySuite) TestGetOwnerTeamID_DataSourceNotFound() {
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		_, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeDataSource, 99999)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+// --- GetOwnerTeamID: Infra ---
+
+func (s *PermissionRepositorySuite) TestGetOwnerTeamID_Infra() {
+	ctx := context.Background()
+	teamID := s.createTeam("ALPHA", "Alpha Team")
+	infraID := s.createInfra(teamID, "core")
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		got, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfra, infraID)
+		s.Require().NoError(err)
+		s.Equal(teamID, got)
+	})
+}
+
+func (s *PermissionRepositorySuite) TestGetOwnerTeamID_InfraNotFound() {
+	ctx := context.Background()
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		_, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfra, 99999)
 		s.Require().True(errors.Is(err, db.ErrNotFound))
 	})
 }
