@@ -38,6 +38,10 @@ var granteeTeamQueries = map[meta.EntityType]string{
 		JOIN infra_tenants it ON b.tenant_id = it.id WHERE b.id = $1`,
 }
 
+var granteeMultiTeamQueries = map[meta.EntityType]string{
+	meta.EntityTypeInfra: `SELECT granted_to FROM infra_tenants WHERE infra_id = $1`,
+}
+
 func (r *PermissionRepository) GetOwnerTeamID(
 	ctx context.Context,
 	entityType meta.EntityType,
@@ -81,14 +85,43 @@ func (r *PermissionRepository) GetGranteeTeamID(
 	return teamID, nil
 }
 
-func (r *PermissionRepository) IsUserInTeam(
+func (r *PermissionRepository) GetAllGranteeTeamIDs(
 	ctx context.Context,
-	userID, teamID int64,
+	entityType meta.EntityType,
+	entityID int64,
+) ([]int64, error) {
+	query, ok := granteeMultiTeamQueries[entityType]
+	if !ok {
+		return nil, fmt.Errorf("all grantee team lookup not supported for entity type %q", entityType)
+	}
+	var teamIDs []int64
+	rows, err := r.db.getExec().Query(ctx, query, entityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID int64
+		err := rows.Scan(&teamID)
+		if err != nil {
+			return nil, err
+		}
+		teamIDs = append(teamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return teamIDs, nil
+}
+
+func (r *PermissionRepository) IsUserInTeams(
+	ctx context.Context,
+	userID int64, teamIDs ...int64,
 ) (bool, error) {
 	var exists bool
 	err := r.db.getExec().QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM team_users WHERE user_id = $1 AND team_id = $2)`,
-		userID, teamID,
+		`SELECT EXISTS(SELECT 1 FROM team_users WHERE user_id = $1 AND team_id = ANY($2))`,
+		userID, teamIDs,
 	).Scan(&exists)
 	if err != nil {
 		return false, err

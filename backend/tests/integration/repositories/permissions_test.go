@@ -20,7 +20,8 @@ type PermissionRepositorySuite struct {
 }
 
 func (s *PermissionRepositorySuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources", "infras", "team_users", "teams", "users")
+	s.ensureInfraTenantsTable()
+	s.TruncateTables("infra_tenants", "data_files", "data_sources", "infras", "team_users", "teams", "users")
 }
 
 func (s *PermissionRepositorySuite) withRepo(
@@ -88,6 +89,27 @@ func (s *PermissionRepositorySuite) createInfra(teamID int64, name string) int64
 	return id
 }
 
+func (s *PermissionRepositorySuite) ensureInfraTenantsTable() {
+	_, err := s.Pool.Exec(s.Ctx, `
+		CREATE TABLE IF NOT EXISTS infra_tenants (
+			id BIGSERIAL PRIMARY KEY,
+			infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+			granted_to BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+		)
+	`)
+	s.Require().NoError(err)
+}
+
+func (s *PermissionRepositorySuite) createInfraTenant(infraID, grantedToTeamID int64) int64 {
+	row := s.Pool.QueryRow(s.Ctx,
+		`INSERT INTO infra_tenants (infra_id, granted_to) VALUES ($1, $2) RETURNING id`,
+		infraID, grantedToTeamID,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
 func (s *PermissionRepositorySuite) createDataFile(dataSourceID int64, path string) int64 {
 	row := s.Pool.QueryRow(s.Ctx,
 		`INSERT INTO data_files (data_source_id, path, data, checksum, is_used)
@@ -99,7 +121,7 @@ func (s *PermissionRepositorySuite) createDataFile(dataSourceID int64, path stri
 	return id
 }
 
-// --- IsUserInTeam ---
+// --- IsUserInTeams ---
 
 func (s *PermissionRepositorySuite) TestIsUserInTeam_True() {
 	ctx := context.Background()
@@ -108,7 +130,7 @@ func (s *PermissionRepositorySuite) TestIsUserInTeam_True() {
 	s.addUserToTeam(userID, teamID)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		ok, err := repo.IsUserInTeam(ctx, userID, teamID)
+		ok, err := repo.IsUserInTeams(ctx, userID, teamID)
 		s.Require().NoError(err)
 		s.True(ok)
 	})
@@ -120,7 +142,7 @@ func (s *PermissionRepositorySuite) TestIsUserInTeam_False() {
 	teamID := s.createTeam("ALPHA", "Alpha Team")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		ok, err := repo.IsUserInTeam(ctx, userID, teamID)
+		ok, err := repo.IsUserInTeams(ctx, userID, teamID)
 		s.Require().NoError(err)
 		s.False(ok)
 	})
@@ -131,7 +153,7 @@ func (s *PermissionRepositorySuite) TestIsUserInTeam_NonExistentUser() {
 	teamID := s.createTeam("ALPHA", "Alpha Team")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		ok, err := repo.IsUserInTeam(ctx, 99999, teamID)
+		ok, err := repo.IsUserInTeams(ctx, 99999, teamID)
 		s.Require().NoError(err)
 		s.False(ok)
 	})
@@ -145,11 +167,11 @@ func (s *PermissionRepositorySuite) TestIsUserInTeam_MultipleTeams() {
 	s.addUserToTeam(userID, teamA)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		ok, err := repo.IsUserInTeam(ctx, userID, teamA)
+		ok, err := repo.IsUserInTeams(ctx, userID, teamA)
 		s.Require().NoError(err)
 		s.True(ok)
 
-		ok, err = repo.IsUserInTeam(ctx, userID, teamB)
+		ok, err = repo.IsUserInTeams(ctx, userID, teamB)
 		s.Require().NoError(err)
 		s.False(ok)
 	})
@@ -257,6 +279,46 @@ func (s *PermissionRepositorySuite) TestGetGranteeTeamID_UnsupportedForDataSourc
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		_, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeDataSource, 1)
+		s.Require().Error(err)
+		s.Contains(err.Error(), "not supported")
+	})
+}
+
+// --- GetAllGranteeTeamIDs ---
+
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_Empty() {
+	ctx := context.Background()
+	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
+	infraID := s.createInfra(ownerTeamID, "core")
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
+		s.Require().NoError(err)
+		s.Empty(got)
+	})
+}
+
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleTenants() {
+	ctx := context.Background()
+	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
+	granteeA := s.createTeam("BETA", "Beta Team")
+	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	infraID := s.createInfra(ownerTeamID, "core")
+	s.createInfraTenant(infraID, granteeA)
+	s.createInfraTenant(infraID, granteeB)
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
+		s.Require().NoError(err)
+		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+	})
+}
+
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_UnsupportedEntityType() {
+	ctx := context.Background()
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		_, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeDataSource, 1)
 		s.Require().Error(err)
 		s.Contains(err.Error(), "not supported")
 	})

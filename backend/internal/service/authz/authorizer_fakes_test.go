@@ -9,9 +9,10 @@ import (
 // --- Fake PermissionRepository ---
 
 type fakePermissionRepo struct {
-	getOwnerTeamIDFunc   func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error)
-	getGranteeTeamIDFunc func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error)
-	isUserInTeamFunc     func(ctx context.Context, userID, teamID int64) (bool, error)
+	getOwnerTeamIDFunc       func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error)
+	getGranteeTeamIDFunc     func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error)
+	getAllGranteeTeamIDsFunc func(ctx context.Context, entityType meta.EntityType, entityID int64) ([]int64, error)
+	isUserInTeamsFunc        func(ctx context.Context, userID int64, teamIDs ...int64) (bool, error)
 }
 
 func (f fakePermissionRepo) GetOwnerTeamID(
@@ -36,11 +37,22 @@ func (f fakePermissionRepo) GetGranteeTeamID(
 	panic("GetGranteeTeamID not implemented")
 }
 
-func (f fakePermissionRepo) IsUserInTeam(ctx context.Context, userID, teamID int64) (bool, error) {
-	if f.isUserInTeamFunc != nil {
-		return f.isUserInTeamFunc(ctx, userID, teamID)
+func (f fakePermissionRepo) GetAllGranteeTeamIDs(
+	ctx context.Context,
+	entityType meta.EntityType,
+	entityID int64,
+) ([]int64, error) {
+	if f.getAllGranteeTeamIDsFunc != nil {
+		return f.getAllGranteeTeamIDsFunc(ctx, entityType, entityID)
 	}
-	panic("IsUserInTeam not implemented")
+	panic("GetAllGranteeTeamIDs not implemented")
+}
+
+func (f fakePermissionRepo) IsUserInTeams(ctx context.Context, userID int64, teamIDs ...int64) (bool, error) {
+	if f.isUserInTeamsFunc != nil {
+		return f.isUserInTeamsFunc(ctx, userID, teamIDs...)
+	}
+	panic("IsUserInTeams not implemented")
 }
 
 // --- Fake Entity ---

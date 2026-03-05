@@ -51,7 +51,7 @@ func (a *Authorizer) RequireInfraOwner(
 	} else {
 		ownerTeamID = o.owningTeamID
 	}
-	isUserInTeam, err := repo.IsUserInTeam(ctx, caller.ID, ownerTeamID)
+	isUserInTeam, err := repo.IsUserInTeams(ctx, caller.ID, ownerTeamID)
 	if err != nil {
 		return err
 	}
@@ -92,12 +92,49 @@ func (a *Authorizer) RequireTenantGrantee(
 	} else {
 		granteeTeamID = o.granteeTeamID
 	}
-	isUserInTeam, err := repo.IsUserInTeam(ctx, caller.ID, granteeTeamID)
+	isUserInTeam, err := repo.IsUserInTeams(ctx, caller.ID, granteeTeamID)
 	if err != nil {
 		return err
 	}
 	if !isUserInTeam {
 		return meta.NewAuthorizationError("user is not in the team that is granted access to the tenant")
+	}
+	return nil
+}
+
+// user must be in a team that is granted access to any of the tenants within the infra the entity belongs to
+func (a *Authorizer) RequireAnyGrantee(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity Entity,
+	opts ...AuthorizerOption,
+) (err error) {
+	if a.disabled {
+		return
+	}
+	if caller.IsSuperuser {
+		return
+	}
+	err = a.RequireInfraOwner(ctx, repo, caller, entity, opts...)
+	if err == nil {
+		return
+	}
+	if e, ok := errors.AsType[meta.SimpleError](err); !ok || e.Kind != meta.ErrorKindAuthorization {
+		return
+	}
+	granteeTeamIDs, err := repo.GetAllGranteeTeamIDs(ctx, entity.GetType(), entity.GetID())
+	if err != nil {
+		return err
+	}
+	isUserInTeams, err := repo.IsUserInTeams(ctx, caller.ID, granteeTeamIDs...)
+	if err != nil {
+		return err
+	}
+	if !isUserInTeams {
+		return meta.NewAuthorizationError(
+			"user is not in any of the teams that are granted access to the tenants within the infra",
+		)
 	}
 	return nil
 }
