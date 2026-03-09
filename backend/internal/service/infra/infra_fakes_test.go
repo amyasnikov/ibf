@@ -74,7 +74,8 @@ func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeInfraUoW struct {
-	infraRepo repository.InfraRepository
+	infraRepo      repository.InfraRepository
+	permissionRepo repository.PermissionRepository
 }
 
 func (u fakeInfraUoW) Begin(ctx context.Context) error    { return nil }
@@ -83,6 +84,10 @@ func (u fakeInfraUoW) Rollback(ctx context.Context) error { return nil }
 
 func (u fakeInfraUoW) InfraRepo() repository.InfraRepository {
 	return u.infraRepo
+}
+
+func (u fakeInfraUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
 }
 
 func withInfraUoW(uow InfraUoW, err error) WithInfraUoW {

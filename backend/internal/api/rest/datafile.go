@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 )
 
@@ -19,93 +20,70 @@ func NewDataFileController(svc DataFileService) *DataFileController {
 }
 
 func (ctrl *DataFileController) list(r gin.IRouter) {
-	r.GET("/datasources/:id/files", func(c *gin.Context) {
-		datasourceID := extractID(c)
-		if datasourceID <= 0 {
-			return
-		}
+	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
 		var query pageQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), datasourceID, query.Page, query.Size)
+		items, err := ctrl.svc.List(c.Request.Context(), caller, datasourceID, query.Page, query.Size)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataFileController) getByID(r gin.IRouter) {
-	r.GET("/files/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		item, err := ctrl.svc.GetByID(c.Request.Context(), id)
+	r.GET("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, item)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataFileController) create(r gin.IRouter) {
-	r.POST("/datasources/:id/files", func(c *gin.Context) {
-		datasourceID := extractID(c)
-		if datasourceID <= 0 {
-			return
-		}
+	r.POST("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
 		var request data.DataFileCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), datasourceID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, datasourceID, request)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusCreated, item)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataFileController) update(r gin.IRouter) {
-	r.PATCH("/files/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
+	r.PATCH("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request data.DataFileUpdateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		err := ctrl.svc.Update(c.Request.Context(), id, request)
+		err := ctrl.svc.Update(c.Request.Context(), caller, id, request)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "data file updated"})
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataFileController) delete(r gin.IRouter) {
-	r.DELETE("/files/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		err := ctrl.svc.Delete(c.Request.Context(), id)
+	r.DELETE("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.Status(http.StatusNoContent)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataFileController) Register(r gin.IRouter) {

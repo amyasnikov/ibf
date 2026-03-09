@@ -224,7 +224,7 @@ func (s *AuthAPISuite) TestUpdateOtherUserByNonSuperuserRejected() {
 	})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.Equal(http.StatusForbidden, resp.StatusCode)
 }
 
 // --- Types ---

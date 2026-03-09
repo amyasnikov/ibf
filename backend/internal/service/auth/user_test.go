@@ -11,6 +11,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
 func TestUserService_Create(t *testing.T) {
@@ -28,7 +29,7 @@ func TestUserService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	resp, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -47,7 +48,7 @@ func TestUserService_CreateNonSuperuserRejected(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -55,7 +56,7 @@ func TestUserService_CreateNonSuperuserRejected(t *testing.T) {
 		Email:    "bob@example.com",
 		Password: "securepassword",
 	})
-	assert.ErrorContains(t, err, "only superusers can create users")
+	assert.ErrorContains(t, err, "only superusers")
 }
 
 func TestUserService_CreateValidationError(t *testing.T) {
@@ -63,7 +64,7 @@ func TestUserService_CreateValidationError(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -79,7 +80,7 @@ func TestUserService_CreateShortPassword(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -109,7 +110,7 @@ func TestUserService_List(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.List(ctx, 1, 10)
 	assert.NoError(t, err)
@@ -129,7 +130,7 @@ func TestUserService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.List(ctx, 1, 10)
 	assert.ErrorContains(t, err, "count failed")
@@ -153,7 +154,7 @@ func TestUserService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
@@ -180,7 +181,7 @@ func TestUserService_Update(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	newEmail := "newalice@example.com"
@@ -209,7 +210,7 @@ func TestUserService_UpdatePassword(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	newPassword := "newsecurepassword"
@@ -234,14 +235,14 @@ func TestUserService_UpdateNonSuperuserCannotEditOthers(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	newEmail := "hacked@example.com"
 	err := svc.Update(ctx, caller, 2, UserUpdateRequest{
 		Email: &newEmail,
 	})
-	assert.ErrorContains(t, err, "not allowed")
+	assert.ErrorContains(t, err, "only superusers")
 }
 
 func TestUserService_UpdateNoChanges(t *testing.T) {
@@ -257,7 +258,7 @@ func TestUserService_UpdateNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	err := svc.Update(ctx, caller, 1, UserUpdateRequest{})
@@ -282,7 +283,7 @@ func TestUserService_UpdateIsSuperuser(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 99, IsSuperuser: true}
 	makeSuperuser := true
@@ -306,12 +307,12 @@ func TestUserService_UpdateIsSuperuserNonSuperuserRejected(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil))
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	makeSuperuser := true
 	err := svc.Update(ctx, caller, 1, UserUpdateRequest{
 		IsSuperuser: &makeSuperuser,
 	})
-	assert.ErrorContains(t, err, "only superusers can change superuser status")
+	assert.ErrorContains(t, err, "only superusers")
 }

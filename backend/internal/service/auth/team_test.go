@@ -12,7 +12,10 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
+
+var teamSuperuserCaller = user.User{ID: 1, IsSuperuser: true}
 
 func TestTeamService_Create(t *testing.T) {
 	t.Parallel()
@@ -27,9 +30,9 @@ func TestTeamService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	resp, err := svc.Create(ctx, TeamCreateRequest{
+	resp, err := svc.Create(ctx, teamSuperuserCaller, TeamCreateRequest{
 		ShortName: "PLAT",
 		FullName:  "Platform Engineering",
 	})
@@ -43,9 +46,9 @@ func TestTeamService_CreateValidationError(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeTeamUoW{teamRepo: fakeTeamRepo{}}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := svc.Create(ctx, TeamCreateRequest{
+	_, err := svc.Create(ctx, teamSuperuserCaller, TeamCreateRequest{
 		ShortName: "lowercase",
 		FullName:  "Some team",
 	})
@@ -71,7 +74,7 @@ func TestTeamService_List(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.List(ctx, 1, 10)
 	assert.NoError(t, err)
@@ -91,7 +94,7 @@ func TestTeamService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.List(ctx, 1, 10)
 	assert.ErrorContains(t, err, "count failed")
@@ -110,7 +113,7 @@ func TestTeamService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
@@ -137,10 +140,10 @@ func TestTeamService_Update(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	newName := "NEW"
-	err := svc.Update(ctx, 1, TeamUpdateRequest{
+	err := svc.Update(ctx, teamSuperuserCaller, 1, TeamUpdateRequest{
 		ShortName: &newName,
 	})
 	assert.NoError(t, err)
@@ -166,10 +169,10 @@ func TestTeamService_UpdateFullName(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	newFullName := "New Full Name"
-	err := svc.Update(ctx, 1, TeamUpdateRequest{
+	err := svc.Update(ctx, teamSuperuserCaller, 1, TeamUpdateRequest{
 		FullName: &newFullName,
 	})
 	assert.NoError(t, err)
@@ -190,9 +193,9 @@ func TestTeamService_UpdateNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.Update(ctx, 1, TeamUpdateRequest{})
+	err := svc.Update(ctx, teamSuperuserCaller, 1, TeamUpdateRequest{})
 	assert.ErrorContains(t, err, "no changes")
 }
 
@@ -208,9 +211,9 @@ func TestTeamService_Delete(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.Delete(ctx, 42)
+	err := svc.Delete(ctx, teamSuperuserCaller, 42)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(42), deletedID)
 }
@@ -225,9 +228,9 @@ func TestTeamService_DeletePropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.Delete(ctx, 1)
+	err := svc.Delete(ctx, teamSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "delete failed")
 }
 
@@ -251,7 +254,7 @@ func TestTeamService_ListMembers(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.ListMembers(ctx, 1)
 	assert.NoError(t, err)
@@ -270,7 +273,7 @@ func TestTeamService_ListMembersTeamNotFound(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.ListMembers(ctx, 999)
 	assert.ErrorContains(t, err, "team not found")
@@ -296,9 +299,9 @@ func TestTeamService_AddMembers(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.AddMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{10, 20}})
+	err := svc.AddMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{10, 20}})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(1), addedTeamID)
 	assert.Equal(t, []int64{10, 20}, addedUserIDs)
@@ -314,9 +317,9 @@ func TestTeamService_AddMembersTeamNotFound(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.AddMembers(ctx, 999, TeamMembersRequest{UserIDs: []int64{1}})
+	err := svc.AddMembers(ctx, teamSuperuserCaller, 999, TeamMembersRequest{UserIDs: []int64{1}})
 	assert.ErrorContains(t, err, "team not found")
 }
 
@@ -336,9 +339,9 @@ func TestTeamService_AddMembersUserNotFound(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.AddMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{99}})
+	err := svc.AddMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{99}})
 	assert.ErrorContains(t, err, "users not found")
 }
 
@@ -362,9 +365,9 @@ func TestTeamService_RemoveMembers(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.RemoveMembers(ctx, 1, TeamMembersRequest{UserIDs: []int64{10}})
+	err := svc.RemoveMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{10}})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(1), removedTeamID)
 	assert.Equal(t, []int64{10}, removedUserIDs)
@@ -380,8 +383,8 @@ func TestTeamService_RemoveMembersTeamNotFound(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: teamRepo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil))
+	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.RemoveMembers(ctx, 999, TeamMembersRequest{UserIDs: []int64{1}})
+	err := svc.RemoveMembers(ctx, teamSuperuserCaller, 999, TeamMembersRequest{UserIDs: []int64{1}})
 	assert.ErrorContains(t, err, "team not found")
 }

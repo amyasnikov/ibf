@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
 type JobController struct {
@@ -48,18 +50,14 @@ func (ctrl *JobController) getByID(r gin.IRouter) {
 }
 
 func (ctrl *JobController) delete(r gin.IRouter) {
-	r.DELETE("/jobs/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		err := ctrl.svc.Delete(c.Request.Context(), id)
+	r.DELETE("/jobs/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.Status(http.StatusNoContent)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *JobController) Register(r gin.IRouter) {

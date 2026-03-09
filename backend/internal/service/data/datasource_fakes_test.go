@@ -10,6 +10,7 @@ import (
 
 type fakeDataSourceUoW struct {
 	dataSourceRepo repository.DataSourceRepository
+	permissionRepo repository.PermissionRepository
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
@@ -38,6 +39,10 @@ func (u fakeDataSourceUoW) Rollback(ctx context.Context) error {
 
 func (u fakeDataSourceUoW) DataSourceRepo() repository.DataSourceRepository {
 	return u.dataSourceRepo
+}
+
+func (u fakeDataSourceUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
 }
 
 func withDataSourceUoW(uow DataSourceUoW, err error) WithDataSourceUoW {

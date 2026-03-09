@@ -13,6 +13,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -57,6 +58,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 
 	// Auth service (needed for middleware and login/logout routes)
 	authSvc := c.buildAuthService(pool)
+	authorizer := authz.NewAuthorizer(c.DisableAuth)
 
 	// Public routes (no auth required)
 	api := r.Group("/api/v1")
@@ -67,14 +69,16 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	protected := r.Group("/api/v1")
 	if !c.DisableAuth {
 		protected.Use(rest.AuthMiddleware(authSvc))
+	} else {
+		protected.Use(rest.MockAuthMiddleware())
 	}
 
-	c.addDatasources(protected, pool, runner)
-	c.addJobs(protected, pool)
-	c.addDatafiles(protected, pool)
-	c.addUsers(protected, pool)
-	c.addTeams(protected, pool)
-	c.addInfras(protected, pool)
+	c.addDatasources(protected, pool, runner, authorizer)
+	c.addJobs(protected, pool, authorizer)
+	c.addDatafiles(protected, pool, authorizer)
+	c.addUsers(protected, pool, authorizer)
+	c.addTeams(protected, pool, authorizer)
+	c.addInfras(protected, pool, authorizer)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -94,6 +98,7 @@ func (c WebServerConfig) addDatasources(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
 	runner jobrunner.JobRunner,
+	authorizer *authz.Authorizer,
 ) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataSourceUoW {
 		return db.NewPgUoW(conn)
@@ -101,67 +106,87 @@ func (c WebServerConfig) addDatasources(
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataSourceUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, runner)
+	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, runner, authorizer)
 	ctrl := rest.NewDataSourceController(svc)
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addJobs(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addJobs(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) jobs.JobUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) jobs.JobUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := jobs.NewJobService(withReadUoW, withWriteUoW)
+	svc := jobs.NewJobService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewJobController(svc)
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addDatafiles(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addDatafiles(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := data.NewDataFileService(withReadUoW, withWriteUoW)
+	svc := data.NewDataFileService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewDataFileController(svc)
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addUsers(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addUsers(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.UserUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.UserUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := auth.NewUserService(withReadUoW, withWriteUoW)
+	svc := auth.NewUserService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewUserController(svc)
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addTeams(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addTeams(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.TeamUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.TeamUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := auth.NewTeamService(withReadUoW, withWriteUoW)
+	svc := auth.NewTeamService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewTeamController(svc)
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addInfras(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addInfras(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW)
+	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewInfraController(svc)
 	ctrl.Register(r)
 }

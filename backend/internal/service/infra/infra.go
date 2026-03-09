@@ -5,19 +5,26 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type InfraService struct {
-	withUoW   WithInfraUoW
-	withUoWTX WithInfraUoW
+	withUoW    WithInfraUoW
+	withUoWTX  WithInfraUoW
+	authorizer OwnerAuthorizer
 }
 
-func NewInfraService(withReadUoW, withWriteUoW WithInfraUoW) *InfraService {
+func NewInfraService(
+	withReadUoW, withWriteUoW WithInfraUoW,
+	authorizer OwnerAuthorizer,
+) *InfraService {
 	return &InfraService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		authorizer: authorizer,
 	}
 }
 
@@ -65,11 +72,20 @@ func (s *InfraService) GetByID(ctx context.Context, id int64) (res Infra, e erro
 
 func (s *InfraService) Create(
 	ctx context.Context,
+	caller user.User,
 	request InfraCreateRequest,
 ) (res InfraCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraUoW) error {
 		if request.TeamID <= 0 {
 			return meta.NewEntityValErrorField("Infra", "team_id", "field is required")
+		}
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			team.Team{ID: request.TeamID},
+		); err != nil {
+			return err
 		}
 		i := domaininfra.Infra{
 			Name:          request.Name,
@@ -94,12 +110,16 @@ func (s *InfraService) Create(
 
 func (s *InfraService) Update(
 	ctx context.Context,
+	caller user.User,
 	id int64,
 	request InfraUpdateRequest,
 ) error {
 	return s.withUoWTX(ctx, func(uow InfraUoW) error {
 		item, err := uow.InfraRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		if request.TeamID <= 0 {
@@ -133,8 +153,15 @@ func (s *InfraService) Update(
 	})
 }
 
-func (s *InfraService) Delete(ctx context.Context, id int64) error {
+func (s *InfraService) Delete(ctx context.Context, caller user.User, id int64) error {
 	return s.withUoWTX(ctx, func(uow InfraUoW) error {
+		item, err := uow.InfraRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
 		return uow.InfraRepo().Delete(ctx, id)
 	})
 }

@@ -27,8 +27,8 @@ func (a *Authorizer) RequireSuperuser(ctx context.Context, caller user.User) err
 	return nil
 }
 
-// user must be in a team that owns the infra the entity belongs to
-func (a *Authorizer) RequireInfraOwner(
+// user must be in a team that owns the entity
+func (a *Authorizer) RequireOwner(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
@@ -76,7 +76,7 @@ func (a *Authorizer) RequireTenantGrantee(
 	if caller.IsSuperuser {
 		return
 	}
-	err = a.RequireInfraOwner(ctx, repo, caller, entity, opts...)
+	err = a.RequireOwner(ctx, repo, caller, entity, opts...)
 	if err == nil {
 		return
 	}
@@ -116,7 +116,7 @@ func (a *Authorizer) RequireAnyGrantee(
 	if caller.IsSuperuser {
 		return
 	}
-	err = a.RequireInfraOwner(ctx, repo, caller, entity, opts...)
+	err = a.RequireOwner(ctx, repo, caller, entity, opts...)
 	if err == nil {
 		return
 	}

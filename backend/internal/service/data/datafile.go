@@ -5,27 +5,32 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type DataFileService struct {
-	withUoW   WithDataFileUoW
-	withUoWTX WithDataFileUoW
+	withUoW    WithDataFileUoW
+	withUoWTX  WithDataFileUoW
+	authorizer InfraOwnerAuthorizer
 }
 
 func NewDataFileService(
 	withReadUoW WithDataFileUoW,
 	withWriteUoW WithDataFileUoW,
+	authorizer InfraOwnerAuthorizer,
 ) *DataFileService {
 	return &DataFileService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		authorizer: authorizer,
 	}
 }
 
 func (s *DataFileService) List(
 	ctx context.Context,
+	caller user.User,
 	dsID int64,
 	page int,
 	pageSize int,
@@ -36,6 +41,14 @@ func (s *DataFileService) List(
 		repository.WithPageSize(pageSize),
 	}
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			datasource.GenericDataSource{ID: dsID},
+		); err != nil {
+			return err
+		}
 		count, err := uow.DataFileRepo().Count(ctx, repository.WithDataSourceID(dsID))
 		if err != nil {
 			return err
@@ -55,10 +68,13 @@ func (s *DataFileService) List(
 	return res, e
 }
 
-func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFull, e error) {
+func (s *DataFileService) GetByID(ctx context.Context, caller user.User, id int64) (res DataFileFull, e error) {
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		item, err := uow.DataFileRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		err = uow.DataFileRepo().FillContents(ctx, &item.Obj)
@@ -77,10 +93,19 @@ func (s *DataFileService) GetByID(ctx context.Context, id int64) (res DataFileFu
 
 func (s *DataFileService) Create(
 	ctx context.Context,
+	caller user.User,
 	dsID int64,
 	request DataFileCreateRequest,
 ) (res DataFileCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataFileUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			datasource.GenericDataSource{ID: dsID},
+		); err != nil {
+			return err
+		}
 		if err := s.getAndCheckDataSource(ctx, dsID, uow); err != nil {
 			return err
 		}
@@ -126,12 +151,16 @@ func (s *DataFileService) getAndCheckDataSource(
 
 func (s *DataFileService) Update(
 	ctx context.Context,
+	caller user.User,
 	id int64,
 	request DataFileUpdateRequest,
 ) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
 		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, datafile.Obj); err != nil {
 			return err
 		}
 		ds_id := datafile.GetRelatedFieldID("DataSource")
@@ -158,8 +187,16 @@ func (s *DataFileService) Update(
 	})
 }
 
-func (s *DataFileService) Delete(ctx context.Context, id int64) error {
+func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64) error {
 	return s.withUoWTX(ctx, func(uow DataFileUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			datasource.DataFile{ID: id},
+		); err != nil {
+			return err
+		}
 		ds, err := uow.DataSourceRepo().GetByDataFileID(ctx, id)
 		if err != nil {
 			return err

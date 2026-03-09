@@ -7,6 +7,8 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -15,25 +17,29 @@ import (
 )
 
 type DataSourceService struct {
-	withUoW   WithDataSourceUoW
-	withUoWTX WithDataSourceUoW
-	jobRunner portsjobrunner.JobRunner
+	withUoW    WithDataSourceUoW
+	withUoWTX  WithDataSourceUoW
+	jobRunner  portsjobrunner.JobRunner
+	authorizer InfraOwnerAuthorizer
 }
 
 func NewDataSourceService(
 	withReadUoW WithDataSourceUoW,
 	withWriteUoW WithDataSourceUoW,
 	jobRunner portsjobrunner.JobRunner,
+	authorizer InfraOwnerAuthorizer,
 ) *DataSourceService {
 	return &DataSourceService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
-		jobRunner: jobRunner,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		jobRunner:  jobRunner,
+		authorizer: authorizer,
 	}
 }
 
 func (s *DataSourceService) List(
 	ctx context.Context,
+	caller user.User,
 	teamID int64,
 	page int,
 	pageSize int,
@@ -44,6 +50,14 @@ func (s *DataSourceService) List(
 		repository.WithPageSize(pageSize),
 	}
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			team.Team{ID: teamID},
+		); err != nil {
+			return err
+		}
 		count, err := uow.DataSourceRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
@@ -63,10 +77,13 @@ func (s *DataSourceService) List(
 	return res, e
 }
 
-func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSource, e error) {
+func (s *DataSourceService) GetByID(ctx context.Context, caller user.User, id int64) (res DataSource, e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		item, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		res = mapDataSource(item)
@@ -78,10 +95,19 @@ func (s *DataSourceService) GetByID(ctx context.Context, id int64) (res DataSour
 
 func (s *DataSourceService) Create(
 	ctx context.Context,
+	caller user.User,
 	teamID int64,
 	request DataSourceCreateRequest,
 ) (res DataSourceCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			team.Team{ID: teamID},
+		); err != nil {
+			return err
+		}
 		typ, err := datasource.ParseDataSourceType(request.Type)
 		if err != nil {
 			return meta.NewEntityValErrorField("Data Source", "type", err.Error())
@@ -110,6 +136,7 @@ func (s *DataSourceService) Create(
 
 func (s *DataSourceService) Update(
 	ctx context.Context,
+	caller user.User,
 	id int64,
 	request DataSourceUpdateRequest,
 ) error {
@@ -117,6 +144,9 @@ func (s *DataSourceService) Update(
 		changes := false
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
 		if request.Name != nil {
@@ -141,8 +171,15 @@ func (s *DataSourceService) Update(
 	})
 }
 
-func (s *DataSourceService) Delete(ctx context.Context, id int64) error {
+func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int64) error {
 	return s.withUoWTX(ctx, func(uow DataSourceUoW) error {
+		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
+			return err
+		}
 		return uow.DataSourceRepo().Delete(ctx, id)
 	})
 }
@@ -155,10 +192,13 @@ func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataS
 	return res
 }
 
-func (s *DataSourceService) ScheduleSync(ctx context.Context, id int64) (res jobs.Job, e error) {
+func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, id int64) (res jobs.Job, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
 		if !ds.Obj.Syncable {

@@ -30,6 +30,20 @@ func AuthMiddleware(authSvc AuthService) gin.HandlerFunc {
 	}
 }
 
+func MockAuthMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		mockUser := user.User{
+			ID:          1,
+			Username:    "mock",
+			Email:       "mock@example.com",
+			IsSuperuser: true,
+		}
+		ctx := user.ContextWithUser(c.Request.Context(), mockUser)
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	}
+}
+
 func CORSMiddleware(allowedOrigins []string) gin.HandlerFunc {
 	return cors.New(cors.Config{
 		AllowOrigins:     allowedOrigins,

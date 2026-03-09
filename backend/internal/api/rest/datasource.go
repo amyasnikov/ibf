@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 )
 
@@ -19,108 +20,81 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 }
 
 func (ctrl *DataSourceController) list(r gin.IRouter) {
-	r.GET("/teams/:id/datasources", func(c *gin.Context) {
-		teamID := extractID(c)
-		if teamID <= 0 {
-			return
-		}
+	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
 		var query pageQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), teamID, query.Page, query.Size)
+		items, err := ctrl.svc.List(c.Request.Context(), caller, teamID, query.Page, query.Size)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) getByID(r gin.IRouter) {
-	r.GET("/datasources/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		item, err := ctrl.svc.GetByID(c.Request.Context(), id)
+	r.GET("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, item)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) create(r gin.IRouter) {
-	r.POST("/teams/:id/datasources", func(c *gin.Context) {
-		teamID := extractID(c)
-		if teamID <= 0 {
-			return
-		}
+	r.POST("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
 		var request data.DataSourceCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), teamID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, teamID, request)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusCreated, item)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) update(r gin.IRouter) {
-	r.PATCH("/datasources/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
+	r.PATCH("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request data.DataSourceUpdateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
-		err := ctrl.svc.Update(c.Request.Context(), id, request)
+		err := ctrl.svc.Update(c.Request.Context(), caller, id, request)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "data source updated"})
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) delete(r gin.IRouter) {
-	r.DELETE("/datasources/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		err := ctrl.svc.Delete(c.Request.Context(), id)
+	r.DELETE("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.Status(http.StatusNoContent)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) scheduleSync(r gin.IRouter) {
-	r.POST("/datasources/:id/sync", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		job, err := ctrl.svc.ScheduleSync(c.Request.Context(), id)
+	r.POST("/datasources/:id/sync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		job, err := ctrl.svc.ScheduleSync(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, job)
-	})
+		return nil
+	}))
 }
 
 func (ctrl *DataSourceController) Register(r gin.IRouter) {

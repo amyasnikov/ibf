@@ -16,6 +16,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
 func TestDataSourceService_List(t *testing.T) {
@@ -62,9 +63,14 @@ func TestDataSourceService_List(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	res, err := service.List(ctx, 10, 3, 50)
+	res, err := service.List(ctx, superuserCaller, 10, 3, 50)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.Equal(t, 3, res.Page)
@@ -92,9 +98,14 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.List(ctx, 10, 1, 10)
+	_, err := service.List(ctx, superuserCaller, 10, 1, 10)
 	assert.ErrorContains(t, err, "count failed")
 }
 
@@ -120,9 +131,14 @@ func TestDataSourceService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	res, err := service.GetByID(ctx, 9)
+	res, err := service.GetByID(ctx, superuserCaller, 9)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(9), res.ID)
 	assert.Equal(t, "source", res.Name)
@@ -149,9 +165,14 @@ func TestDataSourceService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	res, err := service.Create(ctx, 10, DataSourceCreateRequest{
+	res, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
 		Name: "local-source",
 		Type: "local",
 	})
@@ -169,9 +190,14 @@ func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
+	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
 		Name: "bad",
 		Type: "unknown",
 	})
@@ -183,9 +209,14 @@ func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
+	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
 		Name: "git-source",
 		Type: "git",
 		TypeValues: map[string]any{
@@ -202,9 +233,14 @@ func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeDataSourceUoW{dataSourceRepo: fakeDataSourceRepo{}}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.Create(ctx, 10, DataSourceCreateRequest{
+	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
 		Name: "git-source",
 		Type: "git",
 		TypeValues: map[string]any{
@@ -238,10 +274,15 @@ func TestDataSourceService_UpdateLocalName(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
 	name := "new-name"
-	err := service.Update(ctx, 2, DataSourceUpdateRequest{Name: &name})
+	err := service.Update(ctx, superuserCaller, 2, DataSourceUpdateRequest{Name: &name})
 	assert.NoError(t, err)
 	assert.Equal(t, "new-name", updated.Name)
 }
@@ -272,9 +313,14 @@ func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	err := service.Update(ctx, 5, DataSourceUpdateRequest{
+	err := service.Update(ctx, superuserCaller, 5, DataSourceUpdateRequest{
 		TypeValues: map[string]any{
 			"branch": "develop",
 		},
@@ -301,9 +347,14 @@ func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	err := service.Update(ctx, 1, DataSourceUpdateRequest{})
+	err := service.Update(ctx, superuserCaller, 1, DataSourceUpdateRequest{})
 	assert.ErrorContains(t, err, "no changes to update")
 }
 
@@ -333,9 +384,14 @@ func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	err := service.Update(ctx, 1, DataSourceUpdateRequest{
+	err := service.Update(ctx, superuserCaller, 1, DataSourceUpdateRequest{
 		TypeValues: map[string]any{
 			"branch":  "dev",
 			"unknown": "value",
@@ -368,9 +424,14 @@ func TestDataSourceService_UpdateRejectsInvalidTypeValue(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	err := service.Update(ctx, 1, DataSourceUpdateRequest{
+	err := service.Update(ctx, superuserCaller, 1, DataSourceUpdateRequest{
 		TypeValues: map[string]any{
 			"url": 123,
 		},
@@ -385,15 +446,29 @@ func TestDataSourceService_Delete(t *testing.T) {
 	deletedID := int64(0)
 
 	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:         id,
+				Name:       "local-source",
+				Type:       datasource.DataSourceTypeLocal,
+				TypeValues: map[string]any{},
+			}
+			return meta.NewMeta(ds, time.Now(), time.Now()), nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	err := service.Delete(ctx, 13)
+	err := service.Delete(ctx, superuserCaller, 13)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(13), deletedID)
 }
@@ -436,9 +511,14 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), jobRunner)
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
 
-	res, err := service.ScheduleSync(ctx, 44)
+	res, err := service.ScheduleSync(ctx, superuserCaller, 44)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(99), res.ID)
 	assert.Equal(t, "sync", res.Workflow)
@@ -469,9 +549,14 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.ScheduleSync(ctx, 1)
+	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
 	assert.ErrorContains(t, err, "data source sync is not available")
 }
 
@@ -493,9 +578,14 @@ func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), fakeJobRunner{})
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.ScheduleSync(ctx, 1)
+	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
 	assert.ErrorContains(t, err, "data source sync is not available")
 }
 
@@ -525,8 +615,13 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
-	service := NewDataSourceService(withDataSourceUoW(uow, nil), withDataSourceUoW(uow, nil), jobRunner)
+	service := NewDataSourceService(
+		withDataSourceUoW(uow, nil),
+		withDataSourceUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
 
-	_, err := service.ScheduleSync(ctx, 1)
+	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
 	assert.ErrorContains(t, err, "job runner failed")
 }

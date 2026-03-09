@@ -10,6 +10,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
 type AddSuperuserConfig struct {
@@ -49,5 +50,5 @@ func (c AddSuperuserConfig) buildUserService(pool *pgxpool.Pool) *auth.UserServi
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.UserUoW {
 		return db.NewPgUoW(conn)
 	})
-	return auth.NewUserService(withReadUoW, withWriteUoW)
+	return auth.NewUserService(withReadUoW, withWriteUoW, authz.NewAuthorizer(false))
 }

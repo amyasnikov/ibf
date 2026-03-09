@@ -181,6 +181,7 @@ func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
 type fakeDataFileUoW struct {
 	dataFileRepo   repository.DataFileRepository
 	dataSourceRepo repository.DataSourceRepository
+	permissionRepo repository.PermissionRepository
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
@@ -213,6 +214,10 @@ func (u fakeDataFileUoW) DataFileRepo() repository.DataFileRepository {
 
 func (u fakeDataFileUoW) DataSourceRepo() repository.DataSourceRepository {
 	return u.dataSourceRepo
+}
+
+func (u fakeDataFileUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
 }
 
 func withDataFileUoW(uow DataFileUoW, err error) WithDataFileUoW {

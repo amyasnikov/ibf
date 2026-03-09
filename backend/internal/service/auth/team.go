@@ -5,26 +5,36 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type TeamService struct {
-	withUoW   WithTeamUoW
-	withUoWTX WithTeamUoW
+	withUoW    WithTeamUoW
+	withUoWTX  WithTeamUoW
+	authorizer SuperuserAuthorizer
 }
 
-func NewTeamService(withReadUoW, withWriteUoW WithTeamUoW) *TeamService {
+func NewTeamService(
+	withReadUoW, withWriteUoW WithTeamUoW,
+	authorizer SuperuserAuthorizer,
+) *TeamService {
 	return &TeamService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		authorizer: authorizer,
 	}
 }
 
 func (s *TeamService) Create(
 	ctx context.Context,
+	caller user.User,
 	request TeamCreateRequest,
 ) (res TeamCreateResponse, e error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
+	}
 	e = s.withUoWTX(ctx, func(uow TeamUoW) error {
 		t := team.Team{
 			ShortName: request.ShortName,
@@ -89,9 +99,13 @@ func (s *TeamService) GetByID(ctx context.Context, id int64) (res TeamDTO, e err
 
 func (s *TeamService) Update(
 	ctx context.Context,
+	caller user.User,
 	id int64,
 	request TeamUpdateRequest,
 ) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
 	return s.withUoWTX(ctx, func(uow TeamUoW) error {
 		metaTeam, err := uow.TeamRepo().GetByID(ctx, id)
 		if err != nil {
@@ -119,7 +133,10 @@ func (s *TeamService) Update(
 	})
 }
 
-func (s *TeamService) Delete(ctx context.Context, id int64) error {
+func (s *TeamService) Delete(ctx context.Context, caller user.User, id int64) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
 	return s.withUoWTX(ctx, func(uow TeamUoW) error {
 		return uow.TeamRepo().Delete(ctx, id)
 	})
@@ -140,7 +157,15 @@ func (s *TeamService) ListMembers(ctx context.Context, teamID int64) (res []User
 	return res, e
 }
 
-func (s *TeamService) AddMembers(ctx context.Context, teamID int64, request TeamMembersRequest) error {
+func (s *TeamService) AddMembers(
+	ctx context.Context,
+	caller user.User,
+	teamID int64,
+	request TeamMembersRequest,
+) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
 	return s.withUoWTX(ctx, func(uow TeamUoW) error {
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err
@@ -149,7 +174,15 @@ func (s *TeamService) AddMembers(ctx context.Context, teamID int64, request Team
 	})
 }
 
-func (s *TeamService) RemoveMembers(ctx context.Context, teamID int64, request TeamMembersRequest) error {
+func (s *TeamService) RemoveMembers(
+	ctx context.Context,
+	caller user.User,
+	teamID int64,
+	request TeamMembersRequest,
+) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
 	return s.withUoWTX(ctx, func(uow TeamUoW) error {
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err

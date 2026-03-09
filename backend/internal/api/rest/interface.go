@@ -17,36 +17,40 @@ import (
 type DataSourceService interface {
 	List(
 		ctx context.Context,
+		caller user.User,
 		teamID int64,
 		page int,
 		pageSize int,
 	) (service.ListContainer[data.DataSource], error)
-	GetByID(ctx context.Context, id int64) (data.DataSource, error)
+	GetByID(ctx context.Context, caller user.User, id int64) (data.DataSource, error)
 	Create(
 		ctx context.Context,
+		caller user.User,
 		teamID int64,
 		request data.DataSourceCreateRequest,
 	) (data.DataSourceCreateResponse, error)
-	Update(ctx context.Context, id int64, request data.DataSourceUpdateRequest) error
-	Delete(ctx context.Context, id int64) error
-	ScheduleSync(ctx context.Context, id int64) (jobs.Job, error)
+	Update(ctx context.Context, caller user.User, id int64, request data.DataSourceUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+	ScheduleSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }
 
 type DataFileService interface {
 	List(
 		ctx context.Context,
+		caller user.User,
 		datasourceId int64,
 		page int,
 		pageSize int,
 	) (service.ListContainer[data.DataFileBrief], error)
-	GetByID(ctx context.Context, id int64) (data.DataFileFull, error)
+	GetByID(ctx context.Context, caller user.User, id int64) (data.DataFileFull, error)
 	Create(
 		ctx context.Context,
+		caller user.User,
 		datasourceId int64,
 		request data.DataFileCreateRequest,
 	) (data.DataFileCreateResponse, error)
-	Update(ctx context.Context, id int64, request data.DataFileUpdateRequest) error
-	Delete(ctx context.Context, id int64) error
+	Update(ctx context.Context, caller user.User, id int64, request data.DataFileUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
 type JobService interface {
@@ -56,7 +60,7 @@ type JobService interface {
 		page int,
 		pageSize int,
 	) (service.ListContainer[jobs.Job], error)
-	Delete(ctx context.Context, id int64) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
 type Controller interface {
@@ -87,18 +91,18 @@ type UserService interface {
 type TeamService interface {
 	List(ctx context.Context, page int, pageSize int) (service.ListContainer[auth.TeamDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.TeamDTO, error)
-	Create(ctx context.Context, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
-	Update(ctx context.Context, id int64, request auth.TeamUpdateRequest) error
-	Delete(ctx context.Context, id int64) error
+	Create(ctx context.Context, caller user.User, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
+	Update(ctx context.Context, caller user.User, id int64, request auth.TeamUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 	ListMembers(ctx context.Context, teamID int64) ([]auth.UserDTO, error)
-	AddMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
-	RemoveMembers(ctx context.Context, teamID int64, request auth.TeamMembersRequest) error
+	AddMembers(ctx context.Context, caller user.User, teamID int64, request auth.TeamMembersRequest) error
+	RemoveMembers(ctx context.Context, caller user.User, teamID int64, request auth.TeamMembersRequest) error
 }
 
 type InfraService interface {
 	List(ctx context.Context, page int, pageSize int) (service.ListContainer[infsvc.Infra], error)
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
-	Create(ctx context.Context, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
-	Update(ctx context.Context, id int64, request infsvc.InfraUpdateRequest) error
-	Delete(ctx context.Context, id int64) error
+	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
+	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 }

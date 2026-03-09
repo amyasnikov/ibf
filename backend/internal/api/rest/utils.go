@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 )
 
@@ -94,4 +95,38 @@ func setSessionCookie(c *gin.Context, sessionID string, maxAge time.Duration) {
 
 func clearSessionCookie(c *gin.Context) {
 	c.SetCookie(sessionCookieName, "", -1, "/", "", false, true)
+}
+
+func handler(fn func(c *gin.Context, caller user.User) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		caller, ok := user.UserFromContext(c.Request.Context())
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			return
+		}
+		err := fn(c, caller)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+	}
+}
+
+func handlerWithId(fn func(c *gin.Context, caller user.User, id int64) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		caller, ok := user.UserFromContext(c.Request.Context())
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			return
+		}
+		id := extractID(c)
+		if id <= 0 {
+			return
+		}
+		err := fn(c, caller, id)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+	}
 }

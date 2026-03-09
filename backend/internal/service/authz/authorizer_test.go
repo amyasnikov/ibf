@@ -51,23 +51,23 @@ func TestRequireSuperuser_DisabledBypasses(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-// --- RequireInfraOwner ---
+// --- RequireOwner ---
 
-func TestRequireInfraOwner_SuperuserBypasses(t *testing.T) {
+func TestRequireOwner_SuperuserBypasses(t *testing.T) {
 	t.Parallel()
 	repo := fakePermissionRepo{}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, superuser(), entity(10, meta.EntityTypeDataSource))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, superuser(), entity(10, meta.EntityTypeDataSource))
 	assert.NoError(t, err)
 }
 
-func TestRequireInfraOwner_DisabledBypasses(t *testing.T) {
+func TestRequireOwner_DisabledBypasses(t *testing.T) {
 	t.Parallel()
 	repo := fakePermissionRepo{}
-	err := disabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	err := disabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
 	assert.NoError(t, err)
 }
 
-func TestRequireInfraOwner_UserInOwnerTeam(t *testing.T) {
+func TestRequireOwner_UserInOwnerTeam(t *testing.T) {
 	t.Parallel()
 	repo := fakePermissionRepo{
 		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
@@ -77,11 +77,11 @@ func TestRequireInfraOwner_UserInOwnerTeam(t *testing.T) {
 			return userID == 5 && teamIDs[0] == 100, nil
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
 	assert.NoError(t, err)
 }
 
-func TestRequireInfraOwner_UserNotInOwnerTeam(t *testing.T) {
+func TestRequireOwner_UserNotInOwnerTeam(t *testing.T) {
 	t.Parallel()
 	repo := fakePermissionRepo{
 		getOwnerTeamIDFunc: func(_ context.Context, _ meta.EntityType, _ int64) (int64, error) {
@@ -91,12 +91,12 @@ func TestRequireInfraOwner_UserNotInOwnerTeam(t *testing.T) {
 			return false, nil
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
 	assert.Error(t, err)
 	assert.ErrorContains(t, err, "not in the team that owns")
 }
 
-func TestRequireInfraOwner_GetOwnerTeamIDError(t *testing.T) {
+func TestRequireOwner_GetOwnerTeamIDError(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db connection failed")
 	repo := fakePermissionRepo{
@@ -104,11 +104,11 @@ func TestRequireInfraOwner_GetOwnerTeamIDError(t *testing.T) {
 			return 0, dbErr
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
 	assert.ErrorIs(t, err, dbErr)
 }
 
-func TestRequireInfraOwner_IsUserInTeamError(t *testing.T) {
+func TestRequireOwner_IsUserInTeamError(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db connection failed")
 	repo := fakePermissionRepo{
@@ -119,11 +119,11 @@ func TestRequireInfraOwner_IsUserInTeamError(t *testing.T) {
 			return false, dbErr
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource))
 	assert.ErrorIs(t, err, dbErr)
 }
 
-func TestRequireInfraOwner_PassesEntityTypeAndID(t *testing.T) {
+func TestRequireOwner_PassesEntityTypeAndID(t *testing.T) {
 	t.Parallel()
 	var capturedType meta.EntityType
 	var capturedID int64
@@ -137,13 +137,13 @@ func TestRequireInfraOwner_PassesEntityTypeAndID(t *testing.T) {
 			return true, nil
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(context.Background(), repo, regularUser(5), entity(42, meta.EntityTypeDataFile))
+	err := enabledAuthorizer().RequireOwner(context.Background(), repo, regularUser(5), entity(42, meta.EntityTypeDataFile))
 	assert.NoError(t, err)
 	assert.Equal(t, meta.EntityTypeDataFile, capturedType)
 	assert.Equal(t, int64(42), capturedID)
 }
 
-func TestRequireInfraOwner_WithOwningTeamIDSkipsRepoLookup(t *testing.T) {
+func TestRequireOwner_WithOwningTeamIDSkipsRepoLookup(t *testing.T) {
 	t.Parallel()
 	repoCalled := false
 	repo := fakePermissionRepo{
@@ -155,7 +155,7 @@ func TestRequireInfraOwner_WithOwningTeamIDSkipsRepoLookup(t *testing.T) {
 			return userID == 5 && teamIDs[0] == 300, nil
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(
+	err := enabledAuthorizer().RequireOwner(
 		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource),
 		WithOwningTeamID(300),
 	)
@@ -163,14 +163,14 @@ func TestRequireInfraOwner_WithOwningTeamIDSkipsRepoLookup(t *testing.T) {
 	assert.False(t, repoCalled)
 }
 
-func TestRequireInfraOwner_WithOwningTeamIDStillChecksTeamMembership(t *testing.T) {
+func TestRequireOwner_WithOwningTeamIDStillChecksTeamMembership(t *testing.T) {
 	t.Parallel()
 	repo := fakePermissionRepo{
 		isUserInTeamsFunc: func(_ context.Context, _ int64, _ ...int64) (bool, error) {
 			return false, nil
 		},
 	}
-	err := enabledAuthorizer().RequireInfraOwner(
+	err := enabledAuthorizer().RequireOwner(
 		context.Background(), repo, regularUser(5), entity(10, meta.EntityTypeDataSource),
 		WithOwningTeamID(300),
 	)

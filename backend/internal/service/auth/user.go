@@ -10,14 +10,19 @@ import (
 )
 
 type UserService struct {
-	withUoW   WithUserUoW
-	withUoWTX WithUserUoW
+	withUoW    WithUserUoW
+	withUoWTX  WithUserUoW
+	authorizer SuperuserAuthorizer
 }
 
-func NewUserService(withReadUoW, withWriteUoW WithUserUoW) *UserService {
+func NewUserService(
+	withReadUoW, withWriteUoW WithUserUoW,
+	authorizer SuperuserAuthorizer,
+) *UserService {
 	return &UserService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		authorizer: authorizer,
 	}
 }
 
@@ -26,8 +31,8 @@ func (s *UserService) Create(
 	caller user.User,
 	request UserCreateRequest,
 ) (res UserCreateResponse, e error) {
-	if !caller.IsSuperuser {
-		return res, meta.NewAuthorizationError("only superusers can create users")
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
 	}
 	e = s.withUoWTX(ctx, func(uow UserUoW) error {
 		u := user.User{
@@ -111,8 +116,8 @@ func (s *UserService) Update(
 		if err != nil {
 			return err
 		}
-		if !caller.IsSuperuser && caller.ID != metaUser.Obj.ID {
-			return meta.NewEntityValErrorGeneral("User", "not allowed to update this user")
+		if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil && caller.ID != metaUser.Obj.ID {
+			return err
 		}
 
 		changes := false
@@ -129,8 +134,8 @@ func (s *UserService) Update(
 			changes = true
 		}
 		if request.IsSuperuser != nil {
-			if !caller.IsSuperuser {
-				return meta.NewEntityValErrorGeneral("User", "only superusers can change superuser status")
+			if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+				return err
 			}
 			u.IsSuperuser = *request.IsSuperuser
 			changes = true

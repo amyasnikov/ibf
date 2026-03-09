@@ -6,19 +6,25 @@ import (
 	"errors"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type JobService struct {
-	withUoW   WithJobUoW
-	withUoWTX WithJobUoW
+	withUoW    WithJobUoW
+	withUoWTX  WithJobUoW
+	authorizer SuperuserAuthorizer
 }
 
-func NewJobService(withReadUoW, withWriteUoW WithJobUoW) *JobService {
+func NewJobService(
+	withReadUoW, withWriteUoW WithJobUoW,
+	authorizer SuperuserAuthorizer,
+) *JobService {
 	return &JobService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		authorizer: authorizer,
 	}
 }
 
@@ -71,7 +77,10 @@ func (s *JobService) GetAllPage(
 	return res, e
 }
 
-func (s *JobService) Delete(ctx context.Context, id int64) error {
+func (s *JobService) Delete(ctx context.Context, caller user.User, id int64) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
 	return s.withUoWTX(ctx, func(uow JobUoW) error {
 		return uow.JobRepo().Delete(ctx, id)
 	})

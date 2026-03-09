@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
@@ -29,3 +30,7 @@ type TeamUoW interface {
 }
 
 type WithTeamUoW func(context.Context, func(TeamUoW) error) error
+
+type SuperuserAuthorizer interface {
+	RequireSuperuser(ctx context.Context, caller user.User) error
+}
