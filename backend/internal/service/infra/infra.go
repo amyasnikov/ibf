@@ -90,6 +90,7 @@ func (s *InfraService) Create(
 		i := domaininfra.Infra{
 			Name:          request.Name,
 			Description:   request.Description,
+			Type:          domaininfra.InfraType(request.Type),
 			DedupIsSuffix: request.DedupIsSuffix,
 		}
 		if err := i.Validate(); err != nil {
@@ -139,6 +140,10 @@ func (s *InfraService) Update(
 			i.Description = *request.Description
 			changes = true
 		}
+		if request.Type != nil {
+			i.Type = domaininfra.InfraType(*request.Type)
+			changes = true
+		}
 		if request.DedupIsSuffix != nil {
 			i.DedupIsSuffix = *request.DedupIsSuffix
 			changes = true
@@ -173,6 +178,7 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 		TeamID:        item.GetRelatedFieldID("Team"),
 		Name:          item.Obj.Name,
 		Description:   &description,
+		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
@@ -187,6 +193,7 @@ func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
 			TeamID:        item.GetRelatedFieldID("Team"),
 			Name:          item.Obj.Name,
 			Description:   nil,
+			Type:          string(item.Obj.Type),
 			DedupIsSuffix: item.Obj.DedupIsSuffix,
 			CreatedAt:     item.CreatedAt,
 			UpdatedAt:     item.UpdatedAt,

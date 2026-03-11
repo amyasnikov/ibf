@@ -14,6 +14,7 @@ func newValidInfra(opts ...infraOption) Infra {
 		ID:            1,
 		Name:          "core-network",
 		Description:   "Core network infrastructure",
+		Type:          InfraTypeTerraform,
 		DedupIsSuffix: true,
 	}
 	for _, opt := range opts {
@@ -31,6 +32,12 @@ func withName(name string) infraOption {
 func withDescription(description string) infraOption {
 	return func(i *Infra) {
 		i.Description = description
+	}
+}
+
+func withType(t InfraType) infraOption {
+	return func(i *Infra) {
+		i.Type = t
 	}
 }
 
@@ -66,6 +73,11 @@ func TestInfraValidate(t *testing.T) {
 			name:        "very long description is allowed",
 			opts:        []infraOption{withDescription(strings.Repeat("d", 20001))},
 			wantErrText: "",
+		},
+		{
+			name:        "unsupported infra type",
+			opts:        []infraOption{withType("unknown")},
+			wantErrText: "only terraform is supported",
 		},
 	}
 

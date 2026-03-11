@@ -69,6 +69,7 @@ func (s *InfraRepositorySuite) TestGetByID() {
 		s.Equal(created.Obj.ID, got.Obj.ID)
 		s.Equal("core", got.Obj.Name)
 		s.Equal("Core infra", got.Obj.Description)
+		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Type)
 		s.Equal(s.teamID, got.GetRelatedFieldID("Team"))
 	})
 }
@@ -180,6 +181,7 @@ func newInfra(name, description string, dedupIsSuffix bool) domaininfra.Infra {
 	return domaininfra.Infra{
 		Name:          name,
 		Description:   description,
+		Type:          domaininfra.InfraTypeTerraform,
 		DedupIsSuffix: dedupIsSuffix,
 	}
 }

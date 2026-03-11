@@ -40,6 +40,7 @@ func TestInfraService_Create(t *testing.T) {
 		TeamID:        1,
 		Name:          "core-network",
 		Description:   "Core network infra",
+		Type:          "terraform",
 		DedupIsSuffix: true,
 	})
 	assert.NoError(t, err)
@@ -58,6 +59,7 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 		TeamID:        1,
 		Name:          "",
 		Description:   "desc",
+		Type:          "terraform",
 		DedupIsSuffix: false,
 	})
 	assert.ErrorContains(t, err, "field is required")
@@ -70,13 +72,25 @@ func TestInfraService_List(t *testing.T) {
 	now := time.Now().UTC()
 	items := []meta.WithMeta[domaininfra.Infra]{
 		meta.NewMeta(
-			domaininfra.Infra{ID: 1, Name: "core", Description: "Core infra", DedupIsSuffix: true},
+			domaininfra.Infra{
+				ID:            1,
+				Name:          "core",
+				Description:   "Core infra",
+				Type:          domaininfra.InfraTypeTerraform,
+				DedupIsSuffix: true,
+			},
 			now,
 			now,
 			meta.RelatedField{Name: "Team", ID: 10},
 		),
 		meta.NewMeta(
-			domaininfra.Infra{ID: 2, Name: "edge", Description: "Edge infra", DedupIsSuffix: false},
+			domaininfra.Infra{
+				ID:            2,
+				Name:          "edge",
+				Description:   "Edge infra",
+				Type:          domaininfra.InfraTypeTerraform,
+				DedupIsSuffix: false,
+			},
 			now,
 			now,
 			meta.RelatedField{Name: "Team", ID: 10},
@@ -123,7 +137,13 @@ func TestInfraService_GetByID(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	item := meta.NewMeta(
-		domaininfra.Infra{ID: 5, Name: "core", Description: "Core infra", DedupIsSuffix: true},
+		domaininfra.Infra{
+			ID:            5,
+			Name:          "core",
+			Description:   "Core infra",
+			Type:          domaininfra.InfraTypeTerraform,
+			DedupIsSuffix: true,
+		},
 		now,
 		now,
 		meta.RelatedField{Name: "Team", ID: 10},
@@ -157,6 +177,7 @@ func TestInfraService_Update(t *testing.T) {
 					ID:            id,
 					Name:          "core",
 					Description:   "Core infra",
+					Type:          domaininfra.InfraTypeTerraform,
 					DedupIsSuffix: false,
 				},
 				now,
@@ -192,7 +213,12 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 	repo := fakeInfraRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
-				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				domaininfra.Infra{
+					ID:          id,
+					Name:        "core",
+					Description: "Core infra",
+					Type:        domaininfra.InfraTypeTerraform,
+				},
 				now,
 				now,
 				meta.RelatedField{Name: "Team", ID: 1},
@@ -214,7 +240,12 @@ func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
 	repo := fakeInfraRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
-				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				domaininfra.Infra{
+					ID:          id,
+					Name:        "core",
+					Description: "Core infra",
+					Type:        domaininfra.InfraTypeTerraform,
+				},
 				now,
 				now,
 				meta.RelatedField{Name: "Team", ID: 1},
@@ -236,7 +267,12 @@ func TestInfraService_Delete(t *testing.T) {
 	repo := fakeInfraRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
-				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				domaininfra.Infra{
+					ID:          id,
+					Name:        "core",
+					Description: "Core infra",
+					Type:        domaininfra.InfraTypeTerraform,
+				},
 				time.Now(),
 				time.Now(),
 			), nil
@@ -261,7 +297,12 @@ func TestInfraService_DeletePropagatesError(t *testing.T) {
 	repo := fakeInfraRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
-				domaininfra.Infra{ID: id, Name: "core", Description: "Core infra"},
+				domaininfra.Infra{
+					ID:          id,
+					Name:        "core",
+					Description: "Core infra",
+					Type:        domaininfra.InfraTypeTerraform,
+				},
 				time.Now(),
 				time.Now(),
 			), nil

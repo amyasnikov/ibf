@@ -35,6 +35,7 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 		TeamID:      s.teamID,
 		Name:        strings.Repeat("n", 256),
 		Description: "desc",
+		Type:        "terraform",
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -51,6 +52,7 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 		TeamID:        s.teamID,
 		Name:          "core",
 		Description:   "Different",
+		Type:          "terraform",
 		DedupIsSuffix: false,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
@@ -65,6 +67,7 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 		TeamID:        s.teamID,
 		Name:          "core",
 		Description:   "Core infra",
+		Type:          "terraform",
 		DedupIsSuffix: true,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
@@ -82,6 +85,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 	body := map[string]any{
 		"team_id":         s.teamID,
 		"name":            "core-no-desc",
+		"type":            "terraform",
 		"dedup_is_suffix": false,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
@@ -121,6 +125,7 @@ func (s *InfraAPISuite) TestGetInfraByID() {
 	s.Equal("core", got.Name)
 	s.Equal("Core infra", got.Description)
 	s.Equal(s.teamID, got.TeamID)
+	s.Equal("terraform", got.Type)
 	s.True(got.DedupIsSuffix)
 }
 
@@ -143,10 +148,12 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	newName := "core-updated"
 	newDescription := "Updated description"
 	newDedup := false
+	newType := "terraform"
 	body := infraUpdateRequest{
 		TeamID:        s.teamID,
 		Name:          &newName,
 		Description:   &newDescription,
+		Type:          &newType,
 		DedupIsSuffix: &newDedup,
 	}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
@@ -157,7 +164,23 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	got := s.fetchInfra(id)
 	s.Equal("core-updated", got.Name)
 	s.Equal("Updated description", got.Description)
+	s.Equal("terraform", got.Type)
 	s.False(got.DedupIsSuffix)
+}
+
+func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
+	body := infraCreateRequest{
+		TeamID:        s.teamID,
+		Name:          "core",
+		Description:   "Core infra",
+		Type:          "pulumi",
+		DedupIsSuffix: true,
+	}
+	resp := s.http.postJSON("/api/v1/infras", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
 }
 
 func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
@@ -200,6 +223,9 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 	s.Equal(2, secondPage.PageSize)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
+	for _, item := range append(firstPage.Items, secondPage.Items...) {
+		s.Equal("terraform", item.Type)
+	}
 
 	s.assertDistinctInfraPages(firstPage.Items, secondPage.Items)
 }
@@ -228,6 +254,7 @@ type infraCreateRequest struct {
 	TeamID        int64  `json:"team_id"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
+	Type          string `json:"type"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
 }
 
@@ -235,6 +262,7 @@ type infraUpdateRequest struct {
 	TeamID        int64   `json:"team_id"`
 	Name          *string `json:"name,omitempty"`
 	Description   *string `json:"description,omitempty"`
+	Type          *string `json:"type,omitempty"`
 	DedupIsSuffix *bool   `json:"dedup_is_suffix,omitempty"`
 }
 
@@ -248,6 +276,7 @@ type infraResponse struct {
 	TeamID        int64     `json:"team_id"`
 	Name          string    `json:"name"`
 	Description   string    `json:"description"`
+	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
@@ -257,6 +286,7 @@ type infraListResponse struct {
 	ID            int64     `json:"id"`
 	TeamID        int64     `json:"team_id"`
 	Name          string    `json:"name"`
+	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
@@ -313,6 +343,7 @@ func (s *InfraAPISuite) createInfraViaRepo(
 	created, err := uow.InfraRepo().Create(ctx, s.teamID, domaininfra.Infra{
 		Name:          name,
 		Description:   description,
+		Type:          domaininfra.InfraTypeTerraform,
 		DedupIsSuffix: dedupIsSuffix,
 	})
 	s.Require().NoError(err)
