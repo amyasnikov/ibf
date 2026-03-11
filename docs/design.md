@@ -94,6 +94,7 @@ Infra
 - name
 - description
 - Team (fk -> Team)
+- type  # Terraform/Pulumi
 - dedup_is_suffix  # prefix/suffix switch for all tenants
 
 BlockTemplate
