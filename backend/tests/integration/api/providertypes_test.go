@@ -1,0 +1,292 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type ProviderTypeAPISuite struct {
+	helpers.APISuite
+	http    httpHelpers
+	teamID  int64
+	infraID int64
+}
+
+func (s *ProviderTypeAPISuite) SetupTest() {
+	s.TruncateTables("jobs", "provider_types", "infras", "teams")
+	s.teamID = s.createTeam()
+	s.infraID = s.createInfra("core")
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *ProviderTypeAPISuite) TestCreateProviderTypeValidationFailed() {
+	body := providerTypeCreateRequest{
+		Name:    "Aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
+	body := providerTypeCreateRequest{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created providerTypeCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+	s.Equal(s.infraID, created.InfraID)
+	s.Equal("aws", created.Name)
+
+	got := s.fetchProviderType(created.ID)
+	s.Equal("hashicorp/aws", got.Link)
+	s.Equal("1.2.3", got.Version)
+	s.True(got.SchemaIsSyncing)
+	s.Empty(got.Schema)
+}
+
+func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		Schema:          map[string]any{"title": "AWS"},
+		SchemaIsSyncing: false,
+	})
+
+	got := s.fetchProviderType(id)
+	s.Equal("aws", got.Name)
+	s.Equal("hashicorp/aws", got.Link)
+	s.Equal("1.2.3", got.Version)
+	s.Equal("AWS", got.Schema["title"])
+	s.False(got.SchemaIsSyncing)
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	})
+
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providertypes/%d", id), providerTypeUpdateRequest{})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		Schema:          map[string]any{"title": "Old"},
+		SchemaIsSyncing: false,
+	})
+
+	version := "1.2.4"
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		providerTypeUpdateRequest{Version: &version},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchProviderType(id)
+	s.Equal("1.2.4", got.Version)
+	s.True(got.SchemaIsSyncing)
+	s.Equal("Old", got.Schema["title"])
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SchemaIsSyncing: true,
+	})
+
+	version := "1.2.4"
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		providerTypeUpdateRequest{Version: &version},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "validation failed")
+}
+
+func (s *ProviderTypeAPISuite) TestDeleteProviderTypeHappyPath() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	})
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
+	ctx := context.Background()
+	_ = s.createProviderTypeViaRepo(ctx, provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.2.3"})
+	_ = s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "azure", Link: "hashicorp/azurerm", Version: "3.4.5"},
+	)
+	_ = s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "google", Link: "hashicorp/google", Version: "6.0.0"},
+	)
+
+	firstPage := s.fetchProviderTypesPage(1, 2)
+	secondPage := s.fetchProviderTypesPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(3, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(3, secondPage.Total)
+	s.Len(secondPage.Items, 1)
+}
+
+type providerTypeCreateRequest struct {
+	Name    string `json:"name"`
+	Link    string `json:"link"`
+	Version string `json:"version"`
+}
+
+type providerTypeUpdateRequest struct {
+	Version *string `json:"version,omitempty"`
+}
+
+type providerTypeCreateResponse struct {
+	ID      int64  `json:"id"`
+	InfraID int64  `json:"infra_id"`
+	Name    string `json:"name"`
+}
+
+type providerTypeResponse struct {
+	ID              int64          `json:"id"`
+	InfraID         int64          `json:"infra_id"`
+	Name            string         `json:"name"`
+	Link            string         `json:"link"`
+	Version         string         `json:"version"`
+	Schema          map[string]any `json:"schema"`
+	SchemaIsSyncing bool           `json:"schema_is_syncing"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+}
+
+func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got providerTypeResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *ProviderTypeAPISuite) fetchProviderTypesPage(page, size int) listResponse[providerTypeResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/providertypes?page=%d&size=%d", s.infraID, page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[providerTypeResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *ProviderTypeAPISuite) assertError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *ProviderTypeAPISuite) createProviderTypeViaRepo(
+	ctx context.Context,
+	pt provider.ProviderType,
+) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.ProviderTypeRepo().Create(ctx, s.infraID, pt)
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *ProviderTypeAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST",
+		"Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderTypeAPISuite) createInfra(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.teamID,
+		name,
+		name+" infra",
+		domaininfra.InfraTypeTerraform,
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func TestProviderTypeAPISuite(t *testing.T) {
+	suite.Run(t, new(ProviderTypeAPISuite))
+}

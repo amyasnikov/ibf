@@ -12,6 +12,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	infsvc "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
+	providersvc "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
 type DataSourceService interface {
@@ -104,5 +105,29 @@ type InfraService interface {
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+}
+
+type ProviderTypeService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		page int,
+		pageSize int,
+	) (service.ListContainer[providersvc.ProviderType], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.ProviderType, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		request providersvc.ProviderTypeCreateRequest,
+	) (providersvc.ProviderTypeCreateResponse, error)
+	Update(
+		ctx context.Context,
+		caller user.User,
+		id int64,
+		request providersvc.ProviderTypeUpdateRequest,
+	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 }

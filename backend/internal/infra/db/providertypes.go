@@ -1,0 +1,259 @@
+package db
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type ProviderTypeRepository struct {
+	db *connProxy
+}
+
+func (r *ProviderTypeRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("provider_types"),
+	)
+	applyFilters(q, spec.Filters)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	row := r.db.getExec().QueryRow(ctx, query, args...)
+	var count int
+	if err := row.Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func (r *ProviderTypeRepository) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) ([]meta.WithMeta[provider.ProviderType], error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(
+			"id",
+			"infra_id",
+			"name",
+			"link",
+			"version",
+			"schema",
+			"schema_is_syncing",
+			"created_at",
+			"updated_at",
+		),
+		sm.From("provider_types"),
+	)
+	applyFilters(q, spec.Filters)
+	applyOrder(q, spec.OrderBy, "-created_at")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []meta.WithMeta[provider.ProviderType]{}
+	for rows.Next() {
+		item, err := scanProviderType(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func (r *ProviderTypeRepository) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[provider.ProviderType], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at
+		 FROM provider_types WHERE id = $1`,
+		id,
+	)
+	return scanProviderType(row)
+}
+
+func (r *ProviderTypeRepository) Create(
+	ctx context.Context,
+	infraID int64,
+	pt provider.ProviderType,
+) (meta.WithMeta[provider.ProviderType], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version, schema, schema_is_syncing)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING id, created_at, updated_at`,
+		infraID,
+		pt.Name,
+		pt.Link,
+		pt.Version,
+		normalizeSchema(pt.Schema),
+		pt.SchemaIsSyncing,
+	)
+	var metaProviderType meta.WithMeta[provider.ProviderType]
+	if err := row.Scan(&pt.ID, &metaProviderType.CreatedAt, &metaProviderType.UpdatedAt); err != nil {
+		if dupErr := mapProviderTypeDuplicate(err, pt, infraID); dupErr != nil {
+			return metaProviderType, dupErr
+		}
+		return metaProviderType, err
+	}
+	metaProviderType.SetRelatedFieldID("Infra", infraID)
+	return metaProviderType.WithObj(pt), nil
+}
+
+func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.ProviderType) error {
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		`UPDATE provider_types
+		 SET name = $2, link = $3, version = $4, schema = $5, schema_is_syncing = $6, updated_at = DEFAULT
+		 WHERE id = $1`,
+		pt.ID,
+		pt.Name,
+		pt.Link,
+		pt.Version,
+		normalizeSchema(pt.Schema),
+		pt.SchemaIsSyncing,
+	)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	setClauses := make([]string, 0, len(fields)+1)
+	args := make([]any, 0, len(fields)+1)
+	args = append(args, id)
+	for i, f := range fields {
+		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", f.Name, i+2))
+		args = append(args, f.Value)
+	}
+	setClauses = append(setClauses, "updated_at = DEFAULT")
+	query := fmt.Sprintf("UPDATE provider_types SET %s WHERE id = $1", strings.Join(setClauses, ", "))
+	cmdTag, err := r.db.getExec().Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM provider_types WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
+	var (
+		pt         provider.ProviderType
+		infraID    int64
+		schemaJSON []byte
+		createdAt  time.Time
+		updatedAt  time.Time
+	)
+	if err := row.Scan(
+		&pt.ID,
+		&infraID,
+		&pt.Name,
+		&pt.Link,
+		&pt.Version,
+		&schemaJSON,
+		&pt.SchemaIsSyncing,
+		&createdAt,
+		&updatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[provider.ProviderType]{}, ErrNotFound
+		}
+		return meta.WithMeta[provider.ProviderType]{}, err
+	}
+	schema, err := parseSchema(schemaJSON)
+	if err != nil {
+		return meta.WithMeta[provider.ProviderType]{}, err
+	}
+	pt.Schema = schema
+	return meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+}
+
+func parseSchema(schemaJSON []byte) (map[string]any, error) {
+	if len(schemaJSON) == 0 {
+		return map[string]any{}, nil
+	}
+	var schema map[string]any
+	if err := json.Unmarshal(schemaJSON, &schema); err != nil {
+		return nil, err
+	}
+	if schema == nil {
+		schema = map[string]any{}
+	}
+	return schema, nil
+}
+
+func normalizeSchema(schema map[string]any) map[string]any {
+	if schema == nil {
+		return map[string]any{}
+	}
+	return schema
+}
+
+func mapProviderTypeDuplicate(err error, pt provider.ProviderType, infraID int64) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return nil
+	}
+	switch pgErr.ConstraintName {
+	case "provider_types_infra_name_uniq":
+		return meta.NewDuplicateFieldError("Provider Type", map[string]string{
+			"InfraID": strconv.FormatInt(infraID, 10),
+			"Name":    pt.Name,
+		})
+	case "provider_types_infra_link_version_uniq":
+		return meta.NewDuplicateFieldError("Provider Type", map[string]string{
+			"InfraID": strconv.FormatInt(infraID, 10),
+			"Link":    pt.Link,
+			"Version": pt.Version,
+		})
+	default:
+		return nil
+	}
+}

@@ -1,0 +1,350 @@
+package provider
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
+)
+
+var providerSuperuserCaller = user.User{ID: 1, IsSuperuser: true}
+
+func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 3, 13, 12, 0, 0, 0, time.UTC)
+	var created domainprovider.ProviderType
+	repo := fakeProviderTypeRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			pt domainprovider.ProviderType,
+		) (meta.WithMeta[domainprovider.ProviderType], error) {
+			created = pt
+			pt.ID = 11
+			return meta.NewMeta(pt, now, now, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+		},
+	}
+	var capturedArgs portsjobrunner.JobArgs
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			capturedArgs = args
+			return domainjob.Job{ID: 99, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
+
+	res, err := svc.Create(ctx, providerSuperuserCaller, 3, ProviderTypeCreateRequest{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(11), res.ID)
+	assert.Equal(t, int64(3), res.InfraID)
+	assert.True(t, created.SchemaIsSyncing)
+	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)
+	}
+}
+
+func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			return 1, nil
+		},
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error) {
+			return []meta.WithMeta[domainprovider.ProviderType]{
+				meta.NewMeta(domainprovider.ProviderType{
+					ID:      5,
+					Name:    "aws",
+					Link:    "hashicorp/aws",
+					Version: "1.2.3",
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}),
+			}, nil
+		},
+	}
+	var anyGranteeCalled bool
+	authorizer := fakeAuthorizer{
+		requireAnyGranteeFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			anyGranteeCalled = true
+			assert.Equal(t, int64(3), entity.GetID())
+			return nil
+		},
+		requireOwnerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			t.Fatal("RequireOwner should not be used for provider type list")
+			return nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		fakeJobRunner{},
+		authorizer,
+	)
+
+	res, err := svc.List(ctx, providerSuperuserCaller, 3, 1, 20)
+	assert.NoError(t, err)
+	assert.True(t, anyGranteeCalled)
+	assert.Len(t, res.Items, 1)
+}
+
+func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:      id,
+				Name:    "aws",
+				Link:    "hashicorp/aws",
+				Version: "1.2.3",
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+	}
+	var anyGranteeCalled bool
+	authorizer := fakeAuthorizer{
+		requireAnyGranteeFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			anyGranteeCalled = true
+			assert.Equal(t, int64(5), entity.GetID())
+			return nil
+		},
+		requireOwnerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			t.Fatal("RequireOwner should not be used for provider type get")
+			return nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		fakeJobRunner{},
+		authorizer,
+	)
+
+	res, err := svc.GetByID(ctx, providerSuperuserCaller, 5)
+	assert.NoError(t, err)
+	assert.True(t, anyGranteeCalled)
+	assert.Equal(t, int64(5), res.ID)
+}
+
+func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := fakeProviderTypeRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			pt domainprovider.ProviderType,
+		) (meta.WithMeta[domainprovider.ProviderType], error) {
+			pt.ID = 11
+			return meta.NewMeta(pt, time.Now(), time.Now(), meta.RelatedField{Name: "Infra", ID: infraID}), nil
+		},
+	}
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			return domainjob.Job{}, errors.New("runner failed")
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
+
+	_, err := svc.Create(ctx, providerSuperuserCaller, 3, ProviderTypeCreateRequest{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	})
+	assert.ErrorContains(t, err, "runner failed")
+}
+
+func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updated domainprovider.ProviderType
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:      id,
+				Name:    "aws",
+				Link:    "hashicorp/aws",
+				Version: "1.2.3",
+				Schema:  map[string]any{"title": "old"},
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+			updated = pt
+			return nil
+		},
+	}
+	var capturedArgs portsjobrunner.JobArgs
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			capturedArgs = args
+			return domainjob.Job{ID: 100, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
+
+	version := "1.2.4"
+	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
+	assert.NoError(t, err)
+	assert.Equal(t, "1.2.4", updated.Version)
+	assert.True(t, updated.SchemaIsSyncing)
+	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
+	}
+}
+
+func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SchemaIsSyncing: true,
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
+
+	version := "1.2.4"
+	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
+	assert.ErrorContains(t, err, "editing is prohibited while schema is syncing")
+}
+
+func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:      id,
+				Name:    "aws",
+				Link:    "hashicorp/aws",
+				Version: "1.2.3",
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
+
+	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{})
+	assert.ErrorContains(t, err, "no changes to update")
+}
+
+func TestProviderTypeSchemaSyncService_CompletesSyncing(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updatedFields []repository.Field
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SchemaIsSyncing: true,
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil))
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.NoError(t, err)
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "schema_is_syncing", updatedFields[0].Name)
+	assert.Equal(t, false, updatedFields[0].Value)
+	require.Len(t, logger.infos, 1)
+	assert.Contains(t, logger.infos[0], "not implemented")
+}

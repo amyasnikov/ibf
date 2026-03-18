@@ -17,6 +17,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
+	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
 
 	"log/slog"
 )
@@ -79,6 +80,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
+	c.addProviderTypes(protected, pool, runner, authorizer)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -188,5 +190,22 @@ func (c WebServerConfig) addInfras(
 	})
 	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewInfraController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addProviderTypes(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	runner jobrunner.JobRunner,
+	authorizer *authz.Authorizer,
+) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, runner, authorizer)
+	ctrl := rest.NewProviderTypeController(svc)
 	ctrl.Register(r)
 }

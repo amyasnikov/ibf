@@ -76,9 +76,11 @@ Session
 
 ProviderType
 - id
-- name
-- iac_link  # technical name understandable by particular IaC tool
-- schema (Json)
+- name  # regex: [a-z][a-z0-9-]*
+- link  # Terraform required_providers.source, immutable after create
+- version  # SemVer-like, mutable after create
+- schema (Json)  # read only, filled internally after provider install + schema extraction
+- schema_is_syncing (bool)  # internal flag, set automatically while schema extraction job is running
 - infra (fk -> Infra)
 
 

@@ -95,6 +95,11 @@ DELETE /api/v1/datafiles/:id                      # delete file
 
 Dependent on Infra.
 
+Client can create a provider type with `name`, `link`, and `version`.
+Only `version` is patchable afterwards.
+`schema` and `schema_is_syncing` are read-only fields managed internally.
+Schema refresh is triggered implicitly after create and after a real version change; there is no separate sync route.
+
 ```
 GET    /api/v1/infras/:id/providertypes           # list provider types for an infra
 POST   /api/v1/infras/:id/providertypes           # create provider type

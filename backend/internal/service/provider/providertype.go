@@ -1,0 +1,225 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service"
+)
+
+type ProviderTypeService struct {
+	withUoW    WithProviderTypeUoW
+	withUoWTX  WithProviderTypeUoW
+	jobRunner  portsjobrunner.JobRunner
+	authorizer InfraOwnerAuthorizer
+}
+
+func NewProviderTypeService(
+	withReadUoW, withWriteUoW WithProviderTypeUoW,
+	jobRunner portsjobrunner.JobRunner,
+	authorizer InfraOwnerAuthorizer,
+) *ProviderTypeService {
+	return &ProviderTypeService{
+		withUoW:    withReadUoW,
+		withUoWTX:  withWriteUoW,
+		jobRunner:  jobRunner,
+		authorizer: authorizer,
+	}
+}
+
+func (s *ProviderTypeService) List(
+	ctx context.Context,
+	caller user.User,
+	infraID int64,
+	page int,
+	pageSize int,
+) (res service.ListContainer[ProviderType], e error) {
+	opts := []repository.QueryOption{
+		repository.WithInfraID(infraID),
+		repository.WithPage(page),
+		repository.WithPageSize(pageSize),
+	}
+	e = s.withUoW(ctx, func(uow ProviderTypeUoW) error {
+		if err := s.authorizer.RequireAnyGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			domaininfra.Infra{ID: infraID},
+		); err != nil {
+			return err
+		}
+		count, err := uow.ProviderTypeRepo().Count(ctx, opts...)
+		if err != nil {
+			return err
+		}
+		items, err := uow.ProviderTypeRepo().GetList(ctx, opts...)
+		if err != nil {
+			return err
+		}
+		res = service.ListContainer[ProviderType]{
+			Total:    count,
+			Page:     page,
+			PageSize: pageSize,
+			Items:    mapProviderTypes(items),
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *ProviderTypeService) GetByID(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res ProviderType, e error) {
+	e = s.withUoW(ctx, func(uow ProviderTypeUoW) error {
+		item, err := uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		res = mapProviderType(item)
+		return nil
+	})
+	return res, e
+}
+
+func (s *ProviderTypeService) Create(
+	ctx context.Context,
+	caller user.User,
+	infraID int64,
+	request ProviderTypeCreateRequest,
+) (res ProviderTypeCreateResponse, e error) {
+	e = s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			domaininfra.Infra{ID: infraID},
+		); err != nil {
+			return err
+		}
+		pt := domainprovider.ProviderType{
+			Name:            request.Name,
+			Link:            request.Link,
+			Version:         request.Version,
+			SchemaIsSyncing: true,
+		}
+		if err := pt.Validate(); err != nil {
+			return err
+		}
+		item, err := uow.ProviderTypeRepo().Create(ctx, infraID, pt)
+		if err != nil {
+			return err
+		}
+		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+			ProviderTypeID: item.Obj.ID,
+		}); err != nil {
+			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		res = ProviderTypeCreateResponse{
+			ID:      item.Obj.ID,
+			InfraID: item.GetRelatedFieldID("Infra"),
+			Name:    item.Obj.Name,
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *ProviderTypeService) Update(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	request ProviderTypeUpdateRequest,
+) error {
+	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+		item, err := uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		if item.Obj.SchemaIsSyncing {
+			return meta.NewEntityValErrorGeneral(
+				"Provider Type",
+				"editing is prohibited while schema is syncing",
+			)
+		}
+
+		pt := item.Obj
+		changes := false
+		if request.Version != nil && *request.Version != item.Obj.Version {
+			pt.Version = *request.Version
+			pt.SchemaIsSyncing = true
+			changes = true
+		}
+		if !changes {
+			return meta.NewEntityValErrorGeneral("Provider Type", "no changes to update")
+		}
+		if err := pt.Validate(); err != nil {
+			return err
+		}
+		if err := uow.ProviderTypeRepo().Update(ctx, pt); err != nil {
+			return err
+		}
+		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+			ProviderTypeID: id,
+		}); err != nil {
+			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id int64) error {
+	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+		item, err := uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		return uow.ProviderTypeRepo().Delete(ctx, id)
+	})
+}
+
+func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []ProviderType {
+	res := make([]ProviderType, 0, len(items))
+	for _, item := range items {
+		res = append(res, mapProviderType(item))
+	}
+	return res
+}
+
+func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderType {
+	return ProviderType{
+		ID:              item.Obj.ID,
+		InfraID:         item.GetRelatedFieldID("Infra"),
+		Name:            item.Obj.Name,
+		Link:            item.Obj.Link,
+		Version:         item.Obj.Version,
+		Schema:          normalizeProviderSchema(item.Obj.Schema),
+		SchemaIsSyncing: item.Obj.SchemaIsSyncing,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
+	}
+}
+
+func normalizeProviderSchema(schema map[string]any) map[string]any {
+	if schema == nil {
+		return map[string]any{}
+	}
+	return schema
+}

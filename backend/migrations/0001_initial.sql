@@ -60,6 +60,20 @@ CREATE TABLE data_sources (
     CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
+CREATE TABLE provider_types (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    link VARCHAR(255) NOT NULL,
+    version VARCHAR(128) NOT NULL,
+    schema JSONB NOT NULL DEFAULT '{}'::jsonb,
+    schema_is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT provider_types_infra_name_uniq UNIQUE (infra_id, name),
+    CONSTRAINT provider_types_infra_link_version_uniq UNIQUE (infra_id, link, version)
+);
+
 CREATE TABLE data_files (
     id BIGSERIAL PRIMARY KEY,
     data_source_id BIGINT NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
@@ -89,6 +103,7 @@ CREATE TABLE jobs (
 -- +goose Down
 DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
+DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
 DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;

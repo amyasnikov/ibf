@@ -14,6 +14,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
 type SyncConfig struct {
@@ -62,6 +63,7 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
+	river.AddWorker(workers, c.buildProviderTypeSchemaSyncWorker(pool))
 	return workers
 }
 
@@ -71,4 +73,14 @@ func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 	})
 	svc := data.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
 	return worker.NewSyncWorker(svc)
+}
+
+func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(
+	pool *pgxpool.Pool,
+) *worker.ProviderTypeSchemaSyncWorker {
+	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcprovider.NewProviderTypeSchemaSyncService(withUoW)
+	return worker.NewProviderTypeSchemaSyncWorker(svc)
 }

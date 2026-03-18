@@ -54,6 +54,12 @@ func (u *PgUoW) InfraRepo() repository.InfraRepository {
 	}
 }
 
+func (u *PgUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
+	return &ProviderTypeRepository{
+		db: u.proxy,
+	}
+}
+
 func (u *PgUoW) JobRepo() repository.JobRepository {
 	return &JobRepository{
 		db: u.proxy,

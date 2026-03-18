@@ -11,6 +11,14 @@ type SyncService interface {
 	Sync(ctx context.Context, logger portslogger.Logger, datasourceId int64) error
 }
 
+type ProviderTypeSchemaSyncService interface {
+	SyncProviderTypeSchema(
+		ctx context.Context,
+		logger portslogger.Logger,
+		providerTypeID int64,
+	) error
+}
+
 type BaseUoW interface {
 	Begin(ctx context.Context) error
 	Commit(ctx context.Context) error

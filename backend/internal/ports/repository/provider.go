@@ -1,0 +1,32 @@
+package repository
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+)
+
+type ProviderTypeRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[provider.ProviderType], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.ProviderType], error)
+	Create(
+		ctx context.Context,
+		infraID int64,
+		pt provider.ProviderType,
+	) (meta.WithMeta[provider.ProviderType], error)
+	Update(ctx context.Context, pt provider.ProviderType) error
+	UpdateFields(ctx context.Context, id int64, fields ...Field) error
+	Delete(ctx context.Context, id int64) error
+}
+
+func WithInfraID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "infra_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}
