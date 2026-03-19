@@ -40,6 +40,7 @@ CREATE TABLE infras (
     team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    executable VARCHAR(255) NOT NULL DEFAULT '',
     type VARCHAR(64) NOT NULL DEFAULT 'terraform',
     dedup_is_suffix BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

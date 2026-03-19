@@ -14,6 +14,7 @@ func newValidInfra(opts ...infraOption) Infra {
 		ID:            1,
 		Name:          "core-network",
 		Description:   "Core network infrastructure",
+		Executable:    "/usr/bin/terraform",
 		Type:          InfraTypeTerraform,
 		DedupIsSuffix: true,
 	}
@@ -38,6 +39,12 @@ func withDescription(description string) infraOption {
 func withType(t InfraType) infraOption {
 	return func(i *Infra) {
 		i.Type = t
+	}
+}
+
+func withExecutable(executable string) infraOption {
+	return func(i *Infra) {
+		i.Executable = executable
 	}
 }
 
@@ -78,6 +85,26 @@ func TestInfraValidate(t *testing.T) {
 			name:        "unsupported infra type",
 			opts:        []infraOption{withType("unknown")},
 			wantErrText: "only terraform is supported",
+		},
+		{
+			name:        "empty executable",
+			opts:        []infraOption{withExecutable("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "relative executable path",
+			opts:        []infraOption{withExecutable("usr/bin/terraform")},
+			wantErrText: "must be an absolute POSIX path",
+		},
+		{
+			name:        "non normalized executable path",
+			opts:        []infraOption{withExecutable("/usr/bin/../bin/terraform")},
+			wantErrText: "path must be normalized",
+		},
+		{
+			name:        "root executable path",
+			opts:        []infraOption{withExecutable("/")},
+			wantErrText: "must point to a binary file",
 		},
 	}
 

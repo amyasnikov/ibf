@@ -46,7 +46,17 @@ func (r *InfraRepository) GetList(
 ) ([]meta.WithMeta[infra.Infra], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "team_id", "name", "description", "type", "dedup_is_suffix", "created_at", "updated_at"),
+		sm.Columns(
+			"id",
+			"team_id",
+			"name",
+			"description",
+			"executable",
+			"type",
+			"dedup_is_suffix",
+			"created_at",
+			"updated_at",
+		),
 		sm.From("infras"),
 	)
 	applyFilters(q, spec.Filters)
@@ -75,7 +85,7 @@ func (r *InfraRepository) GetList(
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, team_id, name, description, type, dedup_is_suffix, created_at, updated_at
+		`SELECT id, team_id, name, description, executable, type, dedup_is_suffix, created_at, updated_at
 		 FROM infras WHERE id = $1`, id,
 	)
 	return scanInfra(row)
@@ -87,10 +97,10 @@ func (r *InfraRepository) Create(
 	i infra.Infra,
 ) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, created_at, updated_at`,
-		teamID, i.Name, i.Description, i.Type, i.DedupIsSuffix,
+		teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix,
 	)
 	var metaInfra meta.WithMeta[infra.Infra]
 	if err := row.Scan(&i.ID, &metaInfra.CreatedAt, &metaInfra.UpdatedAt); err != nil {
@@ -105,9 +115,9 @@ func (r *InfraRepository) Create(
 
 func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infra) error {
 	cmdTag, err := r.db.getExec().Exec(ctx,
-		`UPDATE infras SET team_id = $2, name = $3, description = $4, type = $5, dedup_is_suffix = $6,
+		`UPDATE infras SET team_id = $2, name = $3, description = $4, executable = $5, type = $6, dedup_is_suffix = $7,
 		 updated_at = DEFAULT WHERE id = $1`,
-		i.ID, teamID, i.Name, i.Description, i.Type, i.DedupIsSuffix,
+		i.ID, teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix,
 	)
 	if err != nil {
 		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
@@ -141,6 +151,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&teamID,
 		&i.Name,
 		&i.Description,
+		&i.Executable,
 		&i.Type,
 		&i.DedupIsSuffix,
 		&createdAt,

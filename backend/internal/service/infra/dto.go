@@ -6,6 +6,7 @@ type InfraCreateRequest struct {
 	TeamID        int64  `json:"team_id"`
 	Name          string `json:"name"            binding:"required"`
 	Description   string `json:"description"`
+	Executable    string `json:"executable"      binding:"required"`
 	Type          string `json:"type"            binding:"required"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
 }
@@ -19,6 +20,7 @@ type InfraUpdateRequest struct {
 	TeamID        int64   `json:"team_id"`
 	Name          *string `json:"name"`
 	Description   *string `json:"description"`
+	Executable    *string `json:"executable"`
 	Type          *string `json:"type"`
 	DedupIsSuffix *bool   `json:"dedup_is_suffix"`
 }
@@ -28,6 +30,7 @@ type Infra struct {
 	TeamID        int64     `json:"team_id"`
 	Name          string    `json:"name"`
 	Description   *string   `json:"description,omitempty"`
+	Executable    *string   `json:"executable,omitempty"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	CreatedAt     time.Time `json:"created_at"`

@@ -90,6 +90,7 @@ func (s *InfraService) Create(
 		i := domaininfra.Infra{
 			Name:          request.Name,
 			Description:   request.Description,
+			Executable:    request.Executable,
 			Type:          domaininfra.InfraType(request.Type),
 			DedupIsSuffix: request.DedupIsSuffix,
 		}
@@ -140,6 +141,10 @@ func (s *InfraService) Update(
 			i.Description = *request.Description
 			changes = true
 		}
+		if request.Executable != nil {
+			i.Executable = *request.Executable
+			changes = true
+		}
 		if request.Type != nil {
 			i.Type = domaininfra.InfraType(*request.Type)
 			changes = true
@@ -173,11 +178,13 @@ func (s *InfraService) Delete(ctx context.Context, caller user.User, id int64) e
 
 func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 	description := item.Obj.Description
+	executable := item.Obj.Executable
 	return Infra{
 		ID:            item.Obj.ID,
 		TeamID:        item.GetRelatedFieldID("Team"),
 		Name:          item.Obj.Name,
 		Description:   &description,
+		Executable:    &executable,
 		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
 		CreatedAt:     item.CreatedAt,
@@ -193,6 +200,7 @@ func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
 			TeamID:        item.GetRelatedFieldID("Team"),
 			Name:          item.Obj.Name,
 			Description:   nil,
+			Executable:    nil,
 			Type:          string(item.Obj.Type),
 			DedupIsSuffix: item.Obj.DedupIsSuffix,
 			CreatedAt:     item.CreatedAt,

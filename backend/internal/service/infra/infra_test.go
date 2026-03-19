@@ -40,6 +40,7 @@ func TestInfraService_Create(t *testing.T) {
 		TeamID:        1,
 		Name:          "core-network",
 		Description:   "Core network infra",
+		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: true,
 	})
@@ -59,6 +60,7 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 		TeamID:        1,
 		Name:          "",
 		Description:   "desc",
+		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: false,
 	})
@@ -76,6 +78,7 @@ func TestInfraService_List(t *testing.T) {
 				ID:            1,
 				Name:          "core",
 				Description:   "Core infra",
+				Executable:    "/usr/bin/terraform",
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: true,
 			},
@@ -88,6 +91,7 @@ func TestInfraService_List(t *testing.T) {
 				ID:            2,
 				Name:          "edge",
 				Description:   "Edge infra",
+				Executable:    "/opt/bin/terraform",
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: false,
 			},
@@ -113,6 +117,7 @@ func TestInfraService_List(t *testing.T) {
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
 	assert.Equal(t, "core", res.Items[0].Name)
+	assert.Nil(t, res.Items[0].Executable)
 }
 
 func TestInfraService_ListPropagatesError(t *testing.T) {
@@ -141,6 +146,7 @@ func TestInfraService_GetByID(t *testing.T) {
 			ID:            5,
 			Name:          "core",
 			Description:   "Core infra",
+			Executable:    "/usr/bin/terraform",
 			Type:          domaininfra.InfraTypeTerraform,
 			DedupIsSuffix: true,
 		},
@@ -162,6 +168,7 @@ func TestInfraService_GetByID(t *testing.T) {
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, int64(10), res.TeamID)
 	assert.Equal(t, "core", res.Name)
+	assert.Equal(t, "/usr/bin/terraform", *res.Executable)
 }
 
 func TestInfraService_Update(t *testing.T) {
@@ -177,6 +184,7 @@ func TestInfraService_Update(t *testing.T) {
 					ID:            id,
 					Name:          "core",
 					Description:   "Core infra",
+					Executable:    "/usr/bin/terraform",
 					Type:          domaininfra.InfraTypeTerraform,
 					DedupIsSuffix: false,
 				},
@@ -217,6 +225,7 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 					ID:          id,
 					Name:        "core",
 					Description: "Core infra",
+					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 				},
 				now,
@@ -244,6 +253,7 @@ func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
 					ID:          id,
 					Name:        "core",
 					Description: "Core infra",
+					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 				},
 				now,
@@ -271,6 +281,7 @@ func TestInfraService_Delete(t *testing.T) {
 					ID:          id,
 					Name:        "core",
 					Description: "Core infra",
+					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 				},
 				time.Now(),
@@ -301,6 +312,7 @@ func TestInfraService_DeletePropagatesError(t *testing.T) {
 					ID:          id,
 					Name:        "core",
 					Description: "Core infra",
+					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 				},
 				time.Now(),

@@ -35,6 +35,7 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 		TeamID:      s.teamID,
 		Name:        strings.Repeat("n", 256),
 		Description: "desc",
+		Executable:  "/usr/bin/terraform",
 		Type:        "terraform",
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
@@ -52,6 +53,7 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 		TeamID:        s.teamID,
 		Name:          "core",
 		Description:   "Different",
+		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: false,
 	}
@@ -67,6 +69,7 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 		TeamID:        s.teamID,
 		Name:          "core",
 		Description:   "Core infra",
+		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: true,
 	}
@@ -85,6 +88,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 	body := map[string]any{
 		"team_id":         s.teamID,
 		"name":            "core-no-desc",
+		"executable":      "/usr/bin/terraform",
 		"type":            "terraform",
 		"dedup_is_suffix": false,
 	}
@@ -100,6 +104,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 	got := s.fetchInfra(created.ID)
 	s.Equal("core-no-desc", got.Name)
 	s.Equal("", got.Description)
+	s.Equal("/usr/bin/terraform", got.Executable)
 }
 
 func (s *InfraAPISuite) TestGetInfraByIDIncludesEmptyDescriptionKey() {
@@ -124,6 +129,7 @@ func (s *InfraAPISuite) TestGetInfraByID() {
 	got := s.fetchInfra(id)
 	s.Equal("core", got.Name)
 	s.Equal("Core infra", got.Description)
+	s.Equal("/usr/bin/terraform", got.Executable)
 	s.Equal(s.teamID, got.TeamID)
 	s.Equal("terraform", got.Type)
 	s.True(got.DedupIsSuffix)
@@ -147,12 +153,14 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 
 	newName := "core-updated"
 	newDescription := "Updated description"
+	newExecutable := "/opt/bin/terraform"
 	newDedup := false
 	newType := "terraform"
 	body := infraUpdateRequest{
 		TeamID:        s.teamID,
 		Name:          &newName,
 		Description:   &newDescription,
+		Executable:    &newExecutable,
 		Type:          &newType,
 		DedupIsSuffix: &newDedup,
 	}
@@ -164,6 +172,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	got := s.fetchInfra(id)
 	s.Equal("core-updated", got.Name)
 	s.Equal("Updated description", got.Description)
+	s.Equal("/opt/bin/terraform", got.Executable)
 	s.Equal("terraform", got.Type)
 	s.False(got.DedupIsSuffix)
 }
@@ -173,6 +182,7 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 		TeamID:        s.teamID,
 		Name:          "core",
 		Description:   "Core infra",
+		Executable:    "/usr/bin/terraform",
 		Type:          "pulumi",
 		DedupIsSuffix: true,
 	}
@@ -248,12 +258,15 @@ func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
 	s.Require().True(ok)
 	_, hasDescription := first["description"]
 	s.False(hasDescription)
+	_, hasExecutable := first["executable"]
+	s.False(hasExecutable)
 }
 
 type infraCreateRequest struct {
 	TeamID        int64  `json:"team_id"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
+	Executable    string `json:"executable"`
 	Type          string `json:"type"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
 }
@@ -262,6 +275,7 @@ type infraUpdateRequest struct {
 	TeamID        int64   `json:"team_id"`
 	Name          *string `json:"name,omitempty"`
 	Description   *string `json:"description,omitempty"`
+	Executable    *string `json:"executable,omitempty"`
 	Type          *string `json:"type,omitempty"`
 	DedupIsSuffix *bool   `json:"dedup_is_suffix,omitempty"`
 }
@@ -276,6 +290,7 @@ type infraResponse struct {
 	TeamID        int64     `json:"team_id"`
 	Name          string    `json:"name"`
 	Description   string    `json:"description"`
+	Executable    string    `json:"executable"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -343,6 +358,7 @@ func (s *InfraAPISuite) createInfraViaRepo(
 	created, err := uow.InfraRepo().Create(ctx, s.teamID, domaininfra.Infra{
 		Name:          name,
 		Description:   description,
+		Executable:    "/usr/bin/terraform",
 		Type:          domaininfra.InfraTypeTerraform,
 		DedupIsSuffix: dedupIsSuffix,
 	})
