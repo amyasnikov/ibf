@@ -83,8 +83,8 @@ func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
 	pt := ProviderType{
 		Name:    "aws",
 		Link:    "hashicorp/aws",
-		Version: "1.2",
+		Version: ".1.2",
 	}
 	err := pt.Validate()
-	assert.ErrorContains(t, err, "semver")
+	assert.ErrorContains(t, err, "must contain only")
 }

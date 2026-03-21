@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	providerTypeNamePattern    = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	providerTypeVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*$`)
+	providerTypeNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	// ASCII, 1–128 chars; may contain letters, digits, _, ., -; must not start with . or -
+	providerTypeVersionPattern = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)
 	providerLinkPattern        = regexp.MustCompile(`^[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+$`)
 )
 
@@ -36,9 +37,11 @@ func (p *ProviderType) Validate() error {
 
 	errs.AddError(validateProviderSource(p.Link))
 
-	errs.AddError(meta.ValidateFieldLength("version", p.Version, 5, 128))
+	errs.AddError(meta.ValidateFieldLength("version", p.Version, 1, 128))
 	if p.Version != "" && !providerTypeVersionPattern.MatchString(p.Version) {
-		errs.AddError(meta.NewFieldError("version", "must be a valid semver version"))
+		errs.AddError(
+			meta.NewFieldError("version", "must contain only letters, digits, _, ., - and not start with . or -"),
+		)
 	}
 
 	if p.Schema == nil {
