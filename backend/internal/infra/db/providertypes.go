@@ -207,31 +207,17 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		}
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
-	schema, err := parseSchema(schemaJSON)
-	if err != nil {
-		return meta.WithMeta[provider.ProviderType]{}, err
+	if len(schemaJSON) == 0 {
+		pt.Schema = json.RawMessage("{}")
+	} else {
+		pt.Schema = json.RawMessage(schemaJSON)
 	}
-	pt.Schema = schema
 	return meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
 }
 
-func parseSchema(schemaJSON []byte) (map[string]any, error) {
-	if len(schemaJSON) == 0 {
-		return map[string]any{}, nil
-	}
-	var schema map[string]any
-	if err := json.Unmarshal(schemaJSON, &schema); err != nil {
-		return nil, err
-	}
-	if schema == nil {
-		schema = map[string]any{}
-	}
-	return schema, nil
-}
-
-func normalizeSchema(schema map[string]any) map[string]any {
-	if schema == nil {
-		return map[string]any{}
+func normalizeSchema(schema json.RawMessage) json.RawMessage {
+	if len(schema) == 0 {
+		return json.RawMessage("{}")
 	}
 	return schema
 }

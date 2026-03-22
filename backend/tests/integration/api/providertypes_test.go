@@ -66,7 +66,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
 	s.True(got.SchemaIsSyncing)
-	s.Empty(got.Schema)
+	s.JSONEq("{}", string(got.Schema))
 }
 
 func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
@@ -75,7 +75,7 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 		Name:            "aws",
 		Link:            "hashicorp/aws",
 		Version:         "1.2.3",
-		Schema:          map[string]any{"title": "AWS"},
+		Schema:          json.RawMessage(`{"title":"AWS"}`),
 		SchemaIsSyncing: false,
 	})
 
@@ -83,7 +83,7 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	s.Equal("aws", got.Name)
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
-	s.Equal("AWS", got.Schema["title"])
+	s.JSONEq(`{"title":"AWS"}`, string(got.Schema))
 	s.False(got.SchemaIsSyncing)
 }
 
@@ -108,7 +108,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 		Name:            "aws",
 		Link:            "hashicorp/aws",
 		Version:         "1.2.3",
-		Schema:          map[string]any{"title": "Old"},
+		Schema:          json.RawMessage(`{"title":"Old"}`),
 		SchemaIsSyncing: false,
 	})
 
@@ -124,7 +124,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 	got := s.fetchProviderType(id)
 	s.Equal("1.2.4", got.Version)
 	s.True(got.SchemaIsSyncing)
-	s.Equal("Old", got.Schema["title"])
+	s.JSONEq(`{"title":"Old"}`, string(got.Schema))
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing() {
@@ -207,15 +207,15 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID              int64          `json:"id"`
-	InfraID         int64          `json:"infra_id"`
-	Name            string         `json:"name"`
-	Link            string         `json:"link"`
-	Version         string         `json:"version"`
-	Schema          map[string]any `json:"schema"`
-	SchemaIsSyncing bool           `json:"schema_is_syncing"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
+	ID              int64           `json:"id"`
+	InfraID         int64           `json:"infra_id"`
+	Name            string          `json:"name"`
+	Link            string          `json:"link"`
+	Version         string          `json:"version"`
+	Schema          json.RawMessage `json:"schema"`
+	SchemaIsSyncing bool            `json:"schema_is_syncing"`
+	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {

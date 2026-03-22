@@ -4,6 +4,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -68,7 +69,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 			Name:            "aws",
 			Link:            "hashicorp/aws",
 			Version:         "1.2.3",
-			Schema:          map[string]any{"title": "AWS"},
+			Schema:          json.RawMessage(`{"title":"AWS"}`),
 			SchemaIsSyncing: true,
 		})
 		s.Require().NoError(err)
@@ -79,7 +80,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		s.Equal("aws", got.Obj.Name)
 		s.Equal("hashicorp/aws", got.Obj.Link)
 		s.Equal("1.2.3", got.Obj.Version)
-		s.Equal("AWS", got.Obj.Schema["title"])
+		s.JSONEq(`{"title":"AWS"}`, string(got.Obj.Schema))
 		s.True(got.Obj.SchemaIsSyncing)
 		s.Equal(s.infraID, got.GetRelatedFieldID("Infra"))
 	})
@@ -138,7 +139,7 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		updated := created.Obj
 		updated.Version = "1.2.4"
 		updated.SchemaIsSyncing = true
-		updated.Schema = map[string]any{"title": "Updated"}
+		updated.Schema = json.RawMessage(`{"title":"Updated"}`)
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
 
@@ -146,7 +147,7 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
 		s.True(got.Obj.SchemaIsSyncing)
-		s.Equal("Updated", got.Obj.Schema["title"])
+		s.JSONEq(`{"title":"Updated"}`, string(got.Obj.Schema))
 	})
 }
 
@@ -160,14 +161,14 @@ func (s *ProviderTypeRepositorySuite) TestUpdateFields() {
 			ctx,
 			created.Obj.ID,
 			repository.Field{Name: "schema_is_syncing", Value: true},
-			repository.Field{Name: "schema", Value: map[string]any{"title": "AWS Schema"}},
+			repository.Field{Name: "schema", Value: json.RawMessage(`{"title":"AWS Schema"}`)},
 		)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.True(got.Obj.SchemaIsSyncing)
-		s.Equal("AWS Schema", got.Obj.Schema["title"])
+		s.JSONEq(`{"title":"AWS Schema"}`, string(got.Obj.Schema))
 	})
 }
 
@@ -228,7 +229,7 @@ func newProviderType(name, link, version string) provider.ProviderType {
 		Name:            name,
 		Link:            link,
 		Version:         version,
-		Schema:          map[string]any{},
+		Schema:          json.RawMessage("{}"),
 		SchemaIsSyncing: false,
 	}
 }

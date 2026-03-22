@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -210,16 +211,16 @@ func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderTy
 		Name:            item.Obj.Name,
 		Link:            item.Obj.Link,
 		Version:         item.Obj.Version,
-		Schema:          normalizeProviderSchema(item.Obj.Schema),
+		Schema:          normalizeProviderSchemaJSON(item.Obj.Schema),
 		SchemaIsSyncing: item.Obj.SchemaIsSyncing,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}
 }
 
-func normalizeProviderSchema(schema map[string]any) map[string]any {
-	if schema == nil {
-		return map[string]any{}
+func normalizeProviderSchemaJSON(b json.RawMessage) json.RawMessage {
+	if len(b) == 0 {
+		return json.RawMessage("{}")
 	}
-	return schema
+	return b
 }

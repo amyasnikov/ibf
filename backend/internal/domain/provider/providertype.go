@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -18,7 +19,7 @@ type ProviderType struct {
 	Name            string
 	Link            string
 	Version         string
-	Schema          map[string]any
+	Schema          json.RawMessage
 	SchemaIsSyncing bool
 }
 
@@ -44,8 +45,8 @@ func (p *ProviderType) Validate() error {
 		)
 	}
 
-	if p.Schema == nil {
-		p.Schema = map[string]any{}
+	if len(p.Schema) == 0 {
+		p.Schema = json.RawMessage{}
 	}
 	return errs.Err()
 }
