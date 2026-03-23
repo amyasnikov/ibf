@@ -66,7 +66,9 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
 	s.True(got.SchemaIsSyncing)
-	s.JSONEq("{}", string(got.Schema))
+	gotSchema, err := json.Marshal(got.Schema)
+	s.Require().NoError(err)
+	s.JSONEq("{}", string(gotSchema))
 }
 
 func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
@@ -75,7 +77,9 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 		Name:            "aws",
 		Link:            "hashicorp/aws",
 		Version:         "1.2.3",
-		Schema:          json.RawMessage(`{"title":"AWS"}`),
+		Schema: provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"AWS"}`),
+		},
 		SchemaIsSyncing: false,
 	})
 
@@ -83,7 +87,13 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	s.Equal("aws", got.Name)
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
-	s.JSONEq(`{"title":"AWS"}`, string(got.Schema))
+	wantSchema, err := json.Marshal(provider.ProviderSchema{
+		Provider: json.RawMessage(`{"title":"AWS"}`),
+	})
+	s.Require().NoError(err)
+	gotSchema, err := json.Marshal(got.Schema)
+	s.Require().NoError(err)
+	s.JSONEq(string(wantSchema), string(gotSchema))
 	s.False(got.SchemaIsSyncing)
 }
 
@@ -108,7 +118,9 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 		Name:            "aws",
 		Link:            "hashicorp/aws",
 		Version:         "1.2.3",
-		Schema:          json.RawMessage(`{"title":"Old"}`),
+		Schema: provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"Old"}`),
+		},
 		SchemaIsSyncing: false,
 	})
 
@@ -124,7 +136,13 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 	got := s.fetchProviderType(id)
 	s.Equal("1.2.4", got.Version)
 	s.True(got.SchemaIsSyncing)
-	s.JSONEq(`{"title":"Old"}`, string(got.Schema))
+	wantOld, err := json.Marshal(provider.ProviderSchema{
+		Provider: json.RawMessage(`{"title":"Old"}`),
+	})
+	s.Require().NoError(err)
+	gotOld, err := json.Marshal(got.Schema)
+	s.Require().NoError(err)
+	s.JSONEq(string(wantOld), string(gotOld))
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing() {
@@ -207,15 +225,15 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID              int64           `json:"id"`
-	InfraID         int64           `json:"infra_id"`
-	Name            string          `json:"name"`
-	Link            string          `json:"link"`
-	Version         string          `json:"version"`
-	Schema          json.RawMessage `json:"schema"`
-	SchemaIsSyncing bool            `json:"schema_is_syncing"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	ID              int64                   `json:"id"`
+	InfraID         int64                   `json:"infra_id"`
+	Name            string                  `json:"name"`
+	Link            string                  `json:"link"`
+	Version         string                  `json:"version"`
+	Schema          provider.ProviderSchema `json:"schema"`
+	SchemaIsSyncing bool                    `json:"schema_is_syncing"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {

@@ -113,7 +113,7 @@ func (r *ProviderTypeRepository) Create(
 		pt.Name,
 		pt.Link,
 		pt.Version,
-		normalizeSchema(pt.Schema),
+		schemaBytes(pt.Schema),
 		pt.SchemaIsSyncing,
 	)
 	var metaProviderType meta.WithMeta[provider.ProviderType]
@@ -137,7 +137,7 @@ func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.Provide
 		pt.Name,
 		pt.Link,
 		pt.Version,
-		normalizeSchema(pt.Schema),
+		schemaBytes(pt.Schema),
 		pt.SchemaIsSyncing,
 	)
 	if err != nil {
@@ -208,18 +208,19 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
 	if len(schemaJSON) == 0 {
-		pt.Schema = json.RawMessage("{}")
-	} else {
-		pt.Schema = json.RawMessage(schemaJSON)
+		pt.Schema = provider.EmptyProviderSchema
+	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
+		return meta.WithMeta[provider.ProviderType]{}, err
 	}
 	return meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
 }
 
-func normalizeSchema(schema json.RawMessage) json.RawMessage {
-	if len(schema) == 0 {
-		return json.RawMessage("{}")
+func schemaBytes(s provider.ProviderSchema) []byte {
+	b, err := json.Marshal(s)
+	if err != nil || len(b) == 0 {
+		return []byte("{}")
 	}
-	return schema
+	return b
 }
 
 func mapProviderTypeDuplicate(err error, pt provider.ProviderType, infraID int64) error {

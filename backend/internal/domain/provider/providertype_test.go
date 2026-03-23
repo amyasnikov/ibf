@@ -16,7 +16,7 @@ func TestProviderTypeValidate(t *testing.T) {
 	}
 	err := pt.Validate()
 	assert.NoError(t, err)
-	assert.Empty(t, pt.Schema)
+	assert.Equal(t, EmptyProviderSchema, pt.Schema)
 }
 
 func TestProviderTypeValidateAcceptsHostnameSource(t *testing.T) {

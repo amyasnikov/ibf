@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -227,7 +226,9 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 				Name:    "aws",
 				Link:    "hashicorp/aws",
 				Version: "1.2.3",
-				Schema:  json.RawMessage(`{"title":"old"}`),
+				Schema: domainprovider.ProviderSchema{
+					Provider: []byte(`{"title":"old"}`),
+				},
 			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
 		},
 		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
