@@ -215,6 +215,11 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
 		}
+		if err := uow.DataSourceRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
+		}
 		res, err = jobs.MapJob(jb)
 		return err
 	})
@@ -228,9 +233,9 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
 		Syncable:      item.Obj.Syncable,
-		LastSynced:    item.Obj.LastSynced,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
+		LastSyncJobID: item.GetOptionalRelatedFieldID("LastSyncJob"),
 	}
 }

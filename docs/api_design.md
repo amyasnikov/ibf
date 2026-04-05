@@ -106,6 +106,7 @@ POST   /api/v1/infras/:id/providertypes           # create provider type
 GET    /api/v1/providertypes/:id                  # read provider type
 PATCH  /api/v1/providertypes/:id                  # update provider type
 DELETE /api/v1/providertypes/:id                  # delete provider type
+POST   /api/v1/providertypes/:id/schemasync       # start schema syncing
 ```
 
 

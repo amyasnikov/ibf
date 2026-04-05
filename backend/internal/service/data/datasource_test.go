@@ -526,9 +526,11 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)
 	}
-	require.Len(t, updatedFields, 1)
+	require.Len(t, updatedFields, 2)
 	assert.Equal(t, "is_syncing", updatedFields[0].Name)
 	assert.Equal(t, true, updatedFields[0].Value)
+	assert.Equal(t, "last_sync_job_id", updatedFields[1].Name)
+	assert.Equal(t, int64(99), updatedFields[1].Value)
 }
 
 func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {

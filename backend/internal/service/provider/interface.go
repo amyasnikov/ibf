@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -13,6 +14,7 @@ type ProviderTypeUoW interface {
 	service.BaseUoW
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
+	InfraRepo() repository.InfraRepository
 }
 
 type WithProviderTypeUoW func(context.Context, func(ProviderTypeUoW) error) error
@@ -32,4 +34,8 @@ type InfraOwnerAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+}
+
+type TerraformProviderSchemaFiller interface {
+	FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error
 }

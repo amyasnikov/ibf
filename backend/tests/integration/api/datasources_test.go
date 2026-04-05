@@ -263,6 +263,7 @@ type dataSourceResponse struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`
+	LastSyncJobID *int64         `json:"last_sync_job_id"`
 }
 
 func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {

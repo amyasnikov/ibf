@@ -12,6 +12,7 @@ import (
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
 type ProviderTypeService struct {
@@ -121,10 +122,16 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: item.Obj.ID,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, item.Obj.ID, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		res = ProviderTypeCreateResponse{
 			ID:      item.Obj.ID,
@@ -173,13 +180,60 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt); err != nil {
 			return err
 		}
-		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: id,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		return nil
 	})
+}
+
+func (s *ProviderTypeService) ScheduleSchemaSync(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res jobs.Job, e error) {
+	e = s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+		item, err := uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		if item.Obj.SchemaIsSyncing {
+			return meta.NewEntityValErrorGeneral(
+				"Provider Type",
+				"schema sync is already in progress",
+			)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "schema_is_syncing", Value: true},
+		); err != nil {
+			return fmt.Errorf("failed to set schema_is_syncing: %w", err)
+		}
+		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+			ProviderTypeID: id,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
+	})
+	return res, e
 }
 
 func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -210,16 +264,10 @@ func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderTy
 		Name:            item.Obj.Name,
 		Link:            item.Obj.Link,
 		Version:         item.Obj.Version,
-		Schema:          normalizeProviderSchema(item.Obj.Schema),
+		Schema:          item.Obj.Schema,
 		SchemaIsSyncing: item.Obj.SchemaIsSyncing,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
+		LastSyncJobID:   item.GetOptionalRelatedFieldID("LastSyncJob"),
 	}
-}
-
-func normalizeProviderSchema(schema map[string]any) map[string]any {
-	if schema == nil {
-		return map[string]any{}
-	}
-	return schema
 }

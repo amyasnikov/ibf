@@ -4,6 +4,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -65,10 +66,12 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, provider.ProviderType{
-			Name:            "aws",
-			Link:            "hashicorp/aws",
-			Version:         "1.2.3",
-			Schema:          map[string]any{"title": "AWS"},
+			Name:    "aws",
+			Link:    "hashicorp/aws",
+			Version: "1.2.3",
+			Schema: provider.ProviderSchema{
+				Provider: json.RawMessage(`{"title":"AWS"}`),
+			},
 			SchemaIsSyncing: true,
 		})
 		s.Require().NoError(err)
@@ -79,7 +82,13 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		s.Equal("aws", got.Obj.Name)
 		s.Equal("hashicorp/aws", got.Obj.Link)
 		s.Equal("1.2.3", got.Obj.Version)
-		s.Equal("AWS", got.Obj.Schema["title"])
+		wantSchema, err := json.Marshal(provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"AWS"}`),
+		})
+		s.Require().NoError(err)
+		gotSchema, err := json.Marshal(got.Obj.Schema)
+		s.Require().NoError(err)
+		s.JSONEq(string(wantSchema), string(gotSchema))
 		s.True(got.Obj.SchemaIsSyncing)
 		s.Equal(s.infraID, got.GetRelatedFieldID("Infra"))
 	})
@@ -138,7 +147,9 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		updated := created.Obj
 		updated.Version = "1.2.4"
 		updated.SchemaIsSyncing = true
-		updated.Schema = map[string]any{"title": "Updated"}
+		updated.Schema = provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"Updated"}`),
+		}
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
 
@@ -146,7 +157,13 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
 		s.True(got.Obj.SchemaIsSyncing)
-		s.Equal("Updated", got.Obj.Schema["title"])
+		wantUpd, err := json.Marshal(provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"Updated"}`),
+		})
+		s.Require().NoError(err)
+		gotUpd, err := json.Marshal(got.Obj.Schema)
+		s.Require().NoError(err)
+		s.JSONEq(string(wantUpd), string(gotUpd))
 	})
 }
 
@@ -156,18 +173,28 @@ func (s *ProviderTypeRepositorySuite) TestUpdateFields() {
 		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
 		s.Require().NoError(err)
 
+		schemaPayload, err := json.Marshal(provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"AWS Schema"}`),
+		})
+		s.Require().NoError(err)
 		err = repo.UpdateFields(
 			ctx,
 			created.Obj.ID,
 			repository.Field{Name: "schema_is_syncing", Value: true},
-			repository.Field{Name: "schema", Value: map[string]any{"title": "AWS Schema"}},
+			repository.Field{Name: "schema", Value: json.RawMessage(schemaPayload)},
 		)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.True(got.Obj.SchemaIsSyncing)
-		s.Equal("AWS Schema", got.Obj.Schema["title"])
+		wantFld, err := json.Marshal(provider.ProviderSchema{
+			Provider: json.RawMessage(`{"title":"AWS Schema"}`),
+		})
+		s.Require().NoError(err)
+		gotFld, err := json.Marshal(got.Obj.Schema)
+		s.Require().NoError(err)
+		s.JSONEq(string(wantFld), string(gotFld))
 	})
 }
 
@@ -228,7 +255,7 @@ func newProviderType(name, link, version string) provider.ProviderType {
 		Name:            name,
 		Link:            link,
 		Version:         version,
-		Schema:          map[string]any{},
+		Schema:          provider.EmptyProviderSchema,
 		SchemaIsSyncing: false,
 	}
 }

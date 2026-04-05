@@ -59,6 +59,7 @@ func (r *ProviderTypeRepository) GetList(
 			"schema_is_syncing",
 			"created_at",
 			"updated_at",
+			"last_sync_job_id",
 		),
 		sm.From("provider_types"),
 	)
@@ -92,7 +93,7 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at
+		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at, last_sync_job_id
 		 FROM provider_types WHERE id = $1`,
 		id,
 	)
@@ -113,7 +114,7 @@ func (r *ProviderTypeRepository) Create(
 		pt.Name,
 		pt.Link,
 		pt.Version,
-		normalizeSchema(pt.Schema),
+		schemaBytes(pt.Schema),
 		pt.SchemaIsSyncing,
 	)
 	var metaProviderType meta.WithMeta[provider.ProviderType]
@@ -137,7 +138,7 @@ func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.Provide
 		pt.Name,
 		pt.Link,
 		pt.Version,
-		normalizeSchema(pt.Schema),
+		schemaBytes(pt.Schema),
 		pt.SchemaIsSyncing,
 	)
 	if err != nil {
@@ -185,11 +186,12 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
 	var (
-		pt         provider.ProviderType
-		infraID    int64
-		schemaJSON []byte
-		createdAt  time.Time
-		updatedAt  time.Time
+		pt            provider.ProviderType
+		infraID       int64
+		schemaJSON    []byte
+		createdAt     time.Time
+		updatedAt     time.Time
+		lastSyncJobID *int64
 	)
 	if err := row.Scan(
 		&pt.ID,
@@ -201,39 +203,31 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		&pt.SchemaIsSyncing,
 		&createdAt,
 		&updatedAt,
+		&lastSyncJobID,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[provider.ProviderType]{}, ErrNotFound
 		}
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
-	schema, err := parseSchema(schemaJSON)
-	if err != nil {
+	if len(schemaJSON) == 0 {
+		pt.Schema = provider.EmptyProviderSchema
+	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
-	pt.Schema = schema
-	return meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+	result := meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID})
+	if lastSyncJobID != nil {
+		result.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+	}
+	return result, nil
 }
 
-func parseSchema(schemaJSON []byte) (map[string]any, error) {
-	if len(schemaJSON) == 0 {
-		return map[string]any{}, nil
+func schemaBytes(s provider.ProviderSchema) []byte {
+	b, err := json.Marshal(s)
+	if err != nil || len(b) == 0 {
+		return []byte("{}")
 	}
-	var schema map[string]any
-	if err := json.Unmarshal(schemaJSON, &schema); err != nil {
-		return nil, err
-	}
-	if schema == nil {
-		schema = map[string]any{}
-	}
-	return schema, nil
-}
-
-func normalizeSchema(schema map[string]any) map[string]any {
-	if schema == nil {
-		return map[string]any{}
-	}
-	return schema
+	return b
 }
 
 func mapProviderTypeDuplicate(err error, pt provider.ProviderType, infraID int64) error {

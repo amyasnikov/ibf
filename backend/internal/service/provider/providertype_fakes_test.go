@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -85,6 +86,7 @@ func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
 type fakeProviderTypeUoW struct {
 	providerTypeRepo repository.ProviderTypeRepository
 	permissionRepo   repository.PermissionRepository
+	infraRepo        repository.InfraRepository
 }
 
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
@@ -97,6 +99,10 @@ func (u fakeProviderTypeUoW) ProviderTypeRepo() repository.ProviderTypeRepositor
 
 func (u fakeProviderTypeUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
+}
+
+func (u fakeProviderTypeUoW) InfraRepo() repository.InfraRepository {
+	return u.infraRepo
 }
 
 func withProviderTypeUoW(uow ProviderTypeUoW, err error) WithProviderTypeUoW {
@@ -178,6 +184,61 @@ func (f fakeAuthorizer) RequireAnyGrantee(
 		return f.requireAnyGranteeFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
+}
+
+type fakeInfraRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
+}
+
+func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeInfraRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) ([]meta.WithMeta[domaininfra.Infra], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeInfraRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domaininfra.Infra], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeInfraRepo) Create(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+) (meta.WithMeta[domaininfra.Infra], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+	panic("Update not implemented")
+}
+
+func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+type fakeTerraformProviderSchemaFiller struct {
+	fillProviderSchemaFunc func(ctx context.Context, providerType *domainprovider.ProviderType) error
+}
+
+func (f fakeTerraformProviderSchemaFiller) FillProviderSchema(
+	ctx context.Context,
+	providerType *domainprovider.ProviderType,
+) error {
+	if f.fillProviderSchemaFunc != nil {
+		return f.fillProviderSchemaFunc(ctx, providerType)
+	}
+	panic("FillProviderSchema not implemented")
 }
 
 var _ portslogger.Logger = (*fakeLogger)(nil)

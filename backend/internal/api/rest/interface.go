@@ -130,4 +130,5 @@ type ProviderTypeService interface {
 		request providersvc.ProviderTypeUpdateRequest,
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	ScheduleSchemaSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }

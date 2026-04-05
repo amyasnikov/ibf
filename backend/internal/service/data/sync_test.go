@@ -372,17 +372,12 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
 	}
 
 	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
-	before := time.Now()
 	err := service.Sync(ctx, &fakeLogger{}, 1)
 
 	require.NoError(t, err)
-	require.Len(t, updatedFields, 2)
+	require.Len(t, updatedFields, 1)
 	assert.Equal(t, "is_syncing", updatedFields[0].Name)
 	assert.Equal(t, false, updatedFields[0].Value)
-	assert.Equal(t, "last_synced", updatedFields[1].Name)
-	lastSynced, ok := updatedFields[1].Value.(time.Time)
-	require.True(t, ok)
-	assert.False(t, lastSynced.Before(before))
 }
 
 func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {

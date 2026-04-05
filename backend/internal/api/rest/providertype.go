@@ -82,10 +82,22 @@ func (ctrl *ProviderTypeController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *ProviderTypeController) scheduleSchemaSync(r gin.IRouter) {
+	r.POST("/providertypes/:id/schemasync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		job, err := ctrl.svc.ScheduleSchemaSync(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, job)
+		return nil
+	}))
+}
+
 func (ctrl *ProviderTypeController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.scheduleSchemaSync(r)
 }

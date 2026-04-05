@@ -2,7 +2,6 @@ package datasource
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
@@ -13,7 +12,6 @@ type GenericDataSource struct {
 	Type       DataSourceType
 	TypeValues map[string]any // snake case keys
 	Syncable   bool
-	LastSynced *time.Time
 }
 
 var gitTypeValueKeys = map[string]struct{}{
@@ -120,7 +118,6 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
-		LastSynced:      d.LastSynced,
 		IsSyncing:       !d.Syncable,
 	}
 	return ds, nil

@@ -18,7 +18,7 @@ type ProviderType struct {
 	Name            string
 	Link            string
 	Version         string
-	Schema          map[string]any
+	Schema          ProviderSchema
 	SchemaIsSyncing bool
 }
 
@@ -44,8 +44,8 @@ func (p *ProviderType) Validate() error {
 		)
 	}
 
-	if p.Schema == nil {
-		p.Schema = map[string]any{}
+	if p.Schema.IsEmpty() {
+		p.Schema = EmptyProviderSchema
 	}
 	return errs.Err()
 }

@@ -2,6 +2,7 @@ package meta
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -13,15 +14,34 @@ const (
 	ErrorKindAuthorization  ErrorKind = "authorization"
 )
 
+// JSON schema validation error
+type SchemaError struct {
+	Message string `json:"message"`
+	Path    string `json:"path"` // slash-separated path to the field
+}
+
+func (e SchemaError) Error() string {
+	return fmt.Sprintf("%s: %s", e.Path, e.Message)
+}
+
 type FieldError struct {
-	FieldName    string `json:"field_name"`
-	ErrorMessage string `json:"error_message"`
+	FieldName    string        `json:"field_name"`
+	ErrorMessage string        `json:"error_message"`
+	SchemaErrors []SchemaError `json:"schema_errors,omitempty"`
 }
 
 func NewFieldError(fieldName, errorMessage string) FieldError {
 	return FieldError{
 		FieldName:    fieldName,
 		ErrorMessage: errorMessage,
+	}
+}
+
+func NewFieldSchemaError(fieldName string, errs []SchemaError) FieldError {
+	return FieldError{
+		FieldName:    fieldName,
+		ErrorMessage: "invalid schema",
+		SchemaErrors: errs,
 	}
 }
 

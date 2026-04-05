@@ -48,6 +48,17 @@ CREATE TABLE infras (
     CONSTRAINT infras_team_name_uniq UNIQUE (team_id, name)
 );
 
+CREATE TABLE jobs (
+    id BIGSERIAL PRIMARY KEY,
+    workflow VARCHAR NOT NULL,
+    status VARCHAR NOT NULL,
+    arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
+    logs JSONB NOT NULL DEFAULT '[]'::jsonb,
+    started_at TIMESTAMPTZ NULL,
+    finished_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
@@ -57,7 +68,7 @@ CREATE TABLE data_sources (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
-    last_synced TIMESTAMPTZ NULL,
+    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
@@ -71,6 +82,7 @@ CREATE TABLE provider_types (
     schema_is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     CONSTRAINT provider_types_infra_name_uniq UNIQUE (infra_id, name),
     CONSTRAINT provider_types_infra_link_version_uniq UNIQUE (infra_id, link, version)
 );
@@ -90,22 +102,11 @@ CREATE TABLE data_files (
 CREATE INDEX data_files_data_source_id_created_at_idx
     ON data_files (data_source_id, created_at DESC);
 
-CREATE TABLE jobs (
-    id BIGSERIAL PRIMARY KEY,
-    workflow VARCHAR NOT NULL,
-    status VARCHAR NOT NULL,
-    arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
-    logs JSONB NOT NULL DEFAULT '[]'::jsonb,
-    started_at TIMESTAMPTZ NULL,
-    finished_at TIMESTAMPTZ NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 -- +goose Down
-DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
+DROP TABLE IF EXISTS jobs;
 DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;
