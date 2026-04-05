@@ -334,6 +334,120 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	assert.ErrorContains(t, err, "no changes to update")
 }
 
+func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updatedFields []repository.Field
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SchemaIsSyncing: false,
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
+		},
+	}
+	var capturedArgs portsjobrunner.JobArgs
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			capturedArgs = args
+			return domainjob.Job{ID: 42, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
+
+	res, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(42), res.ID)
+	assert.Equal(t, "provider_type_schema_sync", res.Workflow)
+	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
+	}
+	require.Len(t, updatedFields, 2)
+	assert.Equal(t, "schema_is_syncing", updatedFields[0].Name)
+	assert.Equal(t, true, updatedFields[0].Value)
+	assert.Equal(t, "last_sync_job_id", updatedFields[1].Name)
+	assert.Equal(t, int64(42), updatedFields[1].Value)
+}
+
+func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SchemaIsSyncing: true,
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		fakeJobRunner{},
+		authz.NewAuthorizer(false),
+	)
+
+	_, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
+	assert.ErrorContains(t, err, "schema sync is already in progress")
+}
+
+func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SchemaIsSyncing: false,
+			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			return nil
+		},
+	}
+	jobRunner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			return domainjob.Job{}, errors.New("runner failed")
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		withProviderTypeUoW(uow, nil),
+		withProviderTypeUoW(uow, nil),
+		jobRunner,
+		authz.NewAuthorizer(false),
+	)
+
+	_, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
+	assert.ErrorContains(t, err, "runner failed")
+}
+
 func newSchemaSyncService(
 	ptRepo fakeProviderTypeRepo,
 	infraRepo fakeInfraRepo,
