@@ -10,8 +10,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
-
-func ValidateAgainstSchema(schema json.RawMessage, data json.RawMessage) ([]meta.SchemaError, error) {
+func ValidateAgainstSchema(schema, data json.RawMessage) ([]meta.SchemaError, error) {
 	c := jsonschema.NewCompiler()
 	if err := c.AddResource("schema.json", bytes.NewReader(schema)); err != nil {
 		return nil, err

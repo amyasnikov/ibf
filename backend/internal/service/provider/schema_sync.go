@@ -2,13 +2,16 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type ProviderTypeSchemaSyncService struct {
-	withUoWTX WithProviderTypeUoW
+	withUoWTX       WithProviderTypeUoW
+	terraformFiller TerraformProviderSchemaFiller
 }
 
 func NewProviderTypeSchemaSyncService(withUoWTX WithProviderTypeUoW) *ProviderTypeSchemaSyncService {
@@ -27,12 +30,20 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if err != nil {
 			return err
 		}
-		logger.Info(
-			"Provider type schema sync is not implemented yet",
-			"provider_type_id", providerTypeID,
-			"link", item.Obj.Link,
-			"version", item.Obj.Version,
-		)
+		infraId := item.GetRelatedFieldID("Infra")
+		infra, err := uow.InfraRepo().GetByID(ctx, infraId)
+		if err != nil {
+			return err
+		}
+		if infra.Obj.Type != domaininfra.InfraTypeTerraform {
+			return fmt.Errorf("only terraform is supported for provider type schema sync")
+		}
+		if err := s.terraformFiller.FillProviderSchema(ctx, &item.Obj); err != nil {
+			return err
+		}
+		if err := uow.ProviderTypeRepo().Update(ctx, item.Obj); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err := s.completeSyncing(ctx, providerTypeID); err != nil {

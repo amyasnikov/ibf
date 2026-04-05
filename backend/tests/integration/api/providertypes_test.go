@@ -74,9 +74,9 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	ctx := context.Background()
 	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
-		Name:            "aws",
-		Link:            "hashicorp/aws",
-		Version:         "1.2.3",
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
 		Schema: provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS"}`),
 		},
@@ -115,9 +115,9 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 	ctx := context.Background()
 	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
-		Name:            "aws",
-		Link:            "hashicorp/aws",
-		Version:         "1.2.3",
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
 		Schema: provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Old"}`),
 		},

@@ -37,11 +37,11 @@ func NewFieldError(fieldName, errorMessage string) FieldError {
 	}
 }
 
-func NewFieldSchemaError(fieldName string, errors []SchemaError) FieldError {
+func NewFieldSchemaError(fieldName string, errs []SchemaError) FieldError {
 	return FieldError{
 		FieldName:    fieldName,
 		ErrorMessage: "invalid schema",
-		SchemaErrors: errors,
+		SchemaErrors: errs,
 	}
 }
 

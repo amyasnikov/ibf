@@ -66,9 +66,9 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, provider.ProviderType{
-			Name:            "aws",
-			Link:            "hashicorp/aws",
-			Version:         "1.2.3",
+			Name:    "aws",
+			Link:    "hashicorp/aws",
+			Version: "1.2.3",
 			Schema: provider.ProviderSchema{
 				Provider: json.RawMessage(`{"title":"AWS"}`),
 			},

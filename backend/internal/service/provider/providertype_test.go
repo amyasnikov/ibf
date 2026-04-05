@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -317,36 +318,238 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	assert.ErrorContains(t, err, "no changes to update")
 }
 
-func TestProviderTypeSchemaSyncService_CompletesSyncing(t *testing.T) {
+func newSchemaSyncService(
+	ptRepo fakeProviderTypeRepo,
+	infraRepo fakeInfraRepo,
+	filler fakeTerraformProviderSchemaFiller,
+) *ProviderTypeSchemaSyncService {
+	uow := fakeProviderTypeUoW{providerTypeRepo: ptRepo, infraRepo: infraRepo}
+	svc := NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil))
+	svc.terraformFiller = filler
+	return svc
+}
+
+func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updatedPT domainprovider.ProviderType
+	var updatedFields []repository.Field
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.NewMeta(domainprovider.ProviderType{
+					ID:              id,
+					Name:            "aws",
+					Link:            "hashicorp/aws",
+					Version:         "1.2.3",
+					SchemaIsSyncing: true,
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			},
+			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+				updatedPT = pt
+				return nil
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				updatedFields = append(updatedFields, fields...)
+				return nil
+			},
+		},
+		fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{
+					ID:   id,
+					Name: "core",
+					Type: domaininfra.InfraTypeTerraform,
+				}, now, now), nil
+			},
+		},
+		fakeTerraformProviderSchemaFiller{
+			fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
+				pt.Schema = domainprovider.ProviderSchema{Provider: []byte(`{"filled":true}`)}
+				return nil
+			},
+		},
+	)
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.NoError(t, err)
+	assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "schema_is_syncing", updatedFields[0].Name)
+	assert.Equal(t, false, updatedFields[0].Value)
+	assert.Empty(t, logger.errors)
+}
+
+func TestProviderTypeSchemaSyncService_RejectsNonTerraformInfra(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var updatedFields []repository.Field
-	repo := fakeProviderTypeRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
-			return meta.NewMeta(domainprovider.ProviderType{
-				ID:              id,
-				Name:            "aws",
-				Link:            "hashicorp/aws",
-				Version:         "1.2.3",
-				SchemaIsSyncing: true,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.NewMeta(domainprovider.ProviderType{
+					ID: id, Name: "custom", Link: "custom/provider", Version: "1.0.0",
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				updatedFields = append(updatedFields, fields...)
+				return nil
+			},
 		},
-		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
-			updatedFields = append(updatedFields, fields...)
-			return nil
+		fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{
+					ID: id, Name: "other", Type: "pulumi",
+				}, now, now), nil
+			},
 		},
-	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
-	svc := NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil))
+		fakeTerraformProviderSchemaFiller{},
+	)
 	logger := &fakeLogger{}
 
 	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
-	assert.NoError(t, err)
-	require.Len(t, updatedFields, 1)
-	assert.Equal(t, "schema_is_syncing", updatedFields[0].Name)
+	assert.ErrorContains(t, err, "only terraform is supported")
+	require.Len(t, updatedFields, 1, "completeSyncing must still run")
 	assert.Equal(t, false, updatedFields[0].Value)
-	require.Len(t, logger.infos, 1)
-	assert.Contains(t, logger.infos[0], "not implemented")
+}
+
+func TestProviderTypeSchemaSyncService_PropagatesGetByIDError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var updatedFields []repository.Field
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.WithMeta[domainprovider.ProviderType]{}, errors.New("provider type not found")
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				updatedFields = append(updatedFields, fields...)
+				return nil
+			},
+		},
+		fakeInfraRepo{},
+		fakeTerraformProviderSchemaFiller{},
+	)
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.ErrorContains(t, err, "provider type not found")
+	require.Len(t, updatedFields, 1, "completeSyncing must still run")
+}
+
+func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updatedFields []repository.Field
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.NewMeta(domainprovider.ProviderType{
+					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				updatedFields = append(updatedFields, fields...)
+				return nil
+			},
+		},
+		fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.WithMeta[domaininfra.Infra]{}, errors.New("infra not found")
+			},
+		},
+		fakeTerraformProviderSchemaFiller{},
+	)
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.ErrorContains(t, err, "infra not found")
+	require.Len(t, updatedFields, 1, "completeSyncing must still run")
+}
+
+func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updatedFields []repository.Field
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.NewMeta(domainprovider.ProviderType{
+					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				updatedFields = append(updatedFields, fields...)
+				return nil
+			},
+		},
+		fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{
+					ID: id, Name: "core", Type: domaininfra.InfraTypeTerraform,
+				}, now, now), nil
+			},
+		},
+		fakeTerraformProviderSchemaFiller{
+			fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
+				return errors.New("schema fetch failed")
+			},
+		},
+	)
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.ErrorContains(t, err, "schema fetch failed")
+	require.Len(t, updatedFields, 1, "completeSyncing must still run")
+	assert.Equal(t, false, updatedFields[0].Value)
+}
+
+func TestProviderTypeSchemaSyncService_LogsCompleteSyncingError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	svc := newSchemaSyncService(
+		fakeProviderTypeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+				return meta.NewMeta(domainprovider.ProviderType{
+					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			},
+			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+				return nil
+			},
+			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+				return errors.New("db connection lost")
+			},
+		},
+		fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{
+					ID: id, Name: "core", Type: domaininfra.InfraTypeTerraform,
+				}, now, now), nil
+			},
+		},
+		fakeTerraformProviderSchemaFiller{
+			fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
+				return nil
+			},
+		},
+	)
+	logger := &fakeLogger{}
+
+	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	assert.NoError(t, err, "sync itself succeeded, only completeSyncing failed")
+	require.Len(t, logger.errors, 1)
+	assert.Contains(t, logger.errors[0], "failed to complete provider type schema sync")
 }

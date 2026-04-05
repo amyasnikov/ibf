@@ -2,7 +2,6 @@ package iac
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -70,11 +69,11 @@ func (a *TerraformAdapter) FillProviderSchema(ctx context.Context, providerType 
 		return err
 	}
 
-	raw, err := json.Marshal(ps)
+	converted, err := convertProviderSchema(ps)
 	if err != nil {
-		return fmt.Errorf("marshal provider schema: %w", err)
+		return fmt.Errorf("convert provider schema: %w", err)
 	}
-	providerType.Schema = raw
+	providerType.Schema = converted
 	return nil
 }
 
