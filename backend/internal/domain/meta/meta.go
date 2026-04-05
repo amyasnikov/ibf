@@ -67,6 +67,13 @@ func (w *WithMeta[T]) GetRelatedFieldID(name string) int64 {
 	return -1
 }
 
+func (w *WithMeta[T]) GetOptionalRelatedFieldID(name string) *int64 {
+	if id, ok := w.relatedFieldIDs[name]; ok {
+		return &id
+	}
+	return nil
+}
+
 func (w *WithMeta[T]) SetCounter(name string, count int) {
 	if w.relatedCounters == nil {
 		w.relatedCounters = make(map[string]int)

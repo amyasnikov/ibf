@@ -28,10 +28,10 @@ type DataSource struct {
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`
 	Syncable      bool           `json:"syncable"`
-	LastSynced    *time.Time     `json:"last_synced"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`
+	LastSyncJobID *int64         `json:"last_sync_job_id"`
 }
 
 type DataFileBrief struct {

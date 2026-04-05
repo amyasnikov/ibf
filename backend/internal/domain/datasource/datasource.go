@@ -3,7 +3,6 @@ package datasource
 import (
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
 
@@ -59,7 +58,6 @@ type GitDataSource struct {
 	Username        string
 	Password        string
 	IncludePatterns []string
-	LastSynced      *time.Time
 	IsSyncing       bool
 }
 

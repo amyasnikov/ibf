@@ -121,10 +121,16 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: item.Obj.ID,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, item.Obj.ID, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		res = ProviderTypeCreateResponse{
 			ID:      item.Obj.ID,
@@ -173,10 +179,16 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt); err != nil {
 			return err
 		}
-		if _, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: id,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+		}
+		if err := uow.ProviderTypeRepo().UpdateFields(
+			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
+		); err != nil {
+			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		return nil
 	})
@@ -214,5 +226,6 @@ func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderTy
 		SchemaIsSyncing: item.Obj.SchemaIsSyncing,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
+		LastSyncJobID:   item.GetOptionalRelatedFieldID("LastSyncJob"),
 	}
 }

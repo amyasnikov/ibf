@@ -57,7 +57,7 @@ func (r *DataSourceRepository) GetList(
 			psql.Raw("ds.created_at"),
 			psql.Raw("ds.updated_at"),
 			psql.Raw("ds.is_syncing"),
-			psql.Raw("ds.last_synced"),
+			psql.Raw("ds.last_sync_job_id"),
 			psql.Raw("COUNT(df.id) AS datafile_count"),
 		),
 		sm.From(psql.Raw("data_sources ds")),
@@ -66,7 +66,7 @@ func (r *DataSourceRepository) GetList(
 		),
 		sm.GroupBy(
 			psql.Raw(
-				"ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced",
+				"ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id",
 			),
 		),
 	)
@@ -100,6 +100,7 @@ func (r *DataSourceRepository) scanDataSources(
 		var createdAt time.Time
 		var updatedAt time.Time
 		var isSyncing bool
+		var lastSyncJobID *int64
 		dfCount := meta.Counter{Name: "DataFile", Count: 0}
 		err := rows.Scan(
 			&ds.ID,
@@ -110,7 +111,7 @@ func (r *DataSourceRepository) scanDataSources(
 			&createdAt,
 			&updatedAt,
 			&isSyncing,
-			&ds.LastSynced,
+			&lastSyncJobID,
 			&dfCount.Count,
 		)
 		if err != nil {
@@ -127,6 +128,9 @@ func (r *DataSourceRepository) scanDataSources(
 			return nil, err
 		}
 		metaDS := meta.NewMeta(ds, createdAt, updatedAt, dfCount, meta.RelatedField{Name: "Team", ID: teamID})
+		if lastSyncJobID != nil {
+			metaDS.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+		}
 		datasources = append(datasources, metaDS)
 	}
 	return datasources, nil
@@ -145,13 +149,13 @@ func (r *DataSourceRepository) GetByDataFileID(
 			ds.created_at,
 			ds.updated_at,
 			ds.is_syncing,
-			ds.last_synced,
+			ds.last_sync_job_id,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		GROUP BY
-			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
+			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -168,13 +172,13 @@ func (r *DataSourceRepository) GetByID(
 			ds.created_at,
 			ds.updated_at,
 			ds.is_syncing,
-			ds.last_synced,
+			ds.last_sync_job_id,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_synced`
+			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -192,6 +196,7 @@ func (r *DataSourceRepository) getOne(
 		createdAt      time.Time
 		updatedAt      time.Time
 		isSyncing      bool
+		lastSyncJobID  *int64
 		datafileCount  int64
 	)
 
@@ -204,7 +209,7 @@ func (r *DataSourceRepository) getOne(
 		&createdAt,
 		&updatedAt,
 		&isSyncing,
-		&ds.LastSynced,
+		&lastSyncJobID,
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -232,6 +237,9 @@ func (r *DataSourceRepository) getOne(
 		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
 		meta.RelatedField{Name: "Team", ID: teamID},
 	)
+	if lastSyncJobID != nil {
+		res.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+	}
 	return res, nil
 }
 

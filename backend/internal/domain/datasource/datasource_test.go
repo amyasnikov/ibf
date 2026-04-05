@@ -2,7 +2,6 @@ package datasource
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -43,7 +42,6 @@ func newValidGitDataSource(opts ...gitDataSourceOption) GitDataSource {
 		Username:        "",
 		Password:        "",
 		IncludePatterns: []string{"**/*.txt"},
-		LastSynced:      nil,
 	}
 	for _, opt := range opts {
 		opt(&ds)
@@ -98,7 +96,6 @@ func newValidGenericGitDataSource(opts ...gitDataSourceOption) GenericDataSource
 		Name:       git.Name,
 		Type:       DataSourceTypeGit,
 		TypeValues: git.TypeValues(),
-		LastSynced: git.LastSynced,
 	}
 }
 
@@ -276,15 +273,11 @@ func TestGenericDataSourceValidateLocalRejectsTypeValues(t *testing.T) {
 func TestGenericDataSourceValidateGit(t *testing.T) {
 	t.Parallel()
 
-	now := time.Now().UTC()
-	ds := newValidGenericGitDataSource(func(git *GitDataSource) {
-		git.LastSynced = &now
-	})
+	ds := newValidGenericGitDataSource()
 	err := ds.Validate()
 	assert.NoError(t, err)
 	assert.Equal(t, "https://example.com/org/repo.git", ds.TypeValues["url"])
 	assert.Equal(t, "main", ds.TypeValues["branch"])
-	assert.Equal(t, &now, ds.LastSynced)
 }
 
 func TestGenericDataSourceInvalidType(t *testing.T) {

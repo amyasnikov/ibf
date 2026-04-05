@@ -28,6 +28,7 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 13, 12, 0, 0, 0, time.UTC)
 	var created domainprovider.ProviderType
+	var updatedFields []repository.Field
 	repo := fakeProviderTypeRepo{
 		createFunc: func(
 			ctx context.Context,
@@ -37,6 +38,10 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 			created = pt
 			pt.ID = 11
 			return meta.NewMeta(pt, now, now, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
+			return nil
 		},
 	}
 	var capturedArgs portsjobrunner.JobArgs
@@ -66,6 +71,9 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)
 	}
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "last_sync_job_id", updatedFields[0].Name)
+	assert.Equal(t, int64(99), updatedFields[0].Value)
 }
 
 func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
@@ -220,6 +228,7 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var updated domainprovider.ProviderType
+	var updatedFields []repository.Field
 	repo := fakeProviderTypeRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 			return meta.NewMeta(domainprovider.ProviderType{
@@ -234,6 +243,10 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 		},
 		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
 			updated = pt
+			return nil
+		},
+		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
+			updatedFields = append(updatedFields, fields...)
 			return nil
 		},
 	}
@@ -260,6 +273,9 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
 	}
+	require.Len(t, updatedFields, 1)
+	assert.Equal(t, "last_sync_job_id", updatedFields[0].Name)
+	assert.Equal(t, int64(100), updatedFields[0].Value)
 }
 
 func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {

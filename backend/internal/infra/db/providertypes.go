@@ -59,6 +59,7 @@ func (r *ProviderTypeRepository) GetList(
 			"schema_is_syncing",
 			"created_at",
 			"updated_at",
+			"last_sync_job_id",
 		),
 		sm.From("provider_types"),
 	)
@@ -92,7 +93,7 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at
+		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at, last_sync_job_id
 		 FROM provider_types WHERE id = $1`,
 		id,
 	)
@@ -185,11 +186,12 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
 	var (
-		pt         provider.ProviderType
-		infraID    int64
-		schemaJSON []byte
-		createdAt  time.Time
-		updatedAt  time.Time
+		pt            provider.ProviderType
+		infraID       int64
+		schemaJSON    []byte
+		createdAt     time.Time
+		updatedAt     time.Time
+		lastSyncJobID *int64
 	)
 	if err := row.Scan(
 		&pt.ID,
@@ -201,6 +203,7 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		&pt.SchemaIsSyncing,
 		&createdAt,
 		&updatedAt,
+		&lastSyncJobID,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[provider.ProviderType]{}, ErrNotFound
@@ -212,7 +215,11 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
-	return meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+	result := meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID})
+	if lastSyncJobID != nil {
+		result.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+	}
+	return result, nil
 }
 
 func schemaBytes(s provider.ProviderSchema) []byte {
