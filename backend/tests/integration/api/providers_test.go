@@ -1,0 +1,267 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type ProviderAPISuite struct {
+	helpers.APISuite
+	http           httpHelpers
+	teamID         int64
+	infraID        int64
+	providerTypeID int64
+}
+
+func (s *ProviderAPISuite) SetupTest() {
+	s.TruncateTables("providers", "jobs", "provider_types", "infras", "teams")
+	s.teamID = s.createTeam()
+	s.infraID = s.createInfra("core")
+	s.providerTypeID = s.createProviderType(provider.ProviderType{
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
+	})
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *ProviderAPISuite) TestCreateProviderValidationFailed() {
+	body := providerCreateRequest{
+		Name:           "Invalid Name",
+		ProviderTypeID: s.providerTypeID,
+		Values:         json.RawMessage(`{}`),
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providers", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertProviderError(resp, "validation failed")
+}
+
+func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
+	body := providerCreateRequest{
+		Name:           "my-provider",
+		ProviderTypeID: s.providerTypeID,
+		Values:         json.RawMessage(`{"region":"us-east-1"}`),
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providers", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created providerCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+	s.Equal(s.infraID, created.InfraID)
+	s.Equal("my-provider", created.Name)
+
+	got := s.fetchProvider(created.ID)
+	s.Equal("my-provider", got.Name)
+	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
+	s.Equal(s.providerTypeID, got.ProviderTypeID)
+	s.Equal("aws", got.ProviderTypeName)
+}
+
+func (s *ProviderAPISuite) TestGetProviderByID() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{"region":"us-east-1"}`))
+
+	got := s.fetchProvider(id)
+	s.Equal("my-provider", got.Name)
+	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
+	s.Equal(s.providerTypeID, got.ProviderTypeID)
+	s.Equal("aws", got.ProviderTypeName)
+	s.Equal(s.infraID, got.InfraID)
+}
+
+func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
+
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providers/%d", id), providerUpdateRequest{})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertProviderError(resp, "validation failed")
+}
+
+func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
+
+	newName := "renamed"
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/providers/%d", id),
+		providerUpdateRequest{Name: &newName},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchProvider(id)
+	s.Equal("renamed", got.Name)
+}
+
+func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/providers/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/providers/%d", id))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *ProviderAPISuite) TestListProvidersPagination() {
+	ctx := context.Background()
+	_ = s.createProviderViaRepo(ctx, "alpha", json.RawMessage(`{}`))
+	_ = s.createProviderViaRepo(ctx, "beta", json.RawMessage(`{}`))
+	_ = s.createProviderViaRepo(ctx, "gamma", json.RawMessage(`{}`))
+
+	firstPage := s.fetchProvidersPage(1, 2)
+	secondPage := s.fetchProvidersPage(2, 2)
+
+	s.Equal(1, firstPage.Page)
+	s.Equal(2, firstPage.PageSize)
+	s.Equal(3, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.Equal(2, secondPage.Page)
+	s.Equal(2, secondPage.PageSize)
+	s.Equal(3, secondPage.Total)
+	s.Len(secondPage.Items, 1)
+}
+
+// --- request/response types ---
+
+type providerCreateRequest struct {
+	Name           string          `json:"name"`
+	ProviderTypeID int64           `json:"provider_type_id"`
+	Values         json.RawMessage `json:"values"`
+}
+
+type providerUpdateRequest struct {
+	Name   *string          `json:"name,omitempty"`
+	Values *json.RawMessage `json:"values,omitempty"`
+}
+
+type providerCreateResponse struct {
+	ID      int64  `json:"id"`
+	InfraID int64  `json:"infra_id"`
+	Name    string `json:"name"`
+}
+
+type providerResponse struct {
+	ID               int64           `json:"id"`
+	InfraID          int64           `json:"infra_id"`
+	ProviderTypeID   int64           `json:"provider_type_id"`
+	ProviderTypeName string          `json:"provider_type_name"`
+	Name             string          `json:"name"`
+	Values           json.RawMessage `json:"values"`
+	CreatedAt        time.Time       `json:"created_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
+}
+
+// --- helpers ---
+
+func (s *ProviderAPISuite) fetchProvider(id int64) providerResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/providers/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got providerResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *ProviderAPISuite) fetchProvidersPage(page, size int) listResponse[providerResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/providers?page=%d&size=%d", s.infraID, page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[providerResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *ProviderAPISuite) assertProviderError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *ProviderAPISuite) createProviderViaRepo(ctx context.Context, name string, values json.RawMessage) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	p := provider.Provider{
+		Name:   name,
+		Values: values,
+		Type:   provider.ProviderType{ID: s.providerTypeID},
+	}
+	created, err := uow.ProviderRepo().Create(ctx, s.infraID, p)
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *ProviderAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST",
+		"Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderAPISuite) createInfra(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.teamID,
+		name,
+		name+" infra",
+		domaininfra.InfraTypeTerraform,
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderAPISuite) createProviderType(pt provider.ProviderType) int64 {
+	conn, err := s.Pool.Acquire(s.Ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.ProviderTypeRepo().Create(s.Ctx, s.infraID, pt)
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func TestProviderAPISuite(t *testing.T) {
+	suite.Run(t, new(ProviderAPISuite))
+}

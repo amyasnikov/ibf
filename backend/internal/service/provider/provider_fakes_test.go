@@ -1,0 +1,101 @@
+package provider
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type fakeProviderRepo struct {
+	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.Provider], error)
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
+	createFunc  func(ctx context.Context, infraID int64, p domainprovider.Provider) (meta.WithMeta[domainprovider.Provider], error)
+	updateFunc  func(ctx context.Context, p domainprovider.Provider) error
+	deleteFunc  func(ctx context.Context, id int64) error
+}
+
+func (f fakeProviderRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx, opts...)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeProviderRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) ([]meta.WithMeta[domainprovider.Provider], error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
+	}
+	panic("GetList not implemented")
+}
+
+func (f fakeProviderRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domainprovider.Provider], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeProviderRepo) Create(
+	ctx context.Context,
+	infraID int64,
+	p domainprovider.Provider,
+) (meta.WithMeta[domainprovider.Provider], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, infraID, p)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeProviderRepo) Update(ctx context.Context, p domainprovider.Provider) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, p)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeProviderRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+type fakeProviderUoW struct {
+	providerRepo     repository.ProviderRepository
+	providerTypeRepo repository.ProviderTypeRepository
+	permissionRepo   repository.PermissionRepository
+}
+
+func (u fakeProviderUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeProviderUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeProviderUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeProviderUoW) ProviderRepo() repository.ProviderRepository {
+	return u.providerRepo
+}
+
+func (u fakeProviderUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
+	return u.providerTypeRepo
+}
+
+func (u fakeProviderUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
+}
+
+func withProviderUoW(uow ProviderUoW, err error) WithProviderUoW {
+	return func(ctx context.Context, fn func(ProviderUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}

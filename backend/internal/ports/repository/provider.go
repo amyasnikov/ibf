@@ -21,6 +21,15 @@ type ProviderTypeRepository interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+type ProviderRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[provider.Provider], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.Provider], error)
+	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
+	Update(ctx context.Context, p provider.Provider) error
+	Delete(ctx context.Context, id int64) error
+}
+
 func WithInfraID(id int64) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{

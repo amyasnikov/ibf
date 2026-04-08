@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"time"
 
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -20,6 +21,34 @@ type ProviderTypeCreateResponse struct {
 
 type ProviderTypeUpdateRequest struct {
 	Version *string `json:"version"`
+}
+
+type ProviderCreateRequest struct {
+	Name           string          `json:"name"             binding:"required"`
+	ProviderTypeID int64           `json:"provider_type_id" binding:"required"`
+	Values         json.RawMessage `json:"values"           binding:"required"`
+}
+
+type ProviderCreateResponse struct {
+	ID      int64  `json:"id"`
+	InfraID int64  `json:"infra_id"`
+	Name    string `json:"name"`
+}
+
+type ProviderUpdateRequest struct {
+	Name   *string          `json:"name"`
+	Values *json.RawMessage `json:"values"`
+}
+
+type Provider struct {
+	ID               int64           `json:"id"`
+	InfraID          int64           `json:"infra_id"`
+	ProviderTypeID   int64           `json:"provider_type_id"`
+	ProviderTypeName string          `json:"provider_type_name"`
+	Name             string          `json:"name"`
+	Values           json.RawMessage `json:"values"`
+	CreatedAt        time.Time       `json:"created_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
 }
 
 type ProviderType struct {

@@ -21,7 +21,7 @@ func applyFilters(q pgSelectQuery, filters []repository.Filter) {
 }
 
 func buildFilterExpr(f repository.Filter) psql.Expression {
-	col := psql.Quote(f.Field)
+	col := psql.Quote(strings.Split(f.Field, ".")...)
 	switch f.Op {
 	case repository.OpEq:
 		return col.EQ(psql.Arg(f.Value))

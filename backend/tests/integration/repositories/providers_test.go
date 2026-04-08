@@ -1,0 +1,206 @@
+//go:build integration
+
+package repositories
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type ProviderRepositorySuite struct {
+	helpers.DBSuite
+	teamID         int64
+	infraID        int64
+	providerTypeID int64
+}
+
+func (s *ProviderRepositorySuite) SetupTest() {
+	s.TruncateTables("providers", "provider_types", "infras", "teams")
+	s.teamID = s.createTeam("TST", "Test Team")
+	s.infraID = s.createInfra("core")
+	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
+}
+
+func (s *ProviderRepositorySuite) TestCount() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		_, err := repo.Create(ctx, s.infraID, newProvider("first", s.providerTypeID))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, s.infraID, newProvider("second", s.providerTypeID))
+		s.Require().NoError(err)
+
+		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
+		s.Require().NoError(err)
+		s.Equal(2, count)
+	})
+}
+
+func (s *ProviderRepositorySuite) TestGetList() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		_, err := repo.Create(ctx, s.infraID, newProvider("alpha", s.providerTypeID))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, s.infraID, newProvider("beta", s.providerTypeID))
+		s.Require().NoError(err)
+
+		items, err := repo.GetList(
+			ctx,
+			repository.WithInfraID(s.infraID),
+			repository.WithPage(1),
+			repository.WithPageSize(10),
+		)
+		s.Require().NoError(err)
+		s.Len(items, 2)
+	})
+}
+
+func (s *ProviderRepositorySuite) TestGetByID() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		p := provider.Provider{
+			Name:   "my-provider",
+			Values: json.RawMessage(`{"region":"us-east-1"}`),
+			Type:   provider.ProviderType{ID: s.providerTypeID},
+		}
+		created, err := repo.Create(ctx, s.infraID, p)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(created.Obj.ID, got.Obj.ID)
+		s.Equal("my-provider", got.Obj.Name)
+		s.JSONEq(`{"region":"us-east-1"}`, string(got.Obj.Values))
+		s.Equal(s.providerTypeID, got.Obj.Type.ID)
+		s.Equal("aws", got.Obj.Type.Name)
+		s.Equal(s.infraID, got.GetRelatedFieldID("Infra"))
+	})
+}
+
+func (s *ProviderRepositorySuite) TestGetByIDNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		_, err := repo.GetByID(ctx, 999)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *ProviderRepositorySuite) TestCreateDuplicateNameInSameInfra() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		_, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+
+		_, err = repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().Error(err)
+		s.Contains(err.Error(), "Name")
+	})
+}
+
+func (s *ProviderRepositorySuite) TestUpdate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+
+		updated := created.Obj
+		updated.Name = "renamed"
+		updated.Values = json.RawMessage(`{"region":"eu-west-1"}`)
+		err = repo.Update(ctx, updated)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, updated.ID)
+		s.Require().NoError(err)
+		s.Equal("renamed", got.Obj.Name)
+		s.JSONEq(`{"region":"eu-west-1"}`, string(got.Obj.Values))
+	})
+}
+
+func (s *ProviderRepositorySuite) TestDelete() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, db.ErrNotFound))
+	})
+}
+
+func (s *ProviderRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.ProviderRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.ProviderRepo())
+}
+
+func (s *ProviderRepositorySuite) createTeam(shortName, fullName string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		shortName,
+		fullName,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderRepositorySuite) createInfra(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.teamID,
+		name,
+		name+" infra",
+		domaininfra.InfraTypeTerraform,
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderRepositorySuite) createProviderType(name, link, version string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		s.infraID,
+		name,
+		link,
+		version,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func newProvider(name string, providerTypeID int64) provider.Provider {
+	return provider.Provider{
+		Name:   name,
+		Values: json.RawMessage(`{}`),
+		Type:   provider.ProviderType{ID: providerTypeID},
+	}
+}
+
+func TestProviderRepositorySuite(t *testing.T) {
+	suite.Run(t, new(ProviderRepositorySuite))
+}

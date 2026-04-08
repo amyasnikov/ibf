@@ -19,6 +19,15 @@ type ProviderTypeUoW interface {
 
 type WithProviderTypeUoW func(context.Context, func(ProviderTypeUoW) error) error
 
+type ProviderUoW interface {
+	service.BaseUoW
+	ProviderRepo() repository.ProviderRepository
+	ProviderTypeRepo() repository.ProviderTypeRepository
+	PermissionRepo() repository.PermissionRepository
+}
+
+type WithProviderUoW func(context.Context, func(ProviderUoW) error) error
+
 type InfraOwnerAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,

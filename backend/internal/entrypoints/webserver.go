@@ -81,6 +81,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
 	c.addProviderTypes(protected, pool, runner, authorizer)
+	c.addProviders(protected, pool, authorizer)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -190,6 +191,22 @@ func (c WebServerConfig) addInfras(
 	})
 	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewInfraController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addProviders(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.ProviderUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcprovider.NewProviderService(withReadUoW, withWriteUoW, authorizer)
+	ctrl := rest.NewProviderController(svc)
 	ctrl.Register(r)
 }
 

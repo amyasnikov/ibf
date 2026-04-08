@@ -60,6 +60,12 @@ func (u *PgUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
 	}
 }
 
+func (u *PgUoW) ProviderRepo() repository.ProviderRepository {
+	return &ProviderRepository{
+		db: u.proxy,
+	}
+}
+
 func (u *PgUoW) JobRepo() repository.JobRepository {
 	return &JobRepository{
 		db: u.proxy,

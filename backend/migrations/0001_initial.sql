@@ -87,6 +87,17 @@ CREATE TABLE provider_types (
     CONSTRAINT provider_types_infra_link_version_uniq UNIQUE (infra_id, link, version)
 );
 
+CREATE TABLE providers (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    provider_type_id BIGINT NOT NULL REFERENCES provider_types(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    values JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT providers_infra_name_uniq UNIQUE (infra_id, name)
+);
+
 CREATE TABLE data_files (
     id BIGSERIAL PRIMARY KEY,
     data_source_id BIGINT NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
@@ -104,6 +115,7 @@ CREATE INDEX data_files_data_source_id_created_at_idx
 
 -- +goose Down
 DROP TABLE IF EXISTS data_files;
+DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
 DROP TABLE IF EXISTS jobs;

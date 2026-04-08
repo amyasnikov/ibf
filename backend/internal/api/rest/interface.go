@@ -108,6 +108,30 @@ type InfraService interface {
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
+type ProviderService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		page int,
+		pageSize int,
+	) (service.ListContainer[providersvc.Provider], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.Provider, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		request providersvc.ProviderCreateRequest,
+	) (providersvc.ProviderCreateResponse, error)
+	Update(
+		ctx context.Context,
+		caller user.User,
+		id int64,
+		request providersvc.ProviderUpdateRequest,
+	) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+}
+
 type ProviderTypeService interface {
 	List(
 		ctx context.Context,
