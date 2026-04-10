@@ -6,8 +6,9 @@ type Counter struct {
 }
 
 type RelatedField struct {
-	Name string
-	ID   int64
+	FieldName   string
+	ID          int64
+	DisplayName string
 }
 
 func (c Counter) isMetaAttr() {

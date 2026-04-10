@@ -35,6 +35,7 @@ func (d *DataFile) validatePath() error {
 }
 
 func (d DataFile) GetID() int64             { return d.ID }
+func (d DataFile) GetName() string          { return d.Path }
 func (d DataFile) GetType() meta.EntityType { return meta.EntityTypeDataFile }
 
 func (d *DataFile) Validate() error {

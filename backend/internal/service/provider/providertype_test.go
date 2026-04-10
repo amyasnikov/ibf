@@ -37,7 +37,7 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 		) (meta.WithMeta[domainprovider.ProviderType], error) {
 			created = pt
 			pt.ID = 11
-			return meta.NewMeta(pt, now, now, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+			return meta.NewMeta(pt, now, now, meta.RelatedField{FieldName: "Infra", ID: infraID}), nil
 		},
 		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 			updatedFields = append(updatedFields, fields...)
@@ -92,7 +92,7 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 					Name:    "aws",
 					Link:    "hashicorp/aws",
 					Version: "1.2.3",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}),
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}),
 			}, nil
 		},
 	}
@@ -146,7 +146,7 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 				Name:    "aws",
 				Link:    "hashicorp/aws",
 				Version: "1.2.3",
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
 	var anyGranteeCalled bool
@@ -198,7 +198,7 @@ func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
 			pt domainprovider.ProviderType,
 		) (meta.WithMeta[domainprovider.ProviderType], error) {
 			pt.ID = 11
-			return meta.NewMeta(pt, time.Now(), time.Now(), meta.RelatedField{Name: "Infra", ID: infraID}), nil
+			return meta.NewMeta(pt, time.Now(), time.Now(), meta.RelatedField{FieldName: "Infra", ID: infraID}), nil
 		},
 	}
 	jobRunner := fakeJobRunner{
@@ -239,7 +239,7 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 				Schema: domainprovider.ProviderSchema{
 					Provider: []byte(`{"title":"old"}`),
 				},
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
 			updated = pt
@@ -291,7 +291,7 @@ func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
 				Link:            "hashicorp/aws",
 				Version:         "1.2.3",
 				SchemaIsSyncing: true,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
@@ -319,7 +319,7 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 				Name:    "aws",
 				Link:    "hashicorp/aws",
 				Version: "1.2.3",
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
@@ -348,7 +348,7 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 				Link:            "hashicorp/aws",
 				Version:         "1.2.3",
 				SchemaIsSyncing: false,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 			updatedFields = append(updatedFields, fields...)
@@ -397,7 +397,7 @@ func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.
 				Link:            "hashicorp/aws",
 				Version:         "1.2.3",
 				SchemaIsSyncing: true,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
@@ -425,7 +425,7 @@ func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testi
 				Link:            "hashicorp/aws",
 				Version:         "1.2.3",
 				SchemaIsSyncing: false,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 			return nil
@@ -475,7 +475,7 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 					Link:            "hashicorp/aws",
 					Version:         "1.2.3",
 					SchemaIsSyncing: true,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
 				updatedPT = pt
@@ -524,7 +524,7 @@ func TestProviderTypeSchemaSyncService_RejectsNonTerraformInfra(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "custom", Link: "custom/provider", Version: "1.0.0",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 				updatedFields = append(updatedFields, fields...)
@@ -584,7 +584,7 @@ func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 				updatedFields = append(updatedFields, fields...)
@@ -616,7 +616,7 @@ func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
 				updatedFields = append(updatedFields, fields...)
@@ -654,7 +654,7 @@ func TestProviderTypeSchemaSyncService_LogsCompleteSyncingError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
 				return nil

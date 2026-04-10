@@ -50,6 +50,7 @@ func (r *ProviderRepository) GetList(
 		sm.Columns(
 			"p.id",
 			"p.infra_id",
+			"i.name",
 			"p.name",
 			"p.values",
 			"p.created_at",
@@ -59,6 +60,7 @@ func (r *ProviderRepository) GetList(
 		),
 		sm.From("providers AS p"),
 		sm.InnerJoin("provider_types AS pt").On(psql.Quote("p", "provider_type_id").EQ(psql.Quote("pt", "id"))),
+		sm.InnerJoin("infras AS i").On(psql.Quote("p", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
 	applyFilters(q, prefixFilters(spec.Filters, "p"))
 	applyOrder(q, spec.OrderBy, "p.name")
@@ -90,10 +92,11 @@ func (r *ProviderRepository) GetByID(
 ) (meta.WithMeta[provider.Provider], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT p.id, p.infra_id, p.name, p.values, p.created_at, p.updated_at,
+		`SELECT p.id, p.infra_id, i.name, p.name, p.values, p.created_at, p.updated_at,
 		        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.schema_is_syncing
 		 FROM providers p
 		 INNER JOIN provider_types pt ON p.provider_type_id = pt.id
+		 INNER JOIN infras i ON p.infra_id = i.id
 		 WHERE p.id = $1`,
 		id,
 	)
@@ -122,7 +125,7 @@ func (r *ProviderRepository) Create(
 		}
 		return result, err
 	}
-	result.SetRelatedFieldID("Infra", infraID)
+	result.SetLink("Infra", meta.Link{ID: infraID})
 	return result.WithObj(p), nil
 }
 
@@ -160,6 +163,7 @@ func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], erro
 	var (
 		p          provider.Provider
 		infraID    int64
+		infraName  string
 		valuesJSON []byte
 		createdAt  time.Time
 		updatedAt  time.Time
@@ -167,6 +171,7 @@ func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], erro
 	if err := row.Scan(
 		&p.ID,
 		&infraID,
+		&infraName,
 		&p.Name,
 		&valuesJSON,
 		&createdAt,
@@ -184,13 +189,19 @@ func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], erro
 	} else {
 		p.Values = valuesJSON
 	}
-	return meta.NewMeta(p, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+	return meta.NewMeta(
+		p,
+		createdAt,
+		updatedAt,
+		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
+	), nil
 }
 
 func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error) {
 	var (
 		p          provider.Provider
 		infraID    int64
+		infraName  string
 		valuesJSON []byte
 		schemaJSON []byte
 		createdAt  time.Time
@@ -199,6 +210,7 @@ func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error)
 	if err := row.Scan(
 		&p.ID,
 		&infraID,
+		&infraName,
 		&p.Name,
 		&valuesJSON,
 		&createdAt,
@@ -225,7 +237,12 @@ func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error)
 	} else if err := json.Unmarshal(schemaJSON, &p.Type.Schema); err != nil {
 		return meta.WithMeta[provider.Provider]{}, err
 	}
-	return meta.NewMeta(p, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID}), nil
+	return meta.NewMeta(
+		p,
+		createdAt,
+		updatedAt,
+		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
+	), nil
 }
 
 func valuesBytes(v json.RawMessage) []byte {

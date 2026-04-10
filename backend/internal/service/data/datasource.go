@@ -87,7 +87,6 @@ func (s *DataSourceService) GetByID(ctx context.Context, caller user.User, id in
 			return err
 		}
 		res = mapDataSource(item)
-		res.TeamID = item.GetRelatedFieldID("Team")
 		return nil
 	})
 	return res, e
@@ -126,7 +125,7 @@ func (s *DataSourceService) Create(
 		}
 		res = DataSourceCreateResponse{
 			ID:     metaDS.Obj.ID,
-			TeamID: metaDS.GetRelatedFieldID("Team"),
+			TeamID: metaDS.GetLink("Team").ID,
 			Name:   metaDS.Obj.Name,
 		}
 		return nil
@@ -229,6 +228,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
 	return DataSource{
 		ID:            item.Obj.ID,
+		Team:          item.GetLink("Team"),
 		Name:          item.Obj.Name,
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
@@ -236,6 +236,6 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
-		LastSyncJobID: item.GetOptionalRelatedFieldID("LastSyncJob"),
+		LastSyncJob:   item.GetLink("LastSyncJob"),
 	}
 }

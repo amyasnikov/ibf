@@ -23,6 +23,7 @@ type Infra struct {
 }
 
 func (i Infra) GetID() int64             { return i.ID }
+func (i Infra) GetName() string          { return i.Name }
 func (i Infra) GetType() meta.EntityType { return meta.EntityTypeInfra }
 
 func (i *Infra) Validate() error {

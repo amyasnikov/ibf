@@ -108,7 +108,7 @@ func (s *ProviderService) Create(
 		if err != nil {
 			return err
 		}
-		if pt.GetRelatedFieldID("Infra") != infraID {
+		if pt.GetLink("Infra").ID != infraID {
 			return meta.NewEntityValErrorGeneral(
 				"Provider",
 				"provider type does not belong to this infra",
@@ -130,7 +130,7 @@ func (s *ProviderService) Create(
 		}
 		res = ProviderCreateResponse{
 			ID:      item.Obj.ID,
-			InfraID: item.GetRelatedFieldID("Infra"),
+			InfraID: item.GetLink("Infra").ID,
 			Name:    item.Obj.Name,
 		}
 		return nil
@@ -196,13 +196,12 @@ func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []Provider {
 
 func mapProvider(item meta.WithMeta[domainprovider.Provider]) Provider {
 	return Provider{
-		ID:               item.Obj.ID,
-		InfraID:          item.GetRelatedFieldID("Infra"),
-		ProviderTypeID:   item.Obj.Type.ID,
-		ProviderTypeName: item.Obj.Type.Name,
-		Name:             item.Obj.Name,
-		Values:           item.Obj.Values,
-		CreatedAt:        item.CreatedAt,
-		UpdatedAt:        item.UpdatedAt,
+		ID:           item.Obj.ID,
+		Infra:        item.GetLink("Infra"),
+		ProviderType: item.Obj.ProviderTypeLink(),
+		Name:         item.Obj.Name,
+		Values:       item.Obj.Values,
+		CreatedAt:    item.CreatedAt,
+		UpdatedAt:    item.UpdatedAt,
 	}
 }

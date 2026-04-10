@@ -135,7 +135,7 @@ func (s *ProviderTypeService) Create(
 		}
 		res = ProviderTypeCreateResponse{
 			ID:      item.Obj.ID,
-			InfraID: item.GetRelatedFieldID("Infra"),
+			InfraID: item.GetLink("Infra").ID,
 			Name:    item.Obj.Name,
 		}
 		return nil
@@ -260,7 +260,7 @@ func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []Prov
 func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderType {
 	return ProviderType{
 		ID:              item.Obj.ID,
-		InfraID:         item.GetRelatedFieldID("Infra"),
+		Infra:           item.GetLink("Infra"),
 		Name:            item.Obj.Name,
 		Link:            item.Obj.Link,
 		Version:         item.Obj.Version,
@@ -268,6 +268,6 @@ func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderTy
 		SchemaIsSyncing: item.Obj.SchemaIsSyncing,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
-		LastSyncJobID:   item.GetOptionalRelatedFieldID("LastSyncJob"),
+		LastSyncJob:     item.GetLink("LastSyncJob"),
 	}
 }

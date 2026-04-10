@@ -34,14 +34,14 @@ func TestNewMetaStoresAttributes(t *testing.T) {
 		now,
 		now,
 		Counter{Name: "DataFile", Count: 3},
-		RelatedField{Name: "DataSource", ID: 42},
+		RelatedField{FieldName: "DataSource", ID: 42, DisplayName: "test-source"},
 	)
 
 	assert.Equal(t, obj, metaObj.GetObj())
 	assert.Equal(t, 3, metaObj.GetRelatedCounter("DataFile"))
-	assert.Equal(t, int64(42), metaObj.GetRelatedFieldID("DataSource"))
+	assert.Equal(t, Link{ID: 42, Name: "test-source"}, metaObj.GetLink("DataSource"))
 	assert.Equal(t, -1, metaObj.GetRelatedCounter("Unknown"))
-	assert.Equal(t, int64(-1), metaObj.GetRelatedFieldID("Unknown"))
+	assert.Equal(t, EmptyLink, metaObj.GetLink("Unknown"))
 }
 
 type badAttr struct{}
@@ -70,10 +70,10 @@ func TestWithMetaSetters(t *testing.T) {
 
 	metaObj := newValidWithMeta("data")
 	metaObj.SetCounter("DataFile", 5)
-	metaObj.SetRelatedFieldID("DataSource", 7)
+	metaObj.SetLink("DataSource", Link{ID: 7, Name: "ds"})
 
 	assert.Equal(t, 5, metaObj.GetRelatedCounter("DataFile"))
-	assert.Equal(t, int64(7), metaObj.GetRelatedFieldID("DataSource"))
+	assert.Equal(t, Link{ID: 7, Name: "ds"}, metaObj.GetLink("DataSource"))
 }
 
 func TestListRelatedCounters(t *testing.T) {

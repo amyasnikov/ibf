@@ -90,7 +90,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		s.Require().NoError(err)
 		s.JSONEq(string(wantSchema), string(gotSchema))
 		s.True(got.Obj.SchemaIsSyncing)
-		s.Equal(s.infraID, got.GetRelatedFieldID("Infra"))
+		s.Equal(s.infraID, got.GetLink("Infra").ID)
 	})
 }
 

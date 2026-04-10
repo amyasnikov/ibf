@@ -64,7 +64,6 @@ func (s *InfraService) GetByID(ctx context.Context, id int64) (res Infra, e erro
 			return err
 		}
 		res = mapInfra(item)
-		res.TeamID = item.GetRelatedFieldID("Team")
 		return nil
 	})
 	return res, e
@@ -130,7 +129,7 @@ func (s *InfraService) Update(
 
 		i := item.Obj
 		var changes bool
-		if request.TeamID != item.GetRelatedFieldID("Team") {
+		if request.TeamID != item.GetLink("Team").ID {
 			changes = true
 		}
 		if request.Name != nil {
@@ -181,7 +180,7 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 	executable := item.Obj.Executable
 	return Infra{
 		ID:            item.Obj.ID,
-		TeamID:        item.GetRelatedFieldID("Team"),
+		Team:          item.GetLink("Team"),
 		Name:          item.Obj.Name,
 		Description:   &description,
 		Executable:    &executable,
@@ -197,7 +196,7 @@ func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
 	for _, item := range items {
 		res = append(res, Infra{
 			ID:            item.Obj.ID,
-			TeamID:        item.GetRelatedFieldID("Team"),
+			Team:          item.GetLink("Team"),
 			Name:          item.Obj.Name,
 			Description:   nil,
 			Executable:    nil,

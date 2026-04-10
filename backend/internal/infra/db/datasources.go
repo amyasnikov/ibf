@@ -51,6 +51,7 @@ func (r *DataSourceRepository) GetList(
 		sm.Columns(
 			psql.Raw("ds.id"),
 			psql.Raw("ds.team_id"),
+			psql.Raw("t.short_name"),
 			psql.Raw("ds.name"),
 			psql.Raw("ds.type"),
 			psql.Raw("ds.type_values"),
@@ -61,12 +62,15 @@ func (r *DataSourceRepository) GetList(
 			psql.Raw("COUNT(df.id) AS datafile_count"),
 		),
 		sm.From(psql.Raw("data_sources ds")),
+		sm.InnerJoin(psql.Raw("teams t")).On(
+			psql.Raw("ds.team_id = t.id"),
+		),
 		sm.LeftJoin(psql.Raw("data_files df")).On(
 			psql.Raw("df.data_source_id = ds.id"),
 		),
 		sm.GroupBy(
 			psql.Raw(
-				"ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id",
+				"ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id",
 			),
 		),
 	)
@@ -95,6 +99,7 @@ func (r *DataSourceRepository) scanDataSources(
 	for rows.Next() {
 		var ds datasource.GenericDataSource
 		var teamID int64
+		var teamShortName string
 		var typeStr string
 		var typeValuesJSON []byte
 		var createdAt time.Time
@@ -105,6 +110,7 @@ func (r *DataSourceRepository) scanDataSources(
 		err := rows.Scan(
 			&ds.ID,
 			&teamID,
+			&teamShortName,
 			&ds.Name,
 			&typeStr,
 			&typeValuesJSON,
@@ -127,9 +133,15 @@ func (r *DataSourceRepository) scanDataSources(
 		if err != nil {
 			return nil, err
 		}
-		metaDS := meta.NewMeta(ds, createdAt, updatedAt, dfCount, meta.RelatedField{Name: "Team", ID: teamID})
+		metaDS := meta.NewMeta(
+			ds,
+			createdAt,
+			updatedAt,
+			dfCount,
+			meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
+		)
 		if lastSyncJobID != nil {
-			metaDS.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+			metaDS.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
 		}
 		datasources = append(datasources, metaDS)
 	}
@@ -143,6 +155,7 @@ func (r *DataSourceRepository) GetByDataFileID(
 	sql := `SELECT
 			ds.id,
 			ds.team_id,
+			t.short_name,
 			ds.name,
 			ds.type,
 			ds.type_values,
@@ -152,10 +165,11 @@ func (r *DataSourceRepository) GetByDataFileID(
 			ds.last_sync_job_id,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
+		INNER JOIN teams t ON ds.team_id = t.id
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		GROUP BY
-			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
+			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -166,6 +180,7 @@ func (r *DataSourceRepository) GetByID(
 	sql := `SELECT
 			ds.id,
 			ds.team_id,
+			t.short_name,
 			ds.name,
 			ds.type,
 			ds.type_values,
@@ -175,10 +190,11 @@ func (r *DataSourceRepository) GetByID(
 			ds.last_sync_job_id,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
+		INNER JOIN teams t ON ds.team_id = t.id
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.team_id, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
+			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -191,6 +207,7 @@ func (r *DataSourceRepository) getOne(
 	var (
 		ds             datasource.GenericDataSource
 		teamID         int64
+		teamShortName  string
 		typeStr        string
 		typeValuesJSON []byte
 		createdAt      time.Time
@@ -203,6 +220,7 @@ func (r *DataSourceRepository) getOne(
 	if err := row.Scan(
 		&ds.ID,
 		&teamID,
+		&teamShortName,
 		&ds.Name,
 		&typeStr,
 		&typeValuesJSON,
@@ -235,10 +253,10 @@ func (r *DataSourceRepository) getOne(
 		createdAt,
 		updatedAt,
 		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
-		meta.RelatedField{Name: "Team", ID: teamID},
+		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 	)
 	if lastSyncJobID != nil {
-		res.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+		res.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
 	}
 	return res, nil
 }
@@ -264,7 +282,7 @@ func (r *DataSourceRepository) Create(
 		}
 		return metaDS, err
 	}
-	metaDS.SetRelatedFieldID("Team", teamID)
+	metaDS.SetLink("Team", meta.Link{ID: teamID})
 	return metaDS.WithObj(ds), nil
 }
 

@@ -28,6 +28,7 @@ func (d *GenericDataSource) SetIsSyncing(isSyncing bool) {
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }
+func (d GenericDataSource) GetName() string          { return d.Name }
 func (d GenericDataSource) GetType() meta.EntityType { return meta.EntityTypeDataSource }
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {

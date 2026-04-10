@@ -23,6 +23,7 @@ type ProviderType struct {
 }
 
 func (p ProviderType) GetID() int64             { return p.ID }
+func (p ProviderType) GetName() string          { return p.Name }
 func (p ProviderType) GetType() meta.EntityType { return meta.EntityTypeProviderType }
 
 func (p *ProviderType) Validate() error {

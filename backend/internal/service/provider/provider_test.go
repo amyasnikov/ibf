@@ -56,7 +56,7 @@ func TestProviderService_CreateHappyPath(t *testing.T) {
 				created = p
 				p.ID = 10
 				result := meta.NewMeta(p, now, now)
-				result.SetRelatedFieldID("Infra", infraID)
+				result.SetLink("Infra", meta.Link{ID: infraID})
 				return result, nil
 			},
 		},
@@ -66,7 +66,7 @@ func TestProviderService_CreateHappyPath(t *testing.T) {
 					ID:   id,
 					Name: "aws",
 					Link: "hashicorp/aws",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 	)
@@ -95,7 +95,7 @@ func TestProviderService_CreateRejectsProviderTypeFromDifferentInfra(t *testing.
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 99}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 99}), nil
 			},
 		},
 	)
@@ -119,7 +119,7 @@ func TestProviderService_CreateValidatesName(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws",
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 	)
@@ -150,7 +150,7 @@ func TestProviderService_CreateValidatesValuesAgainstSchema(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Schema: schema,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 	)
@@ -179,7 +179,7 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 				meta.NewMeta(domainprovider.Provider{
 					ID: 10, Name: "aws-main",
 					Values: json.RawMessage(`{}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}),
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}),
 			}, nil
 		},
 	}
@@ -207,8 +207,8 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, anyGranteeCalled)
 	assert.Len(t, res.Items, 1)
-	assert.Equal(t, int64(5), res.Items[0].ProviderTypeID)
-	assert.Equal(t, "aws", res.Items[0].ProviderTypeName)
+	assert.Equal(t, int64(5), res.Items[0].ProviderType.ID)
+	assert.Equal(t, "aws", res.Items[0].ProviderType.Name)
 }
 
 func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
@@ -223,7 +223,7 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 			return meta.NewMeta(domainprovider.Provider{
 				ID: id, Name: "aws-main",
 				Values: json.RawMessage(`{}`), Type: pt,
-			}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
 	authorizer := fakeAuthorizer{
@@ -250,8 +250,8 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, anyGranteeCalled)
 	assert.Equal(t, int64(10), res.ID)
-	assert.Equal(t, int64(5), res.ProviderTypeID)
-	assert.Equal(t, "aws", res.ProviderTypeName)
+	assert.Equal(t, int64(5), res.ProviderType.ID)
+	assert.Equal(t, "aws", res.ProviderType.Name)
 }
 
 func TestProviderService_UpdateNameAndValues(t *testing.T) {
@@ -267,7 +267,7 @@ func TestProviderService_UpdateNameAndValues(t *testing.T) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-old",
 					Values: json.RawMessage(`{"region":"us-west-2"}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(ctx context.Context, p domainprovider.Provider) error {
 				updated = p
@@ -297,7 +297,7 @@ func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
 					Values: json.RawMessage(`{}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 		fakeProviderTypeRepo{},
@@ -326,7 +326,7 @@ func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
 					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 		fakeProviderTypeRepo{},
@@ -350,7 +350,7 @@ func TestProviderService_UpdateNameOnly(t *testing.T) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-old",
 					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(ctx context.Context, p domainprovider.Provider) error {
 				updated = p
@@ -379,7 +379,7 @@ func TestProviderService_DeleteHappyPath(t *testing.T) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
 					Values: json.RawMessage(`{}`), Type: pt,
-				}, now, now, meta.RelatedField{Name: "Infra", ID: 3}), nil
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			deleteFunc: func(ctx context.Context, id int64) error {
 				deletedID = id

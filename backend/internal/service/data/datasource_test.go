@@ -161,7 +161,7 @@ func TestDataSourceService_Create(t *testing.T) {
 			created = ds
 			capturedTeamID = teamID
 			ds.ID = 21
-			return meta.NewMeta(ds, now, now, meta.RelatedField{Name: "Team", ID: teamID}), nil
+			return meta.NewMeta(ds, now, now, meta.RelatedField{FieldName: "Team", ID: teamID}), nil
 		},
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}

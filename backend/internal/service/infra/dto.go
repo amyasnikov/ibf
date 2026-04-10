@@ -1,6 +1,10 @@
 package infra
 
-import "time"
+import (
+	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
 
 type InfraCreateRequest struct {
 	TeamID        int64  `json:"team_id"`
@@ -27,7 +31,7 @@ type InfraUpdateRequest struct {
 
 type Infra struct {
 	ID            int64     `json:"id"`
-	TeamID        int64     `json:"team_id"`
+	Team          meta.Link `json:"team"`
 	Name          string    `json:"name"`
 	Description   *string   `json:"description,omitempty"`
 	Executable    *string   `json:"executable,omitempty"`

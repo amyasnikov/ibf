@@ -226,7 +226,7 @@ type providerTypeCreateResponse struct {
 
 type providerTypeResponse struct {
 	ID              int64                   `json:"id"`
-	InfraID         int64                   `json:"infra_id"`
+	Infra           jsonLink                `json:"infra"`
 	Name            string                  `json:"name"`
 	Link            string                  `json:"link"`
 	Version         string                  `json:"version"`
@@ -234,7 +234,7 @@ type providerTypeResponse struct {
 	SchemaIsSyncing bool                    `json:"schema_is_syncing"`
 	CreatedAt       time.Time               `json:"created_at"`
 	UpdatedAt       time.Time               `json:"updated_at"`
-	LastSyncJobID   *int64                  `json:"last_sync_job_id"`
+	LastSyncJob     *jsonLink               `json:"last_sync_job"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {

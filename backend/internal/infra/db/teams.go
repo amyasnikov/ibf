@@ -196,30 +196,34 @@ func (r *TeamRepository) RemoveMembers(
 	return err
 }
 
-func (r *TeamRepository) GetTeamIDsByUserID(
+func (r *TeamRepository) GetTeamLinksByUserID(
 	ctx context.Context,
 	userID int64,
-) ([]int64, error) {
+) ([]meta.Link, error) {
 	rows, err := r.db.getExec().Query(ctx,
-		`SELECT team_id FROM team_users WHERE user_id = $1 ORDER BY team_id`, userID,
+		`SELECT tu.team_id, t.short_name
+		 FROM team_users tu
+		 JOIN teams t ON tu.team_id = t.id
+		 WHERE tu.user_id = $1
+		 ORDER BY tu.team_id`, userID,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var teamIDs []int64
+	var links []meta.Link
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var link meta.Link
+		if err := rows.Scan(&link.ID, &link.Name); err != nil {
 			return nil, err
 		}
-		teamIDs = append(teamIDs, id)
+		links = append(links, link)
 	}
-	if teamIDs == nil {
-		teamIDs = []int64{}
+	if links == nil {
+		links = []meta.Link{}
 	}
-	return teamIDs, nil
+	return links, nil
 }
 
 func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {

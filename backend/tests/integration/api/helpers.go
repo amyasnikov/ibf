@@ -17,6 +17,12 @@ type listResponse[T any] struct {
 	Items    []T `json:"items"`
 }
 
+// jsonLink matches API relation objects {"id":N,"name":"..."}.
+type jsonLink struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
 type errorResponse struct {
 	Error string `json:"error"`
 }

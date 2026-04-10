@@ -15,6 +15,7 @@ type Team struct {
 }
 
 func (t Team) GetID() int64             { return t.ID }
+func (t Team) GetName() string          { return t.ShortName }
 func (t Team) GetType() meta.EntityType { return meta.EntityTypeTeam }
 
 func (t *Team) Validate() error {

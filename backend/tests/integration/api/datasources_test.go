@@ -256,14 +256,14 @@ type dataSourceCreateResponse struct {
 
 type dataSourceResponse struct {
 	ID            int64          `json:"id"`
-	TeamID        int64          `json:"team_id"`
+	Team          jsonLink       `json:"team"`
 	Name          string         `json:"name"`
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`
-	LastSyncJobID *int64         `json:"last_sync_job_id"`
+	LastSyncJob   *jsonLink      `json:"last_sync_job"`
 }
 
 func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {

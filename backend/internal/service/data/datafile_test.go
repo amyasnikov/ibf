@@ -50,7 +50,7 @@ func TestDataFileService_List(t *testing.T) {
 		assert.Equal(t, int64(1), res.Items[0].ID)
 		assert.Equal(t, "a.txt", res.Items[0].Path)
 		assert.Equal(t, "sum-a", res.Items[0].Checksum)
-		assert.Equal(t, dsID, res.Items[0].DataSourceID)
+		assert.Equal(t, dsID, res.Items[0].DataSource.ID)
 		assert.Equal(t, createdAt, res.Items[0].CreatedAt)
 		assert.Equal(t, updatedAt, res.Items[0].UpdatedAt)
 	}
@@ -103,7 +103,7 @@ func TestDataFileService_GetByID(t *testing.T) {
 	assert.Equal(t, df.Path, res.Path)
 	assert.Equal(t, df.Checksum, res.Checksum)
 	assert.Equal(t, df.IsUsed, res.IsUsed)
-	assert.Equal(t, dsID, res.DataSourceID)
+	assert.Equal(t, dsID, res.DataSource.ID)
 	assert.Equal(t, createdAt, res.CreatedAt)
 	assert.Equal(t, updatedAt, res.UpdatedAt)
 	assert.Equal(t, data, res.Data)
@@ -314,7 +314,7 @@ func newDataFileMeta(
 ) meta.WithMeta[datasource.DataFile] {
 	metaDF := meta.NewMeta(df, createdAt, updatedAt)
 	if dsID > 0 {
-		metaDF.SetRelatedFieldID("DataSource", dsID)
+		metaDF.SetLink("DataSource", meta.Link{ID: dsID})
 	}
 	return metaDF
 }

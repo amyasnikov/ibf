@@ -95,11 +95,11 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (res UserDTO, e err
 			return err
 		}
 		res = mapUserDTO(item)
-		teamIDs, err := uow.TeamRepo().GetTeamIDsByUserID(ctx, id)
+		teamLinks, err := uow.TeamRepo().GetTeamLinksByUserID(ctx, id)
 		if err != nil {
 			return err
 		}
-		res.Teams = teamIDs
+		res.Teams = teamLinks
 		return nil
 	})
 	return res, e

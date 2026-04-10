@@ -2,6 +2,8 @@ package data
 
 import (
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type DataSourceCreateRequest struct {
@@ -23,7 +25,7 @@ type DataSourceUpdateRequest struct {
 
 type DataSource struct {
 	ID            int64          `json:"id"`
-	TeamID        int64          `json:"team_id,omitempty"`
+	Team          meta.Link      `json:"team"`
 	Name          string         `json:"name"`
 	Type          string         `json:"type"`
 	TypeValues    map[string]any `json:"type_values"`
@@ -31,17 +33,17 @@ type DataSource struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`
-	LastSyncJobID *int64         `json:"last_sync_job_id"`
+	LastSyncJob   meta.Link      `json:"last_sync_job"`
 }
 
 type DataFileBrief struct {
-	ID           int64     `json:"id"`
-	Path         string    `json:"path"`
-	Checksum     string    `json:"checksum"`
-	IsUsed       bool      `json:"is_used"`
-	DataSourceID int64     `json:"data_source_id"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID         int64     `json:"id"`
+	Path       string    `json:"path"`
+	Checksum   string    `json:"checksum"`
+	IsUsed     bool      `json:"is_used"`
+	DataSource meta.Link `json:"data_source"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 type DataFileFull struct {

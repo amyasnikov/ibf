@@ -71,8 +71,8 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 	got := s.fetchProvider(created.ID)
 	s.Equal("my-provider", got.Name)
 	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
-	s.Equal(s.providerTypeID, got.ProviderTypeID)
-	s.Equal("aws", got.ProviderTypeName)
+	s.Equal(s.providerTypeID, got.ProviderType.ID)
+	s.Equal("aws", got.ProviderType.Name)
 }
 
 func (s *ProviderAPISuite) TestGetProviderByID() {
@@ -82,9 +82,9 @@ func (s *ProviderAPISuite) TestGetProviderByID() {
 	got := s.fetchProvider(id)
 	s.Equal("my-provider", got.Name)
 	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
-	s.Equal(s.providerTypeID, got.ProviderTypeID)
-	s.Equal("aws", got.ProviderTypeName)
-	s.Equal(s.infraID, got.InfraID)
+	s.Equal(s.providerTypeID, got.ProviderType.ID)
+	s.Equal("aws", got.ProviderType.Name)
+	s.Equal(s.infraID, got.Infra.ID)
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
@@ -168,14 +168,13 @@ type providerCreateResponse struct {
 }
 
 type providerResponse struct {
-	ID               int64           `json:"id"`
-	InfraID          int64           `json:"infra_id"`
-	ProviderTypeID   int64           `json:"provider_type_id"`
-	ProviderTypeName string          `json:"provider_type_name"`
-	Name             string          `json:"name"`
-	Values           json.RawMessage `json:"values"`
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	ID           int64           `json:"id"`
+	Infra        jsonLink        `json:"infra"`
+	ProviderType jsonLink        `json:"provider_type"`
+	Name         string          `json:"name"`
+	Values       json.RawMessage `json:"values"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 // --- helpers ---

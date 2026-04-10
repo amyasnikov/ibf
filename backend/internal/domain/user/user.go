@@ -20,6 +20,8 @@ type User struct {
 	IsSuperuser  bool
 }
 
+func (u User) GetName() string { return u.Username }
+
 func (u *User) Validate() error {
 	errs := meta.NewEntityValidationError("User")
 	errs.AddError(meta.ValidateFieldLength("username", u.Username, 1, 255))

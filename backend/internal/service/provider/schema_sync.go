@@ -30,7 +30,7 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if err != nil {
 			return err
 		}
-		infraId := item.GetRelatedFieldID("Infra")
+		infraId := item.GetLink("Infra").ID
 		infra, err := uow.InfraRepo().GetByID(ctx, infraId)
 		if err != nil {
 			return err

@@ -130,7 +130,8 @@ func (s *InfraAPISuite) TestGetInfraByID() {
 	s.Equal("core", got.Name)
 	s.Equal("Core infra", got.Description)
 	s.Equal("/usr/bin/terraform", got.Executable)
-	s.Equal(s.teamID, got.TeamID)
+	s.Equal(s.teamID, got.Team.ID)
+	s.Equal("TST", got.Team.Name)
 	s.Equal("terraform", got.Type)
 	s.True(got.DedupIsSuffix)
 }
@@ -287,7 +288,7 @@ type infraCreateResponse struct {
 
 type infraResponse struct {
 	ID            int64     `json:"id"`
-	TeamID        int64     `json:"team_id"`
+	Team          jsonLink  `json:"team"`
 	Name          string    `json:"name"`
 	Description   string    `json:"description"`
 	Executable    string    `json:"executable"`
@@ -299,7 +300,7 @@ type infraResponse struct {
 
 type infraListResponse struct {
 	ID            int64     `json:"id"`
-	TeamID        int64     `json:"team_id"`
+	Team          jsonLink  `json:"team"`
 	Name          string    `json:"name"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`

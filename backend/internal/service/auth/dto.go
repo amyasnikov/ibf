@@ -2,6 +2,8 @@ package auth
 
 import (
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type LoginRequest struct {
@@ -14,13 +16,13 @@ type LoginResponse struct {
 }
 
 type UserDTO struct {
-	ID          int64     `json:"id"`
-	Username    string    `json:"username"`
-	Email       string    `json:"email"`
-	IsSuperuser bool      `json:"is_superuser"`
-	Teams       []int64   `json:"teams,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          int64       `json:"id"`
+	Username    string      `json:"username"`
+	Email       string      `json:"email"`
+	IsSuperuser bool        `json:"is_superuser"`
+	Teams       []meta.Link `json:"teams,omitempty"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
 
 type UserCreateRequest struct {

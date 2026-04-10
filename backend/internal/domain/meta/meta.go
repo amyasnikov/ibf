@@ -1,16 +1,45 @@
 package meta
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 )
 
+type Link struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+var EmptyLink = Link{}
+
+func (l Link) IsEmpty() bool {
+	return l == EmptyLink
+}
+
+func (l Link) MarshalJSON() ([]byte, error) {
+	if l.IsEmpty() {
+		return []byte("null"), nil
+	}
+	type alias Link
+	return json.Marshal(alias(l))
+}
+
+func (l *Link) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*l = EmptyLink
+		return nil
+	}
+	type alias Link
+	return json.Unmarshal(data, (*alias)(l))
+}
+
 type WithMeta[T any] struct {
-	Obj             T
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	relatedCounters map[string]int
-	relatedFieldIDs map[string]int64
+	Obj               T
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	relatedCounters   map[string]int
+	relatedFieldLinks map[string]Link
 }
 
 func NewMeta[T any](
@@ -20,23 +49,23 @@ func NewMeta[T any](
 	attrs ...metaAttr,
 ) WithMeta[T] {
 	counters := make(map[string]int)
-	fields := make(map[string]int64)
+	fields := make(map[string]Link)
 	for _, attr := range attrs {
 		switch a := attr.(type) {
 		case Counter:
 			counters[a.Name] = a.Count
 		case RelatedField:
-			fields[a.Name] = a.ID
+			fields[a.FieldName] = Link{ID: a.ID, Name: a.DisplayName}
 		default:
 			panic(fmt.Sprintf("unknown meta attribute type: %T", a))
 		}
 	}
 	return WithMeta[T]{
-		Obj:             obj,
-		CreatedAt:       createdAt,
-		UpdatedAt:       updatedAt,
-		relatedCounters: counters,
-		relatedFieldIDs: fields,
+		Obj:               obj,
+		CreatedAt:         createdAt,
+		UpdatedAt:         updatedAt,
+		relatedCounters:   counters,
+		relatedFieldLinks: fields,
 	}
 }
 
@@ -58,20 +87,20 @@ func (w *WithMeta[T]) GetRelatedCounter(name string) int {
 	return -1
 }
 
-// -1 if not found
-// Keys = domain model name, e.g. "DataFile"
-func (w *WithMeta[T]) GetRelatedFieldID(name string) int64 {
-	if _, ok := w.relatedFieldIDs[name]; ok {
-		return w.relatedFieldIDs[name]
+// GetLink returns the Link for the given relation name, or EmptyLink if not found.
+func (w *WithMeta[T]) GetLink(name string) Link {
+	if link, ok := w.relatedFieldLinks[name]; ok {
+		return link
 	}
-	return -1
+	return EmptyLink
 }
 
-func (w *WithMeta[T]) GetOptionalRelatedFieldID(name string) *int64 {
-	if id, ok := w.relatedFieldIDs[name]; ok {
-		return &id
+// SetLink stores a Link for the given relation name.
+func (w *WithMeta[T]) SetLink(name string, link Link) {
+	if w.relatedFieldLinks == nil {
+		w.relatedFieldLinks = make(map[string]Link)
 	}
-	return nil
+	w.relatedFieldLinks[name] = link
 }
 
 func (w *WithMeta[T]) SetCounter(name string, count int) {
@@ -79,13 +108,6 @@ func (w *WithMeta[T]) SetCounter(name string, count int) {
 		w.relatedCounters = make(map[string]int)
 	}
 	w.relatedCounters[name] = count
-}
-
-func (w *WithMeta[T]) SetRelatedFieldID(name string, id int64) {
-	if w.relatedFieldIDs == nil {
-		w.relatedFieldIDs = make(map[string]int64)
-	}
-	w.relatedFieldIDs[name] = id
 }
 
 func ListRelatedCounters[T any](objs []WithMeta[T]) map[string]int {

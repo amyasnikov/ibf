@@ -50,21 +50,23 @@ func (r *ProviderTypeRepository) GetList(
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
-			"id",
-			"infra_id",
-			"name",
-			"link",
-			"version",
-			"schema",
-			"schema_is_syncing",
-			"created_at",
-			"updated_at",
-			"last_sync_job_id",
+			"pt.id",
+			"pt.infra_id",
+			"i.name",
+			"pt.name",
+			"pt.link",
+			"pt.version",
+			"pt.schema",
+			"pt.schema_is_syncing",
+			"pt.created_at",
+			"pt.updated_at",
+			"pt.last_sync_job_id",
 		),
-		sm.From("provider_types"),
+		sm.From("provider_types AS pt"),
+		sm.InnerJoin("infras AS i").On(psql.Quote("pt", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "-created_at")
+	applyFilters(q, prefixFilters(spec.Filters, "pt"))
+	applyOrder(q, spec.OrderBy, "-pt.created_at")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -93,8 +95,10 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT id, infra_id, name, link, version, schema, schema_is_syncing, created_at, updated_at, last_sync_job_id
-		 FROM provider_types WHERE id = $1`,
+		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.schema_is_syncing, pt.created_at, pt.updated_at, pt.last_sync_job_id
+		 FROM provider_types pt
+		 INNER JOIN infras i ON pt.infra_id = i.id
+		 WHERE pt.id = $1`,
 		id,
 	)
 	return scanProviderType(row)
@@ -124,7 +128,7 @@ func (r *ProviderTypeRepository) Create(
 		}
 		return metaProviderType, err
 	}
-	metaProviderType.SetRelatedFieldID("Infra", infraID)
+	metaProviderType.SetLink("Infra", meta.Link{ID: infraID})
 	return metaProviderType.WithObj(pt), nil
 }
 
@@ -188,6 +192,7 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 	var (
 		pt            provider.ProviderType
 		infraID       int64
+		infraName     string
 		schemaJSON    []byte
 		createdAt     time.Time
 		updatedAt     time.Time
@@ -196,6 +201,7 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 	if err := row.Scan(
 		&pt.ID,
 		&infraID,
+		&infraName,
 		&pt.Name,
 		&pt.Link,
 		&pt.Version,
@@ -215,9 +221,14 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
-	result := meta.NewMeta(pt, createdAt, updatedAt, meta.RelatedField{Name: "Infra", ID: infraID})
+	result := meta.NewMeta(
+		pt,
+		createdAt,
+		updatedAt,
+		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
+	)
 	if lastSyncJobID != nil {
-		result.SetRelatedFieldID("LastSyncJob", *lastSyncJobID)
+		result.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
 	}
 	return result, nil
 }

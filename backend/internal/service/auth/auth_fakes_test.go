@@ -164,16 +164,16 @@ func withUserUoW(uow UserUoW, err error) WithUserUoW {
 // --- Fake TeamRepository ---
 
 type fakeTeamRepo struct {
-	countFunc              func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc            func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
-	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
-	createFunc             func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
-	updateFunc             func(ctx context.Context, t team.Team) error
-	deleteFunc             func(ctx context.Context, id int64) error
-	getMembersFunc         func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
-	addMembersFunc         func(ctx context.Context, teamID int64, userIDs []int64) error
-	removeMembersFunc      func(ctx context.Context, teamID int64, userIDs []int64) error
-	getTeamIDsByUserIDFunc func(ctx context.Context, userID int64) ([]int64, error)
+	countFunc                func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc              func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
+	getByIDFunc              func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+	createFunc               func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
+	updateFunc               func(ctx context.Context, t team.Team) error
+	deleteFunc               func(ctx context.Context, id int64) error
+	getMembersFunc           func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
+	addMembersFunc           func(ctx context.Context, teamID int64, userIDs []int64) error
+	removeMembersFunc        func(ctx context.Context, teamID int64, userIDs []int64) error
+	getTeamLinksByUserIDFunc func(ctx context.Context, userID int64) ([]meta.Link, error)
 }
 
 func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -239,11 +239,11 @@ func (f fakeTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs [
 	panic("RemoveMembers not implemented")
 }
 
-func (f fakeTeamRepo) GetTeamIDsByUserID(ctx context.Context, userID int64) ([]int64, error) {
-	if f.getTeamIDsByUserIDFunc != nil {
-		return f.getTeamIDsByUserIDFunc(ctx, userID)
+func (f fakeTeamRepo) GetTeamLinksByUserID(ctx context.Context, userID int64) ([]meta.Link, error) {
+	if f.getTeamLinksByUserIDFunc != nil {
+		return f.getTeamLinksByUserIDFunc(ctx, userID)
 	}
-	panic("GetTeamIDsByUserID not implemented")
+	panic("GetTeamLinksByUserID not implemented")
 }
 
 // --- Fake TeamUoW ---

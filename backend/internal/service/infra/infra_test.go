@@ -30,7 +30,7 @@ func TestInfraService_Create(t *testing.T) {
 			i domaininfra.Infra,
 		) (meta.WithMeta[domaininfra.Infra], error) {
 			i.ID = 10
-			return meta.NewMeta(i, now, now, meta.RelatedField{Name: "Team", ID: teamID}), nil
+			return meta.NewMeta(i, now, now, meta.RelatedField{FieldName: "Team", ID: teamID}), nil
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
@@ -84,7 +84,7 @@ func TestInfraService_List(t *testing.T) {
 			},
 			now,
 			now,
-			meta.RelatedField{Name: "Team", ID: 10},
+			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 		meta.NewMeta(
 			domaininfra.Infra{
@@ -97,7 +97,7 @@ func TestInfraService_List(t *testing.T) {
 			},
 			now,
 			now,
-			meta.RelatedField{Name: "Team", ID: 10},
+			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 	}
 
@@ -152,7 +152,7 @@ func TestInfraService_GetByID(t *testing.T) {
 		},
 		now,
 		now,
-		meta.RelatedField{Name: "Team", ID: 10},
+		meta.RelatedField{FieldName: "Team", ID: 10},
 	)
 
 	repo := fakeInfraRepo{
@@ -166,7 +166,7 @@ func TestInfraService_GetByID(t *testing.T) {
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(5), res.ID)
-	assert.Equal(t, int64(10), res.TeamID)
+	assert.Equal(t, int64(10), res.Team.ID)
 	assert.Equal(t, "core", res.Name)
 	assert.Equal(t, "/usr/bin/terraform", *res.Executable)
 }
@@ -230,7 +230,7 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 				},
 				now,
 				now,
-				meta.RelatedField{Name: "Team", ID: 1},
+				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
 	}
@@ -258,7 +258,7 @@ func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
 				},
 				now,
 				now,
-				meta.RelatedField{Name: "Team", ID: 1},
+				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
 	}

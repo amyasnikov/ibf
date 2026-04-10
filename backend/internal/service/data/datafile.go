@@ -163,11 +163,11 @@ func (s *DataFileService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, datafile.Obj); err != nil {
 			return err
 		}
-		ds_id := datafile.GetRelatedFieldID("DataSource")
-		if ds_id <= 0 {
+		dsLink := datafile.GetLink("DataSource")
+		if dsLink.IsEmpty() {
 			return meta.NewEntityValErrorGeneral("Data File", "Data source not found")
 		}
-		if err := s.getAndCheckDataSource(ctx, ds_id, uow); err != nil {
+		if err := s.getAndCheckDataSource(ctx, dsLink.ID, uow); err != nil {
 			return err
 		}
 		if request.Path != nil {
@@ -218,12 +218,12 @@ func mapDataFilesBrief(items []meta.WithMeta[datasource.DataFile]) []DataFileBri
 
 func mapDataFileBrief(item meta.WithMeta[datasource.DataFile]) DataFileBrief {
 	return DataFileBrief{
-		ID:           item.Obj.ID,
-		Path:         item.Obj.Path,
-		Checksum:     item.Obj.Checksum,
-		IsUsed:       item.Obj.IsUsed,
-		DataSourceID: item.GetRelatedFieldID("DataSource"),
-		CreatedAt:    item.CreatedAt,
-		UpdatedAt:    item.UpdatedAt,
+		ID:         item.Obj.ID,
+		Path:       item.Obj.Path,
+		Checksum:   item.Obj.Checksum,
+		IsUsed:     item.Obj.IsUsed,
+		DataSource: item.GetLink("DataSource"),
+		CreatedAt:  item.CreatedAt,
+		UpdatedAt:  item.UpdatedAt,
 	}
 }

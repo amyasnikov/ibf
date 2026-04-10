@@ -14,7 +14,12 @@ type Provider struct {
 }
 
 func (p Provider) GetID() int64             { return p.ID }
+func (p Provider) GetName() string          { return p.Name }
 func (p Provider) GetType() meta.EntityType { return meta.EntityTypeProvider }
+
+func (p Provider) ProviderTypeLink() meta.Link {
+	return meta.Link{ID: p.Type.ID, Name: p.Type.Name}
+}
 
 func (p *Provider) Validate() error {
 	errs := meta.NewEntityValidationError("Provider")

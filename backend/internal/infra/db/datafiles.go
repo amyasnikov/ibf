@@ -49,11 +49,21 @@ func (r *DataFileRepository) GetList(
 ) ([]meta.WithMeta[datasource.DataFile], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "path", "checksum", "is_used", "data_source_id", "created_at", "updated_at"),
-		sm.From("data_files"),
+		sm.Columns(
+			"f.id",
+			"f.path",
+			"f.checksum",
+			"f.is_used",
+			"f.data_source_id",
+			"ds.name",
+			"f.created_at",
+			"f.updated_at",
+		),
+		sm.From("data_files AS f"),
+		sm.InnerJoin("data_sources AS ds").On(psql.Quote("f", "data_source_id").EQ(psql.Quote("ds", "id"))),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "path")
+	applyFilters(q, prefixFilters(spec.Filters, "f"))
+	applyOrder(q, spec.OrderBy, "f.path")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -76,19 +86,21 @@ func (r *DataFileRepository) scanDataFiles(
 	for rows.Next() {
 		var metafile meta.WithMeta[datasource.DataFile]
 		var dataSourceID int64
+		var dataSourceName string
 		err := rows.Scan(
 			&metafile.Obj.ID,
 			&metafile.Obj.Path,
 			&metafile.Obj.Checksum,
 			&metafile.Obj.IsUsed,
 			&dataSourceID,
+			&dataSourceName,
 			&metafile.CreatedAt,
 			&metafile.UpdatedAt,
 		)
 		if err != nil {
 			return nil, err
 		}
-		metafile.SetRelatedFieldID("DataSource", dataSourceID)
+		metafile.SetLink("DataSource", meta.Link{ID: dataSourceID, Name: dataSourceName})
 		files = append(files, metafile)
 	}
 	return files, nil
@@ -160,17 +172,22 @@ func (r *DataFileRepository) GetByID(
 ) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"SELECT id, path, checksum, is_used, data_source_id, created_at, updated_at FROM data_files WHERE id = $1",
+		`SELECT f.id, f.path, f.checksum, f.is_used, f.data_source_id, ds.name, f.created_at, f.updated_at
+		 FROM data_files f
+		 INNER JOIN data_sources ds ON f.data_source_id = ds.id
+		 WHERE f.id = $1`,
 		id,
 	)
 	var metafile meta.WithMeta[datasource.DataFile]
 	var dataSourceID int64
+	var dataSourceName string
 	err := row.Scan(
 		&metafile.Obj.ID,
 		&metafile.Obj.Path,
 		&metafile.Obj.Checksum,
 		&metafile.Obj.IsUsed,
 		&dataSourceID,
+		&dataSourceName,
 		&metafile.CreatedAt,
 		&metafile.UpdatedAt,
 	)
@@ -180,7 +197,7 @@ func (r *DataFileRepository) GetByID(
 		}
 		return meta.WithMeta[datasource.DataFile]{}, err
 	}
-	metafile.SetRelatedFieldID("DataSource", dataSourceID)
+	metafile.SetLink("DataSource", meta.Link{ID: dataSourceID, Name: dataSourceName})
 	return metafile, nil
 }
 
@@ -202,7 +219,7 @@ func (r *DataFileRepository) Create(
 		datafile,
 		time.Time{},
 		time.Time{},
-		meta.RelatedField{Name: "DataSource", ID: datasourceId},
+		meta.RelatedField{FieldName: "DataSource", ID: datasourceId},
 	)
 	err := row.Scan(&metafile.Obj.ID, &metafile.CreatedAt, &metafile.UpdatedAt)
 	if err != nil {

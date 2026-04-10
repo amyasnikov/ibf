@@ -47,20 +47,22 @@ func (r *InfraRepository) GetList(
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
-			"id",
-			"team_id",
-			"name",
-			"description",
-			"executable",
-			"type",
-			"dedup_is_suffix",
-			"created_at",
-			"updated_at",
+			"i.id",
+			"i.team_id",
+			"t.short_name",
+			"i.name",
+			"i.description",
+			"i.executable",
+			"i.type",
+			"i.dedup_is_suffix",
+			"i.created_at",
+			"i.updated_at",
 		),
-		sm.From("infras"),
+		sm.From("infras AS i"),
+		sm.InnerJoin("teams AS t").On(psql.Quote("i", "team_id").EQ(psql.Quote("t", "id"))),
 	)
 	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "name")
+	applyOrder(q, spec.OrderBy, "i.name")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -85,8 +87,10 @@ func (r *InfraRepository) GetList(
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, team_id, name, description, executable, type, dedup_is_suffix, created_at, updated_at
-		 FROM infras WHERE id = $1`, id,
+		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.created_at, i.updated_at
+		 FROM infras i
+		 INNER JOIN teams t ON i.team_id = t.id
+		 WHERE i.id = $1`, id,
 	)
 	return scanInfra(row)
 }
@@ -109,7 +113,7 @@ func (r *InfraRepository) Create(
 		}
 		return metaInfra, err
 	}
-	metaInfra.SetRelatedFieldID("Team", teamID)
+	metaInfra.SetLink("Team", meta.Link{ID: teamID})
 	return metaInfra.WithObj(i), nil
 }
 
@@ -145,10 +149,12 @@ func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
 func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 	var i infra.Infra
 	var teamID int64
+	var teamShortName string
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
 		&i.ID,
 		&teamID,
+		&teamShortName,
 		&i.Name,
 		&i.Description,
 		&i.Executable,
@@ -162,7 +168,12 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		}
 		return meta.WithMeta[infra.Infra]{}, err
 	}
-	return meta.NewMeta(i, createdAt, updatedAt, meta.RelatedField{Name: "Team", ID: teamID}), nil
+	return meta.NewMeta(
+		i,
+		createdAt,
+		updatedAt,
+		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
+	), nil
 }
 
 func mapInfraDuplicate(err error, i infra.Infra, teamID int64) error {

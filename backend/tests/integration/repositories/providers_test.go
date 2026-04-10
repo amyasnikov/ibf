@@ -82,7 +82,7 @@ func (s *ProviderRepositorySuite) TestGetByID() {
 		s.JSONEq(`{"region":"us-east-1"}`, string(got.Obj.Values))
 		s.Equal(s.providerTypeID, got.Obj.Type.ID)
 		s.Equal("aws", got.Obj.Type.Name)
-		s.Equal(s.infraID, got.GetRelatedFieldID("Infra"))
+		s.Equal(s.infraID, got.GetLink("Infra").ID)
 	})
 }
 

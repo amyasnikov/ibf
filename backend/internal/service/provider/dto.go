@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
@@ -41,19 +42,18 @@ type ProviderUpdateRequest struct {
 }
 
 type Provider struct {
-	ID               int64           `json:"id"`
-	InfraID          int64           `json:"infra_id"`
-	ProviderTypeID   int64           `json:"provider_type_id"`
-	ProviderTypeName string          `json:"provider_type_name"`
-	Name             string          `json:"name"`
-	Values           json.RawMessage `json:"values"`
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	ID           int64           `json:"id"`
+	Infra        meta.Link       `json:"infra"`
+	ProviderType meta.Link       `json:"provider_type"`
+	Name         string          `json:"name"`
+	Values       json.RawMessage `json:"values"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 type ProviderType struct {
 	ID              int64                         `json:"id"`
-	InfraID         int64                         `json:"infra_id"`
+	Infra           meta.Link                     `json:"infra"`
 	Name            string                        `json:"name"`
 	Link            string                        `json:"link"`
 	Version         string                        `json:"version"`
@@ -61,5 +61,5 @@ type ProviderType struct {
 	SchemaIsSyncing bool                          `json:"schema_is_syncing"`
 	CreatedAt       time.Time                     `json:"created_at"`
 	UpdatedAt       time.Time                     `json:"updated_at"`
-	LastSyncJobID   *int64                        `json:"last_sync_job_id"`
+	LastSyncJob     meta.Link                     `json:"last_sync_job"`
 }

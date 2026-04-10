@@ -179,7 +179,7 @@ func (s *DataFileRepositorySuite) TestGetByID() {
 		s.Require().NoError(err)
 		s.Equal("one.txt", got.Obj.Path)
 		s.Equal(created.Obj.Checksum, got.Obj.Checksum)
-		s.Equal(dsID, got.GetRelatedFieldID("DataSource"))
+		s.Equal(dsID, got.GetLink("DataSource").ID)
 	})
 }
 
@@ -191,7 +191,7 @@ func (s *DataFileRepositorySuite) TestCreate() {
 		s.Require().NoError(err)
 		s.NotZero(created.Obj.ID)
 		s.Equal("one.txt", created.Obj.Path)
-		s.Equal(dsID, created.GetRelatedFieldID("DataSource"))
+		s.Equal(dsID, created.GetLink("DataSource").ID)
 		s.False(created.CreatedAt.IsZero())
 		s.False(created.UpdatedAt.IsZero())
 	})

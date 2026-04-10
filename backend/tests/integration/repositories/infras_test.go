@@ -71,7 +71,7 @@ func (s *InfraRepositorySuite) TestGetByID() {
 		s.Equal("Core infra", got.Obj.Description)
 		s.Equal("/usr/bin/terraform", got.Obj.Executable)
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Type)
-		s.Equal(s.teamID, got.GetRelatedFieldID("Team"))
+		s.Equal(s.teamID, got.GetLink("Team").ID)
 	})
 }
 

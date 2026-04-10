@@ -149,8 +149,8 @@ func TestUserService_GetByID(t *testing.T) {
 		},
 	}
 	teamRepo := fakeTeamRepo{
-		getTeamIDsByUserIDFunc: func(ctx context.Context, userID int64) ([]int64, error) {
-			return []int64{1, 3}, nil
+		getTeamLinksByUserIDFunc: func(ctx context.Context, userID int64) ([]meta.Link, error) {
+			return []meta.Link{{ID: 1, Name: "A"}, {ID: 3, Name: "B"}}, nil
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
@@ -160,7 +160,7 @@ func TestUserService_GetByID(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, "alice", res.Username)
-	assert.Equal(t, []int64{1, 3}, res.Teams)
+	assert.Equal(t, []meta.Link{{ID: 1, Name: "A"}, {ID: 3, Name: "B"}}, res.Teams)
 }
 
 func TestUserService_Update(t *testing.T) {
