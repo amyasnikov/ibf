@@ -51,10 +51,11 @@ func (s *JobRepositorySuite) TestGetList() {
 		second, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"bar":1}`))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
+		list, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
-		s.Len(items, 2)
-		s.containsJobIDs(items, []int64{first.ID, second.ID})
+		s.Len(list.Items, 2)
+		s.Equal(10, list.PageSize)
+		s.containsJobIDs(list.Items, []int64{first.ID, second.ID})
 	})
 }
 

@@ -119,11 +119,10 @@ func TestJobService_GetAllPage(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := service.GetAllPage(ctx, 2, 25)
+	res, err := service.GetAllPage(ctx, repository.WithPage(2), repository.WithPageSize(25))
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
-	assert.Equal(t, 2, res.Page)
-	assert.Equal(t, 25, res.PageSize)
+	assert.True(t, res.LastPage) // page 2 * size 25 >= total 2
 	assert.Len(t, res.Items, 2)
 	assert.Equal(t, int64(1), res.Items[0].ID)
 	assert.Equal(t, "pending", res.Items[0].Status)
@@ -146,7 +145,7 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetAllPage(ctx, 1, 10)
+	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "list failed")
 }
 
@@ -168,7 +167,7 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetAllPage(ctx, 1, 10)
+	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
 }
 

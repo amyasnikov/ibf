@@ -26,7 +26,7 @@ func (r *UserRepository) Count(ctx context.Context, opts ...repository.QueryOpti
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("users"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -42,22 +42,22 @@ func (r *UserRepository) Count(ctx context.Context, opts ...repository.QueryOpti
 func (r *UserRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[user.User], error) {
+) (repository.PaginatedList[meta.WithMeta[user.User]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns("id", "username", "email", "password_hash", "is_superuser", "created_at", "updated_at"),
 		sm.From("users"),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "username")
+	applyFilters(q, spec.Filters, "")
+	applyOrder(q, spec.OrderBy, "username", "")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[user.User]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[user.User]]{}, err
 	}
 	defer rows.Close()
 
@@ -65,14 +65,18 @@ func (r *UserRepository) GetList(
 	for rows.Next() {
 		u, err := scanUser(rows)
 		if err != nil {
-			return nil, err
+			return repository.PaginatedList[meta.WithMeta[user.User]]{}, err
 		}
 		users = append(users, u)
 	}
 	if users == nil {
 		users = []meta.WithMeta[user.User]{}
 	}
-	return users, nil
+	return repository.PaginatedList[meta.WithMeta[user.User]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    users,
+	}, nil
 }
 
 func (r *UserRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {

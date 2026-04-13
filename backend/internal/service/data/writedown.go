@@ -23,7 +23,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	filesWithMeta, err := s.DataFileRepository.GetList(ctx, repository.WithDataSourceID(ds.ID))
+	list, err := s.DataFileRepository.GetList(ctx, repository.WithDataSourceID(ds.ID))
 	if err != nil {
 		return err
 	}
@@ -31,7 +31,7 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	fileMap := filemap(meta.NoMeta(filesWithMeta), dir)
+	fileMap := filemap(meta.NoMeta(list.Items), dir)
 	ds.LocalPath = dir
 	if err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {

@@ -48,10 +48,11 @@ func (s *DataSourceRepositorySuite) TestGetList() {
 		_, err = repo.Create(ctx, s.teamID, newLocalDataSource("ds-two"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
+		list, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
-		s.Len(items, 2)
-		s.containsDataSourceNames(items, []string{"ds-one", "ds-two"})
+		s.Len(list.Items, 2)
+		s.Equal(10, list.PageSize)
+		s.containsDataSourceNames(list.Items, []string{"ds-one", "ds-two"})
 	})
 }
 

@@ -27,9 +27,9 @@ func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.Que
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("data_sources"),
+		sm.From(psql.Raw("data_sources AS ds")),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "ds")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -45,7 +45,7 @@ func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.Que
 func (r *DataSourceRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+) (repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -74,14 +74,22 @@ func (r *DataSourceRepository) GetList(
 			),
 		),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "-ds.created_at")
+	applyFilters(q, spec.Filters, "ds")
+	applyOrder(q, spec.OrderBy, "-created_at", "ds")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{}, err
 	}
-	return r.scanDataSources(ctx, query, args...)
+	items, err := r.scanDataSources(ctx, query, args...)
+	if err != nil {
+		return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{}, err
+	}
+	return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *DataSourceRepository) scanDataSources(

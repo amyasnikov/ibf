@@ -19,11 +19,15 @@ func NewProviderTypeController(svc ProviderTypeService) *ProviderTypeController 
 
 func (ctrl *ProviderTypeController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providertypes", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		var query pageQuery
+		var query providerTypeQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			return err
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, opts...)
 		if err != nil {
 			return err
 		}

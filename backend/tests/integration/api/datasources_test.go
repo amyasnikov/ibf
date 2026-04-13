@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -224,17 +225,27 @@ func (s *DataSourceAPISuite) TestListDataSourcesPagination() {
 	firstPage := s.fetchDataSourcesPage(1, 2)
 	secondPage := s.fetchDataSourcesPage(2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(4, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
 
 	s.assertDistinctDataSourcePages(firstPage.Items, secondPage.Items)
+}
+
+func (s *DataSourceAPISuite) TestListDataSourcesFilterByType() {
+	ctx := context.Background()
+	_ = s.createDataSourceViaRepo(ctx, "ds-local", datasource.DataSourceTypeLocal)
+	_ = s.createGitDataSourceViaRepo(ctx, "ds-git")
+
+	got := s.fetchDataSourcesQuery(url.Values{"type": {"local"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("local", got.Items[0].Type)
+	s.Equal("ds-local", got.Items[0].Name)
 }
 
 type dataSourceCreateRequest struct {
@@ -286,6 +297,17 @@ func (s *DataSourceAPISuite) fetchDataSourcesPage(page, size int) listResponse[d
 	return got
 }
 
+func (s *DataSourceAPISuite) fetchDataSourcesQuery(q url.Values) listResponse[dataSourceResponse] {
+	path := fmt.Sprintf("/api/v1/teams/%d/datasources?%s", s.teamID, q.Encode())
+	resp := s.http.get(path)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[dataSourceResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
 func (s *DataSourceAPISuite) assertDistinctDataSourcePages(
 	first []dataSourceResponse,
 	second []dataSourceResponse,
@@ -316,6 +338,12 @@ func (s *DataSourceAPISuite) createDataSourceViaRepo(
 		Type:       dsType,
 		TypeValues: map[string]any{},
 	}
+	if dsType == datasource.DataSourceTypeGit {
+		ds.TypeValues = map[string]any{
+			"url":    "https://example.com/repo.git",
+			"branch": "main",
+		}
+	}
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
@@ -324,6 +352,10 @@ func (s *DataSourceAPISuite) createDataSourceViaRepo(
 	created, err := uow.DataSourceRepo().Create(ctx, s.teamID, ds)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *DataSourceAPISuite) createGitDataSourceViaRepo(ctx context.Context, name string) int64 {
+	return s.createDataSourceViaRepo(ctx, name, datasource.DataSourceTypeGit)
 }
 
 func (s *DataSourceAPISuite) createTeam() int64 {

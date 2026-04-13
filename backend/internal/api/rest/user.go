@@ -19,12 +19,17 @@ func NewUserController(svc UserService) *UserController {
 
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", func(c *gin.Context) {
-		var query pageQuery
+		var query userQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
 			handleError(c, err)
 			return

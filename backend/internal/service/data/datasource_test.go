@@ -70,11 +70,10 @@ func TestDataSourceService_List(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	res, err := service.List(ctx, superuserCaller, 10, 3, 50)
+	res, err := service.List(ctx, superuserCaller, 10, repository.WithPage(3), repository.WithPageSize(50))
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
-	assert.Equal(t, 3, res.Page)
-	assert.Equal(t, 50, res.PageSize)
+	assert.True(t, res.LastPage) // page 3 * size 50 >= total 2
 	if assert.Len(t, res.Items, 2) {
 		assert.Equal(t, int64(1), res.Items[0].ID)
 		assert.Equal(t, "local-one", res.Items[0].Name)
@@ -105,7 +104,7 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.List(ctx, superuserCaller, 10, 1, 10)
+	_, err := service.List(ctx, superuserCaller, 10, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
 }
 

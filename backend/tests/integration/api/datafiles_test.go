@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -170,17 +171,27 @@ func (s *DataFileAPISuite) TestListDataFilesPagination() {
 	firstPage := s.fetchDataFilesPage(dsID, 1, 2)
 	secondPage := s.fetchDataFilesPage(dsID, 2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(4, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
 
 	s.assertDistinctDataFilePages(firstPage.Items, secondPage.Items)
+}
+
+func (s *DataFileAPISuite) TestListDataFilesFilterByPath() {
+	ctx := context.Background()
+	dsID := s.createLocalDataSource(ctx, "ds-one")
+	s.createDataFileViaRepo(ctx, dsID, "one.txt", []byte("one"))
+	s.createDataFileViaRepo(ctx, dsID, "two.txt", []byte("two"))
+
+	got := s.fetchDataFilesQuery(dsID, url.Values{"path": {"%two%"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("two.txt", got.Items[0].Path)
 }
 
 type dataFileCreateRequest struct {
@@ -230,6 +241,17 @@ func (s *DataFileAPISuite) fetchDataFilesPage(
 	size int,
 ) listResponse[dataFileBriefResponse] {
 	resp := s.http.get(fmt.Sprintf("/api/v1/datasources/%d/files?page=%d&size=%d", dsID, page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[dataFileBriefResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *DataFileAPISuite) fetchDataFilesQuery(dsID int64, q url.Values) listResponse[dataFileBriefResponse] {
+	path := fmt.Sprintf("/api/v1/datasources/%d/files?%s", dsID, q.Encode())
+	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 

@@ -18,20 +18,31 @@ type JobRepository struct {
 	db *connProxy
 }
 
-func (r *JobRepository) GetList(ctx context.Context, opts ...repository.QueryOption) ([]job.Job, error) {
+func (r *JobRepository) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[job.Job], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns("id", "workflow", "status", "arguments", "logs", "started_at", "finished_at"),
 		sm.From("jobs"),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "-created_at")
+	applyFilters(q, spec.Filters, "")
+	applyOrder(q, spec.OrderBy, "-created_at", "")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[job.Job]{}, err
 	}
-	return r.scanJobs(ctx, query, args...)
+	items, err := r.scanJobs(ctx, query, args...)
+	if err != nil {
+		return repository.PaginatedList[job.Job]{}, err
+	}
+	return repository.PaginatedList[job.Job]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) ([]job.Job, error) {
@@ -172,7 +183,7 @@ func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOptio
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("jobs"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err

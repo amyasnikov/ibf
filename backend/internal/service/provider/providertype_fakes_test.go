@@ -34,9 +34,18 @@ func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.Quer
 func (f fakeProviderTypeRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[domainprovider.ProviderType], error) {
+) (repository.PaginatedList[meta.WithMeta[domainprovider.ProviderType]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[domainprovider.ProviderType]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[domainprovider.ProviderType]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }
@@ -197,7 +206,7 @@ func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption
 func (f fakeInfraRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[domaininfra.Infra], error) {
+) (repository.PaginatedList[meta.WithMeta[domaininfra.Infra]], error) {
 	panic("GetList not implemented")
 }
 

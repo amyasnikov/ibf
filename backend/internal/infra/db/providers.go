@@ -26,9 +26,9 @@ func (r *ProviderRepository) Count(ctx context.Context, opts ...repository.Query
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("providers"),
+		sm.From("providers AS p"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "p")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -44,7 +44,7 @@ func (r *ProviderRepository) Count(ctx context.Context, opts ...repository.Query
 func (r *ProviderRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[provider.Provider], error) {
+) (repository.PaginatedList[meta.WithMeta[provider.Provider]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -62,16 +62,16 @@ func (r *ProviderRepository) GetList(
 		sm.InnerJoin("provider_types AS pt").On(psql.Quote("p", "provider_type_id").EQ(psql.Quote("pt", "id"))),
 		sm.InnerJoin("infras AS i").On(psql.Quote("p", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
-	applyFilters(q, prefixFilters(spec.Filters, "p"))
-	applyOrder(q, spec.OrderBy, "p.name")
+	applyFilters(q, spec.Filters, "p")
+	applyOrder(q, spec.OrderBy, "name", "p")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[provider.Provider]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[provider.Provider]]{}, err
 	}
 	defer rows.Close()
 
@@ -79,11 +79,15 @@ func (r *ProviderRepository) GetList(
 	for rows.Next() {
 		item, err := scanProviderListItem(rows)
 		if err != nil {
-			return nil, err
+			return repository.PaginatedList[meta.WithMeta[provider.Provider]]{}, err
 		}
 		items = append(items, item)
 	}
-	return items, nil
+	return repository.PaginatedList[meta.WithMeta[provider.Provider]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *ProviderRepository) GetByID(
@@ -250,15 +254,6 @@ func valuesBytes(v json.RawMessage) []byte {
 		return []byte("{}")
 	}
 	return v
-}
-
-func prefixFilters(filters []repository.Filter, table string) []repository.Filter {
-	result := make([]repository.Filter, len(filters))
-	for i, f := range filters {
-		result[i] = f
-		result[i].Field = table + "." + f.Field
-	}
-	return result
 }
 
 func mapProviderDuplicate(err error, p provider.Provider, infraID int64) error {

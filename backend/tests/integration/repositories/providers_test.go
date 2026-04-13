@@ -53,14 +53,14 @@ func (s *ProviderRepositorySuite) TestGetList() {
 		_, err = repo.Create(ctx, s.infraID, newProvider("beta", s.providerTypeID))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(
+		list, err := repo.GetList(
 			ctx,
 			repository.WithInfraID(s.infraID),
 			repository.WithPage(1),
 			repository.WithPageSize(10),
 		)
 		s.Require().NoError(err)
-		s.Len(items, 2)
+		s.Len(list.Items, 2)
 	})
 }
 

@@ -28,9 +28,9 @@ func (r *DataFileRepository) Count(
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("data_files"),
+		sm.From("data_files AS f"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "f")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -46,7 +46,7 @@ func (r *DataFileRepository) Count(
 func (r *DataFileRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[datasource.DataFile], error) {
+) (repository.PaginatedList[meta.WithMeta[datasource.DataFile]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -62,14 +62,22 @@ func (r *DataFileRepository) GetList(
 		sm.From("data_files AS f"),
 		sm.InnerJoin("data_sources AS ds").On(psql.Quote("f", "data_source_id").EQ(psql.Quote("ds", "id"))),
 	)
-	applyFilters(q, prefixFilters(spec.Filters, "f"))
-	applyOrder(q, spec.OrderBy, "f.path")
+	applyFilters(q, spec.Filters, "f")
+	applyOrder(q, spec.OrderBy, "path", "f")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[datasource.DataFile]]{}, err
 	}
-	return r.scanDataFiles(ctx, query, args...)
+	items, err := r.scanDataFiles(ctx, query, args...)
+	if err != nil {
+		return repository.PaginatedList[meta.WithMeta[datasource.DataFile]]{}, err
+	}
+	return repository.PaginatedList[meta.WithMeta[datasource.DataFile]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *DataFileRepository) scanDataFiles(

@@ -21,11 +21,15 @@ func NewDataFileController(svc DataFileService) *DataFileController {
 
 func (ctrl *DataFileController) list(r gin.IRouter) {
 	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
-		var query pageQuery
+		var query dataFileQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, datasourceID, query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			return err
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), caller, datasourceID, opts...)
 		if err != nil {
 			return err
 		}

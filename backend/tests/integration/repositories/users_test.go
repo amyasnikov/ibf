@@ -45,9 +45,10 @@ func (s *UserRepositorySuite) TestGetList() {
 		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
+		list, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
 		s.Require().NoError(err)
-		s.Len(items, 2)
+		s.Len(list.Items, 2)
+		s.Equal(10, list.PageSize)
 	})
 }
 
@@ -59,17 +60,23 @@ func (s *UserRepositorySuite) TestGetListPaginated() {
 		_, err = repo.Create(ctx, newUser("bob", "bob@example.com"))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(1))
+		list, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(1))
 		s.Require().NoError(err)
-		s.Len(items, 1)
+		s.Len(list.Items, 1)
+		s.Equal(1, list.Page)
+		s.Equal(1, list.PageSize)
 
-		items, err = repo.GetList(ctx, repository.WithPage(2), repository.WithPageSize(1))
+		list, err = repo.GetList(ctx, repository.WithPage(2), repository.WithPageSize(1))
 		s.Require().NoError(err)
-		s.Len(items, 1)
+		s.Len(list.Items, 1)
+		s.Equal(2, list.Page)
+		s.Equal(1, list.PageSize)
 
-		items, err = repo.GetList(ctx, repository.WithPage(3), repository.WithPageSize(1))
+		list, err = repo.GetList(ctx, repository.WithPage(3), repository.WithPageSize(1))
 		s.Require().NoError(err)
-		s.Len(items, 0)
+		s.Len(list.Items, 0)
+		s.Equal(3, list.Page)
+		s.Equal(1, list.PageSize)
 	})
 }
 

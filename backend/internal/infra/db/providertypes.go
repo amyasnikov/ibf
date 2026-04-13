@@ -28,9 +28,9 @@ func (r *ProviderTypeRepository) Count(ctx context.Context, opts ...repository.Q
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("provider_types"),
+		sm.From("provider_types AS pt"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "pt")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -46,7 +46,7 @@ func (r *ProviderTypeRepository) Count(ctx context.Context, opts ...repository.Q
 func (r *ProviderTypeRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[provider.ProviderType], error) {
+) (repository.PaginatedList[meta.WithMeta[provider.ProviderType]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -65,16 +65,16 @@ func (r *ProviderTypeRepository) GetList(
 		sm.From("provider_types AS pt"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("pt", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
-	applyFilters(q, prefixFilters(spec.Filters, "pt"))
-	applyOrder(q, spec.OrderBy, "-pt.created_at")
+	applyFilters(q, spec.Filters, "pt")
+	applyOrder(q, spec.OrderBy, "-created_at", "pt")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 	}
 	defer rows.Close()
 
@@ -82,11 +82,15 @@ func (r *ProviderTypeRepository) GetList(
 	for rows.Next() {
 		item, err := scanProviderType(rows)
 		if err != nil {
-			return nil, err
+			return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 		}
 		items = append(items, item)
 	}
-	return items, nil
+	return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *ProviderTypeRepository) GetByID(

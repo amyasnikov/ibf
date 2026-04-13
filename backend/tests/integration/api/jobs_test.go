@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -56,18 +57,31 @@ func (s *JobAPISuite) TestListJobsPagination() {
 	firstPage := s.fetchJobsPage(1, 2)
 	secondPage := s.fetchJobsPage(2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(4, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
 
 	s.assertDistinctPages(firstPage.Items, secondPage.Items)
 	s.assertJobsPresent(append(firstPage.Items, secondPage.Items...), jobIDs)
+}
+
+func (s *JobAPISuite) TestListJobsFilterByWorkflow() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		_, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"a":1}`))
+		s.Require().NoError(err)
+		_, err = repo.StartNew(ctx, job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
+		s.Require().NoError(err)
+	})
+
+	got := s.fetchJobsQuery(url.Values{"workflow": {"sync"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("sync", got.Items[0].Workflow)
 }
 
 type jobResponse struct {
@@ -140,6 +154,18 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 
 func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {
 	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs?page=%d&size=%d", s.BaseURL, page, size))
+	s.Require().NoError(err)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[jobResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *JobAPISuite) fetchJobsQuery(q url.Values) listResponse[jobResponse] {
+	resp, err := http.Get(s.BaseURL + "/api/v1/jobs?" + q.Encode())
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 

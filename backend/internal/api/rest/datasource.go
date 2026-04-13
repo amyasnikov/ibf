@@ -21,11 +21,15 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
-		var query pageQuery
+		var query dataSourceQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, teamID, query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			return err
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), caller, teamID, opts...)
 		if err != nil {
 			return err
 		}

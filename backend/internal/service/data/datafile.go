@@ -32,14 +32,9 @@ func (s *DataFileService) List(
 	ctx context.Context,
 	caller user.User,
 	dsID int64,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[DataFileBrief], e error) {
-	opts := []repository.QueryOption{
-		repository.WithDataSourceID(dsID),
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
+	all := append([]repository.QueryOption{repository.WithDataSourceID(dsID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		if err := s.authorizer.RequireOwner(
 			ctx,
@@ -49,20 +44,16 @@ func (s *DataFileService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.DataFileRepo().Count(ctx, repository.WithDataSourceID(dsID))
+		count, err := uow.DataFileRepo().Count(ctx, all...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.DataFileRepo().GetList(ctx, opts...)
+		list, err := uow.DataFileRepo().GetList(ctx, all...)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[DataFileBrief]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapDataFilesBrief(items),
-		}
+		mapped := mapDataFilesBrief(list.Items)
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

@@ -5,10 +5,17 @@ import (
 )
 
 type ListContainer[T any] struct {
-	Total    int `json:"total"`
-	Page     int `json:"page"`
-	PageSize int `json:"page_size"`
-	Items    []T `json:"items"`
+	Total    int  `json:"total"`
+	LastPage bool `json:"last_page"`
+	Items    []T  `json:"items"`
+}
+
+func NewListContainer[T any](total, page, pageSize int, items []T) ListContainer[T] {
+	return ListContainer[T]{
+		Total:    total,
+		LastPage: page*pageSize >= total,
+		Items:    items,
+	}
 }
 
 type BaseUoW interface {

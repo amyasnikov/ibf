@@ -11,10 +11,9 @@ import (
 )
 
 type listResponse[T any] struct {
-	Total    int `json:"total"`
-	Page     int `json:"page"`
-	PageSize int `json:"page_size"`
-	Items    []T `json:"items"`
+	Total    int  `json:"total"`
+	LastPage bool `json:"last_page"`
+	Items    []T  `json:"items"`
 }
 
 // jsonLink matches API relation objects {"id":N,"name":"..."}.

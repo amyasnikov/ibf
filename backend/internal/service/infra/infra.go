@@ -30,28 +30,19 @@ func NewInfraService(
 
 func (s *InfraService) List(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[Infra], e error) {
-	opts := []repository.QueryOption{
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
 	e = s.withUoW(ctx, func(uow InfraUoW) error {
 		count, err := uow.InfraRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.InfraRepo().GetList(ctx, opts...)
+		list, err := uow.InfraRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[Infra]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapInfras(items),
-		}
+		mapped := mapInfras(list.Items)
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

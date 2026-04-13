@@ -112,7 +112,7 @@ func TestInfraService_List(t *testing.T) {
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := svc.List(ctx, 1, 20)
+	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
@@ -132,7 +132,7 @@ func TestInfraService_ListPropagatesError(t *testing.T) {
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := svc.List(ctx, 1, 10)
+	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
 }
 

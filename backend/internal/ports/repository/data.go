@@ -9,7 +9,7 @@ import (
 
 type DataFileRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
-	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[datasource.DataFile], error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[datasource.DataFile]], error)
 	FillContents(ctx context.Context, df *datasource.DataFile) error
 	BulkCreate(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
 	BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error
@@ -26,7 +26,10 @@ type DataFileRepository interface {
 
 type DataSourceRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
-	GetList(ctx context.Context, opts ...QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
+	GetList(
+		ctx context.Context,
+		opts ...QueryOption,
+	) (PaginatedList[meta.WithMeta[datasource.GenericDataSource]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	GetByDataFileID(
 		ctx context.Context,

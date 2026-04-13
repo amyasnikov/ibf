@@ -47,14 +47,14 @@ func (s *InfraRepositorySuite) TestGetList() {
 		_, err = repo.Create(ctx, s.teamID, newInfra("edge", "Edge infra", false))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(
+		list, err := repo.GetList(
 			ctx,
 			repository.WithTeamID(s.teamID),
 			repository.WithPage(1),
 			repository.WithPageSize(10),
 		)
 		s.Require().NoError(err)
-		s.Len(items, 2)
+		s.Len(list.Items, 2)
 	})
 }
 

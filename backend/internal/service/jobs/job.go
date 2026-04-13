@@ -46,32 +46,22 @@ func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 
 func (s *JobService) GetAllPage(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[Job], e error) {
-	opts := []repository.QueryOption{
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		count, err := uow.JobRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.JobRepo().GetList(ctx, opts...)
+		list, err := uow.JobRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		mapped, err := mapJobs(items)
+		mapped, err := mapJobs(list.Items)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[Job]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapped,
-		}
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

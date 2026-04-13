@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -197,15 +198,31 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 	firstPage := s.fetchProviderTypesPage(1, 2)
 	secondPage := s.fetchProviderTypesPage(2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(3, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(3, secondPage.Total)
 	s.Len(secondPage.Items, 1)
+}
+
+func (s *ProviderTypeAPISuite) TestListProviderTypesFilterByName() {
+	ctx := context.Background()
+	_ = s.createProviderTypeViaRepo(ctx, provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.0.0"})
+	_ = s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "google", Link: "hashicorp/google", Version: "2.0.0"},
+	)
+	_ = s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "azure", Link: "hashicorp/azurerm", Version: "3.0.0"},
+	)
+
+	got := s.fetchProviderTypesQuery(url.Values{"name": {"%google%"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("google", got.Items[0].Name)
 }
 
 type providerTypeCreateRequest struct {
@@ -249,6 +266,17 @@ func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse 
 
 func (s *ProviderTypeAPISuite) fetchProviderTypesPage(page, size int) listResponse[providerTypeResponse] {
 	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/providertypes?page=%d&size=%d", s.infraID, page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[providerTypeResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *ProviderTypeAPISuite) fetchProviderTypesQuery(q url.Values) listResponse[providerTypeResponse] {
+	path := fmt.Sprintf("/api/v1/infras/%d/providertypes?%s", s.infraID, q.Encode())
+	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 

@@ -14,9 +14,39 @@ import (
 
 type pgSelectQuery = bob.BaseQuery[*dialect.SelectQuery]
 
-func applyFilters(q pgSelectQuery, filters []repository.Filter) {
+// qualifyFieldName prepends mainTablePrefix to column names that are not already qualified.
+// mainTablePrefix is a table alias without a dot (e.g. "i", "ds"). Empty prefix leaves fields unchanged.
+func qualifyFieldName(mainTablePrefix, column string) string {
+	column = strings.TrimSpace(column)
+	if mainTablePrefix == "" || strings.Contains(column, ".") {
+		return column
+	}
+	return mainTablePrefix + "." + column
+}
+
+// qualifyOrderField applies qualifyFieldName to the column part, preserving a leading "-" for DESC.
+func qualifyOrderField(mainTablePrefix, field string) string {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return field
+	}
+	desc := false
+	if strings.HasPrefix(field, "-") {
+		desc = true
+		field = field[1:]
+	}
+	col := qualifyFieldName(mainTablePrefix, field)
+	if desc {
+		return "-" + col
+	}
+	return col
+}
+
+func applyFilters(q pgSelectQuery, filters []repository.Filter, mainTablePrefix string) {
 	for _, f := range filters {
-		q.Apply(sm.Where(buildFilterExpr(f)))
+		f2 := f
+		f2.Field = qualifyFieldName(mainTablePrefix, f.Field)
+		q.Apply(sm.Where(buildFilterExpr(f2)))
 	}
 }
 
@@ -38,16 +68,17 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 	}
 }
 
-func applyOrder(q pgSelectQuery, orderBy []string, defaultOrder string) {
+func applyOrder(q pgSelectQuery, orderBy []string, defaultOrder, mainTablePrefix string) {
 	fields := orderBy
 	if len(fields) == 0 {
 		fields = []string{defaultOrder}
 	}
 	for _, field := range fields {
-		if col, found := strings.CutPrefix(field, "-"); found {
+		qf := qualifyOrderField(mainTablePrefix, field)
+		if col, found := strings.CutPrefix(qf, "-"); found {
 			q.Apply(sm.OrderBy(psql.Raw(col)).Desc())
 		} else {
-			q.Apply(sm.OrderBy(psql.Raw(field)).Asc())
+			q.Apply(sm.OrderBy(psql.Raw(qf)).Asc())
 		}
 	}
 }

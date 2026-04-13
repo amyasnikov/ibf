@@ -203,7 +203,7 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 		authorizer,
 	)
 
-	res, err := svc.List(ctx, providerCaller, 3, 1, 20)
+	res, err := svc.List(ctx, providerCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
 	assert.True(t, anyGranteeCalled)
 	assert.Len(t, res.Items, 1)

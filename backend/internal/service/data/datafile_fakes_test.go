@@ -31,9 +31,18 @@ func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOpt
 func (f fakeDataFileRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[datasource.DataFile], error) {
+) (repository.PaginatedList[meta.WithMeta[datasource.DataFile]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[datasource.DataFile]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[datasource.DataFile]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }
@@ -119,9 +128,18 @@ func (f fakeDataSourceRepo) Count(ctx context.Context, opts ...repository.QueryO
 func (f fakeDataSourceRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+) (repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }

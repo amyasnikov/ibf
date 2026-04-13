@@ -41,14 +41,9 @@ func (s *DataSourceService) List(
 	ctx context.Context,
 	caller user.User,
 	teamID int64,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[DataSource], e error) {
-	opts := []repository.QueryOption{
-		repository.WithTeamID(teamID),
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
+	all := append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		if err := s.authorizer.RequireOwner(
 			ctx,
@@ -58,20 +53,16 @@ func (s *DataSourceService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.DataSourceRepo().Count(ctx, opts...)
+		count, err := uow.DataSourceRepo().Count(ctx, all...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.DataSourceRepo().GetList(ctx, opts...)
+		list, err := uow.DataSourceRepo().GetList(ctx, all...)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[DataSource]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapDataSources(items),
-		}
+		mapped := mapDataSources(list.Items)
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

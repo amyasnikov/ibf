@@ -41,11 +41,10 @@ func TestDataFileService_List(t *testing.T) {
 	uow := fakeDataFileUoW{dataFileRepo: repo}
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := service.List(ctx, superuserCaller, dsID, 2, 20)
+	res, err := service.List(ctx, superuserCaller, dsID, repository.WithPage(2), repository.WithPageSize(20))
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
-	assert.Equal(t, 2, res.Page)
-	assert.Equal(t, 20, res.PageSize)
+	assert.True(t, res.LastPage) // page 2 * size 20 >= total 2
 	if assert.Len(t, res.Items, 2) {
 		assert.Equal(t, int64(1), res.Items[0].ID)
 		assert.Equal(t, "a.txt", res.Items[0].Path)
@@ -68,7 +67,7 @@ func TestDataFileService_ListPropagatesError(t *testing.T) {
 	uow := fakeDataFileUoW{dataFileRepo: repo}
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.List(ctx, superuserCaller, 1, 1, 10)
+	_, err := service.List(ctx, superuserCaller, 1, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
 }
 

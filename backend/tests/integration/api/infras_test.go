@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -225,13 +226,11 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 	firstPage := s.fetchInfrasPage(1, 2)
 	secondPage := s.fetchInfrasPage(2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(4, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
 	for _, item := range append(firstPage.Items, secondPage.Items...) {
@@ -239,6 +238,17 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 	}
 
 	s.assertDistinctInfraPages(firstPage.Items, secondPage.Items)
+}
+
+func (s *InfraAPISuite) TestListInfrasFilterByName() {
+	ctx := context.Background()
+	_ = s.createInfraViaRepo(ctx, "core-stack", "Core", true)
+	_ = s.createInfraViaRepo(ctx, "edge-net", "Edge", false)
+
+	got := s.fetchInfrasQuery(url.Values{"name": {"%core%"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("core-stack", got.Items[0].Name)
 }
 
 func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
@@ -320,6 +330,16 @@ func (s *InfraAPISuite) fetchInfra(id int64) infraResponse {
 
 func (s *InfraAPISuite) fetchInfrasPage(page, size int) listResponse[infraListResponse] {
 	resp := s.http.get(fmt.Sprintf("/api/v1/infras?page=%d&size=%d", page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[infraListResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *InfraAPISuite) fetchInfrasQuery(q url.Values) listResponse[infraListResponse] {
+	resp := s.http.get("/api/v1/infras?" + q.Encode())
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 

@@ -39,14 +39,9 @@ func (s *ProviderTypeService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[ProviderType], e error) {
-	opts := []repository.QueryOption{
-		repository.WithInfraID(infraID),
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
+	all := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow ProviderTypeUoW) error {
 		if err := s.authorizer.RequireAnyGrantee(
 			ctx,
@@ -56,20 +51,16 @@ func (s *ProviderTypeService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.ProviderTypeRepo().Count(ctx, opts...)
+		count, err := uow.ProviderTypeRepo().Count(ctx, all...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.ProviderTypeRepo().GetList(ctx, opts...)
+		list, err := uow.ProviderTypeRepo().GetList(ctx, all...)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[ProviderType]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapProviderTypes(items),
-		}
+		mapped := mapProviderTypes(list.Items)
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

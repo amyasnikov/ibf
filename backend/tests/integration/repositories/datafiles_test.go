@@ -50,10 +50,10 @@ func (s *DataFileRepositorySuite) TestGetList() {
 		_, err = repo.Create(ctx, dsID, newDataFile("two.txt", []byte("two")))
 		s.Require().NoError(err)
 
-		items, err := repo.GetList(ctx, repository.WithDataSourceID(dsID))
+		list, err := repo.GetList(ctx, repository.WithDataSourceID(dsID))
 		s.Require().NoError(err)
-		s.Len(items, 2)
-		s.containsDataFilePaths(items, []string{"one.txt", "two.txt"})
+		s.Len(list.Items, 2)
+		s.containsDataFilePaths(list.Items, []string{"one.txt", "two.txt"})
 	})
 }
 
@@ -76,7 +76,8 @@ func (s *DataFileRepositorySuite) TestGetListPaginated() {
 			repository.WithPageSize(2),
 		)
 		s.Require().NoError(err)
-		s.Len(firstPage, 2)
+		s.Len(firstPage.Items, 2)
+		s.Equal(2, firstPage.PageSize)
 
 		secondPage, err := repo.GetList(ctx,
 			repository.WithDataSourceID(dsID),
@@ -84,9 +85,10 @@ func (s *DataFileRepositorySuite) TestGetListPaginated() {
 			repository.WithPageSize(2),
 		)
 		s.Require().NoError(err)
-		s.Len(secondPage, 2)
+		s.Len(secondPage.Items, 2)
+		s.Equal(2, secondPage.PageSize)
 
-		s.assertDistinctPages(firstPage, secondPage)
+		s.assertDistinctPages(firstPage.Items, secondPage.Items)
 	})
 }
 

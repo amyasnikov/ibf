@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/data"
@@ -20,8 +21,7 @@ type DataSourceService interface {
 		ctx context.Context,
 		caller user.User,
 		teamID int64,
-		page int,
-		pageSize int,
+		opts ...repository.QueryOption,
 	) (service.ListContainer[data.DataSource], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataSource, error)
 	Create(
@@ -40,8 +40,7 @@ type DataFileService interface {
 		ctx context.Context,
 		caller user.User,
 		datasourceId int64,
-		page int,
-		pageSize int,
+		opts ...repository.QueryOption,
 	) (service.ListContainer[data.DataFileBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataFileFull, error)
 	Create(
@@ -58,8 +57,7 @@ type JobService interface {
 	GetByID(ctx context.Context, id int64) (jobs.Job, error)
 	GetAllPage(
 		ctx context.Context,
-		page int,
-		pageSize int,
+		opts ...repository.QueryOption,
 	) (service.ListContainer[jobs.Job], error)
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
@@ -84,13 +82,13 @@ type UserService interface {
 		caller user.User,
 		request auth.UserCreateRequest,
 	) (auth.UserCreateResponse, error)
-	List(ctx context.Context, page int, pageSize int) (service.ListContainer[auth.UserDTO], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.UserDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
 }
 
 type TeamService interface {
-	List(ctx context.Context, page int, pageSize int) (service.ListContainer[auth.TeamDTO], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.TeamDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.TeamDTO, error)
 	Create(ctx context.Context, caller user.User, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.TeamUpdateRequest) error
@@ -101,7 +99,7 @@ type TeamService interface {
 }
 
 type InfraService interface {
-	List(ctx context.Context, page int, pageSize int) (service.ListContainer[infsvc.Infra], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.Infra], error)
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error
@@ -113,8 +111,7 @@ type ProviderService interface {
 		ctx context.Context,
 		caller user.User,
 		infraID int64,
-		page int,
-		pageSize int,
+		opts ...repository.QueryOption,
 	) (service.ListContainer[providersvc.Provider], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.Provider, error)
 	Create(
@@ -137,8 +134,7 @@ type ProviderTypeService interface {
 		ctx context.Context,
 		caller user.User,
 		infraID int64,
-		page int,
-		pageSize int,
+		opts ...repository.QueryOption,
 	) (service.ListContainer[providersvc.ProviderType], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.ProviderType, error)
 	Create(

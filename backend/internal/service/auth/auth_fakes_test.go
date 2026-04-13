@@ -28,9 +28,21 @@ func (f fakeUserRepo) Count(ctx context.Context, opts ...repository.QueryOption)
 	panic("Count not implemented")
 }
 
-func (f fakeUserRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[user.User], error) {
+func (f fakeUserRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[user.User]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[user.User]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[user.User]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }
@@ -183,9 +195,21 @@ func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption)
 	panic("Count not implemented")
 }
 
-func (f fakeTeamRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error) {
+func (f fakeTeamRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[team.Team]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[team.Team]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[team.Team]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }

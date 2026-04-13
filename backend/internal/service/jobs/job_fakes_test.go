@@ -23,9 +23,21 @@ func (f fakeJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) 
 	panic("Count not implemented")
 }
 
-func (f fakeJobRepo) GetList(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
+func (f fakeJobRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[domainjob.Job], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[domainjob.Job]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[domainjob.Job]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }

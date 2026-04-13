@@ -27,9 +27,18 @@ func (f fakeProviderRepo) Count(ctx context.Context, opts ...repository.QueryOpt
 func (f fakeProviderRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[domainprovider.Provider], error) {
+) (repository.PaginatedList[meta.WithMeta[domainprovider.Provider]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[domainprovider.Provider]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[domainprovider.Provider]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }

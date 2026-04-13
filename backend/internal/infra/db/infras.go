@@ -25,9 +25,9 @@ func (r *InfraRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("infras"),
+		sm.From("infras AS i"),
 	)
-	applyFilters(q, spec.Filters)
+	applyFilters(q, spec.Filters, "i")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -43,7 +43,7 @@ func (r *InfraRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 func (r *InfraRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[infra.Infra], error) {
+) (repository.PaginatedList[meta.WithMeta[infra.Infra]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -61,16 +61,16 @@ func (r *InfraRepository) GetList(
 		sm.From("infras AS i"),
 		sm.InnerJoin("teams AS t").On(psql.Quote("i", "team_id").EQ(psql.Quote("t", "id"))),
 	)
-	applyFilters(q, spec.Filters)
-	applyOrder(q, spec.OrderBy, "i.name")
+	applyFilters(q, spec.Filters, "i")
+	applyOrder(q, spec.OrderBy, "name", "i")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[infra.Infra]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return repository.PaginatedList[meta.WithMeta[infra.Infra]]{}, err
 	}
 	defer rows.Close()
 
@@ -78,11 +78,15 @@ func (r *InfraRepository) GetList(
 	for rows.Next() {
 		item, err := scanInfra(rows)
 		if err != nil {
-			return nil, err
+			return repository.PaginatedList[meta.WithMeta[infra.Infra]]{}, err
 		}
 		items = append(items, item)
 	}
-	return items, nil
+	return repository.PaginatedList[meta.WithMeta[infra.Infra]]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, nil
 }
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {

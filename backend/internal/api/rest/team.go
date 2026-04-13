@@ -19,12 +19,17 @@ func NewTeamController(svc TeamService) *TeamController {
 
 func (ctrl *TeamController) list(r gin.IRouter) {
 	r.GET("/teams", func(c *gin.Context) {
-		var query pageQuery
+		var query teamQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
 			handleError(c, err)
 			return

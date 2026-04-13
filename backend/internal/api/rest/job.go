@@ -20,12 +20,17 @@ func NewJobController(svc JobService) *JobController {
 
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", func(c *gin.Context) {
-		var query pageQuery
+		var query jobQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		items, err := ctrl.svc.GetAllPage(c.Request.Context(), query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		items, err := ctrl.svc.GetAllPage(c.Request.Context(), opts...)
 		if err != nil {
 			handleError(c, err)
 			return

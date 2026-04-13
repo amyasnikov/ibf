@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -154,17 +155,40 @@ func (s *TeamAPISuite) TestListTeamsPagination() {
 	firstPage := s.fetchTeamsPage(1, 2)
 	secondPage := s.fetchTeamsPage(2, 2)
 
-	s.Equal(1, firstPage.Page)
-	s.Equal(2, firstPage.PageSize)
+	s.False(firstPage.LastPage)
 	s.Equal(4, firstPage.Total)
 	s.Len(firstPage.Items, 2)
 
-	s.Equal(2, secondPage.Page)
-	s.Equal(2, secondPage.PageSize)
+	s.True(secondPage.LastPage)
 	s.Equal(4, secondPage.Total)
 	s.Len(secondPage.Items, 2)
 
 	s.assertDistinctTeamPages(firstPage.Items, secondPage.Items)
+}
+
+func (s *TeamAPISuite) TestListTeamsSortByShortName() {
+	ctx := context.Background()
+	_ = s.createTeamViaRepo(ctx, "ZETA", "Zeta Team")
+	_ = s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	_ = s.createTeamViaRepo(ctx, "MIKE", "Mike Team")
+
+	got := s.fetchTeamsQuery(url.Values{"sort": {"short_name"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(3, got.Total)
+	s.Require().Len(got.Items, 3)
+	s.Equal("ALPHA", got.Items[0].ShortName)
+	s.Equal("MIKE", got.Items[1].ShortName)
+	s.Equal("ZETA", got.Items[2].ShortName)
+}
+
+func (s *TeamAPISuite) TestListTeamsFilterByShortName() {
+	ctx := context.Background()
+	_ = s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	_ = s.createTeamViaRepo(ctx, "BETA", "Beta Team")
+
+	got := s.fetchTeamsQuery(url.Values{"short_name": {"%ET%"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("BETA", got.Items[0].ShortName)
 }
 
 type teamCreateRequest struct {
@@ -202,6 +226,17 @@ func (s *TeamAPISuite) fetchTeam(id int64) teamResponse {
 
 func (s *TeamAPISuite) fetchTeamsPage(page, size int) listResponse[teamResponse] {
 	resp := s.http.get(fmt.Sprintf("/api/v1/teams?page=%d&size=%d", page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[teamResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *TeamAPISuite) fetchTeamsQuery(q url.Values) listResponse[teamResponse] {
+	path := "/api/v1/teams?" + q.Encode()
+	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 

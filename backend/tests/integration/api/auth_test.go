@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -175,7 +176,67 @@ func (s *AuthAPISuite) TestListUsers() {
 	var got listResponse[userResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.Equal(2, got.Total)
+	s.True(got.LastPage)
 	s.Len(got.Items, 2)
+}
+
+func (s *AuthAPISuite) TestListUsersPagination() {
+	ctx := context.Background()
+	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	s.CreateUser(ctx, "u1", "u1@example.com", "password123", false)
+	s.CreateUser(ctx, "u2", "u2@example.com", "password123", false)
+	s.CreateUser(ctx, "u3", "u3@example.com", "password123", false)
+
+	client := s.LoginAs("admin", "password123")
+
+	first := s.fetchUsers(client, url.Values{"page": {"1"}, "size": {"2"}})
+	s.False(first.LastPage)
+	s.Equal(4, first.Total)
+	s.Len(first.Items, 2)
+
+	second := s.fetchUsers(client, url.Values{"page": {"2"}, "size": {"2"}})
+	s.True(second.LastPage)
+	s.Equal(4, second.Total)
+	s.Len(second.Items, 2)
+}
+
+func (s *AuthAPISuite) TestListUsersSortByUsername() {
+	ctx := context.Background()
+	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	s.CreateUser(ctx, "zebra", "zebra@example.com", "password123", false)
+	s.CreateUser(ctx, "alice", "alice2@example.com", "password123", false)
+	s.CreateUser(ctx, "mike", "mike@example.com", "password123", false)
+
+	client := s.LoginAs("admin", "password123")
+	got := s.fetchUsers(client, url.Values{"sort": {"username"}, "page": {"1"}, "size": {"10"}})
+
+	s.Equal(4, got.Total)
+	s.Require().Len(got.Items, 4)
+	s.Equal("admin", got.Items[0].Username)
+	s.Equal("alice", got.Items[1].Username)
+	s.Equal("mike", got.Items[2].Username)
+	s.Equal("zebra", got.Items[3].Username)
+}
+
+func (s *AuthAPISuite) TestListUsersFilterIsSuperuser() {
+	ctx := context.Background()
+	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	s.CreateUser(ctx, "alice", "alice@example.com", "password123", false)
+	s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
+
+	client := s.LoginAs("admin", "password123")
+
+	superOnly := s.fetchUsers(client, url.Values{"is_superuser": {"true"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, superOnly.Total)
+	s.Require().Len(superOnly.Items, 1)
+	s.True(superOnly.Items[0].IsSuperuser)
+	s.Equal("admin", superOnly.Items[0].Username)
+
+	regularOnly := s.fetchUsers(client, url.Values{"is_superuser": {"false"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(2, regularOnly.Total)
+	s.Require().Len(regularOnly.Items, 2)
+	s.False(regularOnly.Items[0].IsSuperuser)
+	s.False(regularOnly.Items[1].IsSuperuser)
 }
 
 func (s *AuthAPISuite) TestGetUserByID() {
@@ -245,6 +306,20 @@ type userResponse struct {
 	Username    string `json:"username"`
 	Email       string `json:"email"`
 	IsSuperuser bool   `json:"is_superuser"`
+}
+
+func (s *AuthAPISuite) fetchUsers(client *http.Client, q url.Values) listResponse[userResponse] {
+	path := "/api/v1/users"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	resp := s.GetWithClient(client, path)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[userResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
 }
 
 func TestAuthAPISuite(t *testing.T) {

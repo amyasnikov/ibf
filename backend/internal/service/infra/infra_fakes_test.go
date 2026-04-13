@@ -34,9 +34,18 @@ func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption
 func (f fakeInfraRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) ([]meta.WithMeta[domaininfra.Infra], error) {
+) (repository.PaginatedList[meta.WithMeta[domaininfra.Infra]], error) {
 	if f.getListFunc != nil {
-		return f.getListFunc(ctx, opts...)
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[domaininfra.Infra]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[domaininfra.Infra]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
 	}
 	panic("GetList not implemented")
 }

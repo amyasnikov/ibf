@@ -58,28 +58,19 @@ func (s *TeamService) Create(
 
 func (s *TeamService) List(
 	ctx context.Context,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (res service.ListContainer[TeamDTO], e error) {
-	opts := []repository.QueryOption{
-		repository.WithPage(page),
-		repository.WithPageSize(pageSize),
-	}
 	e = s.withUoW(ctx, func(uow TeamUoW) error {
 		count, err := uow.TeamRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		items, err := uow.TeamRepo().GetList(ctx, opts...)
+		list, err := uow.TeamRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		res = service.ListContainer[TeamDTO]{
-			Total:    count,
-			Page:     page,
-			PageSize: pageSize,
-			Items:    mapTeamDTOs(items),
-		}
+		mapped := mapTeamDTOs(list.Items)
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
 	return res, e

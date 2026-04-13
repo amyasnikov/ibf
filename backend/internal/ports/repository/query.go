@@ -35,6 +35,9 @@ func NewQuerySpec(opts ...QueryOption) QuerySpec {
 
 func WithPage(page int) QueryOption {
 	return func(qs *QuerySpec) {
+		if page < 1 {
+			page = 1
+		}
 		qs.Page = page
 	}
 }
@@ -48,5 +51,25 @@ func WithPageSize(size int) QueryOption {
 func WithOrder(fields ...string) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.OrderBy = fields
+	}
+}
+
+func WithEqFilter(field string, value any) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: field,
+			Op:    OpEq,
+			Value: value,
+		})
+	}
+}
+
+func WithFilter(field string, op FilterOp, value any) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: field,
+			Op:    op,
+			Value: value,
+		})
 	}
 }

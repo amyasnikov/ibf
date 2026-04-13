@@ -19,12 +19,17 @@ func NewInfraController(svc InfraService) *InfraController {
 
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", func(c *gin.Context) {
-		var query pageQuery
+		var query infraQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), query.Page, query.Size)
+		opts, err := extractQueryOptions(&query)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
 			handleError(c, err)
 			return

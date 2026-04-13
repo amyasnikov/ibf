@@ -76,7 +76,7 @@ func TestTeamService_List(t *testing.T) {
 	uow := fakeTeamUoW{teamRepo: teamRepo}
 	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := svc.List(ctx, 1, 10)
+	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.NoError(t, err)
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
@@ -96,7 +96,7 @@ func TestTeamService_ListPropagatesError(t *testing.T) {
 	uow := fakeTeamUoW{teamRepo: teamRepo}
 	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := svc.List(ctx, 1, 10)
+	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
 }
 
