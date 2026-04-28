@@ -102,8 +102,8 @@ Infra
 BlockTemplate
 - id
 - name
-- form_schema
-- provider_var  # how provider is referenced inside a module
+- form_fields  # Json array of objects
+- validator_type
 - validate_file (fk -> DataFile)
 - validation_context (json)
 - iac_data_source (fk -> DataSource)
@@ -116,7 +116,7 @@ InfraTenant
 - name
 - infra (fk -> Infra)
 - deduplicator  # prefix/suffix for resource names to avoid name collisions
-- granted_to (fk -> Team)
+- granted_to (fk -> Team, nullable)  # null means tenant is granted to no one and is managed by the infra owner
 
 Block
 - id
@@ -124,15 +124,14 @@ Block
 - tenant (fk -> InfraTenant)
 - template (fk -> BlockTemplate)
 - values (Json)
-- provider (fk -> Provider)
 
 
-BlockDependency
+# this model is required for one purpose - to track dependencies when an object is gonna be deleted
+DynamicRelation
 - id
-- requestor (fk -> Block)
-- requestor_var
-- dependency
-- dependency_var (fk -> Block)
+- type  # block-block, block-provider, blocktemplate-blocktemplate, blocktemplate-providertype
+- requestor_id
+- dependency_id
 
 
 DataSource

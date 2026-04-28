@@ -71,6 +71,7 @@ func (s *InfraRepositorySuite) TestGetByID() {
 		s.Equal("Core infra", got.Obj.Description)
 		s.Equal("/usr/bin/terraform", got.Obj.Executable)
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Type)
+		s.Equal(3, got.Obj.DedupLength)
 		s.Equal(s.teamID, got.GetLink("Team").ID)
 	})
 }
@@ -116,6 +117,7 @@ func (s *InfraRepositorySuite) TestUpdate() {
 		updated.Description = "Updated description"
 		updated.Executable = "/opt/bin/terraform"
 		updated.DedupIsSuffix = false
+		updated.DedupLength = 4
 		err = repo.Update(ctx, s.teamID, updated)
 		s.Require().NoError(err)
 
@@ -124,6 +126,7 @@ func (s *InfraRepositorySuite) TestUpdate() {
 		s.Equal("Updated description", got.Obj.Description)
 		s.Equal("/opt/bin/terraform", got.Obj.Executable)
 		s.False(got.Obj.DedupIsSuffix)
+		s.Equal(4, got.Obj.DedupLength)
 	})
 }
 
@@ -187,6 +190,7 @@ func newInfra(name, description string, dedupIsSuffix bool) domaininfra.Infra {
 		Executable:    "/usr/bin/terraform",
 		Type:          domaininfra.InfraTypeTerraform,
 		DedupIsSuffix: dedupIsSuffix,
+		DedupLength:   3,
 	}
 }
 

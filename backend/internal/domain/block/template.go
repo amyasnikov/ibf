@@ -1,0 +1,84 @@
+package block
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
+
+var templateNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+type IaCModule struct {
+	Path   string
+	Source datasource.GenericDataSource
+}
+
+type BlockTemplate struct {
+	ID         int64
+	Name       string
+	FormFields []Field
+	Module     IaCModule
+	Validator  *Validator
+}
+
+func (b *BlockTemplate) validateName() error {
+	if b.Name == "" {
+		return meta.NewFieldError("name", "name is required")
+	}
+	if !templateNameRegexp.MatchString(b.Name) {
+		return meta.NewFieldError(
+			"name",
+			"name must start with a letter or underscore; then letters, digits or underscores",
+		)
+	}
+	return nil
+}
+
+func (b *BlockTemplate) validateFields() error {
+	schemaErrors := []meta.SchemaError{}
+	for _, field := range b.FormFields {
+		if err := field.Validate(); err != nil {
+			if se, ok := errors.AsType[meta.SchemaError](err); ok {
+				schemaErrors = append(schemaErrors, se)
+				continue
+			}
+			return meta.NewFieldError(
+				field.GetName(),
+				fmt.Sprintf("unexpected error during fields validation: %v", err),
+			)
+		}
+	}
+	if len(schemaErrors) > 0 {
+		return meta.NewFieldSchemaError("form_fields", schemaErrors)
+	}
+	seen := make(map[string]struct{}, len(b.FormFields))
+	for _, f := range b.FormFields {
+		name := f.GetName()
+		if _, ok := seen[name]; ok {
+			return meta.NewFieldError(name, "duplicate field name")
+		}
+		seen[name] = struct{}{}
+	}
+	return nil
+}
+
+func (b *BlockTemplate) validateValidator() error {
+	if b.Validator == nil {
+		return nil
+	}
+	if err := b.Validator.ValidateCode(); err != nil {
+		return meta.NewFieldError("validator", fmt.Sprintf("custom validation failed: %v", err))
+	}
+	return nil
+}
+
+func (b *BlockTemplate) Validate() error {
+	errs := meta.NewEntityValidationError("BlockTemplate")
+	errs.AddError(b.validateName())
+	errs.AddError(b.validateFields())
+	errs.AddError(b.validateValidator())
+	return errs.Err()
+}

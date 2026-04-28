@@ -13,6 +13,7 @@ type InfraCreateRequest struct {
 	Executable    string `json:"executable"      binding:"required"`
 	Type          string `json:"type"            binding:"required"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
+	DedupLength   int    `json:"dedup_length"`
 }
 
 type InfraCreateResponse struct {
@@ -27,6 +28,7 @@ type InfraUpdateRequest struct {
 	Executable    *string `json:"executable"`
 	Type          *string `json:"type"`
 	DedupIsSuffix *bool   `json:"dedup_is_suffix"`
+	DedupLength   *int    `json:"dedup_length"`
 }
 
 type Infra struct {
@@ -37,6 +39,7 @@ type Infra struct {
 	Executable    *string   `json:"executable,omitempty"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	DedupLength   int       `json:"dedup_length"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }

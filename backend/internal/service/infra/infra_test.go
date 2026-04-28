@@ -29,6 +29,7 @@ func TestInfraService_Create(t *testing.T) {
 			teamID int64,
 			i domaininfra.Infra,
 		) (meta.WithMeta[domaininfra.Infra], error) {
+			assert.Equal(t, 3, i.DedupLength)
 			i.ID = 10
 			return meta.NewMeta(i, now, now, meta.RelatedField{FieldName: "Team", ID: teamID}), nil
 		},
@@ -43,6 +44,7 @@ func TestInfraService_Create(t *testing.T) {
 		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: true,
+		DedupLength:   3,
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), res.ID)
@@ -63,6 +65,7 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: false,
+		DedupLength:   3,
 	})
 	assert.ErrorContains(t, err, "field is required")
 }
@@ -81,6 +84,7 @@ func TestInfraService_List(t *testing.T) {
 				Executable:    "/usr/bin/terraform",
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: true,
+				DedupLength:   3,
 			},
 			now,
 			now,
@@ -94,6 +98,7 @@ func TestInfraService_List(t *testing.T) {
 				Executable:    "/opt/bin/terraform",
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: false,
+				DedupLength:   4,
 			},
 			now,
 			now,
@@ -117,6 +122,7 @@ func TestInfraService_List(t *testing.T) {
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
 	assert.Equal(t, "core", res.Items[0].Name)
+	assert.Equal(t, 3, res.Items[0].DedupLength)
 	assert.Nil(t, res.Items[0].Executable)
 }
 
@@ -149,6 +155,7 @@ func TestInfraService_GetByID(t *testing.T) {
 			Executable:    "/usr/bin/terraform",
 			Type:          domaininfra.InfraTypeTerraform,
 			DedupIsSuffix: true,
+			DedupLength:   3,
 		},
 		now,
 		now,
@@ -169,6 +176,7 @@ func TestInfraService_GetByID(t *testing.T) {
 	assert.Equal(t, int64(10), res.Team.ID)
 	assert.Equal(t, "core", res.Name)
 	assert.Equal(t, "/usr/bin/terraform", *res.Executable)
+	assert.Equal(t, 3, res.DedupLength)
 }
 
 func TestInfraService_Update(t *testing.T) {
@@ -187,6 +195,7 @@ func TestInfraService_Update(t *testing.T) {
 					Executable:    "/usr/bin/terraform",
 					Type:          domaininfra.InfraTypeTerraform,
 					DedupIsSuffix: false,
+					DedupLength:   3,
 				},
 				now,
 				now,
@@ -203,14 +212,17 @@ func TestInfraService_Update(t *testing.T) {
 
 	newName := "core-updated"
 	newDedup := true
+	newDedupLength := 4
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{
 		TeamID:        2,
 		Name:          &newName,
 		DedupIsSuffix: &newDedup,
+		DedupLength:   &newDedupLength,
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "core-updated", updated.Name)
 	assert.True(t, updated.DedupIsSuffix)
+	assert.Equal(t, 4, updated.DedupLength)
 }
 
 func TestInfraService_UpdateNoChanges(t *testing.T) {
