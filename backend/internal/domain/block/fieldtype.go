@@ -95,7 +95,7 @@ func (f BaseField) GetName() string {
 }
 
 func (f BaseField) nameAsPath() string {
-	return fmt.Sprintf(`$.[?(@.name == '%s')]`, strings.ReplaceAll(f.Name, "'", "''"))
+	return valuePath(f.Name)
 }
 
 func (f BaseField) validateName() error {
@@ -474,9 +474,19 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 			}
 		}
 		return value, nil
+	case json.Number:
+		id, err := v.Int64()
+		if err != nil || id <= 0 {
+			return nil, meta.SchemaError{
+				Path:    path,
+				Message: "value must be a positive integer",
+			}
+		}
+		return id, nil
 	default:
 		return nil, meta.SchemaError{
-			Path: path,
+			Path:    path,
+			Message: "value must be a positive integer",
 		}
 	}
 }

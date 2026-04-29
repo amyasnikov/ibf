@@ -1,11 +1,9 @@
 package block
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"maps"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -17,7 +15,7 @@ type Block struct {
 	ID       int64
 	Name     string
 	Template BlockTemplate
-	Values   json.RawMessage
+	Values   map[string]any
 }
 
 func (b *Block) Validate() error {
@@ -41,21 +39,17 @@ func (b *Block) validateName() error {
 }
 
 func (b *Block) validateValues() error {
-	values, err := b.decodeValues()
-	if err != nil {
-		return err
-	}
+	values := make(map[string]any, len(b.Values)+len(b.Template.FormFields))
+	maps.Copy(values, b.Values)
 
 	fieldsByName := make(map[string]Field, len(b.Template.FormFields))
 	schemaErrors := []meta.SchemaError{}
 	for _, field := range b.Template.FormFields {
 		fieldsByName[field.GetName()] = field
 
-		value, err := normalizeValueForField(field, values[field.GetName()])
+		value, err := field.ValidateValue(values[field.GetName()])
 		if err == nil {
-			_, err = field.ValidateValue(value)
-		}
-		if err == nil {
+			values[field.GetName()] = value
 			continue
 		}
 		if schemaError, ok := errors.AsType[meta.SchemaError](err); ok {
@@ -77,57 +71,6 @@ func (b *Block) validateValues() error {
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("values", schemaErrors)
 	}
+	b.Values = values
 	return nil
-}
-
-func (b *Block) decodeValues() (map[string]any, error) {
-	if len(bytes.TrimSpace(b.Values)) == 0 {
-		return nil, meta.NewFieldError("values", "field is required")
-	}
-
-	values := map[string]any{}
-	dec := json.NewDecoder(bytes.NewReader(b.Values))
-	dec.UseNumber()
-	if err := dec.Decode(&values); err != nil {
-		return nil, meta.NewFieldError("values", "must be a JSON object")
-	}
-	if values == nil {
-		return nil, meta.NewFieldError("values", "must be a JSON object")
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return nil, meta.NewFieldError("values", "must be a single JSON object")
-	}
-	return values, nil
-}
-
-func normalizeValueForField(field Field, value any) (any, error) {
-	if value == nil {
-		return nil, nil
-	}
-	if field.GetType() != FieldTypeProvider && field.GetType() != FieldTypeBlock {
-		return value, nil
-	}
-
-	switch v := value.(type) {
-	case json.Number:
-		id, err := v.Int64()
-		if err == nil {
-			return id, nil
-		}
-		return nil, meta.SchemaError{
-			Path:    valuePath(field.GetName()),
-			Message: "value must be a positive integer",
-		}
-	case int64:
-		return v, nil
-	default:
-		return nil, meta.SchemaError{
-			Path:    valuePath(field.GetName()),
-			Message: "value must be a positive integer",
-		}
-	}
-}
-
-func valuePath(fieldName string) string {
-	return fmt.Sprintf("$.%s", fieldName)
 }
