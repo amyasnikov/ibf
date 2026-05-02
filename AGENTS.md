@@ -54,3 +54,4 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 - Do not commit secrets or `.env` files.
 - Keep `go.mod` and `go.sum` changes tied to actual dependency needs.
 - Prefer small, direct tests near the changed behavior over large unrelated test rewrites.
+- In the middle of the chat do not "fix" something that were changed in your code by human. It was done on purpose.

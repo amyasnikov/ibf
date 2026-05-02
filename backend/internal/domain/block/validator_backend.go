@@ -7,24 +7,13 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
-
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 )
 
-type GojaBakend struct {
+type GojaBackend struct {
 	Timeout time.Duration
 }
 
-func NewJSValidator(file datasource.DataFile, context json.RawMessage, timeout time.Duration) *Validator {
-	return &Validator{
-		Type:    ValidatorTypeJS,
-		File:    file,
-		Context: context,
-		backend: GojaBakend{Timeout: timeout},
-	}
-}
-
-func (b GojaBakend) Validate(code string) error {
+func (b GojaBackend) Validate(code string) error {
 	vm, stop := b.newRuntime()
 	defer stop()
 
@@ -32,12 +21,12 @@ func (b GojaBakend) Validate(code string) error {
 		return fmt.Errorf("invalid javascript: %w", err)
 	}
 	if _, ok := goja.AssertFunction(vm.Get("validate")); !ok {
-		return errors.New("validator must define validate(context, values) function")
+		return errors.New("validator must define validate(values, context) function")
 	}
 	return nil
 }
 
-func (b GojaBakend) ValidateValues(code string, context *ValidationContext, values json.RawMessage) error {
+func (b GojaBackend) ValidateValues(code string, context *ValidationContext, values map[string]any) error {
 	vm, stop := b.newRuntime()
 	defer stop()
 
@@ -46,26 +35,30 @@ func (b GojaBakend) ValidateValues(code string, context *ValidationContext, valu
 	}
 	validate, ok := goja.AssertFunction(vm.Get("validate"))
 	if !ok {
-		return errors.New("validator must define validate(context, values) function")
+		return errors.New("validator must define validate(values, context) function")
 	}
 
-	contextValue, err := vmValueFromJSON(vm, context)
+	contextData, err := validationContextData(context)
 	if err != nil {
 		return fmt.Errorf("invalid validation context: %w", err)
 	}
-	valuesValue, err := vmValueFromRawJSON(vm, values)
+	contextValue := vm.ToValue(contextData)
+	valuesValue, err := vmValueFromJSON(vm, values)
 	if err != nil {
 		return fmt.Errorf("invalid values: %w", err)
 	}
 
-	result, err := validate(goja.Undefined(), contextValue, valuesValue)
+	result, err := validate(goja.Undefined(), valuesValue, contextValue)
 	if err != nil {
 		return fmt.Errorf("validation failed: %w", err)
+	}
+	if err := updateUserContext(context, contextData); err != nil {
+		return fmt.Errorf("invalid validation context mutation: %w", err)
 	}
 	return validationResultError(result)
 }
 
-func (b GojaBakend) newRuntime() (*goja.Runtime, func()) {
+func (b GojaBackend) newRuntime() (*goja.Runtime, func()) {
 	timeout := b.Timeout
 	if timeout == 0 {
 		timeout = time.Second
@@ -100,24 +93,82 @@ func vmValueFromRawJSON(vm *goja.Runtime, raw json.RawMessage) (goja.Value, erro
 	return vm.ToValue(value), nil
 }
 
-func validationResultError(result goja.Value) error {
-	if result == nil || goja.IsUndefined(result) || goja.IsNull(result) {
+func validationContextData(context *ValidationContext) (map[string]any, error) {
+	if context == nil {
+		return nil, nil
+	}
+
+	userContext, err := jsonMap(context.UserContext)
+	if err != nil {
+		return nil, err
+	}
+	relatedProviders, err := jsonValue(context.RelatedProviders)
+	if err != nil {
+		return nil, err
+	}
+	relatedBlocks, err := jsonValue(context.RelatedBlocks)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"userContext":      userContext,
+		"relatedProviders": relatedProviders,
+		"relatedBlocks":    relatedBlocks,
+	}, nil
+}
+
+func jsonMap(value map[string]any) (map[string]any, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func jsonValue(value any) (any, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+
+	var result any
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func updateUserContext(context *ValidationContext, data map[string]any) error {
+	if context == nil {
 		return nil
 	}
 
-	exported := result.Export()
-	switch value := exported.(type) {
-	case bool:
-		if !value {
-			return errors.New("validation returned false")
-		}
-	case string:
-		if value != "" {
-			return errors.New(value)
-		}
-	case error:
-		return value
+	userContext, ok := data["userContext"]
+	if !ok {
+		return nil
 	}
 
+	raw, err := json.Marshal(userContext)
+	if err != nil {
+		return fmt.Errorf("failed to marshal UserContext after validation: %w", err)
+	}
+	var value map[string]any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return err
+	}
+	context.UserContext = value
 	return nil
+}
+
+func validationResultError(result goja.Value) error {
+	if result == nil || !result.ToBoolean() {
+		return nil
+	}
+	return errors.New(result.String())
 }

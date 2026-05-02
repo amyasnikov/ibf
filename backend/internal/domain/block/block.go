@@ -12,16 +12,17 @@ import (
 var blockNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 type Block struct {
-	ID       int64
-	Name     string
-	Template BlockTemplate
-	Values   map[string]any
+	ID          int64
+	Name        string
+	Template    BlockTemplate
+	InitValues  map[string]any
+	FinalValues map[string]any
 }
 
 func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
-	errs.AddError(b.validateValues())
+	errs.AddError(b.validateInitValues())
 	return errs.Err()
 }
 
@@ -38,9 +39,9 @@ func (b *Block) validateName() error {
 	return nil
 }
 
-func (b *Block) validateValues() error {
-	values := make(map[string]any, len(b.Values)+len(b.Template.FormFields))
-	maps.Copy(values, b.Values)
+func (b *Block) validateInitValues() error {
+	values := make(map[string]any, len(b.InitValues)+len(b.Template.FormFields))
+	maps.Copy(values, b.InitValues)
 
 	fieldsByName := make(map[string]Field, len(b.Template.FormFields))
 	schemaErrors := []meta.SchemaError{}
@@ -71,6 +72,6 @@ func (b *Block) validateValues() error {
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("values", schemaErrors)
 	}
-	b.Values = values
+	b.InitValues = values
 	return nil
 }

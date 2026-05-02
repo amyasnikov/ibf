@@ -1,7 +1,6 @@
 package block
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -18,22 +17,31 @@ const DefaultJSValidatorTimeout = 1 * time.Second
 
 type ValidationBackend interface {
 	Validate(code string) error
-	ValidateValues(code string, context *ValidationContext, values json.RawMessage) error
+	ValidateValues(code string, context *ValidationContext, values map[string]any) error
 }
 
 type Validator struct {
 	Type    ValidatorType
 	File    datasource.DataFile
-	Context json.RawMessage
+	Context ValidationContext
 	backend ValidationBackend
 }
 
-func NewValidator(vType ValidatorType, file datasource.DataFile, context json.RawMessage) (*Validator, error) {
+func NewValidator(vType ValidatorType, file datasource.DataFile, context ValidationContext) (*Validator, error) {
 	switch vType {
 	case ValidatorTypeJS:
 		return NewJSValidator(file, context, DefaultJSValidatorTimeout), nil
 	default:
 		return nil, fmt.Errorf("unknown validator type: %s", vType)
+	}
+}
+
+func NewJSValidator(file datasource.DataFile, context ValidationContext, timeout time.Duration) *Validator {
+	return &Validator{
+		Type:    ValidatorTypeJS,
+		File:    file,
+		Context: context,
+		backend: GojaBackend{Timeout: timeout},
 	}
 }
 

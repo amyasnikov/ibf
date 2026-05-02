@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -44,6 +45,35 @@ func ParseFieldType(s string) (FieldType, error) {
 	return t, nil
 }
 
+// enum for field modes
+
+type FieldMode string
+
+const (
+	FieldModeRequired FieldMode = "required"
+	FieldModeOptional FieldMode = "optional"
+	FieldModeHidden   FieldMode = "hidden"
+)
+
+func (m FieldMode) IsValid() bool {
+	switch m {
+	case FieldModeRequired, FieldModeOptional, FieldModeHidden:
+		return true
+	default:
+		return false
+	}
+}
+
+func (m FieldMode) String() string { return string(m) }
+
+func ParseFieldMode(s string) (FieldMode, error) {
+	m := FieldMode(s)
+	if !m.IsValid() {
+		return "", errors.New("invalid field mode")
+	}
+	return m, nil
+}
+
 // enum for table entities
 
 // type TableEntity string
@@ -79,19 +109,32 @@ func ParseFieldType(s string) (FieldType, error) {
 type Field interface {
 	GetName() string
 	GetType() FieldType
+	GetMode() FieldMode
 	Validate() error
 	ValidateValue(value any) (any, error)
 }
 
 type BaseField struct {
-	Name        string `json:"name"`
-	VerboseName string `json:"verbose_name,omitempty"`
-	Description string `json:"description,omitempty"`
-	Optional    bool   `json:"optional,omitempty"`
+	Name        string    `json:"name"`
+	Mode        FieldMode `json:"mode"`
+	VerboseName string    `json:"verbose_name,omitempty"`
+	Description string    `json:"description,omitempty"`
 }
 
 func (f BaseField) GetName() string {
 	return f.Name
+}
+
+func (f BaseField) GetMode() FieldMode {
+	return f.Mode
+}
+
+func (f BaseField) IsRequired() bool {
+	return f.Mode == "" || f.Mode == FieldModeRequired
+}
+
+func (f BaseField) IsHidden() bool {
+	return f.Mode == FieldModeHidden
 }
 
 func (f BaseField) nameAsPath() string {
@@ -118,8 +161,9 @@ func (f BaseField) validateName() error {
 
 type StringField struct {
 	BaseField
-	Default string `json:"default,omitempty"`
-	Regex   string `json:"regex,omitempty"`
+	Default string   `json:"default,omitempty"`
+	Regex   string   `json:"regex,omitempty"`
+	Choices []string `json:"choices,omitempty"`
 }
 
 func (f StringField) GetType() FieldType {
@@ -142,14 +186,69 @@ func (f StringField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
+	if err := f.validateHidden(); err != nil {
+		return err
+	}
+	if err := f.validateChoices(); err != nil {
+		return err
+	}
+	return f.validateRegex()
+}
+
+func (f StringField) validateHidden() error {
+	if !f.IsHidden() {
+		return nil
+	}
+	if len(f.Choices) > 0 {
+		return f.schemaError("hidden field must not set choices")
+	}
+	if f.Regex != "" {
+		return f.schemaError("hidden field must not set regex")
+	}
+	return nil
+}
+
+func (f StringField) validateChoices() error {
+	if len(f.Choices) == 0 {
+		return nil
+	}
+	if f.Regex != "" {
+		return f.schemaError("regex and choices cannot be set simultaneously")
+	}
+
+	choices, err := f.validatedChoiceSet()
+	if err != nil {
+		return err
+	}
+	if f.Default == "" {
+		return nil
+	}
+	if _, ok := choices[f.Default]; ok {
+		return nil
+	}
+	return f.schemaError("default must be one of choices")
+}
+
+func (f StringField) validatedChoiceSet() (map[string]struct{}, error) {
+	choices := make(map[string]struct{}, len(f.Choices))
+	for _, choice := range f.Choices {
+		if choice == "" {
+			return nil, f.schemaError("choices must not contain empty strings")
+		}
+		if _, ok := choices[choice]; ok {
+			return nil, f.schemaError("choices must be unique")
+		}
+		choices[choice] = struct{}{}
+	}
+	return choices, nil
+}
+
+func (f StringField) validateRegex() error {
 	if f.Regex == "" {
 		return nil
 	}
 	if _, err := regexp.Compile(f.Regex); err != nil {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: fmt.Sprintf("regex must be a valid regular expression: %v", err),
-		}
+		return f.schemaError(fmt.Sprintf("regex must be a valid regular expression: %v", err))
 	}
 	return nil
 }
@@ -157,32 +256,30 @@ func (f StringField) Validate() error {
 func (f StringField) ValidateValue(value any) (any, error) {
 	switch v := value.(type) {
 	case nil:
-		if !f.Optional {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "field is required",
-			}
+		if f.IsRequired() {
+			return nil, f.schemaError("field is required")
 		}
 		return f.Default, nil
 	case string:
-		if !f.Optional && v == "" {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "field is required",
-			}
+		if f.IsRequired() && v == "" {
+			return nil, f.schemaError("field is required")
+		}
+		if len(f.Choices) > 0 && !slices.Contains(f.Choices, v) {
+			return nil, f.schemaError("value must be one of choices")
 		}
 		if f.Regex != "" && !regexp.MustCompile(f.Regex).MatchString(v) {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "value does not match regex",
-			}
+			return nil, f.schemaError("value does not match regex")
 		}
 		return value, nil
 	default:
-		return nil, meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "value must be a string",
-		}
+		return nil, f.schemaError("value must be a string")
+	}
+}
+
+func (f StringField) schemaError(message string) meta.SchemaError {
+	return meta.SchemaError{
+		Path:    f.nameAsPath(),
+		Message: message,
 	}
 }
 
@@ -215,6 +312,9 @@ func (f NumberField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
+	if err := f.validateHidden(); err != nil {
+		return err
+	}
 	if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
 		return meta.SchemaError{
 			Path:    f.nameAsPath(),
@@ -236,17 +336,39 @@ func (f NumberField) Validate() error {
 	return nil
 }
 
+func (f NumberField) validateHidden() error {
+	if !f.IsHidden() {
+		return nil
+	}
+	if f.Min != nil {
+		return meta.SchemaError{
+			Path:    f.nameAsPath(),
+			Message: "hidden field must not set min",
+		}
+	}
+	if f.Max != nil {
+		return meta.SchemaError{
+			Path:    f.nameAsPath(),
+			Message: "hidden field must not set max",
+		}
+	}
+	return nil
+}
+
 func (f NumberField) ValidateValue(value any) (any, error) {
 	var n float64
 	switch v := value.(type) {
 	case nil:
-		if !f.Optional {
+		if f.IsRequired() {
 			return nil, meta.SchemaError{
 				Path:    f.nameAsPath(),
 				Message: "field is required",
 			}
 		}
-		return f.Default, nil
+		if f.Default == nil {
+			return nil, nil
+		}
+		return *f.Default, nil
 	case float64:
 		n = v
 	case int:
@@ -313,7 +435,7 @@ func (f BooleanField) Validate() error {
 func (f BooleanField) ValidateValue(value any) (any, error) {
 	switch value.(type) {
 	case nil:
-		if !f.Optional {
+		if f.IsRequired() {
 			return nil, meta.SchemaError{
 				Path:    f.nameAsPath(),
 				Message: "field is required",
@@ -363,7 +485,7 @@ func (f ProviderField) validateProviderAlias() error {
 			Message: "provider_alias is required",
 		}
 	}
-	if fieldNameRegexp.MatchString(f.ProviderAlias) {
+	if !fieldNameRegexp.MatchString(f.ProviderAlias) {
 		return meta.SchemaError{
 			Path:    f.nameAsPath(),
 			Message: "provider_alias must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
@@ -459,7 +581,7 @@ func (f BlockField) ValidateValue(value any) (any, error) {
 func validateForeignKey(field BaseField, value any, path string) (any, error) {
 	switch v := value.(type) {
 	case nil:
-		if !field.Optional {
+		if field.IsRequired() {
 			return nil, meta.SchemaError{
 				Path:    path,
 				Message: "field is required",
