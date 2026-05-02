@@ -74,7 +74,7 @@ func TestGojaBackendValidateValuesUsesContextAndValues(t *testing.T) {
 			}
 		}
 	`
-	context := &ValidationContext{
+	context := ValidationContext{
 		UserContext: map[string]any{"environment": "prod"},
 	}
 	values := map[string]any{
@@ -87,49 +87,37 @@ func TestGojaBackendValidateValuesUsesContextAndValues(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestGojaBackendValidateValuesMutatesUserContext(t *testing.T) {
+func TestGojaBackendValidateValuesMutatesValues(t *testing.T) {
 	t.Parallel()
 
 	code := `
 		function validate(values, context) {
-			context.userContext.environment = "stage";
-			context.userContext.flags.legacy = false;
-			context.userContext.region = values.region;
-			delete context.userContext.removeMe;
+			values.region = context.userContext.region;
+			values.replicas = values.replicas + 1;
+			values.tags.owner = "platform";
+			delete values.removeMe;
 		}
 	`
-	context := &ValidationContext{
-		UserContext: map[string]any{
-			"environment": "prod",
-			"flags":       map[string]any{"legacy": true},
-			"removeMe":    "gone",
-		},
+	context := ValidationContext{
+		UserContext: map[string]any{"region": "eu-west-1"},
+	}
+	values := map[string]any{
+		"replicas": float64(2),
+		"tags":     map[string]any{"environment": "prod"},
+		"removeMe": "gone",
 	}
 
-	err := GojaBackend{}.ValidateValues(code, context, map[string]any{"region": "eu-west-1"})
+	err := GojaBackend{}.ValidateValues(code, context, values)
 
 	assert.NoError(t, err)
 	assert.Equal(t, map[string]any{
-		"environment": "stage",
-		"flags":       map[string]any{"legacy": false},
-		"region":      "eu-west-1",
-	}, context.UserContext)
-}
-
-func TestGojaBackendValidateValuesCanReplaceUserContext(t *testing.T) {
-	t.Parallel()
-
-	code := `
-		function validate(values, context) {
-			context.userContext = {created: true};
-		}
-	`
-	context := &ValidationContext{}
-
-	err := GojaBackend{}.ValidateValues(code, context, map[string]any{})
-
-	assert.NoError(t, err)
-	assert.Equal(t, map[string]any{"created": true}, context.UserContext)
+		"region":   "eu-west-1",
+		"replicas": int64(3),
+		"tags": map[string]any{
+			"environment": "prod",
+			"owner":       "platform",
+		},
+	}, values)
 }
 
 func TestGojaBackendValidateValuesResultMapping(t *testing.T) {
@@ -186,7 +174,7 @@ func TestGojaBackendValidateValuesResultMapping(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := GojaBackend{}.ValidateValues(tt.code, &ValidationContext{}, map[string]any{})
+			err := GojaBackend{}.ValidateValues(tt.code, ValidationContext{}, map[string]any{})
 			if tt.wantErrText == "" {
 				assert.NoError(t, err)
 				return
@@ -202,42 +190,28 @@ func TestGojaBackendValidateValuesErrors(t *testing.T) {
 	tests := []struct {
 		name        string
 		code        string
-		context     *ValidationContext
+		context     ValidationContext
 		values      map[string]any
 		wantErrText string
 	}{
 		{
 			name:        "invalid javascript",
 			code:        "function validate(",
-			context:     &ValidationContext{},
+			context:     ValidationContext{},
 			values:      map[string]any{},
 			wantErrText: "invalid javascript",
 		},
 		{
 			name:        "missing validate function",
 			code:        "const helper = function() { return true; };",
-			context:     &ValidationContext{},
+			context:     ValidationContext{},
 			values:      map[string]any{},
 			wantErrText: "validator must define validate(values, context) function",
 		},
 		{
-			name:        "invalid validation context",
-			code:        "function validate() { return true; }",
-			context:     &ValidationContext{UserContext: map[string]any{"bad": func() {}}},
-			values:      map[string]any{},
-			wantErrText: "invalid validation context",
-		},
-		{
-			name:        "invalid values",
-			code:        "function validate() { return true; }",
-			context:     &ValidationContext{},
-			values:      map[string]any{"bad": func() {}},
-			wantErrText: "invalid values",
-		},
-		{
 			name:        "thrown javascript error",
 			code:        `function validate() { throw new Error("boom"); }`,
-			context:     &ValidationContext{},
+			context:     ValidationContext{},
 			values:      map[string]any{},
 			wantErrText: "validation failed: Error: boom",
 		},
@@ -253,26 +227,40 @@ func TestGojaBackendValidateValuesErrors(t *testing.T) {
 	}
 }
 
-func TestGojaBackendValidateValuesTreatsEmptyValuesAsNull(t *testing.T) {
+func TestGojaBackendValidateValuesTreatsEmptyValuesAsObject(t *testing.T) {
 	t.Parallel()
 
 	code := `
 		function validate(values, context) {
-			if (values !== null) {
-				return "expected null values";
+			if (values === null || typeof values !== "object") {
+				return "expected values object";
 			}
 		}
 	`
 
-	err := GojaBackend{}.ValidateValues(code, &ValidationContext{}, nil)
+	err := GojaBackend{}.ValidateValues(code, ValidationContext{}, nil)
 
 	assert.NoError(t, err)
+}
+
+func TestGojaBackendValidateValuesRejectsNilValuesMutation(t *testing.T) {
+	t.Parallel()
+
+	code := `
+		function validate(values) {
+			values.created = true;
+		}
+	`
+
+	err := GojaBackend{}.ValidateValues(code, ValidationContext{}, nil)
+
+	assert.ErrorContains(t, err, "cannot persist values mutations to nil map")
 }
 
 func TestGojaBackendValidateValuesTimesOut(t *testing.T) {
 	err := GojaBackend{Timeout: 20 * time.Millisecond}.ValidateValues(
 		"function validate() { while (true) {} }",
-		&ValidationContext{},
+		ValidationContext{},
 		map[string]any{},
 	)
 

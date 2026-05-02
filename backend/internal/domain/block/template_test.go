@@ -76,7 +76,7 @@ func (b fakeValidationBackend) Validate(string) error {
 	return b.err
 }
 
-func (b fakeValidationBackend) ValidateValues(string, *ValidationContext, map[string]any) error {
+func (b fakeValidationBackend) ValidateValues(string, ValidationContext, map[string]any) error {
 	return nil
 }
 

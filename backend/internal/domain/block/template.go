@@ -82,3 +82,7 @@ func (b *BlockTemplate) Validate() error {
 	errs.AddError(b.validateValidator())
 	return errs.Err()
 }
+
+func (b BlockTemplate) ValidateValues(values map[string]any) error {
+	return b.Validator.validateValues(values)
+}

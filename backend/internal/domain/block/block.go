@@ -75,3 +75,13 @@ func (b *Block) validateInitValues() error {
 	b.InitValues = values
 	return nil
 }
+
+func (b *Block) FillFinalValues(context ValidationContext) error {
+	var finalValues map[string]any
+	maps.Copy(finalValues, b.InitValues)
+	if err := b.Template.ValidateValues(finalValues); err != nil {
+		return meta.NewEntityValErrorGeneral("Block", err.Error())
+	}
+	b.FinalValues = finalValues
+	return nil
+}

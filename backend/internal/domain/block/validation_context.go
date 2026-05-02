@@ -5,7 +5,7 @@ import (
 )
 
 type ValidationContext struct {
-	UserContext      map[string]any              `json:"userContext"`
-	RelatedProviders map[int64]provider.Provider `json:"relatedProviders"`
-	RelatedBlocks    map[int64]Block             `json:"relatedBlocks"`
+	UserContext      map[string]any
+	RelatedProviders map[int64]provider.Provider
+	RelatedBlocks    map[int64]Block
 }

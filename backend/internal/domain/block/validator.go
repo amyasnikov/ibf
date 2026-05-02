@@ -17,7 +17,7 @@ const DefaultJSValidatorTimeout = 1 * time.Second
 
 type ValidationBackend interface {
 	Validate(code string) error
-	ValidateValues(code string, context *ValidationContext, values map[string]any) error
+	ValidateValues(code string, context ValidationContext, values map[string]any) error
 }
 
 type Validator struct {
@@ -45,9 +45,17 @@ func NewJSValidator(file datasource.DataFile, context ValidationContext, timeout
 	}
 }
 
-func (v *Validator) ValidateCode() error {
+func (v Validator) ValidateCode() error {
 	code := string(v.File.Data)
 	if err := v.backend.Validate(code); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (v *Validator) validateValues(values map[string]any) error {
+	code := string(v.File.Data)
+	if err := v.backend.ValidateValues(code, v.Context, values); err != nil {
 		return err
 	}
 	return nil

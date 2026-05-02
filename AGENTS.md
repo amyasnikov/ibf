@@ -49,6 +49,7 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 
 ## Working Rules
 
+- DO NOT OVERENGINEER
 - Keep changes scoped to the requested behavior and leave unrelated files alone.
 - Do not overwrite local user changes. If the worktree is dirty, inspect the relevant files before editing.
 - Do not commit secrets or `.env` files.
