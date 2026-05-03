@@ -74,36 +74,6 @@ func ParseFieldMode(s string) (FieldMode, error) {
 	return m, nil
 }
 
-// enum for table entities
-
-// type TableEntity string
-
-// const (
-// 	TableEntityBlockTemplate TableEntity = "block_template"
-// 	TableEntityProviderType  TableEntity = "provider_type"
-// 	TableEntityBlock         TableEntity = "block"
-// 	TableEntityProvider      TableEntity = "provider"
-// )
-
-// func (t TableEntity) IsValid() bool {
-// 	switch t {
-// 	case TableEntityBlockTemplate, TableEntityProviderType, TableEntityBlock, TableEntityProvider:
-// 		return true
-// 	default:
-// 		return false
-// 	}
-// }
-
-// func (t TableEntity) String() string { return string(t) }
-
-// func ParseTableEntity(s string) (TableEntity, error) {
-// 	t := TableEntity(s)
-// 	if !t.IsValid() {
-// 		return "", errors.New("invalid table entity")
-// 	}
-// 	return t, nil
-// }
-
 // Fields
 
 type Field interface {
