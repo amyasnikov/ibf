@@ -105,7 +105,7 @@ func TestBlockTemplateValidateName(t *testing.T) {
 		{
 			name:        "empty",
 			opts:        []templateOption{withTemplateName("")},
-			wantErrText: "name is required",
+			wantErrText: "field is required",
 		},
 		{
 			name:        "starts with digit",

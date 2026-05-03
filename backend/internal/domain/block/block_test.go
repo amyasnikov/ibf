@@ -96,8 +96,8 @@ func TestBlockValidateName(t *testing.T) {
 		},
 		{
 			name:        "name too long",
-			opts:        []blockOption{withBlockName(strings.Repeat("n", 256))},
-			wantErrText: "field must be less than 255 characters",
+			opts:        []blockOption{withBlockName(strings.Repeat("n", 101))},
+			wantErrText: "field must be less than 100 characters",
 		},
 		{
 			name:        "name starts with digit",

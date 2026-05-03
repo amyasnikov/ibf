@@ -25,8 +25,8 @@ type BlockTemplate struct {
 }
 
 func (b *BlockTemplate) validateName() error {
-	if b.Name == "" {
-		return meta.NewFieldError("name", "name is required")
+	if err := meta.ValidateFieldLength("name", b.Name, 1, 100); err != nil {
+		return err
 	}
 	if !templateNameRegexp.MatchString(b.Name) {
 		return meta.NewFieldError(

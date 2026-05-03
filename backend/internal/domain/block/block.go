@@ -27,7 +27,7 @@ func (b *Block) Validate() error {
 }
 
 func (b *Block) validateName() error {
-	if err := meta.ValidateFieldLength("name", b.Name, 1, 255); err != nil {
+	if err := meta.ValidateFieldLength("name", b.Name, 1, 100); err != nil {
 		return err
 	}
 	if !blockNameRegexp.MatchString(b.Name) {
