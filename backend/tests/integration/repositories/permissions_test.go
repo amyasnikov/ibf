@@ -5,6 +5,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -20,7 +21,6 @@ type PermissionRepositorySuite struct {
 }
 
 func (s *PermissionRepositorySuite) SetupTest() {
-	s.ensureInfraTenantsTable()
 	s.TruncateTables("infra_tenants", "data_files", "data_sources", "infras", "team_users", "teams", "users")
 }
 
@@ -89,21 +89,14 @@ func (s *PermissionRepositorySuite) createInfra(teamID int64, name string) int64
 	return id
 }
 
-func (s *PermissionRepositorySuite) ensureInfraTenantsTable() {
-	_, err := s.Pool.Exec(s.Ctx, `
-		CREATE TABLE IF NOT EXISTS infra_tenants (
-			id BIGSERIAL PRIMARY KEY,
-			infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
-			granted_to BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
-		)
-	`)
-	s.Require().NoError(err)
-}
-
 func (s *PermissionRepositorySuite) createInfraTenant(infraID, grantedToTeamID int64) int64 {
+	name := fmt.Sprintf("tenant-%d", grantedToTeamID)
+	deduplicator := fmt.Sprintf("%03d", grantedToTeamID)
+
 	row := s.Pool.QueryRow(s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, granted_to) VALUES ($1, $2) RETURNING id`,
-		infraID, grantedToTeamID,
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to)
+		 VALUES ($1, $2, $3, $4) RETURNING id`,
+		infraID, name, deduplicator, grantedToTeamID,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))
