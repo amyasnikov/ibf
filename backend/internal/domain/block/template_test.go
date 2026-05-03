@@ -1,0 +1,226 @@
+package block
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+)
+
+type templateOption func(*BlockTemplate)
+
+func newValidTemplate(opts ...templateOption) BlockTemplate {
+	t := BlockTemplate{
+		ID:   1,
+		Name: "network",
+		FormFields: []Field{
+			StringField{BaseField: BaseField{Name: "region"}},
+		},
+	}
+	for _, opt := range opts {
+		opt(&t)
+	}
+	return t
+}
+
+func withTemplateName(name string) templateOption {
+	return func(t *BlockTemplate) {
+		t.Name = name
+	}
+}
+
+func withTemplateFields(fields ...Field) templateOption {
+	return func(t *BlockTemplate) {
+		t.FormFields = fields
+	}
+}
+
+func withTemplateValidator(validator *Validator) templateOption {
+	return func(t *BlockTemplate) {
+		t.Validator = validator
+	}
+}
+
+type fakeTemplateField struct {
+	name string
+	err  error
+}
+
+func (f fakeTemplateField) GetName() string {
+	return f.name
+}
+
+func (f fakeTemplateField) GetType() FieldType {
+	return FieldTypeString
+}
+
+func (f fakeTemplateField) GetMode() FieldMode {
+	return FieldModeRequired
+}
+
+func (f fakeTemplateField) Validate() error {
+	return f.err
+}
+
+func (f fakeTemplateField) ValidateValue(value any) (any, error) {
+	return value, nil
+}
+
+type fakeValidationBackend struct {
+	err error
+}
+
+func (b fakeValidationBackend) Validate(string) error {
+	return b.err
+}
+
+func (b fakeValidationBackend) ValidateValues(string, ValidationContext, map[string]any) error {
+	return nil
+}
+
+func newTemplateValidator(err error) *Validator {
+	return &Validator{
+		Type: ValidatorTypeJS,
+		File: datasource.DataFile{
+			Path: "validate.js",
+			Data: []byte("function validate() { return true }"),
+		},
+		backend: fakeValidationBackend{err: err},
+	}
+}
+
+func TestBlockTemplateValidateName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		opts        []templateOption
+		wantErrText string
+	}{
+		{
+			name: "valid",
+		},
+		{
+			name:        "empty",
+			opts:        []templateOption{withTemplateName("")},
+			wantErrText: "field is required",
+		},
+		{
+			name:        "starts with digit",
+			opts:        []templateOption{withTemplateName("1network")},
+			wantErrText: "must start with a letter or underscore",
+		},
+		{
+			name:        "contains hyphen",
+			opts:        []templateOption{withTemplateName("core-network")},
+			wantErrText: "then letters, digits or underscores",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			template := newValidTemplate(test.opts...)
+			err := template.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.wantErrText)
+		})
+	}
+}
+
+func TestBlockTemplateValidateFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		fields  []Field
+		wantErr string
+	}{
+		{
+			name: "valid fields",
+			fields: []Field{
+				StringField{BaseField: BaseField{Name: "region"}},
+				NumberField{BaseField: BaseField{Name: "count"}},
+			},
+		},
+		{
+			name:   "field schema error",
+			fields: []Field{StringField{BaseField: BaseField{Name: "bad-name"}}},
+			wantErr: "BlockTemplate validation failed. form_fields: invalid schema; " +
+				`$["bad-name"]: name must start with an ASCII letter or underscore ` +
+				"and contain only ASCII letters, digits, and underscores;",
+		},
+		{
+			name: "unexpected field validation error",
+			fields: []Field{
+				fakeTemplateField{name: "region", err: errors.New("boom")},
+			},
+			wantErr: "BlockTemplate validation failed. region: unexpected error during fields validation: boom;",
+		},
+		{
+			name: "duplicate field names",
+			fields: []Field{
+				StringField{BaseField: BaseField{Name: "region"}},
+				NumberField{BaseField: BaseField{Name: "region"}},
+			},
+			wantErr: "BlockTemplate validation failed. region: duplicate field name;",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			template := newValidTemplate(withTemplateFields(test.fields...))
+			err := template.Validate()
+			if test.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, test.wantErr)
+		})
+	}
+}
+
+func TestBlockTemplateValidateValidator(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		validator   *Validator
+		wantErrText string
+	}{
+		{
+			name: "nil validator",
+		},
+		{
+			name:      "valid validator",
+			validator: newTemplateValidator(nil),
+		},
+		{
+			name:        "invalid validator",
+			validator:   newTemplateValidator(errors.New("bad validator")),
+			wantErrText: "validator: custom validation failed: bad validator",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			template := newValidTemplate(withTemplateValidator(test.validator))
+			err := template.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.wantErrText)
+		})
+	}
+}

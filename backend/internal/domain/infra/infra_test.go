@@ -17,6 +17,7 @@ func newValidInfra(opts ...infraOption) Infra {
 		Executable:    "/usr/bin/terraform",
 		Type:          InfraTypeTerraform,
 		DedupIsSuffix: true,
+		DedupLength:   3,
 	}
 	for _, opt := range opts {
 		opt(&i)
@@ -45,6 +46,12 @@ func withType(t InfraType) infraOption {
 func withExecutable(executable string) infraOption {
 	return func(i *Infra) {
 		i.Executable = executable
+	}
+}
+
+func withDedupLength(length int) infraOption {
+	return func(i *Infra) {
+		i.DedupLength = length
 	}
 }
 
@@ -105,6 +112,16 @@ func TestInfraValidate(t *testing.T) {
 			name:        "root executable path",
 			opts:        []infraOption{withExecutable("/")},
 			wantErrText: "must point to a binary file",
+		},
+		{
+			name:        "zero dedup length",
+			opts:        []infraOption{withDedupLength(0)},
+			wantErrText: "must be greater than 0",
+		},
+		{
+			name:        "dedup length too large",
+			opts:        []infraOption{withDedupLength(6)},
+			wantErrText: "must be less than 5",
 		},
 	}
 

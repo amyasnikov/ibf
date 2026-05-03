@@ -175,6 +175,7 @@ DELETE /api/v1/jobs/:id
 Non-CRUD operations that trigger background work.
 
 ```
-POST   /api/v1/datasources/:id/sync              # pull latest files for a git data source
+POST   /api/v1/datasources/:id/sync               # pull latest files for a git data source
+POST   /api/v1/tenants/:id/calcdiff               # calc the diff                    
 POST   /api/v1/tenants/:id/apply                  # apply all pending changes in a tenant
 ```

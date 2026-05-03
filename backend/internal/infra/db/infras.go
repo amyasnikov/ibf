@@ -55,6 +55,7 @@ func (r *InfraRepository) GetList(
 			"i.executable",
 			"i.type",
 			"i.dedup_is_suffix",
+			"i.dedup_length",
 			"i.created_at",
 			"i.updated_at",
 		),
@@ -91,7 +92,7 @@ func (r *InfraRepository) GetList(
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.created_at, i.updated_at
+		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at
 		 FROM infras i
 		 INNER JOIN teams t ON i.team_id = t.id
 		 WHERE i.id = $1`, id,
@@ -105,10 +106,10 @@ func (r *InfraRepository) Create(
 	i infra.Infra,
 ) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix, dedup_length)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id, created_at, updated_at`,
-		teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix,
+		teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
 	)
 	var metaInfra meta.WithMeta[infra.Infra]
 	if err := row.Scan(&i.ID, &metaInfra.CreatedAt, &metaInfra.UpdatedAt); err != nil {
@@ -123,9 +124,9 @@ func (r *InfraRepository) Create(
 
 func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infra) error {
 	cmdTag, err := r.db.getExec().Exec(ctx,
-		`UPDATE infras SET team_id = $2, name = $3, description = $4, executable = $5, type = $6, dedup_is_suffix = $7,
+		`UPDATE infras SET team_id = $2, name = $3, description = $4, executable = $5, type = $6, dedup_is_suffix = $7, dedup_length = $8,
 		 updated_at = DEFAULT WHERE id = $1`,
-		i.ID, teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix,
+		i.ID, teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
 	)
 	if err != nil {
 		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
@@ -164,6 +165,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&i.Executable,
 		&i.Type,
 		&i.DedupIsSuffix,
+		&i.DedupLength,
 		&createdAt,
 		&updatedAt,
 	); err != nil {

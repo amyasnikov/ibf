@@ -46,7 +46,15 @@ func NewFieldSchemaError(fieldName string, errs []SchemaError) FieldError {
 }
 
 func (e FieldError) Error() string {
-	return e.FieldName + ": " + e.ErrorMessage
+	b := strings.Builder{}
+	b.WriteString(e.FieldName)
+	b.WriteString(": ")
+	b.WriteString(e.ErrorMessage)
+	for _, schemaError := range e.SchemaErrors {
+		b.WriteString("; ")
+		b.WriteString(schemaError.Error())
+	}
+	return b.String()
 }
 
 func (e FieldError) ErrorKind() ErrorKind {

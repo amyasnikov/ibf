@@ -43,9 +43,23 @@ CREATE TABLE infras (
     executable VARCHAR(255) NOT NULL DEFAULT '',
     type VARCHAR(64) NOT NULL DEFAULT 'terraform',
     dedup_is_suffix BOOLEAN NOT NULL DEFAULT FALSE,
+    dedup_length INTEGER NOT NULL DEFAULT 3,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT infras_team_name_uniq UNIQUE (team_id, name)
+);
+
+CREATE TABLE infra_tenants (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    deduplicator VARCHAR(255) NOT NULL,
+    state JSONB NOT NULL DEFAULT '{}'::jsonb,
+    granted_to BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
+    CONSTRAINT infra_tenants_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
 );
 
 CREATE TABLE jobs (
@@ -119,6 +133,7 @@ DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
 DROP TABLE IF EXISTS jobs;
+DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;

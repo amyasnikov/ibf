@@ -38,6 +38,7 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 		Description: "desc",
 		Executable:  "/usr/bin/terraform",
 		Type:        "terraform",
+		DedupLength: 3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -57,6 +58,7 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: false,
+		DedupLength:   3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -73,6 +75,7 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 		Executable:    "/usr/bin/terraform",
 		Type:          "terraform",
 		DedupIsSuffix: true,
+		DedupLength:   3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -92,6 +95,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 		"executable":      "/usr/bin/terraform",
 		"type":            "terraform",
 		"dedup_is_suffix": false,
+		"dedup_length":    3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -135,6 +139,7 @@ func (s *InfraAPISuite) TestGetInfraByID() {
 	s.Equal("TST", got.Team.Name)
 	s.Equal("terraform", got.Type)
 	s.True(got.DedupIsSuffix)
+	s.Equal(3, got.DedupLength)
 }
 
 func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
@@ -157,6 +162,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	newDescription := "Updated description"
 	newExecutable := "/opt/bin/terraform"
 	newDedup := false
+	newDedupLength := 4
 	newType := "terraform"
 	body := infraUpdateRequest{
 		TeamID:        s.teamID,
@@ -165,6 +171,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 		Executable:    &newExecutable,
 		Type:          &newType,
 		DedupIsSuffix: &newDedup,
+		DedupLength:   &newDedupLength,
 	}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
 	defer resp.Body.Close()
@@ -177,6 +184,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	s.Equal("/opt/bin/terraform", got.Executable)
 	s.Equal("terraform", got.Type)
 	s.False(got.DedupIsSuffix)
+	s.Equal(4, got.DedupLength)
 }
 
 func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
@@ -187,6 +195,7 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 		Executable:    "/usr/bin/terraform",
 		Type:          "pulumi",
 		DedupIsSuffix: true,
+		DedupLength:   3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -235,6 +244,7 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 	s.Len(secondPage.Items, 2)
 	for _, item := range append(firstPage.Items, secondPage.Items...) {
 		s.Equal("terraform", item.Type)
+		s.Equal(3, item.DedupLength)
 	}
 
 	s.assertDistinctInfraPages(firstPage.Items, secondPage.Items)
@@ -280,6 +290,7 @@ type infraCreateRequest struct {
 	Executable    string `json:"executable"`
 	Type          string `json:"type"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
+	DedupLength   int    `json:"dedup_length"`
 }
 
 type infraUpdateRequest struct {
@@ -289,6 +300,7 @@ type infraUpdateRequest struct {
 	Executable    *string `json:"executable,omitempty"`
 	Type          *string `json:"type,omitempty"`
 	DedupIsSuffix *bool   `json:"dedup_is_suffix,omitempty"`
+	DedupLength   *int    `json:"dedup_length,omitempty"`
 }
 
 type infraCreateResponse struct {
@@ -304,6 +316,7 @@ type infraResponse struct {
 	Executable    string    `json:"executable"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	DedupLength   int       `json:"dedup_length"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -314,6 +327,7 @@ type infraListResponse struct {
 	Name          string    `json:"name"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
+	DedupLength   int       `json:"dedup_length"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -382,6 +396,7 @@ func (s *InfraAPISuite) createInfraViaRepo(
 		Executable:    "/usr/bin/terraform",
 		Type:          domaininfra.InfraTypeTerraform,
 		DedupIsSuffix: dedupIsSuffix,
+		DedupLength:   3,
 	})
 	s.Require().NoError(err)
 	return created.Obj.ID

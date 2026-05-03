@@ -20,6 +20,7 @@ type Infra struct {
 	Executable    string
 	Type          InfraType
 	DedupIsSuffix bool
+	DedupLength   int
 }
 
 func (i Infra) GetID() int64             { return i.ID }
@@ -33,6 +34,7 @@ func (i *Infra) Validate() error {
 	if i.Type != InfraTypeTerraform {
 		errs.AddError(meta.NewFieldError("type", "only terraform is supported"))
 	}
+	errs.AddError(i.validateDedupLength())
 	return errs.Err()
 }
 
@@ -52,6 +54,16 @@ func (i *Infra) validateExecutable() error {
 	}
 	if cleaned != i.Executable {
 		return meta.NewFieldError("executable", "path must be normalized")
+	}
+	return nil
+}
+
+func (i *Infra) validateDedupLength() error {
+	if i.DedupLength < 1 {
+		return meta.NewFieldError("dedup_length", "must be greater than 0")
+	}
+	if i.DedupLength > 5 {
+		return meta.NewFieldError("dedup_length", "must be less than 5")
 	}
 	return nil
 }

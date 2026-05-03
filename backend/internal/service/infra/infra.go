@@ -83,6 +83,7 @@ func (s *InfraService) Create(
 			Executable:    request.Executable,
 			Type:          domaininfra.InfraType(request.Type),
 			DedupIsSuffix: request.DedupIsSuffix,
+			DedupLength:   request.DedupLength,
 		}
 		if err := i.Validate(); err != nil {
 			return err
@@ -143,6 +144,10 @@ func (s *InfraService) Update(
 			i.DedupIsSuffix = *request.DedupIsSuffix
 			changes = true
 		}
+		if request.DedupLength != nil {
+			i.DedupLength = *request.DedupLength
+			changes = true
+		}
 		if !changes {
 			return meta.NewEntityValErrorGeneral("Infra", "no changes to update")
 		}
@@ -177,6 +182,7 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 		Executable:    &executable,
 		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
+		DedupLength:   item.Obj.DedupLength,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 	}
@@ -193,6 +199,7 @@ func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
 			Executable:    nil,
 			Type:          string(item.Obj.Type),
 			DedupIsSuffix: item.Obj.DedupIsSuffix,
+			DedupLength:   item.Obj.DedupLength,
 			CreatedAt:     item.CreatedAt,
 			UpdatedAt:     item.UpdatedAt,
 		})
