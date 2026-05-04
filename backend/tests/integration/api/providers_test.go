@@ -66,7 +66,7 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 	var created providerCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	s.NotZero(created.ID)
-	s.Equal(s.infraID, created.InfraID)
+	s.Equal(s.infraID, created.Infra.ID)
 	s.Equal("my-provider", created.Name)
 
 	got := s.fetchProvider(created.ID)
@@ -162,7 +162,7 @@ func (s *ProviderAPISuite) TestListProvidersFilterByName() {
 
 type providerCreateRequest struct {
 	Name           string          `json:"name"`
-	ProviderTypeID int64           `json:"provider_type_id"`
+	ProviderTypeID int64           `json:"provider_type"`
 	Values         json.RawMessage `json:"values"`
 }
 
@@ -172,9 +172,9 @@ type providerUpdateRequest struct {
 }
 
 type providerCreateResponse struct {
-	ID      int64  `json:"id"`
-	InfraID int64  `json:"infra_id"`
-	Name    string `json:"name"`
+	ID    int64    `json:"id"`
+	Infra jsonLink `json:"infra"`
+	Name  string   `json:"name"`
 }
 
 type providerResponse struct {

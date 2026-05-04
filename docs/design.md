@@ -117,6 +117,7 @@ InfraTenant
 - infra (fk -> Infra)
 - deduplicator  # prefix/suffix for resource names to avoid name collisions
 - granted_to (fk -> Team, nullable)  # null means tenant is granted to no one and is managed by the infra owner
+- state
 
 Block
 - id

@@ -90,7 +90,7 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 
 func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 	body := map[string]any{
-		"team_id":         s.teamID,
+		"team":            s.teamID,
 		"name":            "core-no-desc",
 		"executable":      "/usr/bin/terraform",
 		"type":            "terraform",
@@ -284,7 +284,7 @@ func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
 }
 
 type infraCreateRequest struct {
-	TeamID        int64  `json:"team_id"`
+	TeamID        int64  `json:"team"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
 	Executable    string `json:"executable"`
@@ -294,7 +294,7 @@ type infraCreateRequest struct {
 }
 
 type infraUpdateRequest struct {
-	TeamID        int64   `json:"team_id"`
+	TeamID        int64   `json:"team"`
 	Name          *string `json:"name,omitempty"`
 	Description   *string `json:"description,omitempty"`
 	Executable    *string `json:"executable,omitempty"`

@@ -74,7 +74,7 @@ func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
 	var got dataSourceCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.NotZero(got.ID)
-	s.Equal(s.teamID, got.TeamID)
+	s.Equal(s.teamID, got.Team.ID)
 	s.Equal("ds-one", got.Name)
 }
 
@@ -260,9 +260,9 @@ type dataSourceUpdateRequest struct {
 }
 
 type dataSourceCreateResponse struct {
-	ID     int64  `json:"id"`
-	TeamID int64  `json:"team_id"`
-	Name   string `json:"name"`
+	ID   int64    `json:"id"`
+	Team jsonLink `json:"team"`
+	Name string   `json:"name"`
 }
 
 type dataSourceResponse struct {
