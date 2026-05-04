@@ -125,9 +125,9 @@ func (s *ProviderTypeService) Create(
 			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		res = ProviderTypeCreateResponse{
-			ID:      item.Obj.ID,
-			InfraID: item.GetLink("Infra").ID,
-			Name:    item.Obj.Name,
+			ID:    item.Obj.ID,
+			Infra: item.GetLink("Infra"),
+			Name:  item.Obj.Name,
 		}
 		return nil
 	})

@@ -24,7 +24,7 @@ type TeamAPISuite struct {
 }
 
 func (s *TeamAPISuite) SetupTest() {
-	s.TruncateTables("teams")
+	s.TruncateTables("team_users", "teams", "users")
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
@@ -191,6 +191,35 @@ func (s *TeamAPISuite) TestListTeamsFilterByShortName() {
 	s.Equal("BETA", got.Items[0].ShortName)
 }
 
+func (s *TeamAPISuite) TestAddMembersUsesUsersField() {
+	ctx := context.Background()
+	teamID := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	userID := s.createUserViaSQL("alice")
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/members", teamID), map[string]any{
+		"users": []int64{userID},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+	s.Equal(1, s.countTeamUsers(teamID))
+}
+
+func (s *TeamAPISuite) TestRemoveMembersUsesUsersField() {
+	ctx := context.Background()
+	teamID := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
+	userID := s.createUserViaSQL("alice")
+	s.addTeamUserViaSQL(teamID, userID)
+
+	resp := s.http.deleteJSON(fmt.Sprintf("/api/v1/teams/%d/members", teamID), map[string]any{
+		"users": []int64{userID},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+	s.Equal(0, s.countTeamUsers(teamID))
+}
+
 type teamCreateRequest struct {
 	ShortName string `json:"short_name"`
 	FullName  string `json:"full_name"`
@@ -278,6 +307,38 @@ func (s *TeamAPISuite) createTeamViaRepo(ctx context.Context, shortName, fullNam
 	created, err := uow.TeamRepo().Create(ctx, t)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *TeamAPISuite) createUserViaSQL(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *TeamAPISuite) addTeamUserViaSQL(teamID, userID int64) {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		"INSERT INTO team_users (team_id, user_id) VALUES ($1, $2)",
+		teamID,
+		userID,
+	)
+	s.Require().NoError(err)
+}
+
+func (s *TeamAPISuite) countTeamUsers(teamID int64) int {
+	row := s.Pool.QueryRow(s.Ctx, "SELECT count(*) FROM team_users WHERE team_id = $1", teamID)
+	var count int
+	s.Require().NoError(row.Scan(&count))
+	return count
 }
 
 func strPtr(value string) *string {

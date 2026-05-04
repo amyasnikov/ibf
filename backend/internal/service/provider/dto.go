@@ -15,9 +15,9 @@ type ProviderTypeCreateRequest struct {
 }
 
 type ProviderTypeCreateResponse struct {
-	ID      int64  `json:"id"`
-	InfraID int64  `json:"infra_id"`
-	Name    string `json:"name"`
+	ID    int64     `json:"id"`
+	Infra meta.Link `json:"infra"`
+	Name  string    `json:"name"`
 }
 
 type ProviderTypeUpdateRequest struct {
@@ -25,15 +25,15 @@ type ProviderTypeUpdateRequest struct {
 }
 
 type ProviderCreateRequest struct {
-	Name           string          `json:"name"             binding:"required"`
-	ProviderTypeID int64           `json:"provider_type_id" binding:"required"`
-	Values         json.RawMessage `json:"values"           binding:"required"`
+	Name           string          `json:"name"          binding:"required"`
+	ProviderTypeID int64           `json:"provider_type" binding:"required"`
+	Values         json.RawMessage `json:"values"        binding:"required"`
 }
 
 type ProviderCreateResponse struct {
-	ID      int64  `json:"id"`
-	InfraID int64  `json:"infra_id"`
-	Name    string `json:"name"`
+	ID    int64     `json:"id"`
+	Infra meta.Link `json:"infra"`
+	Name  string    `json:"name"`
 }
 
 type ProviderUpdateRequest struct {

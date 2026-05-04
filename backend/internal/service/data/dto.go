@@ -13,9 +13,9 @@ type DataSourceCreateRequest struct {
 }
 
 type DataSourceCreateResponse struct {
-	ID     int64  `json:"id"`
-	TeamID int64  `json:"team_id"`
-	Name   string `json:"name"`
+	ID   int64     `json:"id"`
+	Team meta.Link `json:"team"`
+	Name string    `json:"name"`
 }
 
 type DataSourceUpdateRequest struct {

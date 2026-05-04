@@ -7,7 +7,7 @@ import (
 )
 
 type InfraCreateRequest struct {
-	TeamID        int64  `json:"team_id"`
+	TeamID        int64  `json:"team"`
 	Name          string `json:"name"            binding:"required"`
 	Description   string `json:"description"`
 	Executable    string `json:"executable"      binding:"required"`
@@ -22,7 +22,7 @@ type InfraCreateResponse struct {
 }
 
 type InfraUpdateRequest struct {
-	TeamID        int64   `json:"team_id"`
+	TeamID        int64   `json:"team"`
 	Name          *string `json:"name"`
 	Description   *string `json:"description"`
 	Executable    *string `json:"executable"`

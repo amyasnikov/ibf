@@ -65,6 +65,17 @@ func (h *httpHelpers) delete(path string) *http.Response {
 	return resp
 }
 
+func (h *httpHelpers) deleteJSON(path string, body any) *http.Response {
+	payload, err := json.Marshal(body)
+	h.require.Require().NoError(err)
+	req, err := http.NewRequest(http.MethodDelete, h.baseURL+path, bytes.NewReader(payload))
+	h.require.Require().NoError(err)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	h.require.Require().NoError(err)
+	return resp
+}
+
 func (h *httpHelpers) get(path string) *http.Response {
 	resp, err := http.Get(h.baseURL + path)
 	h.require.Require().NoError(err)

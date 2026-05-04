@@ -177,7 +177,7 @@ func TestDataSourceService_Create(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(21), res.ID)
-	assert.Equal(t, int64(10), res.TeamID)
+	assert.Equal(t, int64(10), res.Team.ID)
 	assert.Equal(t, "local-source", res.Name)
 	assert.Equal(t, "local-source", created.Name)
 	assert.Equal(t, int64(10), capturedTeamID)

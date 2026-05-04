@@ -278,7 +278,7 @@ func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
 	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{})
-	assert.ErrorContains(t, err, "team_id")
+	assert.ErrorContains(t, err, "team")
 }
 
 func TestInfraService_Delete(t *testing.T) {

@@ -67,7 +67,7 @@ func (s *InfraService) Create(
 ) (res InfraCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraUoW) error {
 		if request.TeamID <= 0 {
-			return meta.NewEntityValErrorField("Infra", "team_id", "field is required")
+			return meta.NewEntityValErrorField("Infra", "team", "field is required")
 		}
 		if err := s.authorizer.RequireOwner(
 			ctx,
@@ -116,7 +116,7 @@ func (s *InfraService) Update(
 			return err
 		}
 		if request.TeamID <= 0 {
-			return meta.NewEntityValErrorField("Infra", "team_id", "field is required")
+			return meta.NewEntityValErrorField("Infra", "team", "field is required")
 		}
 
 		i := item.Obj

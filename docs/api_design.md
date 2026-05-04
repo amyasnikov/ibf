@@ -11,6 +11,9 @@ Base path: `/api/v1`
 - Individual entity: `GET`, `PATCH`, `DELETE` on `/api/v1/<entities>/:id`
 - Create: `POST` to the same path as the list endpoint
 - Custom actions: `POST /api/v1/<entities>/:id/<action>`
+- Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
+  (for example, `"team": 10`), while read payloads and create responses expose relation links
+  (for example, `"team": {"id": 10, "name": "TST"}`).
 
 
 ## Auth
@@ -37,6 +40,7 @@ DELETE /api/v1/users/:id                          # delete user
 ## Teams
 
 List is public.
+Team membership writes use `{"users": [1, 2]}`.
 
 ```
 GET    /api/v1/teams                              # list all teams
@@ -54,6 +58,7 @@ DELETE /api/v1/teams/:id/members                  # delete existing user(s) from
 ## Infras
 
 Top-level, owned by a Team. List is public.
+Create and update payloads use `team` for the owning team ID.
 
 ```
 GET    /api/v1/infras                             # list all infras
@@ -67,6 +72,7 @@ DELETE /api/v1/infras/:id                         # delete infra
 ## Data Sources
 
 Dependent on Team.
+Create responses include the owning team as `team`.
 
 ```
 GET    /api/v1/teams/:id/datasources              # list data sources for a team
@@ -99,6 +105,7 @@ Client can create a provider type with `name`, `link`, and `version`.
 Only `version` is patchable afterwards.
 `schema` and `schema_is_syncing` are read-only fields managed internally.
 Schema refresh is triggered implicitly after create and after a real version change; there is no separate sync route.
+Create responses include the parent infra as `infra`.
 
 ```
 GET    /api/v1/infras/:id/providertypes           # list provider types for an infra
@@ -113,6 +120,7 @@ POST   /api/v1/providertypes/:id/schemasync       # start schema syncing
 ## Providers
 
 Dependent on Infra.
+Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
 
 ```
 GET    /api/v1/infras/:id/providers               # list providers for an infra

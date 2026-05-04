@@ -115,9 +115,9 @@ func (s *DataSourceService) Create(
 			return err
 		}
 		res = DataSourceCreateResponse{
-			ID:     metaDS.Obj.ID,
-			TeamID: metaDS.GetLink("Team").ID,
-			Name:   metaDS.Obj.Name,
+			ID:   metaDS.Obj.ID,
+			Team: metaDS.GetLink("Team"),
+			Name: metaDS.Obj.Name,
 		}
 		return nil
 	})

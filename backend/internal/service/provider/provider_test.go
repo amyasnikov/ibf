@@ -78,7 +78,7 @@ func TestProviderService_CreateHappyPath(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), res.ID)
-	assert.Equal(t, int64(3), res.InfraID)
+	assert.Equal(t, int64(3), res.Infra.ID)
 	assert.Equal(t, "aws-main", res.Name)
 	assert.Equal(t, "aws-main", created.Name)
 	assert.Equal(t, int64(5), created.Type.ID)

@@ -67,5 +67,5 @@ type TeamUpdateRequest struct {
 }
 
 type TeamMembersRequest struct {
-	UserIDs []int64 `json:"user_ids" binding:"required,min=1"`
+	UserIDs []int64 `json:"users" binding:"required,min=1"`
 }

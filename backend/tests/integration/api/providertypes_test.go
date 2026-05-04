@@ -60,7 +60,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	var created providerTypeCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	s.NotZero(created.ID)
-	s.Equal(s.infraID, created.InfraID)
+	s.Equal(s.infraID, created.Infra.ID)
 	s.Equal("aws", created.Name)
 
 	got := s.fetchProviderType(created.ID)
@@ -236,9 +236,9 @@ type providerTypeUpdateRequest struct {
 }
 
 type providerTypeCreateResponse struct {
-	ID      int64  `json:"id"`
-	InfraID int64  `json:"infra_id"`
-	Name    string `json:"name"`
+	ID    int64    `json:"id"`
+	Infra jsonLink `json:"infra"`
+	Name  string   `json:"name"`
 }
 
 type providerTypeResponse struct {

@@ -66,7 +66,7 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(11), res.ID)
-	assert.Equal(t, int64(3), res.InfraID)
+	assert.Equal(t, int64(3), res.Infra.ID)
 	assert.True(t, created.SchemaIsSyncing)
 	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)

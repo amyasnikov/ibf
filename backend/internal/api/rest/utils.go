@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -37,6 +38,10 @@ func handleError(c *gin.Context, err error) {
 	}
 	if ginError, ok := errors.AsType[gin.Error](err); ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": ginError.JSON()})
+		return
+	}
+	if _, ok := errors.AsType[validator.ValidationErrors](err); ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": err.Error()})
 		return
 	}
 	if errors.Is(err, context.Canceled) {

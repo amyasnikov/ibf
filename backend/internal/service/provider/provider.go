@@ -120,9 +120,9 @@ func (s *ProviderService) Create(
 			return err
 		}
 		res = ProviderCreateResponse{
-			ID:      item.Obj.ID,
-			InfraID: item.GetLink("Infra").ID,
-			Name:    item.Obj.Name,
+			ID:    item.Obj.ID,
+			Infra: item.GetLink("Infra"),
+			Name:  item.Obj.Name,
 		}
 		return nil
 	})
