@@ -15,3 +15,17 @@ type InfraRepository interface {
 	Update(ctx context.Context, teamID int64, i infra.Infra) error
 	Delete(ctx context.Context, id int64) error
 }
+
+type InfraTenantRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.InfraTenant]], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
+	Create(
+		ctx context.Context,
+		infraID int64,
+		grantedToID *int64,
+		t infra.InfraTenant,
+	) (meta.WithMeta[infra.InfraTenant], error)
+	Update(ctx context.Context, grantedToID *int64, t infra.InfraTenant) error
+	Delete(ctx context.Context, id int64) error
+}

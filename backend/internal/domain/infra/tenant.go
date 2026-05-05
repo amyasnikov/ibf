@@ -20,6 +20,9 @@ type InfraTenant struct {
 	Blocks       []block.Block
 }
 
+func (t InfraTenant) GetID() int64             { return t.ID }
+func (t InfraTenant) GetType() meta.EntityType { return meta.EntityTypeInfraTenant }
+
 func (t *InfraTenant) Validate() error {
 	errs := meta.NewEntityValidationError("InfraTenant")
 	errs.AddError(t.validateName())

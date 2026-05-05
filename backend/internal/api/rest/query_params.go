@@ -45,6 +45,14 @@ type infraQuery struct {
 	Type string `form:"type"`
 }
 
+// infraTenantQuery binds GET /tenants list query params
+type infraTenantQuery struct {
+	pageQuery
+	Sort    string `form:"sort"     binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at infra_id -infra_id id -id"`
+	InfraID int64  `form:"infra_id"                                                                                                              field:"infra_id"`
+	Name    string `form:"name"                                                                                                                                   op:"like"`
+}
+
 // jobQuery binds GET /jobs list query params
 type jobQuery struct {
 	pageQuery

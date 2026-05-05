@@ -74,7 +74,7 @@ func (r *PermissionRepository) GetGranteeTeamID(
 	if !ok {
 		return 0, fmt.Errorf("grantee team lookup not supported for entity type %q", entityType)
 	}
-	var teamID int64
+	var teamID *int64
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -82,7 +82,10 @@ func (r *PermissionRepository) GetGranteeTeamID(
 		}
 		return 0, err
 	}
-	return teamID, nil
+	if teamID == nil {
+		return 0, nil
+	}
+	return *teamID, nil
 }
 
 func (r *PermissionRepository) GetAllGranteeTeamIDs(
@@ -101,12 +104,14 @@ func (r *PermissionRepository) GetAllGranteeTeamIDs(
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var teamID int64
+		var teamID *int64
 		err := rows.Scan(&teamID)
 		if err != nil {
 			return nil, err
 		}
-		teamIDs = append(teamIDs, teamID)
+		if teamID != nil {
+			teamIDs = append(teamIDs, *teamID)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

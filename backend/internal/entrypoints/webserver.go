@@ -80,6 +80,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
+	c.addInfraTenants(protected, pool, authorizer)
 	c.addProviderTypes(protected, pool, runner, authorizer)
 	c.addProviders(protected, pool, authorizer)
 
@@ -191,6 +192,22 @@ func (c WebServerConfig) addInfras(
 	})
 	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewInfraController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addInfraTenants(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
+	ctrl := rest.NewInfraTenantController(svc)
 	ctrl.Register(r)
 }
 

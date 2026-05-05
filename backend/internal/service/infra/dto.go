@@ -1,6 +1,8 @@
 package infra
 
 import (
+	"bytes"
+	"encoding/json"
 	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -42,4 +44,60 @@ type Infra struct {
 	DedupLength   int       `json:"dedup_length"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type InfraTenantCreateRequest struct {
+	InfraID      int64  `json:"infra"        binding:"required"`
+	Name         string `json:"name"         binding:"required"`
+	Deduplicator string `json:"deduplicator" binding:"required"`
+	GrantedToID  *int64 `json:"granted_to"`
+}
+
+type InfraTenantCreateResponse struct {
+	ID    int64     `json:"id"`
+	Infra meta.Link `json:"infra"`
+	Name  string    `json:"name"`
+}
+
+type InfraTenantUpdateRequest struct {
+	Name         *string       `json:"name"`
+	Deduplicator *string       `json:"deduplicator"`
+	GrantedTo    OptionalInt64 `json:"granted_to"`
+}
+
+type InfraTenant struct {
+	ID           int64     `json:"id"`
+	Infra        meta.Link `json:"infra"`
+	GrantedTo    meta.Link `json:"granted_to"`
+	Name         string    `json:"name"`
+	Deduplicator string    `json:"deduplicator"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type OptionalInt64 struct {
+	set   bool
+	value *int64
+}
+
+func (o *OptionalInt64) UnmarshalJSON(data []byte) error {
+	o.set = true
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		o.value = nil
+		return nil
+	}
+	var value int64
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	o.value = &value
+	return nil
+}
+
+func (o OptionalInt64) IsSet() bool {
+	return o.set
+}
+
+func (o OptionalInt64) Value() *int64 {
+	return o.value
 }
