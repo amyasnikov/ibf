@@ -41,6 +41,7 @@ formatters:
         - github.com/amyasnikov/iacinator
     golines:
       max-len: 120
+      reformat-tags: false
 
 
 
