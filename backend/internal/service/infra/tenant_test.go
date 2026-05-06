@@ -52,11 +52,7 @@ func TestInfraTenantService_Create(t *testing.T) {
 				assert.Equal(t, grantedToID, *gotGrantedToID)
 				tenant.ID = 30
 				created = tenant
-				result := meta.NewMeta(tenant, now, now, meta.RelatedField{
-					FieldName:   "Infra",
-					ID:          infraID,
-					DisplayName: "core",
-				})
+				result := meta.NewMeta(tenant, now, now)
 				result.SetLink("GrantedTo", meta.Link{ID: grantedToID, Name: "APP"})
 				return result, nil
 			},
@@ -134,7 +130,7 @@ func TestInfraTenantService_List(t *testing.T) {
 		Name:         "prod",
 		Deduplicator: "prd",
 		Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-	}, now, now, meta.RelatedField{FieldName: "Infra", ID: 10, DisplayName: "core"})
+	}, now, now)
 	item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
@@ -177,7 +173,7 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 10, DisplayName: "core"})
+				}, now, now)
 				item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 				return item, nil
 			},
@@ -213,7 +209,7 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 10, DisplayName: "core"}), nil
+				}, now, now), nil
 			},
 		},
 	}

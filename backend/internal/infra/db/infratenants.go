@@ -115,7 +115,6 @@ func (r *InfraTenantRepository) Create(
 		return result, err
 	}
 	t.Infra.ID = infraID
-	result.SetLink("Infra", meta.Link{ID: infraID})
 	if grantedToID != nil {
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID})
 	}
@@ -209,12 +208,7 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	}
 	t.Infra.ID = infraID
 	t.Infra.Name = infraName
-	result := meta.NewMeta(
-		t,
-		createdAt,
-		updatedAt,
-		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
-	)
+	result := meta.NewMeta(t, createdAt, updatedAt)
 	if grantedToID != nil {
 		name := ""
 		if grantedToName != nil {

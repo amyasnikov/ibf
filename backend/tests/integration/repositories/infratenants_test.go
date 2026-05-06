@@ -39,8 +39,8 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Require().NoError(err)
 		s.Equal("prod", got.Obj.Name)
 		s.Equal("prd", got.Obj.Deduplicator)
-		s.Equal(s.infraID, got.GetLink("Infra").ID)
-		s.Equal("core", got.GetLink("Infra").Name)
+		s.Equal(s.infraID, got.Obj.Infra.ID)
+		s.Equal("core", got.Obj.Infra.Name)
 		s.Equal(s.granteeTeamID, got.GetLink("GrantedTo").ID)
 		s.Equal("APP", got.GetLink("GrantedTo").Name)
 		s.Empty(got.Obj.State)
@@ -84,7 +84,7 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		s.Require().NoError(err)
 		s.Len(list.Items, 2)
 		for _, item := range list.Items {
-			s.Equal(s.infraID, item.GetLink("Infra").ID)
+			s.Equal(s.infraID, item.Obj.Infra.ID)
 		}
 	})
 }

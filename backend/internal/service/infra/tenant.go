@@ -95,13 +95,12 @@ func (s *InfraTenantService) Create(
 		if err != nil {
 			return err
 		}
-		item.SetLink("Infra", meta.Link{ID: infraItem.Obj.ID, Name: infraItem.Obj.Name})
 		if !grantedTo.IsEmpty() {
 			item.SetLink("GrantedTo", grantedTo)
 		}
 		res = InfraTenantCreateResponse{
 			ID:    item.Obj.ID,
-			Infra: item.GetLink("Infra"),
+			Infra: meta.Link{ID: item.Obj.Infra.ID, Name: item.Obj.Infra.Name},
 			Name:  item.Obj.Name,
 		}
 		return nil
@@ -182,7 +181,7 @@ func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTena
 func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	return InfraTenant{
 		ID:           item.Obj.ID,
-		Infra:        item.GetLink("Infra"),
+		Infra:        meta.Link{ID: item.Obj.Infra.ID, Name: item.Obj.Infra.Name},
 		GrantedTo:    item.GetLink("GrantedTo"),
 		Name:         item.Obj.Name,
 		Deduplicator: item.Obj.Deduplicator,
