@@ -43,11 +43,10 @@ func TestInfraTenantService_Create(t *testing.T) {
 		tenantRepo: fakeInfraTenantRepo{
 			createFunc: func(
 				ctx context.Context,
-				infraID int64,
 				gotGrantedToID *int64,
 				tenant domaininfra.InfraTenant,
 			) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				assert.Equal(t, int64(10), infraID)
+				assert.Equal(t, int64(10), tenant.Infra.ID)
 				assert.NotNil(t, gotGrantedToID)
 				assert.Equal(t, grantedToID, *gotGrantedToID)
 				tenant.ID = 30

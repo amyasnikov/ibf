@@ -91,7 +91,7 @@ func (s *InfraTenantService) Create(
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		item, err := uow.InfraTenantRepo().Create(ctx, request.InfraID, request.GrantedToID, t)
+		item, err := uow.InfraTenantRepo().Create(ctx, request.GrantedToID, t)
 		if err != nil {
 			return err
 		}

@@ -32,7 +32,7 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, s.infraID, &s.granteeTeamID, newTenant("prod", "prd"))
+		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -51,7 +51,7 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 func (s *InfraTenantRepositorySuite) TestCreateWithoutGrant() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, s.infraID, nil, newTenant("prod", "prd"))
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -64,11 +64,11 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 	ctx := context.Background()
 	otherInfraID := s.createInfra(s.ownerTeamID, "edge", 3)
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, s.infraID, &s.granteeTeamID, newTenant("prod", "prd"))
+		_, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, s.infraID, nil, newTenant("dev", "dev"))
+		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, otherInfraID, nil, newTenant("other", "oth"))
+		_, err = repo.Create(ctx, nil, newTenant(otherInfraID, "other", "oth"))
 		s.Require().NoError(err)
 
 		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
@@ -92,10 +92,10 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 func (s *InfraTenantRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, s.infraID, nil, newTenant("prod", "prd"))
+		_, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, s.infraID, nil, newTenant("prod", "dev"))
+		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "prod", "dev"))
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Name")
 	})
@@ -104,10 +104,10 @@ func (s *InfraTenantRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 func (s *InfraTenantRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, s.infraID, nil, newTenant("prod", "prd"))
+		_, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, s.infraID, nil, newTenant("dev", "prd"))
+		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "prd"))
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Deduplicator")
 	})
@@ -116,7 +116,7 @@ func (s *InfraTenantRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra(
 func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, s.infraID, &s.granteeTeamID, newTenant("prod", "prd"))
+		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		tenant := created.Obj
@@ -135,7 +135,7 @@ func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
 func (s *InfraTenantRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, s.infraID, nil, newTenant("prod", "prd"))
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		err = repo.Delete(ctx, created.Obj.ID)
@@ -188,8 +188,9 @@ func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedu
 	return id
 }
 
-func newTenant(name, deduplicator string) domaininfra.InfraTenant {
+func newTenant(infraID int64, name, deduplicator string) domaininfra.InfraTenant {
 	return domaininfra.InfraTenant{
+		Infra:        domaininfra.Infra{ID: infraID},
 		Name:         name,
 		Deduplicator: deduplicator,
 	}

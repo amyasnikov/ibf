@@ -93,7 +93,6 @@ func (r *InfraTenantRepository) GetByID(
 
 func (r *InfraTenantRepository) Create(
 	ctx context.Context,
-	infraID int64,
 	grantedToID *int64,
 	t infra.InfraTenant,
 ) (meta.WithMeta[infra.InfraTenant], error) {
@@ -102,19 +101,18 @@ func (r *InfraTenantRepository) Create(
 		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING id, created_at, updated_at`,
-		infraID,
+		t.Infra.ID,
 		t.Name,
 		t.Deduplicator,
 		grantedToID,
 	)
 	var result meta.WithMeta[infra.InfraTenant]
 	if err := row.Scan(&t.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
-		if dupErr := mapInfraTenantDuplicate(err, t, infraID); dupErr != nil {
+		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {
 			return result, dupErr
 		}
 		return result, err
 	}
-	t.Infra.ID = infraID
 	if grantedToID != nil {
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID})
 	}
@@ -137,7 +135,7 @@ func (r *InfraTenantRepository) Update(
 		grantedToID,
 	)
 	if err != nil {
-		if dupErr := mapInfraTenantDuplicate(err, t, t.Infra.ID); dupErr != nil {
+		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {
 			return dupErr
 		}
 		return err
@@ -219,7 +217,7 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	return result, nil
 }
 
-func mapInfraTenantDuplicate(err error, t infra.InfraTenant, infraID int64) error {
+func mapInfraTenantDuplicate(err error, t infra.InfraTenant) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
 		return nil
@@ -227,12 +225,12 @@ func mapInfraTenantDuplicate(err error, t infra.InfraTenant, infraID int64) erro
 	switch pgErr.ConstraintName {
 	case "infra_tenants_infra_name_uniq":
 		return meta.NewDuplicateFieldError("InfraTenant", map[string]string{
-			"Infra": strconv.FormatInt(infraID, 10),
+			"Infra": strconv.FormatInt(t.Infra.ID, 10),
 			"Name":  t.Name,
 		})
 	case "infra_tenants_infra_deduplicator_uniq":
 		return meta.NewDuplicateFieldError("InfraTenant", map[string]string{
-			"Infra":        strconv.FormatInt(infraID, 10),
+			"Infra":        strconv.FormatInt(t.Infra.ID, 10),
 			"Deduplicator": t.Deduplicator,
 		})
 	default:

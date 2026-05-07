@@ -243,7 +243,8 @@ func (s *InfraTenantAPISuite) createTenantViaRepo(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.InfraTenantRepo().Create(ctx, infraID, grantedToID, domaininfra.InfraTenant{
+	created, err := uow.InfraTenantRepo().Create(ctx, grantedToID, domaininfra.InfraTenant{
+		Infra:        domaininfra.Infra{ID: infraID},
 		Name:         name,
 		Deduplicator: deduplicator,
 	})

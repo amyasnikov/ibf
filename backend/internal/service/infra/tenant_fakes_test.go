@@ -20,7 +20,6 @@ type fakeInfraTenantRepo struct {
 	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
 	createFunc  func(
 		ctx context.Context,
-		infraID int64,
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
 	) (meta.WithMeta[domaininfra.InfraTenant], error)
@@ -66,12 +65,11 @@ func (f fakeInfraTenantRepo) GetByID(
 
 func (f fakeInfraTenantRepo) Create(
 	ctx context.Context,
-	infraID int64,
 	grantedToID *int64,
 	t domaininfra.InfraTenant,
 ) (meta.WithMeta[domaininfra.InfraTenant], error) {
 	if f.createFunc != nil {
-		return f.createFunc(ctx, infraID, grantedToID, t)
+		return f.createFunc(ctx, grantedToID, t)
 	}
 	panic("Create not implemented")
 }

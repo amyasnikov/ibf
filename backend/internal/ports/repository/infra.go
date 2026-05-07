@@ -22,7 +22,6 @@ type InfraTenantRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
 	Create(
 		ctx context.Context,
-		infraID int64,
 		grantedToID *int64,
 		t infra.InfraTenant,
 	) (meta.WithMeta[infra.InfraTenant], error)
