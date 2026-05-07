@@ -106,6 +106,18 @@ type InfraService interface {
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
+type InfraTenantService interface {
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraTenant], error)
+	GetByID(ctx context.Context, id int64) (infsvc.InfraTenant, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		request infsvc.InfraTenantCreateRequest,
+	) (infsvc.InfraTenantCreateResponse, error)
+	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraTenantUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+}
+
 type ProviderService interface {
 	List(
 		ctx context.Context,

@@ -17,6 +17,16 @@ type InfraUoW interface {
 
 type WithInfraUoW func(context.Context, func(InfraUoW) error) error
 
+type InfraTenantUoW interface {
+	service.BaseUoW
+	InfraTenantRepo() repository.InfraTenantRepository
+	InfraRepo() repository.InfraRepository
+	TeamRepo() repository.TeamRepository
+	PermissionRepo() repository.PermissionRepository
+}
+
+type WithInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error
+
 type OwnerAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,

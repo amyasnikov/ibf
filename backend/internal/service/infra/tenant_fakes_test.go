@@ -1,0 +1,202 @@
+package infra
+
+import (
+	"context"
+
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
+)
+
+type fakeInfraTenantRepo struct {
+	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc func(
+		ctx context.Context,
+		opts ...repository.QueryOption,
+	) ([]meta.WithMeta[domaininfra.InfraTenant], error)
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
+	createFunc  func(
+		ctx context.Context,
+		grantedToID *int64,
+		t domaininfra.InfraTenant,
+	) (meta.WithMeta[domaininfra.InfraTenant], error)
+	updateFunc func(ctx context.Context, grantedToID *int64, t domaininfra.InfraTenant) error
+	deleteFunc func(ctx context.Context, id int64) error
+}
+
+func (f fakeInfraTenantRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx, opts...)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domaininfra.InfraTenant]], error) {
+	if f.getListFunc != nil {
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[domaininfra.InfraTenant]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[domaininfra.InfraTenant]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
+	}
+	panic("GetList not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domaininfra.InfraTenant], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeInfraTenantRepo) Create(
+	ctx context.Context,
+	grantedToID *int64,
+	t domaininfra.InfraTenant,
+) (meta.WithMeta[domaininfra.InfraTenant], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, grantedToID, t)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeInfraTenantRepo) Update(
+	ctx context.Context,
+	grantedToID *int64,
+	t domaininfra.InfraTenant,
+) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, grantedToID, t)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+type fakeInfraTenantUoW struct {
+	tenantRepo     repository.InfraTenantRepository
+	infraRepo      repository.InfraRepository
+	teamRepo       repository.TeamRepository
+	permissionRepo repository.PermissionRepository
+}
+
+func (u fakeInfraTenantUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeInfraTenantUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeInfraTenantUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeInfraTenantUoW) InfraTenantRepo() repository.InfraTenantRepository {
+	return u.tenantRepo
+}
+
+func (u fakeInfraTenantUoW) InfraRepo() repository.InfraRepository {
+	return u.infraRepo
+}
+
+func (u fakeInfraTenantUoW) TeamRepo() repository.TeamRepository {
+	return u.teamRepo
+}
+
+func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
+}
+
+func withInfraTenantUoW(uow InfraTenantUoW, err error) WithInfraTenantUoW {
+	return func(ctx context.Context, fn func(InfraTenantUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}
+
+type fakeTenantTeamRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
+}
+
+func (f fakeTenantTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeTenantTeamRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[team.Team]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeTenantTeamRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeTenantTeamRepo) Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeTenantTeamRepo) Update(ctx context.Context, t team.Team) error {
+	panic("Update not implemented")
+}
+
+func (f fakeTenantTeamRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+func (f fakeTenantTeamRepo) GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error) {
+	panic("GetMembers not implemented")
+}
+
+func (f fakeTenantTeamRepo) AddMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+	panic("AddMembers not implemented")
+}
+
+func (f fakeTenantTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+	panic("RemoveMembers not implemented")
+}
+
+func (f fakeTenantTeamRepo) GetTeamLinksByUserID(ctx context.Context, userID int64) ([]meta.Link, error) {
+	panic("GetTeamLinksByUserID not implemented")
+}
+
+type fakeTenantAuthorizer struct {
+	requireOwnerFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+}
+
+func (f fakeTenantAuthorizer) RequireOwner(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireOwnerFunc != nil {
+		return f.requireOwnerFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}

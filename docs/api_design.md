@@ -147,9 +147,22 @@ DELETE /api/v1/blocktemplates/:id                 # delete block template
 ## Infra Tenants
 
 Dependent on Infra. Granted to a Team. List is public.
+Create payloads use `infra` for the infra ID and optional `granted_to` for the grantee team ID.
+Read payloads expose `infra` and `granted_to` as relation links; `granted_to` is `null` when
+the tenant is not granted to a team. Tenant payloads do not include `state` or `blocks`.
+Use `infra_id` to filter the top-level tenant list by infra.
+
+Create:
+
+```json
+{"infra": 1, "name": "prod", "deduplicator": "prd", "granted_to": 2}
+```
+
+Update can patch `name`, `deduplicator`, and `granted_to`. Omitting `granted_to` leaves it
+unchanged; setting it to `null` clears the grant.
 
 ```
-GET    /api/v1/tenants                            # list all visible tenants (customer entry point)
+GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
 POST   /api/v1/tenants                            # create a tenant
 GET    /api/v1/tenants/:id                        # read tenant
 PATCH  /api/v1/tenants/:id                        # update tenant
