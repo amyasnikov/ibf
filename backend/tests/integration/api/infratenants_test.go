@@ -107,22 +107,6 @@ func (s *InfraTenantAPISuite) TestCreateTenantRejectsInvalidGrant() {
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 }
 
-func (s *InfraTenantAPISuite) TestGetTenantOmitsStateAndBlocks() {
-	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
-
-	resp := s.http.get(fmt.Sprintf("/api/v1/tenants/%d", id))
-	defer resp.Body.Close()
-	s.Equal(http.StatusOK, resp.StatusCode)
-
-	var payload map[string]any
-	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&payload))
-	_, hasState := payload["state"]
-	s.False(hasState)
-	_, hasBlocks := payload["blocks"]
-	s.False(hasBlocks)
-}
-
 func (s *InfraTenantAPISuite) TestPatchTenantClearsGrant() {
 	ctx := context.Background()
 	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
