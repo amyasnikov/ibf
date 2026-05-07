@@ -62,7 +62,7 @@ type InfraTenantCreateResponse struct {
 type InfraTenantUpdateRequest struct {
 	Name         *string       `json:"name"`
 	Deduplicator *string       `json:"deduplicator"`
-	GrantedTo    OptionalInt64 `json:"granted_to"`
+	GrantedTo    optionalInt64 `json:"granted_to"`
 }
 
 type InfraTenant struct {
@@ -75,12 +75,12 @@ type InfraTenant struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-type OptionalInt64 struct {
+type optionalInt64 struct {
 	set   bool
 	value *int64
 }
 
-func (o *OptionalInt64) UnmarshalJSON(data []byte) error {
+func (o *optionalInt64) UnmarshalJSON(data []byte) error {
 	o.set = true
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		o.value = nil
@@ -94,10 +94,10 @@ func (o *OptionalInt64) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (o OptionalInt64) IsSet() bool {
+func (o optionalInt64) isSet() bool {
 	return o.set
 }
 
-func (o OptionalInt64) Value() *int64 {
+func (o optionalInt64) valuePtr() *int64 {
 	return o.value
 }

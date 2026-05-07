@@ -135,8 +135,8 @@ func (s *InfraTenantService) Update(
 		}
 
 		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
-		if request.GrantedTo.IsSet() {
-			grantedToID = request.GrantedTo.Value()
+		if request.GrantedTo.isSet() {
+			grantedToID = request.GrantedTo.valuePtr()
 			if err := validateGrantedToID(grantedToID); err != nil {
 				return err
 			}
