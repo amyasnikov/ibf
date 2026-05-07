@@ -94,6 +94,19 @@ func (s *InfraTenantAPISuite) TestCreateTenantValidationFailed() {
 	s.assertTenantError(resp, "validation failed")
 }
 
+func (s *InfraTenantAPISuite) TestCreateTenantRejectsInvalidGrant() {
+	body := map[string]any{
+		"infra":        s.infraID,
+		"name":         "prod",
+		"deduplicator": "prd",
+		"granted_to":   0,
+	}
+	resp := s.http.postJSON("/api/v1/tenants", body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+}
+
 func (s *InfraTenantAPISuite) TestGetTenantOmitsStateAndBlocks() {
 	ctx := context.Background()
 	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
@@ -123,6 +136,17 @@ func (s *InfraTenantAPISuite) TestPatchTenantClearsGrant() {
 	got := s.fetchTenant(id)
 	s.Zero(got.GrantedTo.ID)
 	s.Empty(got.GrantedTo.Name)
+}
+
+func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidGrant() {
+	ctx := context.Background()
+	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
+		"granted_to": 0,
+	})
+	defer resp.Body.Close()
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
 }
 
 func (s *InfraTenantAPISuite) TestPatchTenantHappyPath() {

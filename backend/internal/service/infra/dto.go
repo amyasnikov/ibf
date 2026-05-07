@@ -47,10 +47,10 @@ type Infra struct {
 }
 
 type InfraTenantCreateRequest struct {
-	InfraID      int64  `json:"infra"        binding:"required"`
+	InfraID      int64  `json:"infra"        binding:"required,gt=0"`
 	Name         string `json:"name"         binding:"required"`
 	Deduplicator string `json:"deduplicator" binding:"required"`
-	GrantedToID  *int64 `json:"granted_to"`
+	GrantedToID  *int64 `json:"granted_to"   binding:"omitempty,gt=0"`
 }
 
 type InfraTenantCreateResponse struct {

@@ -64,13 +64,6 @@ func (s *InfraTenantService) Create(
 	request InfraTenantCreateRequest,
 ) (res InfraTenantCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		if request.InfraID <= 0 {
-			return meta.NewEntityValErrorField("InfraTenant", "infra", "field is required")
-		}
-		if err := validateGrantedToID(request.GrantedToID); err != nil {
-			return err
-		}
-
 		infraItem, err := uow.InfraRepo().GetByID(ctx, request.InfraID)
 		if err != nil {
 			return err
@@ -137,8 +130,8 @@ func (s *InfraTenantService) Update(
 		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
 		if request.GrantedTo.isSet() {
 			grantedToID = request.GrantedTo.valuePtr()
-			if err := validateGrantedToID(grantedToID); err != nil {
-				return err
+			if grantedToID != nil && *grantedToID <= 0 {
+				return meta.NewEntityValErrorField("InfraTenant", "granted_to", "must be greater than 0")
 			}
 			if _, err := getGrantedToLink(ctx, uow, grantedToID); err != nil {
 				return err
@@ -188,13 +181,6 @@ func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 		CreatedAt:    item.CreatedAt,
 		UpdatedAt:    item.UpdatedAt,
 	}
-}
-
-func validateGrantedToID(grantedToID *int64) error {
-	if grantedToID != nil && *grantedToID <= 0 {
-		return meta.NewEntityValErrorField("InfraTenant", "granted_to", "must be greater than 0")
-	}
-	return nil
 }
 
 func getGrantedToLink(
