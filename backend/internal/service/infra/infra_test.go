@@ -199,6 +199,7 @@ func TestInfraService_Update(t *testing.T) {
 				},
 				now,
 				now,
+				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
 		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra) error {
@@ -213,8 +214,9 @@ func TestInfraService_Update(t *testing.T) {
 	newName := "core-updated"
 	newDedup := true
 	newDedupLength := 4
+	newTeamID := int64(2)
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{
-		TeamID:        2,
+		TeamID:        &newTeamID,
 		Name:          &newName,
 		DedupIsSuffix: &newDedup,
 		DedupLength:   &newDedupLength,
@@ -239,6 +241,7 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 					Description: "Core infra",
 					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
+					DedupLength: 3,
 				},
 				now,
 				now,
@@ -249,11 +252,12 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{TeamID: 1})
+	teamID := int64(1)
+	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{TeamID: &teamID})
 	assert.ErrorContains(t, err, "no changes")
 }
 
-func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
+func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -267,18 +271,25 @@ func TestInfraService_UpdateRequiresTeamID(t *testing.T) {
 					Description: "Core infra",
 					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
+					DedupLength: 3,
 				},
 				now,
 				now,
 				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
+		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+			assert.Equal(t, int64(1), teamID)
+			assert.Equal(t, "core-updated", i.Name)
+			return nil
+		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{})
-	assert.ErrorContains(t, err, "team")
+	name := "core-updated"
+	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{Name: &name})
+	assert.NoError(t, err)
 }
 
 func TestInfraService_Delete(t *testing.T) {

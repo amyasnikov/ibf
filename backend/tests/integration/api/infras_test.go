@@ -165,7 +165,6 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	newDedupLength := 4
 	newType := "terraform"
 	body := infraUpdateRequest{
-		TeamID:        s.teamID,
 		Name:          &newName,
 		Description:   &newDescription,
 		Executable:    &newExecutable,
@@ -185,6 +184,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	s.Equal("terraform", got.Type)
 	s.False(got.DedupIsSuffix)
 	s.Equal(4, got.DedupLength)
+	s.Equal(s.teamID, got.Team.ID)
 }
 
 func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
@@ -294,7 +294,7 @@ type infraCreateRequest struct {
 }
 
 type infraUpdateRequest struct {
-	TeamID        int64   `json:"team"`
+	TeamID        *int64  `json:"team,omitempty"`
 	Name          *string `json:"name,omitempty"`
 	Description   *string `json:"description,omitempty"`
 	Executable    *string `json:"executable,omitempty"`
