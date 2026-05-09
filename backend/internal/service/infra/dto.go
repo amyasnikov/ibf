@@ -9,13 +9,13 @@ import (
 )
 
 type InfraCreateRequest struct {
-	TeamID        int64  `json:"team"`
+	TeamID        int64  `json:"team"            binding:"required,gt=0"`
 	Name          string `json:"name"            binding:"required"`
 	Description   string `json:"description"`
 	Executable    string `json:"executable"      binding:"required"`
 	Type          string `json:"type"            binding:"required"`
 	DedupIsSuffix bool   `json:"dedup_is_suffix"`
-	DedupLength   int    `json:"dedup_length"`
+	DedupLength   int    `json:"dedup_length"    binding:"required"`
 }
 
 type InfraCreateResponse struct {
@@ -24,7 +24,7 @@ type InfraCreateResponse struct {
 }
 
 type InfraUpdateRequest struct {
-	TeamID        int64   `json:"team"`
+	TeamID        *int64  `json:"team"            binding:"omitempty,gt=0"`
 	Name          *string `json:"name"`
 	Description   *string `json:"description"`
 	Executable    *string `json:"executable"`

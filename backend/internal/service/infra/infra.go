@@ -66,9 +66,6 @@ func (s *InfraService) Create(
 	request InfraCreateRequest,
 ) (res InfraCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraUoW) error {
-		if request.TeamID <= 0 {
-			return meta.NewEntityValErrorField("Infra", "team", "field is required")
-		}
 		if err := s.authorizer.RequireOwner(
 			ctx,
 			uow.PermissionRepo(),
@@ -115,14 +112,16 @@ func (s *InfraService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if request.TeamID <= 0 {
-			return meta.NewEntityValErrorField("Infra", "team", "field is required")
-		}
 
 		i := item.Obj
+		currentTeamID := item.GetLink("Team").ID
+		teamID := currentTeamID
 		var changes bool
-		if request.TeamID != item.GetLink("Team").ID {
-			changes = true
+		if request.TeamID != nil {
+			teamID = *request.TeamID
+			if teamID != currentTeamID {
+				changes = true
+			}
 		}
 		if request.Name != nil {
 			i.Name = *request.Name
@@ -154,7 +153,7 @@ func (s *InfraService) Update(
 		if err := i.Validate(); err != nil {
 			return err
 		}
-		return uow.InfraRepo().Update(ctx, request.TeamID, i)
+		return uow.InfraRepo().Update(ctx, teamID, i)
 	})
 }
 
