@@ -48,7 +48,7 @@ func (s *SessionRepositorySuite) TestGetByIDNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(_ repository.UserRepository, sessionRepo repository.SessionRepository) {
 		_, err := sessionRepo.GetByID(ctx, "nonexistent-session-id")
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -65,7 +65,7 @@ func (s *SessionRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = sessionRepo.GetByID(ctx, session.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -73,7 +73,7 @@ func (s *SessionRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(_ repository.UserRepository, sessionRepo repository.SessionRepository) {
 		err := sessionRepo.Delete(ctx, "nonexistent")
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -94,9 +94,9 @@ func (s *SessionRepositorySuite) TestDeleteByUserID() {
 		s.Require().NoError(err)
 
 		_, err = sessionRepo.GetByID(ctx, s1.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 		_, err = sessionRepo.GetByID(ctx, s2.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -137,7 +137,7 @@ func (s *SessionRepositorySuite) TestDeleteExpired() {
 
 		// Expired session is gone
 		_, err = sessionRepo.GetByID(ctx, expired.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -154,7 +154,7 @@ func (s *SessionRepositorySuite) TestCascadeDeleteOnUserDelete() {
 		s.Require().NoError(err)
 
 		_, err = sessionRepo.GetByID(ctx, session.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

@@ -1,0 +1,23 @@
+package repository
+
+import (
+	"context"
+
+	mapset "github.com/deckarep/golang-set/v2"
+
+	"github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
+
+type BlockTemplateRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[block.BlockTemplate]], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[block.BlockTemplate], error)
+	Exist(
+		ctx context.Context,
+		IDs mapset.Set[int64],
+	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
+	Create(ctx context.Context, infraID int64, t block.BlockTemplate) (meta.WithMeta[block.BlockTemplate], error)
+	Update(ctx context.Context, infraID int64, t block.BlockTemplate) error
+	Delete(ctx context.Context, id int64) error
+}

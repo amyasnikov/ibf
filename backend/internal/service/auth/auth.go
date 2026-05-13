@@ -6,7 +6,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 var ErrInvalidCredentials = meta.NewAuthenticationError("invalid credentials")
@@ -30,7 +30,7 @@ func (s *AuthService) Login(
 	e = s.withUoWTX(ctx, func(uow AuthUoW) error {
 		metaUser, err := uow.UserRepo().GetByUsername(ctx, request.Username)
 		if err != nil {
-			if errors.Is(err, db.ErrNotFound) {
+			if errors.Is(err, repository.ErrNotFound) {
 				return ErrInvalidCredentials
 			}
 			return err
@@ -57,7 +57,7 @@ func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.
 	err := s.withUoW(ctx, func(uow AuthUoW) error {
 		session, err := uow.SessionRepo().GetByID(ctx, sessionID)
 		if err != nil {
-			if errors.Is(err, db.ErrNotFound) {
+			if errors.Is(err, repository.ErrNotFound) {
 				return meta.NewAuthenticationError("invalid session")
 			}
 			return err

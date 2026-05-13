@@ -84,6 +84,11 @@ type Field interface {
 	ValidateValue(value any) (any, error)
 }
 
+type RelationField interface {
+	Field
+	GetRelationID() int64
+}
+
 type BaseField struct {
 	Name        string    `json:"name"`
 	Mode        FieldMode `json:"mode"`
@@ -107,24 +112,42 @@ func (f BaseField) IsHidden() bool {
 	return f.Mode == FieldModeHidden
 }
 
-func (f BaseField) nameAsPath() string {
+func (f BaseField) nameAsValuePath() string {
 	return valuePath(f.Name)
+}
+
+func (f BaseField) nameAsFieldPath() string {
+	return fmt.Sprintf("$.[?(@.name == '%s')]", f.Name)
 }
 
 func (f BaseField) validateName() error {
 	if f.Name == "" {
 		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "name is required",
+			Path:    "$",
+			Message: "name is required for a field",
 		}
 	}
 	if !fieldNameRegexp.MatchString(f.Name) {
 		return meta.SchemaError{
-			Path:    f.nameAsPath(),
+			Path:    f.nameAsFieldPath(),
 			Message: "name must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
 		}
 	}
 	return nil
+}
+
+func (f BaseField) schemaValueError(message string) meta.SchemaError {
+	return meta.SchemaError{
+		Path:    f.nameAsValuePath(),
+		Message: message,
+	}
+}
+
+func (f BaseField) schemaFieldError(message string) meta.SchemaError {
+	return meta.SchemaError{
+		Path:    f.nameAsFieldPath(),
+		Message: message,
+	}
 }
 
 // String field
@@ -170,10 +193,10 @@ func (f StringField) validateHidden() error {
 		return nil
 	}
 	if len(f.Choices) > 0 {
-		return f.schemaError("hidden field must not set choices")
+		return f.schemaFieldError("hidden field must not set choices")
 	}
 	if f.Regex != "" {
-		return f.schemaError("hidden field must not set regex")
+		return f.schemaFieldError("hidden field must not set regex")
 	}
 	return nil
 }
@@ -183,7 +206,7 @@ func (f StringField) validateChoices() error {
 		return nil
 	}
 	if f.Regex != "" {
-		return f.schemaError("regex and choices cannot be set simultaneously")
+		return f.schemaFieldError("regex and choices cannot be set simultaneously")
 	}
 
 	choices, err := f.validatedChoiceSet()
@@ -196,17 +219,17 @@ func (f StringField) validateChoices() error {
 	if _, ok := choices[f.Default]; ok {
 		return nil
 	}
-	return f.schemaError("default must be one of choices")
+	return f.schemaFieldError("default must be one of choices")
 }
 
 func (f StringField) validatedChoiceSet() (map[string]struct{}, error) {
 	choices := make(map[string]struct{}, len(f.Choices))
 	for _, choice := range f.Choices {
 		if choice == "" {
-			return nil, f.schemaError("choices must not contain empty strings")
+			return nil, f.schemaFieldError("choices must not contain empty strings")
 		}
 		if _, ok := choices[choice]; ok {
-			return nil, f.schemaError("choices must be unique")
+			return nil, f.schemaFieldError("choices must be unique")
 		}
 		choices[choice] = struct{}{}
 	}
@@ -218,7 +241,7 @@ func (f StringField) validateRegex() error {
 		return nil
 	}
 	if _, err := regexp.Compile(f.Regex); err != nil {
-		return f.schemaError(fmt.Sprintf("regex must be a valid regular expression: %v", err))
+		return f.schemaFieldError(fmt.Sprintf("regex must be a valid regular expression: %v", err))
 	}
 	return nil
 }
@@ -227,29 +250,22 @@ func (f StringField) ValidateValue(value any) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaError("field is required")
+			return nil, f.schemaValueError("field is required")
 		}
 		return f.Default, nil
 	case string:
 		if f.IsRequired() && v == "" {
-			return nil, f.schemaError("field is required")
+			return nil, f.schemaValueError("field is required")
 		}
 		if len(f.Choices) > 0 && !slices.Contains(f.Choices, v) {
-			return nil, f.schemaError("value must be one of choices")
+			return nil, f.schemaValueError("value must be one of choices")
 		}
 		if f.Regex != "" && !regexp.MustCompile(f.Regex).MatchString(v) {
-			return nil, f.schemaError("value does not match regex")
+			return nil, f.schemaValueError("value does not match regex")
 		}
 		return value, nil
 	default:
-		return nil, f.schemaError("value must be a string")
-	}
-}
-
-func (f StringField) schemaError(message string) meta.SchemaError {
-	return meta.SchemaError{
-		Path:    f.nameAsPath(),
-		Message: message,
+		return nil, f.schemaValueError("value must be a string")
 	}
 }
 
@@ -286,22 +302,13 @@ func (f NumberField) Validate() error {
 		return err
 	}
 	if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "min must be less than or equal to max",
-		}
+		return f.schemaFieldError("min must be less than or equal to max")
 	}
 	if f.Min != nil && f.Default != nil && *f.Default < *f.Min {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "default must be greater than or equal to min",
-		}
+		return f.schemaFieldError("default must be greater than or equal to min")
 	}
 	if f.Max != nil && f.Default != nil && *f.Default > *f.Max {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "default must be less than or equal to max",
-		}
+		return f.schemaFieldError("default must be less than or equal to max")
 	}
 	return nil
 }
@@ -311,16 +318,10 @@ func (f NumberField) validateHidden() error {
 		return nil
 	}
 	if f.Min != nil {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "hidden field must not set min",
-		}
+		return f.schemaFieldError("hidden field must not set min")
 	}
 	if f.Max != nil {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "hidden field must not set max",
-		}
+		return f.schemaFieldError("hidden field must not set max")
 	}
 	return nil
 }
@@ -330,10 +331,7 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "field is required",
-			}
+			return nil, f.schemaValueError("field is required")
 		}
 		if f.Default == nil {
 			return nil, nil
@@ -349,28 +347,16 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 		var err error
 		n, err = v.Float64()
 		if err != nil {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "value must be a number",
-			}
+			return nil, f.schemaValueError("value must be a number")
 		}
 	default:
-		return nil, meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "value must be a number",
-		}
+		return nil, f.schemaValueError("value must be a number")
 	}
 	if f.Min != nil && n < *f.Min {
-		return nil, meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "value must be greater than or equal to min",
-		}
+		return nil, f.schemaValueError("value must be greater than or equal to min")
 	}
 	if f.Max != nil && n > *f.Max {
-		return nil, meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "value must be less than or equal to max",
-		}
+		return nil, f.schemaValueError("value must be less than or equal to max")
 	}
 	return n, nil
 }
@@ -406,19 +392,13 @@ func (f BooleanField) ValidateValue(value any) (any, error) {
 	switch value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "field is required",
-			}
+			return nil, f.schemaValueError("field is required")
 		}
 		return f.Default, nil
 	case bool:
 		return value, nil
 	default:
-		return nil, meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "value must be a boolean",
-		}
+		return nil, f.schemaValueError("value must be a boolean")
 	}
 }
 
@@ -450,16 +430,12 @@ func (f ProviderField) MarshalJSON() ([]byte, error) {
 
 func (f ProviderField) validateProviderAlias() error {
 	if f.ProviderAlias == "" {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "provider_alias is required",
-		}
+		return f.schemaFieldError("provider_alias is required")
 	}
 	if !fieldNameRegexp.MatchString(f.ProviderAlias) {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "provider_alias must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
-		}
+		return f.schemaFieldError(
+			"provider_alias must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
+		)
 	}
 	return nil
 }
@@ -469,16 +445,17 @@ func (f ProviderField) Validate() error {
 		return err
 	}
 	if f.ProviderTypeID <= 0 {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "provider_type must be a positive integer",
-		}
+		return f.schemaFieldError("provider_type must be a positive integer")
 	}
 	return f.validateProviderAlias()
 }
 
 func (f ProviderField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsPath())
+	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
+}
+
+func (f ProviderField) GetRelationID() int64 {
+	return f.ProviderTypeID
 }
 
 // Block field
@@ -509,23 +486,18 @@ func (f BlockField) MarshalJSON() ([]byte, error) {
 
 func (f BlockField) validateBlockAccessor() error {
 	if f.BlockAccessor == "" {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "block_accessor is required",
-		}
+		return f.schemaFieldError("block_accessor is required")
 	}
 	for part := range strings.SplitSeq(f.BlockAccessor, ".") {
 		if part == "" {
-			return meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "block_accessor must not have empty segments (no leading, trailing, or consecutive dots)",
-			}
+			return f.schemaFieldError(
+				"block_accessor must not have empty segments (no leading, trailing, or consecutive dots)",
+			)
 		}
 		if !fieldNameRegexp.MatchString(part) {
-			return meta.SchemaError{
-				Path:    f.nameAsPath(),
-				Message: "each block_accessor segment must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
-			}
+			return f.schemaFieldError(
+				"each block_accessor segment must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
+			)
 		}
 	}
 	return nil
@@ -536,16 +508,17 @@ func (f BlockField) Validate() error {
 		return err
 	}
 	if f.BlockTemplateID <= 0 {
-		return meta.SchemaError{
-			Path:    f.nameAsPath(),
-			Message: "block_template must be a positive integer",
-		}
+		return f.schemaFieldError("block_template must be a positive integer")
 	}
 	return f.validateBlockAccessor()
 }
 
+func (f BlockField) GetRelationID() int64 {
+	return f.BlockTemplateID
+}
+
 func (f BlockField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsPath())
+	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
 }
 
 func validateForeignKey(field BaseField, value any, path string) (any, error) {

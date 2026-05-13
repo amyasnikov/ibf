@@ -131,7 +131,7 @@ func (r *UserRepository) Update(ctx context.Context, u user.User) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -142,7 +142,7 @@ func (r *UserRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -159,7 +159,7 @@ func scanUser(row scannable) (meta.WithMeta[user.User], error) {
 		&createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[user.User]{}, ErrNotFound
+			return meta.WithMeta[user.User]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[user.User]{}, err
 	}

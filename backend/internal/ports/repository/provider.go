@@ -5,6 +5,8 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
+
+	mapset "github.com/deckarep/golang-set/v2"
 )
 
 type ProviderTypeRepository interface {
@@ -19,6 +21,10 @@ type ProviderTypeRepository interface {
 	Update(ctx context.Context, pt provider.ProviderType) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
 	Delete(ctx context.Context, id int64) error
+	Exist(
+		ctx context.Context,
+		IDs mapset.Set[int64],
+	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 }
 
 type ProviderRepository interface {

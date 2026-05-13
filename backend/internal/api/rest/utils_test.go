@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func TestHandleError(t *testing.T) {
@@ -45,7 +45,7 @@ func TestHandleError(t *testing.T) {
 		},
 		{
 			name:       "not found",
-			err:        db.ErrNotFound,
+			err:        repository.ErrNotFound,
 			wantStatus: http.StatusNotFound,
 			wantError:  "not found",
 		},

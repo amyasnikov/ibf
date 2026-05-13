@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type SessionRepository struct {
@@ -21,7 +22,7 @@ func (r *SessionRepository) GetByID(ctx context.Context, id string) (user.Sessio
 	var s user.Session
 	if err := row.Scan(&s.ID, &s.UserID, &s.ExpiresAt, &s.CreatedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return user.Session{}, ErrNotFound
+			return user.Session{}, repository.ErrNotFound
 		}
 		return user.Session{}, err
 	}
@@ -43,7 +44,7 @@ func (r *SessionRepository) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }

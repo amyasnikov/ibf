@@ -153,7 +153,7 @@ func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.Provide
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -176,7 +176,7 @@ func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fie
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -216,7 +216,7 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		&lastSyncJobID,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.ProviderType]{}, ErrNotFound
+			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}

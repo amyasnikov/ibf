@@ -202,7 +202,7 @@ func (s *PermissionRepositorySuite) TestGetOwnerTeamID_DataSourceNotFound() {
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		_, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeDataSource, 99999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -225,7 +225,7 @@ func (s *PermissionRepositorySuite) TestGetOwnerTeamID_InfraNotFound() {
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		_, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfra, 99999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -249,7 +249,7 @@ func (s *PermissionRepositorySuite) TestGetOwnerTeamID_DataFileNotFound() {
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		_, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeDataFile, 99999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

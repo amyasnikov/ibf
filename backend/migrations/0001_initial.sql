@@ -127,7 +127,32 @@ CREATE TABLE data_files (
 CREATE INDEX data_files_data_source_id_created_at_idx
     ON data_files (data_source_id, created_at DESC);
 
+CREATE TABLE block_templates (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    form_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+    validator_type VARCHAR(64) NOT NULL,
+    validator_file_id BIGINT NULL REFERENCES data_files(id),
+    validation_context JSONB NOT NULL DEFAULT '{}'::jsonb,
+    iac_data_source_id BIGINT NOT NULL REFERENCES data_sources(id),
+    iac_path TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT block_templates_infra_name_uniq UNIQUE (infra_id, name)
+);
+
+CREATE TABLE dynamic_relations (
+    id BIGSERIAL PRIMARY KEY,
+    type VARCHAR(64) NOT NULL,
+    requestor_id BIGINT NOT NULL,
+    dependency_id BIGINT NOT NULL,
+    CONSTRAINT dynamic_relations_type_requestor_dependency_uniq UNIQUE (type, requestor_id, dependency_id)
+);
+
 -- +goose Down
+DROP TABLE IF EXISTS dynamic_relations;
+DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;

@@ -141,7 +141,7 @@ func (r *InfraTenantRepository) Update(
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -152,7 +152,7 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -200,7 +200,7 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		&updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[infra.InfraTenant]{}, ErrNotFound
+			return meta.WithMeta[infra.InfraTenant]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[infra.InfraTenant]{}, err
 	}

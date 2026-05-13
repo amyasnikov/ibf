@@ -135,7 +135,7 @@ func (s *DataSourceRepositorySuite) TestDelete() {
 
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
 		_, err := repo.GetByID(ctx, dsID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

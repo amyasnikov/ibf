@@ -107,7 +107,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&jb.FinishedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return job.Job{}, ErrNotFound
+			return job.Job{}, repository.ErrNotFound
 		}
 		return job.Job{}, err
 	}
@@ -145,7 +145,7 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -156,7 +156,7 @@ func (r *JobRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }

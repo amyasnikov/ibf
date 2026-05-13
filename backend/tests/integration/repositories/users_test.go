@@ -134,7 +134,7 @@ func (s *UserRepositorySuite) TestGetByIDNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.UserRepository) {
 		_, err := repo.GetByID(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -154,7 +154,7 @@ func (s *UserRepositorySuite) TestGetByUsernameNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.UserRepository) {
 		_, err := repo.GetByUsername(ctx, "nonexistent")
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -181,7 +181,7 @@ func (s *UserRepositorySuite) TestUpdateNotFound() {
 		u := newUser("alice", "alice@example.com")
 		u.ID = 999
 		err := repo.Update(ctx, u)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -195,7 +195,7 @@ func (s *UserRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -203,7 +203,7 @@ func (s *UserRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.UserRepository) {
 		err := repo.Delete(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

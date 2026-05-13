@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type PermissionRepository struct {
@@ -58,7 +59,7 @@ func (r *PermissionRepository) GetOwnerTeamID(
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, ErrNotFound
+			return 0, repository.ErrNotFound
 		}
 		return 0, err
 	}
@@ -78,7 +79,7 @@ func (r *PermissionRepository) GetGranteeTeamID(
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, ErrNotFound
+			return 0, repository.ErrNotFound
 		}
 		return 0, err
 	}

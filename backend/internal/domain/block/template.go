@@ -86,3 +86,17 @@ func (b *BlockTemplate) Validate() error {
 func (b BlockTemplate) ValidateValues(values map[string]any) error {
 	return b.Validator.validateValues(values)
 }
+
+func (b BlockTemplate) GetRelationFields() <-chan RelationField {
+	ch := make(chan RelationField)
+
+	func() {
+		for _, f := range b.FormFields {
+			if f.GetType() == FieldTypeProvider || f.GetType() == FieldTypeBlock {
+				ch <- f.(RelationField)
+			}
+		}
+		close(ch)
+	}()
+	return ch
+}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func newTestUser() user.User {
@@ -86,7 +86,7 @@ func TestAuthService_LoginUserNotFound(t *testing.T) {
 	ctx := context.Background()
 	userRepo := fakeUserRepo{
 		getByUsernameFunc: func(ctx context.Context, username string) (meta.WithMeta[user.User], error) {
-			return meta.WithMeta[user.User]{}, db.ErrNotFound
+			return meta.WithMeta[user.User]{}, repository.ErrNotFound
 		},
 	}
 	uow := fakeAuthUoW{userRepo: userRepo, sessionRepo: fakeSessionRepo{}}
@@ -136,7 +136,7 @@ func TestAuthService_AuthenticateSessionNotFound(t *testing.T) {
 	ctx := context.Background()
 	sessionRepo := fakeSessionRepo{
 		getByIDFunc: func(ctx context.Context, id string) (user.Session, error) {
-			return user.Session{}, db.ErrNotFound
+			return user.Session{}, repository.ErrNotFound
 		},
 	}
 	uow := fakeAuthUoW{userRepo: fakeUserRepo{}, sessionRepo: sessionRepo}

@@ -147,7 +147,7 @@ func (r *ProviderRepository) Update(ctx context.Context, p provider.Provider) er
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -158,7 +158,7 @@ func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -184,7 +184,7 @@ func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], erro
 		&p.Type.Name,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.Provider]{}, ErrNotFound
+			return meta.WithMeta[provider.Provider]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.Provider]{}, err
 	}
@@ -227,7 +227,7 @@ func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error)
 		&p.Type.SchemaIsSyncing,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.Provider]{}, ErrNotFound
+			return meta.WithMeta[provider.Provider]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.Provider]{}, err
 	}
