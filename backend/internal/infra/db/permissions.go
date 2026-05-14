@@ -41,6 +41,8 @@ var granteeTeamQueries = map[meta.EntityType]string{
 
 var granteeMultiTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfra: `SELECT granted_to FROM infra_tenants WHERE infra_id = $1`,
+	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
+		JOIN infra_tenants it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
 }
 
 func (r *PermissionRepository) GetOwnerTeamID(

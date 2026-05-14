@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
@@ -190,6 +191,13 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *ProviderTypeRepository) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	return existingIDs(ctx, r.db, "SELECT id FROM provider_types WHERE id = ANY($1::bigint[])", ids)
 }
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {

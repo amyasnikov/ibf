@@ -1,0 +1,353 @@
+package block
+
+import (
+	"context"
+
+	mapset "github.com/deckarep/golang-set/v2"
+
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
+)
+
+type fakeBlockTemplateRepo struct {
+	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.BlockTemplate], error)
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error)
+	existFunc   func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	createFunc  func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
+	updateFunc  func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
+	deleteFunc  func(ctx context.Context, id int64) error
+}
+
+func (f fakeBlockTemplateRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	if f.countFunc != nil {
+		return f.countFunc(ctx, opts...)
+	}
+	panic("Count not implemented")
+}
+
+func (f fakeBlockTemplateRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domblock.BlockTemplate]], error) {
+	if f.getListFunc != nil {
+		items, err := f.getListFunc(ctx, opts...)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[domblock.BlockTemplate]]{}, err
+		}
+		spec := repository.NewQuerySpec(opts...)
+		return repository.PaginatedList[meta.WithMeta[domblock.BlockTemplate]]{
+			Page:     spec.Page,
+			PageSize: spec.PageSize,
+			Items:    items,
+		}, nil
+	}
+	panic("GetList not implemented")
+}
+
+func (f fakeBlockTemplateRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domblock.BlockTemplate], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeBlockTemplateRepo) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	if f.existFunc != nil {
+		return f.existFunc(ctx, ids)
+	}
+	panic("Exist not implemented")
+}
+
+func (f fakeBlockTemplateRepo) Create(
+	ctx context.Context,
+	infraID int64,
+	t domblock.BlockTemplate,
+) (meta.WithMeta[domblock.BlockTemplate], error) {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, infraID, t)
+	}
+	panic("Create not implemented")
+}
+
+func (f fakeBlockTemplateRepo) Update(
+	ctx context.Context,
+	infraID int64,
+	t domblock.BlockTemplate,
+) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, infraID, t)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeBlockTemplateRepo) Delete(ctx context.Context, id int64) error {
+	if f.deleteFunc != nil {
+		return f.deleteFunc(ctx, id)
+	}
+	panic("Delete not implemented")
+}
+
+type fakeProviderTypeRepo struct {
+	existFunc func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+}
+
+func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeProviderTypeRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domainprovider.ProviderType]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeProviderTypeRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domainprovider.ProviderType], error) {
+	panic("GetByID not implemented")
+}
+
+func (f fakeProviderTypeRepo) Create(
+	ctx context.Context,
+	infraID int64,
+	pt domainprovider.ProviderType,
+) (meta.WithMeta[domainprovider.ProviderType], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeProviderTypeRepo) Update(ctx context.Context, pt domainprovider.ProviderType) error {
+	panic("Update not implemented")
+}
+
+func (f fakeProviderTypeRepo) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
+	panic("UpdateFields not implemented")
+}
+
+func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+func (f fakeProviderTypeRepo) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	if f.existFunc != nil {
+		return f.existFunc(ctx, ids)
+	}
+	panic("Exist not implemented")
+}
+
+type fakeDataSourceRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+}
+
+func (f fakeDataSourceRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeDataSourceRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeDataSourceRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeDataSourceRepo) GetByDataFileID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
+	panic("GetByDataFileID not implemented")
+}
+
+func (f fakeDataSourceRepo) Create(
+	ctx context.Context,
+	teamID int64,
+	ds datasource.GenericDataSource,
+) (meta.WithMeta[datasource.GenericDataSource], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+	panic("Update not implemented")
+}
+
+func (f fakeDataSourceRepo) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
+	panic("UpdateFields not implemented")
+}
+
+func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+type fakeDataFileRepo struct {
+	getByIDFunc      func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	fillContentsFunc func(ctx context.Context, df *datasource.DataFile) error
+}
+
+func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeDataFileRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[datasource.DataFile]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeDataFileRepo) FillContents(ctx context.Context, df *datasource.DataFile) error {
+	if f.fillContentsFunc != nil {
+		return f.fillContentsFunc(ctx, df)
+	}
+	panic("FillContents not implemented")
+}
+
+func (f fakeDataFileRepo) BulkCreate(
+	ctx context.Context,
+	datasourceID int64,
+	datafiles []datasource.DataFile,
+) error {
+	panic("BulkCreate not implemented")
+}
+
+func (f fakeDataFileRepo) BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error {
+	panic("BulkUpdate not implemented")
+}
+
+func (f fakeDataFileRepo) BulkDelete(ctx context.Context, ids []int64) error {
+	panic("BulkDelete not implemented")
+}
+
+func (f fakeDataFileRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[datasource.DataFile], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeDataFileRepo) Create(
+	ctx context.Context,
+	datasourceID int64,
+	datafile datasource.DataFile,
+) (meta.WithMeta[datasource.DataFile], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFile) error {
+	panic("Update not implemented")
+}
+
+func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+type fakeBlockTemplateUoW struct {
+	blockTemplateRepo repository.BlockTemplateRepository
+	providerTypeRepo  repository.ProviderTypeRepository
+	permissionRepo    repository.PermissionRepository
+	dataSourceRepo    repository.DataSourceRepository
+	dataFileRepo      repository.DataFileRepository
+}
+
+func (u fakeBlockTemplateUoW) Begin(ctx context.Context) error    { return nil }
+func (u fakeBlockTemplateUoW) Commit(ctx context.Context) error   { return nil }
+func (u fakeBlockTemplateUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeBlockTemplateUoW) BlockTemplateRepo() repository.BlockTemplateRepository {
+	return u.blockTemplateRepo
+}
+
+func (u fakeBlockTemplateUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
+}
+
+func (u fakeBlockTemplateUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
+	return u.providerTypeRepo
+}
+
+func (u fakeBlockTemplateUoW) DataSourceRepo() repository.DataSourceRepository {
+	return u.dataSourceRepo
+}
+
+func (u fakeBlockTemplateUoW) DataFileRepo() repository.DataFileRepository {
+	return u.dataFileRepo
+}
+
+func withBlockTemplateUoW(uow BlockTemplateUoW, err error) WithBlockTemplateUoW {
+	return func(ctx context.Context, fn func(BlockTemplateUoW) error) error {
+		if err != nil {
+			return err
+		}
+		return fn(uow)
+	}
+}
+
+type fakeBlockTemplateAuthorizer struct {
+	requireOwnerFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+	requireAnyGranteeFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+}
+
+func (f fakeBlockTemplateAuthorizer) RequireOwner(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireOwnerFunc != nil {
+		return f.requireOwnerFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}
+
+func (f fakeBlockTemplateAuthorizer) RequireAnyGrantee(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireAnyGranteeFunc != nil {
+		return f.requireAnyGranteeFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}

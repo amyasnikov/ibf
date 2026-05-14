@@ -24,6 +24,9 @@ type BlockTemplate struct {
 	Validator  *Validator
 }
 
+func (b BlockTemplate) GetID() int64             { return b.ID }
+func (b BlockTemplate) GetType() meta.EntityType { return meta.EntityTypeBlockTemplate }
+
 func (b *BlockTemplate) validateName() error {
 	if err := meta.ValidateFieldLength("name", b.Name, 1, 100); err != nil {
 		return err

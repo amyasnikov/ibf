@@ -1,18 +1,19 @@
 package block
 
 import (
+	"bytes"
+	"encoding/json"
 	"time"
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type BlockTemplateCreateRequest struct {
-	Name       string                 `json:"name"        binding:"required"`
-	FormFields []domainblock.Field    `json:"form_fields" binding:"dive"`
-	Validator  ValidatorCreateRequest `json:"validator"`
-	IaC        IaCCreateRequest       `json:"iac"         binding:"required"`
+	Name       string                  `json:"name"        binding:"required"`
+	FormFields []domainblock.Field     `json:"form_fields" binding:"dive"`
+	Validator  *ValidatorCreateRequest `json:"validator"`
+	IaC        IaCCreateRequest        `json:"iac"         binding:"required"`
 }
 
 type BlockTemplateCreateResponse struct {
@@ -21,10 +22,43 @@ type BlockTemplateCreateResponse struct {
 }
 
 type BlockTemplateUpdateRequest struct {
-	Name       *string                `json:"name"`
-	FormFields []domainblock.Field    `json:"form_fields" binding:"dive"`
-	Validator  ValidatorUpdateRequest `json:"validator"`
-	IaC        IaCUpdateRequest       `json:"iac"`
+	Name         *string                 `json:"name"`
+	FormFields   []domainblock.Field     `json:"form_fields" binding:"dive"`
+	Validator    *ValidatorUpdateRequest `json:"validator"`
+	IaC          *IaCUpdateRequest       `json:"iac"`
+	validatorSet bool
+}
+
+func (r *BlockTemplateUpdateRequest) UnmarshalJSON(data []byte) error {
+	type updateRequest BlockTemplateUpdateRequest
+	payload := struct {
+		*updateRequest
+		Validator json.RawMessage `json:"validator"`
+	}{
+		updateRequest: (*updateRequest)(r),
+	}
+	r.validatorSet = false
+	r.Validator = nil
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return err
+	}
+	if payload.Validator == nil {
+		return nil
+	}
+	r.validatorSet = true
+	if bytes.Equal(bytes.TrimSpace(payload.Validator), []byte("null")) {
+		return nil
+	}
+	var validator ValidatorUpdateRequest
+	if err := json.Unmarshal(payload.Validator, &validator); err != nil {
+		return err
+	}
+	r.Validator = &validator
+	return nil
+}
+
+func (r BlockTemplateUpdateRequest) ValidatorIsSet() bool {
+	return r.validatorSet || r.Validator != nil
 }
 
 type BlockTemplate struct {
@@ -39,15 +73,15 @@ type BlockTemplate struct {
 }
 
 type ValidatorCreateRequest struct {
-	Type    string         `json:"type"`
-	FileID  *int64         `json:"file" binding:"omitempty,gt=0"`
-	Context map[string]any `json:"context"`
+	Type        string         `json:"type"         binding:"required"`
+	FileID      int64          `json:"file"         binding:"required,gt=0"`
+	UserContext map[string]any `json:"user_context"`
 }
 
 type ValidatorUpdateRequest struct {
-	Type    *string               `json:"type"`
-	FileID  service.OptionalInt64 `json:"file"`
-	Context map[string]any        `json:"context"`
+	Type        string         `json:"type" binding:"required"`
+	FileID      int64          `json:"file" binding:"required,gt=0"`
+	UserContext map[string]any `json:"user_context"`
 }
 
 type Validator struct {

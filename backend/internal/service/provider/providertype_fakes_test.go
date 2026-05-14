@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -22,6 +24,7 @@ type fakeProviderTypeRepo struct {
 	updateFunc       func(ctx context.Context, pt domainprovider.ProviderType) error
 	updateFieldsFunc func(ctx context.Context, id int64, fields ...repository.Field) error
 	deleteFunc       func(ctx context.Context, id int64) error
+	existFunc        func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 }
 
 func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -90,6 +93,16 @@ func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
 		return f.deleteFunc(ctx, id)
 	}
 	panic("Delete not implemented")
+}
+
+func (f fakeProviderTypeRepo) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	if f.existFunc != nil {
+		return f.existFunc(ctx, ids)
+	}
+	panic("Exist not implemented")
 }
 
 type fakeProviderTypeUoW struct {
