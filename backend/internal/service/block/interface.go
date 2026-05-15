@@ -12,6 +12,8 @@ import (
 type BlockTemplateUoW interface {
 	service.BaseUoW
 	BlockTemplateRepo() repository.BlockTemplateRepository
+	DataFileRepo() repository.DataFileRepository
+	DataSourceRepo() repository.DataSourceRepository
 	PermissionRepo() repository.PermissionRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 }

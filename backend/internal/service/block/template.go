@@ -257,7 +257,7 @@ func (s *BlockTemplateService) templateFromCreateRequest(
 			ctx,
 			uow,
 			request.Validator.Type,
-			&request.Validator.FileID,
+			request.Validator.FileID,
 			request.Validator.UserContext,
 		)
 		if err != nil {
@@ -277,13 +277,13 @@ func (s *BlockTemplateService) moduleFromCreateRequest(
 	uow BlockTemplateUoW,
 	request IaCCreateRequest,
 ) (domblock.IaCModule, error) {
-	source, err := s.dataSourceByID(ctx, uow, request.DataSourceID)
+	source, err := uow.DataSourceRepo().GetByID(ctx, request.DataSourceID)
 	if err != nil {
 		return domblock.IaCModule{}, err
 	}
 	return domblock.IaCModule{
 		Path:   request.Path,
-		Source: source,
+		Source: source.Obj,
 	}, nil
 }
 
@@ -299,11 +299,11 @@ func (s *BlockTemplateService) applyIaCUpdate(
 	}
 	if request.DataSourceID != nil {
 		if *request.DataSourceID != t.Module.Source.ID {
-			source, err := s.dataSourceByID(ctx, uow, *request.DataSourceID)
+			source, err := uow.DataSourceRepo().GetByID(ctx, *request.DataSourceID)
 			if err != nil {
 				return err
 			}
-			t.Module.Source = source
+			t.Module.Source = source.Obj
 			*changes = true
 		}
 	}
@@ -343,7 +343,7 @@ func (s *BlockTemplateService) applyValidatorUpdate(
 		ctx,
 		uow,
 		request.Validator.Type,
-		&request.Validator.FileID,
+		request.Validator.FileID,
 		request.Validator.UserContext,
 	)
 	if err != nil {
@@ -358,33 +358,15 @@ func (s *BlockTemplateService) buildValidator(
 	ctx context.Context,
 	uow BlockTemplateUoW,
 	vType string,
-	fileID *int64,
+	fileID int64,
 	validatorContext map[string]any,
 ) (*domblock.Validator, error) {
-	if vType == "" {
-		return nil, meta.NewEntityValErrorField(
-			"BlockTemplate",
-			"validator.type",
-			"is required",
-		)
-	}
-	if fileID == nil {
-		return nil, meta.NewEntityValErrorField(
-			"BlockTemplate",
-			"validator.file",
-			"is required",
-		)
-	}
-	if *fileID <= 0 {
-		return nil, meta.NewEntityValErrorField(
-			"BlockTemplate",
-			"validator.file",
-			"must be greater than 0",
-		)
-	}
-
-	file, err := s.dataFileByID(ctx, uow, *fileID)
+	fileMeta, err := uow.DataFileRepo().GetByID(ctx, fileID)
 	if err != nil {
+		return nil, err
+	}
+	file := fileMeta.Obj
+	if err := uow.DataFileRepo().FillContents(ctx, &file); err != nil {
 		return nil, err
 	}
 	validator, err := domblock.NewValidator(
@@ -396,59 +378,6 @@ func (s *BlockTemplateService) buildValidator(
 		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.type", err.Error())
 	}
 	return validator, nil
-}
-
-func (s *BlockTemplateService) dataSourceByID(
-	ctx context.Context,
-	uow BlockTemplateUoW,
-	id int64,
-) (datasource.GenericDataSource, error) {
-	repoProvider, ok := uow.(dataSourceRepoProvider)
-	if !ok {
-		return datasource.GenericDataSource{ID: id}, nil
-	}
-	repo := repoProvider.DataSourceRepo()
-	if repo == nil {
-		return datasource.GenericDataSource{ID: id}, nil
-	}
-	item, err := repo.GetByID(ctx, id)
-	if err != nil {
-		return datasource.GenericDataSource{}, err
-	}
-	return item.Obj, nil
-}
-
-func (s *BlockTemplateService) dataFileByID(
-	ctx context.Context,
-	uow BlockTemplateUoW,
-	id int64,
-) (datasource.DataFile, error) {
-	file := datasource.DataFile{ID: id}
-	repoProvider, ok := uow.(dataFileRepoProvider)
-	if !ok {
-		return file, nil
-	}
-	repo := repoProvider.DataFileRepo()
-	if repo == nil {
-		return file, nil
-	}
-	item, err := repo.GetByID(ctx, id)
-	if err != nil {
-		return datasource.DataFile{}, err
-	}
-	file = item.Obj
-	if err := repo.FillContents(ctx, &file); err != nil {
-		return datasource.DataFile{}, err
-	}
-	return file, nil
-}
-
-type dataSourceRepoProvider interface {
-	DataSourceRepo() repository.DataSourceRepository
-}
-
-type dataFileRepoProvider interface {
-	DataFileRepo() repository.DataFileRepository
 }
 
 func validatorMatches(

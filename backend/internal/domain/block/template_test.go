@@ -153,7 +153,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 			name:   "field schema error",
 			fields: []Field{StringField{BaseField: BaseField{Name: "bad-name"}}},
 			wantErr: "BlockTemplate validation failed. form_fields: invalid schema; " +
-				`$["bad-name"]: name must start with an ASCII letter or underscore ` +
+				"$.[?(@.name == 'bad-name')]: name must start with an ASCII letter or underscore " +
 				"and contain only ASCII letters, digits, and underscores;",
 		},
 		{
@@ -185,6 +185,36 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 			}
 			assert.EqualError(t, err, test.wantErr)
 		})
+	}
+}
+
+func TestBlockTemplateGetRelationFields(t *testing.T) {
+	t.Parallel()
+
+	template := newValidTemplate(withTemplateFields(
+		StringField{BaseField: BaseField{Name: "region"}},
+		ProviderField{
+			BaseField:      BaseField{Name: "aws"},
+			ProviderTypeID: 5,
+			ProviderAlias:  "aws",
+		},
+		BlockField{
+			BaseField:       BaseField{Name: "vpc"},
+			BlockTemplateID: 6,
+			BlockAccessor:   "outputs.id",
+		},
+	))
+
+	var fields []RelationField
+	for field := range template.GetRelationFields() {
+		fields = append(fields, field)
+	}
+
+	if assert.Len(t, fields, 2) {
+		assert.Equal(t, FieldTypeProvider, fields[0].GetType())
+		assert.Equal(t, int64(5), fields[0].GetRelationID())
+		assert.Equal(t, FieldTypeBlock, fields[1].GetType())
+		assert.Equal(t, int64(6), fields[1].GetRelationID())
 	}
 }
 

@@ -238,6 +238,7 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
+	now := time.Now().UTC()
 	request := validBlockTemplateCreateRequest()
 	request.FormFields = []domblock.Field{
 		domblock.ProviderField{
@@ -267,6 +268,11 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 	svc := newBlockTemplateService(
 		fakeBlockTemplateUoW{
 			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "modules"}, now, now), nil
+				},
+			},
 			providerTypeRepo: fakeProviderTypeRepo{
 				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 					return mapset.NewSet[int64](), nil
@@ -305,6 +311,11 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 	svc := newBlockTemplateService(
 		fakeBlockTemplateUoW{
 			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "modules"}, now, now), nil
+				},
+			},
 			dataFileRepo: fakeDataFileRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
 					return meta.NewMeta(datasource.DataFile{ID: id, Path: "validate.js"}, now, now), nil

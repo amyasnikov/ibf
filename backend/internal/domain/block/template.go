@@ -93,7 +93,7 @@ func (b BlockTemplate) ValidateValues(values map[string]any) error {
 func (b BlockTemplate) GetRelationFields() <-chan RelationField {
 	ch := make(chan RelationField)
 
-	func() {
+	go func() {
 		for _, f := range b.FormFields {
 			if f.GetType() == FieldTypeProvider || f.GetType() == FieldTypeBlock {
 				ch <- f.(RelationField)
