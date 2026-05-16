@@ -97,3 +97,10 @@ func (q *providerQuery) Clean() error {
 	}
 	return nil
 }
+
+// blockTemplateQuery binds GET /infras/:id/blocktemplates list query params
+type blockTemplateQuery struct {
+	pageQuery
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	Name string `form:"name" op:"like"`
+}

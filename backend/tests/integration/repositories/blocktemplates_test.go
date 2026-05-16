@@ -1,0 +1,326 @@
+//go:build integration
+
+package repositories
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/stretchr/testify/suite"
+
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type BlockTemplateRepositorySuite struct {
+	helpers.DBSuite
+	teamID         int64
+	infraID        int64
+	dataSourceID   int64
+	providerTypeID int64
+}
+
+func (s *BlockTemplateRepositorySuite) SetupTest() {
+	s.TruncateTables(
+		"dynamic_relations",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"provider_types",
+		"infras",
+		"teams",
+	)
+	s.teamID = s.createTeam("TST", "Test Team")
+	s.infraID = s.createInfra("core")
+	s.dataSourceID = s.createDataSource("modules")
+	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
+}
+
+func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		target, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().NoError(err)
+
+		tmpl := s.newBlockTemplate("database", []domblock.Field{
+			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "aws"},
+				ProviderTypeID: s.providerTypeID,
+				ProviderAlias:  "aws",
+			},
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "vpc"},
+				BlockTemplateID: target.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		created, err := repo.Create(ctx, s.infraID, tmpl)
+		s.Require().NoError(err)
+		s.NotZero(created.Obj.ID)
+		s.Equal(s.infraID, created.GetLink("Infra").ID)
+		s.Equal(s.dataSourceID, created.GetLink("DataSource").ID)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal("database", got.Obj.Name)
+		s.Equal("modules/database", got.Obj.Module.Path)
+		s.Equal(s.dataSourceID, got.Obj.Module.Source.ID)
+		s.Equal(s.infraID, got.GetLink("Infra").ID)
+		s.Require().Len(got.Obj.FormFields, 3)
+		s.IsType(domblock.ProviderField{}, got.Obj.FormFields[1])
+		s.IsType(domblock.BlockField{}, got.Obj.FormFields[2])
+
+		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
+		s.Require().NoError(err)
+		s.Equal(2, count)
+
+		list, err := repo.GetList(
+			ctx,
+			repository.WithInfraID(s.infraID),
+			repository.WithPage(1),
+			repository.WithPageSize(10),
+		)
+		s.Require().NoError(err)
+		s.Len(list.Items, 2)
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		firstTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().NoError(err)
+		secondTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("cache", nil))
+		s.Require().NoError(err)
+		secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
+
+		tmpl := s.newBlockTemplate("database", []domblock.Field{
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "aws"},
+				ProviderTypeID: s.providerTypeID,
+				ProviderAlias:  "aws",
+			},
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "aws_duplicate"},
+				ProviderTypeID: s.providerTypeID,
+				ProviderAlias:  "aws_duplicate",
+			},
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "vpc"},
+				BlockTemplateID: firstTarget.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		created, err := repo.Create(ctx, s.infraID, tmpl)
+		s.Require().NoError(err)
+		s.Equal(2, s.countDynamicRelations(created.Obj.ID))
+		s.True(s.hasProviderTypeRelation(created.Obj.ID, s.providerTypeID))
+		s.True(s.hasBlockTemplateRelation(created.Obj.ID, firstTarget.Obj.ID))
+
+		updated := created.Obj
+		updated.FormFields = []domblock.Field{
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "google"},
+				ProviderTypeID: secondProviderTypeID,
+				ProviderAlias:  "google",
+			},
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "cache"},
+				BlockTemplateID: secondTarget.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}
+		s.Require().NoError(repo.Update(ctx, s.infraID, updated))
+		s.Equal(2, s.countDynamicRelations(created.Obj.ID))
+		s.False(s.hasProviderTypeRelation(created.Obj.ID, s.providerTypeID))
+		s.False(s.hasBlockTemplateRelation(created.Obj.ID, firstTarget.Obj.ID))
+		s.True(s.hasProviderTypeRelation(created.Obj.ID, secondProviderTypeID))
+		s.True(s.hasBlockTemplateRelation(created.Obj.ID, secondTarget.Obj.ID))
+
+		updated.FormFields = nil
+		s.Require().NoError(repo.Update(ctx, s.infraID, updated))
+		s.Equal(0, s.countDynamicRelations(created.Obj.ID))
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestCreateDuplicateNameInSameInfra() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		_, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().NoError(err)
+
+		_, err = repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().Error(err)
+		s.Contains(err.Error(), "Block Template")
+		s.Contains(err.Error(), "Name")
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestDelete() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().NoError(err)
+
+		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestExist() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		s.Require().NoError(err)
+
+		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
+		s.Require().NoError(err)
+		s.True(got.Contains(created.Obj.ID))
+		s.False(got.Contains(int64(999)))
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.BlockTemplateRepository)) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	fn(uow.BlockTemplateRepo())
+}
+
+func (s *BlockTemplateRepositorySuite) newBlockTemplate(name string, fields []domblock.Field) domblock.BlockTemplate {
+	return domblock.BlockTemplate{
+		Name:       name,
+		FormFields: fields,
+		Module: domblock.IaCModule{
+			Path: "modules/" + name,
+			Source: datasource.GenericDataSource{
+				ID:   s.dataSourceID,
+				Name: "modules",
+			},
+		},
+	}
+}
+
+func (s *BlockTemplateRepositorySuite) createTeam(shortName, fullName string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		shortName,
+		fullName,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateRepositorySuite) createInfra(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.teamID,
+		name,
+		name+" infra",
+		domaininfra.InfraTypeTerraform,
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateRepositorySuite) createDataSource(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, '{}') RETURNING id",
+		s.teamID,
+		name,
+		datasource.DataSourceTypeLocal,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateRepositorySuite) createProviderType(name, link, version string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		s.infraID,
+		name,
+		link,
+		version,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateRepositorySuite) countDynamicRelations(sourceBlockTemplateID int64) int {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"SELECT COUNT(*) FROM dynamic_relations WHERE src_block_template_id = $1",
+		sourceBlockTemplateID,
+	)
+	var count int
+	s.Require().NoError(row.Scan(&count))
+	return count
+}
+
+func (s *BlockTemplateRepositorySuite) hasProviderTypeRelation(sourceBlockTemplateID, providerTypeID int64) bool {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`SELECT EXISTS(
+			SELECT 1 FROM dynamic_relations
+			WHERE type = 'blocktemplate-providertype'
+			  AND src_block_template_id = $1
+			  AND dst_provider_type_id = $2
+		)`,
+		sourceBlockTemplateID,
+		providerTypeID,
+	)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func (s *BlockTemplateRepositorySuite) hasBlockTemplateRelation(
+	sourceBlockTemplateID, targetBlockTemplateID int64,
+) bool {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`SELECT EXISTS(
+			SELECT 1 FROM dynamic_relations
+			WHERE type = 'blocktemplate-blocktemplate'
+			  AND src_block_template_id = $1
+			  AND dst_block_template_id = $2
+		)`,
+		sourceBlockTemplateID,
+		targetBlockTemplateID,
+	)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func mapSet(ids ...int64) mapset.Set[int64] {
+	return mapset.NewSet[int64](ids...)
+}
+
+func TestBlockTemplateRepositorySuite(t *testing.T) {
+	suite.Run(t, new(BlockTemplateRepositorySuite))
+}

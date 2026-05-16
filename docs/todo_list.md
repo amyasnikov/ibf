@@ -1,0 +1,6 @@
+# To-do list
+
+
+* Get rid of is_used mark. Use normal db relations **without cascasde** to detect files that should not be touched. This applies to validator files only, does not apply to tf files.
+* Introduce secrets
+* Introduce "delete preview" GET route for each entity to display the full set of objects supposed for deletion

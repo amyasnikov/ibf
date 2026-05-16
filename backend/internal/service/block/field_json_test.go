@@ -1,0 +1,52 @@
+package block
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
+)
+
+func TestUnmarshalFields(t *testing.T) {
+	t.Parallel()
+
+	fields, err := UnmarshalFields([]byte(`[
+		{"name":"region","type":"string","mode":"required","default":"us-east-1"},
+		{"name":"replicas","type":"number","mode":"optional","default":2,"min":1,"max":5},
+		{"name":"enabled","type":"boolean","mode":"hidden","default":true},
+		{"name":"aws","type":"provider","provider_type":7,"provider_alias":"aws"},
+		{"name":"network","type":"block","block_template":9,"block_accessor":"outputs.id"}
+	]`))
+
+	require.NoError(t, err)
+	require.Len(t, fields, 5)
+	assert.IsType(t, domainblock.StringField{}, fields[0])
+	assert.IsType(t, domainblock.NumberField{}, fields[1])
+	assert.IsType(t, domainblock.BooleanField{}, fields[2])
+	assert.IsType(t, domainblock.ProviderField{}, fields[3])
+	assert.IsType(t, domainblock.BlockField{}, fields[4])
+	assert.Equal(t, int64(7), fields[3].(domainblock.ProviderField).ProviderTypeID)
+	assert.Equal(t, int64(9), fields[4].(domainblock.BlockField).BlockTemplateID)
+}
+
+func TestUnmarshalFieldsInvalidType(t *testing.T) {
+	t.Parallel()
+
+	_, err := UnmarshalFields([]byte(`[{"name":"region","type":"nope"}]`))
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "form_fields: invalid schema")
+	assert.ErrorContains(t, err, "$[0].type: invalid field type")
+}
+
+func TestUnmarshalFieldsMissingType(t *testing.T) {
+	t.Parallel()
+
+	_, err := UnmarshalFields([]byte(`[{"name":"region"}]`))
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "form_fields: invalid schema")
+	assert.ErrorContains(t, err, "$[0].type: type is required for a field")
+}

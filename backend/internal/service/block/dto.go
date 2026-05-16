@@ -16,6 +16,30 @@ type BlockTemplateCreateRequest struct {
 	IaC        IaCCreateRequest        `json:"iac"         binding:"required"`
 }
 
+func (r *BlockTemplateCreateRequest) UnmarshalJSON(data []byte) error {
+	payload := struct {
+		Name       string                  `json:"name"`
+		FormFields json.RawMessage         `json:"form_fields"`
+		Validator  *ValidatorCreateRequest `json:"validator"`
+		IaC        IaCCreateRequest        `json:"iac"`
+	}{}
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return err
+	}
+	r.Name = payload.Name
+	r.Validator = payload.Validator
+	r.IaC = payload.IaC
+	r.FormFields = nil
+	if payload.FormFields != nil {
+		fields, err := UnmarshalFields(payload.FormFields)
+		if err != nil {
+			return err
+		}
+		r.FormFields = fields
+	}
+	return nil
+}
+
 type BlockTemplateCreateResponse struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -30,17 +54,28 @@ type BlockTemplateUpdateRequest struct {
 }
 
 func (r *BlockTemplateUpdateRequest) UnmarshalJSON(data []byte) error {
-	type updateRequest BlockTemplateUpdateRequest
 	payload := struct {
-		*updateRequest
-		Validator json.RawMessage `json:"validator"`
-	}{
-		updateRequest: (*updateRequest)(r),
-	}
+		Name       *string           `json:"name"`
+		FormFields json.RawMessage   `json:"form_fields"`
+		Validator  json.RawMessage   `json:"validator"`
+		IaC        *IaCUpdateRequest `json:"iac"`
+	}{}
+	r.Name = nil
+	r.FormFields = nil
+	r.IaC = nil
 	r.validatorSet = false
 	r.Validator = nil
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return err
+	}
+	r.Name = payload.Name
+	r.IaC = payload.IaC
+	if payload.FormFields != nil {
+		fields, err := UnmarshalFields(payload.FormFields)
+		if err != nil {
+			return err
+		}
+		r.FormFields = fields
 	}
 	if payload.Validator == nil {
 		return nil

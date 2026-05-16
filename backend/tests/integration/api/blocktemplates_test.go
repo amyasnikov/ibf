@@ -1,0 +1,419 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type BlockTemplateAPISuite struct {
+	helpers.APISuite
+	http           httpHelpers
+	teamID         int64
+	infraID        int64
+	dataSourceID   int64
+	providerTypeID int64
+}
+
+func (s *BlockTemplateAPISuite) SetupTest() {
+	s.TruncateTables(
+		"dynamic_relations",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"provider_types",
+		"infras",
+		"teams",
+	)
+	s.teamID = s.createTeam()
+	s.infraID = s.createInfra("core")
+	s.dataSourceID = s.createDataSource("modules")
+	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+}
+
+func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
+	ctx := context.Background()
+	targetID := s.createBlockTemplateViaRepo(ctx, "network", nil)
+	body := blockTemplateCreateRequest{
+		Name: "database",
+		FormFields: []map[string]any{
+			{"name": "region", "type": "string", "mode": "required"},
+			{
+				"name":           "aws",
+				"type":           "provider",
+				"provider_type":  s.providerTypeID,
+				"provider_alias": "aws",
+			},
+			{
+				"name":           "vpc",
+				"type":           "block",
+				"block_template": targetID,
+				"block_accessor": "outputs.id",
+			},
+		},
+		IaC: blockTemplateIaCRequest{
+			DataSourceID: s.dataSourceID,
+			Path:         "modules/database",
+		},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created blockTemplateCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.NotZero(created.ID)
+	s.Equal("database", created.Name)
+
+	got := s.fetchBlockTemplate(created.ID)
+	s.Equal("database", got.Name)
+	s.Equal(s.infraID, got.Infra.ID)
+	s.Equal(s.dataSourceID, got.IaC.DataSource.ID)
+	s.Equal("modules/database", got.IaC.Path)
+	s.JSONEq(
+		`[
+			{"name":"region","type":"string","mode":"required"},
+			{"name":"aws","type":"provider","mode":"","provider_type":`+fmt.Sprint(s.providerTypeID)+`,"provider_alias":"aws"},
+			{"name":"vpc","type":"block","mode":"","block_template":`+fmt.Sprint(targetID)+`,"block_accessor":"outputs.id"}
+		]`,
+		string(got.FormFields),
+	)
+	s.Equal(2, s.countDynamicRelations(created.ID))
+}
+
+func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations() {
+	ctx := context.Background()
+	firstTargetID := s.createBlockTemplateViaRepo(ctx, "network", nil)
+	secondTargetID := s.createBlockTemplateViaRepo(ctx, "cache", nil)
+	secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
+	id := s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{
+		domblock.ProviderField{
+			BaseField:      domblock.BaseField{Name: "aws"},
+			ProviderTypeID: s.providerTypeID,
+			ProviderAlias:  "aws",
+		},
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "vpc"},
+			BlockTemplateID: firstTargetID,
+			BlockAccessor:   "outputs.id",
+		},
+	})
+	s.Equal(2, s.countDynamicRelations(id))
+
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		blockTemplateUpdateRequest{
+			FormFields: []map[string]any{
+				{
+					"name":           "google",
+					"type":           "provider",
+					"provider_type":  secondProviderTypeID,
+					"provider_alias": "google",
+				},
+				{
+					"name":           "cache",
+					"type":           "block",
+					"block_template": secondTargetID,
+					"block_accessor": "outputs.id",
+				},
+			},
+		},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+	s.Equal(2, s.countDynamicRelations(id))
+	s.False(s.hasProviderTypeRelation(id, s.providerTypeID))
+	s.False(s.hasBlockTemplateRelation(id, firstTargetID))
+	s.True(s.hasProviderTypeRelation(id, secondProviderTypeID))
+	s.True(s.hasBlockTemplateRelation(id, secondTargetID))
+
+	resp = s.http.patchJSON(
+		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		blockTemplateUpdateRequest{FormFields: []map[string]any{}},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+	s.Equal(0, s.countDynamicRelations(id))
+}
+
+func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
+	body := blockTemplateCreateRequest{
+		Name: "database",
+		FormFields: []map[string]any{
+			{
+				"name":           "aws",
+				"type":           "provider",
+				"provider_type":  int64(999),
+				"provider_alias": "aws",
+			},
+		},
+		IaC: blockTemplateIaCRequest{
+			DataSourceID: s.dataSourceID,
+			Path:         "modules/database",
+		},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation failed")
+}
+
+func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
+	ctx := context.Background()
+	_ = s.createBlockTemplateViaRepo(ctx, "network", nil)
+	_ = s.createBlockTemplateViaRepo(ctx, "database", nil)
+	_ = s.createBlockTemplateViaRepo(ctx, "cache", nil)
+
+	firstPage := s.fetchBlockTemplatesPage(1, 2)
+	secondPage := s.fetchBlockTemplatesPage(2, 2)
+
+	s.False(firstPage.LastPage)
+	s.Equal(3, firstPage.Total)
+	s.Len(firstPage.Items, 2)
+
+	s.True(secondPage.LastPage)
+	s.Equal(3, secondPage.Total)
+	s.Len(secondPage.Items, 1)
+
+	filtered := s.fetchBlockTemplatesQuery(url.Values{"name": {"%data%"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal("database", filtered.Items[0].Name)
+}
+
+func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
+	ctx := context.Background()
+	id := s.createBlockTemplateViaRepo(ctx, "network", nil)
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	defer check.Body.Close()
+	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+type blockTemplateCreateRequest struct {
+	Name       string                  `json:"name"`
+	FormFields []map[string]any        `json:"form_fields"`
+	IaC        blockTemplateIaCRequest `json:"iac"`
+}
+
+type blockTemplateUpdateRequest struct {
+	Name       *string                  `json:"name,omitempty"`
+	FormFields []map[string]any         `json:"form_fields"`
+	IaC        *blockTemplateIaCRequest `json:"iac,omitempty"`
+}
+
+type blockTemplateIaCRequest struct {
+	DataSourceID int64  `json:"data_source"`
+	Path         string `json:"path"`
+}
+
+type blockTemplateCreateResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type blockTemplateResponse struct {
+	ID         int64                    `json:"id"`
+	Infra      jsonLink                 `json:"infra"`
+	Name       string                   `json:"name"`
+	FormFields json.RawMessage          `json:"form_fields"`
+	Validator  json.RawMessage          `json:"validator"`
+	IaC        blockTemplateIaCResponse `json:"iac"`
+	CreatedAt  time.Time                `json:"created_at"`
+	UpdatedAt  time.Time                `json:"updated_at"`
+}
+
+type blockTemplateIaCResponse struct {
+	DataSource jsonLink `json:"data_source"`
+	Path       string   `json:"path"`
+}
+
+func (s *BlockTemplateAPISuite) fetchBlockTemplate(id int64) blockTemplateResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got blockTemplateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *BlockTemplateAPISuite) fetchBlockTemplatesPage(page, size int) listResponse[blockTemplateResponse] {
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocktemplates?page=%d&size=%d", s.infraID, page, size))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[blockTemplateResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *BlockTemplateAPISuite) fetchBlockTemplatesQuery(q url.Values) listResponse[blockTemplateResponse] {
+	path := fmt.Sprintf("/api/v1/infras/%d/blocktemplates?%s", s.infraID, q.Encode())
+	resp := s.http.get(path)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got listResponse[blockTemplateResponse]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	return got
+}
+
+func (s *BlockTemplateAPISuite) assertBlockTemplateError(resp *http.Response, expected string) {
+	var errResp errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal(expected, errResp.Error)
+}
+
+func (s *BlockTemplateAPISuite) createBlockTemplateViaRepo(
+	ctx context.Context,
+	name string,
+	fields []domblock.Field,
+) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.BlockTemplateRepo().Create(ctx, s.infraID, domblock.BlockTemplate{
+		Name:       name,
+		FormFields: fields,
+		Module: domblock.IaCModule{
+			Path: "modules/" + name,
+			Source: datasource.GenericDataSource{
+				ID:   s.dataSourceID,
+				Name: "modules",
+			},
+		},
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *BlockTemplateAPISuite) createTeam() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"TST",
+		"Test Team",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateAPISuite) createInfra(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.teamID,
+		name,
+		name+" infra",
+		domaininfra.InfraTypeTerraform,
+		false,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateAPISuite) createDataSource(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, '{}') RETURNING id",
+		s.teamID,
+		name,
+		datasource.DataSourceTypeLocal,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateAPISuite) createProviderType(name, link, version string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		s.infraID,
+		name,
+		link,
+		version,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateAPISuite) countDynamicRelations(sourceBlockTemplateID int64) int {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"SELECT COUNT(*) FROM dynamic_relations WHERE src_block_template_id = $1",
+		sourceBlockTemplateID,
+	)
+	var count int
+	s.Require().NoError(row.Scan(&count))
+	return count
+}
+
+func (s *BlockTemplateAPISuite) hasProviderTypeRelation(sourceBlockTemplateID, providerTypeID int64) bool {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`SELECT EXISTS(
+			SELECT 1 FROM dynamic_relations
+			WHERE type = 'blocktemplate-providertype'
+			  AND src_block_template_id = $1
+			  AND dst_provider_type_id = $2
+		)`,
+		sourceBlockTemplateID,
+		providerTypeID,
+	)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func (s *BlockTemplateAPISuite) hasBlockTemplateRelation(sourceBlockTemplateID, targetBlockTemplateID int64) bool {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`SELECT EXISTS(
+			SELECT 1 FROM dynamic_relations
+			WHERE type = 'blocktemplate-blocktemplate'
+			  AND src_block_template_id = $1
+			  AND dst_block_template_id = $2
+		)`,
+		sourceBlockTemplateID,
+		targetBlockTemplateID,
+	)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func TestBlockTemplateAPISuite(t *testing.T) {
+	suite.Run(t, new(BlockTemplateAPISuite))
+}
