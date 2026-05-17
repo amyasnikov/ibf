@@ -56,11 +56,9 @@ func (r *BlockTemplateRepository) GetList(
 			"bt.infra_id",
 			"i.name",
 			"bt.name",
-			"bt.form_fields",
 			"bt.validator_type",
 			"bt.validator_file_id",
 			"vf.path",
-			"bt.validation_context",
 			"bt.iac_data_source_id",
 			"ds.name",
 			"bt.iac_path",
@@ -73,7 +71,7 @@ func (r *BlockTemplateRepository) GetList(
 		sm.LeftJoin("data_files AS vf").On(psql.Quote("bt", "validator_file_id").EQ(psql.Quote("vf", "id"))),
 	)
 	applyFilters(q, spec.Filters, "bt")
-	applyOrder(q, spec.OrderBy, "-created_at", "bt")
+	applyOrder(q, spec.OrderBy, "name", "bt")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -177,10 +175,6 @@ func (r *BlockTemplateRepository) Create(
 	}
 	result = result.WithObj(t)
 	result.SetLink("Infra", meta.Link{ID: infraID})
-	result.SetLink("DataSource", meta.Link{ID: t.Module.Source.ID, Name: t.Module.Source.Name})
-	if t.Validator != nil {
-		result.SetLink("ValidatorFile", meta.Link{ID: t.Validator.File.ID, Name: t.Validator.File.Path})
-	}
 	return result, nil
 }
 
@@ -264,11 +258,9 @@ func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTempl
 		&rec.infraID,
 		&rec.infraName,
 		&rec.template.Name,
-		&rec.formFieldsJSON,
 		&rec.validatorType,
 		&rec.validatorFileID,
 		&rec.validatorFilePath,
-		&rec.validationContextJSON,
 		&rec.dataSourceID,
 		&rec.dataSourceName,
 		&rec.template.Module.Path,
@@ -347,11 +339,7 @@ func (r scannedBlockTemplate) toMeta() (meta.WithMeta[domblock.BlockTemplate], e
 		r.createdAt,
 		r.updatedAt,
 		meta.RelatedField{FieldName: "Infra", ID: r.infraID, DisplayName: r.infraName},
-		meta.RelatedField{FieldName: "DataSource", ID: r.dataSourceID, DisplayName: r.dataSourceName},
 	)
-	if r.validatorFileID != nil {
-		result.SetLink("ValidatorFile", meta.Link{ID: *r.validatorFileID, Name: stringPtrValue(r.validatorFilePath)})
-	}
 	return result, nil
 }
 
@@ -419,10 +407,6 @@ func replaceBlockTemplateDynamicRelations(
 		ctx,
 		db,
 		dynamicBlockTemplate(t.ID),
-		[]string{
-			dynamicRelationBlockTemplateBlockTemplate,
-			dynamicRelationBlockTemplateProviderType,
-		},
 		relations,
 	)
 }

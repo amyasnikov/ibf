@@ -55,14 +55,7 @@ func metaBlockTemplate(tmpl domblock.BlockTemplate, now time.Time) meta.WithMeta
 		now,
 		now,
 		meta.RelatedField{FieldName: "Infra", ID: 3, DisplayName: "core"},
-		meta.RelatedField{FieldName: "DataSource", ID: tmpl.Module.Source.ID, DisplayName: tmpl.Module.Source.Name},
 	)
-	if tmpl.Validator != nil {
-		item.SetLink(
-			"ValidatorFile",
-			meta.Link{ID: tmpl.Validator.File.ID, Name: tmpl.Validator.File.Path},
-		)
-	}
 	return item
 }
 

@@ -147,10 +147,6 @@ func (r *UserRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-type scannable interface {
-	Scan(dest ...any) error
-}
-
 func scanUser(row scannable) (meta.WithMeta[user.User], error) {
 	var u user.User
 	var createdAt, updatedAt time.Time

@@ -65,7 +65,7 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 		s.Require().NoError(err)
 		s.NotZero(created.Obj.ID)
 		s.Equal(s.infraID, created.GetLink("Infra").ID)
-		s.Equal(s.dataSourceID, created.GetLink("DataSource").ID)
+		s.Equal(s.dataSourceID, created.Obj.Module.Source.ID)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
@@ -89,6 +89,15 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 		)
 		s.Require().NoError(err)
 		s.Len(list.Items, 2)
+		foundDatabase := false
+		for _, item := range list.Items {
+			if item.Obj.Name != "database" {
+				continue
+			}
+			foundDatabase = true
+			s.Nil(item.Obj.FormFields)
+		}
+		s.True(foundDatabase)
 	})
 }
 

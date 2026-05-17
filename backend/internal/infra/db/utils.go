@@ -6,6 +6,10 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 )
 
+type scannable interface {
+	Scan(dest ...any) error
+}
+
 func getPageOffset(page, pageSize int) int {
 	if page < 1 {
 		page = 1

@@ -3,13 +3,17 @@ package db
 import (
 	"context"
 	"fmt"
+
+	mapset "github.com/deckarep/golang-set/v2"
 )
 
+type dynamicRelationType string
+
 const (
-	dynamicRelationBlockTemplateBlockTemplate = "blocktemplate-blocktemplate"
-	dynamicRelationBlockTemplateProviderType  = "blocktemplate-providertype"
-	dynamicRelationBlockBlock                 = "block-block"
-	dynamicRelationBlockProvider              = "block-provider"
+	dynamicRelationBlockTemplateBlockTemplate dynamicRelationType = "blocktemplate-blocktemplate"
+	dynamicRelationBlockTemplateProviderType  dynamicRelationType = "blocktemplate-providertype"
+	dynamicRelationBlockBlock                 dynamicRelationType = "block-block"
+	dynamicRelationBlockProvider              dynamicRelationType = "block-provider"
 )
 
 type dynamicRelationEndpoint struct {
@@ -28,7 +32,7 @@ func dynamicProviderType(id int64) dynamicRelationEndpoint {
 }
 
 type dynamicRelationRow struct {
-	relationType string
+	relationType dynamicRelationType
 	target       dynamicRelationEndpoint
 }
 
@@ -36,25 +40,20 @@ func replaceDynamicRelations(
 	ctx context.Context,
 	db *connProxy,
 	source dynamicRelationEndpoint,
-	relationTypes []string,
 	relations []dynamicRelationRow,
 ) error {
-	if len(relationTypes) == 0 {
-		return nil
-	}
 	where, sourceID, err := sourceWhere(source)
 	if err != nil {
 		return err
 	}
 	if _, err := db.getExec().Exec(
 		ctx,
-		fmt.Sprintf("DELETE FROM dynamic_relations WHERE %s AND type = ANY($2::varchar[])", where),
+		fmt.Sprintf("DELETE FROM dynamic_relations WHERE %s", where),
 		sourceID,
-		relationTypes,
 	); err != nil {
 		return err
 	}
-	for _, relation := range uniqueDynamicRelations(relations) {
+	for _, relation := range mapset.NewSet(relations...).ToSlice() {
 		if err := insertDynamicRelation(ctx, db, source, relation); err != nil {
 			return err
 		}
@@ -101,19 +100,6 @@ func insertDynamicRelation(
 		int64Ptr(relation.target.providerTypeID),
 	)
 	return err
-}
-
-func uniqueDynamicRelations(relations []dynamicRelationRow) []dynamicRelationRow {
-	seen := make(map[dynamicRelationRow]struct{}, len(relations))
-	result := make([]dynamicRelationRow, 0, len(relations))
-	for _, relation := range relations {
-		if _, ok := seen[relation]; ok {
-			continue
-		}
-		seen[relation] = struct{}{}
-		result = append(result, relation)
-	}
-	return result
 }
 
 func int64Ptr(v int64) *int64 {

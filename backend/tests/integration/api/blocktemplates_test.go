@@ -198,6 +198,44 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
 	s.Equal("database", filtered.Items[0].Name)
 }
 
+func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
+	ctx := context.Background()
+	validatorFileID := s.createDataFile("validate.js", []byte("function validate(values, context) { return null; }"))
+	validator := domblock.NewJSValidator(
+		datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
+		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
+		0,
+	)
+	id := s.createBlockTemplateWithValidatorViaRepo(
+		ctx,
+		"database",
+		[]domblock.Field{domblock.StringField{BaseField: domblock.BaseField{Name: "region"}}},
+		validator,
+	)
+
+	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocktemplates?page=1&size=10", s.infraID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var page listResponse[map[string]json.RawMessage]
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&page))
+	s.Require().Len(page.Items, 1)
+	_, hasFormFields := page.Items[0]["form_fields"]
+	s.False(hasFormFields)
+	validatorPayload := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal(page.Items[0]["validator"], &validatorPayload))
+	_, hasContext := validatorPayload["context"]
+	s.False(hasContext)
+
+	detail := s.fetchBlockTemplate(id)
+	s.NotEmpty(detail.FormFields)
+	detailValidator := struct {
+		Context map[string]any `json:"context"`
+	}{}
+	s.Require().NoError(json.Unmarshal(detail.Validator, &detailValidator))
+	s.Equal(map[string]any{"env": "prod"}, detailValidator.Context)
+}
+
 func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
 	ctx := context.Background()
 	id := s.createBlockTemplateViaRepo(ctx, "network", nil)
@@ -291,6 +329,15 @@ func (s *BlockTemplateAPISuite) createBlockTemplateViaRepo(
 	name string,
 	fields []domblock.Field,
 ) int64 {
+	return s.createBlockTemplateWithValidatorViaRepo(ctx, name, fields, nil)
+}
+
+func (s *BlockTemplateAPISuite) createBlockTemplateWithValidatorViaRepo(
+	ctx context.Context,
+	name string,
+	fields []domblock.Field,
+	validator *domblock.Validator,
+) int64 {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
@@ -299,6 +346,7 @@ func (s *BlockTemplateAPISuite) createBlockTemplateViaRepo(
 	created, err := uow.BlockTemplateRepo().Create(ctx, s.infraID, domblock.BlockTemplate{
 		Name:       name,
 		FormFields: fields,
+		Validator:  validator,
 		Module: domblock.IaCModule{
 			Path: "modules/" + name,
 			Source: datasource.GenericDataSource{
@@ -309,6 +357,27 @@ func (s *BlockTemplateAPISuite) createBlockTemplateViaRepo(
 	})
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *BlockTemplateAPISuite) createDataFile(path string, data []byte) int64 {
+	df := datasource.DataFile{
+		Path: path,
+		Data: data,
+	}
+	s.Require().NoError(df.CalculateChecksum())
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO data_files (data_source_id, path, checksum, data, is_used)
+		 VALUES ($1, $2, $3, $4, TRUE)
+		 RETURNING id`,
+		s.dataSourceID,
+		df.Path,
+		df.Checksum,
+		df.Data,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func (s *BlockTemplateAPISuite) createTeam() int64 {

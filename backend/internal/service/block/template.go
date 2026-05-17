@@ -409,9 +409,9 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 		Name:       item.Obj.Name,
 		Infra:      item.GetLink("Infra"),
 		FormFields: item.Obj.FormFields,
-		Validator:  mapValidator(item.Obj.Validator, item.GetLink("ValidatorFile")),
+		Validator:  mapValidator(item.Obj.Validator),
 		IaC: IaC{
-			DataSource: mapDataSourceLink(item.Obj.Module.Source, item.GetLink("DataSource")),
+			DataSource: mapDataSourceLink(item.Obj.Module.Source),
 			Path:       item.Obj.Module.Path,
 		},
 		CreatedAt: item.CreatedAt,
@@ -419,24 +419,18 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 	}
 }
 
-func mapValidator(validator *domblock.Validator, fileLink meta.Link) Validator {
+func mapValidator(validator *domblock.Validator) Validator {
 	if validator == nil {
 		return Validator{}
 	}
-	if fileLink.IsEmpty() && validator.File.ID > 0 {
-		fileLink = meta.Link{ID: validator.File.ID, Name: validator.File.Path}
-	}
 	return Validator{
 		Type:    string(validator.Type),
-		File:    fileLink,
+		File:    meta.Link{ID: validator.File.ID, Name: validator.File.Path},
 		Context: validator.Context.UserContext,
 	}
 }
 
-func mapDataSourceLink(source datasource.GenericDataSource, link meta.Link) meta.Link {
-	if !link.IsEmpty() {
-		return link
-	}
+func mapDataSourceLink(source datasource.GenericDataSource) meta.Link {
 	if source.ID == 0 {
 		return meta.EmptyLink
 	}

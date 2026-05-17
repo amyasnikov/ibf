@@ -100,7 +100,7 @@ type BlockTemplate struct {
 	ID         int64               `json:"id"`
 	Name       string              `json:"name"`
 	Infra      meta.Link           `json:"infra"`
-	FormFields []domainblock.Field `json:"form_fields"`
+	FormFields []domainblock.Field `json:"form_fields,omitempty"`
 	Validator  Validator           `json:"validator"`
 	IaC        IaC                 `json:"iac"`
 	CreatedAt  time.Time           `json:"created_at"`
@@ -122,7 +122,7 @@ type ValidatorUpdateRequest struct {
 type Validator struct {
 	Type    string         `json:"type"`
 	File    meta.Link      `json:"file"`
-	Context map[string]any `json:"context"`
+	Context map[string]any `json:"context,omitempty"`
 }
 
 type IaCCreateRequest struct {
