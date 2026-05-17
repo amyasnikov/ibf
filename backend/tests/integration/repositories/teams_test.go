@@ -122,7 +122,7 @@ func (s *TeamRepositorySuite) TestGetByIDNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		_, err := repo.GetByID(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -149,7 +149,7 @@ func (s *TeamRepositorySuite) TestUpdateNotFound() {
 		t := newTeam("ALPHA", "Alpha Team")
 		t.ID = 999
 		err := repo.Update(ctx, t)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -163,7 +163,7 @@ func (s *TeamRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -171,7 +171,7 @@ func (s *TeamRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		err := repo.Delete(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

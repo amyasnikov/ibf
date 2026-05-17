@@ -1,11 +1,10 @@
 package infra
 
 import (
-	"bytes"
-	"encoding/json"
 	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type InfraCreateRequest struct {
@@ -60,9 +59,9 @@ type InfraTenantCreateResponse struct {
 }
 
 type InfraTenantUpdateRequest struct {
-	Name         *string       `json:"name"`
-	Deduplicator *string       `json:"deduplicator"`
-	GrantedTo    optionalInt64 `json:"granted_to"`
+	Name         *string               `json:"name"`
+	Deduplicator *string               `json:"deduplicator"`
+	GrantedTo    service.OptionalInt64 `json:"granted_to"`
 }
 
 type InfraTenant struct {
@@ -73,31 +72,4 @@ type InfraTenant struct {
 	Deduplicator string    `json:"deduplicator"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
-}
-
-type optionalInt64 struct {
-	set   bool
-	value *int64
-}
-
-func (o *optionalInt64) UnmarshalJSON(data []byte) error {
-	o.set = true
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		o.value = nil
-		return nil
-	}
-	var value int64
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	o.value = &value
-	return nil
-}
-
-func (o optionalInt64) isSet() bool {
-	return o.set
-}
-
-func (o optionalInt64) valuePtr() *int64 {
-	return o.value
 }

@@ -24,6 +24,9 @@ type BlockTemplate struct {
 	Validator  *Validator
 }
 
+func (b BlockTemplate) GetID() int64             { return b.ID }
+func (b BlockTemplate) GetType() meta.EntityType { return meta.EntityTypeBlockTemplate }
+
 func (b *BlockTemplate) validateName() error {
 	if err := meta.ValidateFieldLength("name", b.Name, 1, 100); err != nil {
 		return err
@@ -38,6 +41,9 @@ func (b *BlockTemplate) validateName() error {
 }
 
 func (b *BlockTemplate) validateFields() error {
+	if b.FormFields == nil {
+		return meta.NewFieldError("form_fields", "must not be null")
+	}
 	schemaErrors := []meta.SchemaError{}
 	for _, field := range b.FormFields {
 		if err := field.Validate(); err != nil {
@@ -85,4 +91,18 @@ func (b *BlockTemplate) Validate() error {
 
 func (b BlockTemplate) ValidateValues(values map[string]any) error {
 	return b.Validator.validateValues(values)
+}
+
+func (b BlockTemplate) GetRelationFields() <-chan RelationField {
+	ch := make(chan RelationField)
+
+	go func() {
+		for _, f := range b.FormFields {
+			if f.GetType() == FieldTypeProvider || f.GetType() == FieldTypeBlock {
+				ch <- f.(RelationField)
+			}
+		}
+		close(ch)
+	}()
+	return ch
 }

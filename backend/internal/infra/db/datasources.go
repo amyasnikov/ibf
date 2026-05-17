@@ -239,7 +239,7 @@ func (r *DataSourceRepository) getOne(
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[datasource.GenericDataSource]{}, ErrNotFound
+			return meta.WithMeta[datasource.GenericDataSource]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
@@ -310,7 +310,7 @@ func (r *DataSourceRepository) Update(ctx context.Context, ds datasource.Generic
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -335,7 +335,7 @@ func (r *DataSourceRepository) UpdateFields(ctx context.Context, id int64, field
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -346,7 +346,7 @@ func (r *DataSourceRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }

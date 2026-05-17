@@ -128,8 +128,8 @@ func (s *InfraTenantService) Update(
 		}
 
 		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
-		if request.GrantedTo.isSet() {
-			grantedToID = request.GrantedTo.valuePtr()
+		if request.GrantedTo.IsSet() {
+			grantedToID = request.GrantedTo.ValuePtr()
 			if grantedToID != nil && *grantedToID <= 0 {
 				return meta.NewEntityValErrorField("InfraTenant", "granted_to", "must be greater than 0")
 			}

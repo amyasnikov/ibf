@@ -80,7 +80,7 @@ func (s *InfraRepositorySuite) TestGetByIDNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
 		_, err := repo.GetByID(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -136,7 +136,7 @@ func (s *InfraRepositorySuite) TestUpdateNotFound() {
 		i := newInfra("core", "Core infra", true)
 		i.ID = 999
 		err := repo.Update(ctx, s.teamID, i)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -150,7 +150,7 @@ func (s *InfraRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -158,7 +158,7 @@ func (s *InfraRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
 		err := repo.Delete(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

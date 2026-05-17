@@ -238,7 +238,7 @@ func (s *DataFileRepositorySuite) TestDelete() {
 
 	s.withRepo(ctx, func(repo repository.DataFileRepository) {
 		_, err := repo.GetByID(ctx, fileID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

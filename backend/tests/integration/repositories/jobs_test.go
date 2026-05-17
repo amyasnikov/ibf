@@ -107,7 +107,7 @@ func (s *JobRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = repo.GetByID(ctx, created.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

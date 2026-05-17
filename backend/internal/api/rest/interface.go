@@ -10,6 +10,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
+	blocksvc "github.com/amyasnikov/iacinator/internal/service/block"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	infsvc "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -163,4 +164,27 @@ type ProviderTypeService interface {
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 	ScheduleSchemaSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
+}
+
+type BlockTemplateService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[blocksvc.BlockTemplate], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.BlockTemplate, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		infraID int64,
+		request blocksvc.BlockTemplateCreateRequest,
+	) (blocksvc.BlockTemplateCreateResponse, error)
+	Update(
+		ctx context.Context,
+		caller user.User,
+		id int64,
+		request blocksvc.BlockTemplateUpdateRequest,
+	) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 }

@@ -201,7 +201,7 @@ func (r *DataFileRepository) GetByID(
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[datasource.DataFile]{}, ErrNotFound
+			return meta.WithMeta[datasource.DataFile]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[datasource.DataFile]{}, err
 	}
@@ -256,7 +256,7 @@ func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.Dat
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -267,7 +267,7 @@ func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }

@@ -121,7 +121,7 @@ func (r *TeamRepository) Update(ctx context.Context, t team.Team) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -132,7 +132,7 @@ func (r *TeamRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -238,7 +238,7 @@ func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {
 		&createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[team.Team]{}, ErrNotFound
+			return meta.WithMeta[team.Team]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[team.Team]{}, err
 	}

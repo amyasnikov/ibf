@@ -14,7 +14,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
@@ -52,7 +52,7 @@ func handleError(c *gin.Context, err error) {
 		c.JSON(http.StatusRequestTimeout, gin.H{"error": "request timed out"})
 		return
 	}
-	if errors.Is(err, db.ErrNotFound) {
+	if errors.Is(err, repository.ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}

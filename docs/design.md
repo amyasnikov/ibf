@@ -127,7 +127,8 @@ Block
 - values (Json)
 
 
-# this model is required for one purpose - to track dependencies when an object is gonna be deleted
+this model is required for one purpose - to track dependencies when an object is gonna be deleted
+
 DynamicRelation
 - id
 - type  # block-block, block-provider, blocktemplate-blocktemplate, blocktemplate-providertype

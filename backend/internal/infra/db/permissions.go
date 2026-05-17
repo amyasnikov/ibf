@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type PermissionRepository struct {
@@ -40,6 +41,8 @@ var granteeTeamQueries = map[meta.EntityType]string{
 
 var granteeMultiTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfra: `SELECT granted_to FROM infra_tenants WHERE infra_id = $1`,
+	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
+		JOIN infra_tenants it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
 }
 
 func (r *PermissionRepository) GetOwnerTeamID(
@@ -58,7 +61,7 @@ func (r *PermissionRepository) GetOwnerTeamID(
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, ErrNotFound
+			return 0, repository.ErrNotFound
 		}
 		return 0, err
 	}
@@ -78,7 +81,7 @@ func (r *PermissionRepository) GetGranteeTeamID(
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, ErrNotFound
+			return 0, repository.ErrNotFound
 		}
 		return 0, err
 	}

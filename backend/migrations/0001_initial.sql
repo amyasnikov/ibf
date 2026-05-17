@@ -127,7 +127,79 @@ CREATE TABLE data_files (
 CREATE INDEX data_files_data_source_id_created_at_idx
     ON data_files (data_source_id, created_at DESC);
 
+CREATE TABLE block_templates (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    form_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+    validator_type VARCHAR(64) NOT NULL,
+    validator_file_id BIGINT NULL REFERENCES data_files(id),
+    validation_context JSONB NOT NULL DEFAULT '{}'::jsonb,
+    iac_data_source_id BIGINT NOT NULL REFERENCES data_sources(id),
+    iac_path TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT block_templates_infra_name_uniq UNIQUE (infra_id, name)
+);
+
+CREATE TABLE blocks (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    tenant_id BIGINT NOT NULL REFERENCES infra_tenants(id) ON DELETE CASCADE,
+    block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
+    values JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT blocks_tenant_name_uniq UNIQUE (tenant_id, name)
+);
+
+CREATE TABLE dynamic_relations (
+    id BIGSERIAL PRIMARY KEY,
+    type VARCHAR(64) NOT NULL,
+    src_block_template_id BIGINT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
+    src_block_id BIGINT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    dst_block_template_id BIGINT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
+    dst_block_id BIGINT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    dst_provider_id BIGINT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    dst_provider_type_id BIGINT NULL REFERENCES provider_types(id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX dynamic_relations_block_block_uniq
+    ON dynamic_relations (src_block_id, dst_block_id)
+    WHERE type = 'block-block';
+
+CREATE UNIQUE INDEX dynamic_relations_block_provider_uniq
+    ON dynamic_relations (src_block_id, dst_provider_id)
+    WHERE type = 'block-provider';
+
+CREATE UNIQUE INDEX dynamic_relations_blocktemplate_blocktemplate_uniq
+    ON dynamic_relations (src_block_template_id, dst_block_template_id)
+    WHERE type = 'blocktemplate-blocktemplate';
+
+CREATE UNIQUE INDEX dynamic_relations_blocktemplate_providertype_uniq
+    ON dynamic_relations (src_block_template_id, dst_provider_type_id)
+    WHERE type = 'blocktemplate-providertype';
+
+CREATE INDEX dynamic_relations_dst_block_id_idx
+    ON dynamic_relations (dst_block_id)
+    WHERE dst_block_id IS NOT NULL;
+
+CREATE INDEX dynamic_relations_dst_block_template_id_idx
+    ON dynamic_relations (dst_block_template_id)
+    WHERE dst_block_template_id IS NOT NULL;
+
+CREATE INDEX dynamic_relations_dst_provider_id_idx
+    ON dynamic_relations (dst_provider_id)
+    WHERE dst_provider_id IS NOT NULL;
+
+CREATE INDEX dynamic_relations_dst_provider_type_id_idx
+    ON dynamic_relations (dst_provider_type_id)
+    WHERE dst_provider_type_id IS NOT NULL;
+
 -- +goose Down
+DROP TABLE IF EXISTS dynamic_relations;
+DROP TABLE IF EXISTS blocks;
+DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;

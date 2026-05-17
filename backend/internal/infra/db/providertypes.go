@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
@@ -153,7 +154,7 @@ func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.Provide
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -176,7 +177,7 @@ func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fie
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -187,9 +188,16 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *ProviderTypeRepository) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	return existingIDs(ctx, r.db, "SELECT id FROM provider_types WHERE id = ANY($1::bigint[])", ids)
 }
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
@@ -216,7 +224,7 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		&lastSyncJobID,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.ProviderType]{}, ErrNotFound
+			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}

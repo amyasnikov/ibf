@@ -135,7 +135,7 @@ func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infr
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -146,7 +146,7 @@ func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return ErrNotFound
+		return repository.ErrNotFound
 	}
 	return nil
 }
@@ -170,7 +170,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[infra.Infra]{}, ErrNotFound
+			return meta.WithMeta[infra.Infra]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[infra.Infra]{}, err
 	}

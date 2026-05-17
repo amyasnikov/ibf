@@ -5,8 +5,8 @@ go 1.26.0
 require (
 	github.com/dop251/goja v0.0.0-20260311135729-065cd970411c
 	github.com/gin-contrib/cors v1.7.6
-	github.com/go-playground/validator/v10 v10.27.0
 	github.com/go-git/go-git/v5 v5.16.5
+	github.com/go-playground/validator/v10 v10.27.0
 	github.com/hashicorp/terraform-json v0.27.2
 	github.com/riverqueue/river/rivertype v0.30.1
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1
@@ -105,6 +105,7 @@ require (
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/ugorji/go/codec v1.3.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
+	go.mongodb.org/mongo-driver v1.17.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.1.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.49.0 // indirect
 	go.opentelemetry.io/otel v1.37.0 // indirect
@@ -129,6 +130,7 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.0
 	github.com/cloudflare/circl v1.6.1 // indirect
 	github.com/cyphar/filepath-securejoin v0.4.1 // indirect
+	github.com/deckarep/golang-set/v2 v2.9.0
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/gin-gonic/gin v1.11.0
 	github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 // indirect

@@ -74,7 +74,7 @@ Here is the algorithm:
 
 To keep db integrity and avoid references to non-existent objects DynamicRelations table is introduced. It is populated each time the following entities get created/updated
 1. Block template with reference to provider type
-2. Block template with reference to another block
+2. Block template with reference to another block template
 3. Block with reference to provider
 4. BLock with refence to another block
 

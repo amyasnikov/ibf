@@ -1,0 +1,38 @@
+package block
+
+import (
+	"context"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
+)
+
+type BlockTemplateUoW interface {
+	service.BaseUoW
+	BlockTemplateRepo() repository.BlockTemplateRepository
+	DataFileRepo() repository.DataFileRepository
+	DataSourceRepo() repository.DataSourceRepository
+	PermissionRepo() repository.PermissionRepository
+	ProviderTypeRepo() repository.ProviderTypeRepository
+}
+
+type WithBlockTemplateUoW func(context.Context, func(BlockTemplateUoW) error) error
+
+type InfraOwnerAuthorizer interface {
+	RequireOwner(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+	RequireAnyGrantee(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+}

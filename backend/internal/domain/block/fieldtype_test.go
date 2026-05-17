@@ -87,22 +87,25 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		want string
+		name          string
+		wantValuePath string
+		wantFieldPath string
 	}{
-		{name: "region", want: "$.region"},
-		{name: "_region1", want: "$._region1"},
-		{name: "region name", want: `$["region name"]`},
-		{name: "region-name", want: `$["region-name"]`},
-		{name: `region"name`, want: `$["region\"name"]`},
+		{name: "region", wantValuePath: "$.region", wantFieldPath: "$.[?(@.name == 'region')]"},
+		{name: "_region1", wantValuePath: "$._region1", wantFieldPath: "$.[?(@.name == '_region1')]"},
+		{name: "region name", wantValuePath: `$["region name"]`, wantFieldPath: "$.[?(@.name == 'region name')]"},
+		{name: "region-name", wantValuePath: `$["region-name"]`, wantFieldPath: "$.[?(@.name == 'region-name')]"},
+		{name: `region"name`, wantValuePath: `$["region\"name"]`, wantFieldPath: `$.[?(@.name == 'region"name')]`},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tt.want, valuePath(tt.name))
-			assert.Equal(t, tt.want, BaseField{Name: tt.name}.nameAsPath())
+			field := BaseField{Name: tt.name}
+			assert.Equal(t, tt.wantValuePath, valuePath(tt.name))
+			assert.Equal(t, tt.wantValuePath, field.nameAsValuePath())
+			assert.Equal(t, tt.wantFieldPath, field.nameAsFieldPath())
 		})
 	}
 }

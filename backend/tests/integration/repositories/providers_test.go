@@ -90,7 +90,7 @@ func (s *ProviderRepositorySuite) TestGetByIDNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		_, err := repo.GetByID(ctx, 999)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 
@@ -135,7 +135,7 @@ func (s *ProviderRepositorySuite) TestDelete() {
 		s.Require().NoError(err)
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
-		s.Require().True(errors.Is(err, db.ErrNotFound))
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 	})
 }
 

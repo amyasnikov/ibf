@@ -14,6 +14,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
+	svcblock "github.com/amyasnikov/iacinator/internal/service/block"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -83,6 +84,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addInfraTenants(protected, pool, authorizer)
 	c.addProviderTypes(protected, pool, runner, authorizer)
 	c.addProviders(protected, pool, authorizer)
+	c.addBlockTemplates(protected, pool, authorizer)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
@@ -241,5 +243,21 @@ func (c WebServerConfig) addProviderTypes(
 	})
 	svc := svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, runner, authorizer)
 	ctrl := rest.NewProviderTypeController(svc)
+	ctrl.Register(r)
+}
+
+func (c WebServerConfig) addBlockTemplates(
+	r gin.IRouter,
+	pool *pgxpool.Pool,
+	authorizer *authz.Authorizer,
+) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcblock.BlockTemplateUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcblock.BlockTemplateUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := svcblock.NewBlockTemplateService(withReadUoW, withWriteUoW, authorizer)
+	ctrl := rest.NewBlockTemplateController(svc)
 	ctrl.Register(r)
 }
