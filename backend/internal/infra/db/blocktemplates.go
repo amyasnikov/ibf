@@ -272,7 +272,7 @@ func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTempl
 		}
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
-	return rec.toMeta()
+	return rec.toListMeta()
 }
 
 func scanBlockTemplateDetail(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
@@ -307,11 +307,19 @@ func (r scannedBlockTemplate) toMeta() (meta.WithMeta[domblock.BlockTemplate], e
 	if err != nil {
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
+	r.template.FormFields = fields
+	return r.toMetaWithTemplate()
+}
+
+func (r scannedBlockTemplate) toListMeta() (meta.WithMeta[domblock.BlockTemplate], error) {
+	return r.toMetaWithTemplate()
+}
+
+func (r scannedBlockTemplate) toMetaWithTemplate() (meta.WithMeta[domblock.BlockTemplate], error) {
 	validationContext, err := parseValidationContext(r.validationContextJSON)
 	if err != nil {
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
-	r.template.FormFields = fields
 	r.template.Module.Source = datasource.GenericDataSource{
 		ID:   r.dataSourceID,
 		Name: r.dataSourceName,
@@ -345,7 +353,7 @@ func (r scannedBlockTemplate) toMeta() (meta.WithMeta[domblock.BlockTemplate], e
 
 func blockTemplateFieldsBytes(fields []domblock.Field) ([]byte, error) {
 	if fields == nil {
-		fields = []domblock.Field{}
+		return nil, meta.NewFieldError("form_fields", "must not be null")
 	}
 	return json.Marshal(fields)
 }

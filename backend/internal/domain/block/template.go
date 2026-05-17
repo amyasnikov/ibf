@@ -41,6 +41,9 @@ func (b *BlockTemplate) validateName() error {
 }
 
 func (b *BlockTemplate) validateFields() error {
+	if b.FormFields == nil {
+		return meta.NewFieldError("form_fields", "must not be null")
+	}
 	schemaErrors := []meta.SchemaError{}
 	for _, field := range b.FormFields {
 		if err := field.Validate(); err != nil {

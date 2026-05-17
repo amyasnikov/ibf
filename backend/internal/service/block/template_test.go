@@ -333,16 +333,17 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	now := time.Now().UTC()
 	name := "network_v2"
 	path := "modules/network-v2"
-	request := BlockTemplateUpdateRequest{
-		Name: &name,
-		FormFields: []domblock.Field{
-			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "aws"},
-				ProviderTypeID: 5,
-				ProviderAlias:  "aws",
-			},
+	formFields := []domblock.Field{
+		domblock.ProviderField{
+			BaseField:      domblock.BaseField{Name: "aws"},
+			ProviderTypeID: 5,
+			ProviderAlias:  "aws",
 		},
-		IaC: &IaCUpdateRequest{Path: &path},
+	}
+	request := BlockTemplateUpdateRequest{
+		Name:       &name,
+		FormFields: &formFields,
+		IaC:        &IaCUpdateRequest{Path: &path},
 	}
 	var updated domblock.BlockTemplate
 	var updateInfraID int64

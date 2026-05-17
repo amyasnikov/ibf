@@ -48,7 +48,7 @@ func (s *BlockTemplateAPISuite) SetupTest() {
 
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 	ctx := context.Background()
-	targetID := s.createBlockTemplateViaRepo(ctx, "network", nil)
+	targetID := s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
 	body := blockTemplateCreateRequest{
 		Name: "database",
 		FormFields: []map[string]any{
@@ -99,8 +99,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 
 func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations() {
 	ctx := context.Background()
-	firstTargetID := s.createBlockTemplateViaRepo(ctx, "network", nil)
-	secondTargetID := s.createBlockTemplateViaRepo(ctx, "cache", nil)
+	firstTargetID := s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
+	secondTargetID := s.createBlockTemplateViaRepo(ctx, "cache", []domblock.Field{})
 	secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
 	id := s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{
 		domblock.ProviderField{
@@ -175,11 +175,40 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 	s.assertBlockTemplateError(resp, "validation failed")
 }
 
+func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJSON() {
+	tests := []struct {
+		name       string
+		formFields any
+	}{
+		{name: "null", formFields: nil},
+		{name: "empty string", formFields: ""},
+	}
+
+	for _, test := range tests {
+		s.Run(test.name, func() {
+			body := map[string]any{
+				"name":        "database",
+				"form_fields": test.formFields,
+				"iac": map[string]any{
+					"data_source": s.dataSourceID,
+					"path":        "modules/database",
+				},
+			}
+
+			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+			defer resp.Body.Close()
+
+			s.Equal(http.StatusBadRequest, resp.StatusCode)
+			s.assertBlockTemplateError(resp, "validation failed")
+		})
+	}
+}
+
 func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
 	ctx := context.Background()
-	_ = s.createBlockTemplateViaRepo(ctx, "network", nil)
-	_ = s.createBlockTemplateViaRepo(ctx, "database", nil)
-	_ = s.createBlockTemplateViaRepo(ctx, "cache", nil)
+	_ = s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
+	_ = s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{})
+	_ = s.createBlockTemplateViaRepo(ctx, "cache", []domblock.Field{})
 
 	firstPage := s.fetchBlockTemplatesPage(1, 2)
 	secondPage := s.fetchBlockTemplatesPage(2, 2)
@@ -238,7 +267,7 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 
 func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
 	ctx := context.Background()
-	id := s.createBlockTemplateViaRepo(ctx, "network", nil)
+	id := s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
 
 	resp := s.http.delete(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
 	defer resp.Body.Close()

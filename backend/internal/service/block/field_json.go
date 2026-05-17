@@ -13,7 +13,7 @@ import (
 
 func UnmarshalFields(data []byte) ([]domainblock.Field, error) {
 	rawFields, err := rawFieldPayloads(data)
-	if err != nil || rawFields == nil {
+	if err != nil {
 		return nil, err
 	}
 
@@ -30,14 +30,29 @@ func UnmarshalFields(data []byte) ([]domainblock.Field, error) {
 func rawFieldPayloads(data []byte) ([]json.RawMessage, error) {
 	data = bytes.TrimSpace(data)
 	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
-		return nil, nil
+		return nil, formFieldsArrayError()
 	}
 
 	var rawFields []json.RawMessage
 	if err := json.Unmarshal(data, &rawFields); err != nil {
+		if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+			return nil, formFieldsArrayError()
+		}
 		return nil, err
 	}
+	if rawFields == nil {
+		return nil, formFieldsArrayError()
+	}
 	return rawFields, nil
+}
+
+func formFieldsArrayError() error {
+	return meta.NewFieldSchemaError("form_fields", []meta.SchemaError{
+		{
+			Path:    "$",
+			Message: "must be a JSON array",
+		},
+	})
 }
 
 func unmarshalFieldPayloads(rawFields []json.RawMessage) ([]domainblock.Field, []meta.SchemaError, error) {
@@ -114,6 +129,9 @@ func unmarshalConcreteField[T domainblock.Field](data []byte) (domainblock.Field
 }
 
 func indexedFieldSchemaError(index int, schemaError meta.SchemaError) meta.SchemaError {
+	if strings.HasPrefix(schemaError.Path, "$[") {
+		return schemaError
+	}
 	schemaError.Path = fmt.Sprintf("$[%d]%s", index, strings.TrimPrefix(schemaError.Path, "$"))
 	return schemaError
 }

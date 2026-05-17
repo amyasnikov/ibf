@@ -45,7 +45,7 @@ func (s *BlockTemplateRepositorySuite) SetupTest() {
 func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		target, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		target, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
 
 		tmpl := s.newBlockTemplate("database", []domblock.Field{
@@ -104,9 +104,9 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		firstTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		firstTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
-		secondTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("cache", nil))
+		secondTarget, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("cache", []domblock.Field{}))
 		s.Require().NoError(err)
 		secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
 
@@ -153,7 +153,7 @@ func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate()
 		s.True(s.hasProviderTypeRelation(created.Obj.ID, secondProviderTypeID))
 		s.True(s.hasBlockTemplateRelation(created.Obj.ID, secondTarget.Obj.ID))
 
-		updated.FormFields = nil
+		updated.FormFields = []domblock.Field{}
 		s.Require().NoError(repo.Update(ctx, s.infraID, updated))
 		s.Equal(0, s.countDynamicRelations(created.Obj.ID))
 	})
@@ -162,10 +162,10 @@ func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate()
 func (s *BlockTemplateRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		_, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		_, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		_, err = repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Block Template")
 		s.Contains(err.Error(), "Name")
@@ -175,7 +175,7 @@ func (s *BlockTemplateRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 func (s *BlockTemplateRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
 
 		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
@@ -188,7 +188,7 @@ func (s *BlockTemplateRepositorySuite) TestDelete() {
 func (s *BlockTemplateRepositorySuite) TestExist() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", nil))
+		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
 
 		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))

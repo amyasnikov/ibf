@@ -29,7 +29,7 @@ func (r *BlockTemplateCreateRequest) UnmarshalJSON(data []byte) error {
 	r.Name = payload.Name
 	r.Validator = payload.Validator
 	r.IaC = payload.IaC
-	r.FormFields = nil
+	r.FormFields = []domainblock.Field{}
 	if payload.FormFields != nil {
 		fields, err := UnmarshalFields(payload.FormFields)
 		if err != nil {
@@ -47,7 +47,7 @@ type BlockTemplateCreateResponse struct {
 
 type BlockTemplateUpdateRequest struct {
 	Name         *string                 `json:"name"`
-	FormFields   []domainblock.Field     `json:"form_fields" binding:"dive"`
+	FormFields   *[]domainblock.Field    `json:"form_fields" binding:"dive"`
 	Validator    *ValidatorUpdateRequest `json:"validator"`
 	IaC          *IaCUpdateRequest       `json:"iac"`
 	validatorSet bool
@@ -75,7 +75,7 @@ func (r *BlockTemplateUpdateRequest) UnmarshalJSON(data []byte) error {
 		if err != nil {
 			return err
 		}
-		r.FormFields = fields
+		r.FormFields = &fields
 	}
 	if payload.Validator == nil {
 		return nil

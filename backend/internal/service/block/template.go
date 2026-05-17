@@ -149,8 +149,8 @@ func (s *BlockTemplateService) Update(
 			t.Name = *request.Name
 			changes = true
 		}
-		if request.FormFields != nil && !reflect.DeepEqual(request.FormFields, t.FormFields) {
-			t.FormFields = request.FormFields
+		if request.FormFields != nil && !reflect.DeepEqual(*request.FormFields, t.FormFields) {
+			t.FormFields = *request.FormFields
 			changes = true
 		}
 		if err := s.applyIaCUpdate(ctx, uow, &t, request.IaC, &changes); err != nil {

@@ -31,6 +31,41 @@ func TestUnmarshalFields(t *testing.T) {
 	assert.Equal(t, int64(9), fields[4].(domainblock.BlockField).BlockTemplateID)
 }
 
+func TestUnmarshalFieldsAllowsEmptyArray(t *testing.T) {
+	t.Parallel()
+
+	fields, err := UnmarshalFields([]byte(`[]`))
+
+	require.NoError(t, err)
+	assert.Empty(t, fields)
+	assert.NotNil(t, fields)
+}
+
+func TestUnmarshalFieldsRejectsNullAndEmptyInput(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "null", data: []byte(`null`)},
+		{name: "empty", data: []byte(``)},
+		{name: "empty string", data: []byte(`""`)},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := UnmarshalFields(test.data)
+
+			require.Error(t, err)
+			assert.ErrorContains(t, err, "form_fields: invalid schema")
+			assert.ErrorContains(t, err, "$: must be a JSON array")
+		})
+	}
+}
+
 func TestUnmarshalFieldsInvalidType(t *testing.T) {
 	t.Parallel()
 

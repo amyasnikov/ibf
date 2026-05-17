@@ -134,6 +134,7 @@ DELETE /api/v1/providers/:id                      # delete provider
 ## Block Templates
 
 Dependent on Infra.
+`form_fields` must be a JSON array. Use `[]` for templates with no form fields; `null` is invalid.
 
 ```
 GET    /api/v1/infras/:id/blocktemplates          # list block templates for an infra

@@ -150,6 +150,15 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 			},
 		},
 		{
+			name:   "empty fields",
+			fields: []Field{},
+		},
+		{
+			name:    "nil fields",
+			fields:  nil,
+			wantErr: "BlockTemplate validation failed. form_fields: must not be null;",
+		},
+		{
 			name:   "field schema error",
 			fields: []Field{StringField{BaseField: BaseField{Name: "bad-name"}}},
 			wantErr: "BlockTemplate validation failed. form_fields: invalid schema; " +
