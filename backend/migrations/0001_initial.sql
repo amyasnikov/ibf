@@ -118,7 +118,6 @@ CREATE TABLE data_files (
     path TEXT NOT NULL,
     data BYTEA NOT NULL,
     checksum VARCHAR(32) NOT NULL,
-    is_used BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT data_files_data_source_id_path_uniq UNIQUE (data_source_id, path)
@@ -133,7 +132,7 @@ CREATE TABLE block_templates (
     name VARCHAR(255) NOT NULL,
     form_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
     validator_type VARCHAR(64) NOT NULL,
-    validator_file_id BIGINT NULL REFERENCES data_files(id),
+    validator_file_id BIGINT NULL REFERENCES data_files(id) ON DELETE SET NULL,
     validation_context JSONB NOT NULL DEFAULT '{}'::jsonb,
     iac_data_source_id BIGINT NOT NULL REFERENCES data_sources(id),
     iac_path TEXT NOT NULL,
@@ -148,6 +147,7 @@ CREATE TABLE blocks (
     tenant_id BIGINT NOT NULL REFERENCES infra_tenants(id) ON DELETE CASCADE,
     block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
+    validation_failed JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT blocks_tenant_name_uniq UNIQUE (tenant_id, name)

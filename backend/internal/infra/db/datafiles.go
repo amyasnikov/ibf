@@ -53,7 +53,6 @@ func (r *DataFileRepository) GetList(
 			"f.id",
 			"f.path",
 			"f.checksum",
-			"f.is_used",
 			"f.data_source_id",
 			"ds.name",
 			"f.created_at",
@@ -99,7 +98,6 @@ func (r *DataFileRepository) scanDataFiles(
 			&metafile.Obj.ID,
 			&metafile.Obj.Path,
 			&metafile.Obj.Checksum,
-			&metafile.Obj.IsUsed,
 			&dataSourceID,
 			&dataSourceName,
 			&metafile.CreatedAt,
@@ -129,12 +127,12 @@ func (r *DataFileRepository) BulkCreate(
 ) error {
 	rows := make([][]any, 0, len(datafiles))
 	for _, df := range datafiles {
-		rows = append(rows, []any{datasourceId, df.Path, df.Data, df.Checksum, df.IsUsed})
+		rows = append(rows, []any{datasourceId, df.Path, df.Data, df.Checksum})
 	}
 	_, err := r.db.getExec().CopyFrom(
 		ctx,
 		pgx.Identifier{"data_files"},
-		[]string{"data_source_id", "path", "data", "checksum", "is_used"},
+		[]string{"data_source_id", "path", "data", "checksum"},
 		pgx.CopyFromRows(rows),
 	)
 	return err
@@ -153,12 +151,11 @@ func (r *DataFileRepository) BulkUpdate(
 		}
 		if _, err := r.db.getExec().Exec(
 			ctx,
-			"UPDATE data_files SET path = $2, data = $3, checksum = $4, is_used = $5, updated_at = DEFAULT WHERE id = $1",
+			"UPDATE data_files SET path = $2, data = $3, checksum = $4, updated_at = DEFAULT WHERE id = $1",
 			df.ID,
 			df.Path,
 			df.Data,
 			df.Checksum,
-			df.IsUsed,
 		); err != nil {
 			return err
 		}
@@ -180,7 +177,7 @@ func (r *DataFileRepository) GetByID(
 ) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT f.id, f.path, f.checksum, f.is_used, f.data_source_id, ds.name, f.created_at, f.updated_at
+		`SELECT f.id, f.path, f.checksum, f.data_source_id, ds.name, f.created_at, f.updated_at
 		 FROM data_files f
 		 INNER JOIN data_sources ds ON f.data_source_id = ds.id
 		 WHERE f.id = $1`,
@@ -193,7 +190,6 @@ func (r *DataFileRepository) GetByID(
 		&metafile.Obj.ID,
 		&metafile.Obj.Path,
 		&metafile.Obj.Checksum,
-		&metafile.Obj.IsUsed,
 		&dataSourceID,
 		&dataSourceName,
 		&metafile.CreatedAt,
@@ -216,12 +212,11 @@ func (r *DataFileRepository) Create(
 ) (meta.WithMeta[datasource.DataFile], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"INSERT INTO data_files (data_source_id, path, checksum, data, is_used) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at, updated_at",
+		"INSERT INTO data_files (data_source_id, path, checksum, data) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at",
 		datasourceId,
 		datafile.Path,
 		datafile.Checksum,
 		datafile.Data,
-		datafile.IsUsed,
 	)
 	metafile := meta.NewMeta(
 		datafile,
@@ -242,12 +237,11 @@ func (r *DataFileRepository) Create(
 func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.DataFile) error {
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE data_files SET path = $2, checksum = $3, data = $4, is_used = $5, updated_at = DEFAULT WHERE id = $1",
+		"UPDATE data_files SET path = $2, checksum = $3, data = $4, updated_at = DEFAULT WHERE id = $1",
 		datafile.ID,
 		datafile.Path,
 		datafile.Checksum,
 		datafile.Data,
-		datafile.IsUsed,
 	)
 	if err != nil {
 		if dupErr := r.mapDataFileDuplicate(err, 0, datafile.Path); dupErr != nil {

@@ -105,9 +105,9 @@ func (s *PermissionRepositorySuite) createInfraTenant(infraID, grantedToTeamID i
 
 func (s *PermissionRepositorySuite) createDataFile(dataSourceID int64, path string) int64 {
 	row := s.Pool.QueryRow(s.Ctx,
-		`INSERT INTO data_files (data_source_id, path, data, checksum, is_used)
-		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-		dataSourceID, path, []byte("content"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false,
+		`INSERT INTO data_files (data_source_id, path, data, checksum)
+		 VALUES ($1, $2, $3, $4) RETURNING id`,
+		dataSourceID, path, []byte("content"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

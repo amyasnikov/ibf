@@ -79,7 +79,7 @@ func TestDataFileService_GetByID(t *testing.T) {
 	createdAt := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
 	updatedAt := createdAt.Add(30 * time.Minute)
 	data := "payload"
-	df := datasource.DataFile{ID: 7, Path: "file.txt", Checksum: "sum", IsUsed: true}
+	df := datasource.DataFile{ID: 7, Path: "file.txt", Checksum: "sum"}
 
 	contentsFilled := false
 	repo := fakeDataFileRepo{
@@ -101,7 +101,6 @@ func TestDataFileService_GetByID(t *testing.T) {
 	assert.Equal(t, df.ID, res.ID)
 	assert.Equal(t, df.Path, res.Path)
 	assert.Equal(t, df.Checksum, res.Checksum)
-	assert.Equal(t, df.IsUsed, res.IsUsed)
 	assert.Equal(t, dsID, res.DataSource.ID)
 	assert.Equal(t, createdAt, res.CreatedAt)
 	assert.Equal(t, updatedAt, res.UpdatedAt)

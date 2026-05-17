@@ -151,14 +151,13 @@ func (s *DataSourceRepositorySuite) withRepo(ctx context.Context, fn func(repo r
 func (s *DataSourceRepositorySuite) insertDataFile(ctx context.Context, dataSourceID int64) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO data_files (data_source_id, path, data, checksum, is_used)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO data_files (data_source_id, path, data, checksum)
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		dataSourceID,
 		"file.txt",
 		[]byte("data"),
 		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		false,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

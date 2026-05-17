@@ -134,7 +134,6 @@ func (s *DataFileRepositorySuite) TestBulkUpdate() {
 		updated.Path = "renamed.txt"
 		updated.Data = []byte("updated")
 		s.Require().NoError(updated.CalculateChecksum())
-		updated.IsUsed = true
 
 		err = repo.BulkUpdate(ctx, []datasource.DataFile{updated})
 		s.Require().NoError(err)
@@ -143,7 +142,6 @@ func (s *DataFileRepositorySuite) TestBulkUpdate() {
 		s.Require().NoError(err)
 		s.Equal("renamed.txt", got.Obj.Path)
 		s.Equal(updated.Checksum, got.Obj.Checksum)
-		s.True(got.Obj.IsUsed)
 
 		df := datasource.DataFile{ID: updated.ID}
 		err = repo.FillContents(ctx, &df)
@@ -210,7 +208,6 @@ func (s *DataFileRepositorySuite) TestUpdate() {
 		updated.Path = "renamed.txt"
 		updated.Data = []byte("updated")
 		s.Require().NoError(updated.CalculateChecksum())
-		updated.IsUsed = true
 
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
@@ -219,7 +216,6 @@ func (s *DataFileRepositorySuite) TestUpdate() {
 		s.Require().NoError(err)
 		s.Equal("renamed.txt", got.Obj.Path)
 		s.Equal(updated.Checksum, got.Obj.Checksum)
-		s.True(got.Obj.IsUsed)
 	})
 }
 

@@ -214,7 +214,6 @@ type dataFileBriefResponse struct {
 	ID         int64     `json:"id"`
 	Path       string    `json:"path"`
 	Checksum   string    `json:"checksum"`
-	IsUsed     bool      `json:"is_used"`
 	DataSource jsonLink  `json:"data_source"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`

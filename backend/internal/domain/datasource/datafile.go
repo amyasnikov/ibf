@@ -17,7 +17,6 @@ type DataFile struct {
 	Path     string
 	Data     []byte
 	Checksum string
-	IsUsed   bool
 }
 
 func (d *DataFile) validatePath() error {

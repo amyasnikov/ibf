@@ -212,7 +212,6 @@ func mapDataFileBrief(item meta.WithMeta[datasource.DataFile]) DataFileBrief {
 		ID:         item.Obj.ID,
 		Path:       item.Obj.Path,
 		Checksum:   item.Obj.Checksum,
-		IsUsed:     item.Obj.IsUsed,
 		DataSource: item.GetLink("DataSource"),
 		CreatedAt:  item.CreatedAt,
 		UpdatedAt:  item.UpdatedAt,

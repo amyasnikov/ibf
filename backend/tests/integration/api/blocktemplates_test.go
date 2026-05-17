@@ -396,8 +396,8 @@ func (s *BlockTemplateAPISuite) createDataFile(path string, data []byte) int64 {
 	s.Require().NoError(df.CalculateChecksum())
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO data_files (data_source_id, path, checksum, data, is_used)
-		 VALUES ($1, $2, $3, $4, TRUE)
+		`INSERT INTO data_files (data_source_id, path, checksum, data)
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		s.dataSourceID,
 		df.Path,
