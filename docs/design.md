@@ -104,8 +104,9 @@ BlockTemplate
 - name
 - form_fields  # Json array of objects
 - validator_type
-- validate_file (fk -> DataFile)
-- validation_context (json)
+- validator_data_source (fk -> DataSource)
+- validator_path
+- validator_context (json)
 - iac_data_source (fk -> DataSource)
 - iac_path   # path to folder inside data_source, defaults to "/"
 - infra (fk -> Infra)

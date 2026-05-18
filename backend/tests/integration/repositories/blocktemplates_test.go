@@ -101,6 +101,64 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 	})
 }
 
+func (s *BlockTemplateRepositorySuite) TestValidatorByDataSourceAndPath() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		validatorFileID := s.createDataFile(
+			"validate.js",
+			[]byte("function validate(values, context) { return null; }"),
+		)
+		tmpl := s.newBlockTemplate("database", []domblock.Field{})
+		tmpl.Validator = domblock.NewJSValidator(
+			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
+			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
+			domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
+			0,
+		)
+
+		created, err := repo.Create(ctx, s.infraID, tmpl)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Require().NotNil(got.Obj.Validator)
+		s.Equal(domblock.ValidatorTypeJS, got.Obj.Validator.GetType())
+		s.Equal(s.dataSourceID, got.Obj.Validator.GetDataSource().ID)
+		s.Equal("validate.js", got.Obj.Validator.GetPath())
+		s.Equal(map[string]any{"env": "prod"}, got.Obj.Validator.GetContext().UserContext)
+		s.NoError(got.Obj.Validator.Warning())
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestGetByIDReturnsMissingFileValidator() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		validatorFileID := s.createDataFile(
+			"validate.js",
+			[]byte("function validate(values, context) { return null; }"),
+		)
+		tmpl := s.newBlockTemplate("database", []domblock.Field{})
+		tmpl.Validator = domblock.NewJSValidator(
+			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
+			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
+			domblock.ValidationContext{},
+			0,
+		)
+		created, err := repo.Create(ctx, s.infraID, tmpl)
+		s.Require().NoError(err)
+
+		_, err = s.Pool.Exec(ctx, "DELETE FROM data_files WHERE id = $1", validatorFileID)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Require().NotNil(got.Obj.Validator)
+		s.Equal("validate.js", got.Obj.Validator.GetPath())
+		s.Require().Error(got.Obj.Validator.Warning())
+		s.Contains(got.Obj.Validator.Warning().Error(), "does not have validator file")
+	})
+}
+
 func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
@@ -273,6 +331,27 @@ func (s *BlockTemplateRepositorySuite) createProviderType(name, link, version st
 		name,
 		link,
 		version,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *BlockTemplateRepositorySuite) createDataFile(path string, data []byte) int64 {
+	df := datasource.DataFile{
+		Path: path,
+		Data: data,
+	}
+	s.Require().NoError(df.CalculateChecksum())
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO data_files (data_source_id, path, checksum, data)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		s.dataSourceID,
+		df.Path,
+		df.Checksum,
+		df.Data,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

@@ -135,6 +135,8 @@ DELETE /api/v1/providers/:id                      # delete provider
 
 Dependent on Infra.
 `form_fields` must be a JSON array. Use `[]` for templates with no form fields; `null` is invalid.
+Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
+Omit `validator` or set it to `null` for templates without a validator.
 
 ```
 GET    /api/v1/infras/:id/blocktemplates          # list block templates for an infra

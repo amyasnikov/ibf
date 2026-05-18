@@ -15,6 +15,11 @@ type DataFileRepository interface {
 	BulkUpdate(ctx context.Context, datafiles []datasource.DataFile) error
 	BulkDelete(ctx context.Context, ids []int64) error
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	GetByDataSourceAndPath(
+		ctx context.Context,
+		dataSourceID int64,
+		path string,
+	) (meta.WithMeta[datasource.DataFile], error)
 	Create(
 		ctx context.Context,
 		datasourceId int64,

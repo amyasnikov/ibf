@@ -47,7 +47,7 @@ type BlockTemplateCreateResponse struct {
 
 type BlockTemplateUpdateRequest struct {
 	Name         *string                 `json:"name"`
-	FormFields   *[]domainblock.Field    `json:"form_fields" binding:"dive"`
+	FormFields   *[]domainblock.Field    `json:"form_fields" binding:"omitempty,dive"`
 	Validator    *ValidatorUpdateRequest `json:"validator"`
 	IaC          *IaCUpdateRequest       `json:"iac"`
 	validatorSet bool
@@ -101,28 +101,32 @@ type BlockTemplate struct {
 	Name       string              `json:"name"`
 	Infra      meta.Link           `json:"infra"`
 	FormFields []domainblock.Field `json:"form_fields,omitempty"`
-	Validator  Validator           `json:"validator"`
+	Validator  *Validator          `json:"validator,omitempty"`
 	IaC        IaC                 `json:"iac"`
 	CreatedAt  time.Time           `json:"created_at"`
 	UpdatedAt  time.Time           `json:"updated_at"`
 }
 
 type ValidatorCreateRequest struct {
-	Type        string         `json:"type"         binding:"required"`
-	FileID      int64          `json:"file"         binding:"required,gt=0"`
-	UserContext map[string]any `json:"user_context"`
+	Type         string         `json:"type"         binding:"required"`
+	DataSourceID int64          `json:"data_source"  binding:"required,gt=0"`
+	Path         string         `json:"path"         binding:"required"`
+	UserContext  map[string]any `json:"user_context"`
 }
 
 type ValidatorUpdateRequest struct {
-	Type        string         `json:"type" binding:"required"`
-	FileID      int64          `json:"file" binding:"required,gt=0"`
-	UserContext map[string]any `json:"user_context"`
+	Type         string         `json:"type"        binding:"required"`
+	DataSourceID int64          `json:"data_source" binding:"required,gt=0"`
+	Path         string         `json:"path"        binding:"required"`
+	UserContext  map[string]any `json:"user_context"`
 }
 
 type Validator struct {
-	Type    string         `json:"type"`
-	File    meta.Link      `json:"file"`
-	Context map[string]any `json:"context,omitempty"`
+	Type       string         `json:"type"`
+	DataSource meta.Link      `json:"data_source"`
+	Path       string         `json:"path"`
+	Context    map[string]any `json:"context,omitempty"`
+	Error      string         `json:"error,omitempty"`
 }
 
 type IaCCreateRequest struct {

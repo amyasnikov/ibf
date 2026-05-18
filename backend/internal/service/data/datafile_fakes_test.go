@@ -9,16 +9,21 @@ import (
 )
 
 type fakeDataFileRepo struct {
-	countFunc        func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc      func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error)
-	fillContentsFunc func(ctx context.Context, df *datasource.DataFile) error
-	bulkCreateFunc   func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
-	bulkUpdateFunc   func(ctx context.Context, datafiles []datasource.DataFile) error
-	bulkDeleteFunc   func(ctx context.Context, ids []int64) error
-	getByIDFunc      func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
-	createFunc       func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc       func(ctx context.Context, datafile datasource.DataFile) error
-	deleteFunc       func(ctx context.Context, id int64) error
+	countFunc                  func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc                func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error)
+	fillContentsFunc           func(ctx context.Context, df *datasource.DataFile) error
+	bulkCreateFunc             func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error
+	bulkUpdateFunc             func(ctx context.Context, datafiles []datasource.DataFile) error
+	bulkDeleteFunc             func(ctx context.Context, ids []int64) error
+	getByIDFunc                func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	getByDataSourceAndPathFunc func(
+		ctx context.Context,
+		dataSourceID int64,
+		path string,
+	) (meta.WithMeta[datasource.DataFile], error)
+	createFunc func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
+	updateFunc func(ctx context.Context, datafile datasource.DataFile) error
+	deleteFunc func(ctx context.Context, id int64) error
 }
 
 func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -80,6 +85,17 @@ func (f fakeDataFileRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeDataFileRepo) GetByDataSourceAndPath(
+	ctx context.Context,
+	dataSourceID int64,
+	path string,
+) (meta.WithMeta[datasource.DataFile], error) {
+	if f.getByDataSourceAndPathFunc != nil {
+		return f.getByDataSourceAndPathFunc(ctx, dataSourceID, path)
+	}
+	panic("GetByDataSourceAndPath not implemented")
 }
 
 func (f fakeDataFileRepo) Create(

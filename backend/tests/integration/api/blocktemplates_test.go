@@ -175,6 +175,47 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 	s.assertBlockTemplateError(resp, "validation failed")
 }
 
+func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsMissingValidatorFile() {
+	body := blockTemplateCreateRequest{
+		Name:       "database",
+		FormFields: []map[string]any{},
+		Validator: &blockTemplateValidatorRequest{
+			Type:         "javascript",
+			DataSourceID: s.dataSourceID,
+			Path:         "missing.js",
+		},
+		IaC: blockTemplateIaCRequest{
+			DataSourceID: s.dataSourceID,
+			Path:         "modules/database",
+		},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation failed")
+}
+
+func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateRejectsMissingValidatorFile() {
+	ctx := context.Background()
+	id := s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{})
+
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		map[string]any{
+			"validator": map[string]any{
+				"type":        "javascript",
+				"data_source": s.dataSourceID,
+				"path":        "missing.js",
+			},
+		},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation failed")
+}
+
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJSON() {
 	tests := []struct {
 		name       string
@@ -231,6 +272,7 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	ctx := context.Background()
 	validatorFileID := s.createDataFile("validate.js", []byte("function validate(values, context) { return null; }"))
 	validator := domblock.NewJSValidator(
+		datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
 		datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
 		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
 		0,
@@ -259,9 +301,13 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	detail := s.fetchBlockTemplate(id)
 	s.NotEmpty(detail.FormFields)
 	detailValidator := struct {
-		Context map[string]any `json:"context"`
+		DataSource jsonLink       `json:"data_source"`
+		Path       string         `json:"path"`
+		Context    map[string]any `json:"context"`
 	}{}
 	s.Require().NoError(json.Unmarshal(detail.Validator, &detailValidator))
+	s.Equal(s.dataSourceID, detailValidator.DataSource.ID)
+	s.Equal("validate.js", detailValidator.Path)
 	s.Equal(map[string]any{"env": "prod"}, detailValidator.Context)
 }
 
@@ -279,15 +325,24 @@ func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
 }
 
 type blockTemplateCreateRequest struct {
-	Name       string                  `json:"name"`
-	FormFields []map[string]any        `json:"form_fields"`
-	IaC        blockTemplateIaCRequest `json:"iac"`
+	Name       string                         `json:"name"`
+	FormFields []map[string]any               `json:"form_fields"`
+	Validator  *blockTemplateValidatorRequest `json:"validator,omitempty"`
+	IaC        blockTemplateIaCRequest        `json:"iac"`
 }
 
 type blockTemplateUpdateRequest struct {
-	Name       *string                  `json:"name,omitempty"`
-	FormFields []map[string]any         `json:"form_fields"`
-	IaC        *blockTemplateIaCRequest `json:"iac,omitempty"`
+	Name       *string                        `json:"name,omitempty"`
+	FormFields []map[string]any               `json:"form_fields"`
+	Validator  *blockTemplateValidatorRequest `json:"validator,omitempty"`
+	IaC        *blockTemplateIaCRequest       `json:"iac,omitempty"`
+}
+
+type blockTemplateValidatorRequest struct {
+	Type         string         `json:"type"`
+	DataSourceID int64          `json:"data_source"`
+	Path         string         `json:"path"`
+	UserContext  map[string]any `json:"user_context,omitempty"`
 }
 
 type blockTemplateIaCRequest struct {
@@ -365,7 +420,7 @@ func (s *BlockTemplateAPISuite) createBlockTemplateWithValidatorViaRepo(
 	ctx context.Context,
 	name string,
 	fields []domblock.Field,
-	validator *domblock.Validator,
+	validator domblock.Validator,
 ) int64 {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

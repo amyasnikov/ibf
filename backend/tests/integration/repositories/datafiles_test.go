@@ -183,6 +183,27 @@ func (s *DataFileRepositorySuite) TestGetByID() {
 	})
 }
 
+func (s *DataFileRepositorySuite) TestGetByDataSourceAndPath() {
+	ctx := context.Background()
+	firstDSID := s.createDataSource(ctx, "ds-one")
+	secondDSID := s.createDataSource(ctx, "ds-two")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		_, err := repo.Create(ctx, firstDSID, newDataFile("validate.js", []byte("first")))
+		s.Require().NoError(err)
+		_, err = repo.Create(ctx, secondDSID, newDataFile("validate.js", []byte("second")))
+		s.Require().NoError(err)
+
+		got, err := repo.GetByDataSourceAndPath(ctx, secondDSID, "validate.js")
+		s.Require().NoError(err)
+		s.Equal(secondDSID, got.GetLink("DataSource").ID)
+		s.Equal("validate.js", got.Obj.Path)
+		s.Equal([]byte("second"), got.Obj.Data)
+
+		_, err = repo.GetByDataSourceAndPath(ctx, firstDSID, "missing.js")
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
 func (s *DataFileRepositorySuite) TestCreate() {
 	ctx := context.Background()
 	dsID := s.createDataSource(ctx, "ds-one")

@@ -37,7 +37,7 @@ func withTemplateFields(fields ...Field) templateOption {
 	}
 }
 
-func withTemplateValidator(validator *Validator) templateOption {
+func withTemplateValidator(validator Validator) templateOption {
 	return func(t *BlockTemplate) {
 		t.Validator = validator
 	}
@@ -80,9 +80,13 @@ func (b fakeValidationBackend) ValidateValues(string, ValidationContext, map[str
 	return nil
 }
 
-func newTemplateValidator(err error) *Validator {
-	return &Validator{
+func newTemplateValidator(err error) Validator {
+	return &FileValidator{
 		Type: ValidatorTypeJS,
+		DataSource: datasource.GenericDataSource{
+			ID:   2,
+			Name: "validators",
+		},
 		File: datasource.DataFile{
 			Path: "validate.js",
 			Data: []byte("function validate() { return true }"),
@@ -232,7 +236,7 @@ func TestBlockTemplateValidateValidator(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		validator   *Validator
+		validator   Validator
 		wantErrText string
 	}{
 		{
@@ -262,4 +266,22 @@ func TestBlockTemplateValidateValidator(t *testing.T) {
 			assert.ErrorContains(t, err, test.wantErrText)
 		})
 	}
+}
+
+func TestMissingFileValidator(t *testing.T) {
+	t.Parallel()
+
+	validator, err := NewMissingFileValidator(
+		ValidatorTypeJS,
+		datasource.GenericDataSource{ID: 2, Name: "validators"},
+		"validate.js",
+		ValidationContext{},
+	)
+	assert.NoError(t, err)
+
+	template := newValidTemplate(withTemplateValidator(validator))
+
+	assert.NoError(t, template.Validate())
+	assert.ErrorContains(t, template.ValidateValues(map[string]any{}), "does not have validator file")
+	assert.ErrorContains(t, validator.Warning(), "does not have validator file")
 }

@@ -204,7 +204,12 @@ func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeDataFileRepo struct {
-	getByIDFunc      func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	getByIDFunc                func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error)
+	getByDataSourceAndPathFunc func(
+		ctx context.Context,
+		dataSourceID int64,
+		path string,
+	) (meta.WithMeta[datasource.DataFile], error)
 	fillContentsFunc func(ctx context.Context, df *datasource.DataFile) error
 }
 
@@ -250,6 +255,17 @@ func (f fakeDataFileRepo) GetByID(
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeDataFileRepo) GetByDataSourceAndPath(
+	ctx context.Context,
+	dataSourceID int64,
+	path string,
+) (meta.WithMeta[datasource.DataFile], error) {
+	if f.getByDataSourceAndPathFunc != nil {
+		return f.getByDataSourceAndPathFunc(ctx, dataSourceID, path)
+	}
+	panic("GetByDataSourceAndPath not implemented")
 }
 
 func (f fakeDataFileRepo) Create(

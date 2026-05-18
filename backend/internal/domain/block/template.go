@@ -21,7 +21,7 @@ type BlockTemplate struct {
 	Name       string
 	FormFields []Field
 	Module     IaCModule
-	Validator  *Validator
+	Validator  Validator
 }
 
 func (b BlockTemplate) GetID() int64             { return b.ID }
@@ -90,7 +90,10 @@ func (b *BlockTemplate) Validate() error {
 }
 
 func (b BlockTemplate) ValidateValues(values map[string]any) error {
-	return b.Validator.validateValues(values)
+	if b.Validator == nil {
+		return nil
+	}
+	return b.Validator.ValidateValues(values)
 }
 
 func (b BlockTemplate) GetRelationFields() <-chan RelationField {

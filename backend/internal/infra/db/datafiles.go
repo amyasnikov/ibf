@@ -205,6 +205,41 @@ func (r *DataFileRepository) GetByID(
 	return metafile, nil
 }
 
+func (r *DataFileRepository) GetByDataSourceAndPath(
+	ctx context.Context,
+	dataSourceID int64,
+	path string,
+) (meta.WithMeta[datasource.DataFile], error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT f.id, f.path, f.checksum, f.data, ds.name, f.created_at, f.updated_at
+		 FROM data_files f
+		 INNER JOIN data_sources ds ON f.data_source_id = ds.id
+		 WHERE f.data_source_id = $1 AND f.path = $2`,
+		dataSourceID,
+		path,
+	)
+	var metafile meta.WithMeta[datasource.DataFile]
+	var dataSourceName string
+	err := row.Scan(
+		&metafile.Obj.ID,
+		&metafile.Obj.Path,
+		&metafile.Obj.Checksum,
+		&metafile.Obj.Data,
+		&dataSourceName,
+		&metafile.CreatedAt,
+		&metafile.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[datasource.DataFile]{}, repository.ErrNotFound
+		}
+		return meta.WithMeta[datasource.DataFile]{}, err
+	}
+	metafile.SetLink("DataSource", meta.Link{ID: dataSourceID, Name: dataSourceName})
+	return metafile, nil
+}
+
 func (r *DataFileRepository) Create(
 	ctx context.Context,
 	datasourceId int64,

@@ -2,6 +2,7 @@ package block
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -251,13 +252,14 @@ func (s *BlockTemplateService) templateFromCreateRequest(
 	if err != nil {
 		return domblock.BlockTemplate{}, err
 	}
-	var validator *domblock.Validator
+	var validator domblock.Validator
 	if request.Validator != nil {
 		validator, err = s.buildValidator(
 			ctx,
 			uow,
 			request.Validator.Type,
-			request.Validator.FileID,
+			request.Validator.DataSourceID,
+			request.Validator.Path,
 			request.Validator.UserContext,
 		)
 		if err != nil {
@@ -331,23 +333,19 @@ func (s *BlockTemplateService) applyValidatorUpdate(
 		}
 		return nil
 	}
-	if validatorMatches(
-		t.Validator,
-		request.Validator.Type,
-		&request.Validator.FileID,
-		request.Validator.UserContext,
-	) {
-		return nil
-	}
 	validator, err := s.buildValidator(
 		ctx,
 		uow,
 		request.Validator.Type,
-		request.Validator.FileID,
+		request.Validator.DataSourceID,
+		request.Validator.Path,
 		request.Validator.UserContext,
 	)
 	if err != nil {
 		return err
+	}
+	if validatorMatches(t.Validator, validator) {
+		return nil
 	}
 	t.Validator = validator
 	*changes = true
@@ -358,20 +356,34 @@ func (s *BlockTemplateService) buildValidator(
 	ctx context.Context,
 	uow BlockTemplateUoW,
 	vType string,
-	fileID int64,
+	dataSourceID int64,
+	path string,
 	validatorContext map[string]any,
-) (*domblock.Validator, error) {
-	fileMeta, err := uow.DataFileRepo().GetByID(ctx, fileID)
+) (domblock.Validator, error) {
+	if vType == "" {
+		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.type", "field is required")
+	}
+	if dataSourceID <= 0 {
+		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.data_source", "field is required")
+	}
+	if path == "" {
+		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.path", "field is required")
+	}
+	source, err := uow.DataSourceRepo().GetByID(ctx, dataSourceID)
 	if err != nil {
 		return nil, err
 	}
-	file := fileMeta.Obj
-	if err := uow.DataFileRepo().FillContents(ctx, &file); err != nil {
+	fileMeta, err := uow.DataFileRepo().GetByDataSourceAndPath(ctx, dataSourceID, path)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.path", "data file not found")
+	}
+	if err != nil {
 		return nil, err
 	}
 	validator, err := domblock.NewValidator(
 		domblock.ValidatorType(vType),
-		file,
+		source.Obj,
+		fileMeta.Obj,
 		domblock.ValidationContext{UserContext: validatorContext},
 	)
 	if err != nil {
@@ -381,18 +393,16 @@ func (s *BlockTemplateService) buildValidator(
 }
 
 func validatorMatches(
-	validator *domblock.Validator,
-	vType string,
-	fileID *int64,
-	validatorContext map[string]any,
+	current domblock.Validator,
+	next domblock.Validator,
 ) bool {
-	if validator == nil {
-		return vType == "" && fileID == nil && validatorContext == nil
+	if current == nil || next == nil {
+		return current == nil && next == nil
 	}
-	return fileID != nil &&
-		string(validator.Type) == vType &&
-		validator.File.ID == *fileID &&
-		reflect.DeepEqual(validator.Context.UserContext, validatorContext)
+	return current.GetType() == next.GetType() &&
+		current.GetDataSource().ID == next.GetDataSource().ID &&
+		current.GetPath() == next.GetPath() &&
+		reflect.DeepEqual(current.GetContext().UserContext, next.GetContext().UserContext)
 }
 
 func mapBlockTemplates(items []meta.WithMeta[domblock.BlockTemplate]) []BlockTemplate {
@@ -409,7 +419,7 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 		Name:       item.Obj.Name,
 		Infra:      item.GetLink("Infra"),
 		FormFields: item.Obj.FormFields,
-		Validator:  mapValidator(item.Obj.Validator),
+		Validator:  mapValidator(item.Obj.Validator, item.Obj.FormFields != nil),
 		IaC: IaC{
 			DataSource: mapDataSourceLink(item.Obj.Module.Source),
 			Path:       item.Obj.Module.Path,
@@ -419,15 +429,22 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 	}
 }
 
-func mapValidator(validator *domblock.Validator) Validator {
+func mapValidator(validator domblock.Validator, includeWarning bool) *Validator {
 	if validator == nil {
-		return Validator{}
+		return nil
 	}
-	return Validator{
-		Type:    string(validator.Type),
-		File:    meta.Link{ID: validator.File.ID, Name: validator.File.Path},
-		Context: validator.Context.UserContext,
+	res := &Validator{
+		Type:       string(validator.GetType()),
+		DataSource: mapDataSourceLink(validator.GetDataSource()),
+		Path:       validator.GetPath(),
+		Context:    validator.GetContext().UserContext,
 	}
+	if includeWarning {
+		if warning := validator.Warning(); warning != nil {
+			res.Error = warning.Error()
+		}
+	}
+	return res
 }
 
 func mapDataSourceLink(source datasource.GenericDataSource) meta.Link {

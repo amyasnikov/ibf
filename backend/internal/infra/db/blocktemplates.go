@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"time"
 
@@ -57,8 +56,10 @@ func (r *BlockTemplateRepository) GetList(
 			"i.name",
 			"bt.name",
 			"bt.validator_type",
-			"bt.validator_file_id",
-			"vf.path",
+			"bt.validator_data_source",
+			"vds.name",
+			"bt.validator_path",
+			"vf.id",
 			"bt.iac_data_source_id",
 			"ds.name",
 			"bt.iac_path",
@@ -68,7 +69,13 @@ func (r *BlockTemplateRepository) GetList(
 		sm.From("block_templates AS bt"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("bt", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.InnerJoin("data_sources AS ds").On(psql.Quote("bt", "iac_data_source_id").EQ(psql.Quote("ds", "id"))),
-		sm.LeftJoin("data_files AS vf").On(psql.Quote("bt", "validator_file_id").EQ(psql.Quote("vf", "id"))),
+		sm.LeftJoin("data_sources AS vds").On(psql.Quote("bt", "validator_data_source").EQ(psql.Quote("vds", "id"))),
+		sm.LeftJoin("data_files AS vf").On(
+			psql.And(
+				psql.Quote("bt", "validator_data_source").EQ(psql.Quote("vf", "data_source_id")),
+				psql.Quote("bt", "validator_path").EQ(psql.Quote("vf", "path")),
+			),
+		),
 	)
 	applyFilters(q, spec.Filters, "bt")
 	applyOrder(q, spec.OrderBy, "name", "bt")
@@ -108,12 +115,13 @@ func (r *BlockTemplateRepository) GetByID(
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT bt.id, bt.infra_id, i.name, bt.name, bt.form_fields,
-		        bt.validator_type, bt.validator_file_id, vf.path, vf.data, bt.validation_context,
+		        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data, bt.validator_context,
 		        bt.iac_data_source_id, ds.name, bt.iac_path, bt.created_at, bt.updated_at
 		 FROM block_templates bt
 		 INNER JOIN infras i ON bt.infra_id = i.id
 		 INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
-		 LEFT JOIN data_files vf ON bt.validator_file_id = vf.id
+		 LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
+		 LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path
 		 WHERE bt.id = $1`,
 		id,
 	)
@@ -136,7 +144,9 @@ func (r *BlockTemplateRepository) Create(
 	if err != nil {
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
-	validatorType, validatorFileID, validationContext, err := blockTemplateValidatorValues(t.Validator)
+	validatorType, validatorDataSourceID, validatorPath, validatorContext, err := blockTemplateValidatorValues(
+		t.Validator,
+	)
 	if err != nil {
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
@@ -147,19 +157,21 @@ func (r *BlockTemplateRepository) Create(
 			name,
 			form_fields,
 			validator_type,
-			validator_file_id,
-			validation_context,
+			validator_data_source,
+			validator_path,
+			validator_context,
 			iac_data_source_id,
 			iac_path
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id, created_at, updated_at`,
 		infraID,
 		t.Name,
 		formFields,
 		validatorType,
-		validatorFileID,
-		validationContext,
+		validatorDataSourceID,
+		validatorPath,
+		validatorContext,
 		t.Module.Source.ID,
 		t.Module.Path,
 	)
@@ -187,7 +199,9 @@ func (r *BlockTemplateRepository) Update(
 	if err != nil {
 		return err
 	}
-	validatorType, validatorFileID, validationContext, err := blockTemplateValidatorValues(t.Validator)
+	validatorType, validatorDataSourceID, validatorPath, validatorContext, err := blockTemplateValidatorValues(
+		t.Validator,
+	)
 	if err != nil {
 		return err
 	}
@@ -197,18 +211,20 @@ func (r *BlockTemplateRepository) Update(
 		 SET name = $2,
 		     form_fields = $3,
 		     validator_type = $4,
-		     validator_file_id = $5,
-		     validation_context = $6,
-		     iac_data_source_id = $7,
-		     iac_path = $8,
+		     validator_data_source = $5,
+		     validator_path = $6,
+		     validator_context = $7,
+		     iac_data_source_id = $8,
+		     iac_path = $9,
 		     updated_at = DEFAULT
 		 WHERE id = $1`,
 		t.ID,
 		t.Name,
 		formFields,
 		validatorType,
-		validatorFileID,
-		validationContext,
+		validatorDataSourceID,
+		validatorPath,
+		validatorContext,
 		t.Module.Source.ID,
 		t.Module.Path,
 	)
@@ -236,19 +252,21 @@ func (r *BlockTemplateRepository) Delete(ctx context.Context, id int64) error {
 }
 
 type scannedBlockTemplate struct {
-	template              domblock.BlockTemplate
-	infraID               int64
-	infraName             string
-	formFieldsJSON        []byte
-	validatorType         string
-	validatorFileID       *int64
-	validatorFilePath     *string
-	validatorFileData     []byte
-	validationContextJSON []byte
-	dataSourceID          int64
-	dataSourceName        string
-	createdAt             time.Time
-	updatedAt             time.Time
+	template                domblock.BlockTemplate
+	infraID                 int64
+	infraName               string
+	formFieldsJSON          []byte
+	validatorType           string
+	validatorDataSourceID   *int64
+	validatorDataSourceName *string
+	validatorPath           *string
+	validatorFileID         *int64
+	validatorFileData       []byte
+	validationContextJSON   []byte
+	dataSourceID            int64
+	dataSourceName          string
+	createdAt               time.Time
+	updatedAt               time.Time
 }
 
 func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
@@ -259,8 +277,10 @@ func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTempl
 		&rec.infraName,
 		&rec.template.Name,
 		&rec.validatorType,
+		&rec.validatorDataSourceID,
+		&rec.validatorDataSourceName,
+		&rec.validatorPath,
 		&rec.validatorFileID,
-		&rec.validatorFilePath,
 		&rec.dataSourceID,
 		&rec.dataSourceName,
 		&rec.template.Module.Path,
@@ -284,8 +304,10 @@ func scanBlockTemplateDetail(row scannable) (meta.WithMeta[domblock.BlockTemplat
 		&rec.template.Name,
 		&rec.formFieldsJSON,
 		&rec.validatorType,
+		&rec.validatorDataSourceID,
+		&rec.validatorDataSourceName,
+		&rec.validatorPath,
 		&rec.validatorFileID,
-		&rec.validatorFilePath,
 		&rec.validatorFileData,
 		&rec.validationContextJSON,
 		&rec.dataSourceID,
@@ -325,18 +347,7 @@ func (r scannedBlockTemplate) toMetaWithTemplate() (meta.WithMeta[domblock.Block
 		Name: r.dataSourceName,
 	}
 	if r.validatorType != "" {
-		if r.validatorFileID == nil {
-			return meta.WithMeta[domblock.BlockTemplate]{}, fmt.Errorf("block template validator file is missing")
-		}
-		validator, err := domblock.NewValidator(
-			domblock.ValidatorType(r.validatorType),
-			datasource.DataFile{
-				ID:   *r.validatorFileID,
-				Path: stringPtrValue(r.validatorFilePath),
-				Data: r.validatorFileData,
-			},
-			domblock.ValidationContext{UserContext: validationContext},
-		)
+		validator, err := r.toValidator(validationContext)
 		if err != nil {
 			return meta.WithMeta[domblock.BlockTemplate]{}, err
 		}
@@ -351,6 +362,35 @@ func (r scannedBlockTemplate) toMetaWithTemplate() (meta.WithMeta[domblock.Block
 	return result, nil
 }
 
+func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (domblock.Validator, error) {
+	if r.validatorDataSourceID == nil || r.validatorPath == nil {
+		return nil, errors.New("block template validator is partially configured")
+	}
+	source := datasource.GenericDataSource{
+		ID:   *r.validatorDataSourceID,
+		Name: stringPtrValue(r.validatorDataSourceName),
+	}
+	validatorContext := domblock.ValidationContext{UserContext: validationContext}
+	if r.validatorFileID == nil {
+		return domblock.NewMissingFileValidator(
+			domblock.ValidatorType(r.validatorType),
+			source,
+			*r.validatorPath,
+			validatorContext,
+		)
+	}
+	return domblock.NewValidator(
+		domblock.ValidatorType(r.validatorType),
+		source,
+		datasource.DataFile{
+			ID:   *r.validatorFileID,
+			Path: *r.validatorPath,
+			Data: r.validatorFileData,
+		},
+		validatorContext,
+	)
+}
+
 func blockTemplateFieldsBytes(fields []domblock.Field) ([]byte, error) {
 	if fields == nil {
 		return nil, meta.NewFieldError("form_fields", "must not be null")
@@ -358,23 +398,27 @@ func blockTemplateFieldsBytes(fields []domblock.Field) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
-func blockTemplateValidatorValues(validator *domblock.Validator) (
+func blockTemplateValidatorValues(validator domblock.Validator) (
 	validatorType string,
-	validatorFileID *int64,
-	validationContext []byte,
+	validatorDataSourceID *int64,
+	validatorPath *string,
+	validatorContext []byte,
 	err error,
 ) {
 	userContext := map[string]any{}
 	if validator != nil {
-		validatorType = string(validator.Type)
-		validatorFileID = &validator.File.ID
-		userContext = validator.Context.UserContext
+		validatorType = string(validator.GetType())
+		dataSourceID := validator.GetDataSource().ID
+		path := validator.GetPath()
+		validatorDataSourceID = &dataSourceID
+		validatorPath = &path
+		userContext = validator.GetContext().UserContext
 	}
 	if userContext == nil {
 		userContext = map[string]any{}
 	}
-	validationContext, err = json.Marshal(userContext)
-	return validatorType, validatorFileID, validationContext, err
+	validatorContext, err = json.Marshal(userContext)
+	return validatorType, validatorDataSourceID, validatorPath, validatorContext, err
 }
 
 func parseValidationContext(contextJSON []byte) (map[string]any, error) {

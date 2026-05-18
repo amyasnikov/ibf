@@ -136,6 +136,10 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 	ctx := context.Background()
 	now := time.Now().UTC()
 	validator := domblock.NewJSValidator(
+		datasource.GenericDataSource{
+			ID:   11,
+			Name: "validators",
+		},
 		datasource.DataFile{
 			ID:   12,
 			Path: "validate.js",
@@ -176,10 +180,42 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 	assert.NoError(t, err)
 	assert.True(t, anyGranteeCalled)
 	assert.Equal(t, "network", res.Name)
+	require.NotNil(t, res.Validator)
 	assert.Equal(t, "javascript", res.Validator.Type)
-	assert.Equal(t, int64(12), res.Validator.File.ID)
+	assert.Equal(t, int64(11), res.Validator.DataSource.ID)
+	assert.Equal(t, "validate.js", res.Validator.Path)
 	assert.Equal(t, "modules/network", res.IaC.Path)
 	assert.Equal(t, map[string]any{"env": "prod"}, res.Validator.Context)
+}
+
+func TestBlockTemplateService_GetByIDMapsMissingValidatorWarning(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	validator, err := domblock.NewMissingFileValidator(
+		domblock.ValidatorTypeJS,
+		datasource.GenericDataSource{ID: 11, Name: "validators"},
+		"validate.js",
+		domblock.ValidationContext{},
+	)
+	require.NoError(t, err)
+	tmpl := validDomainBlockTemplate()
+	tmpl.Validator = validator
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(tmpl, now), nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{blockTemplateRepo: repo},
+		nil,
+	)
+
+	res, err := svc.GetByID(ctx, blockTemplateCaller, 10)
+	assert.NoError(t, err)
+	require.NotNil(t, res.Validator)
+	assert.Contains(t, res.Validator.Error, "does not have validator file")
 }
 
 func TestBlockTemplateService_CreateHappyPath(t *testing.T) {
@@ -288,8 +324,9 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 	now := time.Now().UTC()
 	request := validBlockTemplateCreateRequest()
 	request.Validator = &ValidatorCreateRequest{
-		Type:   "javascript",
-		FileID: 12,
+		Type:         "javascript",
+		DataSourceID: 11,
+		Path:         "validate.js",
 	}
 	repo := fakeBlockTemplateRepo{
 		createFunc: func(
@@ -306,16 +343,26 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 			blockTemplateRepo: repo,
 			dataSourceRepo: fakeDataSourceRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
-					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "modules"}, now, now), nil
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "source"}, now, now), nil
 				},
 			},
 			dataFileRepo: fakeDataFileRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
-					return meta.NewMeta(datasource.DataFile{ID: id, Path: "validate.js"}, now, now), nil
-				},
-				fillContentsFunc: func(ctx context.Context, df *datasource.DataFile) error {
-					df.Data = []byte("const validate = true;")
-					return nil
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					assert.Equal(t, int64(11), dataSourceID)
+					assert.Equal(t, "validate.js", path)
+					return meta.NewMeta(
+						datasource.DataFile{
+							ID:   12,
+							Path: "validate.js",
+							Data: []byte("const validate = true;"),
+						},
+						now,
+						now,
+					), nil
 				},
 			},
 		},
@@ -324,6 +371,135 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
 	assert.ErrorContains(t, err, "validator must define validate(values, context) function")
+}
+
+func TestBlockTemplateService_CreateWithValidator(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := validBlockTemplateCreateRequest()
+	request.Validator = &ValidatorCreateRequest{
+		Type:         "javascript",
+		DataSourceID: 11,
+		Path:         "validate.js",
+		UserContext:  map[string]any{"env": "prod"},
+	}
+	var created domblock.BlockTemplate
+	repo := fakeBlockTemplateRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+		) (meta.WithMeta[domblock.BlockTemplate], error) {
+			created = tmpl
+			tmpl.ID = 15
+			return metaBlockTemplate(tmpl, now), nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					name := "modules"
+					if id == 11 {
+						name = "validators"
+					}
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: name}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					assert.Equal(t, int64(11), dataSourceID)
+					assert.Equal(t, "validate.js", path)
+					return meta.NewMeta(
+						datasource.DataFile{
+							ID:   12,
+							Path: "validate.js",
+							Data: []byte("function validate(values, context) { return null; }"),
+						},
+						now,
+						now,
+					), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
+	assert.NoError(t, err)
+	require.NotNil(t, created.Validator)
+	assert.Equal(t, int64(11), created.Validator.GetDataSource().ID)
+	assert.Equal(t, "validate.js", created.Validator.GetPath())
+	assert.Equal(t, map[string]any{"env": "prod"}, created.Validator.GetContext().UserContext)
+}
+
+func TestBlockTemplateService_CreateRejectsMissingValidatorFile(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := validBlockTemplateCreateRequest()
+	request.Validator = &ValidatorCreateRequest{
+		Type:         "javascript",
+		DataSourceID: 11,
+		Path:         "missing.js",
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: fakeBlockTemplateRepo{},
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "source"}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					return meta.WithMeta[datasource.DataFile]{}, repository.ErrNotFound
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
+	assert.ErrorContains(t, err, "validator.path: data file not found")
+}
+
+func TestBlockTemplateService_CreateRejectsPartialValidator(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := validBlockTemplateCreateRequest()
+	request.Validator = &ValidatorCreateRequest{
+		Type:         "javascript",
+		DataSourceID: 11,
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: fakeBlockTemplateRepo{},
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "source"}, now, now), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
+	assert.ErrorContains(t, err, "validator.path: field is required")
 }
 
 func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
@@ -376,6 +552,110 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	assert.Equal(t, "modules/network-v2", updated.Module.Path)
 	require.Len(t, updated.FormFields, 1)
 	assert.Equal(t, domblock.FieldTypeProvider, updated.FormFields[0].GetType())
+}
+
+func TestBlockTemplateService_UpdateValidator(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := BlockTemplateUpdateRequest{
+		Validator: &ValidatorUpdateRequest{
+			Type:         "javascript",
+			DataSourceID: 11,
+			Path:         "validate.js",
+		},
+	}
+	var updated domblock.BlockTemplate
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			updated = tmpl
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "validators"}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					return meta.NewMeta(
+						datasource.DataFile{
+							ID:   12,
+							Path: "validate.js",
+							Data: []byte("function validate(values, context) { return null; }"),
+						},
+						now,
+						now,
+					), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.NoError(t, err)
+	require.NotNil(t, updated.Validator)
+	assert.Equal(t, int64(11), updated.Validator.GetDataSource().ID)
+	assert.Equal(t, "validate.js", updated.Validator.GetPath())
+}
+
+func TestBlockTemplateService_UpdateRejectsMissingValidatorFile(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := BlockTemplateUpdateRequest{
+		Validator: &ValidatorUpdateRequest{
+			Type:         "javascript",
+			DataSourceID: 11,
+			Path:         "missing.js",
+		},
+	}
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			t.Fatal("Update should not be called when validator file is missing")
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "validators"}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					return meta.WithMeta[datasource.DataFile]{}, repository.ErrNotFound
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.ErrorContains(t, err, "validator.path: data file not found")
 }
 
 func TestBlockTemplateService_UpdateRejectsNoChanges(t *testing.T) {
