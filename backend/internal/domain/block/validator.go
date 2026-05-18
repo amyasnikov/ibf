@@ -33,10 +33,10 @@ type Validator interface {
 // file-based validator
 
 type FileValidator struct {
-	Type       ValidatorType
-	DataSource datasource.GenericDataSource
-	File       datasource.DataFile
-	Context    ValidationContext
+	vType      ValidatorType
+	dataSource datasource.GenericDataSource
+	file       datasource.DataFile
+	context    ValidationContext
 	backend    validationBackend
 }
 
@@ -61,37 +61,37 @@ func NewJSValidator(
 	timeout time.Duration,
 ) *FileValidator {
 	return &FileValidator{
-		Type:       ValidatorTypeJS,
-		DataSource: source,
-		File:       file,
-		Context:    context,
+		vType:      ValidatorTypeJS,
+		dataSource: source,
+		file:       file,
+		context:    context,
 		backend:    GojaBackend{Timeout: timeout},
 	}
 }
 
 func (v FileValidator) ValidateCode() error {
-	code := string(v.File.Data)
+	code := string(v.file.Data)
 	return v.backend.Validate(code)
 }
 
 func (v FileValidator) ValidateValues(values map[string]any) error {
-	code := string(v.File.Data)
-	return v.backend.ValidateValues(code, v.Context, values)
+	code := string(v.file.Data)
+	return v.backend.ValidateValues(code, v.context, values)
 }
 
-func (v FileValidator) GetType() ValidatorType                      { return v.Type }
-func (v FileValidator) GetDataSource() datasource.GenericDataSource { return v.DataSource }
-func (v FileValidator) GetPath() string                             { return v.File.Path }
-func (v FileValidator) GetContext() ValidationContext               { return v.Context }
+func (v FileValidator) GetType() ValidatorType                      { return v.vType }
+func (v FileValidator) GetDataSource() datasource.GenericDataSource { return v.dataSource }
+func (v FileValidator) GetPath() string                             { return v.file.Path }
+func (v FileValidator) GetContext() ValidationContext               { return v.context }
 func (v FileValidator) Warning() error                              { return nil }
 
 // file-missing validator
 
 type MissingFileValidator struct {
-	Type       ValidatorType
-	DataSource datasource.GenericDataSource
-	Path       string
-	Context    ValidationContext
+	vType      ValidatorType
+	dataSource datasource.GenericDataSource
+	path       string
+	context    ValidationContext
 }
 
 func NewMissingFileValidator(
@@ -103,10 +103,10 @@ func NewMissingFileValidator(
 	switch vType {
 	case ValidatorTypeJS:
 		return &MissingFileValidator{
-			Type:       vType,
-			DataSource: source,
-			Path:       path,
-			Context:    context,
+			vType:      vType,
+			dataSource: source,
+			path:       path,
+			context:    context,
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown validator type: %s", vType)
@@ -114,13 +114,13 @@ func NewMissingFileValidator(
 }
 
 func (v MissingFileValidator) genErr() error {
-	return fmt.Errorf("data source %q does not have validator file %q", v.DataSource.Name, v.Path)
+	return fmt.Errorf("data source %q does not have validator file %q", v.dataSource.Name, v.path)
 }
 
 func (v MissingFileValidator) ValidateCode() error                         { return nil }
 func (v MissingFileValidator) ValidateValues(values map[string]any) error  { return v.genErr() }
-func (v MissingFileValidator) GetType() ValidatorType                      { return v.Type }
-func (v MissingFileValidator) GetDataSource() datasource.GenericDataSource { return v.DataSource }
-func (v MissingFileValidator) GetPath() string                             { return v.Path }
-func (v MissingFileValidator) GetContext() ValidationContext               { return v.Context }
+func (v MissingFileValidator) GetType() ValidatorType                      { return v.vType }
+func (v MissingFileValidator) GetDataSource() datasource.GenericDataSource { return v.dataSource }
+func (v MissingFileValidator) GetPath() string                             { return v.path }
+func (v MissingFileValidator) GetContext() ValidationContext               { return v.context }
 func (v MissingFileValidator) Warning() error                              { return v.genErr() }

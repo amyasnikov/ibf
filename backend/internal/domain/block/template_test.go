@@ -82,12 +82,12 @@ func (b fakeValidationBackend) ValidateValues(string, ValidationContext, map[str
 
 func newTemplateValidator(err error) Validator {
 	return &FileValidator{
-		Type: ValidatorTypeJS,
-		DataSource: datasource.GenericDataSource{
+		vType: ValidatorTypeJS,
+		dataSource: datasource.GenericDataSource{
 			ID:   2,
 			Name: "validators",
 		},
-		File: datasource.DataFile{
+		file: datasource.DataFile{
 			Path: "validate.js",
 			Data: []byte("function validate() { return true }"),
 		},
