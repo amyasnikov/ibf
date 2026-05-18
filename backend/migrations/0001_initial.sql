@@ -133,7 +133,7 @@ CREATE TABLE block_templates (
     form_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
     validator_type VARCHAR(64) NOT NULL,
     validator_data_source BIGINT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
-    validator_path TEXT NULL,
+    validator_path TEXT NOT NULL DEFAULT '',
     validator_context JSONB NOT NULL DEFAULT '{}'::jsonb,
     iac_data_source_id BIGINT NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
     iac_path TEXT NOT NULL,

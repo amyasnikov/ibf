@@ -130,6 +130,41 @@ func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *t
 	assert.Equal(t, int64(3), res.Items[0].Infra.ID)
 }
 
+func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	validator, err := domblock.NewMissingFileValidator(
+		domblock.ValidatorTypeJS,
+		datasource.GenericDataSource{ID: 11, Name: "validators"},
+		"validate.js",
+		domblock.ValidationContext{},
+	)
+	require.NoError(t, err)
+	tmpl := validDomainBlockTemplate()
+	tmpl.FormFields = nil
+	tmpl.Validator = validator
+	repo := fakeBlockTemplateRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			return 1, nil
+		},
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.BlockTemplate], error) {
+			return []meta.WithMeta[domblock.BlockTemplate]{metaBlockTemplate(tmpl, now)}, nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{blockTemplateRepo: repo},
+		nil,
+	)
+
+	res, err := svc.List(ctx, blockTemplateCaller, 3)
+	assert.NoError(t, err)
+	require.Len(t, res.Items, 1)
+	require.NotNil(t, res.Items[0].Validator)
+	assert.Contains(t, res.Items[0].Validator.Error, "does not have validator file")
+}
+
 func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testing.T) {
 	t.Parallel()
 
@@ -186,7 +221,7 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 	assert.Equal(t, int64(11), res.Validator.DataSource.ID)
 	assert.Equal(t, "validate.js", res.Validator.Path)
 	assert.Equal(t, "modules/network", res.IaC.Path)
-	assert.Equal(t, map[string]any{"env": "prod"}, res.Validator.Context)
+	assert.Equal(t, map[string]any{"env": "prod"}, res.Validator.UserContext)
 }
 
 func TestBlockTemplateService_GetByIDMapsMissingValidatorWarning(t *testing.T) {

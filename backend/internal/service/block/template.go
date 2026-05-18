@@ -363,9 +363,6 @@ func (s *BlockTemplateService) buildValidator(
 	if vType == "" {
 		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.type", "field is required")
 	}
-	if dataSourceID <= 0 {
-		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.data_source", "field is required")
-	}
 	if path == "" {
 		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.path", "field is required")
 	}
@@ -419,7 +416,7 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 		Name:       item.Obj.Name,
 		Infra:      item.GetLink("Infra"),
 		FormFields: item.Obj.FormFields,
-		Validator:  mapValidator(item.Obj.Validator, item.Obj.FormFields != nil),
+		Validator:  mapValidator(item.Obj.Validator),
 		IaC: IaC{
 			DataSource: mapDataSourceLink(item.Obj.Module.Source),
 			Path:       item.Obj.Module.Path,
@@ -429,20 +426,18 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 	}
 }
 
-func mapValidator(validator domblock.Validator, includeWarning bool) *Validator {
+func mapValidator(validator domblock.Validator) *Validator {
 	if validator == nil {
 		return nil
 	}
 	res := &Validator{
-		Type:       string(validator.GetType()),
-		DataSource: mapDataSourceLink(validator.GetDataSource()),
-		Path:       validator.GetPath(),
-		Context:    validator.GetContext().UserContext,
+		Type:        string(validator.GetType()),
+		DataSource:  mapDataSourceLink(validator.GetDataSource()),
+		Path:        validator.GetPath(),
+		UserContext: validator.GetContext().UserContext,
 	}
-	if includeWarning {
-		if warning := validator.Warning(); warning != nil {
-			res.Error = warning.Error()
-		}
+	if warning := validator.Warning(); warning != nil {
+		res.Error = warning.Error()
 	}
 	return res
 }

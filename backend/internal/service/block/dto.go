@@ -101,7 +101,7 @@ type BlockTemplate struct {
 	Name       string              `json:"name"`
 	Infra      meta.Link           `json:"infra"`
 	FormFields []domainblock.Field `json:"form_fields,omitempty"`
-	Validator  *Validator          `json:"validator,omitempty"`
+	Validator  *Validator          `json:"validator"`
 	IaC        IaC                 `json:"iac"`
 	CreatedAt  time.Time           `json:"created_at"`
 	UpdatedAt  time.Time           `json:"updated_at"`
@@ -122,11 +122,11 @@ type ValidatorUpdateRequest struct {
 }
 
 type Validator struct {
-	Type       string         `json:"type"`
-	DataSource meta.Link      `json:"data_source"`
-	Path       string         `json:"path"`
-	Context    map[string]any `json:"context,omitempty"`
-	Error      string         `json:"error,omitempty"`
+	Type        string         `json:"type"`
+	DataSource  meta.Link      `json:"data_source"`
+	Path        string         `json:"path"`
+	UserContext map[string]any `json:"user_context,omitempty"`
+	Error       string         `json:"error,omitempty"`
 }
 
 type IaCCreateRequest struct {

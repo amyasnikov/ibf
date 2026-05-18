@@ -259,7 +259,7 @@ type scannedBlockTemplate struct {
 	validatorType           string
 	validatorDataSourceID   *int64
 	validatorDataSourceName *string
-	validatorPath           *string
+	validatorPath           string
 	validatorFileID         *int64
 	validatorFileData       []byte
 	validationContextJSON   []byte
@@ -363,8 +363,8 @@ func (r scannedBlockTemplate) toMetaWithTemplate() (meta.WithMeta[domblock.Block
 }
 
 func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (domblock.Validator, error) {
-	if r.validatorDataSourceID == nil || r.validatorPath == nil {
-		return nil, errors.New("block template validator is partially configured")
+	if r.validatorDataSourceID == nil || r.validatorPath == "" {
+		return nil, nil
 	}
 	source := datasource.GenericDataSource{
 		ID:   *r.validatorDataSourceID,
@@ -375,7 +375,7 @@ func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (dom
 		return domblock.NewMissingFileValidator(
 			domblock.ValidatorType(r.validatorType),
 			source,
-			*r.validatorPath,
+			r.validatorPath,
 			validatorContext,
 		)
 	}
@@ -384,7 +384,7 @@ func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (dom
 		source,
 		datasource.DataFile{
 			ID:   *r.validatorFileID,
-			Path: *r.validatorPath,
+			Path: r.validatorPath,
 			Data: r.validatorFileData,
 		},
 		validatorContext,
@@ -401,7 +401,7 @@ func blockTemplateFieldsBytes(fields []domblock.Field) ([]byte, error) {
 func blockTemplateValidatorValues(validator domblock.Validator) (
 	validatorType string,
 	validatorDataSourceID *int64,
-	validatorPath *string,
+	validatorPath string,
 	validatorContext []byte,
 	err error,
 ) {
@@ -409,9 +409,8 @@ func blockTemplateValidatorValues(validator domblock.Validator) (
 	if validator != nil {
 		validatorType = string(validator.GetType())
 		dataSourceID := validator.GetDataSource().ID
-		path := validator.GetPath()
 		validatorDataSourceID = &dataSourceID
-		validatorPath = &path
+		validatorPath = validator.GetPath()
 		userContext = validator.GetContext().UserContext
 	}
 	if userContext == nil {

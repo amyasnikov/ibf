@@ -296,20 +296,20 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	s.False(hasFormFields)
 	validatorPayload := map[string]json.RawMessage{}
 	s.Require().NoError(json.Unmarshal(page.Items[0]["validator"], &validatorPayload))
-	_, hasContext := validatorPayload["context"]
+	_, hasContext := validatorPayload["user_context"]
 	s.False(hasContext)
 
 	detail := s.fetchBlockTemplate(id)
 	s.NotEmpty(detail.FormFields)
 	detailValidator := struct {
-		DataSource jsonLink       `json:"data_source"`
-		Path       string         `json:"path"`
-		Context    map[string]any `json:"context"`
+		DataSource  jsonLink       `json:"data_source"`
+		Path        string         `json:"path"`
+		UserContext map[string]any `json:"user_context"`
 	}{}
 	s.Require().NoError(json.Unmarshal(detail.Validator, &detailValidator))
 	s.Equal(s.dataSourceID, detailValidator.DataSource.ID)
 	s.Equal("validate.js", detailValidator.Path)
-	s.Equal(map[string]any{"env": "prod"}, detailValidator.Context)
+	s.Equal(map[string]any{"env": "prod"}, detailValidator.UserContext)
 }
 
 func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
