@@ -271,12 +271,13 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
 func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	ctx := context.Background()
 	validatorFileID := s.createDataFile("validate.js", []byte("function validate(values, context) { return null; }"))
-	validator := domblock.NewJSValidator(
+	validator, err := domblock.NewValidator(
+		domblock.ValidatorTypeJS,
 		datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
 		datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
 		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
-		0,
 	)
+	s.Require().NoError(err)
 	id := s.createBlockTemplateWithValidatorViaRepo(
 		ctx,
 		"database",

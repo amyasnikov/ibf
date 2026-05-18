@@ -135,7 +135,8 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	validator := domblock.NewJSValidator(
+	validator, err := domblock.NewValidator(
+		domblock.ValidatorTypeJS,
 		datasource.GenericDataSource{
 			ID:   11,
 			Name: "validators",
@@ -146,8 +147,8 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 			Data: []byte("function validate() { return true; }"),
 		},
 		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
-		0,
 	)
+	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()
 	tmpl.Validator = validator
 	var anyGranteeCalled bool

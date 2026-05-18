@@ -109,12 +109,14 @@ func (s *BlockTemplateRepositorySuite) TestValidatorByDataSourceAndPath() {
 			[]byte("function validate(values, context) { return null; }"),
 		)
 		tmpl := s.newBlockTemplate("database", []domblock.Field{})
-		tmpl.Validator = domblock.NewJSValidator(
+		validator, err := domblock.NewValidator(
+			domblock.ValidatorTypeJS,
 			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
 			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
 			domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
-			0,
 		)
+		s.Require().NoError(err)
+		tmpl.Validator = validator
 
 		created, err := repo.Create(ctx, s.infraID, tmpl)
 		s.Require().NoError(err)
@@ -138,12 +140,14 @@ func (s *BlockTemplateRepositorySuite) TestGetByIDReturnsMissingFileValidator() 
 			[]byte("function validate(values, context) { return null; }"),
 		)
 		tmpl := s.newBlockTemplate("database", []domblock.Field{})
-		tmpl.Validator = domblock.NewJSValidator(
+		validator, err := domblock.NewValidator(
+			domblock.ValidatorTypeJS,
 			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
 			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
 			domblock.ValidationContext{},
-			0,
 		)
+		s.Require().NoError(err)
+		tmpl.Validator = validator
 		created, err := repo.Create(ctx, s.infraID, tmpl)
 		s.Require().NoError(err)
 

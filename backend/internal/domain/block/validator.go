@@ -15,6 +15,10 @@ const (
 
 const DefaultJSValidatorTimeout = 1 * time.Second
 
+func (t ValidatorType) IsValid() bool {
+	return t == ValidatorTypeJS
+}
+
 type validationBackend interface {
 	Validate(code string) error
 	ValidateValues(code string, context ValidationContext, values map[string]any) error
@@ -46,26 +50,18 @@ func NewValidator(
 	file datasource.DataFile,
 	context ValidationContext,
 ) (*FileValidator, error) {
-	switch vType {
-	case ValidatorTypeJS:
-		return NewJSValidator(source, file, context, DefaultJSValidatorTimeout), nil
-	default:
-		return nil, fmt.Errorf("unknown validator type: %s", vType)
-	}
-}
-
-func NewJSValidator(
-	source datasource.GenericDataSource,
-	file datasource.DataFile,
-	context ValidationContext,
-	timeout time.Duration,
-) *FileValidator {
-	return &FileValidator{
+	v := &FileValidator{
 		vType:      ValidatorTypeJS,
 		dataSource: source,
 		file:       file,
 		context:    context,
-		backend:    GojaBackend{Timeout: timeout},
+	}
+	switch vType {
+	case ValidatorTypeJS:
+		v.backend = GojaBackend{Timeout: DefaultJSValidatorTimeout}
+		return v, nil
+	default:
+		return nil, fmt.Errorf("unknown validator type: %s", vType)
 	}
 }
 
@@ -100,17 +96,15 @@ func NewMissingFileValidator(
 	path string,
 	context ValidationContext,
 ) (*MissingFileValidator, error) {
-	switch vType {
-	case ValidatorTypeJS:
-		return &MissingFileValidator{
-			vType:      vType,
-			dataSource: source,
-			path:       path,
-			context:    context,
-		}, nil
-	default:
+	if !vType.IsValid() {
 		return nil, fmt.Errorf("unknown validator type: %s", vType)
 	}
+	return &MissingFileValidator{
+		vType:      vType,
+		dataSource: source,
+		path:       path,
+		context:    context,
+	}, nil
 }
 
 func (v MissingFileValidator) genErr() error {
