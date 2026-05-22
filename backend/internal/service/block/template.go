@@ -238,7 +238,7 @@ func (s *BlockTemplateService) validate(
 		}
 	}
 	if len(schemaErrors) > 0 {
-		return meta.NewFieldSchemaError("form_fields", schemaErrors)
+		return meta.NewFieldSchemaError("form_fields", schemaErrors).AsValidationError("BlockTemplate")
 	}
 	return nil
 }

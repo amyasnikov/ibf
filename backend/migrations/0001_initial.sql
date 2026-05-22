@@ -148,7 +148,7 @@ CREATE TABLE blocks (
     tenant_id BIGINT NOT NULL REFERENCES infra_tenants(id) ON DELETE CASCADE,
     block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
-    validation_failed JSONB NOT NULL DEFAULT '{}'::jsonb,
+    requires_validation BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT blocks_tenant_name_uniq UNIQUE (tenant_id, name)

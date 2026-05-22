@@ -45,6 +45,13 @@ func NewFieldSchemaError(fieldName string, errs []SchemaError) FieldError {
 	}
 }
 
+func (e FieldError) AsValidationError(entity string) EntityValidationError {
+	return EntityValidationError{
+		Entity:      entity,
+		FieldErrors: []FieldError{e},
+	}
+}
+
 func (e FieldError) Error() string {
 	b := strings.Builder{}
 	b.WriteString(e.FieldName)

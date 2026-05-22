@@ -139,6 +139,19 @@ func (s *ProviderRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *ProviderRepositorySuite) TestExist() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+
+		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
+		s.Require().NoError(err)
+		s.True(got.Contains(created.Obj.ID))
+		s.False(got.Contains(int64(999)))
+	})
+}
+
 func (s *ProviderRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.ProviderRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

@@ -3,7 +3,6 @@ package block
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -12,17 +11,17 @@ import (
 var blockNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 type Block struct {
-	ID          int64
-	Name        string
-	Template    BlockTemplate
-	InitValues  map[string]any
-	FinalValues map[string]any
+	ID                 int64
+	Name               string
+	Template           BlockTemplate
+	Values             map[string]any
+	RequiresValidation bool
 }
 
 func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
-	errs.AddError(b.validateInitValues())
+	errs.AddError(b.validateValuesViaFields())
 	return errs.Err()
 }
 
@@ -39,49 +38,73 @@ func (b *Block) validateName() error {
 	return nil
 }
 
-func (b *Block) validateInitValues() error {
-	values := make(map[string]any, len(b.InitValues)+len(b.Template.FormFields))
-	maps.Copy(values, b.InitValues)
+// we have to validate the values twice so the user can't change variable type or impose unmnetioned variables
+// value validation must be moved to the template level
 
-	fieldsByName := make(map[string]Field, len(b.Template.FormFields))
+func (b *Block) validateValuesViaFields() error {
 	schemaErrors := []meta.SchemaError{}
-	for _, field := range b.Template.FormFields {
-		fieldsByName[field.GetName()] = field
-
-		value, err := field.ValidateValue(values[field.GetName()])
+	validatedValues := make(map[string]any, len(b.Template.FormFields))
+	for bf := range b.GetBoundFields() {
+		err := bf.Validate()
+		validatedValues[bf.Field.GetName()] = bf.Value
 		if err == nil {
-			values[field.GetName()] = value
 			continue
 		}
 		if schemaError, ok := errors.AsType[meta.SchemaError](err); ok {
 			schemaErrors = append(schemaErrors, schemaError)
 			continue
 		}
-		return meta.NewFieldError("values", fmt.Sprintf("unexpected error during values validation: %v", err))
+		return fmt.Errorf("unexpected error during %s field validation: %w", bf.Field.GetName(), err)
 	}
-
-	for name := range values {
-		if _, ok := fieldsByName[name]; !ok {
-			schemaErrors = append(schemaErrors, meta.SchemaError{
-				Path:    valuePath(name),
-				Message: "field is not allowed",
-			})
-		}
-	}
-
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("values", schemaErrors)
 	}
-	b.InitValues = values
+	b.Values = validatedValues
 	return nil
 }
 
-func (b *Block) FillFinalValues(context ValidationContext) error {
-	var finalValues map[string]any
-	maps.Copy(finalValues, b.InitValues)
-	if err := b.Template.ValidateValues(finalValues); err != nil {
+func (b *Block) ValidateWithContext(context ValidationContext) error {
+
+	if err := b.Template.ValidateValues(b.Values); err != nil {
 		return meta.NewEntityValErrorGeneral("Block", err.Error())
 	}
-	b.FinalValues = finalValues
+	if err := b.validateValuesViaFields(); err != nil {
+		e := meta.NewEntityValidationError("Block")
+		e.AddError(err)
+		return e.Err()
+	}
+	b.RequiresValidation = false
 	return nil
+}
+
+func (b Block) GetBoundFields() <-chan BoundField[Field, any] {
+	ch := make(chan BoundField[Field, any])
+	go func() {
+		for _, field := range b.Template.FormFields {
+			value := b.Values[field.GetName()]
+			bf := BoundField[Field, any]{
+				Field: field,
+				Value: value,
+			}
+			ch <- bf
+		}
+		close(ch)
+	}()
+	return ch
+}
+
+func (b Block) GetBoundRelationFields() <-chan BoundRelationField {
+	ch := make(chan BoundRelationField)
+	go func() {
+		for bf := range b.GetBoundFields() {
+			if brf, ok := bf.Field.(RelationField); ok {
+				ch <- BoundRelationField{
+					Field: brf,
+					Value: bf.Value,
+				}
+			}
+		}
+		close(ch)
+	}()
+	return ch
 }

@@ -34,6 +34,10 @@ type ProviderRepository interface {
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
 	Update(ctx context.Context, p provider.Provider) error
 	Delete(ctx context.Context, id int64) error
+	Exist(
+		ctx context.Context,
+		IDs mapset.Set[int64],
+	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 }
 
 func WithInfraID(id int64) QueryOption {
