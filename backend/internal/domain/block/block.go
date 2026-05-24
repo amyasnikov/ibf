@@ -1,6 +1,7 @@
 package block
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -14,6 +15,7 @@ type Block struct {
 	ID                 int64
 	Name               string
 	Template           BlockTemplate
+	Tenant             TenantLink
 	Values             map[string]any
 	RequiresValidation bool
 }
@@ -22,6 +24,20 @@ func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateValuesViaFields())
+	b.Name = b.Tenant.nameWithDedup(b.Name)
+	return errs.Err()
+}
+
+func (b *Block) ValidateAfter(ctx context.Context) error {
+	errs := meta.NewEntityValidationError("Block")
+	if err := b.Template.ValidateValues(ctx, b); err != nil {
+		errs.AddError(err)
+	}
+	if err := b.validateValuesViaFields(); err != nil {
+		errs.AddError(err)
+	}
+	b.RequiresValidation = false
+	b.Name = b.Tenant.nameWithDedup(b.Name)
 	return errs.Err()
 }
 
@@ -38,8 +54,7 @@ func (b *Block) validateName() error {
 	return nil
 }
 
-// we have to validate the values twice so the user can't change variable type or impose unmnetioned variables
-// value validation must be moved to the template level
+// TODO: add a note in error when it occurs: before functional validation or after
 
 func (b *Block) validateValuesViaFields() error {
 	schemaErrors := []meta.SchemaError{}
@@ -60,20 +75,6 @@ func (b *Block) validateValuesViaFields() error {
 		return meta.NewFieldSchemaError("values", schemaErrors)
 	}
 	b.Values = validatedValues
-	return nil
-}
-
-func (b *Block) ValidateWithContext(context ValidationContext) error {
-
-	if err := b.Template.ValidateValues(b.Values); err != nil {
-		return meta.NewEntityValErrorGeneral("Block", err.Error())
-	}
-	if err := b.validateValuesViaFields(); err != nil {
-		e := meta.NewEntityValidationError("Block")
-		e.AddError(err)
-		return e.Err()
-	}
-	b.RequiresValidation = false
 	return nil
 }
 

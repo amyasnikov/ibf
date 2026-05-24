@@ -8,12 +8,14 @@ import (
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
 )
 
 type BlockService struct {
 	withUoW    WithBlockUoW
 	withUoWTX  WithBlockUoW
 	authorizer TenantGranteeAuthorizer
+	apiClient  api.APIClient
 }
 
 func (s *BlockService) validate(ctx context.Context, uow BlockUoW, blk *domainblock.Block) error {
@@ -23,11 +25,8 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, blk *domainbl
 	if err := s.checkRelationsExist(ctx, uow, blk); err != nil {
 		return err
 	}
-	context, err := s.buildValidationContext(ctx, *blk)
-	if err != nil {
-		return err
-	}
-	if err := blk.ValidateWithContext(context); err != nil {
+	blk.Template.SetValidationAPIClient(s.apiClient)
+	if err := blk.ValidateAfter(ctx); err != nil {
 		return err
 	}
 	return nil
@@ -69,11 +68,4 @@ func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, bl
 		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 	}
 	return nil
-}
-
-func (s *BlockService) buildValidationContext(
-	ctx context.Context,
-	blk domainblock.Block,
-) (domainblock.ValidationContext, error) {
-	return domainblock.ValidationContext{}, nil
 }

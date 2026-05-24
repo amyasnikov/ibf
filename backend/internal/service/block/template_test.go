@@ -406,7 +406,7 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "validator must define validate(values, context) function")
+	assert.ErrorContains(t, err, "validator must define validate(block, context) function")
 }
 
 func TestBlockTemplateService_CreateWithValidator(t *testing.T) {

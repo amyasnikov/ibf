@@ -318,7 +318,7 @@ func TestStringFieldValidateValue(t *testing.T) {
 	}{
 		{
 			name:        "required nil",
-			field:       StringField{BaseField: BaseField{Name: "region"}},
+			field:       StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 			wantErrText: "field is required",
 		},
 		{
@@ -331,7 +331,7 @@ func TestStringFieldValidateValue(t *testing.T) {
 		},
 		{
 			name:        "required empty string",
-			field:       StringField{BaseField: BaseField{Name: "region"}},
+			field:       StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 			value:       "",
 			wantErrText: "field is required",
 		},
@@ -476,7 +476,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 	}{
 		{
 			name:        "required nil",
-			field:       NumberField{BaseField: BaseField{Name: "count"}},
+			field:       NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeRequired}},
 			wantErrText: "field is required",
 		},
 		{
@@ -579,7 +579,7 @@ func TestBooleanFieldValidateValue(t *testing.T) {
 	}{
 		{
 			name:        "required nil",
-			field:       BooleanField{BaseField: BaseField{Name: "enabled"}},
+			field:       BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeRequired}},
 			wantErrText: "field is required",
 		},
 		{
@@ -789,7 +789,7 @@ func TestBlockFieldValidateValue(t *testing.T) {
 	}{
 		{
 			name:        "required nil",
-			field:       BlockField{BaseField: BaseField{Name: "network"}},
+			field:       BlockField{BaseField: BaseField{Name: "network", Mode: FieldModeRequired}},
 			wantErrText: "field is required",
 		},
 		{

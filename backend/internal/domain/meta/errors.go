@@ -112,10 +112,14 @@ func (e EntityValidationError) Error() string {
 }
 
 func (e EntityValidationError) Err() error {
-	if len(e.FieldErrors) == 0 && len(e.GeneralErrors) == 0 {
-		return nil
+	if e.HasErrors() {
+		return e
 	}
-	return e
+	return nil
+}
+
+func (e EntityValidationError) HasErrors() bool {
+	return len(e.FieldErrors) > 0 || len(e.GeneralErrors) > 0
 }
 
 func (e *EntityValidationError) AddError(err error) {

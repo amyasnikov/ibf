@@ -1,6 +1,7 @@
 package block
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -76,7 +77,7 @@ func (b fakeValidationBackend) Validate(string) error {
 	return b.err
 }
 
-func (b fakeValidationBackend) ValidateValues(string, ValidationContext, map[string]any) error {
+func (b fakeValidationBackend) ValidateValues(context.Context, string, ValidationContext, *BlockRepr) error {
 	return nil
 }
 
@@ -282,6 +283,6 @@ func TestMissingFileValidator(t *testing.T) {
 	template := newValidTemplate(withTemplateValidator(validator))
 
 	assert.NoError(t, template.Validate())
-	assert.ErrorContains(t, template.ValidateValues(map[string]any{}), "does not have validator file")
+	assert.ErrorContains(t, template.ValidateValues(context.Background(), &Block{}), "does not have validator file")
 	assert.ErrorContains(t, validator.Warning(), "does not have validator file")
 }

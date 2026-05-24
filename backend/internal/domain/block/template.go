@@ -1,12 +1,14 @@
 package block
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
 )
 
 var templateNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -89,11 +91,11 @@ func (b *BlockTemplate) Validate() error {
 	return errs.Err()
 }
 
-func (b BlockTemplate) ValidateValues(values map[string]any) error {
+func (b BlockTemplate) ValidateValues(ctx context.Context, blk *Block) error {
 	if b.Validator == nil {
 		return nil
 	}
-	return b.Validator.ValidateValues(values)
+	return b.Validator.ValidateValues(ctx, blk)
 }
 
 func (b BlockTemplate) GetRelationFields() <-chan RelationField {
@@ -108,4 +110,8 @@ func (b BlockTemplate) GetRelationFields() <-chan RelationField {
 		close(ch)
 	}()
 	return ch
+}
+
+func (b *BlockTemplate) SetValidationAPIClient(client api.APIClient) {
+	b.Validator.SetAPIClient(client)
 }
