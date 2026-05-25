@@ -1,4 +1,4 @@
-package rest
+package queryparams
 
 import (
 	"fmt"
@@ -8,13 +8,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type anyQuery interface {
-	Clean() error
-	GetPage() int
-	GetSize() int
-}
-
-func extractQueryOptions(query anyQuery) ([]repository.QueryOption, error) {
+func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 	if err := query.Clean(); err != nil {
 		return nil, err
 	}

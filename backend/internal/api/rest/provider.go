@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type ProviderController struct {
@@ -19,11 +20,11 @@ func NewProviderController(svc ProviderService) *ProviderController {
 
 func (ctrl *ProviderController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		var query providerQuery
+		var query queryparams.ProviderQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			return err
 		}

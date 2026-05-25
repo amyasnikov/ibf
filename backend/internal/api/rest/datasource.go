@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type DataSourceController struct {
@@ -21,11 +22,11 @@ func NewDataSourceController(svc DataSourceService) *DataSourceController {
 
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
-		var query dataSourceQuery
+		var query queryparams.DataSourceQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			return err
 		}

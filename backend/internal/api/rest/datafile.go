@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type DataFileController struct {
@@ -21,11 +22,11 @@ func NewDataFileController(svc DataFileService) *DataFileController {
 
 func (ctrl *DataFileController) list(r gin.IRouter) {
 	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
-		var query dataFileQuery
+		var query queryparams.DataFileQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			return err
 		}

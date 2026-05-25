@@ -1,4 +1,4 @@
-package rest
+package queryparams
 
 import (
 	"errors"
@@ -14,14 +14,14 @@ func specFromOpts(t *testing.T, opts ...repository.QueryOption) repository.Query
 	return repository.NewQuerySpec(opts...)
 }
 
-func TestExtractQueryOptions_paginationOnly(t *testing.T) {
-	q := &teamQuery{}
+func TestExtractOptions_paginationOnly(t *testing.T) {
+	q := &TeamQuery{}
 	q.Page = 3
 	q.Size = 25
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if spec.Page != 3 || spec.PageSize != 25 {
@@ -32,15 +32,15 @@ func TestExtractQueryOptions_paginationOnly(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_sort(t *testing.T) {
-	q := &teamQuery{}
+func TestExtractOptions_sort(t *testing.T) {
+	q := &TeamQuery{}
 	q.Page = 1
 	q.Size = 10
 	q.Sort = "-short_name"
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-short_name" {
@@ -48,16 +48,16 @@ func TestExtractQueryOptions_sort(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_filtersEqLikeAndFieldTag(t *testing.T) {
-	q := &providerQuery{}
+func TestExtractOptions_filtersEqLikeAndFieldTag(t *testing.T) {
+	q := &ProviderQuery{}
 	q.Page = 1
 	q.Size = 50
 	q.ProviderType = 9
 	q.Name = "acme"
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 
@@ -70,17 +70,17 @@ func TestExtractQueryOptions_filtersEqLikeAndFieldTag(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_skipsEmptyStringAndZeroInt(t *testing.T) {
-	q := &infraQuery{}
+func TestExtractOptions_skipsEmptyStringAndZeroInt(t *testing.T) {
+	q := &InfraQuery{}
 	q.Page = 2
 	q.Size = 5
 	q.Sort = ""
 	q.Name = "   "
 	q.Type = ""
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.Filters) != 0 {
@@ -88,13 +88,13 @@ func TestExtractQueryOptions_skipsEmptyStringAndZeroInt(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_unknownFilterOp(t *testing.T) {
+func TestExtractOptions_unknownFilterOp(t *testing.T) {
 	q := &badOpQuery{}
 	q.Page = 1
 	q.Size = 10
 	q.Val = "x"
 
-	_, err := extractQueryOptions(q)
+	_, err := ExtractOptions(q)
 	if err == nil {
 		t.Fatal("expected error for unknown op")
 	}
@@ -103,10 +103,10 @@ func TestExtractQueryOptions_unknownFilterOp(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_cleanError(t *testing.T) {
+func TestExtractOptions_cleanError(t *testing.T) {
 	q := &cleanFailQuery{}
 
-	_, err := extractQueryOptions(q)
+	_, err := ExtractOptions(q)
 	if err == nil {
 		t.Fatal("expected Clean error")
 	}
@@ -115,15 +115,15 @@ func TestExtractQueryOptions_cleanError(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_providerCleanRewritesSort(t *testing.T) {
-	q := &providerQuery{}
+func TestExtractOptions_providerCleanRewritesSort(t *testing.T) {
+	q := &ProviderQuery{}
 	q.Page = 1
 	q.Size = 10
 	q.Sort = "-provider_type"
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-provider_type_id" {
@@ -131,16 +131,16 @@ func TestExtractQueryOptions_providerCleanRewritesSort(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_boolField(t *testing.T) {
-	q := &userQuery{}
+func TestExtractOptions_boolField(t *testing.T) {
+	q := &UserQuery{}
 	q.Page = 1
 	q.Size = 10
 	v := false
 	q.IsSuperuser = &v
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.Filters) != 1 {
@@ -152,14 +152,14 @@ func TestExtractQueryOptions_boolField(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_omittedBoolFieldNoFilter(t *testing.T) {
-	q := &userQuery{}
+func TestExtractOptions_omittedBoolFieldNoFilter(t *testing.T) {
+	q := &UserQuery{}
 	q.Page = 1
 	q.Size = 10
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.Filters) != 0 {
@@ -167,7 +167,7 @@ func TestExtractQueryOptions_omittedBoolFieldNoFilter(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_explicitOps(t *testing.T) {
+func TestExtractOptions_explicitOps(t *testing.T) {
 	q := &opVariantsQuery{}
 	q.Page = 1
 	q.Size = 10
@@ -175,9 +175,9 @@ func TestExtractQueryOptions_explicitOps(t *testing.T) {
 	q.LT = 200
 	q.Like = "%x%"
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 
@@ -199,15 +199,15 @@ func TestExtractQueryOptions_explicitOps(t *testing.T) {
 	}
 }
 
-func TestExtractQueryOptions_sliceInOp(t *testing.T) {
+func TestExtractOptions_sliceInOp(t *testing.T) {
 	q := &inListQuery{}
 	q.Page = 1
 	q.Size = 10
 	q.IDs = []int64{7, 8, 9}
 
-	got, err := extractQueryOptions(q)
+	got, err := ExtractOptions(q)
 	if err != nil {
-		t.Fatalf("extractQueryOptions: %v", err)
+		t.Fatalf("ExtractOptions: %v", err)
 	}
 	spec := specFromOpts(t, got...)
 	if len(spec.Filters) != 1 {
@@ -223,12 +223,95 @@ func TestExtractQueryOptions_sliceInOp(t *testing.T) {
 	}
 }
 
+func TestOptionsFromMap_defaultsAndFilters(t *testing.T) {
+	got, err := OptionsFromMap(&InfraQuery{}, map[string]any{
+		"name": "prod",
+		"type": "opentofu",
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	if spec.Page != 1 || spec.PageSize != 50 {
+		t.Fatalf("page/size: got %+v", spec)
+	}
+	wantFilters := []repository.Filter{
+		{Field: "name", Op: repository.OpLike, Value: "prod"},
+		{Field: "type", Op: repository.OpEq, Value: "opentofu"},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
+	}
+}
+
+func TestOptionsFromMap_numericAndBoolValues(t *testing.T) {
+	got, err := OptionsFromMap(&UserQuery{}, map[string]any{
+		"page":         "2",
+		"size":         float64(25),
+		"is_superuser": false,
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	if spec.Page != 2 || spec.PageSize != 25 {
+		t.Fatalf("page/size: got %+v", spec)
+	}
+	if len(spec.Filters) != 1 || spec.Filters[0].Value != false {
+		t.Fatalf("filters: %#v", spec.Filters)
+	}
+}
+
+func TestOptionsFromMap_validatesBindingTags(t *testing.T) {
+	_, err := OptionsFromMap(&InfraQuery{}, map[string]any{
+		"sort": "drop table",
+	})
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+}
+
+func TestOptionsFromMap_validatesPageMinimum(t *testing.T) {
+	_, err := OptionsFromMap(&InfraQuery{}, map[string]any{
+		"page": 0,
+	})
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+}
+
+func TestOptionsFromMap_providerSortRewritesAfterValidation(t *testing.T) {
+	got, err := OptionsFromMap(&ProviderQuery{}, map[string]any{
+		"sort": "-provider_type",
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-provider_type_id" {
+		t.Fatalf("OrderBy: got %#v", spec.OrderBy)
+	}
+}
+
+func TestOptionsFromMap_ignoresUnknownParams(t *testing.T) {
+	got, err := OptionsFromMap(&TeamQuery{}, map[string]any{
+		"not_a_filter": "ignored",
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	if len(spec.Filters) != 0 {
+		t.Fatalf("expected no filters, got %#v", spec.Filters)
+	}
+}
+
 // --- test-only query types ---
 
 var errCleanFail = errors.New("clean failed")
 
 type cleanFailQuery struct {
-	pageQuery
+	PageQuery
 }
 
 func (q *cleanFailQuery) Clean() error {
@@ -236,7 +319,7 @@ func (q *cleanFailQuery) Clean() error {
 }
 
 type badOpQuery struct {
-	pageQuery
+	PageQuery
 	Val string `form:"val" op:"not-a-real-op"`
 }
 
@@ -244,9 +327,8 @@ func (q *badOpQuery) Clean() error {
 	return nil
 }
 
-// opVariantsQuery covers op tags gt, lt, like.
 type opVariantsQuery struct {
-	pageQuery
+	PageQuery
 	GT   int64  `form:"n_gt"   op:"gt"`
 	LT   int64  `form:"n_lt"   op:"lt"`
 	Like string `form:"s_like" op:"like"`
@@ -257,7 +339,7 @@ func (q *opVariantsQuery) Clean() error {
 }
 
 type inListQuery struct {
-	pageQuery
+	PageQuery
 	IDs []int64 `form:"ids" op:"in"`
 }
 

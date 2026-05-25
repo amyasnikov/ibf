@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-var invalidPath = errors.New("invalid path")
+var errInvalidPath = errors.New("invalid path")
 
 var (
 	infraListPath = path{
@@ -67,33 +67,36 @@ type path struct {
 }
 
 func newPath(parts []string) (path, error) {
+	if len(parts) == 0 {
+		return path{}, errInvalidPath
+	}
 	if len(parts) == 1 {
 		return path{
 			entity: parts[0],
 		}, nil
 	}
 	if len(parts) == 2 {
-		id, err := strconv.Atoi(parts[1])
+		id, err := parsePathID(parts[1])
 		if err != nil {
-			return path{}, invalidPath
+			return path{}, errInvalidPath
 		}
 		return path{
 			entity: parts[0],
-			id:     int64(id),
+			id:     id,
 		}, nil
 	}
 	if len(parts) == 3 {
-		id, err := strconv.Atoi(parts[1])
+		id, err := parsePathID(parts[1])
 		if err != nil {
-			return path{}, invalidPath
+			return path{}, errInvalidPath
 		}
 		return path{
 			entity: parts[2],
 			parent: parts[0],
-			id:     int64(id),
+			id:     id,
 		}, nil
 	}
-	return path{}, invalidPath
+	return path{}, errInvalidPath
 }
 
 func (p path) isSameType(other path) bool {
@@ -102,4 +105,12 @@ func (p path) isSameType(other path) bool {
 
 func (p path) hasId() bool {
 	return p.id != 0
+}
+
+func parsePathID(raw string) (int64, error) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, errInvalidPath
+	}
+	return id, nil
 }

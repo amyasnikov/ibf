@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type TeamController struct {
@@ -19,12 +20,12 @@ func NewTeamController(svc TeamService) *TeamController {
 
 func (ctrl *TeamController) list(r gin.IRouter) {
 	r.GET("/teams", func(c *gin.Context) {
-		var query teamQuery
+		var query queryparams.TeamQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			handleError(c, err)
 			return

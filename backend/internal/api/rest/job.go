@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type JobController struct {
@@ -20,12 +21,12 @@ func NewJobController(svc JobService) *JobController {
 
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", func(c *gin.Context) {
-		var query jobQuery
+		var query queryparams.JobQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			handleError(c, err)
 			return

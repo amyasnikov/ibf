@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type UserController struct {
@@ -19,12 +20,12 @@ func NewUserController(svc UserService) *UserController {
 
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", func(c *gin.Context) {
-		var query userQuery
+		var query queryparams.UserQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			handleError(c, err)
 			return

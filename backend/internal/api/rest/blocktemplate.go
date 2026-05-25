@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/block"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type BlockTemplateController struct {
@@ -19,11 +20,11 @@ func NewBlockTemplateController(svc BlockTemplateService) *BlockTemplateControll
 
 func (ctrl *BlockTemplateController) list(r gin.IRouter) {
 	r.GET("/infras/:id/blocktemplates", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		var query blockTemplateQuery
+		var query queryparams.BlockTemplateQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			return err
 		}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/infra"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 type InfraTenantController struct {
@@ -19,12 +20,12 @@ func NewInfraTenantController(svc InfraTenantService) *InfraTenantController {
 
 func (ctrl *InfraTenantController) list(r gin.IRouter) {
 	r.GET("/tenants", func(c *gin.Context) {
-		var query infraTenantQuery
+		var query queryparams.InfraTenantQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			handleError(c, err)
 			return

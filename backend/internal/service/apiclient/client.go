@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/infra"
-	"github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
+
+var errAccessDenied = errors.New("access denied")
 
 type ApiClient struct {
 	currentInfraID  int64
@@ -20,39 +21,183 @@ type ApiClient struct {
 	queryCount      uint
 	queryLimit      uint
 
-	blockTemplateService block.BlockTemplateService
-	tenantService        infra.InfraTenantService
-	infraService         infra.InfraService
-	providerService      provider.ProviderService
-	providerTypeService  provider.ProviderTypeService
-	blockService         any // TODO: replace with service
+	blockTemplateService BlockTemplateService
+	tenantService        InfraTenantService
+	infraService         InfraService
+	providerService      ProviderService
+	providerTypeService  ProviderTypeService
+}
+
+type Config struct {
+	CurrentInfraID  int64
+	CurrentTenantID int64
+	QueryLimit      uint
+
+	BlockTemplateService BlockTemplateService
+	TenantService        InfraTenantService
+	InfraService         InfraService
+	ProviderService      ProviderService
+	ProviderTypeService  ProviderTypeService
+}
+
+func New(config Config) *ApiClient {
+	return &ApiClient{
+		currentInfraID:       config.CurrentInfraID,
+		currentTenantID:      config.CurrentTenantID,
+		queryLimit:           config.QueryLimit,
+		blockTemplateService: config.BlockTemplateService,
+		tenantService:        config.TenantService,
+		infraService:         config.InfraService,
+		providerService:      config.ProviderService,
+		providerTypeService:  config.ProviderTypeService,
+	}
 }
 
 func (c *ApiClient) Get(ctx context.Context, path string, queryOptions map[string]any) api.APIAnswer {
-	if c.queryCount > c.queryLimit {
-		return badAnswer(429, fmt.Sprintf("too many requests. No more than %d are allowed", c.queryCount))
+	if c.queryLimit > 0 && c.queryCount >= c.queryLimit {
+		return badAnswer(429, fmt.Sprintf("too many requests. No more than %d are allowed", c.queryLimit))
 	}
 	defer func() { c.queryCount += 1 }()
 	path, found := strings.CutPrefix(path, "/api/v1/")
 	if !found {
 		return badAnswer(400, "path must start with /api/v1/")
 	}
-	pathParts := strings.SplitN(path, "?", 1)
-	path = pathParts[0]
-	pathParts = normalizePathParts(strings.Split(path, "/"))
+	path, _, _ = strings.Cut(path, "?")
+	pathParts := normalizePathParts(strings.Split(path, "/"))
 	entityPath, err := newPath(pathParts)
 	if err != nil {
-		badAnswer(404, "not found")
+		return badAnswer(404, "not found")
 	}
 	return c.callService(ctx, entityPath, queryOptions)
 }
 
 func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptions map[string]any) api.APIAnswer {
-	if entityPath.isSameType(infraDetailPath) {
-		return callService(func() (infra.Infra, error) {
+	switch {
+	case entityPath.isSameType(infraListPath):
+		return c.callListService(
+			queryOptions,
+			&queryparams.InfraQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.infraService.List(ctx, opts...)
+			},
+		)
+	case entityPath.isSameType(infraDetailPath):
+		return callService(func() (any, error) {
 			return c.infraService.GetByID(ctx, entityPath.id)
 		})
+	case entityPath.isSameType(tenantListPath):
+		return c.callListService(
+			queryOptions,
+			&queryparams.InfraTenantQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.tenantService.List(ctx, opts...)
+			},
+		)
+	case entityPath.isSameType(tenantDetailPath):
+		return callService(func() (any, error) {
+			return c.tenantService.GetByID(ctx, entityPath.id)
+		})
+	case entityPath.isSameType(providerTypeListPath):
+		return c.callInfraListService(
+			entityPath.id,
+			queryOptions,
+			&queryparams.ProviderTypeQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.providerTypeService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			},
+		)
+	case entityPath.isSameType(providerTypeDetailPath):
+		return callService(func() (any, error) {
+			item, err := c.providerTypeService.GetByID(ctx, artificialSuperuser(), entityPath.id)
+			if err != nil {
+				return nil, err
+			}
+			if item.Infra.ID != c.currentInfraID {
+				return nil, errAccessDenied
+			}
+			return item, nil
+		})
+	case entityPath.isSameType(providerListPath):
+		return c.callInfraListService(
+			entityPath.id,
+			queryOptions,
+			&queryparams.ProviderQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.providerService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			},
+		)
+	case entityPath.isSameType(providerDetailPath):
+		return callService(func() (any, error) {
+			item, err := c.providerService.GetByID(ctx, artificialSuperuser(), entityPath.id)
+			if err != nil {
+				return nil, err
+			}
+			if item.Infra.ID != c.currentInfraID {
+				return nil, errAccessDenied
+			}
+			return item, nil
+		})
+	case entityPath.isSameType(blockTemplateListPath):
+		return c.callInfraListService(
+			entityPath.id,
+			queryOptions,
+			&queryparams.BlockTemplateQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.blockTemplateService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			},
+		)
+	case entityPath.isSameType(blockTemplateDetailPath):
+		return callService(func() (any, error) {
+			item, err := c.blockTemplateService.GetByID(ctx, artificialSuperuser(), entityPath.id)
+			if err != nil {
+				return nil, err
+			}
+			if item.Infra.ID != c.currentInfraID {
+				return nil, errAccessDenied
+			}
+			return item, nil
+		})
+	case entityPath.isSameType(blockListPath), entityPath.isSameType(blockDetailPath):
+		return badAnswer(404, "not found")
+	default:
+		return badAnswer(404, "not found")
 	}
+}
+
+func (c *ApiClient) callListService(
+	queryOptions map[string]any,
+	query queryparams.Query,
+	callable func(opts ...repository.QueryOption) (any, error),
+) api.APIAnswer {
+	opts, err := queryparams.OptionsFromMap(query, queryOptions)
+	if err != nil {
+		return badAnswer(400, err.Error())
+	}
+	return callService(func() (any, error) {
+		return callable(opts...)
+	})
+}
+
+func (c *ApiClient) callInfraListService(
+	infraID int64,
+	queryOptions map[string]any,
+	query queryparams.Query,
+	callable func(opts ...repository.QueryOption) (any, error),
+) api.APIAnswer {
+	if infraID != c.currentInfraID {
+		return badAnswer(403, "access denied")
+	}
+	opts, err := queryparams.OptionsFromMap(query, queryOptions)
+	if err != nil {
+		return badAnswer(400, err.Error())
+	}
+	return callService(func() (any, error) {
+		return callable(opts...)
+	})
+}
+
+func artificialSuperuser() user.User {
+	return user.User{IsSuperuser: true}
 }
 
 func badAnswer(code uint, errorMessage string) api.APIAnswer {
@@ -94,6 +239,9 @@ func callService[T any](callable func() (T, error)) api.APIAnswer {
 	}
 	if errors.Is(err, repository.ErrNotFound) {
 		return badAnswer(404, "not found")
+	}
+	if errors.Is(err, errAccessDenied) {
+		return badAnswer(403, "access denied")
 	}
 	if e, ok := err.(expectedError); ok {
 		if e.ErrorKind() == meta.ErrorKindAuthorization {
