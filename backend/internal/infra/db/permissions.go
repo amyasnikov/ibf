@@ -41,6 +41,10 @@ var granteeTeamQueries = map[meta.EntityType]string{
 
 var granteeMultiTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfra: `SELECT granted_to FROM infra_tenants WHERE infra_id = $1`,
+	meta.EntityTypeProviderType: `SELECT it.granted_to FROM provider_types pt
+		JOIN infra_tenants it ON it.infra_id = pt.infra_id WHERE pt.id = $1`,
+	meta.EntityTypeProvider: `SELECT it.granted_to FROM providers p
+		JOIN infra_tenants it ON it.infra_id = p.infra_id WHERE p.id = $1`,
 	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
 		JOIN infra_tenants it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
 }

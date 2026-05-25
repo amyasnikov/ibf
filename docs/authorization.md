@@ -33,9 +33,9 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Data files: list for a data source and get-by-id require the caller to be a superuser or a member of the team that owns the parent data source.
 
-- Provider types: list for an infra requires the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra. Get-by-id uses the same authorizer in service code, but the permission repository has no "any grantee" lookup for provider types; in practice, superusers and infra owners can read provider types by id, while tenant-grantee reads by id are not successfully authorized by the current implementation.
+- Provider types: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 
-- Providers: list for an infra requires the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra. Get-by-id uses the same authorizer in service code, but the permission repository has no "any grantee" lookup for providers; in practice, superusers and infra owners can read providers by id, while tenant-grantee reads by id are not successfully authorized by the current implementation.
+- Providers: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 
 - Block templates: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 

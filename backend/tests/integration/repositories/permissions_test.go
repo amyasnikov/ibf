@@ -21,7 +21,17 @@ type PermissionRepositorySuite struct {
 }
 
 func (s *PermissionRepositorySuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "data_files", "data_sources", "infras", "team_users", "teams", "users")
+	s.TruncateTables(
+		"providers",
+		"provider_types",
+		"infra_tenants",
+		"data_files",
+		"data_sources",
+		"infras",
+		"team_users",
+		"teams",
+		"users",
+	)
 }
 
 func (s *PermissionRepositorySuite) withRepo(
@@ -108,6 +118,28 @@ func (s *PermissionRepositorySuite) createDataFile(dataSourceID int64, path stri
 		`INSERT INTO data_files (data_source_id, path, data, checksum)
 		 VALUES ($1, $2, $3, $4) RETURNING id`,
 		dataSourceID, path, []byte("content"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *PermissionRepositorySuite) createProviderType(infraID int64, name string) int64 {
+	row := s.Pool.QueryRow(s.Ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version, schema)
+		 VALUES ($1, $2, $3, $4, '{}') RETURNING id`,
+		infraID, name, "hashicorp/"+name, "1.0.0",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *PermissionRepositorySuite) createProvider(infraID, providerTypeID int64, name string) int64 {
+	row := s.Pool.QueryRow(s.Ctx,
+		`INSERT INTO providers (infra_id, provider_type_id, name, values)
+		 VALUES ($1, $2, $3, '{}') RETURNING id`,
+		infraID, providerTypeID, name,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))
@@ -302,6 +334,41 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleTenan
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
+		s.Require().NoError(err)
+		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+	})
+}
+
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_ProviderType_MultipleTenants() {
+	ctx := context.Background()
+	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
+	granteeA := s.createTeam("BETA", "Beta Team")
+	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	infraID := s.createInfra(ownerTeamID, "core")
+	s.createInfraTenant(infraID, granteeA)
+	s.createInfraTenant(infraID, granteeB)
+	providerTypeID := s.createProviderType(infraID, "aws")
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeProviderType, providerTypeID)
+		s.Require().NoError(err)
+		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+	})
+}
+
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Provider_MultipleTenants() {
+	ctx := context.Background()
+	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
+	granteeA := s.createTeam("BETA", "Beta Team")
+	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	infraID := s.createInfra(ownerTeamID, "core")
+	s.createInfraTenant(infraID, granteeA)
+	s.createInfraTenant(infraID, granteeB)
+	providerTypeID := s.createProviderType(infraID, "aws")
+	providerID := s.createProvider(infraID, providerTypeID, "aws-main")
+
+	s.withRepo(ctx, func(repo repository.PermissionRepository) {
+		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeProvider, providerID)
 		s.Require().NoError(err)
 		s.ElementsMatch([]int64{granteeA, granteeB}, got)
 	})
