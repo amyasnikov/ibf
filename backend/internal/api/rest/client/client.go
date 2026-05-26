@@ -1,4 +1,4 @@
-package apiclient
+package client
 
 import (
 	"context"
@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/queryparams"
 )
 
 var errAccessDenied = errors.New("access denied")
