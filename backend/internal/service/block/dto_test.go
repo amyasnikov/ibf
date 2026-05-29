@@ -87,3 +87,78 @@ func TestBlockTemplateRequestsRejectInvalidFormFields(t *testing.T) {
 		})
 	}
 }
+
+func TestBlockCreateRequestUnmarshalPreservesValueNumbers(t *testing.T) {
+	t.Parallel()
+
+	var request BlockCreateRequest
+	err := json.Unmarshal([]byte(`{
+		"name": "router_01",
+		"block_template": 9,
+		"values": {"provider": 42, "cidr": "10.0.0.0/24"}
+	}`), &request)
+
+	require.NoError(t, err)
+	assert.Equal(t, "router_01", request.Name)
+	assert.Equal(t, int64(9), request.BlockTemplateID)
+	assert.IsType(t, json.Number(""), request.Values["provider"])
+	assert.Equal(t, json.Number("42"), request.Values["provider"])
+}
+
+func TestBlockUpdateRequestTracksValuesPresence(t *testing.T) {
+	t.Parallel()
+
+	var absent BlockUpdateRequest
+	err := json.Unmarshal([]byte(`{"name": "router_01"}`), &absent)
+	require.NoError(t, err)
+	assert.Nil(t, absent.Values)
+
+	var empty BlockUpdateRequest
+	err = json.Unmarshal([]byte(`{"values": {}}`), &empty)
+	require.NoError(t, err)
+	require.NotNil(t, empty.Values)
+	assert.Empty(t, *empty.Values)
+}
+
+func TestBlockRequestsRejectInvalidValues(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload string
+		target  any
+	}{
+		{
+			name:    "create null",
+			payload: `{"name": "router_01", "block_template": 9, "values": null}`,
+			target:  &BlockCreateRequest{},
+		},
+		{
+			name:    "create array",
+			payload: `{"name": "router_01", "block_template": 9, "values": []}`,
+			target:  &BlockCreateRequest{},
+		},
+		{
+			name:    "update null",
+			payload: `{"values": null}`,
+			target:  &BlockUpdateRequest{},
+		},
+		{
+			name:    "update string",
+			payload: `{"values": ""}`,
+			target:  &BlockUpdateRequest{},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := json.Unmarshal([]byte(test.payload), test.target)
+
+			require.Error(t, err)
+			assert.ErrorContains(t, err, "values: invalid schema")
+			assert.ErrorContains(t, err, "$: must be a JSON object")
+		})
+	}
+}

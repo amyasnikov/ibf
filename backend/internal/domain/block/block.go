@@ -20,6 +20,9 @@ type Block struct {
 	RequiresValidation bool
 }
 
+func (b Block) GetID() int64             { return b.ID }
+func (b Block) GetType() meta.EntityType { return meta.EntityTypeBlock }
+
 func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())

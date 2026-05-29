@@ -21,10 +21,12 @@ type BlockTemplateUoW interface {
 type WithBlockTemplateUoW func(context.Context, func(BlockTemplateUoW) error) error
 
 type BlockUoW interface {
+	service.BaseUoW
 	BlockRepo() repository.BlockRepository
 	BlockTemplateRepo() repository.BlockTemplateRepository
 	PermissionRepo() repository.PermissionRepository
 	ProviderRepo() repository.ProviderRepository
+	InfraTenantRepo() repository.InfraTenantRepository
 }
 
 type WithBlockUoW func(context.Context, func(BlockUoW) error) error
@@ -47,6 +49,23 @@ type InfraOwnerAuthorizer interface {
 }
 
 type TenantGranteeAuthorizer interface {
+	RequireTenantGrantee(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) (err error)
+}
+
+type BlockAuthorizer interface {
+	RequireOwner(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 	RequireTenantGrantee(
 		ctx context.Context,
 		repo repository.PermissionRepository,

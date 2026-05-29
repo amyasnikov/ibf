@@ -34,3 +34,23 @@ type BlockRepository interface {
 	Update(ctx context.Context, tenantID int64, b block.Block) error
 	Delete(ctx context.Context, id int64) error
 }
+
+func WithTenantID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "tenant_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}
+
+func WithBlockTemplateID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "block_template_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}

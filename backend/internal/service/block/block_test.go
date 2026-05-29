@@ -1,0 +1,513 @@
+package block
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/authz"
+)
+
+var blockCaller = user.User{ID: 1, IsSuperuser: true}
+
+func validDomainBlock() domblock.Block {
+	tmpl := validDomainBlockTemplate()
+	tmpl.FormFields = []domblock.Field{
+		domblock.StringField{
+			BaseField: domblock.BaseField{
+				Name: "region",
+				Mode: domblock.FieldModeRequired,
+			},
+		},
+	}
+	return domblock.Block{
+		ID:       20,
+		Name:     "prd_network",
+		Template: tmpl,
+		Tenant: domblock.TenantLink{
+			ID:           4,
+			Name:         "prod",
+			Deduplicator: "prd_",
+		},
+		Values: map[string]any{"region": "eu-central-1"},
+	}
+}
+
+func metaBlock(blk domblock.Block, now time.Time) meta.WithMeta[domblock.Block] {
+	return meta.NewMeta(blk, now, now)
+}
+
+func metaInfraTenant(id, infraID int64) meta.WithMeta[domaininfra.InfraTenant] {
+	tenant := domaininfra.InfraTenant{
+		ID:           id,
+		Name:         "prod",
+		Deduplicator: "prd_",
+		Infra: domaininfra.Infra{
+			ID:            infraID,
+			Name:          "core",
+			DedupIsSuffix: false,
+			DedupLength:   4,
+		},
+	}
+	return meta.NewMeta(tenant, time.Now().UTC(), time.Now().UTC())
+}
+
+func newBlockService(uow fakeBlockUoW, authorizer BlockAuthorizer) *BlockService {
+	if authorizer == nil {
+		authorizer = fakeBlockAuthorizer{}
+	}
+	return NewBlockService(
+		withBlockUoW(uow, nil),
+		withBlockUoW(uow, nil),
+		authorizer,
+		func(int64, int64, int) api.APIClient { return fakeValidationAPIClient{} },
+		10,
+	)
+}
+
+func TestBlockService_ListUsesTenantPermissionAndSharedList(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var tenantAuthorized bool
+	tenantRepo := fakeInfraTenantRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			assert.Equal(t, int64(4), id)
+			return metaInfraTenant(4, 3), nil
+		},
+	}
+	blockRepo := fakeBlockRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			assert.True(t, tenantAuthorized)
+			spec := repository.NewQuerySpec(opts...)
+			require.NotEmpty(t, spec.Filters)
+			assert.Equal(t, "tenant_id", spec.Filters[0].Field)
+			assert.Equal(t, int64(4), spec.Filters[0].Value)
+			assert.Equal(t, 2, spec.Page)
+			assert.Equal(t, 10, spec.PageSize)
+			return 1, nil
+		},
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error) {
+			return []meta.WithMeta[domblock.Block]{metaBlock(validDomainBlock(), now)}, nil
+		},
+	}
+	authorizer := fakeBlockAuthorizer{
+		requireTenantGranteeFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			tenantAuthorized = true
+			assert.Equal(t, int64(4), entity.GetID())
+			assert.Equal(t, meta.EntityTypeInfraTenant, entity.GetType())
+			return nil
+		},
+		requireOwnerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			t.Fatal("RequireOwner should not be used for tenant list")
+			return nil
+		},
+	}
+	svc := newBlockService(
+		fakeBlockUoW{blockRepo: blockRepo, infraTenantRepo: tenantRepo},
+		authorizer,
+	)
+
+	res, err := svc.List(ctx, blockCaller, 4, repository.WithPage(2), repository.WithPageSize(10))
+
+	require.NoError(t, err)
+	assert.True(t, tenantAuthorized)
+	require.Len(t, res.Items, 1)
+	assert.Equal(t, int64(20), res.Items[0].ID)
+	assert.Equal(t, int64(4), res.Items[0].Tenant.ID)
+	assert.Equal(t, int64(10), res.Items[0].BlockTemplate.ID)
+}
+
+func TestBlockService_ListByTemplateUsesOwnerPermissionAndSharedList(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var ownerAuthorized bool
+	templateRepo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			assert.Equal(t, int64(10), id)
+			return metaBlockTemplate(validDomainBlockTemplate(), time.Now().UTC()), nil
+		},
+	}
+	blockRepo := fakeBlockRepo{
+		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+			assert.True(t, ownerAuthorized)
+			spec := repository.NewQuerySpec(opts...)
+			require.NotEmpty(t, spec.Filters)
+			assert.Equal(t, "block_template_id", spec.Filters[0].Field)
+			assert.Equal(t, int64(10), spec.Filters[0].Value)
+			return 0, nil
+		},
+		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error) {
+			return []meta.WithMeta[domblock.Block]{}, nil
+		},
+	}
+	authorizer := fakeBlockAuthorizer{
+		requireOwnerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			ownerAuthorized = true
+			assert.Equal(t, int64(10), entity.GetID())
+			assert.Equal(t, meta.EntityTypeBlockTemplate, entity.GetType())
+			return nil
+		},
+		requireTenantGranteeFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			t.Fatal("RequireTenantGrantee should not be used for template list")
+			return nil
+		},
+	}
+	svc := newBlockService(
+		fakeBlockUoW{blockRepo: blockRepo, blockTemplateRepo: templateRepo},
+		authorizer,
+	)
+
+	res, err := svc.ListByTemplate(ctx, blockCaller, 10)
+
+	require.NoError(t, err)
+	assert.True(t, ownerAuthorized)
+	assert.Empty(t, res.Items)
+}
+
+func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	templateItem := metaBlockTemplate(validDomainBlockTemplate(), time.Now().UTC())
+	templateItem.SetLink("Infra", meta.Link{ID: 8, Name: "other"})
+	blockRepo := fakeBlockRepo{
+		createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+			t.Fatal("Create should not be called when template infra differs")
+			return meta.WithMeta[domblock.Block]{}, nil
+		},
+	}
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: blockRepo,
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+			blockTemplateRepo: fakeBlockTemplateRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+					return templateItem, nil
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+		Name:            "network",
+		BlockTemplateID: 10,
+		Values:          map[string]any{"region": "eu-central-1"},
+	})
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "block_template")
+	assert.ErrorContains(t, err, "block template does not belong to tenant infra")
+}
+
+func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var gotInfraID, gotTenantID int64
+	var gotLimit int
+	var created domblock.Block
+	validator, err := domblock.NewValidator(
+		domblock.ValidatorTypeJS,
+		datasource.GenericDataSource{ID: 11, Name: "validators"},
+		datasource.DataFile{
+			ID:   12,
+			Path: "validate.js",
+			Data: []byte(`
+				function validate(block) {
+					block.name = "router";
+					block.values.region = "eu-west-1";
+				}
+			`),
+		},
+		domblock.ValidationContext{},
+	)
+	require.NoError(t, err)
+	tmpl := validDomainBlockTemplate()
+	tmpl.FormFields = []domblock.Field{
+		domblock.StringField{
+			BaseField: domblock.BaseField{
+				Name: "region",
+				Mode: domblock.FieldModeRequired,
+			},
+		},
+	}
+	tmpl.Validator = validator
+	svc := NewBlockService(
+		withBlockUoW(fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return mapset.NewSet[int64](), nil
+				},
+				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					assert.Equal(t, int64(4), tenantID)
+					created = b
+					b.ID = 21
+					return metaBlock(b, time.Now().UTC()), nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return mapset.NewSet[int64](), nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+			blockTemplateRepo: fakeBlockTemplateRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+					return metaBlockTemplate(tmpl, time.Now().UTC()), nil
+				},
+			},
+		}, nil),
+		withBlockUoW(fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return mapset.NewSet[int64](), nil
+				},
+				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					assert.Equal(t, int64(4), tenantID)
+					created = b
+					b.ID = 21
+					return metaBlock(b, time.Now().UTC()), nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return mapset.NewSet[int64](), nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+			blockTemplateRepo: fakeBlockTemplateRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+					return metaBlockTemplate(tmpl, time.Now().UTC()), nil
+				},
+			},
+		}, nil),
+		fakeBlockAuthorizer{},
+		func(infraID, tenantID int64, queryLimit int) api.APIClient {
+			gotInfraID = infraID
+			gotTenantID = tenantID
+			gotLimit = queryLimit
+			return fakeValidationAPIClient{}
+		},
+		7,
+	)
+
+	res, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+		Name:            "network",
+		BlockTemplateID: 10,
+		Values:          map[string]any{"region": "eu-central-1"},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(21), res.ID)
+	assert.Equal(t, "prd_router", res.Name)
+	assert.Equal(t, int64(3), gotInfraID)
+	assert.Equal(t, int64(4), gotTenantID)
+	assert.Equal(t, 7, gotLimit)
+	assert.Equal(t, "prd_router", created.Name)
+	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
+	assert.False(t, created.RequiresValidation)
+}
+
+func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	tmpl := validDomainBlockTemplate()
+	tmpl.FormFields = []domblock.Field{
+		domblock.ProviderField{
+			BaseField: domblock.BaseField{
+				Name: "provider",
+				Mode: domblock.FieldModeRequired,
+			},
+			ProviderTypeID: 2,
+			ProviderAlias:  "aws",
+		},
+		domblock.BlockField{
+			BaseField: domblock.BaseField{
+				Name: "parent",
+				Mode: domblock.FieldModeRequired,
+			},
+			BlockTemplateID: 10,
+			BlockAccessor:   "outputs.id",
+		},
+		domblock.BlockField{
+			BaseField: domblock.BaseField{
+				Name: "optional_parent",
+				Mode: domblock.FieldModeOptional,
+			},
+			BlockTemplateID: 10,
+			BlockAccessor:   "outputs.id",
+		},
+	}
+	var checkedBlockIDs, checkedProviderIDs mapset.Set[int64]
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					checkedBlockIDs = ids.Clone()
+					return mapset.NewSet[int64](), nil
+				},
+				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					t.Fatal("Create should not be called when relations are missing")
+					return meta.WithMeta[domblock.Block]{}, nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					checkedProviderIDs = ids.Clone()
+					return mapset.NewSet[int64](), nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+			blockTemplateRepo: fakeBlockTemplateRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+					return metaBlockTemplate(tmpl, time.Now().UTC()), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+		Name:            "network",
+		BlockTemplateID: 10,
+		Values: map[string]any{
+			"provider": json.Number("88"),
+			"parent":   json.Number("99"),
+		},
+	})
+
+	require.Error(t, err)
+	assert.True(t, checkedBlockIDs.Equal(mapset.NewSet[int64](99)))
+	assert.True(t, checkedProviderIDs.Equal(mapset.NewSet[int64](88)))
+	assert.ErrorContains(t, err, "The following blocks do not exist: [99]")
+	assert.ErrorContains(t, err, "The following providers do not exist: [88]")
+}
+
+func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlock()
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+					t.Fatal("Update should not be called for no-op request")
+					return nil
+				},
+			},
+		},
+		nil,
+	)
+	name := blk.Name
+	values := jsonValues(blk.Values)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{
+		Name:   &name,
+		Values: &values,
+	})
+
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "no changes to update")
+}
+
+func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlock()
+	authCalls := 0
+	blockRepo := fakeBlockRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+			assert.Equal(t, int64(20), id)
+			return metaBlock(blk, time.Now().UTC()), nil
+		},
+		deleteFunc: func(ctx context.Context, id int64) error {
+			assert.Equal(t, int64(20), id)
+			return nil
+		},
+	}
+	authorizer := fakeBlockAuthorizer{
+		requireTenantGranteeFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			authCalls++
+			assert.Equal(t, int64(20), entity.GetID())
+			assert.Equal(t, meta.EntityTypeBlock, entity.GetType())
+			return nil
+		},
+	}
+	svc := newBlockService(fakeBlockUoW{blockRepo: blockRepo}, authorizer)
+
+	item, err := svc.GetByID(ctx, blockCaller, 20)
+	require.NoError(t, err)
+	assert.Equal(t, int64(20), item.ID)
+
+	err = svc.Delete(ctx, blockCaller, 20)
+	require.NoError(t, err)
+	assert.Equal(t, 2, authCalls)
+}

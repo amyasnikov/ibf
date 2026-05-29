@@ -3,29 +3,267 @@ package block
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service"
 )
 
 type BlockService struct {
-	withUoW    WithBlockUoW
-	withUoWTX  WithBlockUoW
-	authorizer TenantGranteeAuthorizer
-	apiClient  api.APIClient
+	withUoW          WithBlockUoW
+	withUoWTX        WithBlockUoW
+	authorizer       BlockAuthorizer
+	apiClientFactory func(infraID, tenantID int64, queryLimit int) api.APIClient
+	clientQueryLimit int
 }
 
-func (s *BlockService) validate(ctx context.Context, uow BlockUoW, blk *domainblock.Block) error {
+func NewBlockService(
+	withReadUoW, withWriteUoW WithBlockUoW,
+	authorizer BlockAuthorizer,
+	apiClientFactory func(infraID, tenantID int64, queryLimit int) api.APIClient,
+	clientQueryLimit int,
+) *BlockService {
+	return &BlockService{
+		withUoW:          withReadUoW,
+		withUoWTX:        withWriteUoW,
+		authorizer:       authorizer,
+		apiClientFactory: apiClientFactory,
+		clientQueryLimit: clientQueryLimit,
+	}
+}
+
+func (s *BlockService) List(
+	ctx context.Context,
+	caller user.User,
+	tenantID int64,
+	opts ...repository.QueryOption,
+) (res service.ListContainer[Block], e error) {
+	e = s.withUoW(ctx, func(uow BlockUoW) error {
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			domaininfra.InfraTenant{ID: tenantID},
+		); err != nil {
+			return err
+		}
+		var err error
+		res, err = s.list(ctx, uow, append([]repository.QueryOption{repository.WithTenantID(tenantID)}, opts...)...)
+		return err
+	})
+	return res, e
+}
+
+func (s *BlockService) ListByTemplate(
+	ctx context.Context,
+	caller user.User,
+	templateID int64,
+	opts ...repository.QueryOption,
+) (res service.ListContainer[Block], e error) {
+	e = s.withUoW(ctx, func(uow BlockUoW) error {
+		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, templateID)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			tmpl.Obj,
+		); err != nil {
+			return err
+		}
+		res, err = s.list(
+			ctx,
+			uow,
+			append([]repository.QueryOption{repository.WithBlockTemplateID(templateID)}, opts...)...)
+		return err
+	})
+	return res, e
+}
+
+func (s *BlockService) GetByID(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res Block, e error) {
+	e = s.withUoW(ctx, func(uow BlockUoW) error {
+		item, err := uow.BlockRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		res = mapBlock(item)
+		return nil
+	})
+	return res, e
+}
+
+func (s *BlockService) Create(
+	ctx context.Context,
+	caller user.User,
+	tenantID int64,
+	request BlockCreateRequest,
+) (res BlockCreateResponse, e error) {
+	e = s.withUoWTX(ctx, func(uow BlockUoW) error {
+		tenant, err := uow.InfraTenantRepo().GetByID(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			tenant.Obj,
+		); err != nil {
+			return err
+		}
+		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, request.BlockTemplateID)
+		if err != nil {
+			return err
+		}
+		if err := s.validateInfraMatch(tmpl.GetLink("Infra").ID, tenant.Obj.Infra.ID); err != nil {
+			return err
+		}
+		blk := domainblock.Block{
+			Name:     request.Name,
+			Template: tmpl.Obj,
+			Tenant:   tenantLinkFromInfraTenant(tenant.Obj),
+			Values:   request.Values,
+		}
+		if err := s.validate(ctx, uow, tenant.Obj.Infra.ID, &blk); err != nil {
+			return err
+		}
+		item, err := uow.BlockRepo().Create(ctx, tenantID, blk)
+		if err != nil {
+			return err
+		}
+		res = BlockCreateResponse{
+			ID:   item.Obj.ID,
+			Name: item.Obj.Name,
+		}
+		return nil
+	})
+	return res, e
+}
+
+func (s *BlockService) Update(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	request BlockUpdateRequest,
+) error {
+	return s.withUoWTX(ctx, func(uow BlockUoW) error {
+		item, err := uow.BlockRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+
+		blk := item.Obj
+		changes := false
+		if request.Name != nil && *request.Name != blk.Name {
+			blk.Name = *request.Name
+			changes = true
+		}
+		if request.Values != nil && !reflect.DeepEqual(*request.Values, blk.Values) {
+			blk.Values = *request.Values
+			changes = true
+		}
+		if !changes {
+			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
+		}
+
+		tenant, err := uow.InfraTenantRepo().GetByID(ctx, blk.Tenant.ID)
+		if err != nil {
+			return err
+		}
+		blk.Tenant = tenantLinkFromInfraTenant(tenant.Obj)
+		if err := s.validate(ctx, uow, tenant.Obj.Infra.ID, &blk); err != nil {
+			return err
+		}
+		return uow.BlockRepo().Update(ctx, tenant.Obj.ID, blk)
+	})
+}
+
+func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) error {
+	return s.withUoWTX(ctx, func(uow BlockUoW) error {
+		item, err := uow.BlockRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		return uow.BlockRepo().Delete(ctx, id)
+	})
+}
+
+func (s *BlockService) list(
+	ctx context.Context,
+	uow BlockUoW,
+	opts ...repository.QueryOption,
+) (service.ListContainer[Block], error) {
+	count, err := uow.BlockRepo().Count(ctx, opts...)
+	if err != nil {
+		return service.ListContainer[Block]{}, err
+	}
+	list, err := uow.BlockRepo().GetList(ctx, opts...)
+	if err != nil {
+		return service.ListContainer[Block]{}, err
+	}
+	return service.NewListContainer(count, list.Page, list.PageSize, mapBlocks(list.Items)), nil
+}
+
+func (s *BlockService) validateInfraMatch(templateInfraID, tenantInfraID int64) error {
+	if templateInfraID != tenantInfraID {
+		return meta.NewEntityValErrorField(
+			"Block",
+			"block_template",
+			"block template does not belong to tenant infra",
+		)
+	}
+	return nil
+}
+
+func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64, blk *domainblock.Block) error {
 	if err := blk.Validate(); err != nil {
 		return err
 	}
 	if err := s.checkRelationsExist(ctx, uow, blk); err != nil {
 		return err
 	}
-	blk.Template.SetValidationAPIClient(s.apiClient)
+	if blk.Template.Validator != nil && s.apiClientFactory != nil {
+		apiClient := s.apiClientFactory(infraID, blk.Tenant.ID, s.clientQueryLimit)
+		blk.Template.SetValidationAPIClient(apiClient)
+	}
 	if err := blk.ValidateAfter(ctx); err != nil {
 		return err
 	}
@@ -36,6 +274,9 @@ func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, bl
 	providerIDs := mapset.NewSet[int64]()
 	blockIDs := mapset.NewSet[int64]()
 	for relation := range blk.GetBoundRelationFields() {
+		if relation.Value == nil {
+			continue
+		}
 		switch relation.Field.GetType() {
 		case domainblock.FieldTypeBlock:
 			blockIDs.Add(relation.Value.(int64))
@@ -47,25 +288,69 @@ func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, bl
 	if err != nil {
 		return err
 	}
-	existingProviderIDs, err := uow.ProviderRepo().Exist(ctx, blockIDs)
+	existingProviderIDs, err := uow.ProviderRepo().Exist(ctx, providerIDs)
 	if err != nil {
 		return err
 	}
 	schemaErrors := []meta.SchemaError{}
-	if missing := blockIDs.Difference(existingBlockIDs); missing.Cardinality() > 0 {
-		schemaErrors = append(schemaErrors, meta.SchemaError{
-			Message: fmt.Sprintf("The following blocks do not exist: %v", missing.ToSlice()),
-			Path:    "$",
-		})
+	checkMissing := func(newIDs, existingIDs mapset.Set[int64], entity string) {
+		if missing := newIDs.Difference(existingIDs); missing.Cardinality() > 0 {
+			ids := missing.ToSlice()
+			slices.Sort(ids)
+			schemaErrors = append(schemaErrors, meta.SchemaError{
+				Message: fmt.Sprintf("The following %s do not exist: %v", entity, ids),
+				Path:    "$",
+			})
+		}
 	}
-	if missing := providerIDs.Difference(existingProviderIDs); missing.Cardinality() > 0 {
-		schemaErrors = append(schemaErrors, meta.SchemaError{
-			Message: fmt.Sprintf("The following providers do not exist: %v", missing.ToSlice()),
-			Path:    "$",
-		})
-	}
+	checkMissing(blockIDs, existingBlockIDs, "blocks")
+	checkMissing(providerIDs, existingProviderIDs, "providers")
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 	}
 	return nil
+}
+
+func mapBlocks(items []meta.WithMeta[domainblock.Block]) []Block {
+	res := make([]Block, 0, len(items))
+	for _, item := range items {
+		res = append(res, mapBlock(item))
+	}
+	return res
+}
+
+func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
+	return Block{
+		ID:                 item.Obj.ID,
+		Name:               item.Obj.Name,
+		Tenant:             blockTenantLink(item.Obj),
+		BlockTemplate:      blockTemplateLink(item.Obj),
+		Values:             item.Obj.Values,
+		RequiresValidation: item.Obj.RequiresValidation,
+		CreatedAt:          item.CreatedAt,
+		UpdatedAt:          item.UpdatedAt,
+	}
+}
+
+func blockTenantLink(blk domainblock.Block) meta.Link {
+	if blk.Tenant.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: blk.Tenant.ID, Name: blk.Tenant.Name}
+}
+
+func blockTemplateLink(blk domainblock.Block) meta.Link {
+	if blk.Template.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: blk.Template.ID, Name: blk.Template.Name}
+}
+
+func tenantLinkFromInfraTenant(tenant domaininfra.InfraTenant) domainblock.TenantLink {
+	return domainblock.TenantLink{
+		ID:            tenant.ID,
+		Name:          tenant.Name,
+		Deduplicator:  tenant.Deduplicator,
+		DedupIsSuffix: tenant.Infra.DedupIsSuffix,
+	}
 }

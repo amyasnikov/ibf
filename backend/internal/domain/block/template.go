@@ -113,5 +113,8 @@ func (b BlockTemplate) GetRelationFields() <-chan RelationField {
 }
 
 func (b *BlockTemplate) SetValidationAPIClient(client api.APIClient) {
+	if b.Validator == nil {
+		return
+	}
 	b.Validator.SetAPIClient(client)
 }
