@@ -78,6 +78,12 @@ func (u *PgUoW) BlockTemplateRepo() repository.BlockTemplateRepository {
 	}
 }
 
+func (u *PgUoW) BlockRepo() repository.BlockRepository {
+	return &BlockRepository{
+		db: u.proxy,
+	}
+}
+
 func (u *PgUoW) JobRepo() repository.JobRepository {
 	return &JobRepository{
 		db: u.proxy,

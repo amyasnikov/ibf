@@ -108,3 +108,10 @@ type BlockTemplateQuery struct {
 	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
 	Name string `form:"name" op:"like"`
 }
+
+// BlockQuery binds GET /tenants/:id/blocks and GET /blocktemplates/:id/blocks list query params.
+type BlockQuery struct {
+	PageQuery
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	Name string `form:"name" op:"like"`
+}

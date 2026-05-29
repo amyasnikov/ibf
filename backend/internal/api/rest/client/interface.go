@@ -52,6 +52,22 @@ type BlockTemplateService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (block.BlockTemplate, error)
 }
 
+type BlockService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		tenantID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[block.Block], error)
+	ListByTemplate(
+		ctx context.Context,
+		caller user.User,
+		templateID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[block.Block], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)
+}
+
 type expectedError interface {
 	ErrorKind() meta.ErrorKind
 }

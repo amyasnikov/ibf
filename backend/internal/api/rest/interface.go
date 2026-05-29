@@ -188,3 +188,32 @@ type BlockTemplateService interface {
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
+
+type BlockService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		tenantID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[blocksvc.Block], error)
+	ListByTemplate(
+		ctx context.Context,
+		caller user.User,
+		templateID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[blocksvc.Block], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.Block, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		tenantID int64,
+		request blocksvc.BlockCreateRequest,
+	) (blocksvc.BlockCreateResponse, error)
+	Update(
+		ctx context.Context,
+		caller user.User,
+		id int64,
+		request blocksvc.BlockUpdateRequest,
+	) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+}

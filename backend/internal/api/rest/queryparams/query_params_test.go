@@ -131,6 +131,29 @@ func TestExtractOptions_providerCleanRewritesSort(t *testing.T) {
 	}
 }
 
+func TestExtractOptions_blockQuerySortAndName(t *testing.T) {
+	q := &BlockQuery{}
+	q.Page = 1
+	q.Size = 10
+	q.Sort = "-updated_at"
+	q.Name = "%network%"
+
+	got, err := ExtractOptions(q)
+	if err != nil {
+		t.Fatalf("ExtractOptions: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-updated_at" {
+		t.Fatalf("OrderBy: got %#v", spec.OrderBy)
+	}
+	wantFilters := []repository.Filter{
+		{Field: "name", Op: repository.OpLike, Value: "%network%"},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
+	}
+}
+
 func TestExtractOptions_boolField(t *testing.T) {
 	q := &UserQuery{}
 	q.Page = 1

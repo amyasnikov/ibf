@@ -22,6 +22,7 @@ type ApiClient struct {
 	queryLimit      uint
 
 	blockTemplateService BlockTemplateService
+	blockService         BlockService
 	tenantService        InfraTenantService
 	infraService         InfraService
 	providerService      ProviderService
@@ -34,6 +35,7 @@ type Config struct {
 	QueryLimit      uint
 
 	BlockTemplateService BlockTemplateService
+	BlockService         BlockService
 	TenantService        InfraTenantService
 	InfraService         InfraService
 	ProviderService      ProviderService
@@ -46,6 +48,7 @@ func New(config Config) *ApiClient {
 		currentTenantID:      config.CurrentTenantID,
 		queryLimit:           config.QueryLimit,
 		blockTemplateService: config.BlockTemplateService,
+		blockService:         config.BlockService,
 		tenantService:        config.TenantService,
 		infraService:         config.InfraService,
 		providerService:      config.ProviderService,
@@ -157,8 +160,35 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 			}
 			return item, nil
 		})
-	case entityPath.isSameType(blockListPath), entityPath.isSameType(blockDetailPath):
-		return badAnswer(404, "not found")
+	case entityPath.isSameType(blockListPath):
+		return c.callTenantListService(
+			entityPath.id,
+			queryOptions,
+			&queryparams.BlockQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				return c.blockService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			},
+		)
+	case entityPath.isSameType(blockByTemplateListPath):
+		return c.callListService(
+			queryOptions,
+			&queryparams.BlockQuery{},
+			func(opts ...repository.QueryOption) (any, error) {
+				opts = append(opts, repository.WithTenantID(c.currentTenantID))
+				return c.blockService.ListByTemplate(ctx, artificialSuperuser(), entityPath.id, opts...)
+			},
+		)
+	case entityPath.isSameType(blockDetailPath):
+		return callService(func() (any, error) {
+			item, err := c.blockService.GetByID(ctx, artificialSuperuser(), entityPath.id)
+			if err != nil {
+				return nil, err
+			}
+			if item.Tenant.ID != c.currentTenantID {
+				return nil, errAccessDenied
+			}
+			return item, nil
+		})
 	default:
 		return badAnswer(404, "not found")
 	}
@@ -185,6 +215,24 @@ func (c *ApiClient) callInfraListService(
 	callable func(opts ...repository.QueryOption) (any, error),
 ) api.APIAnswer {
 	if infraID != c.currentInfraID {
+		return badAnswer(403, "access denied")
+	}
+	opts, err := queryparams.OptionsFromMap(query, queryOptions)
+	if err != nil {
+		return badAnswer(400, err.Error())
+	}
+	return callService(func() (any, error) {
+		return callable(opts...)
+	})
+}
+
+func (c *ApiClient) callTenantListService(
+	tenantID int64,
+	queryOptions map[string]any,
+	query queryparams.Query,
+	callable func(opts ...repository.QueryOption) (any, error),
+) api.APIAnswer {
+	if tenantID != c.currentTenantID {
 		return badAnswer(403, "access denied")
 	}
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)

@@ -39,4 +39,4 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Block templates: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 
-Block instances are omitted here because their REST read API is not implemented.
+- Blocks: list for a tenant and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of the team granted access to that tenant. List for a block template requires the caller to be a superuser or a member of the infra owner team.
