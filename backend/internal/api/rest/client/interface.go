@@ -59,12 +59,6 @@ type BlockService interface {
 		tenantID int64,
 		opts ...repository.QueryOption,
 	) (service.ListContainer[block.Block], error)
-	ListByTemplate(
-		ctx context.Context,
-		caller user.User,
-		templateID int64,
-		opts ...repository.QueryOption,
-	) (service.ListContainer[block.Block], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)
 }
 

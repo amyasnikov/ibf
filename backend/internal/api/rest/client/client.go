@@ -169,15 +169,6 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 				return c.blockService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
 			},
 		)
-	case entityPath.isSameType(blockByTemplateListPath):
-		return c.callListService(
-			queryOptions,
-			&queryparams.BlockQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				opts = append(opts, repository.WithTenantID(c.currentTenantID))
-				return c.blockService.ListByTemplate(ctx, artificialSuperuser(), entityPath.id, opts...)
-			},
-		)
 	case entityPath.isSameType(blockDetailPath):
 		return callService(func() (any, error) {
 			item, err := c.blockService.GetByID(ctx, artificialSuperuser(), entityPath.id)

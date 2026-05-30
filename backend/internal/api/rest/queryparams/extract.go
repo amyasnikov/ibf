@@ -18,7 +18,7 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 	}
 
 	v := reflect.ValueOf(query)
-	if v.Kind() == reflect.Ptr {
+	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
 	}
 	if v.Kind() != reflect.Struct {

@@ -54,11 +54,6 @@ var (
 		parent: "tenants",
 		id:     1,
 	}
-	blockByTemplateListPath = path{
-		entity: "blocks",
-		parent: "blocktemplates",
-		id:     1,
-	}
 	blockDetailPath = path{
 		entity: "blocks",
 		id:     1,

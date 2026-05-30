@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -318,9 +320,8 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 		t.Fatalf("tenant list answer: %#v", tenantListAnswer)
 	}
 	templateListAnswer := c.Get(context.Background(), "/api/v1/blocktemplates/10/blocks", nil)
-	if !templateListAnswer.Ok || templateListAnswer.Status != 200 {
-		t.Fatalf("template list answer: %#v", templateListAnswer)
-	}
+	assert.False(t, templateListAnswer.Ok, "must not be ok due to 404")
+	assert.Equal(t, templateListAnswer.Status, uint(404), "list by template is not available in api client")
 	detailAnswer := c.Get(context.Background(), "/api/v1/blocks/20", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
