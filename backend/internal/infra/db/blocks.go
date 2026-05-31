@@ -31,7 +31,7 @@ func (r *BlockRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("blocks AS b"),
 	)
-	applyFilters(q, spec.Filters, "b")
+	applyFiltersAndSearch(q, spec, "b")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -66,7 +66,7 @@ func (r *BlockRepository) GetList(
 		sm.InnerJoin("infra_tenants AS it").On(psql.Quote("b", "tenant_id").EQ(psql.Quote("it", "id"))),
 		sm.InnerJoin("block_templates AS bt").On(psql.Quote("b", "block_template_id").EQ(psql.Quote("bt", "id"))),
 	)
-	applyFilters(q, spec.Filters, "b")
+	applyFiltersAndSearch(q, spec, "b")
 	applyOrder(q, spec.OrderBy, "name", "b")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

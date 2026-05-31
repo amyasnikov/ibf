@@ -180,12 +180,12 @@ func (s *TeamAPISuite) TestListTeamsSortByShortName() {
 	s.Equal("ZETA", got.Items[2].ShortName)
 }
 
-func (s *TeamAPISuite) TestListTeamsFilterByShortName() {
+func (s *TeamAPISuite) TestListTeamsSearchByShortName() {
 	ctx := context.Background()
 	_ = s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
 	_ = s.createTeamViaRepo(ctx, "BETA", "Beta Team")
 
-	got := s.fetchTeamsQuery(url.Values{"short_name": {"%ET%"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchTeamsQuery(url.Values{"q": {"ET"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("BETA", got.Items[0].ShortName)

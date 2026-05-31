@@ -16,6 +16,9 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 		repository.WithPage(query.GetPage()),
 		repository.WithPageSize(query.GetSize()),
 	}
+	if searchVal := query.GetSearchValue(); searchVal != "" {
+		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
+	}
 
 	v := reflect.ValueOf(query)
 	if v.Kind() == reflect.Pointer {
@@ -37,7 +40,7 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 		}
 		formName := formKey(formTag)
 		switch formName {
-		case "page", "size":
+		case "page", "size", "q":
 			continue
 		case "sort":
 			if sort := v.Field(i).String(); sort != "" {
@@ -74,7 +77,7 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 	} else {
 		op = repository.FilterOp(opTag)
 		switch op {
-		case repository.OpEq, repository.OpIn, repository.OpLike, repository.OpGt, repository.OpLt:
+		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpLt:
 		default:
 			return nil, fmt.Errorf("unknown filter op %q for field %q", opTag, formName)
 		}

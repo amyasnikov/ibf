@@ -30,7 +30,7 @@ func (r *DataFileRepository) Count(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("data_files AS f"),
 	)
-	applyFilters(q, spec.Filters, "f")
+	applyFiltersAndSearch(q, spec, "f")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -61,7 +61,7 @@ func (r *DataFileRepository) GetList(
 		sm.From("data_files AS f"),
 		sm.InnerJoin("data_sources AS ds").On(psql.Quote("f", "data_source_id").EQ(psql.Quote("ds", "id"))),
 	)
-	applyFilters(q, spec.Filters, "f")
+	applyFiltersAndSearch(q, spec, "f")
 	applyOrder(q, spec.OrderBy, "path", "f")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

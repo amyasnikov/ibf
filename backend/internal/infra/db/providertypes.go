@@ -31,7 +31,7 @@ func (r *ProviderTypeRepository) Count(ctx context.Context, opts ...repository.Q
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("provider_types AS pt"),
 	)
-	applyFilters(q, spec.Filters, "pt")
+	applyFiltersAndSearch(q, spec, "pt")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -66,7 +66,7 @@ func (r *ProviderTypeRepository) GetList(
 		sm.From("provider_types AS pt"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("pt", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
-	applyFilters(q, spec.Filters, "pt")
+	applyFiltersAndSearch(q, spec, "pt")
 	applyOrder(q, spec.OrderBy, "-created_at", "pt")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

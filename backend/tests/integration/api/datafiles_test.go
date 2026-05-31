@@ -182,13 +182,13 @@ func (s *DataFileAPISuite) TestListDataFilesPagination() {
 	s.assertDistinctDataFilePages(firstPage.Items, secondPage.Items)
 }
 
-func (s *DataFileAPISuite) TestListDataFilesFilterByPath() {
+func (s *DataFileAPISuite) TestListDataFilesSearchByPath() {
 	ctx := context.Background()
 	dsID := s.createLocalDataSource(ctx, "ds-one")
 	s.createDataFileViaRepo(ctx, dsID, "one.txt", []byte("one"))
 	s.createDataFileViaRepo(ctx, dsID, "two.txt", []byte("two"))
 
-	got := s.fetchDataFilesQuery(dsID, url.Values{"path": {"%two%"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchDataFilesQuery(dsID, url.Values{"q": {"two"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("two.txt", got.Items[0].Path)

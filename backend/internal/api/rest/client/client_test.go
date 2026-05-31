@@ -17,6 +17,16 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
+func assertSearch(t *testing.T, got *repository.SearchQuery, fields []string, value string) {
+	t.Helper()
+	if got == nil {
+		t.Fatal("expected search, got nil")
+	}
+	if !reflect.DeepEqual(got.Fields, fields) || got.Value != value {
+		t.Fatalf("search\ngot  %#v\nwant fields=%#v value=%q", got, fields, value)
+	}
+}
+
 func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	c := New(Config{
 		InfraService: fakeInfraService{
@@ -25,9 +35,9 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 				if spec.Page != 2 || spec.PageSize != 10 {
 					t.Fatalf("page/size: got %+v", spec)
 				}
-				want := []repository.Filter{{Field: "name", Op: repository.OpLike, Value: "prod"}}
-				if !reflect.DeepEqual(spec.Filters, want) {
-					t.Fatalf("filters\ngot  %#v\nwant %#v", spec.Filters, want)
+				assertSearch(t, spec.Search, []string{"name"}, "prod")
+				if len(spec.Filters) != 0 {
+					t.Fatalf("expected no filters, got %#v", spec.Filters)
 				}
 				return service.NewListContainer(1, 2, 10, []infra.Infra{{ID: 1}}), nil
 			},
@@ -37,7 +47,7 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	answer := c.Get(context.Background(), "/api/v1/infras?ignored=true", map[string]any{
 		"page": 2,
 		"size": "10",
-		"name": "prod",
+		"q":    "prod",
 	})
 
 	if !answer.Ok || answer.Status != 200 {
@@ -275,9 +285,9 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-name" {
 					t.Fatalf("order: %#v", spec.OrderBy)
 				}
-				want := []repository.Filter{{Field: "name", Op: repository.OpLike, Value: "network"}}
-				if !reflect.DeepEqual(spec.Filters, want) {
-					t.Fatalf("filters\ngot  %#v\nwant %#v", spec.Filters, want)
+				assertSearch(t, spec.Search, []string{"name"}, "network")
+				if len(spec.Filters) != 0 {
+					t.Fatalf("expected no filters, got %#v", spec.Filters)
 				}
 				return service.NewListContainer(1, 1, 50, []block.Block{{ID: 20}}), nil
 			},
@@ -313,7 +323,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 	})
 
 	tenantListAnswer := c.Get(context.Background(), "/api/v1/tenants/4/blocks", map[string]any{
-		"name": "network",
+		"q":    "network",
 		"sort": "-name",
 	})
 	if !tenantListAnswer.Ok || tenantListAnswer.Status != 200 {

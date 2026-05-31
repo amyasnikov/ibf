@@ -26,7 +26,7 @@ func (r *UserRepository) Count(ctx context.Context, opts ...repository.QueryOpti
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("users"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -48,7 +48,7 @@ func (r *UserRepository) GetList(
 		sm.Columns("id", "username", "email", "password_hash", "is_superuser", "created_at", "updated_at"),
 		sm.From("users"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	applyOrder(q, spec.OrderBy, "username", "")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

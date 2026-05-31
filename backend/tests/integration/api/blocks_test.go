@@ -189,7 +189,7 @@ func (s *BlockAPISuite) TestDeleteBlockHappyPath() {
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
 
-func (s *BlockAPISuite) TestListBlocksByTenantPaginationAndFilter() {
+func (s *BlockAPISuite) TestListBlocksByTenantPaginationAndSearch() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 	_ = s.createBlockViaRepo(ctx, "alpha", tmpl, map[string]any{})
@@ -205,7 +205,7 @@ func (s *BlockAPISuite) TestListBlocksByTenantPaginationAndFilter() {
 	s.Equal(3, secondPage.Total)
 	s.Len(secondPage.Items, 1)
 
-	filtered := s.fetchBlocksQuery(url.Values{"name": {"%alpha%"}, "page": {"1"}, "size": {"10"}})
+	filtered := s.fetchBlocksQuery(url.Values{"q": {"alpha"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)
 	s.Equal("alpha", filtered.Items[0].Name)

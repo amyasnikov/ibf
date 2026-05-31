@@ -14,6 +14,16 @@ func specFromOpts(t *testing.T, opts ...repository.QueryOption) repository.Query
 	return repository.NewQuerySpec(opts...)
 }
 
+func assertSearch(t *testing.T, got *repository.SearchQuery, fields []string, value string) {
+	t.Helper()
+	if got == nil {
+		t.Fatal("expected search, got nil")
+	}
+	if !reflect.DeepEqual(got.Fields, fields) || got.Value != value {
+		t.Fatalf("search\ngot  %#v\nwant fields=%#v value=%q", got, fields, value)
+	}
+}
+
 func TestExtractOptions_paginationOnly(t *testing.T) {
 	q := &TeamQuery{}
 	q.Page = 3
@@ -48,7 +58,24 @@ func TestExtractOptions_sort(t *testing.T) {
 	}
 }
 
-func TestExtractOptions_filtersEqLikeAndFieldTag(t *testing.T) {
+func TestExtractOptions_search(t *testing.T) {
+	q := &UserQuery{}
+	q.Page = 1
+	q.Size = 10
+	q.Search = "amy"
+
+	got, err := ExtractOptions(q)
+	if err != nil {
+		t.Fatalf("ExtractOptions: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	assertSearch(t, spec.Search, []string{"username", "email"}, "amy")
+	if len(spec.Filters) != 0 {
+		t.Fatalf("expected no filters, got %#v", spec.Filters)
+	}
+}
+
+func TestExtractOptions_filtersEqAndFieldTag(t *testing.T) {
 	q := &ProviderQuery{}
 	q.Page = 1
 	q.Size = 50
@@ -63,7 +90,7 @@ func TestExtractOptions_filtersEqLikeAndFieldTag(t *testing.T) {
 
 	wantFilters := []repository.Filter{
 		{Field: "provider_type_id", Op: repository.OpEq, Value: int64(9)},
-		{Field: "name", Op: repository.OpLike, Value: "acme"},
+		{Field: "name", Op: repository.OpEq, Value: "acme"},
 	}
 	if !reflect.DeepEqual(spec.Filters, wantFilters) {
 		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
@@ -131,12 +158,12 @@ func TestExtractOptions_providerCleanRewritesSort(t *testing.T) {
 	}
 }
 
-func TestExtractOptions_blockQuerySortAndName(t *testing.T) {
+func TestExtractOptions_blockQuerySortAndSearch(t *testing.T) {
 	q := &BlockQuery{}
 	q.Page = 1
 	q.Size = 10
 	q.Sort = "-updated_at"
-	q.Name = "%network%"
+	q.Search = "network"
 
 	got, err := ExtractOptions(q)
 	if err != nil {
@@ -146,11 +173,9 @@ func TestExtractOptions_blockQuerySortAndName(t *testing.T) {
 	if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-updated_at" {
 		t.Fatalf("OrderBy: got %#v", spec.OrderBy)
 	}
-	wantFilters := []repository.Filter{
-		{Field: "name", Op: repository.OpLike, Value: "%network%"},
-	}
-	if !reflect.DeepEqual(spec.Filters, wantFilters) {
-		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
+	assertSearch(t, spec.Search, []string{"name"}, "network")
+	if len(spec.Filters) != 0 {
+		t.Fatalf("expected no filters, got %#v", spec.Filters)
 	}
 }
 
@@ -196,7 +221,6 @@ func TestExtractOptions_explicitOps(t *testing.T) {
 	q.Size = 10
 	q.GT = 100
 	q.LT = 200
-	q.Like = "%x%"
 
 	got, err := ExtractOptions(q)
 	if err != nil {
@@ -204,8 +228,8 @@ func TestExtractOptions_explicitOps(t *testing.T) {
 	}
 	spec := specFromOpts(t, got...)
 
-	if len(spec.Filters) != 3 {
-		t.Fatalf("want 3 filters, got %#v", spec.Filters)
+	if len(spec.Filters) != 2 {
+		t.Fatalf("want 2 filters, got %#v", spec.Filters)
 	}
 	byField := map[string]repository.Filter{}
 	for _, f := range spec.Filters {
@@ -216,9 +240,6 @@ func TestExtractOptions_explicitOps(t *testing.T) {
 	}
 	if g := byField["n_lt"]; g.Op != repository.OpLt || g.Value != int64(200) {
 		t.Fatalf("lt: %#v", g)
-	}
-	if g := byField["s_like"]; g.Op != repository.OpLike || g.Value != "%x%" {
-		t.Fatalf("like: %#v", g)
 	}
 }
 
@@ -259,7 +280,25 @@ func TestOptionsFromMap_defaultsAndFilters(t *testing.T) {
 		t.Fatalf("page/size: got %+v", spec)
 	}
 	wantFilters := []repository.Filter{
-		{Field: "name", Op: repository.OpLike, Value: "prod"},
+		{Field: "name", Op: repository.OpEq, Value: "prod"},
+		{Field: "type", Op: repository.OpEq, Value: "opentofu"},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
+	}
+}
+
+func TestOptionsFromMap_search(t *testing.T) {
+	got, err := OptionsFromMap(&InfraQuery{}, map[string]any{
+		"q":    "prod",
+		"type": "opentofu",
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	assertSearch(t, spec.Search, []string{"name"}, "prod")
+	wantFilters := []repository.Filter{
 		{Field: "type", Op: repository.OpEq, Value: "opentofu"},
 	}
 	if !reflect.DeepEqual(spec.Filters, wantFilters) {
@@ -341,6 +380,10 @@ func (q *cleanFailQuery) Clean() error {
 	return errCleanFail
 }
 
+func (q *cleanFailQuery) GetSearchFields() []string {
+	return nil
+}
+
 type badOpQuery struct {
 	PageQuery
 	Val string `form:"val" op:"not-a-real-op"`
@@ -350,14 +393,21 @@ func (q *badOpQuery) Clean() error {
 	return nil
 }
 
+func (q *badOpQuery) GetSearchFields() []string {
+	return nil
+}
+
 type opVariantsQuery struct {
 	PageQuery
-	GT   int64  `form:"n_gt"   op:"gt"`
-	LT   int64  `form:"n_lt"   op:"lt"`
-	Like string `form:"s_like" op:"like"`
+	GT int64 `form:"n_gt" op:"gt"`
+	LT int64 `form:"n_lt" op:"lt"`
 }
 
 func (q *opVariantsQuery) Clean() error {
+	return nil
+}
+
+func (q *opVariantsQuery) GetSearchFields() []string {
 	return nil
 }
 
@@ -367,5 +417,9 @@ type inListQuery struct {
 }
 
 func (q *inListQuery) Clean() error {
+	return nil
+}
+
+func (q *inListQuery) GetSearchFields() []string {
 	return nil
 }

@@ -29,7 +29,7 @@ func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.Que
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From(psql.Raw("data_sources AS ds")),
 	)
-	applyFilters(q, spec.Filters, "ds")
+	applyFiltersAndSearch(q, spec, "ds")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -74,7 +74,7 @@ func (r *DataSourceRepository) GetList(
 			),
 		),
 	)
-	applyFilters(q, spec.Filters, "ds")
+	applyFiltersAndSearch(q, spec, "ds")
 	applyOrder(q, spec.OrderBy, "-created_at", "ds")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
