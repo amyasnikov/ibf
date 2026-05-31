@@ -189,7 +189,7 @@ func mapProvider(item meta.WithMeta[domainprovider.Provider]) Provider {
 	return Provider{
 		ID:           item.Obj.ID,
 		Infra:        item.GetLink("Infra"),
-		ProviderType: item.Obj.ProviderTypeLink(),
+		ProviderType: item.Obj.Type.AsLink(),
 		Name:         item.Obj.Name,
 		Values:       item.Obj.Values,
 		CreatedAt:    item.CreatedAt,

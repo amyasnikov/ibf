@@ -1,12 +1,23 @@
 package block
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
 
 type TenantLink struct {
 	ID            int64
 	Name          string
 	Deduplicator  string
 	DedupIsSuffix bool
+}
+
+func (tl TenantLink) AsLink() meta.Link {
+	if tl.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: tl.ID, Name: tl.Name}
 }
 
 func (tl TenantLink) nameWithDedup(name string) string {

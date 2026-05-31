@@ -323,27 +323,13 @@ func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
 	return Block{
 		ID:                 item.Obj.ID,
 		Name:               item.Obj.Name,
-		Tenant:             blockTenantLink(item.Obj),
-		BlockTemplate:      blockTemplateLink(item.Obj),
+		Tenant:             item.Obj.Tenant.AsLink(),
+		BlockTemplate:      item.Obj.Template.AsLink(),
 		Values:             item.Obj.Values,
 		RequiresValidation: item.Obj.RequiresValidation,
 		CreatedAt:          item.CreatedAt,
 		UpdatedAt:          item.UpdatedAt,
 	}
-}
-
-func blockTenantLink(blk domainblock.Block) meta.Link {
-	if blk.Tenant.ID == 0 {
-		return meta.EmptyLink
-	}
-	return meta.Link{ID: blk.Tenant.ID, Name: blk.Tenant.Name}
-}
-
-func blockTemplateLink(blk domainblock.Block) meta.Link {
-	if blk.Template.ID == 0 {
-		return meta.EmptyLink
-	}
-	return meta.Link{ID: blk.Template.ID, Name: blk.Template.Name}
 }
 
 func tenantLinkFromInfraTenant(tenant domaininfra.InfraTenant) domainblock.TenantLink {

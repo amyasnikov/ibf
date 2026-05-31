@@ -20,16 +20,10 @@ type BlockRepr struct {
 
 func newBlockRepr(blk Block) *BlockRepr {
 	return &BlockRepr{
-		ID:   blk.ID,
-		Name: blk.Name,
-		Template: meta.Link{
-			ID:   blk.Template.ID,
-			Name: blk.Template.Name,
-		},
-		Tenant: meta.Link{
-			ID:   blk.Tenant.ID,
-			Name: blk.Tenant.Name,
-		},
-		Values: blk.Values,
+		ID:       blk.ID,
+		Name:     blk.Name,
+		Template: blk.Template.AsLink(),
+		Tenant:   blk.Tenant.AsLink(),
+		Values:   blk.Values,
 	}
 }
