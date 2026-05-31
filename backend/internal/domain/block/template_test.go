@@ -77,7 +77,12 @@ func (b fakeValidationBackend) Validate(string) error {
 	return b.err
 }
 
-func (b fakeValidationBackend) ValidateValues(context.Context, string, ValidationContext, *BlockRepr) error {
+func (b fakeValidationBackend) ValidateValues(
+	ctx context.Context,
+	code string,
+	validationContext ValidationContext,
+	blk *BlockRepr,
+) error {
 	return nil
 }
 
