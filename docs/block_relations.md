@@ -77,26 +77,3 @@ To keep db integrity and avoid references to non-existent objects DynamicRelatio
 2. Block template with reference to another block template
 3. Block with reference to provider
 4. BLock with refence to another block
-
-
-## Functional validation
-
-Infra owners can write custom code in JS to validate the values received from tenants.
-
-Example:
-
-```javascript
-function validate(values, context) {
-    if !context.relatedProviders[values.provider].startsWith("us-west") {
-        return "only providers within us-west regions are allowed"
-    }
-}
-```
-
-1. An infra owner can define validate function with two params - values and context
-2. `values` is the object with all block values where field names are keys and field values are values.
-3. `context` has a bunch of predefined keys:
-    * `userContext` - custom data defined by infra owner.
-    * `relatedProviders` - if a field with type Provider were defined for this block template, this field will contain its ID as a key and provider data as a value
-    * `relatedBlock` - the same as `relatedProviders` but for block references
-4. if validation passes `validate` should return nothing (or any **falsy** value). If validation does not pass `validate` should return an error message as a string.

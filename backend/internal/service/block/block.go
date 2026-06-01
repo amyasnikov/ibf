@@ -260,7 +260,7 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 	if err := s.checkRelationsExist(ctx, uow, blk); err != nil {
 		return err
 	}
-	if blk.Template.Validator != nil && s.apiClientFactory != nil {
+	if blk.Template.Validator != nil {
 		apiClient := s.apiClientFactory(infraID, blk.Tenant.ID, s.clientQueryLimit)
 		blk.Template.SetValidationAPIClient(apiClient)
 	}

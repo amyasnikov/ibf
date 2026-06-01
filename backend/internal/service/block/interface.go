@@ -48,16 +48,6 @@ type InfraOwnerAuthorizer interface {
 	) error
 }
 
-type TenantGranteeAuthorizer interface {
-	RequireTenantGrantee(
-		ctx context.Context,
-		repo repository.PermissionRepository,
-		caller user.User,
-		entity authz.Entity,
-		opts ...authz.AuthorizerOption,
-	) (err error)
-}
-
 type BlockAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,

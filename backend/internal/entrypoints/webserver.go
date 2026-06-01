@@ -25,7 +25,7 @@ import (
 	"log/slog"
 )
 
-const validationAPIClientQueryLimit = 10
+const validationAPIClientQueryLimit = 20
 
 type WebServerConfig struct {
 	Host               string
@@ -191,13 +191,7 @@ func (c WebServerConfig) addInfras(
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
-		return db.NewPgUoW(conn)
-	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraUoW {
-		return db.NewPgUoW(conn)
-	})
-	svc := svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
+	svc := c.buildInfraService(pool, authorizer)
 	ctrl := rest.NewInfraController(svc)
 	ctrl.Register(r)
 }
@@ -207,13 +201,7 @@ func (c WebServerConfig) addInfraTenants(
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
-		return db.NewPgUoW(conn)
-	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
-		return db.NewPgUoW(conn)
-	})
-	svc := svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
+	svc := c.buildInfraTenantService(pool, authorizer)
 	ctrl := rest.NewInfraTenantController(svc)
 	ctrl.Register(r)
 }
@@ -223,13 +211,7 @@ func (c WebServerConfig) addProviders(
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.ProviderUoW {
-		return db.NewPgUoW(conn)
-	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderUoW {
-		return db.NewPgUoW(conn)
-	})
-	svc := svcprovider.NewProviderService(withReadUoW, withWriteUoW, authorizer)
+	svc := c.buildProviderService(pool, authorizer)
 	ctrl := rest.NewProviderController(svc)
 	ctrl.Register(r)
 }
@@ -240,13 +222,7 @@ func (c WebServerConfig) addProviderTypes(
 	runner jobrunner.JobRunner,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
-		return db.NewPgUoW(conn)
-	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
-		return db.NewPgUoW(conn)
-	})
-	svc := svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, runner, authorizer)
+	svc := c.buildProviderTypeService(pool, runner, authorizer)
 	ctrl := rest.NewProviderTypeController(svc)
 	ctrl.Register(r)
 }
@@ -256,13 +232,7 @@ func (c WebServerConfig) addBlockTemplates(
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcblock.BlockTemplateUoW {
-		return db.NewPgUoW(conn)
-	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcblock.BlockTemplateUoW {
-		return db.NewPgUoW(conn)
-	})
-	svc := svcblock.NewBlockTemplateService(withReadUoW, withWriteUoW, authorizer)
+	svc := c.buildBlockTemplateService(pool, authorizer)
 	ctrl := rest.NewBlockTemplateController(svc)
 	ctrl.Register(r)
 }

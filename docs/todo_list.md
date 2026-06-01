@@ -3,6 +3,7 @@
 
 * Introduce secrets
 * Introduce swagger
+* Adjust delete routes for provider, provider type, block template and block. Deletion should also extract all dynamic realtions and delete all dependent blocks/block templates.
 * Introduce "delete preview" GET route for each entity to display the full set of objects supposed for deletion
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * check escaping of special symbols in "like" api filters
