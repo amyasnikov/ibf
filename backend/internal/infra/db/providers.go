@@ -154,6 +154,9 @@ func (r *ProviderRepository) Update(ctx context.Context, p provider.Provider) er
 }
 
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
+	if err := deleteBlocksDependingOnProvider(ctx, r.db, id); err != nil {
+		return err
+	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM providers WHERE id = $1", id)
 	if err != nil {
 		return err

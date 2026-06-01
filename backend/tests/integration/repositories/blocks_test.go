@@ -150,6 +150,95 @@ func (s *BlockRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *BlockRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		rootTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+		dependentTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: rootTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		grandchildTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: dependentTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		root, err := repo.Create(ctx, s.tenantID, s.newBlock("network", rootTemplate, map[string]any{}))
+		s.Require().NoError(err)
+		dependent, err := repo.Create(ctx, s.tenantID, s.newBlock("database", dependentTemplate, map[string]any{
+			"parent": root.Obj.ID,
+		}))
+		s.Require().NoError(err)
+		grandchild, err := repo.Create(ctx, s.tenantID, s.newBlock("app", grandchildTemplate, map[string]any{
+			"parent": dependent.Obj.ID,
+		}))
+		s.Require().NoError(err)
+
+		s.Require().NoError(repo.Delete(ctx, root.Obj.ID))
+
+		_, err = repo.GetByID(ctx, root.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		_, err = repo.GetByID(ctx, dependent.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		_, err = repo.GetByID(ctx, grandchild.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
+func (s *BlockRepositorySuite) TestDeleteHandlesDynamicBlockCycle() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		firstTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+		secondTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{})
+		first, err := repo.Create(ctx, s.tenantID, s.newBlock("network", firstTemplate, map[string]any{}))
+		s.Require().NoError(err)
+		second, err := repo.Create(ctx, s.tenantID, s.newBlock("database", secondTemplate, map[string]any{}))
+		s.Require().NoError(err)
+
+		firstUpdated := first.Obj
+		firstUpdated.Template.FormFields = []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "peer"},
+				BlockTemplateID: secondTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}
+		firstUpdated.Values = map[string]any{"peer": second.Obj.ID}
+		s.Require().NoError(repo.Update(ctx, s.tenantID, firstUpdated))
+
+		secondUpdated := second.Obj
+		secondUpdated.Template.FormFields = []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "peer"},
+				BlockTemplateID: firstTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}
+		secondUpdated.Values = map[string]any{"peer": first.Obj.ID}
+		s.Require().NoError(repo.Update(ctx, s.tenantID, secondUpdated))
+
+		s.Require().NoError(repo.Delete(ctx, first.Obj.ID))
+
+		_, err = repo.GetByID(ctx, first.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		_, err = repo.GetByID(ctx, second.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
+func (s *BlockRepositorySuite) TestDeleteNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		err := repo.Delete(ctx, 999)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
 func (s *BlockRepositorySuite) TestExist() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
