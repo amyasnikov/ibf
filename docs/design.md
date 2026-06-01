@@ -126,8 +126,7 @@ Block
 - tenant (fk -> InfraTenant)
 - template (fk -> BlockTemplate)
 - values (Json)
-- validation_failed - json value (object) with validation error that may come from validator changes (validator is changed -> validation of some blocks comes from passed to failed)
-
+- requires_validation (bool)
 
 this model is required for one purpose - to track dependencies when an object is gonna be deleted
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/provider"
 )
@@ -19,11 +20,11 @@ func NewProviderTypeController(svc ProviderTypeService) *ProviderTypeController 
 
 func (ctrl *ProviderTypeController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providertypes", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		var query providerTypeQuery
+		var query queryparams.ProviderTypeQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			return err
 		}

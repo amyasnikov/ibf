@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
@@ -28,7 +29,7 @@ func (r *ProviderRepository) Count(ctx context.Context, opts ...repository.Query
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("providers AS p"),
 	)
-	applyFilters(q, spec.Filters, "p")
+	applyFiltersAndSearch(q, spec, "p")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -62,7 +63,7 @@ func (r *ProviderRepository) GetList(
 		sm.InnerJoin("provider_types AS pt").On(psql.Quote("p", "provider_type_id").EQ(psql.Quote("pt", "id"))),
 		sm.InnerJoin("infras AS i").On(psql.Quote("p", "infra_id").EQ(psql.Quote("i", "id"))),
 	)
-	applyFilters(q, spec.Filters, "p")
+	applyFiltersAndSearch(q, spec, "p")
 	applyOrder(q, spec.OrderBy, "name", "p")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -161,6 +162,13 @@ func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *ProviderRepository) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	return existingIDs(ctx, r.db, "SELECT id FROM providers WHERE id = ANY($1::bigint[])", ids)
 }
 
 func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], error) {

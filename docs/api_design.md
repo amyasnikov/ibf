@@ -179,6 +179,8 @@ Dependent on Infra Tenant.
 
 ```
 GET    /api/v1/tenants/:id/blocks                 # list blocks in a tenant
+GET    /api/v1/blocktemplates/:id/blocks          # list blocks in a template
+
 POST   /api/v1/tenants/:id/blocks                 # create block
 GET    /api/v1/blocks/:id                         # read block
 PATCH  /api/v1/blocks/:id                         # update block

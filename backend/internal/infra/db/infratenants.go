@@ -27,7 +27,7 @@ func (r *InfraTenantRepository) Count(ctx context.Context, opts ...repository.Qu
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("infra_tenants AS it"),
 	)
-	applyFilters(q, spec.Filters, "it")
+	applyFiltersAndSearch(q, spec, "it")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -46,7 +46,7 @@ func (r *InfraTenantRepository) GetList(
 ) (repository.PaginatedList[meta.WithMeta[infra.InfraTenant]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := baseInfraTenantSelect()
-	applyFilters(q, spec.Filters, "it")
+	applyFiltersAndSearch(q, spec, "it")
 	applyOrder(q, spec.OrderBy, "name", "it")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

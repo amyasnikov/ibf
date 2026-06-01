@@ -27,6 +27,13 @@ func (i Infra) GetID() int64             { return i.ID }
 func (i Infra) GetName() string          { return i.Name }
 func (i Infra) GetType() meta.EntityType { return meta.EntityTypeInfra }
 
+func (i Infra) AsLink() meta.Link {
+	if i.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: i.ID, Name: i.Name}
+}
+
 func (i *Infra) Validate() error {
 	errs := meta.NewEntityValidationError("Infra")
 	errs.AddError(meta.ValidateFieldLength("name", i.Name, 1, 255))

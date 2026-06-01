@@ -5,6 +5,7 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -71,7 +72,7 @@ func (s *InfraTenantService) Create(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, infraItem.Obj); err != nil {
 			return err
 		}
-		grantedTo, err := getGrantedToLink(ctx, uow, request.GrantedToID)
+		grantedTo, err := getGrantedToTeam(ctx, uow, request.GrantedToID)
 		if err != nil {
 			return err
 		}
@@ -88,12 +89,12 @@ func (s *InfraTenantService) Create(
 		if err != nil {
 			return err
 		}
-		if !grantedTo.IsEmpty() {
-			item.SetLink("GrantedTo", grantedTo)
+		if grantedToLink := grantedTo.AsLink(); !grantedToLink.IsEmpty() {
+			item.SetLink("GrantedTo", grantedToLink)
 		}
 		res = InfraTenantCreateResponse{
 			ID:    item.Obj.ID,
-			Infra: meta.Link{ID: item.Obj.Infra.ID, Name: item.Obj.Infra.Name},
+			Infra: item.Obj.Infra.AsLink(),
 			Name:  item.Obj.Name,
 		}
 		return nil
@@ -133,7 +134,7 @@ func (s *InfraTenantService) Update(
 			if grantedToID != nil && *grantedToID <= 0 {
 				return meta.NewEntityValErrorField("InfraTenant", "granted_to", "must be greater than 0")
 			}
-			if _, err := getGrantedToLink(ctx, uow, grantedToID); err != nil {
+			if _, err := getGrantedToTeam(ctx, uow, grantedToID); err != nil {
 				return err
 			}
 			if !equalInt64Ptr(grantedToID, linkIDPtr(item.GetLink("GrantedTo"))) {
@@ -174,7 +175,7 @@ func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTena
 func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	return InfraTenant{
 		ID:           item.Obj.ID,
-		Infra:        meta.Link{ID: item.Obj.Infra.ID, Name: item.Obj.Infra.Name},
+		Infra:        item.Obj.Infra.AsLink(),
 		GrantedTo:    item.GetLink("GrantedTo"),
 		Name:         item.Obj.Name,
 		Deduplicator: item.Obj.Deduplicator,
@@ -183,19 +184,19 @@ func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	}
 }
 
-func getGrantedToLink(
+func getGrantedToTeam(
 	ctx context.Context,
 	uow InfraTenantUoW,
 	grantedToID *int64,
-) (meta.Link, error) {
+) (domainteam.Team, error) {
 	if grantedToID == nil {
-		return meta.EmptyLink, nil
+		return domainteam.Team{}, nil
 	}
 	item, err := uow.TeamRepo().GetByID(ctx, *grantedToID)
 	if err != nil {
-		return meta.EmptyLink, err
+		return domainteam.Team{}, err
 	}
-	return meta.Link{ID: item.Obj.ID, Name: item.Obj.ShortName}, nil
+	return item.Obj, nil
 }
 
 func linkIDPtr(link meta.Link) *int64 {

@@ -21,3 +21,36 @@ type BlockTemplateRepository interface {
 	Update(ctx context.Context, infraID int64, t block.BlockTemplate) error
 	Delete(ctx context.Context, id int64) error
 }
+
+type BlockRepository interface {
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[block.Block]], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[block.Block], error)
+	Exist(
+		ctx context.Context,
+		IDs mapset.Set[int64],
+	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
+	Create(ctx context.Context, tenantID int64, b block.Block) (meta.WithMeta[block.Block], error)
+	Update(ctx context.Context, tenantID int64, b block.Block) error
+	Delete(ctx context.Context, id int64) error
+}
+
+func WithTenantID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "tenant_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}
+
+func WithBlockTemplateID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "block_template_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}

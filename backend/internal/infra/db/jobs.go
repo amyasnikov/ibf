@@ -27,7 +27,7 @@ func (r *JobRepository) GetList(
 		sm.Columns("id", "workflow", "status", "arguments", "logs", "started_at", "finished_at"),
 		sm.From("jobs"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	applyOrder(q, spec.OrderBy, "-created_at", "")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -183,7 +183,7 @@ func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOptio
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("jobs"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err

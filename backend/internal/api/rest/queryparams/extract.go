@@ -1,4 +1,4 @@
-package rest
+package queryparams
 
 import (
 	"fmt"
@@ -8,13 +8,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type anyQuery interface {
-	Clean() error
-	GetPage() int
-	GetSize() int
-}
-
-func extractQueryOptions(query anyQuery) ([]repository.QueryOption, error) {
+func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 	if err := query.Clean(); err != nil {
 		return nil, err
 	}
@@ -22,9 +16,12 @@ func extractQueryOptions(query anyQuery) ([]repository.QueryOption, error) {
 		repository.WithPage(query.GetPage()),
 		repository.WithPageSize(query.GetSize()),
 	}
+	if searchVal := query.GetSearchValue(); searchVal != "" {
+		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
+	}
 
 	v := reflect.ValueOf(query)
-	if v.Kind() == reflect.Ptr {
+	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
 	}
 	if v.Kind() != reflect.Struct {
@@ -43,7 +40,7 @@ func extractQueryOptions(query anyQuery) ([]repository.QueryOption, error) {
 		}
 		formName := formKey(formTag)
 		switch formName {
-		case "page", "size":
+		case "page", "size", "q":
 			continue
 		case "sort":
 			if sort := v.Field(i).String(); sort != "" {
@@ -80,7 +77,7 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 	} else {
 		op = repository.FilterOp(opTag)
 		switch op {
-		case repository.OpEq, repository.OpIn, repository.OpLike, repository.OpGt, repository.OpLt:
+		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpLt:
 		default:
 			return nil, fmt.Errorf("unknown filter op %q for field %q", opTag, formName)
 		}

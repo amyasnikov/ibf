@@ -1,12 +1,14 @@
 package block
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
 )
 
 var templateNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -26,6 +28,13 @@ type BlockTemplate struct {
 
 func (b BlockTemplate) GetID() int64             { return b.ID }
 func (b BlockTemplate) GetType() meta.EntityType { return meta.EntityTypeBlockTemplate }
+
+func (b BlockTemplate) AsLink() meta.Link {
+	if b.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: b.ID, Name: b.Name}
+}
 
 func (b *BlockTemplate) validateName() error {
 	if err := meta.ValidateFieldLength("name", b.Name, 1, 100); err != nil {
@@ -89,11 +98,11 @@ func (b *BlockTemplate) Validate() error {
 	return errs.Err()
 }
 
-func (b BlockTemplate) ValidateValues(values map[string]any) error {
+func (b BlockTemplate) ValidateValues(ctx context.Context, blk *Block) error {
 	if b.Validator == nil {
 		return nil
 	}
-	return b.Validator.ValidateValues(values)
+	return b.Validator.ValidateValues(ctx, blk)
 }
 
 func (b BlockTemplate) GetRelationFields() <-chan RelationField {
@@ -108,4 +117,11 @@ func (b BlockTemplate) GetRelationFields() <-chan RelationField {
 		close(ch)
 	}()
 	return ch
+}
+
+func (b *BlockTemplate) SetValidationAPIClient(client api.APIClient) {
+	if b.Validator == nil {
+		return
+	}
+	b.Validator.SetAPIClient(client)
 }

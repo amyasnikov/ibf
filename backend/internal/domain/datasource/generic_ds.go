@@ -31,6 +31,13 @@ func (d GenericDataSource) GetID() int64             { return d.ID }
 func (d GenericDataSource) GetName() string          { return d.Name }
 func (d GenericDataSource) GetType() meta.EntityType { return meta.EntityTypeDataSource }
 
+func (d GenericDataSource) AsLink() meta.Link {
+	if d.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: d.ID, Name: d.Name}
+}
+
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 	if d.Type != DataSourceTypeLocal {
 		return LocalDataSource{}, fmt.Errorf(

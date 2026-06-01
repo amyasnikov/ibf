@@ -147,12 +147,12 @@ func (s *ProviderAPISuite) TestListProvidersPagination() {
 	s.Len(secondPage.Items, 1)
 }
 
-func (s *ProviderAPISuite) TestListProvidersFilterByName() {
+func (s *ProviderAPISuite) TestListProvidersSearchByName() {
 	ctx := context.Background()
 	_ = s.createProviderViaRepo(ctx, "alpha-prod", json.RawMessage(`{}`))
 	_ = s.createProviderViaRepo(ctx, "beta-prod", json.RawMessage(`{}`))
 
-	got := s.fetchProvidersQuery(url.Values{"name": {"%alpha%"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchProvidersQuery(url.Values{"q": {"alpha"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("alpha-prod", got.Items[0].Name)

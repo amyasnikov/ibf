@@ -1,11 +1,15 @@
 package block
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
 )
 
 type blockOption func(*Block)
@@ -15,9 +19,9 @@ func newValidBlock(opts ...blockOption) Block {
 		ID:   1,
 		Name: "network-prod_1",
 		Template: newValidTemplate(withTemplateFields(
-			StringField{BaseField: BaseField{Name: "region"}},
+			StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 		)),
-		InitValues: map[string]any{
+		Values: map[string]any{
 			"region": "eu-central-1",
 		},
 	}
@@ -39,9 +43,21 @@ func withBlockTemplate(template BlockTemplate) blockOption {
 	}
 }
 
-func withBlockInitValues(values map[string]any) blockOption {
+func withBlockTenant(tenant TenantLink) blockOption {
 	return func(b *Block) {
-		b.InitValues = values
+		b.Tenant = tenant
+	}
+}
+
+func withBlockValues(values map[string]any) blockOption {
+	return func(b *Block) {
+		b.Values = values
+	}
+}
+
+func withBlockRequiresValidation(requiresValidation bool) blockOption {
+	return func(b *Block) {
+		b.RequiresValidation = requiresValidation
 	}
 }
 
@@ -70,12 +86,57 @@ func (f fakeBlockField) ValidateValue(any) (any, error) {
 	return nil, f.err
 }
 
+type fakeBlockValidator struct {
+	err    error
+	block  *Block
+	mutate func(*Block)
+	values map[string]any
+}
+
+func (v *fakeBlockValidator) ValidateValues(_ context.Context, blk *Block) error {
+	v.block = blk
+	if blk != nil {
+		v.values = blk.Values
+		if v.mutate != nil {
+			v.mutate(blk)
+		}
+	}
+	return v.err
+}
+
+func (v *fakeBlockValidator) ValidateCode() error {
+	return nil
+}
+
+func (v *fakeBlockValidator) GetType() ValidatorType {
+	return ValidatorTypeJS
+}
+
+func (v *fakeBlockValidator) GetDataSource() datasource.GenericDataSource {
+	return datasource.GenericDataSource{}
+}
+
+func (v *fakeBlockValidator) GetPath() string {
+	return ""
+}
+
+func (v *fakeBlockValidator) GetContext() ValidationContext {
+	return ValidationContext{}
+}
+
+func (v *fakeBlockValidator) Warning() error {
+	return nil
+}
+
+func (v *fakeBlockValidator) SetAPIClient(api.APIClient) {}
+
 func TestBlockValidateName(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name        string
 		opts        []blockOption
+		wantName    string
 		wantErrText string
 	}{
 		{
@@ -88,6 +149,38 @@ func TestBlockValidateName(t *testing.T) {
 		{
 			name: "name contains hyphen",
 			opts: []blockOption{withBlockName("network-prod")},
+		},
+		{
+			name: "tenant deduplicator suffix is applied",
+			opts: []blockOption{
+				withBlockName("network"),
+				withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+			},
+			wantName: "network_abc",
+		},
+		{
+			name: "tenant deduplicator suffix is not duplicated",
+			opts: []blockOption{
+				withBlockName("network_abc"),
+				withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+			},
+			wantName: "network_abc",
+		},
+		{
+			name: "tenant deduplicator prefix is applied",
+			opts: []blockOption{
+				withBlockName("network"),
+				withBlockTenant(TenantLink{Deduplicator: "abc_", DedupIsSuffix: false}),
+			},
+			wantName: "abc_network",
+		},
+		{
+			name: "tenant deduplicator prefix is not duplicated",
+			opts: []blockOption{
+				withBlockName("abc_network"),
+				withBlockTenant(TenantLink{Deduplicator: "abc_", DedupIsSuffix: false}),
+			},
+			wantName: "abc_network",
 		},
 		{
 			name:        "empty name",
@@ -119,11 +212,129 @@ func TestBlockValidateName(t *testing.T) {
 			err := block.Validate()
 			if test.wantErrText == "" {
 				assert.NoError(t, err)
+				if test.wantName != "" {
+					assert.Equal(t, test.wantName, block.Name)
+				}
 				return
 			}
 			assert.ErrorContains(t, err, test.wantErrText)
 		})
 	}
+}
+
+func TestBlockValidateAfterUsesDeduplicatedName(t *testing.T) {
+	t.Parallel()
+
+	validator := &fakeBlockValidator{}
+	block := newValidBlock(
+		withBlockName("network"),
+		withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+		withBlockTemplate(newValidTemplate(
+			withTemplateFields(StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}}),
+			withTemplateValidator(validator),
+		)),
+	)
+
+	err := block.Validate()
+	assert.NoError(t, err)
+	assert.Nil(t, validator.block)
+
+	err = block.ValidateAfter(context.Background())
+
+	assert.NoError(t, err)
+	assert.Equal(t, "network_abc", block.Name)
+	if assert.NotNil(t, validator.block) {
+		assert.Equal(t, "network_abc", validator.block.Name)
+	}
+}
+
+func TestBlockValidateAfter(t *testing.T) {
+	t.Parallel()
+
+	t.Run("runs template validator after initial validation", func(t *testing.T) {
+		t.Parallel()
+
+		validator := &fakeBlockValidator{}
+		block := newValidBlock(
+			withBlockRequiresValidation(true),
+			withBlockTemplate(newValidTemplate(
+				withTemplateFields(
+					StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+					NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: float64Ptr(2)},
+				),
+				withTemplateValidator(validator),
+			)),
+			withBlockValues(map[string]any{
+				"region": "eu-central-1",
+			}),
+		)
+
+		err := block.Validate()
+		assert.NoError(t, err)
+		assert.Nil(t, validator.block)
+		assert.Equal(t, map[string]any{
+			"region": "eu-central-1",
+			"count":  2.0,
+		}, block.Values)
+
+		err = block.ValidateAfter(context.Background())
+		assert.NoError(t, err)
+		assert.False(t, block.RequiresValidation)
+		assert.Equal(t, &block, validator.block)
+		assert.Equal(t, map[string]any{
+			"region": "eu-central-1",
+			"count":  2.0,
+		}, validator.values)
+	})
+
+	t.Run("revalidates validator mutations", func(t *testing.T) {
+		t.Parallel()
+
+		block := newValidBlock(
+			withBlockTemplate(newValidTemplate(
+				withTemplateFields(
+					StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+					NumberField{BaseField: BaseField{Name: "count"}, Min: float64Ptr(2)},
+				),
+				withTemplateValidator(&fakeBlockValidator{
+					mutate: func(blk *Block) {
+						blk.Values["count"] = 1.0
+					},
+				}),
+			)),
+			withBlockValues(map[string]any{
+				"region": "eu-central-1",
+				"count":  3.0,
+			}),
+		)
+
+		err := block.Validate()
+		assert.NoError(t, err)
+
+		err = block.ValidateAfter(context.Background())
+		assert.EqualError(
+			t,
+			err,
+			"Block validation failed. values: invalid schema; $.count: value must be greater than or equal to min;",
+		)
+	})
+
+	t.Run("returns template validator errors", func(t *testing.T) {
+		t.Parallel()
+
+		block := newValidBlock(
+			withBlockTemplate(newValidTemplate(
+				withTemplateFields(StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}}),
+				withTemplateValidator(&fakeBlockValidator{err: errors.New("custom validator rejected block")}),
+			)),
+		)
+
+		err := block.Validate()
+		assert.NoError(t, err)
+
+		err = block.ValidateAfter(context.Background())
+		assert.EqualError(t, err, "Block validation failed. custom validator rejected block;")
+	})
 }
 
 func TestBlockValidateValues(t *testing.T) {
@@ -139,7 +350,7 @@ func TestBlockValidateValues(t *testing.T) {
 		{
 			name: "valid values are normalized with defaults",
 			template: newValidTemplate(withTemplateFields(
-				StringField{BaseField: BaseField{Name: "region"}},
+				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 				NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: float64Ptr(2)},
 				BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional}, Default: true},
 			)),
@@ -154,24 +365,30 @@ func TestBlockValidateValues(t *testing.T) {
 			},
 		},
 		{
-			name:     "missing required field",
-			template: newValidTemplate(withTemplateFields(StringField{BaseField: BaseField{Name: "region"}})),
-			values:   map[string]any{},
-			wantErr:  "Block validation failed. values: invalid schema; $.region: field is required;",
+			name: "missing required field",
+			template: newValidTemplate(
+				withTemplateFields(StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}}),
+			),
+			values:  map[string]any{},
+			wantErr: "Block validation failed. values: invalid schema; $.region: field is required;",
 		},
 		{
-			name:     "unknown field",
-			template: newValidTemplate(withTemplateFields(StringField{BaseField: BaseField{Name: "region"}})),
+			name: "unknown value is discarded",
+			template: newValidTemplate(
+				withTemplateFields(StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}}),
+			),
 			values: map[string]any{
 				"region":  "eu-central-1",
 				"unknown": "value",
 			},
-			wantErr: "Block validation failed. values: invalid schema; $.unknown: field is not allowed;",
+			wantValues: map[string]any{
+				"region": "eu-central-1",
+			},
 		},
 		{
 			name: "multiple value schema errors",
 			template: newValidTemplate(withTemplateFields(
-				StringField{BaseField: BaseField{Name: "region"}},
+				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 				NumberField{BaseField: BaseField{Name: "count"}, Min: float64Ptr(2)},
 			)),
 			values: map[string]any{
@@ -187,7 +404,7 @@ func TestBlockValidateValues(t *testing.T) {
 				fakeBlockField{name: "region", err: errors.New("boom")},
 			)),
 			values:  map[string]any{"region": "eu-central-1"},
-			wantErr: "Block validation failed. values: unexpected error during values validation: boom;",
+			wantErr: "Block validation failed. unexpected error during region field validation: boom;",
 		},
 	}
 
@@ -197,15 +414,52 @@ func TestBlockValidateValues(t *testing.T) {
 
 			block := newValidBlock(
 				withBlockTemplate(test.template),
-				withBlockInitValues(test.values),
+				withBlockValues(test.values),
 			)
 			err := block.Validate()
 			if test.wantErr == "" {
 				assert.NoError(t, err)
-				assert.Equal(t, test.wantValues, block.InitValues)
+				assert.Equal(t, test.wantValues, block.Values)
 				return
 			}
 			assert.EqualError(t, err, test.wantErr)
 		})
+	}
+}
+
+func TestBlockGetBoundRelationFields(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{BaseField: BaseField{Name: "region"}},
+			ProviderField{
+				BaseField:      BaseField{Name: "aws"},
+				ProviderTypeID: 5,
+				ProviderAlias:  "aws",
+			},
+			BlockField{
+				BaseField:       BaseField{Name: "vpc"},
+				BlockTemplateID: 6,
+				BlockAccessor:   "outputs.id",
+			},
+		))),
+		withBlockValues(map[string]any{
+			"region": "eu-central-1",
+			"aws":    int64(7),
+			"vpc":    int64(8),
+		}),
+	)
+
+	var fields []BoundRelationField
+	for field := range block.GetBoundRelationFields() {
+		fields = append(fields, field)
+	}
+
+	if assert.Len(t, fields, 2) {
+		assert.Equal(t, FieldTypeProvider, fields[0].Field.GetType())
+		assert.Equal(t, int64(7), fields[0].Value)
+		assert.Equal(t, FieldTypeBlock, fields[1].Field.GetType())
+		assert.Equal(t, int64(8), fields[1].Value)
 	}
 }

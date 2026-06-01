@@ -18,6 +18,13 @@ func (t Team) GetID() int64             { return t.ID }
 func (t Team) GetName() string          { return t.ShortName }
 func (t Team) GetType() meta.EntityType { return meta.EntityTypeTeam }
 
+func (t Team) AsLink() meta.Link {
+	if t.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: t.ID, Name: t.ShortName}
+}
+
 func (t *Team) Validate() error {
 	errs := meta.NewEntityValidationError("Team")
 	errs.AddError(meta.ValidateFieldLength("short_name", t.ShortName, 1, 8))

@@ -245,7 +245,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJ
 	}
 }
 
-func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
+func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndSearch() {
 	ctx := context.Background()
 	_ = s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
 	_ = s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{})
@@ -262,7 +262,7 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndFilter() {
 	s.Equal(3, secondPage.Total)
 	s.Len(secondPage.Items, 1)
 
-	filtered := s.fetchBlockTemplatesQuery(url.Values{"name": {"%data%"}, "page": {"1"}, "size": {"10"}})
+	filtered := s.fetchBlockTemplatesQuery(url.Values{"q": {"data"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)
 	s.Equal("database", filtered.Items[0].Name)

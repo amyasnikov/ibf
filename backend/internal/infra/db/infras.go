@@ -27,7 +27,7 @@ func (r *InfraRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("infras AS i"),
 	)
-	applyFilters(q, spec.Filters, "i")
+	applyFiltersAndSearch(q, spec, "i")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -62,7 +62,7 @@ func (r *InfraRepository) GetList(
 		sm.From("infras AS i"),
 		sm.InnerJoin("teams AS t").On(psql.Quote("i", "team_id").EQ(psql.Quote("t", "id"))),
 	)
-	applyFilters(q, spec.Filters, "i")
+	applyFiltersAndSearch(q, spec, "i")
 	applyOrder(q, spec.OrderBy, "name", "i")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

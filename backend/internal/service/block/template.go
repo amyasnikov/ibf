@@ -10,7 +10,6 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -238,7 +237,7 @@ func (s *BlockTemplateService) validate(
 		}
 	}
 	if len(schemaErrors) > 0 {
-		return meta.NewFieldSchemaError("form_fields", schemaErrors)
+		return meta.NewFieldSchemaError("form_fields", schemaErrors).AsValidationError("BlockTemplate")
 	}
 	return nil
 }
@@ -418,7 +417,7 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 		FormFields: item.Obj.FormFields,
 		Validator:  mapValidator(item.Obj.Validator),
 		IaC: IaC{
-			DataSource: mapDataSourceLink(item.Obj.Module.Source),
+			DataSource: item.Obj.Module.Source.AsLink(),
 			Path:       item.Obj.Module.Path,
 		},
 		CreatedAt: item.CreatedAt,
@@ -432,7 +431,7 @@ func mapValidator(validator domblock.Validator) *Validator {
 	}
 	res := &Validator{
 		Type:        string(validator.GetType()),
-		DataSource:  mapDataSourceLink(validator.GetDataSource()),
+		DataSource:  validator.GetDataSource().AsLink(),
 		Path:        validator.GetPath(),
 		UserContext: validator.GetContext().UserContext,
 	}
@@ -440,11 +439,4 @@ func mapValidator(validator domblock.Validator) *Validator {
 		res.Error = warning.Error()
 	}
 	return res
-}
-
-func mapDataSourceLink(source datasource.GenericDataSource) meta.Link {
-	if source.ID == 0 {
-		return meta.EmptyLink
-	}
-	return meta.Link{ID: source.ID, Name: source.Name}
 }

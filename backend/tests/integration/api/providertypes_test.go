@@ -207,7 +207,7 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 	s.Len(secondPage.Items, 1)
 }
 
-func (s *ProviderTypeAPISuite) TestListProviderTypesFilterByName() {
+func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
 	ctx := context.Background()
 	_ = s.createProviderTypeViaRepo(ctx, provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.0.0"})
 	_ = s.createProviderTypeViaRepo(
@@ -219,7 +219,7 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesFilterByName() {
 		provider.ProviderType{Name: "azure", Link: "hashicorp/azurerm", Version: "3.0.0"},
 	)
 
-	got := s.fetchProviderTypesQuery(url.Values{"name": {"%google%"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchProviderTypesQuery(url.Values{"q": {"google"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("google", got.Items[0].Name)

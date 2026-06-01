@@ -2,8 +2,10 @@
 
 
 * Introduce secrets
+* Introduce swagger
+* Adjust delete routes for provider, provider type, block template and block. Deletion should also extract all dynamic realtions and delete all dependent blocks/block templates.
 * Introduce "delete preview" GET route for each entity to display the full set of objects supposed for deletion
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * check escaping of special symbols in "like" api filters
 * Update queries - add list of the fields to update effectively updating only the fields that were specified in PATCH
-* optional periodic blocks validation + background validation of all blocks if the associated template has changed
+* make api client available for the validator code so custom validation can refer any entity existing in the system (according to its permissions)

@@ -27,7 +27,7 @@ func (r *TeamRepository) Count(ctx context.Context, opts ...repository.QueryOpti
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("teams"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -49,7 +49,7 @@ func (r *TeamRepository) GetList(
 		sm.Columns("id", "short_name", "full_name", "created_at", "updated_at"),
 		sm.From("teams"),
 	)
-	applyFilters(q, spec.Filters, "")
+	applyFiltersAndSearch(q, spec, "")
 	applyOrder(q, spec.OrderBy, "short_name", "")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

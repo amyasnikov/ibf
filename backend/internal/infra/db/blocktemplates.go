@@ -31,7 +31,7 @@ func (r *BlockTemplateRepository) Count(ctx context.Context, opts ...repository.
 		sm.Columns(psql.F("count", psql.Raw("*"))),
 		sm.From("block_templates AS bt"),
 	)
-	applyFilters(q, spec.Filters, "bt")
+	applyFiltersAndSearch(q, spec, "bt")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -77,7 +77,7 @@ func (r *BlockTemplateRepository) GetList(
 			),
 		),
 	)
-	applyFilters(q, spec.Filters, "bt")
+	applyFiltersAndSearch(q, spec, "bt")
 	applyOrder(q, spec.OrderBy, "name", "bt")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

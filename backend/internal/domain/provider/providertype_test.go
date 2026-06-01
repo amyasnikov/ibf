@@ -4,7 +4,16 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
+
+func TestProviderTypeAsLink(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, meta.Link{ID: 1, Name: "aws"}, ProviderType{ID: 1, Name: "aws"}.AsLink())
+	assert.Equal(t, meta.EmptyLink, ProviderType{Name: "aws"}.AsLink())
+}
 
 func TestProviderTypeValidate(t *testing.T) {
 	t.Parallel()

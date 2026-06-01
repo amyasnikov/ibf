@@ -89,6 +89,22 @@ type RelationField interface {
 	GetRelationID() int64
 }
 
+type BoundField[F Field, V any] struct {
+	Field F
+	Value any
+}
+
+func (f *BoundField[F, V]) Validate() error {
+	val, err := f.Field.ValidateValue(f.Value)
+	if err != nil {
+		return err
+	}
+	f.Value = val
+	return nil
+}
+
+type BoundRelationField BoundField[RelationField, int64]
+
 type BaseField struct {
 	Name        string    `json:"name"`
 	Mode        FieldMode `json:"mode"`
@@ -105,7 +121,7 @@ func (f BaseField) GetMode() FieldMode {
 }
 
 func (f BaseField) IsRequired() bool {
-	return f.Mode == "" || f.Mode == FieldModeRequired
+	return f.Mode == FieldModeRequired
 }
 
 func (f BaseField) IsHidden() bool {

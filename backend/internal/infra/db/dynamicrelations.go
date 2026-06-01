@@ -27,6 +27,14 @@ func dynamicBlockTemplate(id int64) dynamicRelationEndpoint {
 	return dynamicRelationEndpoint{blockTemplateID: id}
 }
 
+func dynamicBlock(id int64) dynamicRelationEndpoint {
+	return dynamicRelationEndpoint{blockID: id}
+}
+
+func dynamicProvider(id int64) dynamicRelationEndpoint {
+	return dynamicRelationEndpoint{providerID: id}
+}
+
 func dynamicProviderType(id int64) dynamicRelationEndpoint {
 	return dynamicRelationEndpoint{providerTypeID: id}
 }

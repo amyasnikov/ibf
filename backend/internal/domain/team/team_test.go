@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type teamOption func(*Team)
@@ -31,6 +33,13 @@ func withFullName(name string) teamOption {
 	return func(t *Team) {
 		t.FullName = name
 	}
+}
+
+func TestTeamAsLink(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, meta.Link{ID: 1, Name: "PLAT"}, newValidTeam().AsLink())
+	assert.Equal(t, meta.EmptyLink, Team{ShortName: "PLAT"}.AsLink())
 }
 
 func TestTeamValidate(t *testing.T) {

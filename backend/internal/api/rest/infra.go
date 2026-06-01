@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/infra"
 )
@@ -19,12 +20,12 @@ func NewInfraController(svc InfraService) *InfraController {
 
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", func(c *gin.Context) {
-		var query infraQuery
+		var query queryparams.InfraQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
 		}
-		opts, err := extractQueryOptions(&query)
+		opts, err := queryparams.ExtractOptions(&query)
 		if err != nil {
 			handleError(c, err)
 			return

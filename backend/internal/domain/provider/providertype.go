@@ -26,6 +26,13 @@ func (p ProviderType) GetID() int64             { return p.ID }
 func (p ProviderType) GetName() string          { return p.Name }
 func (p ProviderType) GetType() meta.EntityType { return meta.EntityTypeProviderType }
 
+func (p ProviderType) AsLink() meta.Link {
+	if p.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: p.ID, Name: p.Name}
+}
+
 func (p *ProviderType) Validate() error {
 	errs := meta.NewEntityValidationError("Provider Type")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))

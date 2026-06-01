@@ -3,11 +3,10 @@ package repository
 type FilterOp string
 
 const (
-	OpEq   FilterOp = "eq"
-	OpIn   FilterOp = "in"
-	OpLike FilterOp = "like"
-	OpGt   FilterOp = "gt"
-	OpLt   FilterOp = "lt"
+	OpEq FilterOp = "eq"
+	OpIn FilterOp = "in"
+	OpGt FilterOp = "gt"
+	OpLt FilterOp = "lt"
 )
 
 type Filter struct {
@@ -16,10 +15,16 @@ type Filter struct {
 	Value any
 }
 
+type SearchQuery struct {
+	Fields []string
+	Value  string
+}
+
 type QuerySpec struct {
 	Page     int
 	PageSize int
 	Filters  []Filter
+	Search   *SearchQuery
 	OrderBy  []string
 }
 
@@ -71,5 +76,14 @@ func WithFilter(field string, op FilterOp, value any) QueryOption {
 			Op:    op,
 			Value: value,
 		})
+	}
+}
+
+func WithSearch(fields []string, value string) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Search = &SearchQuery{
+			Fields: fields,
+			Value:  value,
+		}
 	}
 }

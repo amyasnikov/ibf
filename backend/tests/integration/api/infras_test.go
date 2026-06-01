@@ -250,12 +250,12 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 	s.assertDistinctInfraPages(firstPage.Items, secondPage.Items)
 }
 
-func (s *InfraAPISuite) TestListInfrasFilterByName() {
+func (s *InfraAPISuite) TestListInfrasSearchByName() {
 	ctx := context.Background()
 	_ = s.createInfraViaRepo(ctx, "core-stack", "Core", true)
 	_ = s.createInfraViaRepo(ctx, "edge-net", "Edge", false)
 
-	got := s.fetchInfrasQuery(url.Values{"name": {"%core%"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchInfrasQuery(url.Values{"q": {"core"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("core-stack", got.Items[0].Name)

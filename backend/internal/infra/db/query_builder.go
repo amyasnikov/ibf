@@ -50,6 +50,16 @@ func applyFilters(q pgSelectQuery, filters []repository.Filter, mainTablePrefix 
 	}
 }
 
+func applyFiltersAndSearch(q pgSelectQuery, spec repository.QuerySpec, mainTablePrefix string) {
+	applyFilters(q, spec.Filters, mainTablePrefix)
+	if spec.Search == nil {
+		return
+	}
+	if expr, ok := buildSearchExpr(*spec.Search, mainTablePrefix); ok {
+		q.Apply(sm.Where(expr))
+	}
+}
+
 func buildFilterExpr(f repository.Filter) psql.Expression {
 	col := psql.Quote(strings.Split(f.Field, ".")...)
 	switch f.Op {
@@ -57,8 +67,6 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 		return col.EQ(psql.Arg(f.Value))
 	case repository.OpIn:
 		return col.In(psql.Arg(f.Value))
-	case repository.OpLike:
-		return col.OP("LIKE", psql.Arg(f.Value))
 	case repository.OpGt:
 		return col.GT(psql.Arg(f.Value))
 	case repository.OpLt:
@@ -66,6 +74,38 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 	default:
 		panic(fmt.Sprintf("unsupported filter op: %s", f.Op))
 	}
+}
+
+func buildSearchExpr(search repository.SearchQuery, mainTablePrefix string) (psql.Expression, bool) {
+	exprs := make([]bob.Expression, 0, len(search.Fields))
+	pattern := icontainsPattern(search.Value)
+	for _, field := range search.Fields {
+		field = qualifyFieldName(mainTablePrefix, field)
+		if field == "" {
+			continue
+		}
+		col := psql.Quote(strings.Split(field, ".")...)
+		exprs = append(exprs, psql.Raw("? ILIKE ? ESCAPE '\\'", col, pattern))
+	}
+	if len(exprs) == 0 {
+		return psql.Expression{}, false
+	}
+	return psql.Or(exprs...), true
+}
+
+func icontainsPattern(value string) string {
+	var b strings.Builder
+	b.Grow(len(value) + 2)
+	b.WriteByte('%')
+	for _, r := range value {
+		switch r {
+		case '%', '_', '\\':
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	b.WriteByte('%')
+	return b.String()
 }
 
 func applyOrder(q pgSelectQuery, orderBy []string, defaultOrder, mainTablePrefix string) {
