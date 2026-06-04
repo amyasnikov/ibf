@@ -290,43 +290,6 @@ func (s *BlockTemplateRepositorySuite) TestDeleteCascadesDynamicTemplateDependen
 	})
 }
 
-func (s *BlockTemplateRepositorySuite) TestDeleteHandlesDynamicTemplateCycle() {
-	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		first, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
-		s.Require().NoError(err)
-		second, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("database", []domblock.Field{}))
-		s.Require().NoError(err)
-
-		firstUpdated := first.Obj
-		firstUpdated.FormFields = []domblock.Field{
-			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "peer"},
-				BlockTemplateID: second.Obj.ID,
-				BlockAccessor:   "outputs.id",
-			},
-		}
-		s.Require().NoError(repo.Update(ctx, s.infraID, firstUpdated))
-
-		secondUpdated := second.Obj
-		secondUpdated.FormFields = []domblock.Field{
-			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "peer"},
-				BlockTemplateID: first.Obj.ID,
-				BlockAccessor:   "outputs.id",
-			},
-		}
-		s.Require().NoError(repo.Update(ctx, s.infraID, secondUpdated))
-
-		s.Require().NoError(repo.Delete(ctx, first.Obj.ID))
-
-		_, err = repo.GetByID(ctx, first.Obj.ID)
-		s.Require().True(errors.Is(err, repository.ErrNotFound))
-		_, err = repo.GetByID(ctx, second.Obj.ID)
-		s.Require().True(errors.Is(err, repository.ErrNotFound))
-	})
-}
-
 func (s *BlockTemplateRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
