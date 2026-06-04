@@ -110,6 +110,136 @@ func insertDynamicRelation(
 	return err
 }
 
+func deleteBlockAndDynamicDependents(ctx context.Context, db *connProxy, id int64) (int64, error) {
+	cmdTag, err := db.getExec().Exec(
+		ctx,
+		`WITH RECURSIVE dependent_blocks(id) AS (
+			SELECT $1::bigint
+			UNION
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
+			WHERE dr.type = $2
+			  AND dr.src_block_id IS NOT NULL
+		)
+		DELETE FROM blocks
+		WHERE id IN (SELECT id FROM dependent_blocks)`,
+		id,
+		dynamicRelationBlockBlock,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return cmdTag.RowsAffected(), nil
+}
+
+func deleteBlocksDependingOnProvider(ctx context.Context, db *connProxy, providerID int64) error {
+	_, err := db.getExec().Exec(
+		ctx,
+		`WITH RECURSIVE dependent_blocks(id) AS (
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			WHERE dr.type = $1
+			  AND dr.dst_provider_id = $2
+			  AND dr.src_block_id IS NOT NULL
+			UNION
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
+			WHERE dr.type = $3
+			  AND dr.src_block_id IS NOT NULL
+		)
+		DELETE FROM blocks
+		WHERE id IN (SELECT id FROM dependent_blocks)`,
+		dynamicRelationBlockProvider,
+		providerID,
+		dynamicRelationBlockBlock,
+	)
+	return err
+}
+
+func deleteBlocksDependingOnProviderTypeProviders(
+	ctx context.Context,
+	db *connProxy,
+	providerTypeID int64,
+) error {
+	_, err := db.getExec().Exec(
+		ctx,
+		`WITH RECURSIVE dependent_blocks(id) AS (
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			INNER JOIN providers p ON dr.dst_provider_id = p.id
+			WHERE dr.type = $1
+			  AND p.provider_type_id = $2
+			  AND dr.src_block_id IS NOT NULL
+			UNION
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
+			WHERE dr.type = $3
+			  AND dr.src_block_id IS NOT NULL
+		)
+		DELETE FROM blocks
+		WHERE id IN (SELECT id FROM dependent_blocks)`,
+		dynamicRelationBlockProvider,
+		providerTypeID,
+		dynamicRelationBlockBlock,
+	)
+	return err
+}
+
+func deleteBlockTemplateAndDynamicDependents(ctx context.Context, db *connProxy, id int64) (int64, error) {
+	cmdTag, err := db.getExec().Exec(
+		ctx,
+		`WITH RECURSIVE dependent_block_templates(id) AS (
+			SELECT $1::bigint
+			UNION
+			SELECT dr.src_block_template_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_block_templates dbt ON dr.dst_block_template_id = dbt.id
+			WHERE dr.type = $2
+			  AND dr.src_block_template_id IS NOT NULL
+		)
+		DELETE FROM block_templates
+		WHERE id IN (SELECT id FROM dependent_block_templates)`,
+		id,
+		dynamicRelationBlockTemplateBlockTemplate,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return cmdTag.RowsAffected(), nil
+}
+
+func deleteBlockTemplatesDependingOnProviderType(
+	ctx context.Context,
+	db *connProxy,
+	providerTypeID int64,
+) error {
+	_, err := db.getExec().Exec(
+		ctx,
+		`WITH RECURSIVE dependent_block_templates(id) AS (
+			SELECT dr.src_block_template_id
+			FROM dynamic_relations dr
+			WHERE dr.type = $1
+			  AND dr.dst_provider_type_id = $2
+			  AND dr.src_block_template_id IS NOT NULL
+			UNION
+			SELECT dr.src_block_template_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_block_templates dbt ON dr.dst_block_template_id = dbt.id
+			WHERE dr.type = $3
+			  AND dr.src_block_template_id IS NOT NULL
+		)
+		DELETE FROM block_templates
+		WHERE id IN (SELECT id FROM dependent_block_templates)`,
+		dynamicRelationBlockTemplateProviderType,
+		providerTypeID,
+		dynamicRelationBlockTemplateBlockTemplate,
+	)
+	return err
+}
+
 func int64Ptr(v int64) *int64 {
 	if v == 0 {
 		return nil

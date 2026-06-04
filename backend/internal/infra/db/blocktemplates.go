@@ -241,11 +241,11 @@ func (r *BlockTemplateRepository) Update(
 }
 
 func (r *BlockTemplateRepository) Delete(ctx context.Context, id int64) error {
-	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM block_templates WHERE id = $1", id)
+	rowsAffected, err := deleteBlockTemplateAndDynamicDependents(ctx, r.db, id)
 	if err != nil {
 		return err
 	}
-	if cmdTag.RowsAffected() == 0 {
+	if rowsAffected == 0 {
 		return repository.ErrNotFound
 	}
 	return nil

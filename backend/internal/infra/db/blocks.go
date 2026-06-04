@@ -190,11 +190,11 @@ func (r *BlockRepository) Update(ctx context.Context, tenantID int64, b domblock
 }
 
 func (r *BlockRepository) Delete(ctx context.Context, id int64) error {
-	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM blocks WHERE id = $1", id)
+	rowsAffected, err := deleteBlockAndDynamicDependents(ctx, r.db, id)
 	if err != nil {
 		return err
 	}
-	if cmdTag.RowsAffected() == 0 {
+	if rowsAffected == 0 {
 		return repository.ErrNotFound
 	}
 	return nil

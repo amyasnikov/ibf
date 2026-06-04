@@ -22,6 +22,7 @@ type BlockTemplateRepositorySuite struct {
 	helpers.DBSuite
 	teamID         int64
 	infraID        int64
+	tenantID       int64
 	dataSourceID   int64
 	providerTypeID int64
 }
@@ -29,15 +30,18 @@ type BlockTemplateRepositorySuite struct {
 func (s *BlockTemplateRepositorySuite) SetupTest() {
 	s.TruncateTables(
 		"dynamic_relations",
+		"blocks",
 		"block_templates",
 		"data_files",
 		"data_sources",
 		"provider_types",
+		"infra_tenants",
 		"infras",
 		"teams",
 	)
 	s.teamID = s.createTeam("TST", "Test Team")
 	s.infraID = s.createInfra("core")
+	s.tenantID = s.createTenant("prod", "prd_")
 	s.dataSourceID = s.createDataSource("modules")
 	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
 }
@@ -247,6 +251,53 @@ func (s *BlockTemplateRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *BlockTemplateRepositorySuite) TestDeleteCascadesDynamicTemplateDependentsAndTemplateBlocks() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		root, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
+		s.Require().NoError(err)
+		dependent, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("database", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: root.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}))
+		s.Require().NoError(err)
+		grandchild, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: dependent.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}))
+		s.Require().NoError(err)
+		rootBlockID := s.createBlock(ctx, "network", root.Obj, map[string]any{})
+		dependentBlockID := s.createBlock(ctx, "database", dependent.Obj, map[string]any{})
+		grandchildBlockID := s.createBlock(ctx, "app", grandchild.Obj, map[string]any{})
+
+		s.Require().NoError(repo.Delete(ctx, root.Obj.ID))
+
+		_, err = repo.GetByID(ctx, root.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		_, err = repo.GetByID(ctx, dependent.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		_, err = repo.GetByID(ctx, grandchild.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		s.False(s.blockExists(rootBlockID))
+		s.False(s.blockExists(dependentBlockID))
+		s.False(s.blockExists(grandchildBlockID))
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestDeleteNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		err := repo.Delete(ctx, 999)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
 func (s *BlockTemplateRepositorySuite) TestExist() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
@@ -312,6 +363,21 @@ func (s *BlockTemplateRepositorySuite) createInfra(name string) int64 {
 	return id
 }
 
+func (s *BlockTemplateRepositorySuite) createTenant(name, deduplicator string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		s.infraID,
+		name,
+		deduplicator,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
 func (s *BlockTemplateRepositorySuite) createDataSource(name string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
@@ -339,6 +405,38 @@ func (s *BlockTemplateRepositorySuite) createProviderType(name, link, version st
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *BlockTemplateRepositorySuite) createBlock(
+	ctx context.Context,
+	name string,
+	tmpl domblock.BlockTemplate,
+	values map[string]any,
+) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.BlockRepo().Create(ctx, s.tenantID, domblock.Block{
+		Name:     name,
+		Template: tmpl,
+		Tenant: domblock.TenantLink{
+			ID:           s.tenantID,
+			Name:         "prod",
+			Deduplicator: "prd_",
+		},
+		Values: values,
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *BlockTemplateRepositorySuite) blockExists(id int64) bool {
+	row := s.Pool.QueryRow(s.Ctx, "SELECT EXISTS(SELECT 1 FROM blocks WHERE id = $1)", id)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
 }
 
 func (s *BlockTemplateRepositorySuite) createDataFile(path string, data []byte) int64 {

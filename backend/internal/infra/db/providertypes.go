@@ -183,6 +183,12 @@ func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fie
 }
 
 func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
+	if err := deleteBlocksDependingOnProviderTypeProviders(ctx, r.db, id); err != nil {
+		return err
+	}
+	if err := deleteBlockTemplatesDependingOnProviderType(ctx, r.db, id); err != nil {
+		return err
+	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM provider_types WHERE id = $1", id)
 	if err != nil {
 		return err

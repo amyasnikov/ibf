@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
@@ -19,14 +21,29 @@ import (
 
 type ProviderTypeRepositorySuite struct {
 	helpers.DBSuite
-	teamID  int64
-	infraID int64
+	teamID       int64
+	infraID      int64
+	tenantID     int64
+	dataSourceID int64
 }
 
 func (s *ProviderTypeRepositorySuite) SetupTest() {
-	s.TruncateTables("provider_types", "infras", "teams")
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"providers",
+		"data_files",
+		"data_sources",
+		"provider_types",
+		"infra_tenants",
+		"infras",
+		"teams",
+	)
 	s.teamID = s.createTeam("TST", "Test Team")
 	s.infraID = s.createInfra("core")
+	s.tenantID = s.createTenant("prod", "prd_")
+	s.dataSourceID = s.createDataSource("modules")
 }
 
 func (s *ProviderTypeRepositorySuite) TestCount() {
@@ -212,6 +229,67 @@ func (s *ProviderTypeRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+		providerID := s.createProvider(ctx, "aws-main", created.Obj.ID)
+
+		providerBlockTemplate := s.createBlockTemplate(ctx, "external", []domblock.Field{})
+		providerBlockID := s.createBlock(ctx, "external", providerBlockTemplate, map[string]any{})
+		s.insertBlockProviderRelation(providerBlockID, providerID)
+		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: providerBlockTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		blockDependentID := s.createBlock(ctx, "external_child", blockDependentTemplate, map[string]any{
+			"parent": providerBlockID,
+		})
+
+		template := s.createBlockTemplate(
+			ctx,
+			"database",
+			s.newProviderTypeRelationFields(created.Obj.ID),
+		)
+		templateDependent := s.createBlockTemplate(ctx, "app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: template.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		templateBlockID := s.createBlock(ctx, "database", template, map[string]any{})
+		templateDependentBlockID := s.createBlock(ctx, "app", templateDependent, map[string]any{})
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		s.False(s.providerExists(providerID))
+		s.False(s.blockExists(providerBlockID))
+		s.False(s.blockExists(blockDependentID))
+		s.True(s.blockTemplateExists(providerBlockTemplate.ID))
+		s.True(s.blockTemplateExists(blockDependentTemplate.ID))
+		s.False(s.blockTemplateExists(template.ID))
+		s.False(s.blockTemplateExists(templateDependent.ID))
+		s.False(s.blockExists(templateBlockID))
+		s.False(s.blockExists(templateDependentBlockID))
+	})
+}
+
+func (s *ProviderTypeRepositorySuite) TestDeleteNotFound() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		err := repo.Delete(ctx, 999)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
 func (s *ProviderTypeRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.ProviderTypeRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
@@ -248,6 +326,148 @@ func (s *ProviderTypeRepositorySuite) createInfra(name string) int64 {
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *ProviderTypeRepositorySuite) createTenant(name, deduplicator string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		s.infraID,
+		name,
+		deduplicator,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderTypeRepositorySuite) createDataSource(name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		"INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, '{}') RETURNING id",
+		s.teamID,
+		name,
+		datasource.DataSourceTypeLocal,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderTypeRepositorySuite) createProvider(ctx context.Context, name string, providerTypeID int64) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.ProviderRepo().Create(ctx, s.infraID, provider.Provider{
+		Name:   name,
+		Values: json.RawMessage(`{}`),
+		Type:   provider.ProviderType{ID: providerTypeID},
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *ProviderTypeRepositorySuite) createBlockTemplate(
+	ctx context.Context,
+	name string,
+	fields []domblock.Field,
+) domblock.BlockTemplate {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.BlockTemplateRepo().Create(ctx, s.infraID, s.newBlockTemplate(name, fields))
+	s.Require().NoError(err)
+	return created.Obj
+}
+
+func (s *ProviderTypeRepositorySuite) newBlockTemplate(
+	name string,
+	fields []domblock.Field,
+) domblock.BlockTemplate {
+	return domblock.BlockTemplate{
+		Name:       name,
+		FormFields: fields,
+		Module: domblock.IaCModule{
+			Path: "modules/" + name,
+			Source: datasource.GenericDataSource{
+				ID:   s.dataSourceID,
+				Name: "modules",
+			},
+		},
+	}
+}
+
+func (s *ProviderTypeRepositorySuite) newProviderTypeRelationFields(providerTypeID int64) []domblock.Field {
+	return []domblock.Field{
+		domblock.ProviderField{
+			BaseField:      domblock.BaseField{Name: "provider"},
+			ProviderTypeID: providerTypeID,
+			ProviderAlias:  "aws",
+		},
+	}
+}
+
+func (s *ProviderTypeRepositorySuite) createBlock(
+	ctx context.Context,
+	name string,
+	tmpl domblock.BlockTemplate,
+	values map[string]any,
+) int64 {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	created, err := uow.BlockRepo().Create(ctx, s.tenantID, domblock.Block{
+		Name:     name,
+		Template: tmpl,
+		Tenant: domblock.TenantLink{
+			ID:           s.tenantID,
+			Name:         "prod",
+			Deduplicator: "prd_",
+		},
+		Values: values,
+	})
+	s.Require().NoError(err)
+	return created.Obj.ID
+}
+
+func (s *ProviderTypeRepositorySuite) insertBlockProviderRelation(blockID, providerID int64) {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		`INSERT INTO dynamic_relations (type, src_block_id, dst_provider_id)
+		 VALUES ('block-provider', $1, $2)`,
+		blockID,
+		providerID,
+	)
+	s.Require().NoError(err)
+}
+
+func (s *ProviderTypeRepositorySuite) providerExists(id int64) bool {
+	row := s.Pool.QueryRow(s.Ctx, "SELECT EXISTS(SELECT 1 FROM providers WHERE id = $1)", id)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func (s *ProviderTypeRepositorySuite) blockTemplateExists(id int64) bool {
+	row := s.Pool.QueryRow(s.Ctx, "SELECT EXISTS(SELECT 1 FROM block_templates WHERE id = $1)", id)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
+}
+
+func (s *ProviderTypeRepositorySuite) blockExists(id int64) bool {
+	row := s.Pool.QueryRow(s.Ctx, "SELECT EXISTS(SELECT 1 FROM blocks WHERE id = $1)", id)
+	var exists bool
+	s.Require().NoError(row.Scan(&exists))
+	return exists
 }
 
 func newProviderType(name, link, version string) provider.ProviderType {
