@@ -135,6 +135,15 @@ func (r *BlockTemplateRepository) Exist(
 	return existingIDs(ctx, r.db, "SELECT id FROM block_templates WHERE id = ANY($1::bigint[])", ids)
 }
 
+func (r *BlockTemplateRepository) FindCircularDependencies(
+	ctx context.Context,
+	infraID int64,
+	sourceID int64,
+	targetIDs mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	return findCircularBlockTemplateDependencies(ctx, r.db, infraID, sourceID, targetIDs)
+}
+
 func (r *BlockTemplateRepository) Create(
 	ctx context.Context,
 	infraID int64,

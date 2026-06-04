@@ -15,13 +15,14 @@ import (
 )
 
 type fakeBlockTemplateRepo struct {
-	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.BlockTemplate], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error)
-	existFunc   func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
-	createFunc  func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
-	updateFunc  func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
-	deleteFunc  func(ctx context.Context, id int64) error
+	countFunc                    func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc                  func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.BlockTemplate], error)
+	getByIDFunc                  func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error)
+	existFunc                    func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	findCircularDependenciesFunc func(ctx context.Context, infraID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
+	createFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
+	updateFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
+	deleteFunc                   func(ctx context.Context, id int64) error
 }
 
 func (f fakeBlockTemplateRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -68,6 +69,18 @@ func (f fakeBlockTemplateRepo) Exist(
 		return f.existFunc(ctx, ids)
 	}
 	panic("Exist not implemented")
+}
+
+func (f fakeBlockTemplateRepo) FindCircularDependencies(
+	ctx context.Context,
+	infraID int64,
+	sourceID int64,
+	targetIDs mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	if f.findCircularDependenciesFunc != nil {
+		return f.findCircularDependenciesFunc(ctx, infraID, sourceID, targetIDs)
+	}
+	panic("FindCircularDependencies not implemented")
 }
 
 func (f fakeBlockTemplateRepo) Create(

@@ -267,6 +267,9 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 	if err := blk.ValidateAfter(ctx); err != nil {
 		return err
 	}
+	if err := s.checkCircularDependencies(ctx, uow, blk); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -309,6 +312,41 @@ func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, bl
 		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 	}
 	return nil
+}
+
+func (s *BlockService) checkCircularDependencies(
+	ctx context.Context,
+	uow BlockUoW,
+	blk *domainblock.Block,
+) error {
+	if blk.ID <= 0 {
+		return nil
+	}
+	blockIDs := mapset.NewSet[int64]()
+	for relation := range blk.GetBoundRelationFields() {
+		if relation.Value == nil || relation.Field.GetType() != domainblock.FieldTypeBlock {
+			continue
+		}
+		blockIDs.Add(relation.Value.(int64))
+	}
+	if blockIDs.Cardinality() == 0 {
+		return nil
+	}
+	circularIDs, err := uow.BlockRepo().FindCircularDependencies(ctx, blk.Tenant.ID, blk.ID, blockIDs)
+	if err != nil {
+		return err
+	}
+	if circularIDs.Cardinality() == 0 {
+		return nil
+	}
+	ids := circularIDs.ToSlice()
+	slices.Sort(ids)
+	return meta.NewFieldSchemaError("values", []meta.SchemaError{
+		{
+			Message: fmt.Sprintf("circular dependency detected through blocks: %v", ids),
+			Path:    "$",
+		},
+	}).AsValidationError("Block")
 }
 
 func mapBlocks(items []meta.WithMeta[domainblock.Block]) []Block {

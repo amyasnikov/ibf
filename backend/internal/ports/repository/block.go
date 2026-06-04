@@ -17,6 +17,12 @@ type BlockTemplateRepository interface {
 		ctx context.Context,
 		IDs mapset.Set[int64],
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
+	FindCircularDependencies(
+		ctx context.Context,
+		infraID int64,
+		sourceID int64,
+		targetIDs mapset.Set[int64],
+	) (mapset.Set[int64], error)
 	Create(ctx context.Context, infraID int64, t block.BlockTemplate) (meta.WithMeta[block.BlockTemplate], error)
 	Update(ctx context.Context, infraID int64, t block.BlockTemplate) error
 	Delete(ctx context.Context, id int64) error
@@ -30,6 +36,12 @@ type BlockRepository interface {
 		ctx context.Context,
 		IDs mapset.Set[int64],
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
+	FindCircularDependencies(
+		ctx context.Context,
+		tenantID int64,
+		sourceID int64,
+		targetIDs mapset.Set[int64],
+	) (mapset.Set[int64], error)
 	Create(ctx context.Context, tenantID int64, b block.Block) (meta.WithMeta[block.Block], error)
 	Update(ctx context.Context, tenantID int64, b block.Block) error
 	Delete(ctx context.Context, id int64) error

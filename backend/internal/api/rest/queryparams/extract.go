@@ -109,7 +109,7 @@ func filterValueSet(v reflect.Value) bool {
 		return v.Float() != 0
 	case reflect.Slice:
 		return v.Len() > 0
-	case reflect.Ptr:
+	case reflect.Pointer:
 		if v.IsNil() {
 			return false
 		}

@@ -590,6 +590,106 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	assert.Equal(t, domblock.FieldTypeProvider, updated.FormFields[0].GetType())
 }
 
+func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	formFields := []domblock.Field{
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "vpc"},
+			BlockTemplateID: 20,
+			BlockAccessor:   "outputs.id",
+		},
+	}
+	request := BlockTemplateUpdateRequest{
+		FormFields: &formFields,
+	}
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+			assert.True(t, ids.Equal(mapset.NewSet[int64](20)))
+			return ids.Clone(), nil
+		},
+		findCircularDependenciesFunc: func(
+			ctx context.Context,
+			infraID int64,
+			sourceID int64,
+			targetIDs mapset.Set[int64],
+		) (mapset.Set[int64], error) {
+			assert.Equal(t, int64(3), infraID)
+			assert.Equal(t, int64(10), sourceID)
+			assert.True(t, targetIDs.Equal(mapset.NewSet[int64](20)))
+			return mapset.NewSet[int64](20), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			t.Fatal("Update should not be called when relations are circular")
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{blockTemplateRepo: repo},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.ErrorContains(t, err, "form_fields: invalid schema")
+	assert.ErrorContains(t, err, "circular dependency detected through block templates: [20]")
+}
+
+func TestBlockTemplateService_UpdateAllowsAcyclicDependencies(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	formFields := []domblock.Field{
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "vpc"},
+			BlockTemplateID: 20,
+			BlockAccessor:   "outputs.id",
+		},
+	}
+	request := BlockTemplateUpdateRequest{
+		FormFields: &formFields,
+	}
+	var updated bool
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+			return ids.Clone(), nil
+		},
+		findCircularDependenciesFunc: func(
+			ctx context.Context,
+			infraID int64,
+			sourceID int64,
+			targetIDs mapset.Set[int64],
+		) (mapset.Set[int64], error) {
+			assert.Equal(t, int64(3), infraID)
+			assert.Equal(t, int64(10), sourceID)
+			assert.True(t, targetIDs.Equal(mapset.NewSet[int64](20)))
+			return mapset.NewSet[int64](), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			updated = true
+			assert.Equal(t, int64(3), infraID)
+			assert.Equal(t, int64(10), tmpl.ID)
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{blockTemplateRepo: repo},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.NoError(t, err)
+	assert.True(t, updated)
+}
+
 func TestBlockTemplateService_UpdateValidator(t *testing.T) {
 	t.Parallel()
 
