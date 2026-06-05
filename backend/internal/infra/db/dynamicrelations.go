@@ -115,46 +115,6 @@ func insertDynamicRelation(
 	return err
 }
 
-func findCircularBlockTemplateDependencies(
-	ctx context.Context,
-	db *connProxy,
-	infraID int64,
-	sourceID int64,
-	targetIDs mapset.Set[int64],
-) (mapset.Set[int64], error) {
-	return findCircularDynamicRelations(
-		ctx,
-		db,
-		dynamicRelationGraphBlockTemplate,
-		infraID,
-		sourceID,
-		targetIDs,
-		dynamicRelationBlockTemplateBlockTemplate,
-		"src_block_template_id",
-		"dst_block_template_id",
-	)
-}
-
-func findCircularBlockDependencies(
-	ctx context.Context,
-	db *connProxy,
-	tenantID int64,
-	sourceID int64,
-	targetIDs mapset.Set[int64],
-) (mapset.Set[int64], error) {
-	return findCircularDynamicRelations(
-		ctx,
-		db,
-		dynamicRelationGraphBlock,
-		tenantID,
-		sourceID,
-		targetIDs,
-		dynamicRelationBlockBlock,
-		"src_block_id",
-		"dst_block_id",
-	)
-}
-
 func findCircularDynamicRelations(
 	ctx context.Context,
 	db *connProxy,

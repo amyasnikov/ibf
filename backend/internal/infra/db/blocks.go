@@ -132,7 +132,17 @@ func (r *BlockRepository) FindCircularDependencies(
 	sourceID int64,
 	targetIDs mapset.Set[int64],
 ) (mapset.Set[int64], error) {
-	return findCircularBlockDependencies(ctx, r.db, tenantID, sourceID, targetIDs)
+	return findCircularDynamicRelations(
+		ctx,
+		r.db,
+		dynamicRelationGraphBlock,
+		tenantID,
+		sourceID,
+		targetIDs,
+		dynamicRelationBlockBlock,
+		"src_block_id",
+		"dst_block_id",
+	)
 }
 
 func (r *BlockRepository) Create(

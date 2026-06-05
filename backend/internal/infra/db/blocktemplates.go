@@ -141,7 +141,17 @@ func (r *BlockTemplateRepository) FindCircularDependencies(
 	sourceID int64,
 	targetIDs mapset.Set[int64],
 ) (mapset.Set[int64], error) {
-	return findCircularBlockTemplateDependencies(ctx, r.db, infraID, sourceID, targetIDs)
+	return findCircularDynamicRelations(
+		ctx,
+		r.db,
+		dynamicRelationGraphBlockTemplate,
+		infraID,
+		sourceID,
+		targetIDs,
+		dynamicRelationBlockTemplateBlockTemplate,
+		"src_block_template_id",
+		"dst_block_template_id",
+	)
 }
 
 func (r *BlockTemplateRepository) Create(
