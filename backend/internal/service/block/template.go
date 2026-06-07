@@ -201,11 +201,11 @@ func (s *BlockTemplateService) validate(
 		return err
 	}
 	schemaErrors := []meta.SchemaError{}
-	fillErrors := func(ids mapset.Set[int64], entity string) {
+	fillErrors := func(ids mapset.Set[int64], entity string, parentEntity string, parentID int64) {
 		missing := ids.ToSlice()
 		slices.Sort(missing)
 		schemaErrors = append(schemaErrors, meta.SchemaError{
-			Message: fmt.Sprintf("the following %s do not exist: %v", entity, missing),
+			Message: fmt.Sprintf("%s not found under the parent %s (%d): %v", entity, parentEntity, parentID, missing),
 			Path:    "$",
 		})
 	}
@@ -220,21 +220,29 @@ func (s *BlockTemplateService) validate(
 		}
 	}
 	if providerTypeIDs.Cardinality() > 0 {
-		existingProviderTypeIDs, err := uow.ProviderTypeRepo().Exist(ctx, providerTypeIDs)
+		existingProviderTypeIDs, err := uow.ProviderTypeRepo().Exist(
+			ctx,
+			providerTypeIDs,
+			repository.WithInfraID(infraID),
+		)
 		if err != nil {
 			return err
 		}
 		if missing := providerTypeIDs.Difference(existingProviderTypeIDs); missing.Cardinality() > 0 {
-			fillErrors(missing, "provider types")
+			fillErrors(missing, "provider types", "infra", infraID)
 		}
 	}
 	if blockTemplateIDs.Cardinality() > 0 {
-		existingBlockTemplateIDs, err := uow.BlockTemplateRepo().Exist(ctx, blockTemplateIDs)
+		existingBlockTemplateIDs, err := uow.BlockTemplateRepo().Exist(
+			ctx,
+			blockTemplateIDs,
+			repository.WithInfraID(infraID),
+		)
 		if err != nil {
 			return err
 		}
 		if missing := blockTemplateIDs.Difference(existingBlockTemplateIDs); missing.Cardinality() > 0 {
-			fillErrors(missing, "block templates")
+			fillErrors(missing, "block templates", "infra", infraID)
 		}
 	}
 	if len(schemaErrors) > 0 {

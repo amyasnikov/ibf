@@ -408,8 +408,13 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	svc := newBlockService(
 		fakeBlockUoW{
 			blockRepo: fakeBlockRepo{
-				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+				existWithOptsFunc: func(
+					ctx context.Context,
+					ids mapset.Set[int64],
+					opts ...repository.QueryOption,
+				) (mapset.Set[int64], error) {
 					checkedBlockIDs = ids.Clone()
+					assertHasFilter(t, opts, "tenant_id", int64(4))
 					return mapset.NewSet[int64](), nil
 				},
 				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
@@ -418,8 +423,13 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 				},
 			},
 			providerRepo: fakeProviderRepo{
-				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+				existWithOptsFunc: func(
+					ctx context.Context,
+					ids mapset.Set[int64],
+					opts ...repository.QueryOption,
+				) (mapset.Set[int64], error) {
 					checkedProviderIDs = ids.Clone()
+					assertHasFilter(t, opts, "infra_id", int64(3))
 					return mapset.NewSet[int64](), nil
 				},
 			},
@@ -449,8 +459,8 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	require.Error(t, err)
 	assert.True(t, checkedBlockIDs.Equal(mapset.NewSet[int64](99)))
 	assert.True(t, checkedProviderIDs.Equal(mapset.NewSet[int64](88)))
-	assert.ErrorContains(t, err, "The following blocks do not exist: [99]")
-	assert.ErrorContains(t, err, "The following providers do not exist: [88]")
+	assert.ErrorContains(t, err, "blocks not found under the parent tenant (4): [99]")
+	assert.ErrorContains(t, err, "providers not found under the parent infra (3): [88]")
 }
 
 func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {

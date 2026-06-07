@@ -19,6 +19,7 @@ type fakeBlockTemplateRepo struct {
 	getListFunc                  func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.BlockTemplate], error)
 	getByIDFunc                  func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error)
 	existFunc                    func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existWithOptsFunc            func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 	findCircularDependenciesFunc func(ctx context.Context, infraID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
 	updateFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
@@ -64,7 +65,11 @@ func (f fakeBlockTemplateRepo) GetByID(
 func (f fakeBlockTemplateRepo) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
+	if f.existWithOptsFunc != nil {
+		return f.existWithOptsFunc(ctx, ids, opts...)
+	}
 	if f.existFunc != nil {
 		return f.existFunc(ctx, ids)
 	}
@@ -113,7 +118,8 @@ func (f fakeBlockTemplateRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeProviderTypeRepo struct {
-	existFunc func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existFunc         func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existWithOptsFunc func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 }
 
 func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -157,7 +163,11 @@ func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
 func (f fakeProviderTypeRepo) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
+	if f.existWithOptsFunc != nil {
+		return f.existWithOptsFunc(ctx, ids, opts...)
+	}
 	if f.existFunc != nil {
 		return f.existFunc(ctx, ids)
 	}

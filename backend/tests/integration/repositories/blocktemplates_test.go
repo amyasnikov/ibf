@@ -303,11 +303,23 @@ func (s *BlockTemplateRepositorySuite) TestExist() {
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
 		created, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().NoError(err)
+		otherInfraID := s.createInfra("edge")
+		other, err := repo.Create(ctx, otherInfraID, s.newBlockTemplate("external", []domblock.Field{}))
+		s.Require().NoError(err)
 
 		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
 		s.Require().NoError(err)
 		s.True(got.Contains(created.Obj.ID))
 		s.False(got.Contains(int64(999)))
+
+		scoped, err := repo.Exist(
+			ctx,
+			mapSet(created.Obj.ID, other.Obj.ID),
+			repository.WithInfraID(s.infraID),
+		)
+		s.Require().NoError(err)
+		s.True(scoped.Contains(created.Obj.ID))
+		s.False(scoped.Contains(other.Obj.ID))
 	})
 }
 

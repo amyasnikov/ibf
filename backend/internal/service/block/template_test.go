@@ -73,6 +73,24 @@ func newBlockTemplateService(
 	)
 }
 
+func assertHasFilter(
+	t *testing.T,
+	opts []repository.QueryOption,
+	field string,
+	value any,
+) {
+	t.Helper()
+	spec := repository.NewQuerySpec(opts...)
+	for _, filter := range spec.Filters {
+		if filter.Field != field || filter.Op != repository.OpEq {
+			continue
+		}
+		assert.Equal(t, value, filter.Value)
+		return
+	}
+	assert.Failf(t, "filter not found", "expected %s = %v in %#v", field, value, spec.Filters)
+}
+
 func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *testing.T) {
 	t.Parallel()
 
@@ -318,7 +336,13 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 		},
 	}
 	repo := fakeBlockTemplateRepo{
-		existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+		existWithOptsFunc: func(
+			ctx context.Context,
+			ids mapset.Set[int64],
+			opts ...repository.QueryOption,
+		) (mapset.Set[int64], error) {
+			assert.True(t, ids.Equal(mapset.NewSet[int64](6)))
+			assertHasFilter(t, opts, "infra_id", int64(3))
 			return mapset.NewSet[int64](), nil
 		},
 		createFunc: func(
@@ -339,7 +363,13 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 				},
 			},
 			providerTypeRepo: fakeProviderTypeRepo{
-				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+				existWithOptsFunc: func(
+					ctx context.Context,
+					ids mapset.Set[int64],
+					opts ...repository.QueryOption,
+				) (mapset.Set[int64], error) {
+					assert.True(t, ids.Equal(mapset.NewSet[int64](5)))
+					assertHasFilter(t, opts, "infra_id", int64(3))
 					return mapset.NewSet[int64](), nil
 				},
 			},
@@ -349,8 +379,8 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
 	assert.ErrorContains(t, err, "form_fields: invalid schema")
-	assert.ErrorContains(t, err, "provider types do not exist: [5]")
-	assert.ErrorContains(t, err, "block templates do not exist: [6]")
+	assert.ErrorContains(t, err, "provider types not found under the parent infra (3): [5]")
+	assert.ErrorContains(t, err, "block templates not found under the parent infra (3): [6]")
 }
 
 func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {

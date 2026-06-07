@@ -202,8 +202,9 @@ func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 func (r *ProviderTypeRepository) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
-	return existingIDs(ctx, r.db, "SELECT id FROM provider_types WHERE id = ANY($1::bigint[])", ids)
+	return existingIDs(ctx, r.db, "provider_types", "pt", ids, opts...)
 }
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
