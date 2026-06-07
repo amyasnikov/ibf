@@ -98,6 +98,7 @@ func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
 func (f fakeProviderTypeRepo) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
 	if f.existFunc != nil {
 		return f.existFunc(ctx, ids)

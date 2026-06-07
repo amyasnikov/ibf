@@ -16,6 +16,7 @@ type BlockTemplateRepository interface {
 	Exist(
 		ctx context.Context,
 		IDs mapset.Set[int64],
+		opts ...QueryOption,
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 	FindCircularDependencies(
 		ctx context.Context,
@@ -35,6 +36,7 @@ type BlockRepository interface {
 	Exist(
 		ctx context.Context,
 		IDs mapset.Set[int64],
+		opts ...QueryOption,
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 	FindCircularDependencies(
 		ctx context.Context,

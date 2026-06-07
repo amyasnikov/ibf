@@ -205,11 +205,24 @@ func (s *ProviderRepositorySuite) TestExist() {
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
 		s.Require().NoError(err)
+		otherInfraID := s.createInfra("edge")
+		otherProviderTypeID := s.createProviderTypeForInfra(otherInfraID, "google", "hashicorp/google", "6.0.0")
+		other, err := repo.Create(ctx, otherInfraID, newProvider("other-provider", otherProviderTypeID))
+		s.Require().NoError(err)
 
 		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
 		s.Require().NoError(err)
 		s.True(got.Contains(created.Obj.ID))
 		s.False(got.Contains(int64(999)))
+
+		scoped, err := repo.Exist(
+			ctx,
+			mapSet(created.Obj.ID, other.Obj.ID),
+			repository.WithInfraID(s.infraID),
+		)
+		s.Require().NoError(err)
+		s.True(scoped.Contains(created.Obj.ID))
+		s.False(scoped.Contains(other.Obj.ID))
 	})
 }
 
@@ -280,12 +293,16 @@ func (s *ProviderRepositorySuite) createDataSource(name string) int64 {
 }
 
 func (s *ProviderRepositorySuite) createProviderType(name, link, version string) int64 {
+	return s.createProviderTypeForInfra(s.infraID, name, link, version)
+}
+
+func (s *ProviderRepositorySuite) createProviderTypeForInfra(infraID int64, name, link, version string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO provider_types (infra_id, name, link, version)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
-		s.infraID,
+		infraID,
 		name,
 		link,
 		version,

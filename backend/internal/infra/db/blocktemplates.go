@@ -131,8 +131,9 @@ func (r *BlockTemplateRepository) GetByID(
 func (r *BlockTemplateRepository) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
-	return existingIDs(ctx, r.db, "SELECT id FROM block_templates WHERE id = ANY($1::bigint[])", ids)
+	return existingIDs(ctx, r.db, "block_templates", "bt", ids, opts...)
 }
 
 func (r *BlockTemplateRepository) FindCircularDependencies(

@@ -257,7 +257,7 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 	if err := blk.Validate(); err != nil {
 		return err
 	}
-	if err := s.checkRelationsExist(ctx, uow, blk); err != nil {
+	if err := s.checkRelationsExist(ctx, uow, infraID, blk); err != nil {
 		return err
 	}
 	if blk.Template.Validator != nil {
@@ -273,7 +273,12 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 	return nil
 }
 
-func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, blk *domainblock.Block) error {
+func (s *BlockService) checkRelationsExist(
+	ctx context.Context,
+	uow BlockUoW,
+	infraID int64,
+	blk *domainblock.Block,
+) error {
 	providerIDs := mapset.NewSet[int64]()
 	blockIDs := mapset.NewSet[int64]()
 	for relation := range blk.GetBoundRelationFields() {
@@ -287,27 +292,47 @@ func (s *BlockService) checkRelationsExist(ctx context.Context, uow BlockUoW, bl
 			providerIDs.Add(relation.Value.(int64))
 		}
 	}
-	existingBlockIDs, err := uow.BlockRepo().Exist(ctx, blockIDs)
+	existingBlockIDs, err := uow.BlockRepo().Exist(
+		ctx,
+		blockIDs,
+		repository.WithTenantID(blk.Tenant.ID),
+	)
 	if err != nil {
 		return err
 	}
-	existingProviderIDs, err := uow.ProviderRepo().Exist(ctx, providerIDs)
+	existingProviderIDs, err := uow.ProviderRepo().Exist(
+		ctx,
+		providerIDs,
+		repository.WithInfraID(infraID),
+	)
 	if err != nil {
 		return err
 	}
 	schemaErrors := []meta.SchemaError{}
-	checkMissing := func(newIDs, existingIDs mapset.Set[int64], entity string) {
+	checkMissing := func(
+		newIDs mapset.Set[int64],
+		existingIDs mapset.Set[int64],
+		entity string,
+		parentEntity string,
+		parentID int64,
+	) {
 		if missing := newIDs.Difference(existingIDs); missing.Cardinality() > 0 {
 			ids := missing.ToSlice()
 			slices.Sort(ids)
 			schemaErrors = append(schemaErrors, meta.SchemaError{
-				Message: fmt.Sprintf("The following %s do not exist: %v", entity, ids),
-				Path:    "$",
+				Message: fmt.Sprintf(
+					"%s not found under the parent %s (%d): %v",
+					entity,
+					parentEntity,
+					parentID,
+					ids,
+				),
+				Path: "$",
 			})
 		}
 	}
-	checkMissing(blockIDs, existingBlockIDs, "blocks")
-	checkMissing(providerIDs, existingProviderIDs, "providers")
+	checkMissing(blockIDs, existingBlockIDs, "blocks", "tenant", blk.Tenant.ID)
+	checkMissing(providerIDs, existingProviderIDs, "providers", "infra", infraID)
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 	}

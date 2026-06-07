@@ -21,6 +21,7 @@ type fakeBlockRepo struct {
 	getListFunc                  func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error)
 	getByIDFunc                  func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error)
 	existFunc                    func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existWithOptsFunc            func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
 	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) error
@@ -66,7 +67,11 @@ func (f fakeBlockRepo) GetByID(
 func (f fakeBlockRepo) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
+	if f.existWithOptsFunc != nil {
+		return f.existWithOptsFunc(ctx, ids, opts...)
+	}
 	if f.existFunc != nil {
 		return f.existFunc(ctx, ids)
 	}
@@ -111,7 +116,8 @@ func (f fakeBlockRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeProviderRepo struct {
-	existFunc func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existFunc         func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	existWithOptsFunc func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 }
 
 func (f fakeProviderRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -151,7 +157,11 @@ func (f fakeProviderRepo) Delete(ctx context.Context, id int64) error {
 func (f fakeProviderRepo) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
+	if f.existWithOptsFunc != nil {
+		return f.existWithOptsFunc(ctx, ids, opts...)
+	}
 	if f.existFunc != nil {
 		return f.existFunc(ctx, ids)
 	}

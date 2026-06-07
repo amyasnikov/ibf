@@ -290,6 +290,31 @@ func (s *ProviderTypeRepositorySuite) TestDeleteNotFound() {
 	})
 }
 
+func (s *ProviderTypeRepositorySuite) TestExist() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+		otherInfraID := s.createInfra("edge")
+		other, err := repo.Create(ctx, otherInfraID, newProviderType("google", "hashicorp/google", "6.0.0"))
+		s.Require().NoError(err)
+
+		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
+		s.Require().NoError(err)
+		s.True(got.Contains(created.Obj.ID))
+		s.False(got.Contains(int64(999)))
+
+		scoped, err := repo.Exist(
+			ctx,
+			mapSet(created.Obj.ID, other.Obj.ID),
+			repository.WithInfraID(s.infraID),
+		)
+		s.Require().NoError(err)
+		s.True(scoped.Contains(created.Obj.ID))
+		s.False(scoped.Contains(other.Obj.ID))
+	})
+}
+
 func (s *ProviderTypeRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.ProviderTypeRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

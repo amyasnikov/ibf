@@ -24,6 +24,7 @@ type ProviderTypeRepository interface {
 	Exist(
 		ctx context.Context,
 		IDs mapset.Set[int64],
+		opts ...QueryOption,
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 }
 
@@ -37,6 +38,7 @@ type ProviderRepository interface {
 	Exist(
 		ctx context.Context,
 		IDs mapset.Set[int64],
+		opts ...QueryOption,
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 }
 

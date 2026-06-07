@@ -204,11 +204,23 @@ func (s *BlockRepositorySuite) TestExist() {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 		created, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().NoError(err)
+		otherTenantID := s.createTenant("stage", "stg_")
+		other, err := repo.Create(ctx, otherTenantID, s.newBlock("other", tmpl, map[string]any{}))
+		s.Require().NoError(err)
 
 		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
 		s.Require().NoError(err)
 		s.True(got.Contains(created.Obj.ID))
 		s.False(got.Contains(int64(999)))
+
+		scoped, err := repo.Exist(
+			ctx,
+			mapSet(created.Obj.ID, other.Obj.ID),
+			repository.WithTenantID(s.tenantID),
+		)
+		s.Require().NoError(err)
+		s.True(scoped.Contains(created.Obj.ID))
+		s.False(scoped.Contains(other.Obj.ID))
 	})
 }
 

@@ -122,8 +122,9 @@ func (r *BlockRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[
 func (r *BlockRepository) Exist(
 	ctx context.Context,
 	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
-	return existingIDs(ctx, r.db, "SELECT id FROM blocks WHERE id = ANY($1::bigint[])", ids)
+	return existingIDs(ctx, r.db, "blocks", "b", ids, opts...)
 }
 
 func (r *BlockRepository) FindCircularDependencies(
