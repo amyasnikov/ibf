@@ -307,6 +307,45 @@ func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
 }
 
+type fakePermissionRepo struct {
+	getOwnerTeamIDFunc func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error)
+}
+
+func (f fakePermissionRepo) GetOwnerTeamID(
+	ctx context.Context,
+	entityType meta.EntityType,
+	entityID int64,
+) (int64, error) {
+	if f.getOwnerTeamIDFunc != nil {
+		return f.getOwnerTeamIDFunc(ctx, entityType, entityID)
+	}
+	panic("GetOwnerTeamID not implemented")
+}
+
+func (f fakePermissionRepo) GetGranteeTeamID(
+	ctx context.Context,
+	entityType meta.EntityType,
+	entityID int64,
+) (int64, error) {
+	panic("GetGranteeTeamID not implemented")
+}
+
+func (f fakePermissionRepo) GetAllGranteeTeamIDs(
+	ctx context.Context,
+	entityType meta.EntityType,
+	entityID int64,
+) ([]int64, error) {
+	panic("GetAllGranteeTeamIDs not implemented")
+}
+
+func (f fakePermissionRepo) IsUserInTeams(
+	ctx context.Context,
+	userID int64,
+	teamIDs ...int64,
+) (bool, error) {
+	panic("IsUserInTeams not implemented")
+}
+
 type fakeBlockTemplateUoW struct {
 	blockTemplateRepo repository.BlockTemplateRepository
 	providerTypeRepo  repository.ProviderTypeRepository

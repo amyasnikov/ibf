@@ -66,11 +66,35 @@ func newBlockTemplateService(
 	if authorizer == nil {
 		authorizer = authz.NewAuthorizer(false)
 	}
+	if uow.permissionRepo == nil {
+		uow.permissionRepo = sameTeamPermissionRepo()
+	}
 	return NewBlockTemplateService(
 		withBlockTemplateUoW(uow, nil),
 		withBlockTemplateUoW(uow, nil),
 		authorizer,
 	)
+}
+
+func sameTeamPermissionRepo() fakePermissionRepo {
+	return fakePermissionRepo{
+		getOwnerTeamIDFunc: func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error) {
+			return 1, nil
+		},
+	}
+}
+
+func ownerTeamPermissionRepo(owners map[meta.EntityType]map[int64]int64) fakePermissionRepo {
+	return fakePermissionRepo{
+		getOwnerTeamIDFunc: func(ctx context.Context, entityType meta.EntityType, entityID int64) (int64, error) {
+			if ownerByID, ok := owners[entityType]; ok {
+				if ownerTeamID, ok := ownerByID[entityID]; ok {
+					return ownerTeamID, nil
+				}
+			}
+			return 1, nil
+		},
+	}
 }
 
 func assertHasFilter(
@@ -315,6 +339,104 @@ func TestBlockTemplateService_CreateHappyPath(t *testing.T) {
 	assert.Equal(t, "network", created.Name)
 	assert.Equal(t, int64(2), created.Module.Source.ID)
 	assert.Equal(t, "modules", created.Module.Source.Name)
+}
+
+func TestBlockTemplateService_CreateRejectsIaCDataSourceFromAnotherTeam(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeBlockTemplateRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+		) (meta.WithMeta[domblock.BlockTemplate], error) {
+			t.Fatal("Create should not be called when data source ownership validation fails")
+			return meta.WithMeta[domblock.BlockTemplate]{}, nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "modules"}, now, now), nil
+				},
+			},
+			permissionRepo: ownerTeamPermissionRepo(map[meta.EntityType]map[int64]int64{
+				meta.EntityTypeInfra:      {3: 1},
+				meta.EntityTypeDataSource: {2: 2},
+			}),
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, validBlockTemplateCreateRequest())
+	assert.ErrorContains(t, err, "iac.data_source")
+	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+}
+
+func TestBlockTemplateService_CreateRejectsValidatorDataSourceFromAnotherTeam(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := validBlockTemplateCreateRequest()
+	request.Validator = &ValidatorCreateRequest{
+		Type:         "javascript",
+		DataSourceID: 11,
+		Path:         "validate.js",
+	}
+	repo := fakeBlockTemplateRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+		) (meta.WithMeta[domblock.BlockTemplate], error) {
+			t.Fatal("Create should not be called when data source ownership validation fails")
+			return meta.WithMeta[domblock.BlockTemplate]{}, nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "source"}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					return meta.NewMeta(
+						datasource.DataFile{
+							ID:   12,
+							Path: path,
+							Data: []byte("function validate(values, context) { return null; }"),
+						},
+						now,
+						now,
+					), nil
+				},
+			},
+			permissionRepo: ownerTeamPermissionRepo(map[meta.EntityType]map[int64]int64{
+				meta.EntityTypeInfra: {3: 1},
+				meta.EntityTypeDataSource: {
+					2:  1,
+					11: 2,
+				},
+			}),
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
+	assert.ErrorContains(t, err, "validator.data_source")
+	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
 }
 
 func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
@@ -618,6 +740,110 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	assert.Equal(t, "modules/network-v2", updated.Module.Path)
 	require.Len(t, updated.FormFields, 1)
 	assert.Equal(t, domblock.FieldTypeProvider, updated.FormFields[0].GetType())
+}
+
+func TestBlockTemplateService_UpdateRejectsIaCDataSourceFromAnotherTeam(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	dataSourceID := int64(22)
+	request := BlockTemplateUpdateRequest{
+		IaC: &IaCUpdateRequest{DataSourceID: &dataSourceID},
+	}
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			t.Fatal("Update should not be called when data source ownership validation fails")
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "modules"}, now, now), nil
+				},
+			},
+			permissionRepo: ownerTeamPermissionRepo(map[meta.EntityType]map[int64]int64{
+				meta.EntityTypeInfra: {3: 1},
+				meta.EntityTypeDataSource: {
+					2:  1,
+					22: 2,
+				},
+			}),
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.ErrorContains(t, err, "iac.data_source")
+	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+}
+
+func TestBlockTemplateService_UpdateRejectsValidatorDataSourceFromAnotherTeam(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	request := BlockTemplateUpdateRequest{
+		Validator: &ValidatorUpdateRequest{
+			Type:         "javascript",
+			DataSourceID: 33,
+			Path:         "validate.js",
+		},
+	}
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+			t.Fatal("Update should not be called when data source ownership validation fails")
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(datasource.GenericDataSource{ID: id, Name: "source"}, now, now), nil
+				},
+			},
+			dataFileRepo: fakeDataFileRepo{
+				getByDataSourceAndPathFunc: func(
+					ctx context.Context,
+					dataSourceID int64,
+					path string,
+				) (meta.WithMeta[datasource.DataFile], error) {
+					return meta.NewMeta(
+						datasource.DataFile{
+							ID:   34,
+							Path: path,
+							Data: []byte("function validate(values, context) { return null; }"),
+						},
+						now,
+						now,
+					), nil
+				},
+			},
+			permissionRepo: ownerTeamPermissionRepo(map[meta.EntityType]map[int64]int64{
+				meta.EntityTypeInfra: {3: 1},
+				meta.EntityTypeDataSource: {
+					2:  1,
+					33: 2,
+				},
+			}),
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockTemplateCaller, 10, request)
+	assert.ErrorContains(t, err, "validator.data_source")
+	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
 }
 
 func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {

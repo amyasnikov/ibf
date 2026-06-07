@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -20,7 +21,15 @@ type TeamRepositorySuite struct {
 }
 
 func (s *TeamRepositorySuite) SetupTest() {
-	s.TruncateTables("teams")
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"infras",
+		"teams",
+	)
 }
 
 func (s *TeamRepositorySuite) TestCount() {
@@ -175,6 +184,22 @@ func (s *TeamRepositorySuite) TestDeleteNotFound() {
 	})
 }
 
+func (s *TeamRepositorySuite) TestDeleteConflictWhenCascadeHitsReferencedDataSource() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		created, err := repo.Create(ctx, newTeam("ALPHA", "Alpha Team"))
+		s.Require().NoError(err)
+		other, err := repo.Create(ctx, newTeam("BETA", "Beta Team"))
+		s.Require().NoError(err)
+		dataSourceID := s.insertDataSource(ctx, created.Obj.ID, "modules")
+		infraID := s.insertInfra(ctx, other.Obj.ID)
+		s.insertBlockTemplate(ctx, infraID, dataSourceID)
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		s.requireConflict(err)
+	})
+}
+
 func (s *TeamRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.TeamRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
@@ -182,6 +207,68 @@ func (s *TeamRepositorySuite) withRepo(ctx context.Context, fn func(repo reposit
 
 	uow := db.NewPgUoW(conn)
 	fn(uow.TeamRepo())
+}
+
+func (s *TeamRepositorySuite) insertDataSource(ctx context.Context, teamID int64, name string) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_sources (team_id, name, type, type_values)
+		 VALUES ($1, $2, $3, '{}'::jsonb)
+		 RETURNING id`,
+		teamID,
+		name,
+		"local",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *TeamRepositorySuite) insertInfra(ctx context.Context, teamID int64) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		"INSERT INTO infras (team_id, name) VALUES ($1, $2) RETURNING id",
+		teamID,
+		"core",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *TeamRepositorySuite) insertBlockTemplate(
+	ctx context.Context,
+	infraID int64,
+	dataSourceID int64,
+) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO block_templates (
+			infra_id,
+			name,
+			validator_type,
+			iac_data_source_id,
+			iac_path
+		)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		infraID,
+		"network",
+		"",
+		dataSourceID,
+		"modules/network",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *TeamRepositorySuite) requireConflict(err error) {
+	var expected interface {
+		ErrorKind() meta.ErrorKind
+	}
+	s.Require().ErrorAs(err, &expected)
+	s.Equal(meta.ErrorKindConflict, expected.ErrorKind())
 }
 
 func newTeam(shortName, fullName string) team.Team {

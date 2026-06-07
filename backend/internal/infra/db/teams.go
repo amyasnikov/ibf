@@ -129,6 +129,9 @@ func (r *TeamRepository) Update(ctx context.Context, t team.Team) error {
 func (r *TeamRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM teams WHERE id = $1", id)
 	if err != nil {
+		if conflictErr := mapBlockTemplateDataSourceDeleteConflict(err); conflictErr != nil {
+			return conflictErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {

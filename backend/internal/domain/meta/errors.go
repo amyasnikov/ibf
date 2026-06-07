@@ -12,6 +12,7 @@ const (
 	ErrorKindValidation     ErrorKind = "validation"
 	ErrorKindAuthentication ErrorKind = "authentication"
 	ErrorKindAuthorization  ErrorKind = "authorization"
+	ErrorKindConflict       ErrorKind = "conflict"
 )
 
 // JSON schema validation error
@@ -183,6 +184,13 @@ func NewAuthorizationError(message string) SimpleError {
 	return SimpleError{
 		Message: message,
 		Kind:    ErrorKindAuthorization,
+	}
+}
+
+func NewConflictError(message string) SimpleError {
+	return SimpleError{
+		Message: message,
+		Kind:    ErrorKindConflict,
 	}
 }
 

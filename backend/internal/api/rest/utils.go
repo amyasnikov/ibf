@@ -67,6 +67,9 @@ func handleError(c *gin.Context, err error) {
 		case meta.ErrorKindAuthorization:
 			c.JSON(http.StatusForbidden, gin.H{"error": "access denied", "details": e})
 			return
+		case meta.ErrorKindConflict:
+			c.JSON(http.StatusConflict, gin.H{"error": "conflict", "details": e})
+			return
 		}
 	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

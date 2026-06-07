@@ -29,7 +29,15 @@ type DataSourceAPISuite struct {
 }
 
 func (s *DataSourceAPISuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources", "teams")
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"infras",
+		"teams",
+	)
 	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
@@ -215,6 +223,18 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceHappyPath() {
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
 
+func (s *DataSourceAPISuite) TestDeleteDataSourceConflictWhenUsedByBlockTemplate() {
+	ctx := context.Background()
+	dsID := s.createDataSourceViaRepo(ctx, "modules", datasource.DataSourceTypeLocal)
+	infraID := s.createInfraViaSQL(ctx)
+	s.createBlockTemplateViaSQL(ctx, infraID, dsID)
+
+	resp := s.http.delete(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+	s.assertError(resp, "conflict")
+}
+
 func (s *DataSourceAPISuite) TestListDataSourcesPagination() {
 	ctx := context.Background()
 	_ = s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
@@ -356,6 +376,45 @@ func (s *DataSourceAPISuite) createDataSourceViaRepo(
 
 func (s *DataSourceAPISuite) createGitDataSourceViaRepo(ctx context.Context, name string) int64 {
 	return s.createDataSourceViaRepo(ctx, name, datasource.DataSourceTypeGit)
+}
+
+func (s *DataSourceAPISuite) createInfraViaSQL(ctx context.Context) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		"INSERT INTO infras (team_id, name) VALUES ($1, $2) RETURNING id",
+		s.teamID,
+		"core",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *DataSourceAPISuite) createBlockTemplateViaSQL(
+	ctx context.Context,
+	infraID int64,
+	dataSourceID int64,
+) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO block_templates (
+			infra_id,
+			name,
+			validator_type,
+			iac_data_source_id,
+			iac_path
+		)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		infraID,
+		"network",
+		"",
+		dataSourceID,
+		"modules/network",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func (s *DataSourceAPISuite) createTeam() int64 {

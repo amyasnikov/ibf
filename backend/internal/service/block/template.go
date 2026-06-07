@@ -107,6 +107,9 @@ func (s *BlockTemplateService) Create(
 		if err != nil {
 			return err
 		}
+		if err := s.validateDataSourceOwners(ctx, uow, infraID, t); err != nil {
+			return err
+		}
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
@@ -165,6 +168,9 @@ func (s *BlockTemplateService) Update(
 		infraID := item.GetLink("Infra").ID
 		if infraID == 0 {
 			return meta.NewEntityValErrorGeneral("BlockTemplate", "infra not found")
+		}
+		if err := s.validateDataSourceOwners(ctx, uow, infraID, t); err != nil {
+			return err
 		}
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
@@ -281,6 +287,62 @@ func (s *BlockTemplateService) checkCircularDependencies(
 			Path:    "$",
 		},
 	}).AsValidationError("BlockTemplate")
+}
+
+func (s *BlockTemplateService) validateDataSourceOwners(
+	ctx context.Context,
+	uow BlockTemplateUoW,
+	infraID int64,
+	t domblock.BlockTemplate,
+) error {
+	infraTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeInfra, infraID)
+	if err != nil {
+		return err
+	}
+	if err := validateDataSourceOwner(
+		ctx,
+		uow,
+		infraTeamID,
+		t.Module.Source.ID,
+		"iac.data_source",
+	); err != nil {
+		return err
+	}
+	if t.Validator == nil {
+		return nil
+	}
+	return validateDataSourceOwner(
+		ctx,
+		uow,
+		infraTeamID,
+		t.Validator.GetDataSource().ID,
+		"validator.data_source",
+	)
+}
+
+func validateDataSourceOwner(
+	ctx context.Context,
+	uow BlockTemplateUoW,
+	infraTeamID int64,
+	dataSourceID int64,
+	fieldName string,
+) error {
+	dataSourceTeamID, err := uow.PermissionRepo().GetOwnerTeamID(
+		ctx,
+		meta.EntityTypeDataSource,
+		dataSourceID,
+	)
+	if err != nil {
+		return err
+	}
+	if dataSourceTeamID != infraTeamID {
+		return meta.NewEntityValErrorField(
+			"BlockTemplate",
+			fieldName,
+			"data source does not belong to infra owner team",
+		)
+	}
+	return nil
 }
 
 func (s *BlockTemplateService) templateFromCreateRequest(
