@@ -17,13 +17,14 @@ import (
 )
 
 type fakeBlockRepo struct {
-	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error)
-	existFunc   func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
-	createFunc  func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
-	updateFunc  func(ctx context.Context, tenantID int64, b domblock.Block) error
-	deleteFunc  func(ctx context.Context, id int64) error
+	countFunc                    func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc                  func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error)
+	getByIDFunc                  func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error)
+	existFunc                    func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
+	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
+	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) error
+	deleteFunc                   func(ctx context.Context, id int64) error
 }
 
 func (f fakeBlockRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -70,6 +71,18 @@ func (f fakeBlockRepo) Exist(
 		return f.existFunc(ctx, ids)
 	}
 	panic("Exist not implemented")
+}
+
+func (f fakeBlockRepo) FindCircularDependencies(
+	ctx context.Context,
+	tenantID int64,
+	sourceID int64,
+	targetIDs mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	if f.findCircularDependenciesFunc != nil {
+		return f.findCircularDependenciesFunc(ctx, tenantID, sourceID, targetIDs)
+	}
+	panic("FindCircularDependencies not implemented")
 }
 
 func (f fakeBlockRepo) Create(

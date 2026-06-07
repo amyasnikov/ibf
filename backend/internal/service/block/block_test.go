@@ -45,6 +45,19 @@ func validDomainBlock() domblock.Block {
 	}
 }
 
+func validDomainBlockWithParent(parentID int64) domblock.Block {
+	blk := validDomainBlock()
+	blk.Template.FormFields = []domblock.Field{
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "parent"},
+			BlockTemplateID: 10,
+			BlockAccessor:   "outputs.id",
+		},
+	}
+	blk.Values = map[string]any{"parent": parentID}
+	return blk
+}
+
 func metaBlock(blk domblock.Block, now time.Time) meta.WithMeta[domblock.Block] {
 	return meta.NewMeta(blk, now, now)
 }
@@ -469,6 +482,116 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "no changes to update")
+}
+
+func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlockWithParent(25)
+	values := map[string]any{"parent": int64(30)}
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					assert.True(t, ids.Equal(mapset.NewSet[int64](30)))
+					return ids.Clone(), nil
+				},
+				findCircularDependenciesFunc: func(
+					ctx context.Context,
+					tenantID int64,
+					sourceID int64,
+					targetIDs mapset.Set[int64],
+				) (mapset.Set[int64], error) {
+					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, int64(20), sourceID)
+					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
+					return mapset.NewSet[int64](30), nil
+				},
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+					t.Fatal("Update should not be called when relations are circular")
+					return nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{
+		Values: &values,
+	})
+
+	assert.ErrorContains(t, err, "values: invalid schema")
+	assert.ErrorContains(t, err, "circular dependency detected through blocks: [30]")
+}
+
+func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlockWithParent(25)
+	values := map[string]any{"parent": int64(30)}
+	var updated bool
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+				findCircularDependenciesFunc: func(
+					ctx context.Context,
+					tenantID int64,
+					sourceID int64,
+					targetIDs mapset.Set[int64],
+				) (mapset.Set[int64], error) {
+					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, int64(20), sourceID)
+					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
+					return mapset.NewSet[int64](), nil
+				},
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+					updated = true
+					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, map[string]any{"parent": int64(30)}, b.Values)
+					return nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{
+		Values: &values,
+	})
+
+	assert.NoError(t, err)
+	assert.True(t, updated)
 }
 
 func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {

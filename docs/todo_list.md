@@ -10,4 +10,3 @@
 * Update queries - add list of the fields to update effectively updating only the fields that were specified in PATCH
 * make api client available for the validator code so custom validation can refer any entity existing in the system (according to its permissions)
 * adjust block and block template validation. make sure they cannot refer to the entities outside their scope, e.g. blocks in another tenant or providers in another infra.
-* make sure no circular dependencies exist in dynamic relations

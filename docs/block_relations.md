@@ -77,3 +77,6 @@ To keep db integrity and avoid references to non-existent objects DynamicRelatio
 2. Block template with reference to another block template
 3. Block with reference to provider
 4. BLock with refence to another block
+
+Block-to-block and block-template-to-block-template dynamic relations must not contain cycles. Updating a block or
+block template to depend on an object that already depends on it, directly or indirectly, is rejected during validation.

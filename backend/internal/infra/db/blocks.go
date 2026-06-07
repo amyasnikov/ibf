@@ -126,6 +126,25 @@ func (r *BlockRepository) Exist(
 	return existingIDs(ctx, r.db, "SELECT id FROM blocks WHERE id = ANY($1::bigint[])", ids)
 }
 
+func (r *BlockRepository) FindCircularDependencies(
+	ctx context.Context,
+	tenantID int64,
+	sourceID int64,
+	targetIDs mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	return findCircularDynamicRelations(
+		ctx,
+		r.db,
+		dynamicRelationGraphBlock,
+		tenantID,
+		sourceID,
+		targetIDs,
+		dynamicRelationBlockBlock,
+		"src_block_id",
+		"dst_block_id",
+	)
+}
+
 func (r *BlockRepository) Create(
 	ctx context.Context,
 	tenantID int64,
