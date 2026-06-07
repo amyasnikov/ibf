@@ -240,28 +240,39 @@ func (s *BlockTemplateService) validate(
 	if len(schemaErrors) > 0 {
 		return meta.NewFieldSchemaError("form_fields", schemaErrors).AsValidationError("BlockTemplate")
 	}
-	if t.ID > 0 && blockTemplateIDs.Cardinality() > 0 {
-		circularIDs, err := uow.BlockTemplateRepo().FindCircularDependencies(
-			ctx,
-			infraID,
-			t.ID,
-			blockTemplateIDs,
-		)
-		if err != nil {
-			return err
-		}
-		if circularIDs.Cardinality() > 0 {
-			ids := circularIDs.ToSlice()
-			slices.Sort(ids)
-			return meta.NewFieldSchemaError("form_fields", []meta.SchemaError{
-				{
-					Message: fmt.Sprintf("circular dependency detected through block templates: %v", ids),
-					Path:    "$",
-				},
-			}).AsValidationError("BlockTemplate")
-		}
+	return s.checkCircularDependencies(ctx, uow, infraID, t, blockTemplateIDs)
+}
+
+func (s *BlockTemplateService) checkCircularDependencies(
+	ctx context.Context,
+	uow BlockTemplateUoW,
+	infraID int64,
+	t domblock.BlockTemplate,
+	blockTemplateIDs mapset.Set[int64],
+) error {
+	if t.ID <= 0 || blockTemplateIDs.Cardinality() == 0 {
+		return nil
 	}
-	return nil
+	circularIDs, err := uow.BlockTemplateRepo().FindCircularDependencies(
+		ctx,
+		infraID,
+		t.ID,
+		blockTemplateIDs,
+	)
+	if err != nil {
+		return err
+	}
+	if circularIDs.Cardinality() == 0 {
+		return nil
+	}
+	ids := circularIDs.ToSlice()
+	slices.Sort(ids)
+	return meta.NewFieldSchemaError("form_fields", []meta.SchemaError{
+		{
+			Message: fmt.Sprintf("circular dependency detected through block templates: %v", ids),
+			Path:    "$",
+		},
+	}).AsValidationError("BlockTemplate")
 }
 
 func (s *BlockTemplateService) templateFromCreateRequest(
