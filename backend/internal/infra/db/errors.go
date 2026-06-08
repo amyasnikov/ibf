@@ -10,7 +10,7 @@ import (
 
 const postgresForeignKeyViolationCode = "23503"
 
-func mapBlockTemplateDataSourceDeleteConflict(err error) error {
+func mapDeleteConflict(err error) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != postgresForeignKeyViolationCode {
 		return nil
