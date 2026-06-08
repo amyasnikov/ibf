@@ -64,6 +64,13 @@ func TestHandleError(t *testing.T) {
 			wantDetail: true,
 		},
 		{
+			name:       "conflict error",
+			err:        meta.NewConflictError("data source is used"),
+			wantStatus: http.StatusConflict,
+			wantError:  "conflict",
+			wantDetail: true,
+		},
+		{
 			name:       "unknown error",
 			err:        errors.New("boom"),
 			wantStatus: http.StatusInternalServerError,

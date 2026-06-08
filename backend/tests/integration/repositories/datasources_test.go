@@ -22,7 +22,15 @@ type DataSourceRepositorySuite struct {
 }
 
 func (s *DataSourceRepositorySuite) SetupTest() {
-	s.TruncateTables("data_files", "data_sources", "teams")
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"infras",
+		"teams",
+	)
 	s.teamID = s.createTeam()
 }
 
@@ -139,6 +147,38 @@ func (s *DataSourceRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsIaCDataSource() {
+	ctx := context.Background()
+	var dsID int64
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("modules"))
+		s.Require().NoError(err)
+		dsID = created.Obj.ID
+		infraID := s.insertInfra(ctx)
+		s.insertBlockTemplate(ctx, "network", infraID, dsID, nil)
+
+		err = repo.Delete(ctx, dsID)
+		s.requireConflict(err)
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsValidatorDataSource() {
+	ctx := context.Background()
+	var validatorDSID int64
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		moduleDS, err := repo.Create(ctx, s.teamID, newLocalDataSource("modules"))
+		s.Require().NoError(err)
+		validatorDS, err := repo.Create(ctx, s.teamID, newLocalDataSource("validators"))
+		s.Require().NoError(err)
+		validatorDSID = validatorDS.Obj.ID
+		infraID := s.insertInfra(ctx)
+		s.insertBlockTemplate(ctx, "network", infraID, moduleDS.Obj.ID, &validatorDSID)
+
+		err = repo.Delete(ctx, validatorDSID)
+		s.requireConflict(err)
+	})
+}
+
 func (s *DataSourceRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.DataSourceRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
@@ -162,6 +202,65 @@ func (s *DataSourceRepositorySuite) insertDataFile(ctx context.Context, dataSour
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *DataSourceRepositorySuite) insertInfra(ctx context.Context) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		"INSERT INTO infras (team_id, name) VALUES ($1, $2) RETURNING id",
+		s.teamID,
+		"core",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *DataSourceRepositorySuite) insertBlockTemplate(
+	ctx context.Context,
+	name string,
+	infraID int64,
+	iacDataSourceID int64,
+	validatorDataSourceID *int64,
+) int64 {
+	validatorType := ""
+	validatorPath := ""
+	if validatorDataSourceID != nil {
+		validatorType = "javascript"
+		validatorPath = "validate.js"
+	}
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO block_templates (
+			infra_id,
+			name,
+			validator_type,
+			validator_data_source,
+			validator_path,
+			iac_data_source_id,
+			iac_path
+		)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		 RETURNING id`,
+		infraID,
+		name,
+		validatorType,
+		validatorDataSourceID,
+		validatorPath,
+		iacDataSourceID,
+		"modules/network",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *DataSourceRepositorySuite) requireConflict(err error) {
+	var expected interface {
+		ErrorKind() meta.ErrorKind
+	}
+	s.Require().ErrorAs(err, &expected)
+	s.Equal(meta.ErrorKindConflict, expected.ErrorKind())
 }
 
 func (s *DataSourceRepositorySuite) containsDataSourceNames(

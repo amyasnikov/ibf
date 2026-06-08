@@ -343,6 +343,9 @@ func (r *DataSourceRepository) UpdateFields(ctx context.Context, id int64, field
 func (r *DataSourceRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM data_sources WHERE id = $1", id)
 	if err != nil {
+		if conflictErr := mapDeleteConflict(err); conflictErr != nil {
+			return conflictErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {

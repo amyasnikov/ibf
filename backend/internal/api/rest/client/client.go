@@ -283,8 +283,11 @@ func callService[T any](callable func() (T, error)) api.APIAnswer {
 		return badAnswer(403, "access denied")
 	}
 	if e, ok := err.(expectedError); ok {
-		if e.ErrorKind() == meta.ErrorKindAuthorization {
+		switch e.ErrorKind() {
+		case meta.ErrorKindAuthorization:
 			return badAnswer(403, "access denied")
+		case meta.ErrorKindConflict:
+			return badAnswer(409, "conflict")
 		}
 	}
 	return badAnswer(500, err.Error())

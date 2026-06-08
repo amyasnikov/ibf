@@ -41,6 +41,7 @@ DELETE /api/v1/users/:id                          # delete user
 
 List is public.
 Team membership writes use `{"users": [1, 2]}`.
+Delete returns `409 Conflict` if the team deletion would delete a data source used by a block template.
 
 ```
 GET    /api/v1/teams                              # list all teams
@@ -73,6 +74,7 @@ DELETE /api/v1/infras/:id                         # delete infra
 
 Dependent on Team.
 Create responses include the owning team as `team`.
+Delete returns `409 Conflict` if a block template uses the data source as its IaC or validator source.
 
 ```
 GET    /api/v1/teams/:id/datasources              # list data sources for a team
