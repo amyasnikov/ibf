@@ -1,10 +1,9 @@
 package meta
 
 type DeletePreview struct {
-	Target             DeletePreviewTarget  `json:"target"`
-	CanDelete          bool                 `json:"can_delete"`
-	PreventingDeletion DeletePreviewSection `json:"preventing_deletion"`
-	CascadeDeleted     DeletePreviewSection `json:"cascade_deleted"`
+	Target    DeletePreviewTarget `json:"target"`
+	CanDelete bool                `json:"can_delete"`
+	DeletePreviewImpact
 }
 
 type DeletePreviewTarget struct {
@@ -14,8 +13,8 @@ type DeletePreviewTarget struct {
 }
 
 type DeletePreviewImpact struct {
-	PreventingDeletion []DeletePreviewEntity
-	CascadeDeleted     []DeletePreviewEntity
+	PreventingDeletion DeletePreviewSection `json:"preventing_deletion"`
+	CascadeDeleted     DeletePreviewSection `json:"cascade_deleted"`
 }
 
 type DeletePreviewSection struct {
@@ -31,48 +30,39 @@ type DeletePreviewEntity struct {
 
 func NewDeletePreview(
 	target DeletePreviewTarget,
-	preventingDeletion []DeletePreviewEntity,
-	cascadeDeleted []DeletePreviewEntity,
+	impact DeletePreviewImpact,
 ) DeletePreview {
 	res := DeletePreview{
-		Target: target,
-		PreventingDeletion: DeletePreviewSection{
-			Entities: preventingDeletion,
-		},
-		CascadeDeleted: DeletePreviewSection{
-			Entities: cascadeDeleted,
-		},
+		Target:              target,
+		DeletePreviewImpact: impact,
 	}
-	res.Clean()
+	res.clean()
 	return res
 }
 
-func NewDeletePreviewFromImpact(
-	target DeletePreviewTarget,
-	impact DeletePreviewImpact,
-) DeletePreview {
-	return NewDeletePreview(target, impact.PreventingDeletion, impact.CascadeDeleted)
-}
-
-func (p *DeletePreview) Clean() {
-	p.PreventingDeletion.Clean()
-	p.CascadeDeleted.Clean()
+func (p *DeletePreview) clean() {
+	p.DeletePreviewImpact.clean()
 	p.CanDelete = p.PreventingDeletion.Total == 0
 }
 
-func (s *DeletePreviewSection) Clean() {
+func (i *DeletePreviewImpact) clean() {
+	i.PreventingDeletion.clean()
+	i.CascadeDeleted.clean()
+}
+
+func (s *DeletePreviewSection) clean() {
 	if s.Entities == nil {
 		s.Entities = []DeletePreviewEntity{}
 	}
 	total := 0
 	for i := range s.Entities {
-		s.Entities[i].Clean()
+		s.Entities[i].clean()
 		total += s.Entities[i].Total
 	}
 	s.Total = total
 }
 
-func (e *DeletePreviewEntity) Clean() {
+func (e *DeletePreviewEntity) clean() {
 	if e.Items == nil {
 		e.Items = []Link{}
 	}

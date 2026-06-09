@@ -248,7 +248,7 @@ func (s *BlockService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = meta.NewDeletePreviewFromImpact(
+		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeBlock,
 				ID:     item.Obj.ID,

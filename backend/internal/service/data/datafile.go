@@ -223,7 +223,7 @@ func (s *DataFileService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = meta.NewDeletePreviewFromImpact(
+		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeDataFile,
 				ID:     datafile.Obj.ID,

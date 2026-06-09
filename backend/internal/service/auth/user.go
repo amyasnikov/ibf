@@ -160,8 +160,7 @@ func (s *UserService) DeletePreview(
 				ID:     item.Obj.ID,
 				Name:   item.Obj.Username,
 			},
-			nil,
-			nil,
+			meta.DeletePreviewImpact{},
 		)
 		return nil
 	})

@@ -150,7 +150,7 @@ func (s *TeamService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = meta.NewDeletePreviewFromImpact(
+		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeTeam,
 				ID:     item.Obj.ID,

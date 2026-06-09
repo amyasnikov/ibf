@@ -187,7 +187,7 @@ func (s *InfraService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = meta.NewDeletePreviewFromImpact(
+		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeInfra,
 				ID:     item.Obj.ID,

@@ -257,7 +257,7 @@ func (s *ProviderTypeService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = meta.NewDeletePreviewFromImpact(
+		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeProviderType,
 				ID:     item.Obj.ID,
