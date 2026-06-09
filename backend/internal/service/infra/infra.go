@@ -170,6 +170,36 @@ func (s *InfraService) Delete(ctx context.Context, caller user.User, id int64) e
 	})
 }
 
+func (s *InfraService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow InfraUoW) error {
+		item, err := uow.InfraRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		impact, err := uow.InfraRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeInfra,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 	description := item.Obj.Description
 	executable := item.Obj.Executable

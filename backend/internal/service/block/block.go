@@ -226,6 +226,41 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 	})
 }
 
+func (s *BlockService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow BlockUoW) error {
+		item, err := uow.BlockRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		impact, err := uow.BlockRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeBlock,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func (s *BlockService) list(
 	ctx context.Context,
 	uow BlockUoW,

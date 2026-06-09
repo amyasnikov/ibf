@@ -164,6 +164,36 @@ func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id in
 	})
 }
 
+func (s *InfraTenantService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow InfraTenantUoW) error {
+		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		impact, err := uow.InfraTenantRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeInfraTenant,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {
 	res := make([]InfraTenant, 0, len(items))
 	for _, item := range items {

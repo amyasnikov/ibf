@@ -240,6 +240,36 @@ func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id i
 	})
 }
 
+func (s *ProviderTypeService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow ProviderTypeUoW) error {
+		item, err := uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		impact, err := uow.ProviderTypeRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeProviderType,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []ProviderType {
 	res := make([]ProviderType, 0, len(items))
 	for _, item := range items {

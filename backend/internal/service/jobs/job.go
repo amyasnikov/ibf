@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -74,6 +75,36 @@ func (s *JobService) Delete(ctx context.Context, caller user.User, id int64) err
 	return s.withUoWTX(ctx, func(uow JobUoW) error {
 		return uow.JobRepo().Delete(ctx, id)
 	})
+}
+
+func (s *JobService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
+	}
+	e = s.withUoW(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		impact, err := uow.JobRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeJob,
+				ID:     item.ID,
+				Name:   string(item.Workflow),
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
 }
 
 func mapJobs(items []domainjob.Job) ([]Job, error) {

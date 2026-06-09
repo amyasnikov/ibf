@@ -141,6 +141,33 @@ func (s *UserService) Update(
 	})
 }
 
+func (s *UserService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
+	}
+	e = s.withUoW(ctx, func(uow UserUoW) error {
+		item, err := uow.UserRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreview(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeUser,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Username,
+			},
+			nil,
+			nil,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func mapUserDTO(item meta.WithMeta[user.User]) UserDTO {
 	return UserDTO{
 		ID:          item.Obj.ID,

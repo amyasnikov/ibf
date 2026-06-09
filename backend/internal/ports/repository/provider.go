@@ -20,6 +20,7 @@ type ProviderTypeRepository interface {
 	) (meta.WithMeta[provider.ProviderType], error)
 	Update(ctx context.Context, pt provider.ProviderType) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
+	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	Exist(
 		ctx context.Context,
@@ -34,6 +35,7 @@ type ProviderRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.Provider], error)
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
 	Update(ctx context.Context, p provider.Provider) error
+	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	Exist(
 		ctx context.Context,

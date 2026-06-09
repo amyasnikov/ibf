@@ -3,6 +3,7 @@ package meta
 type EntityType string
 
 const (
+	EntityTypeUser          EntityType = "user"
 	EntityTypeTeam          EntityType = "team"
 	EntityTypeDataSource    EntityType = "data_source"
 	EntityTypeDataFile      EntityType = "data_file"
@@ -12,4 +13,5 @@ const (
 	EntityTypeBlockTemplate EntityType = "block_template"
 	EntityTypeInfraTenant   EntityType = "infra_tenant"
 	EntityTypeBlock         EntityType = "block"
+	EntityTypeJob           EntityType = "job"
 )

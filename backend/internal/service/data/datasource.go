@@ -174,6 +174,36 @@ func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int
 	})
 }
 
+func (s *DataSourceService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res service.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
+		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
+			return err
+		}
+		impact, err := uow.DataSourceRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = service.NewDeletePreviewFromImpact(
+			service.DeletePreviewTarget{
+				Entity: meta.EntityTypeDataSource,
+				ID:     ds.Obj.ID,
+				Name:   ds.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSource {
 	res := []DataSource{}
 	for _, item := range items {
