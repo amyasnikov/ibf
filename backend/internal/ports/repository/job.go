@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type JobRepository interface {
@@ -12,6 +13,6 @@ type JobRepository interface {
 	GetByID(ctx context.Context, id int64) (job.Job, error)
 	Update(ctx context.Context, jb job.Job) error
 	StartNew(ctx context.Context, wf job.Workflow, arguments []byte) (job.Job, error)
-	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
+	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

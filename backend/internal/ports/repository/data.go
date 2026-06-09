@@ -26,7 +26,7 @@ type DataFileRepository interface {
 		datafile datasource.DataFile,
 	) (meta.WithMeta[datasource.DataFile], error)
 	Update(ctx context.Context, datafile datasource.DataFile) error
-	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
+	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -48,7 +48,7 @@ type DataSourceRepository interface {
 	) (meta.WithMeta[datasource.GenericDataSource], error)
 	Update(ctx context.Context, ds datasource.GenericDataSource) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
-	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
+	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }
 

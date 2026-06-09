@@ -174,7 +174,7 @@ func (s *InfraService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res service.DeletePreview, e error) {
+) (res meta.DeletePreview, e error) {
 	e = s.withUoW(ctx, func(uow InfraUoW) error {
 		item, err := uow.InfraRepo().GetByID(ctx, id)
 		if err != nil {
@@ -187,8 +187,8 @@ func (s *InfraService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = service.NewDeletePreviewFromImpact(
-			service.DeletePreviewTarget{
+		res = meta.NewDeletePreviewFromImpact(
+			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeInfra,
 				ID:     item.Obj.ID,
 				Name:   item.Obj.Name,

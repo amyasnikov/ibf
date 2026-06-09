@@ -181,7 +181,7 @@ func (s *ProviderService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res service.DeletePreview, e error) {
+) (res meta.DeletePreview, e error) {
 	e = s.withUoW(ctx, func(uow ProviderUoW) error {
 		item, err := uow.ProviderRepo().GetByID(ctx, id)
 		if err != nil {
@@ -194,8 +194,8 @@ func (s *ProviderService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = service.NewDeletePreviewFromImpact(
-			service.DeletePreviewTarget{
+		res = meta.NewDeletePreviewFromImpact(
+			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeProvider,
 				ID:     item.Obj.ID,
 				Name:   item.Obj.Name,

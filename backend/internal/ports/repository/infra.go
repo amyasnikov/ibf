@@ -13,7 +13,7 @@ type InfraRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error)
 	Create(ctx context.Context, teamID int64, i infra.Infra) (meta.WithMeta[infra.Infra], error)
 	Update(ctx context.Context, teamID int64, i infra.Infra) error
-	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
+	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -27,6 +27,6 @@ type InfraTenantRepository interface {
 		t infra.InfraTenant,
 	) (meta.WithMeta[infra.InfraTenant], error)
 	Update(ctx context.Context, grantedToID *int64, t infra.InfraTenant) error
-	GetDeletePreview(ctx context.Context, id int64) (DeletePreviewImpact, error)
+	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

@@ -145,7 +145,7 @@ func (s *UserService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res service.DeletePreview, e error) {
+) (res meta.DeletePreview, e error) {
 	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
 		return res, err
 	}
@@ -154,8 +154,8 @@ func (s *UserService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = service.NewDeletePreview(
-			service.DeletePreviewTarget{
+		res = meta.NewDeletePreview(
+			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeUser,
 				ID:     item.Obj.ID,
 				Name:   item.Obj.Username,

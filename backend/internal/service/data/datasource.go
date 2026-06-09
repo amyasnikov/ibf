@@ -178,7 +178,7 @@ func (s *DataSourceService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res service.DeletePreview, e error) {
+) (res meta.DeletePreview, e error) {
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
@@ -191,8 +191,8 @@ func (s *DataSourceService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = service.NewDeletePreviewFromImpact(
-			service.DeletePreviewTarget{
+		res = meta.NewDeletePreviewFromImpact(
+			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeDataSource,
 				ID:     ds.Obj.ID,
 				Name:   ds.Obj.Name,

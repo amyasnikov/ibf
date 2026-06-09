@@ -203,7 +203,7 @@ func (s *DataFileService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res service.DeletePreview, e error) {
+) (res meta.DeletePreview, e error) {
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
 		if err != nil {
@@ -223,8 +223,8 @@ func (s *DataFileService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		res = service.NewDeletePreviewFromImpact(
-			service.DeletePreviewTarget{
+		res = meta.NewDeletePreviewFromImpact(
+			meta.DeletePreviewTarget{
 				Entity: meta.EntityTypeDataFile,
 				ID:     datafile.Obj.ID,
 				Name:   datafile.Obj.Path,
