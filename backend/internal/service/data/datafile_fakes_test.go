@@ -21,9 +21,10 @@ type fakeDataFileRepo struct {
 		dataSourceID int64,
 		path string,
 	) (meta.WithMeta[datasource.DataFile], error)
-	createFunc func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc func(ctx context.Context, datafile datasource.DataFile) error
-	deleteFunc func(ctx context.Context, id int64) error
+	createFunc           func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
+	updateFunc           func(ctx context.Context, datafile datasource.DataFile) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
 }
 
 func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -116,6 +117,13 @@ func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFi
 	panic("Update not implemented")
 }
 
+func (f fakeDataFileRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
+}
+
 func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 	if f.deleteFunc != nil {
 		return f.deleteFunc(ctx, id)
@@ -124,14 +132,15 @@ func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeDataSourceRepo struct {
-	countFunc           func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc         func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
-	getByIDFunc         func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
-	getByDataFileIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
-	createFunc          func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
-	updateFunc          func(ctx context.Context, ds datasource.GenericDataSource) error
-	updateFieldsFunc    func(ctx context.Context, id int64, fields ...repository.Field) error
-	deleteFunc          func(ctx context.Context, id int64) error
+	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
+	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+	getByDataFileIDFunc  func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+	createFunc           func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
+	updateFunc           func(ctx context.Context, ds datasource.GenericDataSource) error
+	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
 }
 
 func (f fakeDataSourceRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -203,6 +212,13 @@ func (f fakeDataSourceRepo) UpdateFields(ctx context.Context, id int64, fields .
 		return f.updateFieldsFunc(ctx, id, fields...)
 	}
 	return nil
+}
+
+func (f fakeDataSourceRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {

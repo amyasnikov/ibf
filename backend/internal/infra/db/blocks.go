@@ -209,6 +209,10 @@ func (r *BlockRepository) Update(ctx context.Context, tenantID int64, b domblock
 	return replaceBlockDynamicRelations(ctx, r.db, b)
 }
 
+func (r *BlockRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.DeletePreviewImpact{}, nil
+}
+
 func (r *BlockRepository) Delete(ctx context.Context, id int64) error {
 	rowsAffected, err := deleteBlockAndDynamicDependents(ctx, r.db, id)
 	if err != nil {

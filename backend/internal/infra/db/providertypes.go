@@ -182,6 +182,10 @@ func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fie
 	return nil
 }
 
+func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.DeletePreviewImpact{}, nil
+}
+
 func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
 	if err := deleteBlocksDependingOnProviderTypeProviders(ctx, r.db, id); err != nil {
 		return err

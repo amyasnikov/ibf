@@ -260,6 +260,10 @@ func (r *BlockTemplateRepository) Update(
 	return replaceBlockTemplateDynamicRelations(ctx, r.db, t)
 }
 
+func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.DeletePreviewImpact{}, nil
+}
+
 func (r *BlockTemplateRepository) Delete(ctx context.Context, id int64) error {
 	rowsAffected, err := deleteBlockTemplateAndDynamicDependents(ctx, r.db, id)
 	if err != nil {

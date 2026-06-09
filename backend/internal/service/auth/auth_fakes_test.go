@@ -181,6 +181,7 @@ type fakeTeamRepo struct {
 	getByIDFunc              func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
 	createFunc               func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
 	updateFunc               func(ctx context.Context, t team.Team) error
+	getDeletePreviewFunc     func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc               func(ctx context.Context, id int64) error
 	getMembersFunc           func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
 	addMembersFunc           func(ctx context.Context, teamID int64, userIDs []int64) error
@@ -233,6 +234,13 @@ func (f fakeTeamRepo) Update(ctx context.Context, t team.Team) error {
 		return f.updateFunc(ctx, t)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeTeamRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeTeamRepo) Delete(ctx context.Context, id int64) error {

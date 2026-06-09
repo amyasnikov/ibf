@@ -340,6 +340,10 @@ func (r *DataSourceRepository) UpdateFields(ctx context.Context, id int64, field
 	return nil
 }
 
+func (r *DataSourceRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.DeletePreviewImpact{}, nil
+}
+
 func (r *DataSourceRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM data_sources WHERE id = $1", id)
 	if err != nil {

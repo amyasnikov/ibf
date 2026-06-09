@@ -140,6 +140,10 @@ func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infr
 	return nil
 }
 
+func (r *InfraRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.DeletePreviewImpact{}, nil
+}
+
 func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infras WHERE id = $1", id)
 	if err != nil {

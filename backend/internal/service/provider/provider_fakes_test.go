@@ -11,13 +11,14 @@ import (
 )
 
 type fakeProviderRepo struct {
-	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.Provider], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
-	createFunc  func(ctx context.Context, infraID int64, p domainprovider.Provider) (meta.WithMeta[domainprovider.Provider], error)
-	updateFunc  func(ctx context.Context, p domainprovider.Provider) error
-	deleteFunc  func(ctx context.Context, id int64) error
-	existFunc   func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.Provider], error)
+	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
+	createFunc           func(ctx context.Context, infraID int64, p domainprovider.Provider) (meta.WithMeta[domainprovider.Provider], error)
+	updateFunc           func(ctx context.Context, p domainprovider.Provider) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
+	existFunc            func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 }
 
 func (f fakeProviderRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -72,6 +73,13 @@ func (f fakeProviderRepo) Update(ctx context.Context, p domainprovider.Provider)
 		return f.updateFunc(ctx, p)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeProviderRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeProviderRepo) Delete(ctx context.Context, id int64) error {

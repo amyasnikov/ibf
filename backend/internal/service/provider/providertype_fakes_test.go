@@ -17,14 +17,15 @@ import (
 )
 
 type fakeProviderTypeRepo struct {
-	countFunc        func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc      func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error)
-	getByIDFunc      func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error)
-	createFunc       func(ctx context.Context, infraID int64, pt domainprovider.ProviderType) (meta.WithMeta[domainprovider.ProviderType], error)
-	updateFunc       func(ctx context.Context, pt domainprovider.ProviderType) error
-	updateFieldsFunc func(ctx context.Context, id int64, fields ...repository.Field) error
-	deleteFunc       func(ctx context.Context, id int64) error
-	existFunc        func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error)
+	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error)
+	createFunc           func(ctx context.Context, infraID int64, pt domainprovider.ProviderType) (meta.WithMeta[domainprovider.ProviderType], error)
+	updateFunc           func(ctx context.Context, pt domainprovider.ProviderType) error
+	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
+	existFunc            func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 }
 
 func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -86,6 +87,13 @@ func (f fakeProviderTypeRepo) UpdateFields(ctx context.Context, id int64, fields
 		return f.updateFieldsFunc(ctx, id, fields...)
 	}
 	panic("UpdateFields not implemented")
+}
+
+func (f fakeProviderTypeRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
@@ -244,6 +252,10 @@ func (f fakeInfraRepo) Create(
 
 func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.Infra) error {
 	panic("Update not implemented")
+}
+
+func (f fakeInfraRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
