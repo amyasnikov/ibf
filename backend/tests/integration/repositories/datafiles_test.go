@@ -259,6 +259,22 @@ func (s *DataFileRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *DataFileRepositorySuite) TestGetDeletePreviewIsEmpty() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		created, err := repo.Create(ctx, dsID, newDataFile("one.txt", []byte("one")))
+		s.Require().NoError(err)
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+		s.Empty(preview.PreventingDeletion.Entities)
+		s.Equal(0, preview.CascadeDeleted.Total)
+		s.Empty(preview.CascadeDeleted.Entities)
+	})
+}
+
 func (s *DataFileRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.DataFileRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

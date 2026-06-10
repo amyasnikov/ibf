@@ -291,7 +291,7 @@ func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.Dat
 }
 
 func (r *DataFileRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	return meta.DeletePreviewImpact{}, nil
+	return meta.NewDeletePreviewImpact(nil, nil), nil
 }
 
 func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {

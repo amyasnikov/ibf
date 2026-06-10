@@ -341,7 +341,37 @@ func (r *DataSourceRepository) UpdateFields(ctx context.Context, id int64, field
 }
 
 func (r *DataSourceRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	return meta.DeletePreviewImpact{}, nil
+	preventingDeletion := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&preventingDeletion,
+		meta.EntityTypeBlockTemplate,
+		`SELECT DISTINCT id, name
+		 FROM block_templates
+		 WHERE iac_data_source_id = $1
+		    OR validator_data_source = $1
+		 ORDER BY name, id`,
+		id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&cascadeDeleted,
+		meta.EntityTypeDataFile,
+		`SELECT id, path
+		 FROM data_files
+		 WHERE data_source_id = $1
+		 ORDER BY path, id`,
+		id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
 }
 
 func (r *DataSourceRepository) Delete(ctx context.Context, id int64) error {

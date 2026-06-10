@@ -162,6 +162,32 @@ func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsIaCDataSource() 
 	})
 }
 
+func (s *DataSourceRepositorySuite) TestGetDeletePreviewShowsBlockersAndCascades() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		created, err := repo.Create(ctx, s.teamID, newLocalDataSource("modules"))
+		s.Require().NoError(err)
+		dataFileID := s.insertDataFile(ctx, created.Obj.ID)
+		infraID := s.insertInfra(ctx)
+		templateID := s.insertBlockTemplate(ctx, "network", infraID, created.Obj.ID, nil)
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(1, preview.PreventingDeletion.Total)
+		blockTemplates, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeBlockTemplate)
+		s.Require().True(ok)
+		s.Equal([]int64{templateID}, previewLinkIDs(blockTemplates))
+		s.Equal(1, blockTemplates.Total)
+		s.Equal("network", blockTemplates.Items[0].Name)
+
+		s.Equal(1, preview.CascadeDeleted.Total)
+		dataFiles, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeDataFile)
+		s.Require().True(ok)
+		s.Equal([]int64{dataFileID}, previewLinkIDs(dataFiles))
+		s.Equal("file.txt", dataFiles.Items[0].Name)
+	})
+}
+
 func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsValidatorDataSource() {
 	ctx := context.Background()
 	var validatorDSID int64

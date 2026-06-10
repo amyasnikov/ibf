@@ -13,6 +13,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -189,6 +190,42 @@ func (s *ProviderRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
 		s.Require().True(errors.Is(err, repository.ErrNotFound))
 		s.False(s.blockExists(providerBlockID))
 		s.False(s.blockExists(dependentBlockID))
+	})
+}
+
+func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+		providerTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "provider"},
+				ProviderTypeID: s.providerTypeID,
+				ProviderAlias:  "aws",
+			},
+		})
+		dependentTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: providerTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		providerBlockID := s.createBlock(ctx, "database", providerTemplate, map[string]any{
+			"provider": created.Obj.ID,
+		})
+		dependentBlockID := s.createBlock(ctx, "app", dependentTemplate, map[string]any{
+			"parent": providerBlockID,
+		})
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+		s.Equal(2, preview.CascadeDeleted.Total)
+		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.ElementsMatch([]int64{providerBlockID, dependentBlockID}, previewLinkIDs(blocks))
 	})
 }
 

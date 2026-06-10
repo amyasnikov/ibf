@@ -210,7 +210,32 @@ func (r *BlockRepository) Update(ctx context.Context, tenantID int64, b domblock
 }
 
 func (r *BlockRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	return meta.DeletePreviewImpact{}, nil
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&cascadeDeleted,
+		meta.EntityTypeBlock,
+		`WITH RECURSIVE dependent_blocks(id) AS (
+			SELECT $1::bigint
+			UNION
+			SELECT dr.src_block_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
+			WHERE dr.type = $2
+			  AND dr.src_block_id IS NOT NULL
+		)
+		SELECT b.id, b.name
+		FROM blocks b
+		INNER JOIN dependent_blocks db ON db.id = b.id
+		WHERE b.id <> $1
+		ORDER BY b.name, b.id`,
+		id,
+		dynamicRelationBlockBlock,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
 }
 
 func (r *BlockRepository) Delete(ctx context.Context, id int64) error {

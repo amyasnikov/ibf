@@ -261,7 +261,55 @@ func (r *BlockTemplateRepository) Update(
 }
 
 func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	return meta.DeletePreviewImpact{}, nil
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&cascadeDeleted,
+		meta.EntityTypeBlockTemplate,
+		`WITH RECURSIVE dependent_block_templates(id) AS (
+			SELECT $1::bigint
+			UNION
+			SELECT dr.src_block_template_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_block_templates dbt ON dr.dst_block_template_id = dbt.id
+			WHERE dr.type = $2
+			  AND dr.src_block_template_id IS NOT NULL
+		)
+		SELECT bt.id, bt.name
+		FROM block_templates bt
+		INNER JOIN dependent_block_templates dbt ON dbt.id = bt.id
+		WHERE bt.id <> $1
+		ORDER BY bt.name, bt.id`,
+		id,
+		dynamicRelationBlockTemplateBlockTemplate,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&cascadeDeleted,
+		meta.EntityTypeBlock,
+		`WITH RECURSIVE dependent_block_templates(id) AS (
+			SELECT $1::bigint
+			UNION
+			SELECT dr.src_block_template_id
+			FROM dynamic_relations dr
+			INNER JOIN dependent_block_templates dbt ON dr.dst_block_template_id = dbt.id
+			WHERE dr.type = $2
+			  AND dr.src_block_template_id IS NOT NULL
+		)
+		SELECT b.id, b.name
+		FROM blocks b
+		INNER JOIN dependent_block_templates dbt ON dbt.id = b.block_template_id
+		ORDER BY b.name, b.id`,
+		id,
+		dynamicRelationBlockTemplateBlockTemplate,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
 }
 
 func (r *BlockTemplateRepository) Delete(ctx context.Context, id int64) error {

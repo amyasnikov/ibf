@@ -28,6 +28,22 @@ type DeletePreviewEntity struct {
 	Items  []Link     `json:"items"`
 }
 
+func NewDeletePreviewImpact(
+	preventingDeletion []DeletePreviewEntity,
+	cascadeDeleted []DeletePreviewEntity,
+) DeletePreviewImpact {
+	res := DeletePreviewImpact{
+		PreventingDeletion: DeletePreviewSection{
+			Entities: preventingDeletion,
+		},
+		CascadeDeleted: DeletePreviewSection{
+			Entities: cascadeDeleted,
+		},
+	}
+	res.clean()
+	return res
+}
+
 func NewDeletePreview(
 	target DeletePreviewTarget,
 	impact DeletePreviewImpact,

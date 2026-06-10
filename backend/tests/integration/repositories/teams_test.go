@@ -200,6 +200,40 @@ func (s *TeamRepositorySuite) TestDeleteConflictWhenCascadeHitsReferencedDataSou
 	})
 }
 
+func (s *TeamRepositorySuite) TestGetDeletePreviewShowsBlockersAndCascades() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		created, err := repo.Create(ctx, newTeam("ALPHA", "Alpha Team"))
+		s.Require().NoError(err)
+		other, err := repo.Create(ctx, newTeam("BETA", "Beta Team"))
+		s.Require().NoError(err)
+
+		ownedInfraID := s.insertInfra(ctx, created.Obj.ID)
+		dataSourceID := s.insertDataSource(ctx, created.Obj.ID, "modules")
+		dataFileID := s.insertDataFile(ctx, dataSourceID)
+		externalInfraID := s.insertInfra(ctx, other.Obj.ID)
+		blockTemplateID := s.insertBlockTemplate(ctx, externalInfraID, dataSourceID)
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		s.Equal(1, preview.PreventingDeletion.Total)
+		blockTemplates, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeBlockTemplate)
+		s.Require().True(ok)
+		s.Equal([]int64{blockTemplateID}, previewLinkIDs(blockTemplates))
+
+		infras, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeInfra)
+		s.Require().True(ok)
+		s.Equal([]int64{ownedInfraID}, previewLinkIDs(infras))
+		dataSources, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeDataSource)
+		s.Require().True(ok)
+		s.Equal([]int64{dataSourceID}, previewLinkIDs(dataSources))
+		dataFiles, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeDataFile)
+		s.Require().True(ok)
+		s.Equal([]int64{dataFileID}, previewLinkIDs(dataFiles))
+	})
+}
+
 func (s *TeamRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.TeamRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
@@ -218,6 +252,22 @@ func (s *TeamRepositorySuite) insertDataSource(ctx context.Context, teamID int64
 		teamID,
 		name,
 		"local",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *TeamRepositorySuite) insertDataFile(ctx context.Context, dataSourceID int64) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_files (data_source_id, path, data, checksum)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		dataSourceID,
+		"main.tf",
+		[]byte("data"),
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

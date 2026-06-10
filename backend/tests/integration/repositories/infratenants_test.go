@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -23,7 +24,16 @@ type InfraTenantRepositorySuite struct {
 }
 
 func (s *InfraTenantRepositorySuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "infras", "teams")
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"infra_tenants",
+		"infras",
+		"teams",
+	)
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -146,6 +156,26 @@ func (s *InfraTenantRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *InfraTenantRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		dataSourceID := s.insertDataSource(ctx)
+		templateID := s.insertBlockTemplate(ctx, dataSourceID)
+		blockID := s.insertBlock(ctx, created.Obj.ID, templateID)
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+		s.Equal(1, preview.CascadeDeleted.Total)
+		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.Equal([]int64{blockID}, previewLinkIDs(blocks))
+		s.Equal("network", blocks.Items[0].Name)
+	})
+}
+
 func (s *InfraTenantRepositorySuite) withRepo(
 	ctx context.Context,
 	fn func(repo repository.InfraTenantRepository),
@@ -182,6 +212,59 @@ func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedu
 		domaininfra.InfraTypeTerraform,
 		false,
 		dedupLength,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) insertDataSource(ctx context.Context) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_sources (team_id, name, type, type_values)
+		 VALUES ($1, $2, $3, '{}'::jsonb)
+		 RETURNING id`,
+		s.ownerTeamID,
+		"modules",
+		"local",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) insertBlockTemplate(ctx context.Context, dataSourceID int64) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO block_templates (
+			infra_id,
+			name,
+			validator_type,
+			iac_data_source_id,
+			iac_path
+		)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		s.infraID,
+		"network",
+		"",
+		dataSourceID,
+		"modules/network",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) insertBlock(ctx context.Context, tenantID int64, blockTemplateID int64) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO blocks (name, tenant_id, block_template_id, values, requires_validation)
+		 VALUES ($1, $2, $3, '{}'::jsonb, false)
+		 RETURNING id`,
+		"network",
+		tenantID,
+		blockTemplateID,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

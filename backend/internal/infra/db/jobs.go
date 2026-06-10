@@ -152,7 +152,7 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 }
 
 func (r *JobRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	return meta.DeletePreviewImpact{}, nil
+	return meta.NewDeletePreviewImpact(nil, nil), nil
 }
 
 func (r *JobRepository) Delete(ctx context.Context, id int64) error {
