@@ -10,6 +10,7 @@ Base path: `/api/v1`
 - Dependent entities: `GET /api/v1/<parent>/:id/<children>` for listing within parent context
 - Individual entity: `GET`, `PATCH`, `DELETE` on `/api/v1/<entities>/:id`
 - Create: `POST` to the same path as the list endpoint
+- Delete preview: `GET /api/v1/<entities>/:id/delete-preview`
 - Custom actions: `POST /api/v1/<entities>/:id/<action>`
 - Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
   (for example, `"team": 10`), while read payloads and create responses expose relation links
@@ -33,6 +34,7 @@ GET    /api/v1/users                              # list all users
 POST   /api/v1/users                              # create user
 GET    /api/v1/users/:id                          # read user
 PATCH  /api/v1/users/:id                          # update user
+GET    /api/v1/users/:id/delete-preview           # preview deletion impact
 DELETE /api/v1/users/:id                          # delete user
 ```
 
@@ -48,6 +50,7 @@ GET    /api/v1/teams                              # list all teams
 POST   /api/v1/teams                              # create team
 GET    /api/v1/teams/:id                          # read team
 PATCH  /api/v1/teams/:id                          # update team
+GET    /api/v1/teams/:id/delete-preview           # preview deletion impact
 DELETE /api/v1/teams/:id                          # delete team
 
 GET /api/v1/teams/:id/members                     # list users in a team
@@ -66,6 +69,7 @@ GET    /api/v1/infras                             # list all infras
 POST   /api/v1/infras                             # create infra
 GET    /api/v1/infras/:id                         # read infra
 PATCH  /api/v1/infras/:id                         # update infra
+GET    /api/v1/infras/:id/delete-preview          # preview deletion impact
 DELETE /api/v1/infras/:id                         # delete infra
 ```
 
@@ -81,6 +85,7 @@ GET    /api/v1/teams/:id/datasources              # list data sources for a team
 POST   /api/v1/teams/:id/datasources              # create data source in a team
 GET    /api/v1/datasources/:id                    # read data source
 PATCH  /api/v1/datasources/:id                    # update data source
+GET    /api/v1/datasources/:id/delete-preview     # preview deletion impact
 DELETE /api/v1/datasources/:id                    # delete data source
 POST   /api/v1/datasources/:id/sync              # trigger sync (git-type)
 ```
@@ -93,9 +98,10 @@ Dependent on Data Source.
 ```
 GET    /api/v1/datasources/:id/files              # list files in a data source
 POST   /api/v1/datasources/:id/files              # create file in a data source
-GET    /api/v1/datafiles/:id                      # read file
-PATCH  /api/v1/datafiles/:id                      # update file
-DELETE /api/v1/datafiles/:id                      # delete file
+GET    /api/v1/files/:id                          # read file
+PATCH  /api/v1/files/:id                          # update file
+GET    /api/v1/files/:id/delete-preview           # preview deletion impact
+DELETE /api/v1/files/:id                          # delete file
 ```
 
 
@@ -114,6 +120,7 @@ GET    /api/v1/infras/:id/providertypes           # list provider types for an i
 POST   /api/v1/infras/:id/providertypes           # create provider type
 GET    /api/v1/providertypes/:id                  # read provider type
 PATCH  /api/v1/providertypes/:id                  # update provider type
+GET    /api/v1/providertypes/:id/delete-preview   # preview deletion impact
 DELETE /api/v1/providertypes/:id                  # delete provider type
 POST   /api/v1/providertypes/:id/schemasync       # start schema syncing
 ```
@@ -129,6 +136,7 @@ GET    /api/v1/infras/:id/providers               # list providers for an infra
 POST   /api/v1/infras/:id/providers               # create provider
 GET    /api/v1/providers/:id                      # read provider
 PATCH  /api/v1/providers/:id                      # update provider
+GET    /api/v1/providers/:id/delete-preview       # preview deletion impact
 DELETE /api/v1/providers/:id                      # delete provider
 ```
 
@@ -145,6 +153,7 @@ GET    /api/v1/infras/:id/blocktemplates          # list block templates for an 
 POST   /api/v1/infras/:id/blocktemplates          # create block template
 GET    /api/v1/blocktemplates/:id                 # read block template
 PATCH  /api/v1/blocktemplates/:id                 # update block template
+GET    /api/v1/blocktemplates/:id/delete-preview  # preview deletion impact
 DELETE /api/v1/blocktemplates/:id                 # delete block template
 ```
 
@@ -171,6 +180,7 @@ GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (cus
 POST   /api/v1/tenants                            # create a tenant
 GET    /api/v1/tenants/:id                        # read tenant
 PATCH  /api/v1/tenants/:id                        # update tenant
+GET    /api/v1/tenants/:id/delete-preview         # preview deletion impact
 DELETE /api/v1/tenants/:id                        # delete tenant
 ```
 
@@ -186,6 +196,7 @@ GET    /api/v1/blocktemplates/:id/blocks          # list blocks in a template
 POST   /api/v1/tenants/:id/blocks                 # create block
 GET    /api/v1/blocks/:id                         # read block
 PATCH  /api/v1/blocks/:id                         # update block
+GET    /api/v1/blocks/:id/delete-preview          # preview deletion impact
 DELETE /api/v1/blocks/:id                         # delete block
 ```
 
@@ -194,6 +205,7 @@ DELETE /api/v1/blocks/:id                         # delete block
 ```
 GET    /api/v1/jobs                               # list jobs
 GET    /api/v1/jobs/:id                           # read job (status, logs)
+GET    /api/v1/jobs/:id/delete-preview            # preview deletion impact
 DELETE /api/v1/jobs/:id
 ```
 

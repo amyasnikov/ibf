@@ -87,6 +87,17 @@ func (ctrl *ProviderTypeController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *ProviderTypeController) deletePreview(r gin.IRouter) {
+	r.GET("/providertypes/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *ProviderTypeController) scheduleSchemaSync(r gin.IRouter) {
 	r.POST("/providertypes/:id/schemasync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		job, err := ctrl.svc.ScheduleSchemaSync(c.Request.Context(), caller, id)
@@ -104,5 +115,6 @@ func (ctrl *ProviderTypeController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 	ctrl.scheduleSchemaSync(r)
 }

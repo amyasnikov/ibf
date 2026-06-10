@@ -95,10 +95,22 @@ func (ctrl *InfraController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *InfraController) deletePreview(r gin.IRouter) {
+	r.GET("/infras/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *InfraController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 }

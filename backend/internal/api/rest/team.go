@@ -95,6 +95,17 @@ func (ctrl *TeamController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *TeamController) deletePreview(r gin.IRouter) {
+	r.GET("/teams/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *TeamController) listMembers(r gin.IRouter) {
 	r.GET("/teams/:id/members", func(c *gin.Context) {
 		id := extractID(c)
@@ -146,6 +157,7 @@ func (ctrl *TeamController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 	ctrl.listMembers(r)
 	ctrl.addMembers(r)
 	ctrl.removeMembers(r)
