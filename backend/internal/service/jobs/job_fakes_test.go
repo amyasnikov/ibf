@@ -4,16 +4,18 @@ import (
 	"context"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type fakeJobRepo struct {
-	countFunc    func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc  func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error)
-	getByIDFunc  func(ctx context.Context, id int64) (domainjob.Job, error)
-	updateFunc   func(ctx context.Context, jb domainjob.Job) error
-	startNewFunc func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
-	deleteFunc   func(ctx context.Context, id int64) error
+	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error)
+	getByIDFunc          func(ctx context.Context, id int64) (domainjob.Job, error)
+	updateFunc           func(ctx context.Context, jb domainjob.Job) error
+	startNewFunc         func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
 }
 
 func (f fakeJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -61,6 +63,13 @@ func (f fakeJobRepo) StartNew(ctx context.Context, wf domainjob.Workflow, argume
 		return f.startNewFunc(ctx, wf, arguments)
 	}
 	panic("StartNew not implemented")
+}
+
+func (f fakeJobRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeJobRepo) Delete(ctx context.Context, id int64) error {

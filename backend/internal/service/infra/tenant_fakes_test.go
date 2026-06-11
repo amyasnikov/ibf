@@ -23,8 +23,9 @@ type fakeInfraTenantRepo struct {
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
 	) (meta.WithMeta[domaininfra.InfraTenant], error)
-	updateFunc func(ctx context.Context, grantedToID *int64, t domaininfra.InfraTenant) error
-	deleteFunc func(ctx context.Context, id int64) error
+	updateFunc           func(ctx context.Context, grantedToID *int64, t domaininfra.InfraTenant) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
 }
 
 func (f fakeInfraTenantRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -83,6 +84,13 @@ func (f fakeInfraTenantRepo) Update(
 		return f.updateFunc(ctx, grantedToID, t)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
@@ -156,6 +164,10 @@ func (f fakeTenantTeamRepo) Create(ctx context.Context, t team.Team) (meta.WithM
 
 func (f fakeTenantTeamRepo) Update(ctx context.Context, t team.Team) error {
 	panic("Update not implemented")
+}
+
+func (f fakeTenantTeamRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeTenantTeamRepo) Delete(ctx context.Context, id int64) error {

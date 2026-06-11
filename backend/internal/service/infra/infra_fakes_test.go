@@ -20,8 +20,9 @@ type fakeInfraRepo struct {
 		teamID int64,
 		i domaininfra.Infra,
 	) (meta.WithMeta[domaininfra.Infra], error)
-	updateFunc func(ctx context.Context, teamID int64, i domaininfra.Infra) error
-	deleteFunc func(ctx context.Context, id int64) error
+	updateFunc           func(ctx context.Context, teamID int64, i domaininfra.Infra) error
+	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc           func(ctx context.Context, id int64) error
 }
 
 func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -73,6 +74,13 @@ func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.I
 		return f.updateFunc(ctx, teamID, i)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeInfraRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {

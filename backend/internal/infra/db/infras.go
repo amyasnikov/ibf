@@ -140,6 +140,57 @@ func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infr
 	return nil
 }
 
+func (r *InfraRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	queries := []struct {
+		entity meta.EntityType
+		query  string
+	}{
+		{
+			entity: meta.EntityTypeInfraTenant,
+			query: `SELECT id, name
+			 FROM infra_tenants
+			 WHERE infra_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeProviderType,
+			query: `SELECT id, name
+			 FROM provider_types
+			 WHERE infra_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeProvider,
+			query: `SELECT id, name
+			 FROM providers
+			 WHERE infra_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeBlockTemplate,
+			query: `SELECT id, name
+			 FROM block_templates
+			 WHERE infra_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeBlock,
+			query: `SELECT b.id, b.name
+			 FROM blocks b
+			 INNER JOIN infra_tenants it ON it.id = b.tenant_id
+			 WHERE it.infra_id = $1
+			 ORDER BY b.name, b.id`,
+		},
+	}
+	for _, q := range queries {
+		if err := appendDeletePreviewEntity(ctx, r.db, &cascadeDeleted, q.entity, q.query, id); err != nil {
+			return meta.DeletePreviewImpact{}, err
+		}
+	}
+	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+}
+
 func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infras WHERE id = $1", id)
 	if err != nil {

@@ -91,6 +91,17 @@ func (ctrl *DataSourceController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *DataSourceController) deletePreview(r gin.IRouter) {
+	r.GET("/datasources/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *DataSourceController) scheduleSync(r gin.IRouter) {
 	r.POST("/datasources/:id/sync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		job, err := ctrl.svc.ScheduleSync(c.Request.Context(), caller, id)
@@ -108,5 +119,6 @@ func (ctrl *DataSourceController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 	ctrl.scheduleSync(r)
 }

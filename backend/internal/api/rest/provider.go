@@ -87,10 +87,22 @@ func (ctrl *ProviderController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *ProviderController) deletePreview(r gin.IRouter) {
+	r.GET("/providers/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *ProviderController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 }

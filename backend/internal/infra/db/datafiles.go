@@ -290,6 +290,10 @@ func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.Dat
 	return nil
 }
 
+func (r *DataFileRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.NewDeletePreviewImpact(nil, nil), nil
+}
+
 func (r *DataFileRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM data_files WHERE id = $1", id)
 	if err != nil {

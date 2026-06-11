@@ -11,6 +11,7 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -148,6 +149,10 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *JobRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return meta.NewDeletePreviewImpact(nil, nil), nil
 }
 
 func (r *JobRepository) Delete(ctx context.Context, id int64) error {

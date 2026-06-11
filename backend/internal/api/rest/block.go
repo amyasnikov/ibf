@@ -106,6 +106,17 @@ func (ctrl *BlockController) delete(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *BlockController) deletePreview(r gin.IRouter) {
+	r.GET("/blocks/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, preview)
+		return nil
+	}))
+}
+
 func (ctrl *BlockController) Register(r gin.IRouter) {
 	ctrl.listByTenant(r)
 	ctrl.listByTemplate(r)
@@ -113,4 +124,5 @@ func (ctrl *BlockController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
+	ctrl.deletePreview(r)
 }

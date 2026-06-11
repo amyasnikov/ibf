@@ -111,6 +111,21 @@ func (s *JobRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *JobRepositorySuite) TestGetDeletePreviewIsEmpty() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		created, err := repo.StartNew(ctx, job.WorkflowSync, nil)
+		s.Require().NoError(err)
+
+		preview, err := repo.GetDeletePreview(ctx, created.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+		s.Empty(preview.PreventingDeletion.Entities)
+		s.Equal(0, preview.CascadeDeleted.Total)
+		s.Empty(preview.CascadeDeleted.Entities)
+	})
+}
+
 func (s *JobRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.JobRepository)) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

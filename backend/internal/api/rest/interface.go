@@ -33,6 +33,7 @@ type DataSourceService interface {
 	) (data.DataSourceCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request data.DataSourceUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ScheduleSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }
 
@@ -52,6 +53,7 @@ type DataFileService interface {
 	) (data.DataFileCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request data.DataFileUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type JobService interface {
@@ -61,6 +63,7 @@ type JobService interface {
 		opts ...repository.QueryOption,
 	) (service.ListContainer[jobs.Job], error)
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type Controller interface {
@@ -86,6 +89,7 @@ type UserService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.UserDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type TeamService interface {
@@ -94,6 +98,7 @@ type TeamService interface {
 	Create(ctx context.Context, caller user.User, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.TeamUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ListMembers(ctx context.Context, teamID int64) ([]auth.UserDTO, error)
 	AddMembers(ctx context.Context, caller user.User, teamID int64, request auth.TeamMembersRequest) error
 	RemoveMembers(ctx context.Context, caller user.User, teamID int64, request auth.TeamMembersRequest) error
@@ -105,6 +110,7 @@ type InfraService interface {
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type InfraTenantService interface {
@@ -117,6 +123,7 @@ type InfraTenantService interface {
 	) (infsvc.InfraTenantCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraTenantUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type ProviderService interface {
@@ -140,6 +147,7 @@ type ProviderService interface {
 		request providersvc.ProviderUpdateRequest,
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type ProviderTypeService interface {
@@ -163,6 +171,7 @@ type ProviderTypeService interface {
 		request providersvc.ProviderTypeUpdateRequest,
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ScheduleSchemaSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }
 
@@ -187,6 +196,7 @@ type BlockTemplateService interface {
 		request blocksvc.BlockTemplateUpdateRequest,
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type BlockService interface {
@@ -216,4 +226,5 @@ type BlockService interface {
 		request blocksvc.BlockUpdateRequest,
 	) error
 	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }

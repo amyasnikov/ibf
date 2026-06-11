@@ -126,6 +126,102 @@ func (r *TeamRepository) Update(ctx context.Context, t team.Team) error {
 	return nil
 }
 
+func (r *TeamRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	preventingDeletion := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&preventingDeletion,
+		meta.EntityTypeBlockTemplate,
+		`SELECT DISTINCT bt.id, bt.name
+		 FROM block_templates bt
+		 INNER JOIN data_sources ds
+		    ON ds.id = bt.iac_data_source_id
+		    OR ds.id = bt.validator_data_source
+		 WHERE ds.team_id = $1
+		 ORDER BY bt.name, bt.id`,
+		id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	queries := []struct {
+		entity meta.EntityType
+		query  string
+	}{
+		{
+			entity: meta.EntityTypeInfra,
+			query: `SELECT id, name
+			 FROM infras
+			 WHERE team_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeInfraTenant,
+			query: `SELECT it.id, it.name
+			 FROM infra_tenants it
+			 INNER JOIN infras i ON i.id = it.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY it.name, it.id`,
+		},
+		{
+			entity: meta.EntityTypeProviderType,
+			query: `SELECT pt.id, pt.name
+			 FROM provider_types pt
+			 INNER JOIN infras i ON i.id = pt.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY pt.name, pt.id`,
+		},
+		{
+			entity: meta.EntityTypeProvider,
+			query: `SELECT p.id, p.name
+			 FROM providers p
+			 INNER JOIN infras i ON i.id = p.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY p.name, p.id`,
+		},
+		{
+			entity: meta.EntityTypeBlockTemplate,
+			query: `SELECT bt.id, bt.name
+			 FROM block_templates bt
+			 INNER JOIN infras i ON i.id = bt.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY bt.name, bt.id`,
+		},
+		{
+			entity: meta.EntityTypeBlock,
+			query: `SELECT b.id, b.name
+			 FROM blocks b
+			 INNER JOIN infra_tenants it ON it.id = b.tenant_id
+			 INNER JOIN infras i ON i.id = it.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY b.name, b.id`,
+		},
+		{
+			entity: meta.EntityTypeDataSource,
+			query: `SELECT id, name
+			 FROM data_sources
+			 WHERE team_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeDataFile,
+			query: `SELECT df.id, df.path
+			 FROM data_files df
+			 INNER JOIN data_sources ds ON ds.id = df.data_source_id
+			 WHERE ds.team_id = $1
+			 ORDER BY df.path, df.id`,
+		},
+	}
+	for _, q := range queries {
+		if err := appendDeletePreviewEntity(ctx, r.db, &cascadeDeleted, q.entity, q.query, id); err != nil {
+			return meta.DeletePreviewImpact{}, err
+		}
+	}
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
+}
+
 func (r *TeamRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM teams WHERE id = $1", id)
 	if err != nil {

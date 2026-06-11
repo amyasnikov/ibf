@@ -104,10 +104,14 @@ func (e EntityValidationError) Error() string {
 	b.WriteString(e.Entity)
 	b.WriteString(" validation failed.")
 	for _, fieldError := range e.FieldErrors {
-		b.WriteString(" " + fieldError.Error() + ";")
+		b.WriteString(" ")
+		b.WriteString(fieldError.Error())
+		b.WriteString(";")
 	}
 	for _, generalError := range e.GeneralErrors {
-		b.WriteString(" " + generalError + ";")
+		b.WriteString(" ")
+		b.WriteString(generalError)
+		b.WriteString(";")
 	}
 	return b.String()
 }
@@ -159,7 +163,10 @@ func (e DuplicateFieldError) Error() string {
 	}
 	b.WriteString(" already exists:")
 	for key, val := range e.Fields {
-		b.WriteString(" " + key + "=" + val)
+		b.WriteString(" ")
+		b.WriteString(key)
+		b.WriteString("=")
+		b.WriteString(val)
 	}
 	return b.String()
 }

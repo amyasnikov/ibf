@@ -146,6 +146,24 @@ func (r *InfraTenantRepository) Update(
 	return nil
 }
 
+func (r *InfraTenantRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	cascadeDeleted := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&cascadeDeleted,
+		meta.EntityTypeBlock,
+		`SELECT id, name
+		 FROM blocks
+		 WHERE tenant_id = $1
+		 ORDER BY name, id`,
+		id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+}
+
 func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infra_tenants WHERE id = $1", id)
 	if err != nil {

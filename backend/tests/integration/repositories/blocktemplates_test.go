@@ -13,6 +13,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -287,6 +288,43 @@ func (s *BlockTemplateRepositorySuite) TestDeleteCascadesDynamicTemplateDependen
 		s.False(s.blockExists(rootBlockID))
 		s.False(s.blockExists(dependentBlockID))
 		s.False(s.blockExists(grandchildBlockID))
+	})
+}
+
+func (s *BlockTemplateRepositorySuite) TestGetDeletePreviewShowsDynamicTemplateAndBlockCascades() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
+		root, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
+		s.Require().NoError(err)
+		dependent, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("database", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: root.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}))
+		s.Require().NoError(err)
+		grandchild, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: dependent.Obj.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		}))
+		s.Require().NoError(err)
+		rootBlockID := s.createBlock(ctx, "network", root.Obj, map[string]any{})
+		dependentBlockID := s.createBlock(ctx, "database", dependent.Obj, map[string]any{})
+		grandchildBlockID := s.createBlock(ctx, "app", grandchild.Obj, map[string]any{})
+
+		preview, err := repo.GetDeletePreview(ctx, root.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+		blockTemplates, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlockTemplate)
+		s.Require().True(ok)
+		s.ElementsMatch([]int64{dependent.Obj.ID, grandchild.Obj.ID}, previewLinkIDs(blockTemplates))
+		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.ElementsMatch([]int64{rootBlockID, dependentBlockID, grandchildBlockID}, previewLinkIDs(blocks))
 	})
 }
 

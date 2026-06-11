@@ -13,6 +13,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -279,6 +280,61 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 		s.False(s.blockTemplateExists(templateDependent.ID))
 		s.False(s.blockExists(templateBlockID))
 		s.False(s.blockExists(templateDependentBlockID))
+	})
+}
+
+func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicCascades() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+		providerID := s.createProvider(ctx, "aws-main", created.Obj.ID)
+
+		providerBlockTemplate := s.createBlockTemplate(ctx, "external", []domblock.Field{})
+		providerBlockID := s.createBlock(ctx, "external", providerBlockTemplate, map[string]any{})
+		s.insertBlockProviderRelation(providerBlockID, providerID)
+		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: providerBlockTemplate.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		blockDependentID := s.createBlock(ctx, "external_child", blockDependentTemplate, map[string]any{
+			"parent": providerBlockID,
+		})
+
+		template := s.createBlockTemplate(
+			ctx,
+			"database",
+			s.newProviderTypeRelationFields(created.Obj.ID),
+		)
+		templateDependent := s.createBlockTemplate(ctx, "app", []domblock.Field{
+			domblock.BlockField{
+				BaseField:       domblock.BaseField{Name: "parent"},
+				BlockTemplateID: template.ID,
+				BlockAccessor:   "outputs.id",
+			},
+		})
+		templateBlockID := s.createBlock(ctx, "database", template, map[string]any{})
+		templateDependentBlockID := s.createBlock(ctx, "app", templateDependent, map[string]any{})
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(0, preview.PreventingDeletion.Total)
+
+		providers, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeProvider)
+		s.Require().True(ok)
+		s.Equal([]int64{providerID}, previewLinkIDs(providers))
+		blockTemplates, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlockTemplate)
+		s.Require().True(ok)
+		s.ElementsMatch([]int64{template.ID, templateDependent.ID}, previewLinkIDs(blockTemplates))
+		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.ElementsMatch(
+			[]int64{providerBlockID, blockDependentID, templateBlockID, templateDependentBlockID},
+			previewLinkIDs(blocks),
+		)
 	})
 }
 

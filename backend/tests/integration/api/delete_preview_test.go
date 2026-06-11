@@ -1,0 +1,349 @@
+//go:build integration
+
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+)
+
+type DeletePreviewAPISuite struct {
+	helpers.APISuite
+	http httpHelpers
+	ids  deletePreviewIDs
+}
+
+type deletePreviewIDs struct {
+	userID          int64
+	teamID          int64
+	infraID         int64
+	tenantID        int64
+	dataSourceID    int64
+	dataFileID      int64
+	providerTypeID  int64
+	providerID      int64
+	blockTemplateID int64
+	blockID         int64
+	jobID           int64
+}
+
+func (s *DeletePreviewAPISuite) SetupTest() {
+	s.TruncateTables(
+		"dynamic_relations",
+		"blocks",
+		"block_templates",
+		"data_files",
+		"data_sources",
+		"providers",
+		"provider_types",
+		"jobs",
+		"infra_tenants",
+		"infras",
+		"team_users",
+		"teams",
+		"sessions",
+		"users",
+	)
+	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
+	s.ids = s.createDeletePreviewFixture()
+}
+
+func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
+	tests := []struct {
+		name       string
+		path       string
+		entityType meta.EntityType
+		id         int64
+		label      string
+	}{
+		{
+			name:       "user",
+			path:       fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID),
+			entityType: meta.EntityTypeUser,
+			id:         s.ids.userID,
+			label:      "alice",
+		},
+		{
+			name:       "team",
+			path:       fmt.Sprintf("/api/v1/teams/%d/delete-preview", s.ids.teamID),
+			entityType: meta.EntityTypeTeam,
+			id:         s.ids.teamID,
+			label:      "TST",
+		},
+		{
+			name:       "infra",
+			path:       fmt.Sprintf("/api/v1/infras/%d/delete-preview", s.ids.infraID),
+			entityType: meta.EntityTypeInfra,
+			id:         s.ids.infraID,
+			label:      "core",
+		},
+		{
+			name:       "tenant",
+			path:       fmt.Sprintf("/api/v1/tenants/%d/delete-preview", s.ids.tenantID),
+			entityType: meta.EntityTypeInfraTenant,
+			id:         s.ids.tenantID,
+			label:      "prod",
+		},
+		{
+			name:       "data source",
+			path:       fmt.Sprintf("/api/v1/datasources/%d/delete-preview", s.ids.dataSourceID),
+			entityType: meta.EntityTypeDataSource,
+			id:         s.ids.dataSourceID,
+			label:      "modules",
+		},
+		{
+			name:       "data file",
+			path:       fmt.Sprintf("/api/v1/files/%d/delete-preview", s.ids.dataFileID),
+			entityType: meta.EntityTypeDataFile,
+			id:         s.ids.dataFileID,
+			label:      "main.tf",
+		},
+		{
+			name:       "provider type",
+			path:       fmt.Sprintf("/api/v1/providertypes/%d/delete-preview", s.ids.providerTypeID),
+			entityType: meta.EntityTypeProviderType,
+			id:         s.ids.providerTypeID,
+			label:      "aws",
+		},
+		{
+			name:       "provider",
+			path:       fmt.Sprintf("/api/v1/providers/%d/delete-preview", s.ids.providerID),
+			entityType: meta.EntityTypeProvider,
+			id:         s.ids.providerID,
+			label:      "aws-main",
+		},
+		{
+			name:       "block template",
+			path:       fmt.Sprintf("/api/v1/blocktemplates/%d/delete-preview", s.ids.blockTemplateID),
+			entityType: meta.EntityTypeBlockTemplate,
+			id:         s.ids.blockTemplateID,
+			label:      "network",
+		},
+		{
+			name:       "block",
+			path:       fmt.Sprintf("/api/v1/blocks/%d/delete-preview", s.ids.blockID),
+			entityType: meta.EntityTypeBlock,
+			id:         s.ids.blockID,
+			label:      "prod_network",
+		},
+		{
+			name:       "job",
+			path:       fmt.Sprintf("/api/v1/jobs/%d/delete-preview", s.ids.jobID),
+			entityType: meta.EntityTypeJob,
+			id:         s.ids.jobID,
+			label:      "sync",
+		},
+	}
+
+	for _, test := range tests {
+		s.Run(test.name, func() {
+			got, _ := s.fetchDeletePreview(test.path)
+
+			s.Equal(test.entityType, got.Target.Entity)
+			s.Equal(test.id, got.Target.ID)
+			s.Equal(test.label, got.Target.Name)
+		})
+	}
+}
+
+func (s *DeletePreviewAPISuite) TestUserDeletePreviewIsEmpty() {
+	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID))
+
+	s.True(got.CanDelete)
+	s.Equal(0, got.PreventingDeletion.Total)
+	s.Empty(got.PreventingDeletion.Entities)
+	s.Equal(0, got.CascadeDeleted.Total)
+	s.Empty(got.CascadeDeleted.Entities)
+}
+
+func (s *DeletePreviewAPISuite) TestDataSourceDeletePreviewShowsBlockersAndCascades() {
+	got, raw := s.fetchDeletePreview(fmt.Sprintf("/api/v1/datasources/%d/delete-preview", s.ids.dataSourceID))
+
+	s.False(got.CanDelete)
+	s.Equal(1, got.PreventingDeletion.Total)
+	blockTemplates := s.requirePreviewEntity(got.PreventingDeletion, meta.EntityTypeBlockTemplate)
+	s.Equal(1, blockTemplates.Total)
+	s.Require().Len(blockTemplates.Items, 1)
+	s.Equal(s.ids.blockTemplateID, blockTemplates.Items[0].ID)
+	s.Equal("network", blockTemplates.Items[0].Name)
+
+	s.Equal(1, got.CascadeDeleted.Total)
+	dataFiles := s.requirePreviewEntity(got.CascadeDeleted, meta.EntityTypeDataFile)
+	s.Equal(1, dataFiles.Total)
+	s.Require().Len(dataFiles.Items, 1)
+	s.Equal(s.ids.dataFileID, dataFiles.Items[0].ID)
+	s.Equal("main.tf", dataFiles.Items[0].Name)
+
+	encoded := string(raw)
+	s.NotContains(encoded, `"groups"`)
+	s.NotContains(encoded, `"source"`)
+	s.NotContains(encoded, `"reasons"`)
+	s.NotContains(encoded, `"via"`)
+}
+
+func (s *DeletePreviewAPISuite) fetchDeletePreview(path string) (meta.DeletePreview, []byte) {
+	resp := s.http.get(path)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	body, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+
+	var got meta.DeletePreview
+	s.Require().NoError(json.Unmarshal(body, &got))
+	return got, body
+}
+
+func (s *DeletePreviewAPISuite) requirePreviewEntity(
+	section meta.DeletePreviewSection,
+	entity meta.EntityType,
+) meta.DeletePreviewEntity {
+	for _, item := range section.Entities {
+		if item.Entity == entity {
+			return item
+		}
+	}
+	s.Require().Failf("preview entity not found", "entity %s not found", entity)
+	return meta.DeletePreviewEntity{}
+}
+
+func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
+	ctx := s.Ctx
+	var ids deletePreviewIDs
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO users (username, email, password_hash, is_superuser)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		"alice",
+		"alice@example.com",
+		"unused",
+		false,
+	).Scan(&ids.userID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO teams (short_name, full_name)
+		 VALUES ($1, $2)
+		 RETURNING id`,
+		"TST",
+		"Test Team",
+	).Scan(&ids.teamID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO infras (team_id, name, description, executable, type)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		ids.teamID,
+		"core",
+		"Core infra",
+		"/usr/bin/terraform",
+		"terraform",
+	).Scan(&ids.infraID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		ids.infraID,
+		"prod",
+		"prd",
+	).Scan(&ids.tenantID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO jobs (workflow, status)
+		 VALUES ($1, $2)
+		 RETURNING id`,
+		"sync",
+		"queued",
+	).Scan(&ids.jobID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_sources (team_id, name, type)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		ids.teamID,
+		"modules",
+		"local",
+	).Scan(&ids.dataSourceID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO data_files (data_source_id, path, data, checksum)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		ids.dataSourceID,
+		"main.tf",
+		[]byte("data"),
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	).Scan(&ids.dataFileID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		ids.infraID,
+		"aws",
+		"hashicorp/aws",
+		"1.0.0",
+	).Scan(&ids.providerTypeID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO providers (infra_id, provider_type_id, name)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		ids.infraID,
+		ids.providerTypeID,
+		"aws-main",
+	).Scan(&ids.providerID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO block_templates (
+			infra_id,
+			name,
+			validator_type,
+			iac_data_source_id,
+			iac_path
+		)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id`,
+		ids.infraID,
+		"network",
+		"",
+		ids.dataSourceID,
+		"modules/network",
+	).Scan(&ids.blockTemplateID))
+
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO blocks (name, tenant_id, block_template_id, requires_validation)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		"prod_network",
+		ids.tenantID,
+		ids.blockTemplateID,
+		false,
+	).Scan(&ids.blockID))
+
+	return ids
+}
+
+func TestDeletePreviewAPISuite(t *testing.T) {
+	suite.Run(t, new(DeletePreviewAPISuite))
+}

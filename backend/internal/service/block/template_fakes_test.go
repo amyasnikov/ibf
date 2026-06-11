@@ -23,6 +23,7 @@ type fakeBlockTemplateRepo struct {
 	findCircularDependenciesFunc func(ctx context.Context, infraID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
 	updateFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
+	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
 }
 
@@ -110,6 +111,13 @@ func (f fakeBlockTemplateRepo) Update(
 	panic("Update not implemented")
 }
 
+func (f fakeBlockTemplateRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
+}
+
 func (f fakeBlockTemplateRepo) Delete(ctx context.Context, id int64) error {
 	if f.deleteFunc != nil {
 		return f.deleteFunc(ctx, id)
@@ -154,6 +162,10 @@ func (f fakeProviderTypeRepo) Update(ctx context.Context, pt domainprovider.Prov
 
 func (f fakeProviderTypeRepo) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
 	panic("UpdateFields not implemented")
+}
+
+func (f fakeProviderTypeRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeProviderTypeRepo) Delete(ctx context.Context, id int64) error {
@@ -220,6 +232,10 @@ func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDat
 
 func (f fakeDataSourceRepo) UpdateFields(ctx context.Context, id int64, fields ...repository.Field) error {
 	panic("UpdateFields not implemented")
+}
+
+func (f fakeDataSourceRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
@@ -301,6 +317,10 @@ func (f fakeDataFileRepo) Create(
 
 func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFile) error {
 	panic("Update not implemented")
+}
+
+func (f fakeDataFileRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {

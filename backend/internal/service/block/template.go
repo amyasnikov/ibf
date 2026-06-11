@@ -197,6 +197,41 @@ func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id 
 	})
 }
 
+func (s *BlockTemplateService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res meta.DeletePreview, e error) {
+	e = s.withUoW(ctx, func(uow BlockTemplateUoW) error {
+		item, err := uow.BlockTemplateRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireOwner(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		impact, err := uow.BlockTemplateRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = meta.NewDeletePreview(
+			meta.DeletePreviewTarget{
+				Entity: meta.EntityTypeBlockTemplate,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.Name,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func (s *BlockTemplateService) validate(
 	ctx context.Context,
 	uow BlockTemplateUoW,

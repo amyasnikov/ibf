@@ -25,6 +25,7 @@ type fakeBlockRepo struct {
 	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
 	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) error
+	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
 }
 
@@ -108,6 +109,13 @@ func (f fakeBlockRepo) Update(ctx context.Context, tenantID int64, b domblock.Bl
 	panic("Update not implemented")
 }
 
+func (f fakeBlockRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	if f.getDeletePreviewFunc != nil {
+		return f.getDeletePreviewFunc(ctx, id)
+	}
+	panic("GetDeletePreview not implemented")
+}
+
 func (f fakeBlockRepo) Delete(ctx context.Context, id int64) error {
 	if f.deleteFunc != nil {
 		return f.deleteFunc(ctx, id)
@@ -148,6 +156,10 @@ func (f fakeProviderRepo) Create(
 
 func (f fakeProviderRepo) Update(ctx context.Context, p domainprovider.Provider) error {
 	panic("Update not implemented")
+}
+
+func (f fakeProviderRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeProviderRepo) Delete(ctx context.Context, id int64) error {
@@ -203,6 +215,10 @@ func (f fakeInfraTenantRepo) Create(
 
 func (f fakeInfraTenantRepo) Update(ctx context.Context, grantedToID *int64, t infra.InfraTenant) error {
 	panic("Update not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {

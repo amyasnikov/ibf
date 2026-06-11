@@ -133,6 +133,36 @@ func (s *TeamService) Delete(ctx context.Context, caller user.User, id int64) er
 	})
 }
 
+func (s *TeamService) DeletePreview(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+) (res meta.DeletePreview, e error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
+	}
+	e = s.withUoW(ctx, func(uow TeamUoW) error {
+		item, err := uow.TeamRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		impact, err := uow.TeamRepo().GetDeletePreview(ctx, id)
+		if err != nil {
+			return err
+		}
+		res = meta.NewDeletePreview(
+			meta.DeletePreviewTarget{
+				Entity: meta.EntityTypeTeam,
+				ID:     item.Obj.ID,
+				Name:   item.Obj.ShortName,
+			},
+			impact,
+		)
+		return nil
+	})
+	return res, e
+}
+
 func (s *TeamService) ListMembers(ctx context.Context, teamID int64) (res []UserDTO, e error) {
 	e = s.withUoW(ctx, func(uow TeamUoW) error {
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
