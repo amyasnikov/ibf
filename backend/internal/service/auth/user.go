@@ -141,6 +141,15 @@ func (s *UserService) Update(
 	})
 }
 
+func (s *UserService) Delete(ctx context.Context, caller user.User, id int64) error {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return err
+	}
+	return s.withUoWTX(ctx, func(uow UserUoW) error {
+		return uow.UserRepo().Delete(ctx, id)
+	})
+}
+
 func (s *UserService) DeletePreview(
 	ctx context.Context,
 	caller user.User,

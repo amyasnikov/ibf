@@ -89,6 +89,7 @@ type UserService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.UserDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
+	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 

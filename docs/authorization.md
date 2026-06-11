@@ -12,7 +12,7 @@ Team is a group of users (a user typically should be in one team only but except
 
 - Team can grant other team government over an instance of infra tenant. This means the guest team has full control over child entities of an infra tenant like block and dependency.
 
-- Only superusers can create other users and assign them to team(s)
+- Only superusers can create/delete users, assign them to team(s), update another user's email/password, or update superuser status. Users can update their own email and password.
 
 
 Read permission rules implemented in the code:

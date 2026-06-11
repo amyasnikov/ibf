@@ -152,6 +152,15 @@ func (s *AuthAPISuite) PatchJSONWithClient(client *http.Client, path string, bod
 	return resp
 }
 
+// DeleteWithClient sends a DELETE request using the given client.
+func (s *AuthAPISuite) DeleteWithClient(client *http.Client, path string) *http.Response {
+	req, err := http.NewRequest(http.MethodDelete, s.BaseURL+path, nil)
+	s.Require().NoError(err)
+	resp, err := client.Do(req)
+	s.Require().NoError(err)
+	return resp
+}
+
 // GetWithClient sends a GET request using the given client.
 func (s *AuthAPISuite) GetWithClient(client *http.Client, path string) *http.Response {
 	resp, err := client.Get(s.BaseURL + path)

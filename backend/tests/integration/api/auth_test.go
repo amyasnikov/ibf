@@ -288,6 +288,38 @@ func (s *AuthAPISuite) TestUpdateOtherUserByNonSuperuserRejected() {
 	s.Equal(http.StatusForbidden, resp.StatusCode)
 }
 
+func (s *AuthAPISuite) TestDeleteUserBySuperuser() {
+	s.CreateUser(context.Background(), "admin", "admin@example.com", "password123", true)
+	bobID := s.CreateUser(context.Background(), "bob", "bob@example.com", "password123", false)
+
+	client := s.LoginAs("admin", "password123")
+
+	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	defer getResp.Body.Close()
+	s.Equal(http.StatusNotFound, getResp.StatusCode)
+}
+
+func (s *AuthAPISuite) TestDeleteUserByNonSuperuserRejected() {
+	s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
+	bobID := s.CreateUser(context.Background(), "bob", "bob@example.com", "password123", false)
+
+	client := s.LoginAs("alice", "password123")
+
+	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusForbidden, resp.StatusCode)
+
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	defer getResp.Body.Close()
+	s.Equal(http.StatusOK, getResp.StatusCode)
+}
+
 // --- Types ---
 
 type loginResponse struct {

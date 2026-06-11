@@ -316,3 +316,52 @@ func TestUserService_UpdateIsSuperuserNonSuperuserRejected(t *testing.T) {
 	})
 	assert.ErrorContains(t, err, "only superusers")
 }
+
+func TestUserService_Delete(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	var deletedID int64
+	userRepo := fakeUserRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			deletedID = id
+			return nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	err := svc.Delete(ctx, caller, 42)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(42), deletedID)
+}
+
+func TestUserService_DeleteNonSuperuserRejected(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+
+	caller := user.User{ID: 1, IsSuperuser: false}
+	err := svc.Delete(ctx, caller, 42)
+	assert.ErrorContains(t, err, "only superusers")
+}
+
+func TestUserService_DeletePropagatesError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	userRepo := fakeUserRepo{
+		deleteFunc: func(ctx context.Context, id int64) error {
+			return errors.New("delete failed")
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+
+	caller := user.User{ID: 1, IsSuperuser: true}
+	err := svc.Delete(ctx, caller, 1)
+	assert.ErrorContains(t, err, "delete failed")
+}
