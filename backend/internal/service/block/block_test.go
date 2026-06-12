@@ -471,6 +471,45 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	)
 }
 
+func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	checkedLock := false
+	created := false
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					created = true
+					return meta.WithMeta[domblock.Block]{}, nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return metaInfraTenant(4, 3), nil
+				},
+				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+					checkedLock = true
+					assert.Equal(t, int64(4), tenantID)
+					return meta.NewConflictError("infra tenant is locked")
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+		Name:            "network",
+		BlockTemplateID: 10,
+		Values:          map[string]any{"region": "eu-central-1"},
+	})
+
+	assertConflictError(t, err)
+	assert.True(t, checkedLock)
+	assert.False(t, created)
+}
+
 func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 	t.Parallel()
 
@@ -500,6 +539,40 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 
 	require.Error(t, err)
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
+}
+
+func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	updated := false
+	blk := validDomainBlock()
+	name := "prd_router"
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+					updated = true
+					return nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+					assert.Equal(t, int64(4), tenantID)
+					return meta.NewConflictError("infra tenant is locked")
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{Name: &name})
+
+	assertConflictError(t, err)
+	assert.False(t, updated)
 }
 
 func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
@@ -655,4 +728,50 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 	err = svc.Delete(ctx, blockCaller, 20)
 	require.NoError(t, err)
 	assert.Equal(t, 2, authCalls)
+}
+
+func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	deleted := false
+	blk := validDomainBlock()
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				deleteFunc: func(ctx context.Context, id int64) error {
+					deleted = true
+					return nil
+				},
+			},
+			infraTenantRepo: fakeInfraTenantRepo{
+				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+					assert.Equal(t, int64(4), tenantID)
+					return meta.NewConflictError("infra tenant is locked")
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Delete(ctx, blockCaller, 20)
+
+	assertConflictError(t, err)
+	assert.False(t, deleted)
+}
+
+type expectedError interface {
+	ErrorKind() meta.ErrorKind
+}
+
+func assertConflictError(t *testing.T, err error) {
+	t.Helper()
+
+	var e expectedError
+	if assert.ErrorAs(t, err, &e) {
+		assert.Equal(t, meta.ErrorKindConflict, e.ErrorKind())
+	}
 }

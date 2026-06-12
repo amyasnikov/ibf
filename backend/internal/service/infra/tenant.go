@@ -144,6 +144,9 @@ func (s *InfraTenantService) Update(
 		if !changes {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
 		}
+		if err := uow.InfraTenantRepo().EnsureTenantUnlocked(ctx, id); err != nil {
+			return err
+		}
 		if err := t.Validate(); err != nil {
 			return err
 		}
@@ -158,6 +161,9 @@ func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id in
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		if err := uow.InfraTenantRepo().EnsureTenantUnlocked(ctx, id); err != nil {
 			return err
 		}
 		return uow.InfraTenantRepo().Delete(ctx, id)

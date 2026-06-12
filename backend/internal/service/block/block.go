@@ -133,6 +133,9 @@ func (s *BlockService) Create(
 		); err != nil {
 			return err
 		}
+		if err := uow.InfraTenantRepo().EnsureTenantUnlocked(ctx, tenantID); err != nil {
+			return err
+		}
 		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, request.BlockTemplateID)
 		if err != nil {
 			return err
@@ -196,6 +199,9 @@ func (s *BlockService) Update(
 			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
 		}
 
+		if err := uow.InfraTenantRepo().EnsureTenantUnlocked(ctx, blk.Tenant.ID); err != nil {
+			return err
+		}
 		tenant, err := uow.InfraTenantRepo().GetByID(ctx, blk.Tenant.ID)
 		if err != nil {
 			return err
@@ -220,6 +226,9 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 			caller,
 			item.Obj,
 		); err != nil {
+			return err
+		}
+		if err := uow.InfraTenantRepo().EnsureTenantUnlocked(ctx, item.Obj.Tenant.ID); err != nil {
 			return err
 		}
 		return uow.BlockRepo().Delete(ctx, id)

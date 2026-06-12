@@ -221,3 +221,93 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "no changes")
 }
+
+func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	updated := false
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return meta.NewMeta(domaininfra.InfraTenant{
+					ID:           id,
+					Name:         "prod",
+					Deduplicator: "prd",
+					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+				}, now, now), nil
+			},
+			ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+				assert.Equal(t, int64(30), tenantID)
+				return meta.NewConflictError("infra tenant is locked")
+			},
+			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+				updated = true
+				return nil
+			},
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(uow, nil),
+		withInfraTenantUoW(uow, nil),
+		fakeTenantAuthorizer{},
+	)
+	name := "dev"
+
+	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{Name: &name})
+
+	assertConflictError(t, err)
+	assert.False(t, updated)
+}
+
+func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	deleted := false
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return meta.NewMeta(domaininfra.InfraTenant{
+					ID:           id,
+					Name:         "prod",
+					Deduplicator: "prd",
+					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+				}, now, now), nil
+			},
+			ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+				assert.Equal(t, int64(30), tenantID)
+				return meta.NewConflictError("infra tenant is locked")
+			},
+			deleteFunc: func(ctx context.Context, id int64) error {
+				deleted = true
+				return nil
+			},
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(uow, nil),
+		withInfraTenantUoW(uow, nil),
+		fakeTenantAuthorizer{},
+	)
+
+	err := svc.Delete(ctx, infraTenantCaller, 30)
+
+	assertConflictError(t, err)
+	assert.False(t, deleted)
+}
+
+type expectedError interface {
+	ErrorKind() meta.ErrorKind
+}
+
+func assertConflictError(t *testing.T, err error) {
+	t.Helper()
+
+	var e expectedError
+	if assert.ErrorAs(t, err, &e) {
+		assert.Equal(t, meta.ErrorKindConflict, e.ErrorKind())
+	}
+}

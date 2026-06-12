@@ -91,6 +91,71 @@ func (r *InfraTenantRepository) GetByID(
 	return scanInfraTenant(row)
 }
 
+func (r *InfraTenantRepository) AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error {
+	if err := lockInfraTenantRow(ctx, r.db, lock.TenantID); err != nil {
+		return err
+	}
+	if err := deleteStaleTenantLock(ctx, r.db, lock.TenantID); err != nil {
+		return err
+	}
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		`INSERT INTO infra_tenant_locks (
+			tenant_id,
+			locked_by_user_id,
+			job_id,
+			reason,
+			created_at,
+			expires_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (tenant_id) DO NOTHING`,
+		lock.TenantID,
+		lock.LockedByUserID,
+		lock.JobID,
+		string(lock.Reason),
+		lock.CreatedAt,
+		lock.ExpiresAt,
+	)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return meta.NewConflictError("infra tenant is locked")
+	}
+	return nil
+}
+
+func (r *InfraTenantRepository) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
+	_, err := r.db.getExec().Exec(ctx, "DELETE FROM infra_tenant_locks WHERE tenant_id = $1", tenantID)
+	return err
+}
+
+func (r *InfraTenantRepository) EnsureTenantUnlocked(ctx context.Context, tenantID int64) error {
+	if err := lockInfraTenantRow(ctx, r.db, tenantID); err != nil {
+		return err
+	}
+	if err := deleteStaleTenantLock(ctx, r.db, tenantID); err != nil {
+		return err
+	}
+	var locked bool
+	if err := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT EXISTS (
+			SELECT 1
+			FROM infra_tenant_locks
+			WHERE tenant_id = $1
+		)`,
+		tenantID,
+	).Scan(&locked); err != nil {
+		return err
+	}
+	if locked {
+		return meta.NewConflictError("infra tenant is locked")
+	}
+	return nil
+}
+
 func (r *InfraTenantRepository) Create(
 	ctx context.Context,
 	grantedToID *int64,
@@ -173,6 +238,31 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func lockInfraTenantRow(ctx context.Context, db *connProxy, tenantID int64) error {
+	var id int64
+	err := db.getExec().QueryRow(
+		ctx,
+		"SELECT id FROM infra_tenants WHERE id = $1 FOR UPDATE",
+		tenantID,
+	).Scan(&id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return repository.ErrNotFound
+		}
+		return err
+	}
+	return nil
+}
+
+func deleteStaleTenantLock(ctx context.Context, db *connProxy, tenantID int64) error {
+	_, err := db.getExec().Exec(
+		ctx,
+		"DELETE FROM infra_tenant_locks WHERE tenant_id = $1 AND expires_at <= NOW()",
+		tenantID,
+	)
+	return err
 }
 
 func baseInfraTenantSelect() pgSelectQuery {
