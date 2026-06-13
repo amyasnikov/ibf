@@ -286,8 +286,8 @@ func callService[T any](callable func() (T, error)) api.APIAnswer {
 		switch e.ErrorKind() {
 		case meta.ErrorKindAuthorization:
 			return badAnswer(403, "access denied")
-		case meta.ErrorKindConflict:
-			return badAnswer(409, "conflict")
+		case meta.ErrorKindDeletionBlocked:
+			return badAnswer(409, "deletion blocked")
 		}
 	}
 	return badAnswer(500, err.Error())

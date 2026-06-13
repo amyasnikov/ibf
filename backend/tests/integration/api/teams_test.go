@@ -36,8 +36,8 @@ func (s *TeamAPISuite) TestCreateTeamValidationFailed() {
 	resp := s.http.postJSON("/api/v1/teams", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *TeamAPISuite) TestCreateTeamDuplicateError() {
@@ -51,8 +51,8 @@ func (s *TeamAPISuite) TestCreateTeamDuplicateError() {
 	resp := s.http.postJSON("/api/v1/teams", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *TeamAPISuite) TestCreateTeamHappyPath() {
@@ -88,8 +88,8 @@ func (s *TeamAPISuite) TestUpdateTeamValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", id), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *TeamAPISuite) TestUpdateTeamDuplicateError() {
@@ -103,8 +103,8 @@ func (s *TeamAPISuite) TestUpdateTeamDuplicateError() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", firstID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *TeamAPISuite) TestUpdateTeamHappyPath() {
@@ -129,7 +129,7 @@ func (s *TeamAPISuite) TestDeleteTeamValidationFailed() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "invalid id")
+	s.assertError(resp, "malformed")
 }
 
 func (s *TeamAPISuite) TestDeleteTeamHappyPath() {
@@ -291,7 +291,7 @@ func (s *TeamAPISuite) assertDistinctTeamPages(
 func (s *TeamAPISuite) assertError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *TeamAPISuite) createTeamViaRepo(ctx context.Context, shortName, fullName string) int64 {

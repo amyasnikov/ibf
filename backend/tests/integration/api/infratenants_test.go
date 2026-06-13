@@ -90,8 +90,8 @@ func (s *InfraTenantAPISuite) TestCreateTenantValidationFailed() {
 	resp := s.http.postJSON("/api/v1/tenants", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertTenantError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertTenantError(resp, "validation")
 }
 
 func (s *InfraTenantAPISuite) TestCreateTenantRejectsInvalidGrant() {
@@ -130,7 +130,7 @@ func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidGrant() {
 		"granted_to": 0,
 	})
 	defer resp.Body.Close()
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 }
 
 func (s *InfraTenantAPISuite) TestPatchTenantHappyPath() {
@@ -236,7 +236,7 @@ func (s *InfraTenantAPISuite) fetchTenantsQuery(q url.Values) listResponse[tenan
 func (s *InfraTenantAPISuite) assertTenantError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *InfraTenantAPISuite) createTenantViaRepo(

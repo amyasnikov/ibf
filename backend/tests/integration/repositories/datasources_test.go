@@ -147,7 +147,7 @@ func (s *DataSourceRepositorySuite) TestDelete() {
 	})
 }
 
-func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsIaCDataSource() {
+func (s *DataSourceRepositorySuite) TestDeleteBlockedWhenUsedAsIaCDataSource() {
 	ctx := context.Background()
 	var dsID int64
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
@@ -158,7 +158,7 @@ func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsIaCDataSource() 
 		s.insertBlockTemplate(ctx, "network", infraID, dsID, nil)
 
 		err = repo.Delete(ctx, dsID)
-		s.requireConflict(err)
+		s.requireDeletionBlocked(err)
 	})
 }
 
@@ -188,7 +188,7 @@ func (s *DataSourceRepositorySuite) TestGetDeletePreviewShowsBlockersAndCascades
 	})
 }
 
-func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsValidatorDataSource() {
+func (s *DataSourceRepositorySuite) TestDeleteBlockedWhenUsedAsValidatorDataSource() {
 	ctx := context.Background()
 	var validatorDSID int64
 	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
@@ -201,7 +201,7 @@ func (s *DataSourceRepositorySuite) TestDeleteConflictWhenUsedAsValidatorDataSou
 		s.insertBlockTemplate(ctx, "network", infraID, moduleDS.Obj.ID, &validatorDSID)
 
 		err = repo.Delete(ctx, validatorDSID)
-		s.requireConflict(err)
+		s.requireDeletionBlocked(err)
 	})
 }
 
@@ -281,12 +281,12 @@ func (s *DataSourceRepositorySuite) insertBlockTemplate(
 	return id
 }
 
-func (s *DataSourceRepositorySuite) requireConflict(err error) {
+func (s *DataSourceRepositorySuite) requireDeletionBlocked(err error) {
 	var expected interface {
 		ErrorKind() meta.ErrorKind
 	}
 	s.Require().ErrorAs(err, &expected)
-	s.Equal(meta.ErrorKindConflict, expected.ErrorKind())
+	s.Equal(meta.ErrorKindDeletionBlocked, expected.ErrorKind())
 }
 
 func (s *DataSourceRepositorySuite) containsDataSourceNames(

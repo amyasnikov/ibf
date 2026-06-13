@@ -43,8 +43,8 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
@@ -63,8 +63,8 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *InfraAPISuite) TestCreateInfraHappyPath() {
@@ -150,8 +150,8 @@ func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
@@ -200,8 +200,8 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
@@ -209,7 +209,7 @@ func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "invalid id")
+	s.assertError(resp, "malformed")
 }
 
 func (s *InfraAPISuite) TestDeleteInfraHappyPath() {
@@ -376,7 +376,7 @@ func (s *InfraAPISuite) assertDistinctInfraPages(first []infraListResponse, seco
 func (s *InfraAPISuite) assertError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *InfraAPISuite) createInfraViaRepo(

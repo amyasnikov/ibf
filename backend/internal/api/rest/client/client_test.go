@@ -55,14 +55,14 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	}
 }
 
-func TestCallServiceConflictError(t *testing.T) {
+func TestCallServiceDeletionBlockedError(t *testing.T) {
 	answer := callService(func() (any, error) {
-		return nil, meta.NewConflictError("data source is used")
+		return nil, meta.NewDeletionBlockedError("data source is used")
 	})
 
 	assert.False(t, answer.Ok)
 	assert.Equal(t, uint(409), answer.Status)
-	assert.Equal(t, map[string]string{"error": "conflict"}, answer.Data)
+	assert.Equal(t, map[string]string{"error": "deletion blocked"}, answer.Data)
 }
 
 func TestApiClient_PublicTenantDetail(t *testing.T) {

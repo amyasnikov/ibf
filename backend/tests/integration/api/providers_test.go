@@ -48,8 +48,8 @@ func (s *ProviderAPISuite) TestCreateProviderValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providers", s.infraID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertProviderError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertProviderError(resp, "validation")
 }
 
 func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
@@ -95,8 +95,8 @@ func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providers/%d", id), providerUpdateRequest{})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertProviderError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertProviderError(resp, "validation")
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
@@ -223,7 +223,7 @@ func (s *ProviderAPISuite) fetchProvidersQuery(q url.Values) listResponse[provid
 func (s *ProviderAPISuite) assertProviderError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *ProviderAPISuite) createProviderViaRepo(ctx context.Context, name string, values json.RawMessage) int64 {

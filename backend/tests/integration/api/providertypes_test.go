@@ -42,8 +42,8 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
@@ -109,8 +109,8 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providertypes/%d", id), providerTypeUpdateRequest{})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
@@ -162,8 +162,8 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing(
 	)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *ProviderTypeAPISuite) TestDeleteProviderTypeHappyPath() {
@@ -288,7 +288,7 @@ func (s *ProviderTypeAPISuite) fetchProviderTypesQuery(q url.Values) listRespons
 func (s *ProviderTypeAPISuite) assertError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *ProviderTypeAPISuite) createProviderTypeViaRepo(

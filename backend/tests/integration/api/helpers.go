@@ -23,7 +23,7 @@ type jsonLink struct {
 }
 
 type errorResponse struct {
-	Error string `json:"error"`
+	Category string `json:"category"`
 }
 
 type httpHelpers struct {

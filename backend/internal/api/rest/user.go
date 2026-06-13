@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 )
@@ -58,7 +59,8 @@ func (ctrl *UserController) create(r gin.IRouter) {
 	r.POST("/users", func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
+			c.JSON(int(apiErr.Code), apiErr)
 			return
 		}
 		var request auth.UserCreateRequest
@@ -83,7 +85,8 @@ func (ctrl *UserController) update(r gin.IRouter) {
 		}
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
+			c.JSON(int(apiErr.Code), apiErr)
 			return
 		}
 		var request auth.UserUpdateRequest

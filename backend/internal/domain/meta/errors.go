@@ -9,10 +9,10 @@ import (
 type ErrorKind string
 
 const (
-	ErrorKindValidation     ErrorKind = "validation"
-	ErrorKindAuthentication ErrorKind = "authentication"
-	ErrorKindAuthorization  ErrorKind = "authorization"
-	ErrorKindConflict       ErrorKind = "conflict"
+	ErrorKindValidation      ErrorKind = "validation"
+	ErrorKindAuthentication  ErrorKind = "authentication"
+	ErrorKindAuthorization   ErrorKind = "authorization"
+	ErrorKindDeletionBlocked ErrorKind = "deletion_blocked"
 )
 
 // JSON schema validation error
@@ -194,10 +194,10 @@ func NewAuthorizationError(message string) SimpleError {
 	}
 }
 
-func NewConflictError(message string) SimpleError {
+func NewDeletionBlockedError(message string) SimpleError {
 	return SimpleError{
 		Message: message,
-		Kind:    ErrorKindConflict,
+		Kind:    ErrorKindDeletionBlocked,
 	}
 }
 

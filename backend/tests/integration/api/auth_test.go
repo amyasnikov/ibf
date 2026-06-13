@@ -122,7 +122,7 @@ func (s *AuthAPISuite) TestLoginNoAuthRequired() {
 	s.Equal(http.StatusUnauthorized, resp.StatusCode)
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal("authentication failed", errResp.Error)
+	s.Equal("authentication", errResp.Category)
 }
 
 // --- User CRUD tests ---
