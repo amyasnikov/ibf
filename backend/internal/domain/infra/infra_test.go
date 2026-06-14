@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -135,7 +137,7 @@ func TestInfraValidate(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }

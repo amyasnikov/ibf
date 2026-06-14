@@ -7,6 +7,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -101,7 +103,7 @@ func (s *UserRepositorySuite) TestCreateDuplicateUsername() {
 
 		_, err = repo.Create(ctx, newUser("alice", "alice2@example.com"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Username")
+		meta.AssertDuplicateFieldError(s.T(), err, "User", "Username")
 	})
 }
 
@@ -113,7 +115,7 @@ func (s *UserRepositorySuite) TestCreateDuplicateEmail() {
 
 		_, err = repo.Create(ctx, newUser("alice2", "alice@example.com"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Email")
+		meta.AssertDuplicateFieldError(s.T(), err, "User", "Email")
 	})
 }
 

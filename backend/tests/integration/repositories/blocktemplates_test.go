@@ -234,8 +234,7 @@ func (s *BlockTemplateRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 
 		_, err = repo.Create(ctx, s.infraID, s.newBlockTemplate("network", []domblock.Field{}))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Block Template")
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "Block Template", "Name")
 	})
 }
 

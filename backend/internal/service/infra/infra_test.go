@@ -67,7 +67,7 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 		DedupIsSuffix: false,
 		DedupLength:   3,
 	})
-	assert.ErrorContains(t, err, "field is required")
+	meta.AssertValidationErrorContains(t, err, "field is required")
 }
 
 func TestInfraService_List(t *testing.T) {
@@ -254,7 +254,7 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 
 	teamID := int64(1)
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{TeamID: &teamID})
-	assert.ErrorContains(t, err, "no changes")
+	meta.AssertValidationErrorContains(t, err, "no changes")
 }
 
 func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {

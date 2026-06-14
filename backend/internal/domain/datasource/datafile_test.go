@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -73,7 +75,7 @@ func TestDataFileValidatePath(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -83,7 +85,7 @@ func TestDataFileValidateRequiresData(t *testing.T) {
 
 	df := newValidDataFile(withData(nil))
 	err := df.Validate()
-	assert.ErrorContains(t, err, "data is required")
+	meta.AssertValidationErrorContains(t, err, "data is required")
 }
 
 func TestDataFileChecksum(t *testing.T) {

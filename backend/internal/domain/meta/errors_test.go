@@ -39,11 +39,7 @@ func TestEntityValidationErrorAddError(t *testing.T) {
 
 	finalErr := validationErr.Err()
 	if assert.Error(t, finalErr) {
-		assert.Equal(
-			t,
-			"Entity123 validation failed. name: is required; general error;",
-			finalErr.Error(),
-		)
+		assert.Equal(t, "Entity123 validation failed", finalErr.Error())
 	}
 }
 
@@ -61,5 +57,5 @@ func TestDuplicateFieldError(t *testing.T) {
 	err := NewDuplicateFieldError("Data Source", map[string]string{
 		"name": "main",
 	})
-	assert.Equal(t, "Data Source with the following field already exists: name=main", err.Error())
+	assert.Equal(t, "Data Source already exists", err.Error())
 }

@@ -52,7 +52,7 @@ func TestTeamService_CreateValidationError(t *testing.T) {
 		ShortName: "lowercase",
 		FullName:  "Some team",
 	})
-	assert.ErrorContains(t, err, "must contain only uppercase English letters")
+	meta.AssertValidationErrorContains(t, err, "must contain only uppercase English letters")
 }
 
 func TestTeamService_List(t *testing.T) {
@@ -196,7 +196,7 @@ func TestTeamService_UpdateNoChanges(t *testing.T) {
 	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := svc.Update(ctx, teamSuperuserCaller, 1, TeamUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes")
+	meta.AssertValidationErrorContains(t, err, "no changes")
 }
 
 func TestTeamService_Delete(t *testing.T) {
@@ -342,7 +342,7 @@ func TestTeamService_AddMembersUserNotFound(t *testing.T) {
 	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := svc.AddMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{99}})
-	assert.ErrorContains(t, err, "users not found")
+	meta.AssertValidationErrorContains(t, err, "users not found")
 }
 
 func TestTeamService_RemoveMembers(t *testing.T) {

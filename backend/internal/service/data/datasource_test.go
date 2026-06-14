@@ -200,7 +200,7 @@ func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
 		Name: "bad",
 		Type: "unknown",
 	})
-	assert.ErrorContains(t, err, "invalid datasource type")
+	meta.AssertValidationErrorContains(t, err, "invalid datasource type")
 }
 
 func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
@@ -224,7 +224,7 @@ func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
 			"unknown": "value",
 		},
 	})
-	assert.ErrorContains(t, err, "type_values.unknown")
+	meta.AssertValidationErrorContains(t, err, "type_values.unknown")
 }
 
 func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
@@ -247,7 +247,7 @@ func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
 			"branch": "main",
 		},
 	})
-	assert.ErrorContains(t, err, "type_values.url")
+	meta.AssertValidationErrorContains(t, err, "type_values.url")
 }
 
 func TestDataSourceService_UpdateLocalName(t *testing.T) {
@@ -354,7 +354,7 @@ func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
 	)
 
 	err := service.Update(ctx, superuserCaller, 1, DataSourceUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes to update")
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
 func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
@@ -435,7 +435,7 @@ func TestDataSourceService_UpdateRejectsInvalidTypeValue(t *testing.T) {
 			"url": 123,
 		},
 	})
-	assert.ErrorContains(t, err, "type_values.url")
+	meta.AssertValidationErrorContains(t, err, "type_values.url")
 }
 
 func TestDataSourceService_Delete(t *testing.T) {

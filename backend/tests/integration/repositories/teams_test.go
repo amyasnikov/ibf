@@ -110,7 +110,7 @@ func (s *TeamRepositorySuite) TestCreateDuplicateShortName() {
 
 		_, err = repo.Create(ctx, newTeam("ALPHA", "Different Name"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "ShortName")
+		meta.AssertDuplicateFieldError(s.T(), err, "Team", "ShortName")
 	})
 }
 

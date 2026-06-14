@@ -100,20 +100,10 @@ func NewEntityValErrorField(entity, fieldName, errorMessage string) EntityValida
 }
 
 func (e EntityValidationError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.Entity)
-	b.WriteString(" validation failed.")
-	for _, fieldError := range e.FieldErrors {
-		b.WriteString(" ")
-		b.WriteString(fieldError.Error())
-		b.WriteString(";")
+	if e.Entity == "" {
+		return "validation failed"
 	}
-	for _, generalError := range e.GeneralErrors {
-		b.WriteString(" ")
-		b.WriteString(generalError)
-		b.WriteString(";")
-	}
-	return b.String()
+	return fmt.Sprintf("%s validation failed", e.Entity)
 }
 
 func (e EntityValidationError) Err() error {
@@ -155,20 +145,10 @@ func NewDuplicateFieldError(entity string, fields map[string]string) DuplicateFi
 }
 
 func (e DuplicateFieldError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.Entity)
-	b.WriteString(" with the following field")
-	if len(e.Fields) > 1 {
-		b.WriteString("s")
+	if e.Entity == "" {
+		return "entity already exists"
 	}
-	b.WriteString(" already exists:")
-	for key, val := range e.Fields {
-		b.WriteString(" ")
-		b.WriteString(key)
-		b.WriteString("=")
-		b.WriteString(val)
-	}
-	return b.String()
+	return fmt.Sprintf("%s already exists", e.Entity)
 }
 
 func (e DuplicateFieldError) ErrorKind() ErrorKind {

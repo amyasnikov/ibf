@@ -107,7 +107,7 @@ func (s *InfraTenantRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 
 		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "prod", "dev"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "InfraTenant", "Name")
 	})
 }
 
@@ -119,7 +119,7 @@ func (s *InfraTenantRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra(
 
 		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "prd"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Deduplicator")
+		meta.AssertDuplicateFieldError(s.T(), err, "InfraTenant", "Deduplicator")
 	})
 }
 

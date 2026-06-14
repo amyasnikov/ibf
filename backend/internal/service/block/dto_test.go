@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -82,8 +84,7 @@ func TestBlockTemplateRequestsRejectInvalidFormFields(t *testing.T) {
 			err := json.Unmarshal([]byte(test.payload), test.target)
 
 			require.Error(t, err)
-			assert.ErrorContains(t, err, "form_fields: invalid schema")
-			assert.ErrorContains(t, err, "$: must be a JSON array")
+			meta.AssertValidationErrorContains(t, err, "form_fields: invalid schema", "$: must be a JSON array")
 		})
 	}
 }
@@ -157,8 +158,7 @@ func TestBlockRequestsRejectInvalidValues(t *testing.T) {
 			err := json.Unmarshal([]byte(test.payload), test.target)
 
 			require.Error(t, err)
-			assert.ErrorContains(t, err, "values: invalid schema")
-			assert.ErrorContains(t, err, "$: must be a JSON object")
+			meta.AssertValidationErrorContains(t, err, "values: invalid schema", "$: must be a JSON object")
 		})
 	}
 }

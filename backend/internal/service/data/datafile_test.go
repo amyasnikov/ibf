@@ -174,7 +174,7 @@ func TestDataFileService_CreateRejectsNonLocalDataSource(t *testing.T) {
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := service.Create(ctx, superuserCaller, 1, DataFileCreateRequest{Path: "file.txt", Data: "data"})
-	assert.ErrorContains(t, err, "Data source is not a local data source")
+	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")
 }
 
 func TestDataFileService_Update(t *testing.T) {
@@ -228,7 +228,7 @@ func TestDataFileService_UpdateMissingDataSource(t *testing.T) {
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
-	assert.ErrorContains(t, err, "Data source not found")
+	meta.AssertValidationErrorContains(t, err, "Data source not found")
 }
 
 func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {
@@ -258,7 +258,7 @@ func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
-	assert.ErrorContains(t, err, "Data source is not a local data source")
+	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")
 	assert.False(t, updated)
 }
 
@@ -301,7 +301,7 @@ func TestDataFileService_DeleteRejectsNonLocalDataSource(t *testing.T) {
 	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := service.Delete(ctx, superuserCaller, 3)
-	assert.ErrorContains(t, err, "Data source is not a local data source")
+	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")
 }
 
 func newDataFileMeta(

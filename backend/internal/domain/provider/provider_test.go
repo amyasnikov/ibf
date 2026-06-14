@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -27,7 +29,7 @@ func TestProviderValidateRejectsEmptyName(t *testing.T) {
 
 	p := Provider{Name: "", Values: json.RawMessage(`{}`), Type: validProviderType()}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "field is required")
+	meta.AssertValidationErrorContains(t, err, "field is required")
 }
 
 func TestProviderValidateRejectsUppercaseName(t *testing.T) {
@@ -35,7 +37,7 @@ func TestProviderValidateRejectsUppercaseName(t *testing.T) {
 
 	p := Provider{Name: "MyProvider", Values: json.RawMessage(`{}`), Type: validProviderType()}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "must start with a lowercase letter")
+	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
 
 func TestProviderValidateRejectsNameStartingWithDigit(t *testing.T) {
@@ -43,7 +45,7 @@ func TestProviderValidateRejectsNameStartingWithDigit(t *testing.T) {
 
 	p := Provider{Name: "1provider", Values: json.RawMessage(`{}`), Type: validProviderType()}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "must start with a lowercase letter")
+	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
 
 func TestProviderValidateRejectsNameStartingWithHyphen(t *testing.T) {
@@ -51,7 +53,7 @@ func TestProviderValidateRejectsNameStartingWithHyphen(t *testing.T) {
 
 	p := Provider{Name: "-provider", Values: json.RawMessage(`{}`), Type: validProviderType()}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "must start with a lowercase letter")
+	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
 
 func TestProviderValidateAcceptsHyphensAndDigits(t *testing.T) {
@@ -66,7 +68,7 @@ func TestProviderValidateRejectsWithoutType(t *testing.T) {
 
 	p := Provider{Name: "aws", Values: json.RawMessage(`{"anything":"goes"}`)}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "provider type is not set")
+	meta.AssertValidationErrorContains(t, err, "provider type is not set")
 }
 
 func TestProviderValidatePassesWithEmptySchema(t *testing.T) {
@@ -108,5 +110,5 @@ func TestProviderValidateValuesRejectsInvalidData(t *testing.T) {
 	}
 	p := Provider{Name: "aws", Values: json.RawMessage(`{}`), Type: pt}
 	err := p.Validate()
-	assert.ErrorContains(t, err, "invalid schema")
+	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }

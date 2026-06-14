@@ -105,7 +105,7 @@ func TestProviderService_CreateRejectsProviderTypeFromDifferentInfra(t *testing.
 		ProviderTypeID: 5,
 		Values:         json.RawMessage(`{}`),
 	})
-	assert.ErrorContains(t, err, "provider type does not belong to this infra")
+	meta.AssertValidationErrorContains(t, err, "provider type does not belong to this infra")
 }
 
 func TestProviderService_CreateValidatesName(t *testing.T) {
@@ -129,7 +129,7 @@ func TestProviderService_CreateValidatesName(t *testing.T) {
 		ProviderTypeID: 5,
 		Values:         json.RawMessage(`{}`),
 	})
-	assert.ErrorContains(t, err, "must start with a lowercase letter")
+	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
 
 func TestProviderService_CreateValidatesValuesAgainstSchema(t *testing.T) {
@@ -160,7 +160,7 @@ func TestProviderService_CreateValidatesValuesAgainstSchema(t *testing.T) {
 		ProviderTypeID: 5,
 		Values:         json.RawMessage(`{}`),
 	})
-	assert.ErrorContains(t, err, "invalid schema")
+	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }
 
 func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
@@ -304,7 +304,7 @@ func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes to update")
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
 func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
@@ -334,7 +334,7 @@ func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 
 	values := json.RawMessage(`{"wrong":"field"}`)
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
-	assert.ErrorContains(t, err, "invalid schema")
+	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }
 
 func TestProviderService_UpdateNameOnly(t *testing.T) {

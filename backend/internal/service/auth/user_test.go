@@ -72,7 +72,7 @@ func TestUserService_CreateValidationError(t *testing.T) {
 		Email:    "not-an-email",
 		Password: "securepassword",
 	})
-	assert.ErrorContains(t, err, "invalid email format")
+	meta.AssertValidationErrorContains(t, err, "invalid email format")
 }
 
 func TestUserService_CreateShortPassword(t *testing.T) {
@@ -262,7 +262,7 @@ func TestUserService_UpdateNoChanges(t *testing.T) {
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	err := svc.Update(ctx, caller, 1, UserUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes")
+	meta.AssertValidationErrorContains(t, err, "no changes")
 }
 
 func TestUserService_UpdateIsSuperuser(t *testing.T) {

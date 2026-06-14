@@ -58,7 +58,7 @@ func TestHandleError(t *testing.T) {
 			err:          meta.NewEntityValErrorField("DataSource", "name", "required"),
 			wantStatus:   http.StatusUnprocessableEntity,
 			wantCategory: meta.ErrorKindValidation,
-			wantDetail:   "DataSource validation failed. name: required;",
+			wantDetail:   "DataSource validation failed",
 			wantExtra:    true,
 		},
 		{
@@ -66,7 +66,7 @@ func TestHandleError(t *testing.T) {
 			err:          meta.NewDuplicateFieldError("DataSource", map[string]string{"name": "main"}),
 			wantStatus:   http.StatusUnprocessableEntity,
 			wantCategory: meta.ErrorKindValidation,
-			wantDetail:   "DataSource with the following field already exists: name=main",
+			wantDetail:   "DataSource already exists",
 			wantExtra:    true,
 		},
 		{

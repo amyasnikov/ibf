@@ -104,7 +104,7 @@ func (s *InfraRepositorySuite) TestCreateDuplicateNameInSameTeam() {
 
 		_, err = repo.Create(ctx, s.teamID, newInfra("core", "Different", false))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "Infra", "Name")
 	})
 }
 
