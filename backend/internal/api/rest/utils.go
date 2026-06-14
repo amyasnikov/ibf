@@ -17,7 +17,7 @@ func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
 }
 
 func handleError(c *gin.Context, err error) {
-	apiErr := newApiError(err)
+	apiErr := NewApiError(err)
 	c.JSON(int(apiErr.Code), apiErr)
 }
 

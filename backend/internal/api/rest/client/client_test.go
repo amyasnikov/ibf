@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	restapi "github.com/amyasnikov/iacinator/internal/api/rest"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -62,7 +63,11 @@ func TestCallServiceDeletionBlockedError(t *testing.T) {
 
 	assert.False(t, answer.Ok)
 	assert.Equal(t, uint(409), answer.Status)
-	assert.Equal(t, map[string]string{"error": "deletion blocked"}, answer.Data)
+	assert.Equal(t, restapi.ApiError{
+		Code:     409,
+		Category: meta.ErrorKindDeletionBlocked,
+		Detail:   "data source is used",
+	}, answer.Data)
 }
 
 func TestApiClient_PublicTenantDetail(t *testing.T) {

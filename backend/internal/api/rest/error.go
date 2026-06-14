@@ -18,6 +18,7 @@ import (
 const (
 	ErrorKindMalformed   meta.ErrorKind = "malformed"
 	ErrorKindNotFound    meta.ErrorKind = "notfound"
+	ErrorKindRateLimited meta.ErrorKind = "rate_limited"
 	ErrorKindUnspecified meta.ErrorKind = "unspecified"
 	ErrorKindUnexpected  meta.ErrorKind = "unexpected"
 	ErrorKindTimeout     meta.ErrorKind = "timeout"
@@ -38,11 +39,13 @@ var errorCodes = map[meta.ErrorKind]uint{
 	ErrorKindMalformed:            http.StatusBadRequest,
 	ErrorKindUnspecified:          http.StatusBadRequest,
 	ErrorKindNotFound:             http.StatusNotFound,
+	ErrorKindRateLimited:          http.StatusTooManyRequests,
 	ErrorKindTimeout:              http.StatusGatewayTimeout,
 	ErrorKindUnexpected:           http.StatusInternalServerError,
 }
 
-func newApiError(err error) ApiError {
+// NewApiError maps an error to the unified API error response shape.
+func NewApiError(err error) ApiError {
 	if errors.Is(err, io.EOF) {
 		return newError(ErrorKindMalformed, "request body is required", nil)
 	}

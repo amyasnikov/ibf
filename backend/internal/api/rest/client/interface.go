@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -60,8 +59,4 @@ type BlockService interface {
 		opts ...repository.QueryOption,
 	) (service.ListContainer[block.Block], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)
-}
-
-type expectedError interface {
-	ErrorKind() meta.ErrorKind
 }

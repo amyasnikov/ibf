@@ -22,7 +22,7 @@ func AuthMiddleware(authSvc AuthService) gin.HandlerFunc {
 		}
 		u, err := authSvc.Authenticate(c.Request.Context(), sessionID)
 		if err != nil {
-			apiErr := newApiError(err)
+			apiErr := NewApiError(err)
 			c.AbortWithStatusJSON(int(apiErr.Code), apiErr)
 			return
 		}

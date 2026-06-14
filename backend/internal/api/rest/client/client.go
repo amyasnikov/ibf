@@ -2,18 +2,16 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
+	restapi "github.com/amyasnikov/iacinator/internal/api/rest"
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
-
-var errAccessDenied = errors.New("access denied")
 
 type ApiClient struct {
 	currentInfraID  int64
@@ -58,18 +56,22 @@ func New(config Config) *ApiClient {
 
 func (c *ApiClient) Get(ctx context.Context, path string, queryOptions map[string]any) api.APIAnswer {
 	if c.queryLimit > 0 && c.queryCount >= c.queryLimit {
-		return badAnswer(429, fmt.Sprintf("too many requests. No more than %d are allowed", c.queryLimit))
+		return badAnswer(
+			429,
+			restapi.ErrorKindRateLimited,
+			fmt.Sprintf("too many requests. No more than %d are allowed", c.queryLimit),
+		)
 	}
 	defer func() { c.queryCount += 1 }()
 	path, found := strings.CutPrefix(path, "/api/v1/")
 	if !found {
-		return badAnswer(400, "path must start with /api/v1/")
+		return badAnswer(400, restapi.ErrorKindMalformed, "path must start with /api/v1/")
 	}
 	path, _, _ = strings.Cut(path, "?")
 	pathParts := normalizePathParts(strings.Split(path, "/"))
 	entityPath, err := newPath(pathParts)
 	if err != nil {
-		return badAnswer(404, "not found")
+		return badAnswer(404, restapi.ErrorKindNotFound, "not found")
 	}
 	return c.callService(ctx, entityPath, queryOptions)
 }
@@ -116,7 +118,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 				return nil, err
 			}
 			if item.Infra.ID != c.currentInfraID {
-				return nil, errAccessDenied
+				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
 		})
@@ -136,7 +138,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 				return nil, err
 			}
 			if item.Infra.ID != c.currentInfraID {
-				return nil, errAccessDenied
+				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
 		})
@@ -156,7 +158,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 				return nil, err
 			}
 			if item.Infra.ID != c.currentInfraID {
-				return nil, errAccessDenied
+				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
 		})
@@ -176,12 +178,12 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 				return nil, err
 			}
 			if item.Tenant.ID != c.currentTenantID {
-				return nil, errAccessDenied
+				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
 		})
 	default:
-		return badAnswer(404, "not found")
+		return badAnswer(404, restapi.ErrorKindNotFound, "not found")
 	}
 }
 
@@ -192,7 +194,7 @@ func (c *ApiClient) callListService(
 ) api.APIAnswer {
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)
 	if err != nil {
-		return badAnswer(400, err.Error())
+		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
 	}
 	return callService(func() (any, error) {
 		return callable(opts...)
@@ -206,11 +208,11 @@ func (c *ApiClient) callInfraListService(
 	callable func(opts ...repository.QueryOption) (any, error),
 ) api.APIAnswer {
 	if infraID != c.currentInfraID {
-		return badAnswer(403, "access denied")
+		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)
 	if err != nil {
-		return badAnswer(400, err.Error())
+		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
 	}
 	return callService(func() (any, error) {
 		return callable(opts...)
@@ -224,11 +226,11 @@ func (c *ApiClient) callTenantListService(
 	callable func(opts ...repository.QueryOption) (any, error),
 ) api.APIAnswer {
 	if tenantID != c.currentTenantID {
-		return badAnswer(403, "access denied")
+		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)
 	if err != nil {
-		return badAnswer(400, err.Error())
+		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
 	}
 	return callService(func() (any, error) {
 		return callable(opts...)
@@ -239,12 +241,25 @@ func artificialSuperuser() user.User {
 	return user.User{IsSuperuser: true}
 }
 
-func badAnswer(code uint, errorMessage string) api.APIAnswer {
+func badAnswer(code uint, category meta.ErrorKind, errorMessage string) api.APIAnswer {
+	apiErr := restapi.ApiError{
+		Code:     code,
+		Category: category,
+		Detail:   errorMessage,
+	}
+	return badApiErrorAnswer(apiErr)
+}
+
+func badApiErrorAnswer(apiErr restapi.ApiError) api.APIAnswer {
 	return api.APIAnswer{
 		Ok:     false,
-		Status: code,
-		Data:   map[string]string{"error": errorMessage},
+		Status: apiErr.Code,
+		Data:   apiErr,
 	}
+}
+
+func badErrorAnswer(err error) api.APIAnswer {
+	return badApiErrorAnswer(restapi.NewApiError(err))
 }
 
 func goodAnswer(data any) api.APIAnswer {
@@ -270,25 +285,5 @@ func callService[T any](callable func() (T, error)) api.APIAnswer {
 	if err == nil {
 		return goodAnswer(res)
 	}
-	if errors.Is(err, context.Canceled) {
-		return badAnswer(400, "request canceled")
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return badAnswer(408, "request timed out")
-	}
-	if errors.Is(err, repository.ErrNotFound) {
-		return badAnswer(404, "not found")
-	}
-	if errors.Is(err, errAccessDenied) {
-		return badAnswer(403, "access denied")
-	}
-	if e, ok := err.(expectedError); ok {
-		switch e.ErrorKind() {
-		case meta.ErrorKindAuthorization:
-			return badAnswer(403, "access denied")
-		case meta.ErrorKindDeletionBlocked:
-			return badAnswer(409, "deletion blocked")
-		}
-	}
-	return badAnswer(500, err.Error())
+	return badErrorAnswer(err)
 }
