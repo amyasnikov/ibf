@@ -175,6 +175,12 @@ Create:
 Update can patch `name`, `deduplicator`, and `granted_to`. Omitting `granted_to` leaves it
 unchanged; setting it to `null` clears the grant.
 
+Tenant apply locks are persistent DB locks used while real infra changes are being applied.
+An active lock blocks tenant update/delete and block create/update/delete under that tenant.
+Reads and delete previews are not blocked. There is no background cleanup job; expired locks
+are removed when a lock is acquired or checked. Blocked writes return `409 Conflict` with
+category `entity_locked` and lock details in `extra`.
+
 ```
 GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
 POST   /api/v1/tenants                            # create a tenant
