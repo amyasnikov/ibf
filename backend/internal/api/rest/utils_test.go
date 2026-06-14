@@ -18,63 +18,70 @@ func TestHandleError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name       string
-		err        error
-		wantStatus int
-		wantError  string
-		wantDetail bool
+		name         string
+		err          error
+		wantStatus   int
+		wantCategory meta.ErrorKind
+		wantDetail   string
+		wantExtra    bool
 	}{
 		{
-			name:       "gin error",
-			err:        gin.Error{Err: errors.New("bad input"), Type: gin.ErrorTypeBind},
-			wantStatus: http.StatusBadRequest,
-			wantError:  "bad request",
-			wantDetail: true,
+			name:         "gin error",
+			err:          gin.Error{Err: errors.New("bad input"), Type: gin.ErrorTypeBind},
+			wantStatus:   http.StatusBadRequest,
+			wantCategory: ErrorKindMalformed,
+			wantDetail:   "bad input",
 		},
 		{
-			name:       "context canceled",
-			err:        context.Canceled,
-			wantStatus: http.StatusRequestTimeout,
-			wantError:  "request canceled",
+			name:         "context canceled",
+			err:          context.Canceled,
+			wantStatus:   http.StatusGatewayTimeout,
+			wantCategory: ErrorKindTimeout,
+			wantDetail:   "request canceled",
 		},
 		{
-			name:       "context deadline exceeded",
-			err:        context.DeadlineExceeded,
-			wantStatus: http.StatusRequestTimeout,
-			wantError:  "request timed out",
+			name:         "context deadline exceeded",
+			err:          context.DeadlineExceeded,
+			wantStatus:   http.StatusGatewayTimeout,
+			wantCategory: ErrorKindTimeout,
+			wantDetail:   "request timed out",
 		},
 		{
-			name:       "not found",
-			err:        repository.ErrNotFound,
-			wantStatus: http.StatusNotFound,
-			wantError:  "not found",
+			name:         "not found",
+			err:          repository.ErrNotFound,
+			wantStatus:   http.StatusNotFound,
+			wantCategory: ErrorKindNotFound,
+			wantDetail:   "not found",
 		},
 		{
-			name:       "validation error",
-			err:        meta.NewEntityValErrorField("DataSource", "name", "required"),
-			wantStatus: http.StatusBadRequest,
-			wantError:  "validation failed",
-			wantDetail: true,
+			name:         "validation error",
+			err:          meta.NewEntityValErrorField("DataSource", "name", "required"),
+			wantStatus:   http.StatusUnprocessableEntity,
+			wantCategory: meta.ErrorKindValidation,
+			wantDetail:   "DataSource validation failed",
+			wantExtra:    true,
 		},
 		{
-			name:       "duplicate field",
-			err:        meta.NewDuplicateFieldError("DataSource", map[string]string{"name": "main"}),
-			wantStatus: http.StatusBadRequest,
-			wantError:  "validation failed",
-			wantDetail: true,
+			name:         "duplicate field",
+			err:          meta.NewDuplicateFieldError("DataSource", map[string]string{"name": "main"}),
+			wantStatus:   http.StatusUnprocessableEntity,
+			wantCategory: meta.ErrorKindValidation,
+			wantDetail:   "DataSource already exists",
+			wantExtra:    true,
 		},
 		{
-			name:       "conflict error",
-			err:        meta.NewConflictError("data source is used"),
-			wantStatus: http.StatusConflict,
-			wantError:  "conflict",
-			wantDetail: true,
+			name:         "deletion blocked error",
+			err:          meta.NewDeletionBlockedError("data source is used"),
+			wantStatus:   http.StatusConflict,
+			wantCategory: meta.ErrorKindDeletionBlocked,
+			wantDetail:   "data source is used",
 		},
 		{
-			name:       "unknown error",
-			err:        errors.New("boom"),
-			wantStatus: http.StatusInternalServerError,
-			wantError:  "boom",
+			name:         "unknown error",
+			err:          errors.New("boom"),
+			wantStatus:   http.StatusInternalServerError,
+			wantCategory: ErrorKindUnexpected,
+			wantDetail:   "boom",
 		},
 	}
 
@@ -84,13 +91,21 @@ func TestHandleError(t *testing.T) {
 			if status != tt.wantStatus {
 				t.Fatalf("expected status %d, got %d", tt.wantStatus, status)
 			}
-			if body["error"] != tt.wantError {
-				t.Fatalf("expected error %q, got %v", tt.wantError, body["error"])
+			if body["code"] != float64(tt.wantStatus) {
+				t.Fatalf("expected code %d, got %v", tt.wantStatus, body["code"])
 			}
-			if tt.wantDetail {
-				if _, ok := body["details"]; !ok {
-					t.Fatalf("expected details in response")
+			if body["category"] != string(tt.wantCategory) {
+				t.Fatalf("expected category %q, got %v", tt.wantCategory, body["category"])
+			}
+			if body["detail"] != tt.wantDetail {
+				t.Fatalf("expected detail %q, got %v", tt.wantDetail, body["detail"])
+			}
+			if tt.wantExtra {
+				if _, ok := body["extra"]; !ok {
+					t.Fatalf("expected extra in response")
 				}
+			} else if _, ok := body["extra"]; ok {
+				t.Fatalf("expected no extra in response")
 			}
 		})
 	}
@@ -129,8 +144,11 @@ func TestExtractPathID(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatalf("failed to parse response json: %v", err)
 		}
-		if body["error"] != "invalid id" {
-			t.Fatalf("expected error %q, got %v", "invalid id", body["error"])
+		if body["category"] != string(ErrorKindMalformed) {
+			t.Fatalf("expected category %q, got %v", ErrorKindMalformed, body["category"])
+		}
+		if body["detail"] != "invalid id" {
+			t.Fatalf("expected detail %q, got %v", "invalid id", body["detail"])
 		}
 	})
 }

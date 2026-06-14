@@ -3,6 +3,8 @@ package datasource
 import (
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -144,7 +146,7 @@ func TestLocalDataSourceValidateName(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -214,7 +216,7 @@ func TestGitDataSourceValidate(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -267,7 +269,7 @@ func TestGenericDataSourceValidateLocalRejectsTypeValues(t *testing.T) {
 		"url": "https://example.com/repo.git",
 	}
 	err := ds.Validate()
-	assert.ErrorContains(t, err, "type_values")
+	meta.AssertValidationErrorContains(t, err, "type_values")
 }
 
 func TestGenericDataSourceValidateGit(t *testing.T) {
@@ -311,7 +313,7 @@ func TestGenericDataSourceAsGitDataSourceMissingFields(t *testing.T) {
 	ds := newValidGenericGitDataSource()
 	ds.TypeValues = map[string]any{}
 	_, err := ds.AsGitDataSource()
-	assert.ErrorContains(t, err, "type_values.url: is required")
+	meta.AssertValidationErrorContains(t, err, "type_values.url: is required")
 }
 
 func TestGenericDataSourceAsGitDataSourceRejectsUnknownTypeValue(t *testing.T) {
@@ -320,7 +322,7 @@ func TestGenericDataSourceAsGitDataSourceRejectsUnknownTypeValue(t *testing.T) {
 	ds := newValidGenericGitDataSource()
 	ds.TypeValues["unknown"] = "value"
 	_, err := ds.AsGitDataSource()
-	assert.ErrorContains(t, err, "type_values.unknown")
+	meta.AssertValidationErrorContains(t, err, "type_values.unknown")
 }
 
 func TestGenericDataSourceAsGitDataSourceRejectsInvalidTypeValue(t *testing.T) {
@@ -329,5 +331,5 @@ func TestGenericDataSourceAsGitDataSourceRejectsInvalidTypeValue(t *testing.T) {
 	ds := newValidGenericGitDataSource()
 	ds.TypeValues["url"] = 123
 	_, err := ds.AsGitDataSource()
-	assert.ErrorContains(t, err, "type_values.url")
+	meta.AssertValidationErrorContains(t, err, "type_values.url")
 }

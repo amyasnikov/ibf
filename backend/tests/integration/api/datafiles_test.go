@@ -42,8 +42,8 @@ func (s *DataFileAPISuite) TestCreateDataFileValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
@@ -58,8 +58,8 @@ func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataFileAPISuite) TestCreateDataFileHappyPath() {
@@ -93,8 +93,8 @@ func (s *DataFileAPISuite) TestUpdateDataFileValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataFileAPISuite) TestUpdateDataFileDuplicateError() {
@@ -109,8 +109,8 @@ func (s *DataFileAPISuite) TestUpdateDataFileDuplicateError() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", firstID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
@@ -141,8 +141,8 @@ func (s *DataFileAPISuite) TestDeleteDataFileValidationFailed() {
 	resp := s.http.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataFileAPISuite) TestDeleteDataFileHappyPath() {
@@ -280,7 +280,7 @@ func (s *DataFileAPISuite) assertError(resp *http.Response, expected string) {
 	if isErr {
 		s.T().Log(string(body))
 	}
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *DataFileAPISuite) createLocalDataSource(ctx context.Context, name string) int64 {

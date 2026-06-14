@@ -225,8 +225,8 @@ func (r *TeamRepository) GetDeletePreview(ctx context.Context, id int64) (meta.D
 func (r *TeamRepository) Delete(ctx context.Context, id int64) error {
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM teams WHERE id = $1", id)
 	if err != nil {
-		if conflictErr := mapDeleteConflict(err); conflictErr != nil {
-			return conflictErr
+		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+			return deletionBlockedErr
 		}
 		return err
 	}

@@ -34,7 +34,7 @@ func (u *User) Validate() error {
 
 func (u *User) SetPassword(plain string) error {
 	if len(plain) < 8 {
-		return meta.NewFieldError("password", "must be at least 8 characters")
+		return meta.NewEntityValErrorField("User", "password", "must be at least 8 characters")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(plain), bcryptCost)
 	if err != nil {

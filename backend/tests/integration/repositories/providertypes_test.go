@@ -128,7 +128,7 @@ func (s *ProviderTypeRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 
 		_, err = repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/awscc", "1.2.3"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "Provider Type", "Name")
 	})
 }
 
@@ -140,7 +140,7 @@ func (s *ProviderTypeRepositorySuite) TestCreateDuplicateLinkVersionInSameInfra(
 
 		_, err = repo.Create(ctx, s.infraID, newProviderType("aws-alt", "hashicorp/aws", "1.2.3"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Version")
+		meta.AssertDuplicateFieldError(s.T(), err, "Provider Type", "Version")
 	})
 }
 

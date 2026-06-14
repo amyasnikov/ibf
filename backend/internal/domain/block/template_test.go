@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
@@ -139,7 +141,7 @@ func TestBlockTemplateValidateName(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -202,7 +204,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.EqualError(t, err, test.wantErr)
+			meta.AssertValidationErrorContains(t, err, test.wantErr)
 		})
 	}
 }
@@ -269,7 +271,7 @@ func TestBlockTemplateValidateValidator(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }

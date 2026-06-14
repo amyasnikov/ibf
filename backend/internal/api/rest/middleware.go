@@ -1,12 +1,12 @@
 package rest
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
@@ -16,12 +16,14 @@ func AuthMiddleware(authSvc AuthService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		sessionID, err := c.Cookie(sessionCookieName)
 		if err != nil || sessionID == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
 		u, err := authSvc.Authenticate(c.Request.Context(), sessionID)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			apiErr := NewApiError(err)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
 		ctx := user.ContextWithUser(c.Request.Context(), u)

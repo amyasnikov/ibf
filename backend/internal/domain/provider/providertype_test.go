@@ -59,7 +59,7 @@ func TestProviderTypeValidateRejectsBadName(t *testing.T) {
 		Version: "1.2.3",
 	}
 	err := pt.Validate()
-	assert.ErrorContains(t, err, "must start with a lowercase letter")
+	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
 
 func TestProviderTypeValidateRejectsEmptyLink(t *testing.T) {
@@ -71,7 +71,7 @@ func TestProviderTypeValidateRejectsEmptyLink(t *testing.T) {
 		Version: "1.2.3",
 	}
 	err := pt.Validate()
-	assert.ErrorContains(t, err, "field is required")
+	meta.AssertValidationErrorContains(t, err, "field is required")
 }
 
 func TestProviderTypeValidateRejectsBadLink(t *testing.T) {
@@ -83,7 +83,7 @@ func TestProviderTypeValidateRejectsBadLink(t *testing.T) {
 		Version: "1.2.3",
 	}
 	err := pt.Validate()
-	assert.ErrorContains(t, err, "URL-safe characters")
+	meta.AssertValidationErrorContains(t, err, "URL-safe characters")
 }
 
 func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
@@ -95,5 +95,5 @@ func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
 		Version: ".1.2",
 	}
 	err := pt.Validate()
-	assert.ErrorContains(t, err, "must contain only")
+	meta.AssertValidationErrorContains(t, err, "must contain only")
 }

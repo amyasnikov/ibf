@@ -22,7 +22,7 @@ func UnmarshalFields(data []byte) ([]domainblock.Field, error) {
 		return nil, err
 	}
 	if len(schemaErrors) > 0 {
-		return nil, meta.NewFieldSchemaError("form_fields", schemaErrors)
+		return nil, meta.NewFieldSchemaError("form_fields", schemaErrors).AsValidationError("BlockTemplate")
 	}
 	return fields, nil
 }
@@ -52,7 +52,7 @@ func formFieldsArrayError() error {
 			Path:    "$",
 			Message: "must be a JSON array",
 		},
-	})
+	}).AsValidationError("BlockTemplate")
 }
 
 func unmarshalFieldPayloads(rawFields []json.RawMessage) ([]domainblock.Field, []meta.SchemaError, error) {

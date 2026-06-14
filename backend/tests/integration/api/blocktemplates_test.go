@@ -171,8 +171,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertBlockTemplateError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation")
 }
 
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsMissingValidatorFile() {
@@ -192,8 +192,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsMissingValidatorFi
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertBlockTemplateError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation")
 }
 
 func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateRejectsMissingValidatorFile() {
@@ -212,8 +212,8 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateRejectsMissingValidatorFi
 	)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertBlockTemplateError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertBlockTemplateError(resp, "validation")
 }
 
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJSON() {
@@ -239,8 +239,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJ
 			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
 			defer resp.Body.Close()
 
-			s.Equal(http.StatusBadRequest, resp.StatusCode)
-			s.assertBlockTemplateError(resp, "validation failed")
+			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+			s.assertBlockTemplateError(resp, "validation")
 		})
 	}
 }
@@ -406,7 +406,7 @@ func (s *BlockTemplateAPISuite) fetchBlockTemplatesQuery(q url.Values) listRespo
 func (s *BlockTemplateAPISuite) assertBlockTemplateError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *BlockTemplateAPISuite) createBlockTemplateViaRepo(

@@ -373,8 +373,12 @@ func TestBlockTemplateService_CreateRejectsIaCDataSourceFromAnotherTeam(t *testi
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, validBlockTemplateCreateRequest())
-	assert.ErrorContains(t, err, "iac.data_source")
-	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"iac.data_source",
+		"data source does not belong to infra owner team",
+	)
 }
 
 func TestBlockTemplateService_CreateRejectsValidatorDataSourceFromAnotherTeam(t *testing.T) {
@@ -435,8 +439,12 @@ func TestBlockTemplateService_CreateRejectsValidatorDataSourceFromAnotherTeam(t 
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "validator.data_source")
-	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"validator.data_source",
+		"data source does not belong to infra owner team",
+	)
 }
 
 func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
@@ -500,9 +508,13 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "form_fields: invalid schema")
-	assert.ErrorContains(t, err, "provider types not found under the parent infra (3): [5]")
-	assert.ErrorContains(t, err, "block templates not found under the parent infra (3): [6]")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"form_fields: invalid schema",
+		"provider types not found under the parent infra (3): [5]",
+		"block templates not found under the parent infra (3): [6]",
+	)
 }
 
 func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
@@ -558,7 +570,7 @@ func TestBlockTemplateService_CreateValidatesValidatorCode(t *testing.T) {
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "validator must define validate(block, context) function")
+	meta.AssertValidationErrorContains(t, err, "validator must define validate(block, context) function")
 }
 
 func TestBlockTemplateService_CreateWithValidator(t *testing.T) {
@@ -661,7 +673,7 @@ func TestBlockTemplateService_CreateRejectsMissingValidatorFile(t *testing.T) {
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "validator.path: data file not found")
+	meta.AssertValidationErrorContains(t, err, "validator.path: data file not found")
 }
 
 func TestBlockTemplateService_CreateRejectsPartialValidator(t *testing.T) {
@@ -687,7 +699,7 @@ func TestBlockTemplateService_CreateRejectsPartialValidator(t *testing.T) {
 	)
 
 	_, err := svc.Create(ctx, blockTemplateCaller, 3, request)
-	assert.ErrorContains(t, err, "validator.path: field is required")
+	meta.AssertValidationErrorContains(t, err, "validator.path: field is required")
 }
 
 func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
@@ -780,8 +792,12 @@ func TestBlockTemplateService_UpdateRejectsIaCDataSourceFromAnotherTeam(t *testi
 	)
 
 	err := svc.Update(ctx, blockTemplateCaller, 10, request)
-	assert.ErrorContains(t, err, "iac.data_source")
-	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"iac.data_source",
+		"data source does not belong to infra owner team",
+	)
 }
 
 func TestBlockTemplateService_UpdateRejectsValidatorDataSourceFromAnotherTeam(t *testing.T) {
@@ -842,8 +858,12 @@ func TestBlockTemplateService_UpdateRejectsValidatorDataSourceFromAnotherTeam(t 
 	)
 
 	err := svc.Update(ctx, blockTemplateCaller, 10, request)
-	assert.ErrorContains(t, err, "validator.data_source")
-	assert.ErrorContains(t, err, "data source does not belong to infra owner team")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"validator.data_source",
+		"data source does not belong to infra owner team",
+	)
 }
 
 func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
@@ -891,8 +911,12 @@ func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, blockTemplateCaller, 10, request)
-	assert.ErrorContains(t, err, "form_fields: invalid schema")
-	assert.ErrorContains(t, err, "circular dependency detected through block templates: [20]")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"form_fields: invalid schema",
+		"circular dependency detected through block templates: [20]",
+	)
 }
 
 func TestBlockTemplateService_UpdateAllowsAcyclicDependencies(t *testing.T) {
@@ -1047,7 +1071,7 @@ func TestBlockTemplateService_UpdateRejectsMissingValidatorFile(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, blockTemplateCaller, 10, request)
-	assert.ErrorContains(t, err, "validator.path: data file not found")
+	meta.AssertValidationErrorContains(t, err, "validator.path: data file not found")
 }
 
 func TestBlockTemplateService_UpdateRejectsNoChanges(t *testing.T) {
@@ -1066,7 +1090,7 @@ func TestBlockTemplateService_UpdateRejectsNoChanges(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, blockTemplateCaller, 10, BlockTemplateUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes to update")
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
 func TestBlockTemplateService_DeleteHappyPath(t *testing.T) {

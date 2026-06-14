@@ -72,6 +72,7 @@ type Controller interface {
 
 type ExpectedError interface {
 	ErrorKind() meta.ErrorKind
+	ErrorExtra() any
 }
 
 type AuthService interface {

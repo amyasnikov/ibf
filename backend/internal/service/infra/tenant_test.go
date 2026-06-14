@@ -116,7 +116,7 @@ func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T
 		Name:         "prod",
 		Deduplicator: "prd",
 	})
-	assert.ErrorContains(t, err, "must be 4 characters")
+	meta.AssertValidationErrorContains(t, err, "must be 4 characters")
 }
 
 func TestInfraTenantService_List(t *testing.T) {
@@ -219,5 +219,5 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes")
+	meta.AssertValidationErrorContains(t, err, "no changes")
 }

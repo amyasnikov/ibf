@@ -112,8 +112,8 @@ func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 	})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertBlockError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertBlockError(resp, "validation")
 }
 
 func (s *BlockAPISuite) TestGetBlockByID() {
@@ -293,7 +293,7 @@ func (s *BlockAPISuite) fetchBlocksQuery(q url.Values) listResponse[blockRespons
 func (s *BlockAPISuite) assertBlockError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *BlockAPISuite) createBlockTemplate(

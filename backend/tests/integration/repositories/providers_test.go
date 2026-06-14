@@ -120,7 +120,7 @@ func (s *ProviderRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 
 		_, err = repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "Provider", "Name")
 	})
 }
 

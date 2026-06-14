@@ -110,7 +110,7 @@ func (s *TeamRepositorySuite) TestCreateDuplicateShortName() {
 
 		_, err = repo.Create(ctx, newTeam("ALPHA", "Different Name"))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "ShortName")
+		meta.AssertDuplicateFieldError(s.T(), err, "Team", "ShortName")
 	})
 }
 
@@ -184,7 +184,7 @@ func (s *TeamRepositorySuite) TestDeleteNotFound() {
 	})
 }
 
-func (s *TeamRepositorySuite) TestDeleteConflictWhenCascadeHitsReferencedDataSource() {
+func (s *TeamRepositorySuite) TestDeleteBlockedWhenCascadeHitsReferencedDataSource() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		created, err := repo.Create(ctx, newTeam("ALPHA", "Alpha Team"))
@@ -196,7 +196,7 @@ func (s *TeamRepositorySuite) TestDeleteConflictWhenCascadeHitsReferencedDataSou
 		s.insertBlockTemplate(ctx, infraID, dataSourceID)
 
 		err = repo.Delete(ctx, created.Obj.ID)
-		s.requireConflict(err)
+		s.requireDeletionBlocked(err)
 	})
 }
 
@@ -313,12 +313,12 @@ func (s *TeamRepositorySuite) insertBlockTemplate(
 	return id
 }
 
-func (s *TeamRepositorySuite) requireConflict(err error) {
+func (s *TeamRepositorySuite) requireDeletionBlocked(err error) {
 	var expected interface {
 		ErrorKind() meta.ErrorKind
 	}
 	s.Require().ErrorAs(err, &expected)
-	s.Equal(meta.ErrorKindConflict, expected.ErrorKind())
+	s.Equal(meta.ErrorKindDeletionBlocked, expected.ErrorKind())
 }
 
 func newTeam(shortName, fullName string) team.Team {

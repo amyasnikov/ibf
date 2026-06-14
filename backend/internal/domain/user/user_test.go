@@ -3,6 +3,8 @@ package user
 import (
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -82,7 +84,7 @@ func TestUserValidate(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -105,7 +107,7 @@ func TestUserSetPassword(t *testing.T) {
 
 		u := newValidUser()
 		err := u.SetPassword("short")
-		assert.ErrorContains(t, err, "must be at least 8 characters")
+		meta.AssertValidationErrorContains(t, err, "must be at least 8 characters")
 	})
 }
 

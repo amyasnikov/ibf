@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	restapi "github.com/amyasnikov/iacinator/internal/api/rest"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -55,14 +56,18 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	}
 }
 
-func TestCallServiceConflictError(t *testing.T) {
+func TestCallServiceDeletionBlockedError(t *testing.T) {
 	answer := callService(func() (any, error) {
-		return nil, meta.NewConflictError("data source is used")
+		return nil, meta.NewDeletionBlockedError("data source is used")
 	})
 
 	assert.False(t, answer.Ok)
-	assert.Equal(t, uint(409), answer.Status)
-	assert.Equal(t, map[string]string{"error": "conflict"}, answer.Data)
+	assert.Equal(t, 409, answer.Status)
+	assert.Equal(t, restapi.ApiError{
+		Code:     409,
+		Category: meta.ErrorKindDeletionBlocked,
+		Detail:   "data source is used",
+	}, answer.Data)
 }
 
 func TestApiClient_PublicTenantDetail(t *testing.T) {
@@ -341,7 +346,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 	}
 	templateListAnswer := c.Get(context.Background(), "/api/v1/blocktemplates/10/blocks", nil)
 	assert.False(t, templateListAnswer.Ok, "must not be ok due to 404")
-	assert.Equal(t, templateListAnswer.Status, uint(404), "list by template is not available in api client")
+	assert.Equal(t, 404, templateListAnswer.Status, "list by template is not available in api client")
 	detailAnswer := c.Get(context.Background(), "/api/v1/blocks/20", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
@@ -381,7 +386,7 @@ func TestApiClient_InvalidPath(t *testing.T) {
 	tests := []struct {
 		name   string
 		path   string
-		status uint
+		status int
 	}{
 		{name: "bad prefix", path: "/v1/infras", status: 400},
 		{name: "zero id", path: "/api/v1/infras/0", status: 404},

@@ -465,7 +465,7 @@ func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (dom
 
 func blockTemplateFieldsBytes(fields []domblock.Field) ([]byte, error) {
 	if fields == nil {
-		return nil, meta.NewFieldError("form_fields", "must not be null")
+		return nil, meta.NewEntityValErrorField("BlockTemplate", "form_fields", "must not be null")
 	}
 	return json.Marshal(fields)
 }

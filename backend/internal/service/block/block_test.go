@@ -252,8 +252,12 @@ func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
 	})
 
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "block_template")
-	assert.ErrorContains(t, err, "block template does not belong to tenant infra")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"block_template",
+		"block template does not belong to tenant infra",
+	)
 }
 
 func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
@@ -459,8 +463,12 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	require.Error(t, err)
 	assert.True(t, checkedBlockIDs.Equal(mapset.NewSet[int64](99)))
 	assert.True(t, checkedProviderIDs.Equal(mapset.NewSet[int64](88)))
-	assert.ErrorContains(t, err, "blocks not found under the parent tenant (4): [99]")
-	assert.ErrorContains(t, err, "providers not found under the parent infra (3): [88]")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"blocks not found under the parent tenant (4): [99]",
+		"providers not found under the parent infra (3): [88]",
+	)
 }
 
 func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
@@ -491,7 +499,7 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 	})
 
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "no changes to update")
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
 func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
@@ -544,8 +552,12 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 		Values: &values,
 	})
 
-	assert.ErrorContains(t, err, "values: invalid schema")
-	assert.ErrorContains(t, err, "circular dependency detected through blocks: [30]")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"values: invalid schema",
+		"circular dependency detected through blocks: [30]",
+	)
 }
 
 func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {

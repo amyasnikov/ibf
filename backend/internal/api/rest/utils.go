@@ -1,20 +1,13 @@
 package rest
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
@@ -24,62 +17,16 @@ func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
 }
 
 func handleError(c *gin.Context, err error) {
-	if errors.Is(err, io.EOF) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "request body is required"})
-		return
-	}
-	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
-		return
-	}
-	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON in request body"})
-		return
-	}
-	if ginError, ok := errors.AsType[gin.Error](err); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": ginError.JSON()})
-		return
-	}
-	if _, ok := errors.AsType[validator.ValidationErrors](err); ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "details": err.Error()})
-		return
-	}
-	if errors.Is(err, context.Canceled) {
-		c.JSON(http.StatusRequestTimeout, gin.H{"error": "request canceled"})
-		return
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		c.JSON(http.StatusRequestTimeout, gin.H{"error": "request timed out"})
-		return
-	}
-	if errors.Is(err, repository.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
-		return
-	}
-	if e, ok := err.(ExpectedError); ok {
-		switch e.ErrorKind() {
-		case meta.ErrorKindValidation:
-			c.JSON(http.StatusBadRequest, gin.H{"error": "validation failed", "details": e})
-			return
-		case meta.ErrorKindAuthentication:
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication failed", "details": e})
-			return
-		case meta.ErrorKindAuthorization:
-			c.JSON(http.StatusForbidden, gin.H{"error": "access denied", "details": e})
-			return
-		case meta.ErrorKindConflict:
-			c.JSON(http.StatusConflict, gin.H{"error": "conflict", "details": e})
-			return
-		}
-	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	apiErr := NewApiError(err)
+	c.JSON(apiErr.Code, apiErr)
 }
 
 func extractPathID(c *gin.Context, param string) int64 {
 	idParam := c.Param(param)
 	id, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil || id <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apiErr := newError(ErrorKindMalformed, "invalid id", nil)
+		c.JSON(apiErr.Code, apiErr)
 		return 0
 	}
 	return id
@@ -109,7 +56,8 @@ func handler(fn func(c *gin.Context, caller user.User) error) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		err := fn(c, caller)
@@ -124,7 +72,8 @@ func handlerWithId(fn func(c *gin.Context, caller user.User, id int64) error) gi
 	return func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		id := extractID(c)

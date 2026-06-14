@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
@@ -217,7 +219,7 @@ func TestBlockValidateName(t *testing.T) {
 				}
 				return
 			}
-			assert.ErrorContains(t, err, test.wantErrText)
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
@@ -312,10 +314,11 @@ func TestBlockValidateAfter(t *testing.T) {
 		assert.NoError(t, err)
 
 		err = block.ValidateAfter(context.Background())
-		assert.EqualError(
+		meta.AssertValidationErrorContains(
 			t,
 			err,
-			"Block validation failed. values: invalid schema; $.count: value must be greater than or equal to min;",
+			"values: invalid schema",
+			"$.count: value must be greater than or equal to min",
 		)
 	})
 
@@ -333,7 +336,7 @@ func TestBlockValidateAfter(t *testing.T) {
 		assert.NoError(t, err)
 
 		err = block.ValidateAfter(context.Background())
-		assert.EqualError(t, err, "Block validation failed. custom validator rejected block;")
+		meta.AssertValidationErrorContains(t, err, "custom validator rejected block")
 	})
 }
 
@@ -422,7 +425,7 @@ func TestBlockValidateValues(t *testing.T) {
 				assert.Equal(t, test.wantValues, block.Values)
 				return
 			}
-			assert.EqualError(t, err, test.wantErr)
+			meta.AssertValidationErrorContains(t, err, test.wantErr)
 		})
 	}
 }

@@ -304,7 +304,7 @@ func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
 
 	version := "1.2.4"
 	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
-	assert.ErrorContains(t, err, "editing is prohibited while schema is syncing")
+	meta.AssertValidationErrorContains(t, err, "editing is prohibited while schema is syncing")
 }
 
 func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
@@ -331,7 +331,7 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	)
 
 	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{})
-	assert.ErrorContains(t, err, "no changes to update")
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
 func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
@@ -409,7 +409,7 @@ func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.
 	)
 
 	_, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
-	assert.ErrorContains(t, err, "schema sync is already in progress")
+	meta.AssertValidationErrorContains(t, err, "schema sync is already in progress")
 }
 
 func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testing.T) {

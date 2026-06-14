@@ -204,7 +204,7 @@ func blockValuesObjectError() error {
 			Path:    "$",
 			Message: "must be a JSON object",
 		},
-	})
+	}).AsValidationError("Block")
 }
 
 type ValidatorCreateRequest struct {

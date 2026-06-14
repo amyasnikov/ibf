@@ -112,8 +112,7 @@ func (s *BlockRepositorySuite) TestCreateDuplicateNameInSameTenant() {
 
 		_, err = repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().Error(err)
-		s.Contains(err.Error(), "Block")
-		s.Contains(err.Error(), "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "Block", "Name")
 	})
 }
 

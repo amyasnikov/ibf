@@ -50,8 +50,8 @@ func (s *DataSourceAPISuite) TestCreateDataSourceValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
@@ -65,8 +65,8 @@ func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
@@ -97,8 +97,8 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceValidationFailed() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
@@ -167,8 +167,8 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataSourceAPISuite) TestUpdateDataSourceDuplicateError() {
@@ -182,8 +182,8 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceDuplicateError() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", firstID), body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "validation failed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *DataSourceAPISuite) TestUpdateDataSourceHappyPath() {
@@ -207,7 +207,7 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceValidationFailed() {
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertError(resp, "invalid id")
+	s.assertError(resp, "malformed")
 }
 
 func (s *DataSourceAPISuite) TestDeleteDataSourceHappyPath() {
@@ -223,7 +223,7 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceHappyPath() {
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
 
-func (s *DataSourceAPISuite) TestDeleteDataSourceConflictWhenUsedByBlockTemplate() {
+func (s *DataSourceAPISuite) TestDeleteDataSourceDeletionBlockedWhenUsedByBlockTemplate() {
 	ctx := context.Background()
 	dsID := s.createDataSourceViaRepo(ctx, "modules", datasource.DataSourceTypeLocal)
 	infraID := s.createInfraViaSQL(ctx)
@@ -232,7 +232,7 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceConflictWhenUsedByBlockTemplate
 	resp := s.http.delete(fmt.Sprintf("/api/v1/datasources/%d", dsID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusConflict, resp.StatusCode)
-	s.assertError(resp, "conflict")
+	s.assertError(resp, "deletion_blocked")
 }
 
 func (s *DataSourceAPISuite) TestListDataSourcesPagination() {
@@ -345,7 +345,7 @@ func (s *DataSourceAPISuite) assertDistinctDataSourcePages(
 func (s *DataSourceAPISuite) assertError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
-	s.Equal(expected, errResp.Error)
+	s.Equal(expected, errResp.Category)
 }
 
 func (s *DataSourceAPISuite) createDataSourceViaRepo(

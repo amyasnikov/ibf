@@ -3,16 +3,15 @@ package meta
 import (
 	"errors"
 	"fmt"
-	"strings"
 )
 
 type ErrorKind string
 
 const (
-	ErrorKindValidation     ErrorKind = "validation"
-	ErrorKindAuthentication ErrorKind = "authentication"
-	ErrorKindAuthorization  ErrorKind = "authorization"
-	ErrorKindConflict       ErrorKind = "conflict"
+	ErrorKindValidation      ErrorKind = "validation"
+	ErrorKindAuthentication  ErrorKind = "authentication"
+	ErrorKindAuthorization   ErrorKind = "authorization"
+	ErrorKindDeletionBlocked ErrorKind = "deletion_blocked"
 )
 
 // JSON schema validation error
@@ -54,19 +53,7 @@ func (e FieldError) AsValidationError(entity string) EntityValidationError {
 }
 
 func (e FieldError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.FieldName)
-	b.WriteString(": ")
-	b.WriteString(e.ErrorMessage)
-	for _, schemaError := range e.SchemaErrors {
-		b.WriteString("; ")
-		b.WriteString(schemaError.Error())
-	}
-	return b.String()
-}
-
-func (e FieldError) ErrorKind() ErrorKind {
-	return ErrorKindValidation
+	return fmt.Sprintf("%s has invalid value", e.FieldName)
 }
 
 type EntityValidationError struct {
@@ -100,20 +87,10 @@ func NewEntityValErrorField(entity, fieldName, errorMessage string) EntityValida
 }
 
 func (e EntityValidationError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.Entity)
-	b.WriteString(" validation failed.")
-	for _, fieldError := range e.FieldErrors {
-		b.WriteString(" ")
-		b.WriteString(fieldError.Error())
-		b.WriteString(";")
+	if e.Entity == "" {
+		return "validation failed"
 	}
-	for _, generalError := range e.GeneralErrors {
-		b.WriteString(" ")
-		b.WriteString(generalError)
-		b.WriteString(";")
-	}
-	return b.String()
+	return fmt.Sprintf("%s validation failed", e.Entity)
 }
 
 func (e EntityValidationError) Err() error {
@@ -142,6 +119,10 @@ func (e EntityValidationError) ErrorKind() ErrorKind {
 	return ErrorKindValidation
 }
 
+func (e EntityValidationError) ErrorExtra() any {
+	return e
+}
+
 type DuplicateFieldError struct {
 	Entity string            `json:"entity"`
 	Fields map[string]string `json:"fields"` // key is the field name, value is the duplicate value
@@ -155,29 +136,23 @@ func NewDuplicateFieldError(entity string, fields map[string]string) DuplicateFi
 }
 
 func (e DuplicateFieldError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.Entity)
-	b.WriteString(" with the following field")
-	if len(e.Fields) > 1 {
-		b.WriteString("s")
+	if e.Entity == "" {
+		return "entity already exists"
 	}
-	b.WriteString(" already exists:")
-	for key, val := range e.Fields {
-		b.WriteString(" ")
-		b.WriteString(key)
-		b.WriteString("=")
-		b.WriteString(val)
-	}
-	return b.String()
+	return fmt.Sprintf("%s already exists", e.Entity)
 }
 
 func (e DuplicateFieldError) ErrorKind() ErrorKind {
 	return ErrorKindValidation
 }
 
+func (e DuplicateFieldError) ErrorExtra() any {
+	return e
+}
+
 type SimpleError struct {
-	Message string    `json:"message"`
-	Kind    ErrorKind `json:"-"`
+	Message string
+	Kind    ErrorKind
 }
 
 func NewAuthenticationError(message string) SimpleError {
@@ -194,10 +169,10 @@ func NewAuthorizationError(message string) SimpleError {
 	}
 }
 
-func NewConflictError(message string) SimpleError {
+func NewDeletionBlockedError(message string) SimpleError {
 	return SimpleError{
 		Message: message,
-		Kind:    ErrorKindConflict,
+		Kind:    ErrorKindDeletionBlocked,
 	}
 }
 
@@ -207,4 +182,8 @@ func (e SimpleError) Error() string {
 
 func (e SimpleError) ErrorKind() ErrorKind {
 	return e.Kind
+}
+
+func (e SimpleError) ErrorExtra() any {
+	return nil
 }
