@@ -489,10 +489,18 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 					return metaInfraTenant(4, 3), nil
 				},
-				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
 					checkedLock = true
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewConflictError("infra tenant is locked")
+					return meta.NewEntityLockedError(
+						meta.EntityTypeInfraTenant,
+						4,
+						blockCaller.ID,
+						nil,
+						string(domaininfra.TenantLockReasonApply),
+						time.Now().UTC(),
+						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
+					)
 				},
 			},
 		},
@@ -505,7 +513,7 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 		Values:          map[string]any{"region": "eu-central-1"},
 	})
 
-	assertConflictError(t, err)
+	assertEntityLockedError(t, err)
 	assert.True(t, checkedLock)
 	assert.False(t, created)
 }
@@ -560,9 +568,17 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewConflictError("infra tenant is locked")
+					return meta.NewEntityLockedError(
+						meta.EntityTypeInfraTenant,
+						4,
+						blockCaller.ID,
+						nil,
+						string(domaininfra.TenantLockReasonApply),
+						time.Now().UTC(),
+						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
+					)
 				},
 			},
 		},
@@ -571,7 +587,7 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 
 	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{Name: &name})
 
-	assertConflictError(t, err)
+	assertEntityLockedError(t, err)
 	assert.False(t, updated)
 }
 
@@ -748,9 +764,17 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewConflictError("infra tenant is locked")
+					return meta.NewEntityLockedError(
+						meta.EntityTypeInfraTenant,
+						4,
+						blockCaller.ID,
+						nil,
+						string(domaininfra.TenantLockReasonApply),
+						time.Now().UTC(),
+						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
+					)
 				},
 			},
 		},
@@ -759,7 +783,7 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 
 	err := svc.Delete(ctx, blockCaller, 20)
 
-	assertConflictError(t, err)
+	assertEntityLockedError(t, err)
 	assert.False(t, deleted)
 }
 
@@ -767,11 +791,11 @@ type expectedError interface {
 	ErrorKind() meta.ErrorKind
 }
 
-func assertConflictError(t *testing.T, err error) {
+func assertEntityLockedError(t *testing.T, err error) {
 	t.Helper()
 
 	var e expectedError
 	if assert.ErrorAs(t, err, &e) {
-		assert.Equal(t, meta.ErrorKindConflict, e.ErrorKind())
+		assert.Equal(t, meta.ErrorKindEntityLocked, e.ErrorKind())
 	}
 }

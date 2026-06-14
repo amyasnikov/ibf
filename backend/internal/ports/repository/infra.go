@@ -24,6 +24,7 @@ type InfraTenantRepository interface {
 	AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error
 	ReleaseTenantLock(ctx context.Context, tenantID int64) error
 	EnsureTenantUnlocked(ctx context.Context, tenantID int64) error
+	GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error)
 	Create(
 		ctx context.Context,
 		grantedToID *int64,

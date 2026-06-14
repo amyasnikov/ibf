@@ -181,10 +181,11 @@ func (f fakeProviderRepo) Exist(
 }
 
 type fakeInfraTenantRepo struct {
-	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
-	acquireTenantLockFunc  func(ctx context.Context, lock infra.TenantLock) error
-	releaseTenantLockFunc  func(ctx context.Context, tenantID int64) error
-	ensureTenantUnlockFunc func(ctx context.Context, tenantID int64) error
+	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
+	acquireTenantLockFunc func(ctx context.Context, lock infra.TenantLock) error
+	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
+	ensureTenantLockFunc  func(ctx context.Context, tenantID int64) error
+	getTenantLockFunc     func(ctx context.Context, tenantID int64) (infra.TenantLock, error)
 }
 
 func (f fakeInfraTenantRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -223,10 +224,20 @@ func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int
 }
 
 func (f fakeInfraTenantRepo) EnsureTenantUnlocked(ctx context.Context, tenantID int64) error {
-	if f.ensureTenantUnlockFunc != nil {
-		return f.ensureTenantUnlockFunc(ctx, tenantID)
+	if f.ensureTenantLockFunc != nil {
+		return f.ensureTenantLockFunc(ctx, tenantID)
 	}
 	return nil
+}
+
+func (f fakeInfraTenantRepo) GetTenantLock(
+	ctx context.Context,
+	tenantID int64,
+) (infra.TenantLock, error) {
+	if f.getTenantLockFunc != nil {
+		return f.getTenantLockFunc(ctx, tenantID)
+	}
+	return infra.TenantLock{}, repository.ErrNotFound
 }
 
 func (f fakeInfraTenantRepo) Create(

@@ -121,7 +121,11 @@ func (r *InfraTenantRepository) AcquireTenantLock(ctx context.Context, lock infr
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return meta.NewConflictError("infra tenant is locked")
+		activeLock, err := r.GetTenantLock(ctx, lock.TenantID)
+		if err != nil {
+			return err
+		}
+		return tenantLockedError(activeLock)
 	}
 	return nil
 }
@@ -132,28 +136,31 @@ func (r *InfraTenantRepository) ReleaseTenantLock(ctx context.Context, tenantID 
 }
 
 func (r *InfraTenantRepository) EnsureTenantUnlocked(ctx context.Context, tenantID int64) error {
-	if err := lockInfraTenantRow(ctx, r.db, tenantID); err != nil {
+	lock, err := r.GetTenantLock(ctx, tenantID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
 		return err
+	}
+	return tenantLockedError(lock)
+}
+
+func (r *InfraTenantRepository) GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error) {
+	if err := lockInfraTenantRow(ctx, r.db, tenantID); err != nil {
+		return infra.TenantLock{}, err
 	}
 	if err := deleteStaleTenantLock(ctx, r.db, tenantID); err != nil {
-		return err
+		return infra.TenantLock{}, err
 	}
-	var locked bool
-	if err := r.db.getExec().QueryRow(
+	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT EXISTS (
-			SELECT 1
-			FROM infra_tenant_locks
-			WHERE tenant_id = $1
-		)`,
+		`SELECT tenant_id, locked_by_user_id, job_id, reason, created_at, expires_at
+		 FROM infra_tenant_locks
+		 WHERE tenant_id = $1`,
 		tenantID,
-	).Scan(&locked); err != nil {
-		return err
-	}
-	if locked {
-		return meta.NewConflictError("infra tenant is locked")
-	}
-	return nil
+	)
+	return scanTenantLock(row)
 }
 
 func (r *InfraTenantRepository) Create(
@@ -263,6 +270,40 @@ func deleteStaleTenantLock(ctx context.Context, db *connProxy, tenantID int64) e
 		tenantID,
 	)
 	return err
+}
+
+func scanTenantLock(row scannable) (infra.TenantLock, error) {
+	var (
+		lock      infra.TenantLock
+		reasonStr string
+	)
+	if err := row.Scan(
+		&lock.TenantID,
+		&lock.LockedByUserID,
+		&lock.JobID,
+		&reasonStr,
+		&lock.CreatedAt,
+		&lock.ExpiresAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return infra.TenantLock{}, repository.ErrNotFound
+		}
+		return infra.TenantLock{}, err
+	}
+	lock.Reason = infra.TenantLockReason(reasonStr)
+	return lock, nil
+}
+
+func tenantLockedError(lock infra.TenantLock) meta.EntityLockedError {
+	return meta.NewEntityLockedError(
+		meta.EntityTypeInfraTenant,
+		lock.TenantID,
+		lock.LockedByUserID,
+		lock.JobID,
+		string(lock.Reason),
+		lock.CreatedAt,
+		lock.ExpiresAt,
+	)
 }
 
 func baseInfraTenantSelect() pgSelectQuery {

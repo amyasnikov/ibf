@@ -238,9 +238,17 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+			ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
 				assert.Equal(t, int64(30), tenantID)
-				return meta.NewConflictError("infra tenant is locked")
+				return meta.NewEntityLockedError(
+					meta.EntityTypeInfraTenant,
+					30,
+					infraTenantCaller.ID,
+					nil,
+					string(domaininfra.TenantLockReasonApply),
+					time.Now().UTC(),
+					time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
+				)
 			},
 			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
 				updated = true
@@ -257,7 +265,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 
 	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{Name: &name})
 
-	assertConflictError(t, err)
+	assertEntityLockedError(t, err)
 	assert.False(t, updated)
 }
 
@@ -277,9 +285,17 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			ensureTenantUnlockFunc: func(ctx context.Context, tenantID int64) error {
+			ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
 				assert.Equal(t, int64(30), tenantID)
-				return meta.NewConflictError("infra tenant is locked")
+				return meta.NewEntityLockedError(
+					meta.EntityTypeInfraTenant,
+					30,
+					infraTenantCaller.ID,
+					nil,
+					string(domaininfra.TenantLockReasonApply),
+					time.Now().UTC(),
+					time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
+				)
 			},
 			deleteFunc: func(ctx context.Context, id int64) error {
 				deleted = true
@@ -295,7 +311,7 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 
 	err := svc.Delete(ctx, infraTenantCaller, 30)
 
-	assertConflictError(t, err)
+	assertEntityLockedError(t, err)
 	assert.False(t, deleted)
 }
 
@@ -303,11 +319,11 @@ type expectedError interface {
 	ErrorKind() meta.ErrorKind
 }
 
-func assertConflictError(t *testing.T, err error) {
+func assertEntityLockedError(t *testing.T, err error) {
 	t.Helper()
 
 	var e expectedError
 	if assert.ErrorAs(t, err, &e) {
-		assert.Equal(t, meta.ErrorKindConflict, e.ErrorKind())
+		assert.Equal(t, meta.ErrorKindEntityLocked, e.ErrorKind())
 	}
 }

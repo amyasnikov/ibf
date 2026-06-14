@@ -196,10 +196,12 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLock() {
 		s.True(expiresAt.After(time.Now().UTC()))
 
 		err = repo.AcquireTenantLock(ctx, lock)
-		s.assertConflictError(err)
+		s.assertEntityLockedError(err)
 
-		err = repo.EnsureTenantUnlocked(ctx, created.Obj.ID)
-		s.assertConflictError(err)
+		activeLock, err := repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(created.Obj.ID, activeLock.TenantID)
+		s.Equal(s.lockUserID, activeLock.LockedByUserID)
 	})
 }
 
@@ -232,15 +234,15 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLockDeletesStaleLock() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestEnsureTenantUnlockedDeletesStaleLock() {
+func (s *InfraTenantRepositorySuite) TestGetTenantLockDeletesStaleLock() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
 		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 		s.insertTenantLock(ctx, created.Obj.ID, time.Now().UTC().Add(-time.Minute))
 
-		err = repo.EnsureTenantUnlocked(ctx, created.Obj.ID)
-		s.Require().NoError(err)
+		_, err = repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 
 		var count int
 		err = s.Pool.QueryRow(
@@ -268,7 +270,8 @@ func (s *InfraTenantRepositorySuite) TestReleaseTenantLock() {
 
 		err = repo.ReleaseTenantLock(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Require().NoError(repo.EnsureTenantUnlocked(ctx, created.Obj.ID))
+		_, err = repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
 
 		err = repo.ReleaseTenantLock(ctx, created.Obj.ID)
 		s.Require().NoError(err)
@@ -423,12 +426,12 @@ func (s *InfraTenantRepositorySuite) insertTenantLock(ctx context.Context, tenan
 	s.Require().NoError(err)
 }
 
-func (s *InfraTenantRepositorySuite) assertConflictError(err error) {
+func (s *InfraTenantRepositorySuite) assertEntityLockedError(err error) {
 	var expected interface {
 		ErrorKind() meta.ErrorKind
 	}
 	s.Require().ErrorAs(err, &expected)
-	s.Equal(meta.ErrorKindConflict, expected.ErrorKind())
+	s.Equal(meta.ErrorKindEntityLocked, expected.ErrorKind())
 }
 
 func newTenant(infraID int64, name, deduplicator string) domaininfra.InfraTenant {
