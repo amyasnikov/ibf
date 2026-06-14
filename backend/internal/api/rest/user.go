@@ -60,7 +60,7 @@ func (ctrl *UserController) create(r gin.IRouter) {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
-			c.JSON(int(apiErr.Code), apiErr)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		var request auth.UserCreateRequest
@@ -86,7 +86,7 @@ func (ctrl *UserController) update(r gin.IRouter) {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
-			c.JSON(int(apiErr.Code), apiErr)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		var request auth.UserUpdateRequest

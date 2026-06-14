@@ -241,7 +241,7 @@ func artificialSuperuser() user.User {
 	return user.User{IsSuperuser: true}
 }
 
-func badAnswer(code uint, category meta.ErrorKind, errorMessage string) api.APIAnswer {
+func badAnswer(code int, category meta.ErrorKind, errorMessage string) api.APIAnswer {
 	apiErr := restapi.ApiError{
 		Code:     code,
 		Category: category,

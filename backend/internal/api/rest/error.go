@@ -24,13 +24,13 @@ const (
 )
 
 type ApiError struct {
-	Code     uint           `json:"code"`
+	Code     int            `json:"code"`
 	Category meta.ErrorKind `json:"category"`
 	Detail   string         `json:"detail"`
 	Extra    any            `json:"extra,omitempty"`
 }
 
-var errorCodes = map[meta.ErrorKind]uint{
+var errorCodes = map[meta.ErrorKind]int{
 	meta.ErrorKindValidation:      http.StatusUnprocessableEntity,
 	meta.ErrorKindAuthentication:  http.StatusUnauthorized,
 	meta.ErrorKindAuthorization:   http.StatusForbidden,

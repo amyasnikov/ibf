@@ -62,7 +62,7 @@ func TestCallServiceDeletionBlockedError(t *testing.T) {
 	})
 
 	assert.False(t, answer.Ok)
-	assert.Equal(t, uint(409), answer.Status)
+	assert.Equal(t, 409, answer.Status)
 	assert.Equal(t, restapi.ApiError{
 		Code:     409,
 		Category: meta.ErrorKindDeletionBlocked,
@@ -346,7 +346,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 	}
 	templateListAnswer := c.Get(context.Background(), "/api/v1/blocktemplates/10/blocks", nil)
 	assert.False(t, templateListAnswer.Ok, "must not be ok due to 404")
-	assert.Equal(t, templateListAnswer.Status, uint(404), "list by template is not available in api client")
+	assert.Equal(t, 404, templateListAnswer.Status, "list by template is not available in api client")
 	detailAnswer := c.Get(context.Background(), "/api/v1/blocks/20", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
@@ -386,7 +386,7 @@ func TestApiClient_InvalidPath(t *testing.T) {
 	tests := []struct {
 		name   string
 		path   string
-		status uint
+		status int
 	}{
 		{name: "bad prefix", path: "/v1/infras", status: 400},
 		{name: "zero id", path: "/api/v1/infras/0", status: 404},

@@ -18,7 +18,7 @@ func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
 
 func handleError(c *gin.Context, err error) {
 	apiErr := NewApiError(err)
-	c.JSON(int(apiErr.Code), apiErr)
+	c.JSON(apiErr.Code, apiErr)
 }
 
 func extractPathID(c *gin.Context, param string) int64 {
@@ -26,7 +26,7 @@ func extractPathID(c *gin.Context, param string) int64 {
 	id, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil || id <= 0 {
 		apiErr := newError(ErrorKindMalformed, "invalid id", nil)
-		c.JSON(int(apiErr.Code), apiErr)
+		c.JSON(apiErr.Code, apiErr)
 		return 0
 	}
 	return id
@@ -57,7 +57,7 @@ func handler(fn func(c *gin.Context, caller user.User) error) gin.HandlerFunc {
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
-			c.JSON(int(apiErr.Code), apiErr)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		err := fn(c, caller)
@@ -73,7 +73,7 @@ func handlerWithId(fn func(c *gin.Context, caller user.User, id int64) error) gi
 		caller, ok := user.UserFromContext(c.Request.Context())
 		if !ok {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
-			c.JSON(int(apiErr.Code), apiErr)
+			c.JSON(apiErr.Code, apiErr)
 			return
 		}
 		id := extractID(c)

@@ -17,13 +17,13 @@ func AuthMiddleware(authSvc AuthService) gin.HandlerFunc {
 		sessionID, err := c.Cookie(sessionCookieName)
 		if err != nil || sessionID == "" {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
-			c.AbortWithStatusJSON(int(apiErr.Code), apiErr)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
 		u, err := authSvc.Authenticate(c.Request.Context(), sessionID)
 		if err != nil {
 			apiErr := NewApiError(err)
-			c.AbortWithStatusJSON(int(apiErr.Code), apiErr)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
 		ctx := user.ContextWithUser(c.Request.Context(), u)

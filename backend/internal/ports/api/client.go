@@ -6,7 +6,7 @@ import (
 
 type APIAnswer struct {
 	Ok     bool `json:"ok"`
-	Status uint `json:"status"`
+	Status int  `json:"status"`
 	Data   any  `json:"data"`
 }
 
