@@ -3,7 +3,6 @@ package meta
 import (
 	"errors"
 	"fmt"
-	"strings"
 )
 
 type ErrorKind string
@@ -54,19 +53,7 @@ func (e FieldError) AsValidationError(entity string) EntityValidationError {
 }
 
 func (e FieldError) Error() string {
-	b := strings.Builder{}
-	b.WriteString(e.FieldName)
-	b.WriteString(": ")
-	b.WriteString(e.ErrorMessage)
-	for _, schemaError := range e.SchemaErrors {
-		b.WriteString("; ")
-		b.WriteString(schemaError.Error())
-	}
-	return b.String()
-}
-
-func (e FieldError) ErrorKind() ErrorKind {
-	return ErrorKindValidation
+	return fmt.Sprintf("%s has invalid value", e.FieldName)
 }
 
 type EntityValidationError struct {
@@ -132,6 +119,10 @@ func (e EntityValidationError) ErrorKind() ErrorKind {
 	return ErrorKindValidation
 }
 
+func (e EntityValidationError) ErrorExtra() any {
+	return e
+}
+
 type DuplicateFieldError struct {
 	Entity string            `json:"entity"`
 	Fields map[string]string `json:"fields"` // key is the field name, value is the duplicate value
@@ -155,9 +146,13 @@ func (e DuplicateFieldError) ErrorKind() ErrorKind {
 	return ErrorKindValidation
 }
 
+func (e DuplicateFieldError) ErrorExtra() any {
+	return e
+}
+
 type SimpleError struct {
-	Message string    `json:"message"`
-	Kind    ErrorKind `json:"-"`
+	Message string
+	Kind    ErrorKind
 }
 
 func NewAuthenticationError(message string) SimpleError {
@@ -187,4 +182,8 @@ func (e SimpleError) Error() string {
 
 func (e SimpleError) ErrorKind() ErrorKind {
 	return e.Kind
+}
+
+func (e SimpleError) ErrorExtra() any {
+	return nil
 }

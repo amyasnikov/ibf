@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 
@@ -75,7 +74,7 @@ func NewApiError(err error) ApiError {
 		return newError(ErrorKindNotFound, "not found", nil)
 	}
 	if e, ok := err.(ExpectedError); ok {
-		return newError(e.ErrorKind(), err.Error(), expectedErrorExtra(err, e.ErrorKind()))
+		return newError(e.ErrorKind(), err.Error(), e.ErrorExtra())
 	}
 	return newError(ErrorKindUnexpected, err.Error(), nil)
 }
@@ -92,31 +91,4 @@ func newError(category meta.ErrorKind, detail string, extra any) ApiError {
 		Detail:   detail,
 		Extra:    extra,
 	}
-}
-
-func expectedErrorExtra(err error, kind meta.ErrorKind) any {
-	if kind != meta.ErrorKindValidation {
-		return nil
-	}
-	return validationExtra(err)
-}
-
-func validationExtra(err error) meta.EntityValidationError {
-	if e, ok := errors.AsType[meta.EntityValidationError](err); ok {
-		return e
-	}
-	if e, ok := errors.AsType[meta.DuplicateFieldError](err); ok {
-		validationErr := meta.NewEntityValidationError(e.Entity)
-		for fieldName, duplicateValue := range e.Fields {
-			validationErr.AddError(meta.NewFieldError(
-				fieldName,
-				fmt.Sprintf("duplicate value %q", duplicateValue),
-			))
-		}
-		return validationErr
-	}
-	if e, ok := errors.AsType[meta.FieldError](err); ok {
-		return e.AsValidationError("")
-	}
-	return meta.NewEntityValErrorGeneral("", err.Error())
 }

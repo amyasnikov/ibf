@@ -11,7 +11,9 @@ func TestFieldError(t *testing.T) {
 	t.Parallel()
 
 	err := NewFieldError("name", "is required")
-	assert.Equal(t, "name: is required", err.Error())
+	assert.Equal(t, "name has invalid value", err.Error())
+	assert.Equal(t, "name", err.FieldName)
+	assert.Equal(t, "is required", err.ErrorMessage)
 }
 
 func TestFieldErrorWithSchemaErrors(t *testing.T) {
@@ -23,9 +25,15 @@ func TestFieldErrorWithSchemaErrors(t *testing.T) {
 	})
 	assert.Equal(
 		t,
-		"values: invalid schema; $.region: field is required; $.count: value must be a number",
+		"values has invalid value",
 		err.Error(),
 	)
+	assert.Equal(t, "values", err.FieldName)
+	assert.Equal(t, "invalid schema", err.ErrorMessage)
+	assert.Equal(t, []SchemaError{
+		{Path: "$.region", Message: "field is required"},
+		{Path: "$.count", Message: "value must be a number"},
+	}, err.SchemaErrors)
 }
 
 func TestEntityValidationErrorAddError(t *testing.T) {

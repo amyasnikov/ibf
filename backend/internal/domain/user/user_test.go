@@ -107,7 +107,7 @@ func TestUserSetPassword(t *testing.T) {
 
 		u := newValidUser()
 		err := u.SetPassword("short")
-		assert.ErrorContains(t, err, "must be at least 8 characters")
+		meta.AssertValidationErrorContains(t, err, "must be at least 8 characters")
 	})
 }
 

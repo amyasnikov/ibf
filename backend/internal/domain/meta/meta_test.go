@@ -114,10 +114,10 @@ func TestValidateFieldLength(t *testing.T) {
 	t.Parallel()
 
 	err := ValidateFieldLength("name", "", 1, 5)
-	assert.ErrorContains(t, err, "field is required")
+	AssertValidationErrorContains(t, err, "field is required")
 
 	err = ValidateFieldLength("name", "toolong", 1, 5)
-	assert.ErrorContains(t, err, "field must be less than 5 characters")
+	AssertValidationErrorContains(t, err, "field must be less than 5 characters")
 
 	err = ValidateFieldLength("name", "ok", 1, 5)
 	assert.NoError(t, err)

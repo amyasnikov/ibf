@@ -88,7 +88,7 @@ func TestUserService_CreateShortPassword(t *testing.T) {
 		Email:    "bob@example.com",
 		Password: "short",
 	})
-	assert.ErrorContains(t, err, "must be at least 8 characters")
+	meta.AssertValidationErrorContains(t, err, "must be at least 8 characters")
 }
 
 func TestUserService_List(t *testing.T) {

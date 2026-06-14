@@ -25,9 +25,8 @@ func validationErrorDetail(err error) (string, bool) {
 		return entityValidationErrorDetail(validationErr), true
 	}
 
-	var fieldErr FieldError
-	if errors.As(err, &fieldErr) {
-		return fieldErr.Error(), true
+	if fieldErr, ok := errors.AsType[FieldError](err); ok {
+		return fieldErrorDetail(fieldErr), true
 	}
 
 	return "", false
@@ -39,13 +38,25 @@ func entityValidationErrorDetail(err EntityValidationError) string {
 	b.WriteString(".")
 	for _, fieldError := range err.FieldErrors {
 		b.WriteString(" ")
-		b.WriteString(fieldError.Error())
+		b.WriteString(fieldErrorDetail(fieldError))
 		b.WriteString(";")
 	}
 	for _, generalError := range err.GeneralErrors {
 		b.WriteString(" ")
 		b.WriteString(generalError)
 		b.WriteString(";")
+	}
+	return b.String()
+}
+
+func fieldErrorDetail(err FieldError) string {
+	b := strings.Builder{}
+	b.WriteString(err.FieldName)
+	b.WriteString(": ")
+	b.WriteString(err.ErrorMessage)
+	for _, schemaError := range err.SchemaErrors {
+		b.WriteString("; ")
+		b.WriteString(schemaError.Error())
 	}
 	return b.String()
 }
