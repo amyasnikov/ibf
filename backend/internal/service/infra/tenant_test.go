@@ -238,17 +238,14 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
+			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
-				return meta.NewEntityLockedError(
-					meta.EntityTypeInfraTenant,
-					30,
+				return domaininfra.NewTenantLock(
+					tenantID,
 					infraTenantCaller.ID,
 					11,
-					string(domaininfra.TenantLockReasonApply),
-					time.Now().UTC(),
-					time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
-				)
+					domaininfra.TenantLockReasonApply,
+				), nil
 			},
 			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
 				updated = true
@@ -285,17 +282,14 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
+			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
-				return meta.NewEntityLockedError(
-					meta.EntityTypeInfraTenant,
-					30,
+				return domaininfra.NewTenantLock(
+					tenantID,
 					infraTenantCaller.ID,
 					11,
-					string(domaininfra.TenantLockReasonApply),
-					time.Now().UTC(),
-					time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
-				)
+					domaininfra.TenantLockReasonApply,
+				), nil
 			},
 			deleteFunc: func(ctx context.Context, id int64) error {
 				deleted = true

@@ -75,15 +75,15 @@ func TestEntityLockedError(t *testing.T) {
 	jobID := int64(7)
 	createdAt := time.Unix(10, 0).UTC()
 	expiresAt := time.Unix(20, 0).UTC()
-	err := NewEntityLockedError(
-		EntityTypeInfraTenant,
-		42,
-		3,
-		jobID,
-		"apply",
-		createdAt,
-		expiresAt,
-	)
+	err := EntityLockedError{
+		Entity:         EntityTypeInfraTenant,
+		EntityID:       42,
+		LockedByUserID: 3,
+		JobID:          &jobID,
+		Reason:         "apply",
+		CreatedAt:      createdAt,
+		ExpiresAt:      expiresAt,
+	}
 
 	assert.Equal(t, "infra tenant is locked", err.Error())
 	assert.Equal(t, ErrorKindEntityLocked, err.ErrorKind())

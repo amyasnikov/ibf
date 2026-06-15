@@ -189,26 +189,6 @@ func NewDeletionBlockedError(message string) SimpleError {
 	}
 }
 
-func NewEntityLockedError(
-	entity EntityType,
-	entityID int64,
-	lockedByUserID int64,
-	jobID int64,
-	reason string,
-	createdAt time.Time,
-	expiresAt time.Time,
-) EntityLockedError {
-	return EntityLockedError{
-		Entity:         entity,
-		EntityID:       entityID,
-		LockedByUserID: lockedByUserID,
-		JobID:          &jobID,
-		Reason:         reason,
-		CreatedAt:      createdAt,
-		ExpiresAt:      expiresAt,
-	}
-}
-
 func (e EntityLockedError) Error() string {
 	if e.Entity == "" {
 		return "entity is locked"

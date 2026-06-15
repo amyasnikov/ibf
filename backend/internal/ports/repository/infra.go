@@ -23,7 +23,6 @@ type InfraTenantRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
 	AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error
 	ReleaseTenantLock(ctx context.Context, tenantID int64) error
-	EnsureTenantUnlocked(ctx context.Context, tenantID int64) error
 	GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error)
 	Create(
 		ctx context.Context,

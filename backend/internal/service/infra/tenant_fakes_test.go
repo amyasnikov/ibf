@@ -20,7 +20,6 @@ type fakeInfraTenantRepo struct {
 	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
 	acquireTenantLockFunc func(ctx context.Context, lock domaininfra.TenantLock) error
 	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
-	ensureTenantLockFunc  func(ctx context.Context, tenantID int64) error
 	getTenantLockFunc     func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error)
 	createFunc            func(
 		ctx context.Context,
@@ -80,13 +79,6 @@ func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int
 		return f.releaseTenantLockFunc(ctx, tenantID)
 	}
 	panic("ReleaseTenantLock not implemented")
-}
-
-func (f fakeInfraTenantRepo) EnsureTenantUnlocked(ctx context.Context, tenantID int64) error {
-	if f.ensureTenantLockFunc != nil {
-		return f.ensureTenantLockFunc(ctx, tenantID)
-	}
-	return nil
 }
 
 func (f fakeInfraTenantRepo) GetTenantLock(

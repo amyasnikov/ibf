@@ -1,6 +1,10 @@
 package infra
 
-import "time"
+import (
+	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+)
 
 const DefaultTenantLockTTL = time.Hour
 
@@ -33,5 +37,17 @@ func NewTenantLock(
 		Reason:         reason,
 		CreatedAt:      now,
 		ExpiresAt:      now.Add(DefaultTenantLockTTL),
+	}
+}
+
+func (l TenantLock) EntityLockedError() meta.EntityLockedError {
+	return meta.EntityLockedError{
+		Entity:         meta.EntityTypeInfraTenant,
+		EntityID:       l.TenantID,
+		LockedByUserID: l.LockedByUserID,
+		JobID:          l.JobID,
+		Reason:         string(l.Reason),
+		CreatedAt:      l.CreatedAt,
+		ExpiresAt:      l.ExpiresAt,
 	}
 }

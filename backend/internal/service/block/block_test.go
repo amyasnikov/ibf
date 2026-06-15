@@ -489,18 +489,15 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 					return metaInfraTenant(4, 3), nil
 				},
-				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
+				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 					checkedLock = true
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewEntityLockedError(
-						meta.EntityTypeInfraTenant,
-						4,
+					return domaininfra.NewTenantLock(
+						tenantID,
 						blockCaller.ID,
 						11,
-						string(domaininfra.TenantLockReasonApply),
-						time.Now().UTC(),
-						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
-					)
+						domaininfra.TenantLockReasonApply,
+					), nil
 				},
 			},
 		},
@@ -568,17 +565,14 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
+				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewEntityLockedError(
-						meta.EntityTypeInfraTenant,
-						4,
+					return domaininfra.NewTenantLock(
+						tenantID,
 						blockCaller.ID,
 						11,
-						string(domaininfra.TenantLockReasonApply),
-						time.Now().UTC(),
-						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
-					)
+						domaininfra.TenantLockReasonApply,
+					), nil
 				},
 			},
 		},
@@ -764,17 +758,14 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				ensureTenantLockFunc: func(ctx context.Context, tenantID int64) error {
+				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 					assert.Equal(t, int64(4), tenantID)
-					return meta.NewEntityLockedError(
-						meta.EntityTypeInfraTenant,
-						4,
+					return domaininfra.NewTenantLock(
+						tenantID,
 						blockCaller.ID,
 						11,
-						string(domaininfra.TenantLockReasonApply),
-						time.Now().UTC(),
-						time.Now().UTC().Add(domaininfra.DefaultTenantLockTTL),
-					)
+						domaininfra.TenantLockReasonApply,
+					), nil
 				},
 			},
 		},
