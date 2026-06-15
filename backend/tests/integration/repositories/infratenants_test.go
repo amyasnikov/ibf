@@ -23,6 +23,7 @@ type InfraTenantRepositorySuite struct {
 	granteeTeamID int64
 	infraID       int64
 	lockUserID    int64
+	lockJobID     int64
 }
 
 func (s *InfraTenantRepositorySuite) SetupTest() {
@@ -41,6 +42,7 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 		"users",
 	)
 	s.lockUserID = s.createUser("locker")
+	s.lockJobID = s.createLockJob()
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -171,7 +173,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			nil,
+			s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 
@@ -217,7 +219,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLockDeletesStaleLock() {
 			domaininfra.NewTenantLock(
 				created.Obj.ID,
 				s.lockUserID,
-				nil,
+				s.lockJobID,
 				domaininfra.TenantLockReasonApply,
 			),
 		)
@@ -263,7 +265,7 @@ func (s *InfraTenantRepositorySuite) TestReleaseTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			nil,
+			s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 		s.Require().NoError(repo.AcquireTenantLock(ctx, lock))
@@ -319,6 +321,20 @@ func (s *InfraTenantRepositorySuite) createUser(username string) int64 {
 		username,
 		username+"@example.com",
 		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) createLockJob() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO jobs (workflow, status, arguments)
+		 VALUES ($1, $2, '{}'::jsonb)
+		 RETURNING id`,
+		"apply",
+		"pending",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

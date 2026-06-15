@@ -14,7 +14,7 @@ func TestNewTenantLock(t *testing.T) {
 	jobID := int64(42)
 	before := time.Now().UTC()
 
-	lock := NewTenantLock(10, 20, &jobID, TenantLockReasonApply)
+	lock := NewTenantLock(10, 20, jobID, TenantLockReasonApply)
 
 	after := time.Now().UTC()
 	require.NotNil(t, lock.JobID)
@@ -29,16 +29,4 @@ func TestNewTenantLock(t *testing.T) {
 	assert.False(t, lock.CreatedAt.Before(before))
 	assert.False(t, lock.CreatedAt.After(after))
 	assert.Equal(t, DefaultTenantLockTTL, lock.ExpiresAt.Sub(lock.CreatedAt))
-
-	jobID = 100
-	assert.Equal(t, int64(42), *lock.JobID)
-}
-
-func TestNewTenantLockWithoutJob(t *testing.T) {
-	t.Parallel()
-
-	lock := NewTenantLock(10, 20, nil, TenantLockReasonApply)
-
-	assert.Nil(t, lock.JobID)
-	assert.False(t, lock.ExpiresAt.IsZero())
 }

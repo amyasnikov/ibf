@@ -193,7 +193,7 @@ func NewEntityLockedError(
 	entity EntityType,
 	entityID int64,
 	lockedByUserID int64,
-	jobID *int64,
+	jobID int64,
 	reason string,
 	createdAt time.Time,
 	expiresAt time.Time,
@@ -202,7 +202,7 @@ func NewEntityLockedError(
 		Entity:         entity,
 		EntityID:       entityID,
 		LockedByUserID: lockedByUserID,
-		JobID:          copyInt64Ptr(jobID),
+		JobID:          &jobID,
 		Reason:         reason,
 		CreatedAt:      createdAt,
 		ExpiresAt:      expiresAt,
@@ -234,12 +234,4 @@ func (e SimpleError) ErrorKind() ErrorKind {
 
 func (e SimpleError) ErrorExtra() any {
 	return nil
-}
-
-func copyInt64Ptr(v *int64) *int64 {
-	if v == nil {
-		return nil
-	}
-	copied := *v
-	return &copied
 }

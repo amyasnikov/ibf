@@ -295,11 +295,21 @@ func scanTenantLock(row scannable) (infra.TenantLock, error) {
 }
 
 func tenantLockedError(lock infra.TenantLock) meta.EntityLockedError {
+	if lock.JobID == nil {
+		return meta.EntityLockedError{
+			Entity:         meta.EntityTypeInfraTenant,
+			EntityID:       lock.TenantID,
+			LockedByUserID: lock.LockedByUserID,
+			Reason:         string(lock.Reason),
+			CreatedAt:      lock.CreatedAt,
+			ExpiresAt:      lock.ExpiresAt,
+		}
+	}
 	return meta.NewEntityLockedError(
 		meta.EntityTypeInfraTenant,
 		lock.TenantID,
 		lock.LockedByUserID,
-		lock.JobID,
+		*lock.JobID,
 		string(lock.Reason),
 		lock.CreatedAt,
 		lock.ExpiresAt,

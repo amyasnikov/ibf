@@ -83,7 +83,7 @@ func TestHandleError(t *testing.T) {
 				meta.EntityTypeInfraTenant,
 				7,
 				2,
-				nil,
+				12,
 				"apply",
 				time.Unix(0, 0).UTC(),
 				time.Unix(3600, 0).UTC(),

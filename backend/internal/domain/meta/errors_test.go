@@ -79,7 +79,7 @@ func TestEntityLockedError(t *testing.T) {
 		EntityTypeInfraTenant,
 		42,
 		3,
-		&jobID,
+		jobID,
 		"apply",
 		createdAt,
 		expiresAt,
@@ -96,7 +96,4 @@ func TestEntityLockedError(t *testing.T) {
 	assert.Equal(t, createdAt, err.CreatedAt)
 	assert.Equal(t, expiresAt, err.ExpiresAt)
 	assert.Equal(t, err, err.ErrorExtra())
-
-	jobID = 100
-	assert.Equal(t, int64(7), *err.JobID)
 }
