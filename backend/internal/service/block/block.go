@@ -2,6 +2,7 @@ package block
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -133,6 +134,9 @@ func (s *BlockService) Create(
 		); err != nil {
 			return err
 		}
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), tenantID); err != nil {
+			return err
+		}
 		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, request.BlockTemplateID)
 		if err != nil {
 			return err
@@ -196,6 +200,9 @@ func (s *BlockService) Update(
 			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
 		}
 
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), blk.Tenant.ID); err != nil {
+			return err
+		}
 		tenant, err := uow.InfraTenantRepo().GetByID(ctx, blk.Tenant.ID)
 		if err != nil {
 			return err
@@ -220,6 +227,9 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 			caller,
 			item.Obj,
 		); err != nil {
+			return err
+		}
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), item.Obj.Tenant.ID); err != nil {
 			return err
 		}
 		return uow.BlockRepo().Delete(ctx, id)
@@ -259,6 +269,21 @@ func (s *BlockService) DeletePreview(
 		return nil
 	})
 	return res, e
+}
+
+func rejectLockedTenant(
+	ctx context.Context,
+	repo repository.InfraTenantRepository,
+	tenantID int64,
+) error {
+	lock, err := repo.GetTenantLock(ctx, tenantID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return lock.EntityLockedError()
 }
 
 func (s *BlockService) list(

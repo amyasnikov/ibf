@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -21,19 +22,27 @@ type InfraTenantRepositorySuite struct {
 	ownerTeamID   int64
 	granteeTeamID int64
 	infraID       int64
+	lockUserID    int64
+	lockJobID     int64
 }
 
 func (s *InfraTenantRepositorySuite) SetupTest() {
 	s.TruncateTables(
+		"infra_tenant_locks",
 		"dynamic_relations",
 		"blocks",
 		"block_templates",
 		"data_files",
 		"data_sources",
+		"jobs",
 		"infra_tenants",
 		"infras",
+		"team_users",
 		"teams",
+		"users",
 	)
+	s.lockUserID = s.createUser("locker")
+	s.lockJobID = s.createLockJob()
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -156,6 +165,121 @@ func (s *InfraTenantRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *InfraTenantRepositorySuite) TestAcquireTenantLock() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		lock := domaininfra.NewTenantLock(
+			created.Obj.ID,
+			s.lockUserID,
+			s.lockJobID,
+			domaininfra.TenantLockReasonApply,
+		)
+
+		err = repo.AcquireTenantLock(ctx, lock)
+		s.Require().NoError(err)
+
+		var (
+			lockedByUserID int64
+			reason         string
+			expiresAt      time.Time
+		)
+		err = s.Pool.QueryRow(
+			ctx,
+			`SELECT locked_by_user_id, reason, expires_at
+			 FROM infra_tenant_locks
+			 WHERE tenant_id = $1`,
+			created.Obj.ID,
+		).Scan(&lockedByUserID, &reason, &expiresAt)
+		s.Require().NoError(err)
+		s.Equal(s.lockUserID, lockedByUserID)
+		s.Equal(string(domaininfra.TenantLockReasonApply), reason)
+		s.True(expiresAt.After(time.Now().UTC()))
+
+		err = repo.AcquireTenantLock(ctx, lock)
+		s.assertEntityLockedError(err)
+
+		activeLock, err := repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(created.Obj.ID, activeLock.TenantID)
+		s.Equal(s.lockUserID, activeLock.LockedByUserID)
+	})
+}
+
+func (s *InfraTenantRepositorySuite) TestAcquireTenantLockDeletesStaleLock() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		s.insertTenantLock(ctx, created.Obj.ID, time.Now().UTC().Add(-time.Minute))
+
+		err = repo.AcquireTenantLock(
+			ctx,
+			domaininfra.NewTenantLock(
+				created.Obj.ID,
+				s.lockUserID,
+				s.lockJobID,
+				domaininfra.TenantLockReasonApply,
+			),
+		)
+		s.Require().NoError(err)
+
+		var count int
+		err = s.Pool.QueryRow(
+			ctx,
+			"SELECT count(*) FROM infra_tenant_locks WHERE tenant_id = $1",
+			created.Obj.ID,
+		).Scan(&count)
+		s.Require().NoError(err)
+		s.Equal(1, count)
+	})
+}
+
+func (s *InfraTenantRepositorySuite) TestGetTenantLockDeletesStaleLock() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		s.insertTenantLock(ctx, created.Obj.ID, time.Now().UTC().Add(-time.Minute))
+
+		_, err = repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+
+		var count int
+		err = s.Pool.QueryRow(
+			ctx,
+			"SELECT count(*) FROM infra_tenant_locks WHERE tenant_id = $1",
+			created.Obj.ID,
+		).Scan(&count)
+		s.Require().NoError(err)
+		s.Equal(0, count)
+	})
+}
+
+func (s *InfraTenantRepositorySuite) TestReleaseTenantLock() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		lock := domaininfra.NewTenantLock(
+			created.Obj.ID,
+			s.lockUserID,
+			s.lockJobID,
+			domaininfra.TenantLockReasonApply,
+		)
+		s.Require().NoError(repo.AcquireTenantLock(ctx, lock))
+
+		err = repo.ReleaseTenantLock(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		_, err = repo.GetTenantLock(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+
+		err = repo.ReleaseTenantLock(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+	})
+}
+
 func (s *InfraTenantRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
@@ -186,6 +310,35 @@ func (s *InfraTenantRepositorySuite) withRepo(
 
 	uow := db.NewPgUoW(conn)
 	fn(uow.InfraTenantRepo())
+}
+
+func (s *InfraTenantRepositorySuite) createUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) createLockJob() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO jobs (workflow, status, arguments)
+		 VALUES ($1, $2, '{}'::jsonb)
+		 RETURNING id`,
+		"apply",
+		"pending",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func (s *InfraTenantRepositorySuite) createTeam(shortName, fullName string) int64 {
@@ -269,6 +422,32 @@ func (s *InfraTenantRepositorySuite) insertBlock(ctx context.Context, tenantID i
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *InfraTenantRepositorySuite) insertTenantLock(ctx context.Context, tenantID int64, expiresAt time.Time) {
+	_, err := s.Pool.Exec(
+		ctx,
+		`INSERT INTO infra_tenant_locks (
+			tenant_id,
+			locked_by_user_id,
+			reason,
+			expires_at
+		)
+		VALUES ($1, $2, $3, $4)`,
+		tenantID,
+		s.lockUserID,
+		string(domaininfra.TenantLockReasonApply),
+		expiresAt,
+	)
+	s.Require().NoError(err)
+}
+
+func (s *InfraTenantRepositorySuite) assertEntityLockedError(err error) {
+	var expected interface {
+		ErrorKind() meta.ErrorKind
+	}
+	s.Require().ErrorAs(err, &expected)
+	s.Equal(meta.ErrorKindEntityLocked, expected.ErrorKind())
 }
 
 func newTenant(infraID int64, name, deduplicator string) domaininfra.InfraTenant {

@@ -3,6 +3,8 @@ package meta
 import (
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 )
 
 type ErrorKind string
@@ -12,6 +14,7 @@ const (
 	ErrorKindAuthentication  ErrorKind = "authentication"
 	ErrorKindAuthorization   ErrorKind = "authorization"
 	ErrorKindDeletionBlocked ErrorKind = "deletion_blocked"
+	ErrorKindEntityLocked    ErrorKind = "entity_locked"
 )
 
 // JSON schema validation error
@@ -155,6 +158,16 @@ type SimpleError struct {
 	Kind    ErrorKind
 }
 
+type EntityLockedError struct {
+	Entity         EntityType `json:"entity"`
+	EntityID       int64      `json:"entity_id"`
+	LockedByUserID int64      `json:"locked_by_user_id"`
+	JobID          *int64     `json:"job_id,omitempty"`
+	Reason         string     `json:"reason"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+}
+
 func NewAuthenticationError(message string) SimpleError {
 	return SimpleError{
 		Message: message,
@@ -174,6 +187,21 @@ func NewDeletionBlockedError(message string) SimpleError {
 		Message: message,
 		Kind:    ErrorKindDeletionBlocked,
 	}
+}
+
+func (e EntityLockedError) Error() string {
+	if e.Entity == "" {
+		return "entity is locked"
+	}
+	return fmt.Sprintf("%s is locked", strings.ReplaceAll(string(e.Entity), "_", " "))
+}
+
+func (e EntityLockedError) ErrorKind() ErrorKind {
+	return ErrorKindEntityLocked
+}
+
+func (e EntityLockedError) ErrorExtra() any {
+	return e
 }
 
 func (e SimpleError) Error() string {

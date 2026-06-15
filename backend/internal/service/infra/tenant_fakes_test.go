@@ -17,8 +17,11 @@ type fakeInfraTenantRepo struct {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) ([]meta.WithMeta[domaininfra.InfraTenant], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
-	createFunc  func(
+	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
+	acquireTenantLockFunc func(ctx context.Context, lock domaininfra.TenantLock) error
+	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
+	getTenantLockFunc     func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error)
+	createFunc            func(
 		ctx context.Context,
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
@@ -62,6 +65,30 @@ func (f fakeInfraTenantRepo) GetByID(
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock domaininfra.TenantLock) error {
+	if f.acquireTenantLockFunc != nil {
+		return f.acquireTenantLockFunc(ctx, lock)
+	}
+	panic("AcquireTenantLock not implemented")
+}
+
+func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
+	if f.releaseTenantLockFunc != nil {
+		return f.releaseTenantLockFunc(ctx, tenantID)
+	}
+	panic("ReleaseTenantLock not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetTenantLock(
+	ctx context.Context,
+	tenantID int64,
+) (domaininfra.TenantLock, error) {
+	if f.getTenantLockFunc != nil {
+		return f.getTenantLockFunc(ctx, tenantID)
+	}
+	return domaininfra.TenantLock{}, repository.ErrNotFound
 }
 
 func (f fakeInfraTenantRepo) Create(

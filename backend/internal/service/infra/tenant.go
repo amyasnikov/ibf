@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"errors"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -144,6 +145,9 @@ func (s *InfraTenantService) Update(
 		if !changes {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
 		}
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
+			return err
+		}
 		if err := t.Validate(); err != nil {
 			return err
 		}
@@ -158,6 +162,9 @@ func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id in
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
 			return err
 		}
 		return uow.InfraTenantRepo().Delete(ctx, id)
@@ -192,6 +199,21 @@ func (s *InfraTenantService) DeletePreview(
 		return nil
 	})
 	return res, e
+}
+
+func rejectLockedTenant(
+	ctx context.Context,
+	repo repository.InfraTenantRepository,
+	tenantID int64,
+) error {
+	lock, err := repo.GetTenantLock(ctx, tenantID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return lock.EntityLockedError()
 }
 
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {

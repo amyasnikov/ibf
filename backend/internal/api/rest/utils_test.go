@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,6 +18,7 @@ import (
 func TestHandleError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
+	entityLockedJobID := int64(12)
 	tests := []struct {
 		name         string
 		err          error
@@ -75,6 +77,22 @@ func TestHandleError(t *testing.T) {
 			wantStatus:   http.StatusConflict,
 			wantCategory: meta.ErrorKindDeletionBlocked,
 			wantDetail:   "data source is used",
+		},
+		{
+			name: "entity locked error",
+			err: meta.EntityLockedError{
+				Entity:         meta.EntityTypeInfraTenant,
+				EntityID:       7,
+				LockedByUserID: 2,
+				JobID:          &entityLockedJobID,
+				Reason:         "apply",
+				CreatedAt:      time.Unix(0, 0).UTC(),
+				ExpiresAt:      time.Unix(3600, 0).UTC(),
+			},
+			wantStatus:   http.StatusConflict,
+			wantCategory: meta.ErrorKindEntityLocked,
+			wantDetail:   "infra tenant is locked",
+			wantExtra:    true,
 		},
 		{
 			name:         "unknown error",
