@@ -42,6 +42,7 @@ func validDomainBlock() domblock.Block {
 			Deduplicator: "prd_",
 		},
 		Values: map[string]any{"region": "eu-central-1"},
+		Status: domblock.BlockStatusNew,
 	}
 }
 
@@ -374,6 +375,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	assert.Equal(t, 7, gotLimit)
 	assert.Equal(t, "prd_router", created.Name)
 	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
+	assert.Equal(t, domblock.BlockStatusNew, created.Status)
 	assert.False(t, created.RequiresValidation)
 }
 
@@ -699,6 +701,63 @@ func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 	assert.True(t, updated)
 }
 
+func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		status     domblock.BlockStatus
+		wantStatus domblock.BlockStatus
+	}{
+		{name: "new stays new", status: domblock.BlockStatusNew, wantStatus: domblock.BlockStatusNew},
+		{name: "applied becomes changed", status: domblock.BlockStatusApplied, wantStatus: domblock.BlockStatusChanged},
+		{name: "changed stays changed", status: domblock.BlockStatusChanged, wantStatus: domblock.BlockStatusChanged},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			blk := validDomainBlock()
+			blk.Status = tt.status
+			name := "router"
+			var gotStatus domblock.BlockStatus
+			svc := newBlockService(
+				fakeBlockUoW{
+					blockRepo: fakeBlockRepo{
+						getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+							return metaBlock(blk, time.Now().UTC()), nil
+						},
+						existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+							return ids.Clone(), nil
+						},
+						updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+							gotStatus = b.Status
+							return nil
+						},
+					},
+					providerRepo: fakeProviderRepo{
+						existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+							return ids.Clone(), nil
+						},
+					},
+					infraTenantRepo: fakeInfraTenantRepo{
+						getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+							return metaInfraTenant(4, 3), nil
+						},
+					},
+				},
+				nil,
+			)
+
+			err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{Name: &name})
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantStatus, gotStatus)
+		})
+	}
+}
+
 func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 	t.Parallel()
 
@@ -734,6 +793,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 	item, err := svc.GetByID(ctx, blockCaller, 20)
 	require.NoError(t, err)
 	assert.Equal(t, int64(20), item.ID)
+	assert.Equal(t, domblock.BlockStatusNew, item.Status)
 
 	err = svc.Delete(ctx, blockCaller, 20)
 	require.NoError(t, err)

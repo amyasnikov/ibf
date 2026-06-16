@@ -149,6 +149,7 @@ func (s *BlockService) Create(
 			Template: tmpl.Obj,
 			Tenant:   tenantLinkFromInfraTenant(tenant.Obj),
 			Values:   request.Values,
+			Status:   domainblock.BlockStatusNew,
 		}
 		if err := s.validate(ctx, uow, tenant.Obj.Infra.ID, &blk); err != nil {
 			return err
@@ -187,6 +188,7 @@ func (s *BlockService) Update(
 		}
 
 		blk := item.Obj
+		previousStatus := blk.Status
 		changes := false
 		if request.Name != nil && *request.Name != blk.Name {
 			blk.Name = *request.Name
@@ -210,6 +212,9 @@ func (s *BlockService) Update(
 		blk.Tenant = tenantLinkFromInfraTenant(tenant.Obj)
 		if err := s.validate(ctx, uow, tenant.Obj.Infra.ID, &blk); err != nil {
 			return err
+		}
+		if previousStatus == domainblock.BlockStatusApplied {
+			blk.Status = domainblock.BlockStatusChanged
 		}
 		return uow.BlockRepo().Update(ctx, tenant.Obj.ID, blk)
 	})
@@ -449,6 +454,7 @@ func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
 		Tenant:             item.Obj.Tenant.AsLink(),
 		BlockTemplate:      item.Obj.Template.AsLink(),
 		Values:             item.Obj.Values,
+		Status:             item.Obj.Status,
 		RequiresValidation: item.Obj.RequiresValidation,
 		CreatedAt:          item.CreatedAt,
 		UpdatedAt:          item.UpdatedAt,

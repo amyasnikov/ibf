@@ -11,12 +11,21 @@ import (
 
 var blockNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
+type BlockStatus string
+
+const (
+	BlockStatusNew     BlockStatus = "new"
+	BlockStatusApplied BlockStatus = "applied"
+	BlockStatusChanged BlockStatus = "changed"
+)
+
 type Block struct {
 	ID                 int64
 	Name               string
 	Template           BlockTemplate
 	Tenant             TenantLink
 	Values             map[string]any
+	Status             BlockStatus
 	RequiresValidation bool
 }
 

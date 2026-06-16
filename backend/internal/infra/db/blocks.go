@@ -54,6 +54,7 @@ func (r *BlockRepository) GetList(
 			"b.id",
 			"b.name",
 			"b.values",
+			"b.status",
 			"b.requires_validation",
 			"b.created_at",
 			"b.updated_at",
@@ -100,7 +101,7 @@ func (r *BlockRepository) GetList(
 func (r *BlockRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT b.id, b.name, b.values, b.requires_validation, b.created_at, b.updated_at,
+		`SELECT b.id, b.name, b.values, b.status, b.requires_validation, b.created_at, b.updated_at,
 		        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
 		        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
 		        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
@@ -155,15 +156,19 @@ func (r *BlockRepository) Create(
 	if err != nil {
 		return meta.WithMeta[domblock.Block]{}, err
 	}
+	if b.Status == "" {
+		b.Status = domblock.BlockStatusNew
+	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO blocks (tenant_id, block_template_id, name, values, requires_validation)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO blocks (tenant_id, block_template_id, name, values, status, requires_validation)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, created_at, updated_at`,
 		tenantID,
 		b.Template.ID,
 		b.Name,
 		values,
+		string(b.Status),
 		b.RequiresValidation,
 	)
 	var result meta.WithMeta[domblock.Block]
@@ -189,12 +194,14 @@ func (r *BlockRepository) Update(ctx context.Context, tenantID int64, b domblock
 		`UPDATE blocks
 		 SET name = $2,
 		     values = $3,
-		     requires_validation = $4,
+		     status = $4,
+		     requires_validation = $5,
 		     updated_at = DEFAULT
 		 WHERE id = $1`,
 		b.ID,
 		b.Name,
 		values,
+		string(b.Status),
 		b.RequiresValidation,
 	)
 	if err != nil {
@@ -253,6 +260,7 @@ func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
 	var (
 		b          domblock.Block
 		valuesJSON []byte
+		status     string
 		createdAt  time.Time
 		updatedAt  time.Time
 	)
@@ -260,6 +268,7 @@ func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.ID,
 		&b.Name,
 		&valuesJSON,
+		&status,
 		&b.RequiresValidation,
 		&createdAt,
 		&updatedAt,
@@ -278,6 +287,7 @@ func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
 		return meta.WithMeta[domblock.Block]{}, err
 	}
 	b.Values = values
+	b.Status = domblock.BlockStatus(status)
 	return meta.NewMeta(b, createdAt, updatedAt), nil
 }
 
@@ -285,6 +295,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 	var (
 		b          domblock.Block
 		valuesJSON []byte
+		status     string
 		createdAt  time.Time
 		updatedAt  time.Time
 		tmpl       scannedBlockTemplate
@@ -293,6 +304,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.ID,
 		&b.Name,
 		&valuesJSON,
+		&status,
 		&b.RequiresValidation,
 		&createdAt,
 		&updatedAt,
@@ -330,6 +342,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		return meta.WithMeta[domblock.Block]{}, err
 	}
 	b.Values = values
+	b.Status = domblock.BlockStatus(status)
 	b.Template = templateMeta.Obj
 	return meta.NewMeta(b, createdAt, updatedAt), nil
 }
