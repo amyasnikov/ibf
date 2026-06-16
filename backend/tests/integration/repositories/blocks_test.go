@@ -63,10 +63,12 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		}))
 		s.Require().NoError(err)
 		s.NotZero(created.Obj.ID)
+		s.Equal(domblock.BlockStatusNew, created.Obj.Status)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.Equal("network", got.Obj.Name)
+		s.Equal(domblock.BlockStatusNew, got.Obj.Status)
 		s.Equal(s.tenantID, got.Obj.Tenant.ID)
 		s.Equal("prod", got.Obj.Tenant.Name)
 		s.Equal("prd_", got.Obj.Tenant.Deduplicator)
@@ -89,6 +91,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Require().NoError(err)
 		s.Len(list.Items, 1)
 		s.Equal(created.Obj.ID, list.Items[0].Obj.ID)
+		s.Equal(domblock.BlockStatusNew, list.Items[0].Obj.Status)
 		s.Equal(tmpl.ID, list.Items[0].Obj.Template.ID)
 		s.Equal(s.tenantID, list.Items[0].Obj.Tenant.ID)
 		s.Equal(json.Number("3"), list.Items[0].Obj.Values["count"])
@@ -126,11 +129,13 @@ func (s *BlockRepositorySuite) TestUpdate() {
 		updated := created.Obj
 		updated.Name = "renamed"
 		updated.Values = map[string]any{"region": "eu", "count": json.Number("2")}
+		updated.Status = domblock.BlockStatusChanged
 		s.Require().NoError(repo.Update(ctx, s.tenantID, updated))
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("renamed", got.Obj.Name)
+		s.Equal(domblock.BlockStatusChanged, got.Obj.Status)
 		s.Equal("eu", got.Obj.Values["region"])
 		s.Equal(json.Number("2"), got.Obj.Values["count"])
 	})

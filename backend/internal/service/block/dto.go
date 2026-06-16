@@ -168,14 +168,15 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 }
 
 type Block struct {
-	ID                 int64          `json:"id"`
-	Name               string         `json:"name"`
-	Tenant             meta.Link      `json:"tenant"`
-	BlockTemplate      meta.Link      `json:"block_template"`
-	Values             map[string]any `json:"values"`
-	RequiresValidation bool           `json:"requires_validation"`
-	CreatedAt          time.Time      `json:"created_at"`
-	UpdatedAt          time.Time      `json:"updated_at"`
+	ID                 int64                   `json:"id"`
+	Name               string                  `json:"name"`
+	Tenant             meta.Link               `json:"tenant"`
+	BlockTemplate      meta.Link               `json:"block_template"`
+	Values             map[string]any          `json:"values"`
+	Status             domainblock.BlockStatus `json:"status"`
+	RequiresValidation bool                    `json:"requires_validation"`
+	CreatedAt          time.Time               `json:"created_at"`
+	UpdatedAt          time.Time               `json:"updated_at"`
 }
 
 func unmarshalBlockValues(data []byte) (map[string]any, error) {

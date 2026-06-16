@@ -72,10 +72,11 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 		},
 	})
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/blocks", s.tenantID), blockCreateRequest{
-		Name:            "database",
-		BlockTemplateID: sourceTemplate.ID,
-		Values: map[string]any{
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/blocks", s.tenantID), map[string]any{
+		"name":           "database",
+		"block_template": sourceTemplate.ID,
+		"status":         "applied",
+		"values": map[string]any{
 			"region":   "eu-central-1",
 			"provider": s.providerID,
 			"parent":   targetBlockID,
@@ -91,6 +92,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 
 	got := s.fetchBlock(created.ID)
 	s.Equal("prd_database", got.Name)
+	s.Equal(domblock.BlockStatusNew, got.Status)
 	s.Equal(s.tenantID, got.Tenant.ID)
 	s.Equal(sourceTemplate.ID, got.BlockTemplate.ID)
 	s.JSONEq(
@@ -123,6 +125,7 @@ func (s *BlockAPISuite) TestGetBlockByID() {
 
 	got := s.fetchBlock(id)
 	s.Equal("network", got.Name)
+	s.Equal(domblock.BlockStatusNew, got.Status)
 	s.Equal(s.tenantID, got.Tenant.ID)
 	s.Equal(tmpl.ID, got.BlockTemplate.ID)
 	s.JSONEq(`{"region":"eu"}`, string(got.Values))
@@ -153,6 +156,7 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 		"parent":   firstTargetID,
 	})
 	s.Equal(2, s.countDynamicRelations(id))
+	s.setBlockStatus(ctx, id, domblock.BlockStatusApplied)
 
 	newName := "database-new"
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/blocks/%d", id), blockUpdateRequest{
@@ -167,6 +171,7 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 
 	got := s.fetchBlock(id)
 	s.Equal("prd_database-new", got.Name)
+	s.Equal(domblock.BlockStatusChanged, got.Status)
 	s.JSONEq(fmt.Sprintf(`{"provider":%d,"parent":%d}`, secondProviderID, secondTargetID), string(got.Values))
 	s.Equal(2, s.countDynamicRelations(id))
 	s.False(s.hasProviderRelation(id, s.providerID))
@@ -229,6 +234,7 @@ func (s *BlockAPISuite) TestListBlocksByTemplate() {
 	s.Len(got.Items, 2)
 	for _, item := range got.Items {
 		s.Equal(firstTemplate.ID, item.BlockTemplate.ID)
+		s.Equal(domblock.BlockStatusNew, item.Status)
 	}
 }
 
@@ -249,14 +255,15 @@ type blockCreateResponse struct {
 }
 
 type blockResponse struct {
-	ID                 int64           `json:"id"`
-	Name               string          `json:"name"`
-	Tenant             jsonLink        `json:"tenant"`
-	BlockTemplate      jsonLink        `json:"block_template"`
-	Values             json.RawMessage `json:"values"`
-	RequiresValidation bool            `json:"requires_validation"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ID                 int64                `json:"id"`
+	Name               string               `json:"name"`
+	Tenant             jsonLink             `json:"tenant"`
+	BlockTemplate      jsonLink             `json:"block_template"`
+	Values             json.RawMessage      `json:"values"`
+	Status             domblock.BlockStatus `json:"status"`
+	RequiresValidation bool                 `json:"requires_validation"`
+	CreatedAt          time.Time            `json:"created_at"`
+	UpdatedAt          time.Time            `json:"updated_at"`
 }
 
 func (s *BlockAPISuite) fetchBlock(id int64) blockResponse {
@@ -344,6 +351,11 @@ func (s *BlockAPISuite) createBlockViaRepo(
 	})
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *BlockAPISuite) setBlockStatus(ctx context.Context, id int64, status domblock.BlockStatus) {
+	_, err := s.Pool.Exec(ctx, "UPDATE blocks SET status = $1 WHERE id = $2", string(status), id)
+	s.Require().NoError(err)
 }
 
 func (s *BlockAPISuite) createTeam() int64 {

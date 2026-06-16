@@ -206,6 +206,8 @@ GET    /api/v1/blocks/:id/delete-preview          # preview deletion impact
 DELETE /api/v1/blocks/:id                         # delete block
 ```
 
+Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
+
 ## Jobs
 
 ```
