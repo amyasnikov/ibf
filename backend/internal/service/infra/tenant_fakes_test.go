@@ -5,10 +5,13 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
+
+	mapset "github.com/deckarep/golang-set/v2"
 )
 
 type fakeInfraTenantRepo struct {
@@ -130,6 +133,7 @@ func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
 type fakeInfraTenantUoW struct {
 	tenantRepo     repository.InfraTenantRepository
 	infraRepo      repository.InfraRepository
+	providerRepo   repository.ProviderRepository
 	teamRepo       repository.TeamRepository
 	permissionRepo repository.PermissionRepository
 }
@@ -144,6 +148,10 @@ func (u fakeInfraTenantUoW) InfraTenantRepo() repository.InfraTenantRepository {
 
 func (u fakeInfraTenantUoW) InfraRepo() repository.InfraRepository {
 	return u.infraRepo
+}
+
+func (u fakeInfraTenantUoW) ProviderRepo() repository.ProviderRepository {
+	return u.providerRepo
 }
 
 func (u fakeInfraTenantUoW) TeamRepo() repository.TeamRepository {
@@ -215,6 +223,59 @@ func (f fakeTenantTeamRepo) RemoveMembers(ctx context.Context, teamID int64, use
 
 func (f fakeTenantTeamRepo) GetTeamLinksByUserID(ctx context.Context, userID int64) ([]meta.Link, error) {
 	panic("GetTeamLinksByUserID not implemented")
+}
+
+type fakeTenantProviderRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
+}
+
+func (f fakeTenantProviderRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeTenantProviderRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domainprovider.Provider]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeTenantProviderRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domainprovider.Provider], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeTenantProviderRepo) Create(
+	ctx context.Context,
+	infraID int64,
+	p domainprovider.Provider,
+) (meta.WithMeta[domainprovider.Provider], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeTenantProviderRepo) Update(ctx context.Context, p domainprovider.Provider) error {
+	panic("Update not implemented")
+}
+
+func (f fakeTenantProviderRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeTenantProviderRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+func (f fakeTenantProviderRepo) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
+) (mapset.Set[int64], error) {
+	panic("Exist not implemented")
 }
 
 type fakeTenantAuthorizer struct {

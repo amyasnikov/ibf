@@ -46,10 +46,11 @@ type Infra struct {
 }
 
 type InfraTenantCreateRequest struct {
-	InfraID      int64  `json:"infra"        binding:"required,gt=0"`
-	Name         string `json:"name"         binding:"required"`
-	Deduplicator string `json:"deduplicator" binding:"required"`
-	GrantedToID  *int64 `json:"granted_to"   binding:"omitempty,gt=0"`
+	InfraID           int64  `json:"infra"            binding:"required,gt=0"`
+	Name              string `json:"name"             binding:"required"`
+	Deduplicator      string `json:"deduplicator"     binding:"required"`
+	GrantedToID       *int64 `json:"granted_to"       binding:"omitempty,gt=0"`
+	DefaultProviderID *int64 `json:"default_provider" binding:"omitempty,gt=0"`
 }
 
 type InfraTenantCreateResponse struct {
@@ -59,17 +60,19 @@ type InfraTenantCreateResponse struct {
 }
 
 type InfraTenantUpdateRequest struct {
-	Name         *string               `json:"name"`
-	Deduplicator *string               `json:"deduplicator"`
-	GrantedTo    service.OptionalInt64 `json:"granted_to"`
+	Name            *string               `json:"name"`
+	Deduplicator    *string               `json:"deduplicator"`
+	GrantedTo       service.OptionalInt64 `json:"granted_to"`
+	DefaultProvider service.OptionalInt64 `json:"default_provider"`
 }
 
 type InfraTenant struct {
-	ID           int64     `json:"id"`
-	Infra        meta.Link `json:"infra"`
-	GrantedTo    meta.Link `json:"granted_to"`
-	Name         string    `json:"name"`
-	Deduplicator string    `json:"deduplicator"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID              int64     `json:"id"`
+	Infra           meta.Link `json:"infra"`
+	GrantedTo       meta.Link `json:"granted_to"`
+	DefaultProvider meta.Link `json:"default_provider"`
+	Name            string    `json:"name"`
+	Deduplicator    string    `json:"deduplicator"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }

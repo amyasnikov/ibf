@@ -56,6 +56,7 @@ CREATE TABLE infra_tenants (
     deduplicator VARCHAR(255) NOT NULL,
     state JSONB NOT NULL DEFAULT '{}'::jsonb,
     granted_to BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
+    default_provider_id BIGINT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
@@ -120,6 +121,14 @@ CREATE TABLE providers (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT providers_infra_name_uniq UNIQUE (infra_id, name)
 );
+
+ALTER TABLE infra_tenants
+    ADD CONSTRAINT infra_tenants_default_provider_fkey
+    FOREIGN KEY (default_provider_id) REFERENCES providers(id) ON DELETE SET NULL;
+
+CREATE INDEX infra_tenants_default_provider_id_idx
+    ON infra_tenants (default_provider_id)
+    WHERE default_provider_id IS NOT NULL;
 
 CREATE TABLE data_files (
     id BIGSERIAL PRIMARY KEY,
@@ -212,12 +221,12 @@ DROP TABLE IF EXISTS dynamic_relations;
 DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS data_files;
+DROP TABLE IF EXISTS infra_tenant_locks;
+DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
-DROP TABLE IF EXISTS infra_tenant_locks;
 DROP TABLE IF EXISTS jobs;
-DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;

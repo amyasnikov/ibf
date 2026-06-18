@@ -7,17 +7,19 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
 var tenantNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 type InfraTenant struct {
-	ID           int64
-	Name         string
-	Infra        Infra
-	Deduplicator string
-	State        json.RawMessage
-	Blocks       []block.Block
+	ID              int64
+	Name            string
+	Infra           Infra
+	Deduplicator    string
+	State           json.RawMessage
+	DefaultProvider *provider.Provider
+	Blocks          []block.Block
 }
 
 func (t InfraTenant) GetID() int64             { return t.ID }

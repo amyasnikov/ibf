@@ -6,6 +6,7 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -77,11 +78,16 @@ func (s *InfraTenantService) Create(
 		if err != nil {
 			return err
 		}
+		defaultProvider, err := getDefaultProvider(ctx, uow, infraItem.Obj.ID, request.DefaultProviderID)
+		if err != nil {
+			return err
+		}
 
 		t := domaininfra.InfraTenant{
-			Infra:        infraItem.Obj,
-			Name:         request.Name,
-			Deduplicator: request.Deduplicator,
+			Infra:           infraItem.Obj,
+			Name:            request.Name,
+			Deduplicator:    request.Deduplicator,
+			DefaultProvider: defaultProvider,
 		}
 		if err := t.Validate(); err != nil {
 			return err
@@ -141,6 +147,20 @@ func (s *InfraTenantService) Update(
 			if !equalInt64Ptr(grantedToID, linkIDPtr(item.GetLink("GrantedTo"))) {
 				changes = true
 			}
+		}
+		if request.DefaultProvider.IsSet() {
+			if defaultProviderID := request.DefaultProvider.ValuePtr(); defaultProviderID != nil &&
+				*defaultProviderID <= 0 {
+				return meta.NewEntityValErrorField("InfraTenant", "default_provider", "must be greater than 0")
+			}
+			defaultProvider, err := getDefaultProvider(ctx, uow, t.Infra.ID, request.DefaultProvider.ValuePtr())
+			if err != nil {
+				return err
+			}
+			if !equalInt64Ptr(request.DefaultProvider.ValuePtr(), providerIDPtr(t.DefaultProvider)) {
+				changes = true
+			}
+			t.DefaultProvider = defaultProvider
 		}
 		if !changes {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
@@ -226,13 +246,14 @@ func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTena
 
 func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	return InfraTenant{
-		ID:           item.Obj.ID,
-		Infra:        item.Obj.Infra.AsLink(),
-		GrantedTo:    item.GetLink("GrantedTo"),
-		Name:         item.Obj.Name,
-		Deduplicator: item.Obj.Deduplicator,
-		CreatedAt:    item.CreatedAt,
-		UpdatedAt:    item.UpdatedAt,
+		ID:              item.Obj.ID,
+		Infra:           item.Obj.Infra.AsLink(),
+		GrantedTo:       item.GetLink("GrantedTo"),
+		DefaultProvider: providerLink(item.Obj.DefaultProvider),
+		Name:            item.Obj.Name,
+		Deduplicator:    item.Obj.Deduplicator,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
 	}
 }
 
@@ -251,12 +272,50 @@ func getGrantedToTeam(
 	return item.Obj, nil
 }
 
+func getDefaultProvider(
+	ctx context.Context,
+	uow InfraTenantUoW,
+	tenantInfraID int64,
+	defaultProviderID *int64,
+) (*domainprovider.Provider, error) {
+	if defaultProviderID == nil {
+		return nil, nil
+	}
+	item, err := uow.ProviderRepo().GetByID(ctx, *defaultProviderID)
+	if err != nil {
+		return nil, err
+	}
+	if item.GetLink("Infra").ID != tenantInfraID {
+		return nil, meta.NewEntityValErrorField(
+			"InfraTenant",
+			"default_provider",
+			"provider does not belong to tenant infra",
+		)
+	}
+	return &item.Obj, nil
+}
+
 func linkIDPtr(link meta.Link) *int64 {
 	if link.IsEmpty() {
 		return nil
 	}
 	id := link.ID
 	return &id
+}
+
+func providerIDPtr(provider *domainprovider.Provider) *int64 {
+	if provider == nil || provider.ID == 0 {
+		return nil
+	}
+	id := provider.ID
+	return &id
+}
+
+func providerLink(provider *domainprovider.Provider) meta.Link {
+	if provider == nil {
+		return meta.EmptyLink
+	}
+	return provider.AsLink()
 }
 
 func equalInt64Ptr(a, b *int64) bool {
