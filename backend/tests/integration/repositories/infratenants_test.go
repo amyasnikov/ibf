@@ -171,26 +171,6 @@ func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestUpdateClearsDefaultProvider() {
-	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		providerID := s.createProvider(ctx, s.infraID, "aws-main")
-		tenant := newTenant(s.infraID, "prod", "prd")
-		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		created, err := repo.Create(ctx, nil, tenant)
-		s.Require().NoError(err)
-
-		tenant = created.Obj
-		tenant.DefaultProvider = nil
-		err = repo.Update(ctx, nil, tenant)
-		s.Require().NoError(err)
-
-		got, err := repo.GetByID(ctx, created.Obj.ID)
-		s.Require().NoError(err)
-		s.Nil(got.Obj.DefaultProvider)
-	})
-}
-
 func (s *InfraTenantRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {

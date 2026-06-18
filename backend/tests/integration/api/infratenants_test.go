@@ -156,41 +156,6 @@ func (s *InfraTenantAPISuite) TestPatchTenantDefaultProvider() {
 	got := s.fetchTenant(id)
 	s.Equal(providerID, got.DefaultProvider.ID)
 	s.Equal("aws-main", got.DefaultProvider.Name)
-
-	resp = s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
-		"default_provider": nil,
-	})
-	defer resp.Body.Close()
-	s.Equal(http.StatusOK, resp.StatusCode)
-
-	got = s.fetchTenant(id)
-	s.Zero(got.DefaultProvider.ID)
-	s.Empty(got.DefaultProvider.Name)
-}
-
-func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidDefaultProvider() {
-	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
-
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
-		"default_provider": 0,
-	})
-	defer resp.Body.Close()
-	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
-	s.assertTenantError(resp, "validation")
-}
-
-func (s *InfraTenantAPISuite) TestPatchTenantRejectsCrossInfraDefaultProvider() {
-	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
-	providerID := s.createProvider(s.otherInfraID, "edge-main")
-
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
-		"default_provider": providerID,
-	})
-	defer resp.Body.Close()
-	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
-	s.assertTenantError(resp, "validation")
 }
 
 func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidGrant() {

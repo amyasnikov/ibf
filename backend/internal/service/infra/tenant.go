@@ -149,18 +149,18 @@ func (s *InfraTenantService) Update(
 			}
 		}
 		if request.DefaultProvider.IsSet() {
-			if defaultProviderID := request.DefaultProvider.ValuePtr(); defaultProviderID != nil &&
-				*defaultProviderID <= 0 {
-				return meta.NewEntityValErrorField("InfraTenant", "default_provider", "must be greater than 0")
-			}
-			defaultProvider, err := getDefaultProvider(ctx, uow, t.Infra.ID, request.DefaultProvider.ValuePtr())
+			defaultProviderChanged, err := updateTenantDefaultProvider(
+				ctx,
+				uow,
+				&t,
+				request.DefaultProvider.ValuePtr(),
+			)
 			if err != nil {
 				return err
 			}
-			if !equalInt64Ptr(request.DefaultProvider.ValuePtr(), providerIDPtr(t.DefaultProvider)) {
+			if defaultProviderChanged {
 				changes = true
 			}
-			t.DefaultProvider = defaultProvider
 		}
 		if !changes {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
@@ -293,6 +293,28 @@ func getDefaultProvider(
 		)
 	}
 	return &item.Obj, nil
+}
+
+func updateTenantDefaultProvider(
+	ctx context.Context,
+	uow InfraTenantUoW,
+	tenant *domaininfra.InfraTenant,
+	defaultProviderID *int64,
+) (bool, error) {
+	if defaultProviderID != nil && *defaultProviderID <= 0 {
+		return false, meta.NewEntityValErrorField(
+			"InfraTenant",
+			"default_provider",
+			"must be greater than 0",
+		)
+	}
+	defaultProvider, err := getDefaultProvider(ctx, uow, tenant.Infra.ID, defaultProviderID)
+	if err != nil {
+		return false, err
+	}
+	changed := !equalInt64Ptr(defaultProviderID, providerIDPtr(tenant.DefaultProvider))
+	tenant.DefaultProvider = defaultProvider
+	return changed, nil
 }
 
 func linkIDPtr(link meta.Link) *int64 {
