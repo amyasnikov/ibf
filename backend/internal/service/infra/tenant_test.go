@@ -10,6 +10,7 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -24,6 +25,7 @@ func TestInfraTenantService_Create(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	grantedToID := int64(20)
+	defaultProviderID := int64(40)
 	var created domaininfra.InfraTenant
 	var ownerChecked bool
 	uow := fakeInfraTenantUoW{
@@ -40,6 +42,14 @@ func TestInfraTenantService_Create(t *testing.T) {
 				return meta.NewMeta(team.Team{ID: id, ShortName: "APP"}, now, now), nil
 			},
 		},
+		providerRepo: fakeTenantProviderRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+				assert.Equal(t, defaultProviderID, id)
+				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
+				item.SetLink("Infra", meta.Link{ID: 10, Name: "core"})
+				return item, nil
+			},
+		},
 		tenantRepo: fakeInfraTenantRepo{
 			createFunc: func(
 				ctx context.Context,
@@ -49,6 +59,8 @@ func TestInfraTenantService_Create(t *testing.T) {
 				assert.Equal(t, int64(10), tenant.Infra.ID)
 				assert.NotNil(t, gotGrantedToID)
 				assert.Equal(t, grantedToID, *gotGrantedToID)
+				assert.NotNil(t, tenant.DefaultProvider)
+				assert.Equal(t, defaultProviderID, tenant.DefaultProvider.ID)
 				tenant.ID = 30
 				created = tenant
 				result := meta.NewMeta(tenant, now, now)
@@ -76,10 +88,11 @@ func TestInfraTenantService_Create(t *testing.T) {
 	)
 
 	res, err := svc.Create(ctx, infraTenantCaller, InfraTenantCreateRequest{
-		InfraID:      10,
-		Name:         "prod",
-		Deduplicator: "prd",
-		GrantedToID:  &grantedToID,
+		InfraID:           10,
+		Name:              "prod",
+		Deduplicator:      "prd",
+		GrantedToID:       &grantedToID,
+		DefaultProviderID: &defaultProviderID,
 	})
 	assert.NoError(t, err)
 	assert.True(t, ownerChecked)
@@ -88,6 +101,7 @@ func TestInfraTenantService_Create(t *testing.T) {
 	assert.Equal(t, "prod", res.Name)
 	assert.Equal(t, "prod", created.Name)
 	assert.Equal(t, "prd", created.Deduplicator)
+	assert.Equal(t, defaultProviderID, created.DefaultProvider.ID)
 }
 
 func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T) {
@@ -193,6 +207,126 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 	err := svc.Update(ctx, infraTenantCaller, 30, request)
 	assert.NoError(t, err)
 	assert.Nil(t, gotGrantedToID)
+}
+
+func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var gotDefaultProviderID int64
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return meta.NewMeta(domaininfra.InfraTenant{
+					ID:           id,
+					Name:         "prod",
+					Deduplicator: "prd",
+					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+				}, now, now), nil
+			},
+			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+				gotDefaultProviderID = tenant.DefaultProvider.ID
+				return nil
+			},
+		},
+		providerRepo: fakeTenantProviderRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
+				item.SetLink("Infra", meta.Link{ID: 10, Name: "core"})
+				return item, nil
+			},
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(uow, nil),
+		withInfraTenantUoW(uow, nil),
+		fakeTenantAuthorizer{},
+	)
+	var request InfraTenantUpdateRequest
+	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":40}`), &request))
+
+	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(40), gotDefaultProviderID)
+}
+
+func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	cleared := false
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return meta.NewMeta(domaininfra.InfraTenant{
+					ID:              id,
+					Name:            "prod",
+					Deduplicator:    "prd",
+					Infra:           domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+					DefaultProvider: &domainprovider.Provider{ID: 40, Name: "aws-main"},
+				}, now, now), nil
+			},
+			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+				cleared = tenant.DefaultProvider == nil
+				return nil
+			},
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(uow, nil),
+		withInfraTenantUoW(uow, nil),
+		fakeTenantAuthorizer{},
+	)
+	var request InfraTenantUpdateRequest
+	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":null}`), &request))
+
+	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	assert.NoError(t, err)
+	assert.True(t, cleared)
+}
+
+func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	updated := false
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return meta.NewMeta(domaininfra.InfraTenant{
+					ID:           id,
+					Name:         "prod",
+					Deduplicator: "prd",
+					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+				}, now, now), nil
+			},
+			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+				updated = true
+				return nil
+			},
+		},
+		providerRepo: fakeTenantProviderRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
+				item.SetLink("Infra", meta.Link{ID: 99, Name: "edge"})
+				return item, nil
+			},
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(uow, nil),
+		withInfraTenantUoW(uow, nil),
+		fakeTenantAuthorizer{},
+	)
+	var request InfraTenantUpdateRequest
+	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":40}`), &request))
+
+	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	meta.AssertValidationErrorContains(t, err, "provider does not belong to tenant infra")
+	assert.False(t, updated)
 }
 
 func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {

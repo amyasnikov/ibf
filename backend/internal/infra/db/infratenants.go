@@ -14,6 +14,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -81,10 +82,11 @@ func (r *InfraTenantRepository) GetByID(
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT it.id, it.infra_id, i.name, i.dedup_length, it.name, it.deduplicator,
-		        it.granted_to, gt.short_name, it.created_at, it.updated_at
+		        it.granted_to, gt.short_name, it.default_provider_id, dp.name, it.created_at, it.updated_at
 		 FROM infra_tenants it
 		 INNER JOIN infras i ON it.infra_id = i.id
 		 LEFT JOIN teams gt ON it.granted_to = gt.id
+		 LEFT JOIN providers dp ON it.default_provider_id = dp.id
 		 WHERE it.id = $1`,
 		id,
 	)
@@ -159,13 +161,14 @@ func (r *InfraTenantRepository) Create(
 ) (meta.WithMeta[infra.InfraTenant], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to, default_provider_id)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
 		t.Infra.ID,
 		t.Name,
 		t.Deduplicator,
 		grantedToID,
+		defaultProviderID(t.DefaultProvider),
 	)
 	var result meta.WithMeta[infra.InfraTenant]
 	if err := row.Scan(&t.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
@@ -188,12 +191,13 @@ func (r *InfraTenantRepository) Update(
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
 		`UPDATE infra_tenants
-		 SET name = $2, deduplicator = $3, granted_to = $4, updated_at = DEFAULT
+		 SET name = $2, deduplicator = $3, granted_to = $4, default_provider_id = $5, updated_at = DEFAULT
 		 WHERE id = $1`,
 		t.ID,
 		t.Name,
 		t.Deduplicator,
 		grantedToID,
+		defaultProviderID(t.DefaultProvider),
 	)
 	if err != nil {
 		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {
@@ -294,12 +298,15 @@ func baseInfraTenantSelect() pgSelectQuery {
 			"it.deduplicator",
 			"it.granted_to",
 			"gt.short_name",
+			"it.default_provider_id",
+			"dp.name",
 			"it.created_at",
 			"it.updated_at",
 		),
 		sm.From("infra_tenants AS it"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.LeftJoin("teams AS gt").On(psql.Quote("it", "granted_to").EQ(psql.Quote("gt", "id"))),
+		sm.LeftJoin("providers AS dp").On(psql.Quote("it", "default_provider_id").EQ(psql.Quote("dp", "id"))),
 	)
 }
 
@@ -310,6 +317,8 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		infraName     string
 		grantedToID   *int64
 		grantedToName *string
+		providerID    *int64
+		providerName  *string
 		createdAt     time.Time
 		updatedAt     time.Time
 	)
@@ -322,6 +331,8 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		&t.Deduplicator,
 		&grantedToID,
 		&grantedToName,
+		&providerID,
+		&providerName,
 		&createdAt,
 		&updatedAt,
 	); err != nil {
@@ -332,6 +343,13 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	}
 	t.Infra.ID = infraID
 	t.Infra.Name = infraName
+	if providerID != nil {
+		name := ""
+		if providerName != nil {
+			name = *providerName
+		}
+		t.DefaultProvider = &provider.Provider{ID: *providerID, Name: name}
+	}
 	result := meta.NewMeta(t, createdAt, updatedAt)
 	if grantedToID != nil {
 		name := ""
@@ -341,6 +359,14 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID, Name: name})
 	}
 	return result, nil
+}
+
+func defaultProviderID(p *provider.Provider) *int64 {
+	if p == nil || p.ID == 0 {
+		return nil
+	}
+	id := p.ID
+	return &id
 }
 
 func mapInfraTenantDuplicate(err error, t infra.InfraTenant) error {

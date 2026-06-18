@@ -12,6 +12,7 @@ import (
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -32,6 +33,8 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 		"dynamic_relations",
 		"blocks",
 		"block_templates",
+		"providers",
+		"provider_types",
 		"data_files",
 		"data_sources",
 		"jobs",
@@ -51,7 +54,11 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
+		providerID := s.createProvider(ctx, s.infraID, "aws-main")
+		tenant := newTenant(s.infraID, "prod", "prd")
+		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
+
+		created, err := repo.Create(ctx, &s.granteeTeamID, tenant)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -62,6 +69,9 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Equal("core", got.Obj.Infra.Name)
 		s.Equal(s.granteeTeamID, got.GetLink("GrantedTo").ID)
 		s.Equal("APP", got.GetLink("GrantedTo").Name)
+		s.Require().NotNil(got.Obj.DefaultProvider)
+		s.Equal(providerID, got.Obj.DefaultProvider.ID)
+		s.Equal("aws-main", got.Obj.DefaultProvider.Name)
 		s.Empty(got.Obj.State)
 		s.Nil(got.Obj.Blocks)
 	})
@@ -83,7 +93,10 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 	ctx := context.Background()
 	otherInfraID := s.createInfra(s.ownerTeamID, "edge", 3)
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
+		providerID := s.createProvider(ctx, s.infraID, "aws-main")
+		tenant := newTenant(s.infraID, "prod", "prd")
+		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
+		_, err := repo.Create(ctx, &s.granteeTeamID, tenant)
 		s.Require().NoError(err)
 		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
@@ -102,9 +115,16 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		)
 		s.Require().NoError(err)
 		s.Len(list.Items, 2)
+		foundProvider := false
 		for _, item := range list.Items {
 			s.Equal(s.infraID, item.Obj.Infra.ID)
+			if item.Obj.Name == "prod" {
+				s.Require().NotNil(item.Obj.DefaultProvider)
+				s.Equal(providerID, item.Obj.DefaultProvider.ID)
+				foundProvider = true
+			}
 		}
+		s.True(foundProvider)
 	})
 }
 
@@ -365,6 +385,38 @@ func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedu
 		domaininfra.InfraTypeTerraform,
 		false,
 		dedupLength,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) createProvider(ctx context.Context, infraID int64, name string) int64 {
+	providerTypeID := s.createProviderType(ctx, infraID, name+"-type")
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO providers (infra_id, provider_type_id, name, values)
+		 VALUES ($1, $2, $3, '{}'::jsonb)
+		 RETURNING id`,
+		infraID,
+		providerTypeID,
+		name,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantRepositorySuite) createProviderType(ctx context.Context, infraID int64, name string) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		infraID,
+		name,
+		"hashicorp/"+name,
+		"1.0.0",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

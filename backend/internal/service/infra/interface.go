@@ -21,6 +21,7 @@ type InfraTenantUoW interface {
 	service.BaseUoW
 	InfraTenantRepo() repository.InfraTenantRepository
 	InfraRepo() repository.InfraRepository
+	ProviderRepo() repository.ProviderRepository
 	TeamRepo() repository.TeamRepository
 	PermissionRepo() repository.PermissionRepository
 }

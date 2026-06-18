@@ -28,7 +28,7 @@ type InfraTenantAPISuite struct {
 }
 
 func (s *InfraTenantAPISuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "infras", "teams")
+	s.TruncateTables("infra_tenants", "providers", "provider_types", "infras", "teams")
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -81,6 +81,26 @@ func (s *InfraTenantAPISuite) TestCreateTenantWithoutGrant() {
 	s.Empty(got.GrantedTo.Name)
 }
 
+func (s *InfraTenantAPISuite) TestCreateTenantWithDefaultProvider() {
+	providerID := s.createProvider(s.infraID, "aws-main")
+	body := tenantCreateRequest{
+		InfraID:           s.infraID,
+		Name:              "prod",
+		Deduplicator:      "prd",
+		DefaultProviderID: &providerID,
+	}
+	resp := s.http.postJSON("/api/v1/tenants", body)
+	defer resp.Body.Close()
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created tenantCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+
+	got := s.fetchTenant(created.ID)
+	s.Equal(providerID, got.DefaultProvider.ID)
+	s.Equal("aws-main", got.DefaultProvider.Name)
+}
+
 func (s *InfraTenantAPISuite) TestCreateTenantValidationFailed() {
 	body := tenantCreateRequest{
 		InfraID:      s.infraID,
@@ -120,6 +140,22 @@ func (s *InfraTenantAPISuite) TestPatchTenantClearsGrant() {
 	got := s.fetchTenant(id)
 	s.Zero(got.GrantedTo.ID)
 	s.Empty(got.GrantedTo.Name)
+}
+
+func (s *InfraTenantAPISuite) TestPatchTenantDefaultProvider() {
+	ctx := context.Background()
+	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	providerID := s.createProvider(s.infraID, "aws-main")
+
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
+		"default_provider": providerID,
+	})
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchTenant(id)
+	s.Equal(providerID, got.DefaultProvider.ID)
+	s.Equal("aws-main", got.DefaultProvider.Name)
 }
 
 func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidGrant() {
@@ -185,16 +221,18 @@ func (s *InfraTenantAPISuite) TestDeleteTenantHappyPath() {
 }
 
 type tenantCreateRequest struct {
-	InfraID      int64  `json:"infra"`
-	Name         string `json:"name"`
-	Deduplicator string `json:"deduplicator"`
-	GrantedToID  *int64 `json:"granted_to,omitempty"`
+	InfraID           int64  `json:"infra"`
+	Name              string `json:"name"`
+	Deduplicator      string `json:"deduplicator"`
+	GrantedToID       *int64 `json:"granted_to,omitempty"`
+	DefaultProviderID *int64 `json:"default_provider,omitempty"`
 }
 
 type tenantUpdateRequest struct {
-	Name         *string `json:"name,omitempty"`
-	Deduplicator *string `json:"deduplicator,omitempty"`
-	GrantedToID  *int64  `json:"granted_to,omitempty"`
+	Name              *string `json:"name,omitempty"`
+	Deduplicator      *string `json:"deduplicator,omitempty"`
+	GrantedToID       *int64  `json:"granted_to,omitempty"`
+	DefaultProviderID *int64  `json:"default_provider,omitempty"`
 }
 
 type tenantCreateResponse struct {
@@ -204,13 +242,14 @@ type tenantCreateResponse struct {
 }
 
 type tenantResponse struct {
-	ID           int64     `json:"id"`
-	Infra        jsonLink  `json:"infra"`
-	GrantedTo    jsonLink  `json:"granted_to"`
-	Name         string    `json:"name"`
-	Deduplicator string    `json:"deduplicator"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID              int64     `json:"id"`
+	Infra           jsonLink  `json:"infra"`
+	GrantedTo       jsonLink  `json:"granted_to"`
+	DefaultProvider jsonLink  `json:"default_provider"`
+	Name            string    `json:"name"`
+	Deduplicator    string    `json:"deduplicator"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 func (s *InfraTenantAPISuite) fetchTenant(id int64) tenantResponse {
@@ -284,6 +323,38 @@ func (s *InfraTenantAPISuite) createInfra(teamID int64, name string, dedupLength
 		domaininfra.InfraTypeTerraform,
 		false,
 		dedupLength,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantAPISuite) createProvider(infraID int64, name string) int64 {
+	providerTypeID := s.createProviderType(infraID, name+"-type")
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO providers (infra_id, provider_type_id, name, values)
+		 VALUES ($1, $2, $3, '{}'::jsonb)
+		 RETURNING id`,
+		infraID,
+		providerTypeID,
+		name,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *InfraTenantAPISuite) createProviderType(infraID int64, name string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO provider_types (infra_id, name, link, version)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		infraID,
+		name,
+		"hashicorp/"+name,
+		"1.0.0",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

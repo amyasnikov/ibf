@@ -49,19 +49,6 @@ CREATE TABLE infras (
     CONSTRAINT infras_team_name_uniq UNIQUE (team_id, name)
 );
 
-CREATE TABLE infra_tenants (
-    id BIGSERIAL PRIMARY KEY,
-    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
-    name VARCHAR(255) NOT NULL,
-    deduplicator VARCHAR(255) NOT NULL,
-    state JSONB NOT NULL DEFAULT '{}'::jsonb,
-    granted_to BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
-    CONSTRAINT infra_tenants_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
-);
-
 CREATE TABLE jobs (
     id BIGSERIAL PRIMARY KEY,
     workflow VARCHAR NOT NULL,
@@ -71,28 +58,6 @@ CREATE TABLE jobs (
     started_at TIMESTAMPTZ NULL,
     finished_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE infra_tenant_locks (
-    tenant_id BIGINT PRIMARY KEY REFERENCES infra_tenants(id) ON DELETE CASCADE,
-    locked_by_user_id BIGINT NOT NULL REFERENCES users(id),
-    job_id BIGINT NULL REFERENCES jobs(id),
-    reason TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    expires_at TIMESTAMPTZ NOT NULL
-);
-
-CREATE TABLE data_sources (
-    id BIGSERIAL PRIMARY KEY,
-    team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-    name VARCHAR(255) NOT NULL,
-    type VARCHAR(64) NOT NULL,
-    type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
-    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
-    CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
 CREATE TABLE provider_types (
@@ -119,6 +84,42 @@ CREATE TABLE providers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT providers_infra_name_uniq UNIQUE (infra_id, name)
+);
+
+CREATE TABLE infra_tenants (
+    id BIGSERIAL PRIMARY KEY,
+    infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    deduplicator VARCHAR(255) NOT NULL,
+    state JSONB NOT NULL DEFAULT '{}'::jsonb,
+    granted_to BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
+    default_provider_id BIGINT NULL REFERENCES providers(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
+    CONSTRAINT infra_tenants_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
+);
+
+CREATE TABLE infra_tenant_locks (
+    tenant_id BIGINT PRIMARY KEY REFERENCES infra_tenants(id) ON DELETE CASCADE,
+    locked_by_user_id BIGINT NOT NULL REFERENCES users(id),
+    job_id BIGINT NULL REFERENCES jobs(id),
+    reason TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE data_sources (
+    id BIGSERIAL PRIMARY KEY,
+    team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    type VARCHAR(64) NOT NULL,
+    type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
+    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
+    CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
 CREATE TABLE data_files (
@@ -212,12 +213,12 @@ DROP TABLE IF EXISTS dynamic_relations;
 DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS data_files;
+DROP TABLE IF EXISTS infra_tenant_locks;
+DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;
-DROP TABLE IF EXISTS infra_tenant_locks;
 DROP TABLE IF EXISTS jobs;
-DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS infras;
 DROP TABLE IF EXISTS team_users;
 DROP TABLE IF EXISTS teams;

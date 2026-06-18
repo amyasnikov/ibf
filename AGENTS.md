@@ -24,7 +24,7 @@ The backend follows clean architecture and DDD-style boundaries. Prefer existing
 - Use the existing repository and Unit of Work patterns for persistence. Do not add direct database access outside `backend/internal/infra/db`.
 - Enforce permissions through the existing authorization service and the team/user model described in `docs/authorization.md`.
 - Follow `docs/api_design.md` for route naming, CRUD conventions, and custom actions. Update the docs when API behavior changes.
-- Add Goose migrations for schema changes and include reversible down behavior where practical.
+- Edit Goose migration 0001 in case of schema changes. The project is not released yet, it's ok to edit this migration.
 - Avoid broad refactors, dependency churn, or touching generated/binary artifacts unless the task requires it.
 
 ## Commands

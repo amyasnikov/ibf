@@ -169,11 +169,11 @@ Use `infra_id` to filter the top-level tenant list by infra.
 Create:
 
 ```json
-{"infra": 1, "name": "prod", "deduplicator": "prd", "granted_to": 2}
+{"infra": 1, "name": "prod", "deduplicator": "prd", "granted_to": 2, "default_provider": 3}
 ```
 
-Update can patch `name`, `deduplicator`, and `granted_to`. Omitting `granted_to` leaves it
-unchanged; setting it to `null` clears the grant.
+Update can patch `name`, `deduplicator`, `granted_to`, and `default_provider`. Omitting
+nullable fields leaves them unchanged; setting them to `null` clears them.
 
 Tenant apply locks are persistent DB locks used while real infra changes are being applied.
 An active lock blocks tenant update/delete and block create/update/delete under that tenant.
