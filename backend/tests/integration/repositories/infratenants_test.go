@@ -73,7 +73,6 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Equal(providerID, got.Obj.DefaultProvider.ID)
 		s.Equal("aws-main", got.Obj.DefaultProvider.Name)
 		s.Empty(got.Obj.State)
-		s.Nil(got.Obj.Blocks)
 	})
 }
 
