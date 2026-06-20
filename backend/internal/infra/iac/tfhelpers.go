@@ -56,13 +56,9 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 		if p.Type.Version != "" {
 			req["version"] = p.Type.Version
 		}
-		if existing, ok := requiredProviders[localName]; ok && !sameRequiredProvider(existing, req) {
-			return "", "", fmt.Errorf("conflicting required provider %q", localName)
-		}
 		requiredProviders[localName] = req
 
-		key := localName + "\x00" + p.Name
-		if _, ok := seenProviderConfigs[key]; ok {
+		if _, ok := seenProviderConfigs[p.Name]; ok {
 			return localName, p.Name, nil
 		}
 		config, err := providerConfig(p)
@@ -70,7 +66,7 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 			return "", "", err
 		}
 		cfg.Provider[localName] = append(cfg.Provider[localName], config)
-		seenProviderConfigs[key] = struct{}{}
+		seenProviderConfigs[p.Name] = struct{}{}
 		return localName, p.Name, nil
 	}
 
@@ -243,8 +239,4 @@ func sortProviderConfigs(providers map[string][]map[string]any) {
 			return fmt.Sprint(providers[localName][i]["alias"]) < fmt.Sprint(providers[localName][j]["alias"])
 		})
 	}
-}
-
-func sameRequiredProvider(a, b map[string]string) bool {
-	return a["source"] == b["source"] && a["version"] == b["version"]
 }
