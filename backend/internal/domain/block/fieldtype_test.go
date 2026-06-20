@@ -658,7 +658,6 @@ func TestProviderFieldValidate(t *testing.T) {
 				BaseField:      BaseField{Name: "provider"},
 				ProviderTypeID: 1,
 			},
-			wantErrText: "provider_alias is required",
 		},
 		{
 			name: "alias contains hyphen",

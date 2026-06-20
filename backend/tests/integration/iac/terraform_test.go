@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	dominfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
 )
@@ -97,4 +100,270 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 		assert.NotContains(t, required, "rsa_bits", "optional attribute must not be required")
 		assert.NotContains(t, required, "private_key_pem", "computed-only attribute must not be required")
 	})
+}
+
+func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	aliasedModule := filepath.Join(moduleRoot, "aliased")
+	simpleModule := filepath.Join(moduleRoot, "simple")
+	writeAliasedTerraformDataModule(t, aliasedModule)
+	writeSimpleTerraformDataModule(t, simpleModule)
+
+	adapter, err := iac.NewTerraformAdapter(tfPath)
+	require.NoError(t, err)
+
+	pt := builtinProviderType()
+	mainProvider := terraformProvider(10, "main-provider", pt)
+	eastProvider := terraformProvider(11, "east-provider", pt)
+	westProvider := terraformProvider(12, "west-provider", pt)
+
+	tenant := dominfra.NewFullInfraTenant(
+		dominfra.InfraTenant{
+			ID:              1,
+			Name:            "prod",
+			DefaultProvider: &provider.Provider{ID: mainProvider.ID},
+		},
+		[]domblock.Block{
+			{
+				ID:   1,
+				Name: "aliased_block",
+				Template: domblock.BlockTemplate{
+					Module: domblock.IaCModule{Path: aliasedModule},
+					FormFields: []domblock.Field{
+						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+						domblock.ProviderField{
+							BaseField:      domblock.BaseField{Name: "east_provider"},
+							ProviderTypeID: pt.ID,
+							ProviderAlias:  "east",
+						},
+						domblock.ProviderField{
+							BaseField:      domblock.BaseField{Name: "west_provider"},
+							ProviderTypeID: pt.ID,
+							ProviderAlias:  "west",
+						},
+					},
+				},
+				Values: map[string]any{
+					"name":          "aliased",
+					"east_provider": eastProvider.ID,
+					"west_provider": westProvider.ID,
+				},
+			},
+			{
+				ID:   2,
+				Name: "empty_alias_block",
+				Template: domblock.BlockTemplate{
+					Module: domblock.IaCModule{Path: simpleModule},
+					FormFields: []domblock.Field{
+						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+						domblock.ProviderField{
+							BaseField:      domblock.BaseField{Name: "terraform_provider"},
+							ProviderTypeID: pt.ID,
+						},
+					},
+				},
+				Values: map[string]any{
+					"name":               "empty-alias",
+					"terraform_provider": mainProvider.ID,
+				},
+			},
+			{
+				ID:   3,
+				Name: "default_provider_block",
+				Template: domblock.BlockTemplate{
+					Module: domblock.IaCModule{Path: simpleModule},
+					FormFields: []domblock.Field{
+						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+					},
+				},
+				Values: map[string]any{"name": "default-provider"},
+			},
+		},
+		[]provider.Provider{mainProvider, eastProvider, westProvider},
+	)
+
+	ctx := context.Background()
+	diff, err := adapter.GetDiff(ctx, &tenant, nil)
+	require.NoError(t, err)
+	assert.Contains(t, diff.Text, "Plan: 4 to add")
+	assert.Contains(t, diff.Text, "module.aliased_block.terraform_data.east")
+	assert.Contains(t, diff.Text, "module.empty_alias_block.terraform_data.item")
+	assert.Contains(t, diff.Text, "module.default_provider_block.terraform_data.item")
+
+	require.NoError(t, adapter.Apply(ctx, &tenant, nil))
+	require.NotEmpty(t, tenant.State)
+	require.True(t, json.Valid(tenant.State))
+
+	diff, err = adapter.GetDiff(ctx, &tenant, nil)
+	require.NoError(t, err)
+	assert.Contains(t, diff.Text, "No changes")
+}
+
+func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleDir := filepath.Join(t.TempDir(), "simple")
+	writeSimpleTerraformDataModule(t, moduleDir)
+
+	adapter, err := iac.NewTerraformAdapter(tfPath)
+	require.NoError(t, err)
+
+	pt := builtinProviderType()
+	mainProvider := terraformProvider(10, "main-provider", pt)
+	initial := fullTenantWithSimpleBlocks(
+		moduleDir,
+		mainProvider,
+		[]namedValue{{name: "first"}, {name: "second"}},
+		nil,
+	)
+
+	ctx := context.Background()
+	require.NoError(t, adapter.Apply(ctx, &initial, nil))
+	require.NotEmpty(t, initial.State)
+
+	changed := fullTenantWithSimpleBlocks(
+		moduleDir,
+		mainProvider,
+		[]namedValue{{name: "first"}, {name: "second", input: "second-changed"}},
+		initial.State,
+	)
+	targetedDiff, err := adapter.GetDiff(ctx, &changed, []int64{1})
+	require.NoError(t, err)
+	assert.Contains(t, targetedDiff.Text, "No changes")
+	assert.NotContains(t, targetedDiff.Text, "module.second")
+
+	require.NoError(t, adapter.Apply(ctx, &changed, []int64{1}))
+
+	fullDiff, err := adapter.GetDiff(ctx, &changed, nil)
+	require.NoError(t, err)
+	assert.Contains(t, fullDiff.Text, "module.second.terraform_data.item")
+	assert.NotContains(t, fullDiff.Text, "\n  - destroy")
+}
+
+type namedValue struct {
+	name  string
+	input string
+}
+
+func requireTerraform(t *testing.T) string {
+	t.Helper()
+	tfPath, err := exec.LookPath("terraform")
+	if err != nil {
+		t.Skip("terraform binary not found in PATH")
+	}
+	return tfPath
+}
+
+func builtinProviderType() provider.ProviderType {
+	return provider.ProviderType{
+		ID:   1,
+		Name: "terraform",
+		Link: "terraform.io/builtin/terraform",
+	}
+}
+
+func terraformProvider(id int64, name string, pt provider.ProviderType) provider.Provider {
+	return provider.Provider{
+		ID:     id,
+		Name:   name,
+		Type:   pt,
+		Values: json.RawMessage(`{}`),
+	}
+}
+
+func fullTenantWithSimpleBlocks(
+	modulePath string,
+	defaultProvider provider.Provider,
+	values []namedValue,
+	state json.RawMessage,
+) dominfra.FullInfraTenant {
+	blocks := make([]domblock.Block, 0, len(values))
+	for i, value := range values {
+		id := int64(i + 1)
+		input := value.input
+		if input == "" {
+			input = value.name
+		}
+		blocks = append(blocks, domblock.Block{
+			ID:   id,
+			Name: value.name,
+			Template: domblock.BlockTemplate{
+				Module: domblock.IaCModule{Path: modulePath},
+				FormFields: []domblock.Field{
+					domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+				},
+			},
+			Values: map[string]any{"name": input},
+		})
+	}
+	return dominfra.NewFullInfraTenant(
+		dominfra.InfraTenant{
+			ID:              1,
+			Name:            "prod",
+			State:           state,
+			DefaultProvider: &provider.Provider{ID: defaultProvider.ID},
+		},
+		blocks,
+		[]provider.Provider{defaultProvider},
+	)
+}
+
+func writeSimpleTerraformDataModule(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`terraform {
+  required_providers {
+    terraform = {
+      source = "terraform.io/builtin/terraform"
+    }
+  }
+}
+
+variable "name" {
+  type = string
+}
+
+resource "terraform_data" "item" {
+  input = var.name
+}
+
+output "id" {
+  value = terraform_data.item.id
+}
+`), 0o600))
+}
+
+func writeAliasedTerraformDataModule(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`terraform {
+  required_providers {
+    terraform = {
+      source = "terraform.io/builtin/terraform"
+      configuration_aliases = [
+        terraform.east,
+        terraform.west,
+      ]
+    }
+  }
+}
+
+variable "name" {
+  type = string
+}
+
+resource "terraform_data" "east" {
+  provider = terraform.east
+  input    = var.name
+}
+
+resource "terraform_data" "west" {
+  provider = terraform.west
+  input    = var.name
+}
+
+output "id" {
+  value = terraform_data.east.id
+}
+`), 0o600))
 }

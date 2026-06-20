@@ -446,7 +446,7 @@ func (f ProviderField) MarshalJSON() ([]byte, error) {
 
 func (f ProviderField) validateProviderAlias() error {
 	if f.ProviderAlias == "" {
-		return f.schemaFieldError("provider_alias is required")
+		return nil
 	}
 	if !fieldNameRegexp.MatchString(f.ProviderAlias) {
 		return f.schemaFieldError(
