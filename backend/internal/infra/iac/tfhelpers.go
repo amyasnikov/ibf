@@ -45,29 +45,28 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 		Module:   map[string]map[string]any{},
 	}
 	requiredProviders := map[string]map[string]string{}
-	seenProviderConfigs := map[string]struct{}{}
 
 	addProvider := func(p provider.Provider) (string, string, error) {
-		localName := p.Type.Name
-		if localName == "" || p.Type.Link == "" || p.Name == "" {
+		if p.Type.Name == "" || p.Type.Link == "" || p.Name == "" {
 			return "", "", fmt.Errorf("provider %d has incomplete terraform identity", p.ID)
 		}
 		req := map[string]string{"source": p.Type.Link}
 		if p.Type.Version != "" {
 			req["version"] = p.Type.Version
 		}
-		requiredProviders[localName] = req
+		requiredProviders[p.Type.Name] = req
 
-		if _, ok := seenProviderConfigs[p.Name]; ok {
-			return localName, p.Name, nil
+		for _, config := range cfg.Provider[p.Type.Name] {
+			if config["alias"] == p.Name {
+				return p.Type.Name, p.Name, nil
+			}
 		}
 		config, err := providerConfig(p)
 		if err != nil {
 			return "", "", err
 		}
-		cfg.Provider[localName] = append(cfg.Provider[localName], config)
-		seenProviderConfigs[p.Name] = struct{}{}
-		return localName, p.Name, nil
+		cfg.Provider[p.Type.Name] = append(cfg.Provider[p.Type.Name], config)
+		return p.Type.Name, p.Name, nil
 	}
 
 	blocks := sortedTenantBlocks(tenant)
@@ -142,12 +141,8 @@ func renderTerraformModule(
 			module[name] = value
 		}
 	}
-	if !hasProviderField && tenant.DefaultProvider != nil && tenant.DefaultProvider.ID != 0 {
-		p, err := tenant.ResolveProvider(tenant.DefaultProvider.ID)
-		if err != nil {
-			return nil, err
-		}
-		localName, alias, err := addProvider(p)
+	if !hasProviderField && tenant.DefaultProvider != nil {
+		localName, alias, err := addProvider(*tenant.DefaultProvider)
 		if err != nil {
 			return nil, err
 		}
@@ -210,22 +205,11 @@ func providerConfig(p provider.Provider) (map[string]any, error) {
 }
 
 func relationID(value any) (int64, error) {
-	switch v := value.(type) {
-	case int64:
-		return v, nil
-	case int:
-		return int64(v), nil
-	case float64:
-		return int64(v), nil
-	case json.Number:
-		id, err := v.Int64()
-		if err != nil {
-			return 0, err
-		}
-		return id, nil
-	default:
+	v, ok := value.(json.Number)
+	if !ok {
 		return 0, fmt.Errorf("expected relation id, got %T", value)
 	}
+	return v.Int64()
 }
 
 func hasTerraformState(raw []byte) bool {

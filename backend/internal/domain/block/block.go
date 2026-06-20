@@ -94,10 +94,11 @@ func (b Block) GetBoundFields() <-chan BoundField[Field, any] {
 	ch := make(chan BoundField[Field, any])
 	go func() {
 		for _, field := range b.Template.FormFields {
-			value := b.Values[field.GetName()]
+			value, ok := b.Values[field.GetName()]
 			bf := BoundField[Field, any]{
-				Field: field,
-				Value: value,
+				Field:       field,
+				Value:       value,
+				ValueFilled: ok,
 			}
 			ch <- bf
 		}
@@ -113,7 +114,7 @@ func (b Block) GetBoundRelationFields() <-chan BoundRelationField {
 			if brf, ok := bf.Field.(RelationField); ok {
 				ch <- BoundRelationField{
 					Field: brf,
-					Value: bf.Value,
+					Value: bf.Value.(int64),
 				}
 			}
 		}

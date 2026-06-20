@@ -146,8 +146,8 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				},
 				Values: map[string]any{
 					"name":          "aliased",
-					"east_provider": eastProvider.ID,
-					"west_provider": westProvider.ID,
+					"east_provider": json.Number("11"),
+					"west_provider": json.Number("12"),
 				},
 			},
 			{
@@ -165,7 +165,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				},
 				Values: map[string]any{
 					"name":               "empty-alias",
-					"terraform_provider": mainProvider.ID,
+					"terraform_provider": json.Number("10"),
 				},
 			},
 			{

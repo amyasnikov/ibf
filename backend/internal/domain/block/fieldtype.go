@@ -80,6 +80,7 @@ type Field interface {
 	GetName() string
 	GetType() FieldType
 	GetMode() FieldMode
+	GetDefault() any
 	Validate() error
 	ValidateValue(value any) (any, error)
 }
@@ -90,8 +91,9 @@ type RelationField interface {
 }
 
 type BoundField[F Field, V any] struct {
-	Field F
-	Value any
+	Field       F
+	Value       V
+	ValueFilled bool
 }
 
 func (f *BoundField[F, V]) Validate() error {
@@ -99,8 +101,15 @@ func (f *BoundField[F, V]) Validate() error {
 	if err != nil {
 		return err
 	}
-	f.Value = val
+	f.Value = val.(V)
 	return nil
+}
+
+func (f BoundField[F, V]) ValueOrDefault() V {
+	if f.ValueFilled {
+		return f.Value
+	}
+	return f.Field.GetDefault().(V)
 }
 
 type BoundRelationField BoundField[RelationField, int64]
@@ -285,6 +294,10 @@ func (f StringField) ValidateValue(value any) (any, error) {
 	}
 }
 
+func (f StringField) GetDefault() any {
+	return f.Default
+}
+
 // Number field
 
 type NumberField struct {
@@ -377,6 +390,10 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 	return n, nil
 }
 
+func (f NumberField) GetDefault() any {
+	return f.Default
+}
+
 // Boolean field
 
 type BooleanField struct {
@@ -416,6 +433,10 @@ func (f BooleanField) ValidateValue(value any) (any, error) {
 	default:
 		return nil, f.schemaValueError("value must be a boolean")
 	}
+}
+
+func (f BooleanField) GetDefault() any {
+	return f.Default
 }
 
 // Provider field
@@ -472,6 +493,10 @@ func (f ProviderField) ValidateValue(value any) (any, error) {
 
 func (f ProviderField) GetRelationID() int64 {
 	return f.ProviderTypeID
+}
+
+func (f ProviderField) GetDefault() any {
+	return 0
 }
 
 // Block field
@@ -570,4 +595,8 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 			Message: "value must be a positive integer",
 		}
 	}
+}
+
+func (f BlockField) GetDefault() any {
+	return 0
 }

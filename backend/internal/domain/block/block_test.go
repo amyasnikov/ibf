@@ -80,6 +80,10 @@ func (f fakeBlockField) GetMode() FieldMode {
 	return FieldModeRequired
 }
 
+func (f fakeBlockField) GetDefault() any {
+	return 0
+}
+
 func (f fakeBlockField) Validate() error {
 	return nil
 }
