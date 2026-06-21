@@ -359,7 +359,7 @@ func TestBlockValidateValues(t *testing.T) {
 			template: newValidTemplate(withTemplateFields(
 				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 				NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: float64Ptr(2)},
-				BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional}, Default: true},
+				BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional}, Default: new(true)},
 			)),
 			values: map[string]any{
 				"region": "eu-central-1",
@@ -368,7 +368,7 @@ func TestBlockValidateValues(t *testing.T) {
 			wantValues: map[string]any{
 				"region":  "eu-central-1",
 				"count":   3.0,
-				"enabled": true,
+				"enabled": new(true),
 			},
 		},
 		{

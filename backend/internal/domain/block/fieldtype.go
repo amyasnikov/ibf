@@ -198,7 +198,7 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 
 type StringField struct {
 	BaseField
-	Default string   `json:"default,omitempty"`
+	Default *string  `json:"default,omitempty"`
 	Regex   string   `json:"regex,omitempty"`
 	Choices []string `json:"choices,omitempty"`
 }
@@ -210,7 +210,7 @@ func (f StringField) GetType() FieldType {
 func (f StringField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		Default string    `json:"default,omitempty"`
+		Default *string   `json:"default,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
@@ -257,10 +257,10 @@ func (f StringField) validateChoices() error {
 	if err != nil {
 		return err
 	}
-	if f.Default == "" {
+	if f.Default == nil {
 		return nil
 	}
-	if _, ok := choices[f.Default]; ok {
+	if _, ok := choices[*f.Default]; ok {
 		return nil
 	}
 	return f.schemaFieldError("default must be one of choices")
@@ -417,7 +417,7 @@ func (f NumberField) GetDefault() any {
 
 type BooleanField struct {
 	BaseField
-	Default bool `json:"default,omitempty"`
+	Default *bool `json:"default,omitempty"`
 }
 
 func (f BooleanField) GetType() FieldType {
@@ -427,7 +427,7 @@ func (f BooleanField) GetType() FieldType {
 func (f BooleanField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		Default bool      `json:"default,omitempty"`
+		Default *bool     `json:"default,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
@@ -455,6 +455,9 @@ func (f BooleanField) ValidateValue(value any) (any, error) {
 }
 
 func (f BooleanField) GetDefault() any {
+	if f.Default == nil {
+		return nil
+	}
 	return f.Default
 }
 

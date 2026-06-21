@@ -189,7 +189,7 @@ func TestStringFieldValidate(t *testing.T) {
 			name: "hidden with default",
 			field: StringField{
 				BaseField: BaseField{Name: "token", Mode: FieldModeHidden},
-				Default:   "generated",
+				Default:   new("generated"),
 			},
 		},
 		{
@@ -236,7 +236,7 @@ func TestStringFieldValidateChoices(t *testing.T) {
 			name: "valid choices",
 			field: StringField{
 				BaseField: BaseField{Name: "size"},
-				Default:   "small",
+				Default:   new("small"),
 				Choices:   []string{"small", "large"},
 			},
 		},
@@ -260,7 +260,7 @@ func TestStringFieldValidateChoices(t *testing.T) {
 			name: "default outside choices",
 			field: StringField{
 				BaseField: BaseField{Name: "size"},
-				Default:   "medium",
+				Default:   new("medium"),
 				Choices:   []string{"small", "large"},
 			},
 			wantErrText: "default must be one of choices",
@@ -325,9 +325,9 @@ func TestStringFieldValidateValue(t *testing.T) {
 			name: "optional nil returns default",
 			field: StringField{
 				BaseField: BaseField{Name: "region", Mode: FieldModeOptional},
-				Default:   "eu-central-1",
+				Default:   new("eu-central-1"),
 			},
-			want: "eu-central-1",
+			want: new("eu-central-1"),
 		},
 		{
 			name:        "required empty string",
@@ -586,9 +586,9 @@ func TestBooleanFieldValidateValue(t *testing.T) {
 			name: "optional nil returns default",
 			field: BooleanField{
 				BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional},
-				Default:   true,
+				Default:   new(true),
 			},
-			want: true,
+			want: new(true),
 		},
 		{
 			name:  "bool",
