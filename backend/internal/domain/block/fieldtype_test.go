@@ -7,10 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func float64Ptr(v float64) *float64 {
-	return &v
-}
-
 func TestFieldType(t *testing.T) {
 	t.Parallel()
 
@@ -388,9 +384,9 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "valid",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Default:   float64Ptr(2),
-				Min:       float64Ptr(1),
-				Max:       float64Ptr(3),
+				Default:   new(float64(2)),
+				Min:       new(float64(1)),
+				Max:       new(float64(3)),
 			},
 		},
 		{
@@ -402,8 +398,8 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "min greater than max",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Min:       float64Ptr(3),
-				Max:       float64Ptr(1),
+				Min:       new(float64(3)),
+				Max:       new(float64(1)),
 			},
 			wantErrText: "min must be less than or equal to max",
 		},
@@ -411,8 +407,8 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "default below min",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Default:   float64Ptr(0),
-				Min:       float64Ptr(1),
+				Default:   new(float64(0)),
+				Min:       new(float64(1)),
 			},
 			wantErrText: "default must be greater than or equal to min",
 		},
@@ -420,8 +416,8 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "default above max",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Default:   float64Ptr(4),
-				Max:       float64Ptr(3),
+				Default:   new(float64(4)),
+				Max:       new(float64(3)),
 			},
 			wantErrText: "default must be less than or equal to max",
 		},
@@ -429,14 +425,14 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "hidden with default",
 			field: NumberField{
 				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
-				Default:   float64Ptr(2),
+				Default:   new(float64(2)),
 			},
 		},
 		{
 			name: "hidden with min",
 			field: NumberField{
 				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
-				Min:       float64Ptr(1),
+				Min:       new(float64(1)),
 			},
 			wantErrText: "hidden field must not set min",
 		},
@@ -444,7 +440,7 @@ func TestNumberFieldValidate(t *testing.T) {
 			name: "hidden with max",
 			field: NumberField{
 				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
-				Max:       float64Ptr(3),
+				Max:       new(float64(3)),
 			},
 			wantErrText: "hidden field must not set max",
 		},
@@ -483,7 +479,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 			name: "optional nil returns default",
 			field: NumberField{
 				BaseField: BaseField{Name: "count", Mode: FieldModeOptional},
-				Default:   float64Ptr(2),
+				Default:   new(float64(2)),
 			},
 			want: 2.0,
 		},
@@ -527,7 +523,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 			name: "below min",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Min:       float64Ptr(2),
+				Min:       new(float64(2)),
 			},
 			value:       1.0,
 			wantErrText: "value must be greater than or equal to min",
@@ -536,7 +532,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 			name: "above max",
 			field: NumberField{
 				BaseField: BaseField{Name: "count"},
-				Max:       float64Ptr(2),
+				Max:       new(float64(2)),
 			},
 			value:       3.0,
 			wantErrText: "value must be less than or equal to max",

@@ -28,9 +28,8 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 	cacheDir, err := os.MkdirTemp("", "iacinator-tf-cache-*")
 	require.NoError(t, err)
 	defer os.RemoveAll(cacheDir)
-	t.Setenv("TF_PLUGIN_CACHE_DIR", cacheDir)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath)
+	adapter, err := iac.NewTerraformAdapter(tfPath, map[string]string{"TF_PLUGIN_CACHE_DIR": cacheDir})
 	require.NoError(t, err)
 
 	pt := &provider.ProviderType{
@@ -110,7 +109,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	writeAliasedTerraformDataModule(t, aliasedModule)
 	writeSimpleTerraformDataModule(t, simpleModule)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath)
+	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
 	require.NoError(t, err)
 
 	pt := builtinProviderType()
@@ -206,7 +205,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	moduleDir := filepath.Join(t.TempDir(), "simple")
 	writeSimpleTerraformDataModule(t, moduleDir)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath)
+	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
 	require.NoError(t, err)
 
 	pt := builtinProviderType()
