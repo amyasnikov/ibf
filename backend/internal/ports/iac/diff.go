@@ -7,7 +7,8 @@ import (
 )
 
 type Diff struct {
-	Text string
+	Text        string
+	DirtyBlocks []int64 // IDs of blocks that have diff
 }
 
 type Differ interface {

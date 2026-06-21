@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
+
+	tfjson "github.com/hashicorp/terraform-json"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -219,4 +222,52 @@ func sortProviderConfigs(providers map[string][]map[string]any) {
 			return fmt.Sprint(providers[localName][i]["alias"]) < fmt.Sprint(providers[localName][j]["alias"])
 		})
 	}
+}
+
+func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) []int64 {
+	if plan == nil {
+		return nil
+	}
+	dirtyRootModules := map[string]struct{}{}
+	for _, change := range plan.ResourceChanges {
+		if change == nil || change.Change == nil || change.Change.Actions.NoOp() || change.ModuleAddress == "" {
+			continue
+		}
+		if rootModule := rootModuleAddress(change.ModuleAddress); rootModule != "" {
+			dirtyRootModules[rootModule] = struct{}{}
+		}
+	}
+	if len(dirtyRootModules) == 0 {
+		return nil
+	}
+
+	blocks := sortedTenantBlocks(tenant)
+	dirty := make([]int64, 0, len(blocks))
+	for i := range blocks {
+		if _, ok := dirtyRootModules[blocks[i].Name]; ok {
+			dirty = append(dirty, blocks[i].ID)
+		}
+	}
+	return dirty
+}
+
+func rootModuleAddress(moduleAddress string) string {
+	module, ok := strings.CutPrefix(moduleAddress, "module.")
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(module, ".")
+	return name
+}
+
+func defaultTerraformEnvVars() map[string]string {
+	envVars := map[string]string{
+		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator-terraform-cache"),
+	}
+	for _, key := range []string{"HOME", "PATH", "TMPDIR"} {
+		if value, ok := os.LookupEnv(key); ok {
+			envVars[key] = value
+		}
+	}
+	return envVars
 }

@@ -88,12 +88,16 @@ func (a *TerraformAdapter) GetDiff(
 	if err != nil {
 		return portsiac.Diff{}, fmt.Errorf("terraform show plan: %w", err)
 	}
+	plan, err := tf.ShowPlanFile(ctx, planPath)
+	if err != nil {
+		return portsiac.Diff{}, fmt.Errorf("terraform show plan json: %w", err)
+	}
 	state, err := tf.StatePull(ctx)
 	if err != nil {
 		return portsiac.Diff{}, fmt.Errorf("terraform state pull: %w", err)
 	}
 	tenant.State = []byte(state)
-	return portsiac.Diff{Text: text}, nil
+	return portsiac.Diff{Text: text, DirtyBlocks: dirtyBlockIDs(tenant, plan)}, nil
 }
 
 func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error {
@@ -191,18 +195,6 @@ func (a *TerraformAdapter) newTerraform(
 		return nil, fmt.Errorf("terraform init: %w", err)
 	}
 	return tf, nil
-}
-
-func defaultTerraformEnvVars() map[string]string {
-	envVars := map[string]string{
-		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator-terraform-cache"),
-	}
-	for _, key := range []string{"HOME", "PATH", "TMPDIR"} {
-		if value, ok := os.LookupEnv(key); ok {
-			envVars[key] = value
-		}
-	}
-	return envVars
 }
 
 func writeMinimalTerraformModule(dir, localName, source, version string) error {
