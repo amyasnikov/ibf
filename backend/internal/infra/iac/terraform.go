@@ -88,6 +88,11 @@ func (a *TerraformAdapter) GetDiff(
 	if err != nil {
 		return portsiac.Diff{}, fmt.Errorf("terraform show plan: %w", err)
 	}
+	state, err := tf.StatePull(ctx)
+	if err != nil {
+		return portsiac.Diff{}, fmt.Errorf("terraform state pull: %w", err)
+	}
+	tenant.State = []byte(state)
 	return portsiac.Diff{Text: text}, nil
 }
 

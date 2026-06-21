@@ -200,6 +200,32 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Contains(t, diff.Text, "No changes")
 }
 
+func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
+	tfPath := requireTerraform(t)
+	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
+	require.NoError(t, err)
+
+	initialState := json.RawMessage(
+		`{"version":4,"terraform_version":"1.6.0","serial":1,"lineage":"00000000-0000-0000-0000-000000000000","outputs":{},"resources":[],"check_results":null}`,
+	)
+	tenant := dominfra.NewFullInfraTenant(
+		dominfra.InfraTenant{
+			ID:    1,
+			Name:  "prod",
+			State: initialState,
+		},
+		nil,
+		nil,
+	)
+
+	diff, err := adapter.GetDiff(context.Background(), &tenant, nil)
+	require.NoError(t, err)
+
+	assert.Contains(t, diff.Text, "No changes")
+	assert.NotEqual(t, string(initialState), string(tenant.State))
+	require.True(t, json.Valid(tenant.State))
+}
+
 func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleDir := filepath.Join(t.TempDir(), "simple")
