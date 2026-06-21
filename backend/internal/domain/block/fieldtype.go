@@ -90,29 +90,48 @@ type RelationField interface {
 	GetRelationID() int64
 }
 
-type BoundField[F Field, V any] struct {
+type BoundField[F Field] struct {
 	Field       F
-	Value       V
+	Value       any
 	ValueFilled bool
 }
 
-func (f *BoundField[F, V]) Validate() error {
+func (f *BoundField[F]) Validate() error {
 	val, err := f.Field.ValidateValue(f.Value)
 	if err != nil {
 		return err
 	}
-	f.Value = val.(V)
+	f.Value = val
 	return nil
 }
 
-func (f BoundField[F, V]) ValueOrDefault() V {
+func (f BoundField[F]) HasValue() bool {
+	return f.ValueFilled || f.Field.GetDefault() != nil
+}
+
+func (f BoundField[F]) ValueOrDefault() any {
 	if f.ValueFilled {
 		return f.Value
 	}
-	return f.Field.GetDefault().(V)
+	return f.Field.GetDefault()
 }
 
-type BoundRelationField BoundField[RelationField, int64]
+func (f BoundField[F]) ValueOrDefaultInt64() int64 {
+	switch v := f.ValueOrDefault().(type) {
+	case int64:
+		return v
+	case float64:
+		return int64(v)
+	case json.Number:
+		intVal, err := v.Int64()
+		if err != nil {
+			return 0
+		}
+		return intVal
+	default:
+		return 0
+	}
+}
 
 type BaseField struct {
 	Name        string    `json:"name"`
@@ -496,7 +515,7 @@ func (f ProviderField) GetRelationID() int64 {
 }
 
 func (f ProviderField) GetDefault() any {
-	return 0
+	return nil
 }
 
 // Block field
@@ -598,5 +617,5 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 }
 
 func (f BlockField) GetDefault() any {
-	return 0
+	return nil
 }

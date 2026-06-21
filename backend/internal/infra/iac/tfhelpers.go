@@ -101,15 +101,19 @@ func renderTerraformModule(
 	providers := map[string]string{}
 	hasProviderField := false
 
-	for _, field := range blk.Template.FormFields {
+	for bf := range blk.GetBoundFields() {
+		if !bf.HasValue() {
+			continue
+		}
+		field := bf.Field
 		name := field.GetName()
-		value := blk.Values[name]
+		value := bf.ValueOrDefault()
 		switch f := field.(type) {
 		case domblock.ProviderField:
 			hasProviderField = true
-			providerID, err := relationID(value)
-			if err != nil {
-				return nil, fmt.Errorf("block %q provider field %q: %w", blk.Name, name, err)
+			providerID := bf.ValueOrDefaultInt64()
+			if providerID == 0 {
+				return nil, fmt.Errorf("block %q provider field %q has invalid value %v", blk.Name, name, value)
 			}
 			p, err := tenant.ResolveProvider(providerID)
 			if err != nil {
@@ -128,9 +132,9 @@ func renderTerraformModule(
 			if value == nil {
 				continue
 			}
-			blockID, err := relationID(value)
-			if err != nil {
-				return nil, fmt.Errorf("block %q relation field %q: %w", blk.Name, name, err)
+			blockID := bf.ValueOrDefaultInt64()
+			if blockID == 0 {
+				return nil, fmt.Errorf("block %q relation field %q has invalid value %v", blk.Name, name, value)
 			}
 			target, err := tenant.ResolveBlock(blockID)
 			if err != nil {
@@ -202,14 +206,6 @@ func providerConfig(p provider.Provider) (map[string]any, error) {
 	}
 	config["alias"] = p.Name
 	return config, nil
-}
-
-func relationID(value any) (int64, error) {
-	v, ok := value.(json.Number)
-	if !ok {
-		return 0, fmt.Errorf("expected relation id, got %T", value)
-	}
-	return v.Int64()
 }
 
 func hasTerraformState(raw []byte) bool {

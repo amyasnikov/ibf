@@ -117,12 +117,13 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	mainProvider := terraformProvider(10, "main-provider", pt)
 	eastProvider := terraformProvider(11, "east-provider", pt)
 	westProvider := terraformProvider(12, "west-provider", pt)
+	unaliasedProvider := terraformProvider(13, "unaliased-provider", pt)
 
 	tenant := dominfra.NewFullInfraTenant(
 		dominfra.InfraTenant{
 			ID:              1,
 			Name:            "prod",
-			DefaultProvider: &provider.Provider{ID: mainProvider.ID},
+			DefaultProvider: &mainProvider,
 		},
 		[]domblock.Block{
 			{
@@ -165,7 +166,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				},
 				Values: map[string]any{
 					"name":               "empty-alias",
-					"terraform_provider": json.Number("10"),
+					"terraform_provider": json.Number("13"),
 				},
 			},
 			{
@@ -180,7 +181,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				Values: map[string]any{"name": "default-provider"},
 			},
 		},
-		[]provider.Provider{mainProvider, eastProvider, westProvider},
+		[]provider.Provider{eastProvider, westProvider, unaliasedProvider},
 	)
 
 	ctx := context.Background()
@@ -301,10 +302,10 @@ func fullTenantWithSimpleBlocks(
 			ID:              1,
 			Name:            "prod",
 			State:           state,
-			DefaultProvider: &provider.Provider{ID: defaultProvider.ID},
+			DefaultProvider: &defaultProvider,
 		},
 		blocks,
-		[]provider.Provider{defaultProvider},
+		nil,
 	)
 }
 
