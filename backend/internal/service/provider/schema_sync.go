@@ -10,13 +10,17 @@ import (
 )
 
 type ProviderTypeSchemaSyncService struct {
-	withUoWTX       WithProviderTypeUoW
-	terraformFiller TerraformProviderSchemaFiller
+	withUoWTX    WithProviderTypeUoW
+	schemaFiller IaCProviderSchemaFiller
 }
 
-func NewProviderTypeSchemaSyncService(withUoWTX WithProviderTypeUoW) *ProviderTypeSchemaSyncService {
+func NewProviderTypeSchemaSyncService(
+	withUoWTX WithProviderTypeUoW,
+	schemaFiller IaCProviderSchemaFiller,
+) *ProviderTypeSchemaSyncService {
 	return &ProviderTypeSchemaSyncService{
-		withUoWTX: withUoWTX,
+		withUoWTX:    withUoWTX,
+		schemaFiller: schemaFiller,
 	}
 }
 
@@ -38,7 +42,7 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if infra.Obj.Type != domaininfra.InfraTypeTerraform {
 			return fmt.Errorf("only terraform is supported for provider type schema sync")
 		}
-		if err := s.terraformFiller.FillProviderSchema(ctx, &item.Obj); err != nil {
+		if err := s.schemaFiller.FillProviderSchema(ctx, &item.Obj); err != nil {
 			return err
 		}
 		if err := uow.ProviderTypeRepo().Update(ctx, item.Obj); err != nil {

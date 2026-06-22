@@ -454,9 +454,7 @@ func newSchemaSyncService(
 	filler fakeTerraformProviderSchemaFiller,
 ) *ProviderTypeSchemaSyncService {
 	uow := fakeProviderTypeUoW{providerTypeRepo: ptRepo, infraRepo: infraRepo}
-	svc := NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil))
-	svc.terraformFiller = filler
-	return svc
+	return NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil), filler)
 }
 
 func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
