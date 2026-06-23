@@ -53,6 +53,11 @@ jobs:
           go-version: "1.26"
           cache: true
 
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Run tests with coverage
         working-directory: backend
         run: |

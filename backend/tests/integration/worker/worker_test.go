@@ -32,6 +32,7 @@ func (s *WorkerIntegrationSuite) SetupSuite() {
 	s.Require().NoError(os.MkdirAll(s.tmpDir, 0o755))
 
 	ctx, cancel := context.WithCancel(context.Background())
+	errCh := make(chan error, 1)
 	cfg := entrypoints.WorkerConfig{
 		DBString:    s.DBURL,
 		MaxParallel: 1,
@@ -41,9 +42,13 @@ func (s *WorkerIntegrationSuite) SetupSuite() {
 		},
 	}
 	go func() {
-		_ = cfg.Run(ctx)
+		errCh <- cfg.Run(ctx)
 	}()
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case err := <-errCh:
+		s.Require().NoError(err)
+	case <-time.After(200 * time.Millisecond):
+	}
 	s.workerCancel = cancel
 }
 

@@ -60,6 +60,7 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to start river client: %w", err)
 	}
 	<-ctx.Done()
+	<-client.Stopped()
 	return nil
 }
 
