@@ -24,6 +24,18 @@ type TerraformAdapter struct {
 	envVars       map[string]string
 }
 
+func defaultTerraformEnvVars() map[string]string {
+	envVars := map[string]string{
+		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator", "tfcache"),
+	}
+	for _, key := range []string{"HOME", "PATH", "TMPDIR"} {
+		if value, ok := os.LookupEnv(key); ok {
+			envVars[key] = value
+		}
+	}
+	return envVars
+}
+
 func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*TerraformAdapter, error) {
 	if terraformPath == "" {
 		return nil, fmt.Errorf("terraform executable path is empty")
@@ -49,6 +61,37 @@ func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*Terr
 	}, nil
 }
 
+func (a *TerraformAdapter) withTenantProject(
+	ctx context.Context,
+	tenant *infra.FullInfraTenant,
+	fn func(tf *tfexec.Terraform) error,
+) error {
+	tmpDir, err := os.MkdirTemp("", "iacinator-terraform-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmpDir)
+
+	if err := writeTerraformWorkspace(tmpDir, tenant); err != nil {
+		return err
+	}
+
+	tf, err := a.newTerraform(ctx, tmpDir)
+	if err != nil {
+		return err
+	}
+
+	if err := fn(tf); err != nil {
+		return err
+	}
+	state, err := tf.StatePull(ctx)
+	if err != nil {
+		return fmt.Errorf("terraform state pull: %w", err)
+	}
+	tenant.State = []byte(state)
+	return nil
+}
+
 func (a *TerraformAdapter) GetDiff(
 	ctx context.Context,
 	tenant *infra.FullInfraTenant,
@@ -57,46 +100,35 @@ func (a *TerraformAdapter) GetDiff(
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return portsiac.Diff{}, nil
 	}
-	tmpDir, err := os.MkdirTemp("", "iacinator-terraform-*")
-	if err != nil {
-		return portsiac.Diff{}, err
-	}
-	defer os.RemoveAll(tmpDir)
-
-	if err := writeTerraformWorkspace(tmpDir, tenant); err != nil {
-		return portsiac.Diff{}, err
-	}
 	targets, err := terraformTargets(tenant, blockIDs)
 	if err != nil {
 		return portsiac.Diff{}, err
 	}
 
-	tf, err := a.newTerraform(ctx, tmpDir)
-	if err != nil {
+	var text string
+	var plan *tfjson.Plan
+	if err := a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
+		planPath := filepath.Join(tf.WorkingDir(), "tfplan")
+		opts := []tfexec.PlanOption{tfexec.Out(planPath)}
+		for _, target := range targets {
+			opts = append(opts, tfexec.Target(target))
+		}
+		if _, err := tf.Plan(ctx, opts...); err != nil {
+			return fmt.Errorf("terraform plan: %w", err)
+		}
+		var err error
+		text, err = tf.ShowPlanFileRaw(ctx, planPath)
+		if err != nil {
+			return fmt.Errorf("terraform show plan: %w", err)
+		}
+		plan, err = tf.ShowPlanFile(ctx, planPath)
+		if err != nil {
+			return fmt.Errorf("terraform show plan json: %w", err)
+		}
+		return nil
+	}); err != nil {
 		return portsiac.Diff{}, err
 	}
-
-	planPath := filepath.Join(tmpDir, "tfplan")
-	opts := []tfexec.PlanOption{tfexec.Out(planPath)}
-	for _, target := range targets {
-		opts = append(opts, tfexec.Target(target))
-	}
-	if _, err := tf.Plan(ctx, opts...); err != nil {
-		return portsiac.Diff{}, fmt.Errorf("terraform plan: %w", err)
-	}
-	text, err := tf.ShowPlanFileRaw(ctx, planPath)
-	if err != nil {
-		return portsiac.Diff{}, fmt.Errorf("terraform show plan: %w", err)
-	}
-	plan, err := tf.ShowPlanFile(ctx, planPath)
-	if err != nil {
-		return portsiac.Diff{}, fmt.Errorf("terraform show plan json: %w", err)
-	}
-	state, err := tf.StatePull(ctx)
-	if err != nil {
-		return portsiac.Diff{}, fmt.Errorf("terraform state pull: %w", err)
-	}
-	tenant.State = []byte(state)
 	return portsiac.Diff{Text: text, DirtyBlocks: dirtyBlockIDs(tenant, plan)}, nil
 }
 
@@ -104,38 +136,21 @@ func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTen
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return nil
 	}
-	tmpDir, err := os.MkdirTemp("", "iacinator-terraform-*")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(tmpDir)
-
-	if err := writeTerraformWorkspace(tmpDir, tenant); err != nil {
-		return err
-	}
 	targets, err := terraformTargets(tenant, blockIDs)
 	if err != nil {
 		return err
 	}
 
-	tf, err := a.newTerraform(ctx, tmpDir)
-	if err != nil {
-		return err
-	}
-
-	opts := make([]tfexec.ApplyOption, 0, len(targets))
-	for _, target := range targets {
-		opts = append(opts, tfexec.Target(target))
-	}
-	if err := tf.Apply(ctx, opts...); err != nil {
-		return fmt.Errorf("terraform apply: %w", err)
-	}
-	state, err := tf.StatePull(ctx)
-	if err != nil {
-		return fmt.Errorf("terraform state pull: %w", err)
-	}
-	tenant.State = []byte(state)
-	return nil
+	return a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
+		opts := make([]tfexec.ApplyOption, 0, len(targets))
+		for _, target := range targets {
+			opts = append(opts, tfexec.Target(target))
+		}
+		if err := tf.Apply(ctx, opts...); err != nil {
+			return fmt.Errorf("terraform apply: %w", err)
+		}
+		return nil
+	})
 }
 
 // FillProviderSchema downloads the provider (terraform init) and sets providerType.Schema

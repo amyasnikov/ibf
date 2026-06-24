@@ -347,7 +347,7 @@ func (s *BlockService) checkRelationsExist(
 	providerIDs := mapset.NewSet[int64]()
 	blockIDs := mapset.NewSet[int64]()
 	for relation := range blk.GetBoundRelationFields() {
-		if relation.ValueOrDefault() == nil {
+		if relation.Value == nil {
 			continue
 		}
 		switch relation.Field.GetType() {

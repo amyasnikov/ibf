@@ -72,9 +72,7 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 		return p.Type.Name, p.Name, nil
 	}
 
-	blocks := sortedTenantBlocks(tenant)
-	for i := range blocks {
-		blk := blocks[i]
+	for blk := range tenant.GetBlocks() {
 		module, err := renderTerraformModule(tenant, blk, addProvider)
 		if err != nil {
 			return terraformConfig{}, err
@@ -183,20 +181,6 @@ func terraformTargets(tenant *infra.FullInfraTenant, blockIDs []int64) ([]string
 	return targets, nil
 }
 
-func sortedTenantBlocks(tenant *infra.FullInfraTenant) []domblock.Block {
-	blocks := []domblock.Block{}
-	for blk := range tenant.GetBlocks() {
-		blocks = append(blocks, blk)
-	}
-	sort.Slice(blocks, func(i, j int) bool {
-		if blocks[i].ID == blocks[j].ID {
-			return blocks[i].Name < blocks[j].Name
-		}
-		return blocks[i].ID < blocks[j].ID
-	})
-	return blocks
-}
-
 func providerConfig(p provider.Provider) (map[string]any, error) {
 	config := map[string]any{}
 	if len(bytes.TrimSpace(p.Values)) > 0 {
@@ -241,11 +225,10 @@ func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) []int64 {
 		return nil
 	}
 
-	blocks := sortedTenantBlocks(tenant)
-	dirty := make([]int64, 0, len(blocks))
-	for i := range blocks {
-		if _, ok := dirtyRootModules[blocks[i].Name]; ok {
-			dirty = append(dirty, blocks[i].ID)
+	dirty := []int64{}
+	for block := range tenant.GetBlocks() {
+		if _, ok := dirtyRootModules[block.Name]; ok {
+			dirty = append(dirty, block.ID)
 		}
 	}
 	return dirty
@@ -258,16 +241,4 @@ func rootModuleAddress(moduleAddress string) string {
 	}
 	name, _, _ := strings.Cut(module, ".")
 	return name
-}
-
-func defaultTerraformEnvVars() map[string]string {
-	envVars := map[string]string{
-		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator-terraform-cache"),
-	}
-	for _, key := range []string{"HOME", "PATH", "TMPDIR"} {
-		if value, ok := os.LookupEnv(key); ok {
-			envVars[key] = value
-		}
-	}
-	return envVars
 }

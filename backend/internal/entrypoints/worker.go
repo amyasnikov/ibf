@@ -90,6 +90,7 @@ func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
 		return db.NewPgUoW(conn)
 	})
+	// TODO: implement more generic way of providing iac adapters to the workers
 	terraformPath, err := exec.LookPath("terraform")
 	if err != nil {
 		return nil, fmt.Errorf("terraform executable: %w", err)
