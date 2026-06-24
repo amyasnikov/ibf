@@ -1,0 +1,244 @@
+package iac
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	tfjson "github.com/hashicorp/terraform-json"
+
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
+)
+
+const terraformStateFilename = "terraform.tfstate"
+
+type terraformConfig struct {
+	Terraform map[string]any              `json:"terraform,omitempty"`
+	Provider  map[string][]map[string]any `json:"provider,omitempty"`
+	Module    map[string]map[string]any   `json:"module,omitempty"`
+}
+
+func writeTerraformWorkspace(dir string, tenant *infra.FullInfraTenant) error {
+	cfg, err := renderTerraformConfig(tenant)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.tf.json"), data, 0o600); err != nil {
+		return err
+	}
+	if hasTerraformState(tenant.State) {
+		return os.WriteFile(filepath.Join(dir, terraformStateFilename), tenant.State, 0o600)
+	}
+	return nil
+}
+
+func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, error) {
+	cfg := terraformConfig{
+		Provider: map[string][]map[string]any{},
+		Module:   map[string]map[string]any{},
+	}
+	requiredProviders := map[string]map[string]string{}
+
+	addProvider := func(p provider.Provider) (string, string, error) {
+		if p.Type.Name == "" || p.Type.Link == "" || p.Name == "" {
+			return "", "", fmt.Errorf("provider %d has incomplete terraform identity", p.ID)
+		}
+		req := map[string]string{"source": p.Type.Link}
+		if p.Type.Version != "" {
+			req["version"] = p.Type.Version
+		}
+		requiredProviders[p.Type.Name] = req
+
+		for _, config := range cfg.Provider[p.Type.Name] {
+			if config["alias"] == p.Name {
+				return p.Type.Name, p.Name, nil
+			}
+		}
+		config, err := providerConfig(p)
+		if err != nil {
+			return "", "", err
+		}
+		cfg.Provider[p.Type.Name] = append(cfg.Provider[p.Type.Name], config)
+		return p.Type.Name, p.Name, nil
+	}
+
+	for blk := range tenant.GetBlocks() {
+		module, err := renderTerraformModule(tenant, blk, addProvider)
+		if err != nil {
+			return terraformConfig{}, err
+		}
+		cfg.Module[blk.Name] = module
+	}
+	if len(requiredProviders) > 0 {
+		cfg.Terraform = map[string]any{"required_providers": requiredProviders}
+	}
+	if len(cfg.Provider) == 0 {
+		cfg.Provider = nil
+	} else {
+		sortProviderConfigs(cfg.Provider)
+	}
+	if len(cfg.Module) == 0 {
+		cfg.Module = nil
+	}
+	return cfg, nil
+}
+
+func renderTerraformModule(
+	tenant *infra.FullInfraTenant,
+	blk domblock.Block,
+	addProvider func(provider.Provider) (string, string, error),
+) (map[string]any, error) {
+	module := map[string]any{"source": blk.Template.Module.Path}
+	providers := map[string]string{}
+	hasProviderField := false
+
+	for bf := range blk.GetBoundFields() {
+		if !bf.HasValue() {
+			continue
+		}
+		field := bf.Field
+		name := field.GetName()
+		value := bf.ValueOrDefault()
+		switch f := field.(type) {
+		case domblock.ProviderField:
+			hasProviderField = true
+			providerID := bf.ValueOrDefaultInt64()
+			if providerID == 0 {
+				return nil, fmt.Errorf("block %q provider field %q has invalid value %v", blk.Name, name, value)
+			}
+			p, err := tenant.ResolveProvider(providerID)
+			if err != nil {
+				return nil, err
+			}
+			localName, alias, err := addProvider(p)
+			if err != nil {
+				return nil, err
+			}
+			moduleProvider := localName
+			if f.ProviderAlias != "" {
+				moduleProvider += "." + f.ProviderAlias
+			}
+			providers[moduleProvider] = localName + "." + alias
+		case domblock.BlockField:
+			if value == nil {
+				continue
+			}
+			blockID := bf.ValueOrDefaultInt64()
+			if blockID == 0 {
+				return nil, fmt.Errorf("block %q relation field %q has invalid value %v", blk.Name, name, value)
+			}
+			target, err := tenant.ResolveBlock(blockID)
+			if err != nil {
+				return nil, err
+			}
+			module[name] = fmt.Sprintf("${module.%s.%s}", target.Name, f.BlockAccessor)
+		default:
+			module[name] = value
+		}
+	}
+	if !hasProviderField && tenant.DefaultProvider != nil {
+		localName, alias, err := addProvider(*tenant.DefaultProvider)
+		if err != nil {
+			return nil, err
+		}
+		providers[localName] = localName + "." + alias
+	}
+	if len(providers) > 0 {
+		module["providers"] = providers
+	}
+	return module, nil
+}
+
+func terraformTargets(tenant *infra.FullInfraTenant, blockIDs []int64) ([]string, error) {
+	if blockIDs == nil {
+		return nil, nil
+	}
+	seen := make(map[string]struct{}, len(blockIDs))
+	targets := make([]string, 0, len(blockIDs))
+	for _, id := range blockIDs {
+		blk, err := tenant.ResolveBlock(id)
+		if err != nil {
+			return nil, err
+		}
+		target := "module." + blk.Name
+		if _, ok := seen[target]; ok {
+			continue
+		}
+		seen[target] = struct{}{}
+		targets = append(targets, target)
+	}
+	sort.Strings(targets)
+	return targets, nil
+}
+
+func providerConfig(p provider.Provider) (map[string]any, error) {
+	config := map[string]any{}
+	if len(bytes.TrimSpace(p.Values)) > 0 {
+		if err := json.Unmarshal(p.Values, &config); err != nil {
+			return nil, fmt.Errorf("provider %q values: %w", p.Name, err)
+		}
+		if config == nil {
+			config = map[string]any{}
+		}
+	}
+	config["alias"] = p.Name
+	return config, nil
+}
+
+func hasTerraformState(raw []byte) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("{}")) && !bytes.Equal(trimmed, []byte("null"))
+}
+
+func sortProviderConfigs(providers map[string][]map[string]any) {
+	for localName := range providers {
+		sort.Slice(providers[localName], func(i, j int) bool {
+			return fmt.Sprint(providers[localName][i]["alias"]) < fmt.Sprint(providers[localName][j]["alias"])
+		})
+	}
+}
+
+func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) []int64 {
+	if plan == nil {
+		return nil
+	}
+	dirtyRootModules := map[string]struct{}{}
+	for _, change := range plan.ResourceChanges {
+		if change == nil || change.Change == nil || change.Change.Actions.NoOp() || change.ModuleAddress == "" {
+			continue
+		}
+		if rootModule := rootModuleAddress(change.ModuleAddress); rootModule != "" {
+			dirtyRootModules[rootModule] = struct{}{}
+		}
+	}
+	if len(dirtyRootModules) == 0 {
+		return nil
+	}
+
+	dirty := []int64{}
+	for block := range tenant.GetBlocks() {
+		if _, ok := dirtyRootModules[block.Name]; ok {
+			dirty = append(dirty, block.ID)
+		}
+	}
+	return dirty
+}
+
+func rootModuleAddress(moduleAddress string) string {
+	module, ok := strings.CutPrefix(moduleAddress, "module.")
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(module, ".")
+	return name
+}

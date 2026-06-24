@@ -3,8 +3,8 @@ package entrypoints
 import (
 	"context"
 	"fmt"
-
 	"log/slog"
+	"os/exec"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/amyasnikov/iacinator/internal/infra/db"
+	"github.com/amyasnikov/iacinator/internal/infra/iac"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
@@ -33,8 +34,11 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	workers := c.buildWorkers(pool)
 	defer pool.Close()
+	workers, err := c.buildWorkers(pool)
+	if err != nil {
+		return err
+	}
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) worker.JobUoW {
 		return db.NewPgUoW(conn)
 	})
@@ -56,15 +60,20 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to start river client: %w", err)
 	}
 	<-ctx.Done()
+	<-client.Stopped()
 	return nil
 }
 
-func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
+func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) (*river.Workers, error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
-	river.AddWorker(workers, c.buildProviderTypeSchemaSyncWorker(pool))
-	return workers
+	schemaSyncWorker, err := c.buildProviderTypeSchemaSyncWorker(pool)
+	if err != nil {
+		return nil, err
+	}
+	river.AddWorker(workers, schemaSyncWorker)
+	return workers, nil
 }
 
 func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
@@ -77,10 +86,19 @@ func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 
 func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(
 	pool *pgxpool.Pool,
-) *worker.ProviderTypeSchemaSyncWorker {
+) (*worker.ProviderTypeSchemaSyncWorker, error) {
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := svcprovider.NewProviderTypeSchemaSyncService(withUoW)
-	return worker.NewProviderTypeSchemaSyncWorker(svc)
+	// TODO: implement more generic way of providing iac adapters to the workers
+	terraformPath, err := exec.LookPath("terraform")
+	if err != nil {
+		return nil, fmt.Errorf("terraform executable: %w", err)
+	}
+	terraformAdapter, err := iac.NewTerraformAdapter(terraformPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	svc := svcprovider.NewProviderTypeSchemaSyncService(withUoW, terraformAdapter)
+	return worker.NewProviderTypeSchemaSyncWorker(svc), nil
 }

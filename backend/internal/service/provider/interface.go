@@ -45,6 +45,6 @@ type InfraOwnerAuthorizer interface {
 	) error
 }
 
-type TerraformProviderSchemaFiller interface {
+type IaCProviderSchemaFiller interface {
 	FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error
 }

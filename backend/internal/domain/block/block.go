@@ -90,14 +90,15 @@ func (b *Block) validateValuesViaFields() error {
 	return nil
 }
 
-func (b Block) GetBoundFields() <-chan BoundField[Field, any] {
-	ch := make(chan BoundField[Field, any])
+func (b Block) GetBoundFields() <-chan BoundField[Field] {
+	ch := make(chan BoundField[Field])
 	go func() {
 		for _, field := range b.Template.FormFields {
-			value := b.Values[field.GetName()]
-			bf := BoundField[Field, any]{
-				Field: field,
-				Value: value,
+			value, ok := b.Values[field.GetName()]
+			bf := BoundField[Field]{
+				Field:       field,
+				Value:       value,
+				ValueFilled: ok,
 			}
 			ch <- bf
 		}
@@ -106,14 +107,15 @@ func (b Block) GetBoundFields() <-chan BoundField[Field, any] {
 	return ch
 }
 
-func (b Block) GetBoundRelationFields() <-chan BoundRelationField {
-	ch := make(chan BoundRelationField)
+func (b Block) GetBoundRelationFields() <-chan BoundField[RelationField] {
+	ch := make(chan BoundField[RelationField])
 	go func() {
 		for bf := range b.GetBoundFields() {
 			if brf, ok := bf.Field.(RelationField); ok {
-				ch <- BoundRelationField{
-					Field: brf,
-					Value: bf.Value,
+				ch <- BoundField[RelationField]{
+					Field:       brf,
+					Value:       bf.Value,
+					ValueFilled: bf.ValueFilled,
 				}
 			}
 		}

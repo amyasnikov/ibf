@@ -80,6 +80,7 @@ type Field interface {
 	GetName() string
 	GetType() FieldType
 	GetMode() FieldMode
+	GetDefault() any
 	Validate() error
 	ValidateValue(value any) (any, error)
 }
@@ -89,12 +90,13 @@ type RelationField interface {
 	GetRelationID() int64
 }
 
-type BoundField[F Field, V any] struct {
-	Field F
-	Value any
+type BoundField[F Field] struct {
+	Field       F
+	Value       any
+	ValueFilled bool
 }
 
-func (f *BoundField[F, V]) Validate() error {
+func (f *BoundField[F]) Validate() error {
 	val, err := f.Field.ValidateValue(f.Value)
 	if err != nil {
 		return err
@@ -103,7 +105,33 @@ func (f *BoundField[F, V]) Validate() error {
 	return nil
 }
 
-type BoundRelationField BoundField[RelationField, int64]
+func (f BoundField[F]) HasValue() bool {
+	return f.ValueFilled || f.Field.GetDefault() != nil
+}
+
+func (f BoundField[F]) ValueOrDefault() any {
+	if f.ValueFilled {
+		return f.Value
+	}
+	return f.Field.GetDefault()
+}
+
+func (f BoundField[F]) ValueOrDefaultInt64() int64 {
+	switch v := f.ValueOrDefault().(type) {
+	case int64:
+		return v
+	case float64:
+		return int64(v)
+	case json.Number:
+		intVal, err := v.Int64()
+		if err != nil {
+			return 0
+		}
+		return intVal
+	default:
+		return 0
+	}
+}
 
 type BaseField struct {
 	Name        string    `json:"name"`
@@ -170,7 +198,7 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 
 type StringField struct {
 	BaseField
-	Default string   `json:"default,omitempty"`
+	Default *string  `json:"default,omitempty"`
 	Regex   string   `json:"regex,omitempty"`
 	Choices []string `json:"choices,omitempty"`
 }
@@ -182,7 +210,7 @@ func (f StringField) GetType() FieldType {
 func (f StringField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		Default string    `json:"default,omitempty"`
+		Default *string   `json:"default,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
@@ -229,10 +257,10 @@ func (f StringField) validateChoices() error {
 	if err != nil {
 		return err
 	}
-	if f.Default == "" {
+	if f.Default == nil {
 		return nil
 	}
-	if _, ok := choices[f.Default]; ok {
+	if _, ok := choices[*f.Default]; ok {
 		return nil
 	}
 	return f.schemaFieldError("default must be one of choices")
@@ -283,6 +311,10 @@ func (f StringField) ValidateValue(value any) (any, error) {
 	default:
 		return nil, f.schemaValueError("value must be a string")
 	}
+}
+
+func (f StringField) GetDefault() any {
+	return f.Default
 }
 
 // Number field
@@ -377,11 +409,15 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 	return n, nil
 }
 
+func (f NumberField) GetDefault() any {
+	return f.Default
+}
+
 // Boolean field
 
 type BooleanField struct {
 	BaseField
-	Default bool `json:"default,omitempty"`
+	Default *bool `json:"default,omitempty"`
 }
 
 func (f BooleanField) GetType() FieldType {
@@ -391,7 +427,7 @@ func (f BooleanField) GetType() FieldType {
 func (f BooleanField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		Default bool      `json:"default,omitempty"`
+		Default *bool     `json:"default,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
@@ -416,6 +452,13 @@ func (f BooleanField) ValidateValue(value any) (any, error) {
 	default:
 		return nil, f.schemaValueError("value must be a boolean")
 	}
+}
+
+func (f BooleanField) GetDefault() any {
+	if f.Default == nil {
+		return nil
+	}
+	return f.Default
 }
 
 // Provider field
@@ -446,7 +489,7 @@ func (f ProviderField) MarshalJSON() ([]byte, error) {
 
 func (f ProviderField) validateProviderAlias() error {
 	if f.ProviderAlias == "" {
-		return f.schemaFieldError("provider_alias is required")
+		return nil
 	}
 	if !fieldNameRegexp.MatchString(f.ProviderAlias) {
 		return f.schemaFieldError(
@@ -472,6 +515,10 @@ func (f ProviderField) ValidateValue(value any) (any, error) {
 
 func (f ProviderField) GetRelationID() int64 {
 	return f.ProviderTypeID
+}
+
+func (f ProviderField) GetDefault() any {
+	return nil
 }
 
 // Block field
@@ -570,4 +617,8 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 			Message: "value must be a positive integer",
 		}
 	}
+}
+
+func (f BlockField) GetDefault() any {
+	return nil
 }

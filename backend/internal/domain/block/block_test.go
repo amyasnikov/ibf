@@ -80,6 +80,10 @@ func (f fakeBlockField) GetMode() FieldMode {
 	return FieldModeRequired
 }
 
+func (f fakeBlockField) GetDefault() any {
+	return 0
+}
+
 func (f fakeBlockField) Validate() error {
 	return nil
 }
@@ -262,7 +266,7 @@ func TestBlockValidateAfter(t *testing.T) {
 			withBlockTemplate(newValidTemplate(
 				withTemplateFields(
 					StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-					NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: float64Ptr(2)},
+					NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: new(float64(2))},
 				),
 				withTemplateValidator(validator),
 			)),
@@ -296,7 +300,7 @@ func TestBlockValidateAfter(t *testing.T) {
 			withBlockTemplate(newValidTemplate(
 				withTemplateFields(
 					StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-					NumberField{BaseField: BaseField{Name: "count"}, Min: float64Ptr(2)},
+					NumberField{BaseField: BaseField{Name: "count"}, Min: new(float64(2))},
 				),
 				withTemplateValidator(&fakeBlockValidator{
 					mutate: func(blk *Block) {
@@ -354,8 +358,8 @@ func TestBlockValidateValues(t *testing.T) {
 			name: "valid values are normalized with defaults",
 			template: newValidTemplate(withTemplateFields(
 				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-				NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: float64Ptr(2)},
-				BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional}, Default: true},
+				NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: new(float64(2))},
+				BooleanField{BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional}, Default: new(true)},
 			)),
 			values: map[string]any{
 				"region": "eu-central-1",
@@ -364,7 +368,7 @@ func TestBlockValidateValues(t *testing.T) {
 			wantValues: map[string]any{
 				"region":  "eu-central-1",
 				"count":   3.0,
-				"enabled": true,
+				"enabled": new(true),
 			},
 		},
 		{
@@ -392,7 +396,7 @@ func TestBlockValidateValues(t *testing.T) {
 			name: "multiple value schema errors",
 			template: newValidTemplate(withTemplateFields(
 				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-				NumberField{BaseField: BaseField{Name: "count"}, Min: float64Ptr(2)},
+				NumberField{BaseField: BaseField{Name: "count"}, Min: new(float64(2))},
 			)),
 			values: map[string]any{
 				"region": "",
@@ -454,7 +458,7 @@ func TestBlockGetBoundRelationFields(t *testing.T) {
 		}),
 	)
 
-	var fields []BoundRelationField
+	var fields []BoundField[RelationField]
 	for field := range block.GetBoundRelationFields() {
 		fields = append(fields, field)
 	}
@@ -462,7 +466,9 @@ func TestBlockGetBoundRelationFields(t *testing.T) {
 	if assert.Len(t, fields, 2) {
 		assert.Equal(t, FieldTypeProvider, fields[0].Field.GetType())
 		assert.Equal(t, int64(7), fields[0].Value)
+		assert.True(t, fields[0].ValueFilled)
 		assert.Equal(t, FieldTypeBlock, fields[1].Field.GetType())
 		assert.Equal(t, int64(8), fields[1].Value)
+		assert.True(t, fields[1].ValueFilled)
 	}
 }

@@ -352,9 +352,9 @@ func (s *BlockService) checkRelationsExist(
 		}
 		switch relation.Field.GetType() {
 		case domainblock.FieldTypeBlock:
-			blockIDs.Add(relation.Value.(int64))
+			blockIDs.Add(relation.ValueOrDefaultInt64())
 		case domainblock.FieldTypeProvider:
-			providerIDs.Add(relation.Value.(int64))
+			providerIDs.Add(relation.ValueOrDefaultInt64())
 		}
 	}
 	existingBlockIDs, err := uow.BlockRepo().Exist(
@@ -414,10 +414,10 @@ func (s *BlockService) checkCircularDependencies(
 	}
 	blockIDs := mapset.NewSet[int64]()
 	for relation := range blk.GetBoundRelationFields() {
-		if relation.Value == nil || relation.Field.GetType() != domainblock.FieldTypeBlock {
+		if relation.ValueOrDefault() == nil || relation.Field.GetType() != domainblock.FieldTypeBlock {
 			continue
 		}
-		blockIDs.Add(relation.Value.(int64))
+		blockIDs.Add(relation.ValueOrDefaultInt64())
 	}
 	if blockIDs.Cardinality() == 0 {
 		return nil

@@ -63,6 +63,10 @@ func (f fakeTemplateField) GetMode() FieldMode {
 	return FieldModeRequired
 }
 
+func (f fakeTemplateField) GetDefault() any {
+	return ""
+}
+
 func (f fakeTemplateField) Validate() error {
 	return f.err
 }
