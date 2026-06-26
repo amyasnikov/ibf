@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -37,3 +38,5 @@ type OwnerAuthorizer interface {
 		opts ...authz.AuthorizerOption,
 	) error
 }
+
+type withIaCApplier func(context.Context, iac.AdapterType, func(iac.IaCTenantApplier) error)
