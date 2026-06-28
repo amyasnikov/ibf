@@ -137,18 +137,20 @@ func (r *ProviderTypeRepository) Create(
 	return metaProviderType.WithObj(pt), nil
 }
 
-func (r *ProviderTypeRepository) Update(ctx context.Context, pt provider.ProviderType) error {
+func (r *ProviderTypeRepository) Update(
+	ctx context.Context,
+	pt provider.ProviderType,
+	fields ...repository.ProviderTypeField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllProviderTypeUpdateFields
+	}
+	setSQL, values := providerTypeFieldResolver.getSQL(pt, fields)
+	values = append([]any{pt.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE provider_types
-		 SET name = $2, link = $3, version = $4, schema = $5, schema_is_syncing = $6, updated_at = DEFAULT
-		 WHERE id = $1`,
-		pt.ID,
-		pt.Name,
-		pt.Link,
-		pt.Version,
-		schemaBytes(pt.Schema),
-		pt.SchemaIsSyncing,
+		fmt.Sprintf("UPDATE provider_types SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		return err

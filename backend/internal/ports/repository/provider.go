@@ -18,7 +18,7 @@ type ProviderTypeRepository interface {
 		infraID int64,
 		pt provider.ProviderType,
 	) (meta.WithMeta[provider.ProviderType], error)
-	Update(ctx context.Context, pt provider.ProviderType) error
+	Update(ctx context.Context, pt provider.ProviderType, fields ...ProviderTypeField) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
@@ -34,7 +34,7 @@ type ProviderRepository interface {
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[provider.Provider]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.Provider], error)
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
-	Update(ctx context.Context, p provider.Provider) error
+	Update(ctx context.Context, p provider.Provider, fields ...ProviderField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	Exist(

@@ -228,6 +228,7 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var updated domainprovider.ProviderType
+	var updatedPTFields []repository.ProviderTypeField
 	var updatedFields []repository.Field
 	repo := fakeProviderTypeRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
@@ -241,8 +242,9 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 				},
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
-		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
 			updated = pt
+			updatedPTFields = fields
 			return nil
 		},
 		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
@@ -270,6 +272,14 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "1.2.4", updated.Version)
 	assert.True(t, updated.SchemaIsSyncing)
+	assert.Equal(
+		t,
+		[]repository.ProviderTypeField{
+			repository.ProviderTypeFieldVersion,
+			repository.ProviderTypeFieldSchemaIsSyncing,
+		},
+		updatedPTFields,
+	)
 	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
 	}
@@ -463,6 +473,7 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var updatedPT domainprovider.ProviderType
+	var updatedPTFields []repository.ProviderTypeField
 	var updatedFields []repository.Field
 	svc := newSchemaSyncService(
 		fakeProviderTypeRepo{
@@ -475,8 +486,9 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 					SchemaIsSyncing: true,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
-			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
 				updatedPT = pt
+				updatedPTFields = fields
 				return nil
 			},
 			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
@@ -505,6 +517,7 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
+	assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldSchema}, updatedPTFields)
 	require.Len(t, updatedFields, 1)
 	assert.Equal(t, "schema_is_syncing", updatedFields[0].Name)
 	assert.Equal(t, false, updatedFields[0].Value)
@@ -654,7 +667,7 @@ func TestProviderTypeSchemaSyncService_LogsCompleteSyncingError(t *testing.T) {
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
-			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType) error {
+			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
 				return nil
 			},
 			updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {

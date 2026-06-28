@@ -22,7 +22,7 @@ type fakeDataFileRepo struct {
 		path string,
 	) (meta.WithMeta[datasource.DataFile], error)
 	createFunc           func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc           func(ctx context.Context, datafile datasource.DataFile) error
+	updateFunc           func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -110,9 +110,13 @@ func (f fakeDataFileRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFile) error {
+func (f fakeDataFileRepo) Update(
+	ctx context.Context,
+	datafile datasource.DataFile,
+	fields ...repository.DataFileField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, datafile)
+		return f.updateFunc(ctx, datafile, fields...)
 	}
 	panic("Update not implemented")
 }

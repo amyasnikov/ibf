@@ -185,6 +185,7 @@ func TestInfraService_Update(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var updated domaininfra.Infra
+	var updatedFields []repository.InfraField
 	repo := fakeInfraRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
@@ -202,9 +203,10 @@ func TestInfraService_Update(t *testing.T) {
 				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
-		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error {
 			assert.Equal(t, int64(2), teamID)
 			updated = i
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -225,6 +227,16 @@ func TestInfraService_Update(t *testing.T) {
 	assert.Equal(t, "core-updated", updated.Name)
 	assert.True(t, updated.DedupIsSuffix)
 	assert.Equal(t, 4, updated.DedupLength)
+	assert.Equal(
+		t,
+		[]repository.InfraField{
+			repository.InfraFieldTeamID,
+			repository.InfraFieldName,
+			repository.InfraFieldDedupIsSuffix,
+			repository.InfraFieldDedupLength,
+		},
+		updatedFields,
+	)
 }
 
 func TestInfraService_UpdateNoChanges(t *testing.T) {
@@ -278,9 +290,10 @@ func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {
 				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
-		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error {
 			assert.Equal(t, int64(1), teamID)
 			assert.Equal(t, "core-updated", i.Name)
+			assert.Equal(t, []repository.InfraField{repository.InfraFieldName}, fields)
 			return nil
 		},
 	}

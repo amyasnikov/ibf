@@ -261,6 +261,7 @@ func TestProviderService_UpdateNameAndValues(t *testing.T) {
 	now := time.Now().UTC()
 	pt := testProviderType()
 	var updated domainprovider.Provider
+	var updatedFields []repository.ProviderField
 	svc := newProviderService(
 		fakeProviderRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
@@ -269,8 +270,9 @@ func TestProviderService_UpdateNameAndValues(t *testing.T) {
 					Values: json.RawMessage(`{"region":"us-west-2"}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
-			updateFunc: func(ctx context.Context, p domainprovider.Provider) error {
+			updateFunc: func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error {
 				updated = p
+				updatedFields = fields
 				return nil
 			},
 		},
@@ -283,6 +285,11 @@ func TestProviderService_UpdateNameAndValues(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "aws-new", updated.Name)
 	assert.JSONEq(t, `{"region":"eu-west-1"}`, string(updated.Values))
+	assert.Equal(
+		t,
+		[]repository.ProviderField{repository.ProviderFieldName, repository.ProviderFieldValues},
+		updatedFields,
+	)
 }
 
 func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
@@ -344,6 +351,7 @@ func TestProviderService_UpdateNameOnly(t *testing.T) {
 	now := time.Now().UTC()
 	pt := testProviderType()
 	var updated domainprovider.Provider
+	var updatedFields []repository.ProviderField
 	svc := newProviderService(
 		fakeProviderRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
@@ -352,8 +360,9 @@ func TestProviderService_UpdateNameOnly(t *testing.T) {
 					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
-			updateFunc: func(ctx context.Context, p domainprovider.Provider) error {
+			updateFunc: func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error {
 				updated = p
+				updatedFields = fields
 				return nil
 			},
 		},
@@ -364,6 +373,7 @@ func TestProviderService_UpdateNameOnly(t *testing.T) {
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Name: &name})
 	assert.NoError(t, err)
 	assert.Equal(t, "aws-renamed", updated.Name)
+	assert.Equal(t, []repository.ProviderField{repository.ProviderFieldName}, updatedFields)
 }
 
 func TestProviderService_DeleteHappyPath(t *testing.T) {

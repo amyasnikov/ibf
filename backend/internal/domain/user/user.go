@@ -21,6 +21,7 @@ type User struct {
 }
 
 func (u User) GetName() string { return u.Username }
+func (u User) GetID() int64    { return u.ID }
 
 func (u *User) Validate() error {
 	errs := meta.NewEntityValidationError("User")

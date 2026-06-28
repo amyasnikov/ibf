@@ -528,7 +528,7 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 					return metaBlock(blk, time.Now().UTC()), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
 					t.Fatal("Update should not be called for no-op request")
 					return nil
 				},
@@ -561,7 +561,7 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 					return metaBlock(blk, time.Now().UTC()), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
 					updated = true
 					return nil
 				},
@@ -614,7 +614,7 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
 					return mapset.NewSet[int64](30), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
 					t.Fatal("Update should not be called when relations are circular")
 					return nil
 				},
@@ -672,10 +672,11 @@ func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
 					return mapset.NewSet[int64](), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
 					updated = true
 					assert.Equal(t, int64(4), tenantID)
 					assert.Equal(t, map[string]any{"parent": int64(30)}, b.Values)
+					assert.Equal(t, []repository.BlockField{repository.BlockFieldValues}, fields)
 					return nil
 				},
 			},
@@ -708,10 +709,26 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 		name       string
 		status     domblock.BlockStatus
 		wantStatus domblock.BlockStatus
+		wantFields []repository.BlockField
 	}{
-		{name: "new stays new", status: domblock.BlockStatusNew, wantStatus: domblock.BlockStatusNew},
-		{name: "applied becomes changed", status: domblock.BlockStatusApplied, wantStatus: domblock.BlockStatusChanged},
-		{name: "changed stays changed", status: domblock.BlockStatusChanged, wantStatus: domblock.BlockStatusChanged},
+		{
+			name:       "new stays new",
+			status:     domblock.BlockStatusNew,
+			wantStatus: domblock.BlockStatusNew,
+			wantFields: []repository.BlockField{repository.BlockFieldName},
+		},
+		{
+			name:       "applied becomes changed",
+			status:     domblock.BlockStatusApplied,
+			wantStatus: domblock.BlockStatusChanged,
+			wantFields: []repository.BlockField{repository.BlockFieldName, repository.BlockFieldStatus},
+		},
+		{
+			name:       "changed stays changed",
+			status:     domblock.BlockStatusChanged,
+			wantStatus: domblock.BlockStatusChanged,
+			wantFields: []repository.BlockField{repository.BlockFieldName},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -722,6 +739,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 			blk.Status = tt.status
 			name := "router"
 			var gotStatus domblock.BlockStatus
+			var gotFields []repository.BlockField
 			svc := newBlockService(
 				fakeBlockUoW{
 					blockRepo: fakeBlockRepo{
@@ -731,8 +749,9 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 						existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 							return ids.Clone(), nil
 						},
-						updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block) error {
+						updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
 							gotStatus = b.Status
+							gotFields = fields
 							return nil
 						},
 					},
@@ -754,6 +773,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, gotStatus)
+			assert.Equal(t, tt.wantFields, gotFields)
 		})
 	}
 }

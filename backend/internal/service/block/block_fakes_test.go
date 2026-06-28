@@ -24,7 +24,7 @@ type fakeBlockRepo struct {
 	existWithOptsFunc            func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
-	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) error
+	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error
 	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
 }
@@ -102,9 +102,14 @@ func (f fakeBlockRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeBlockRepo) Update(ctx context.Context, tenantID int64, b domblock.Block) error {
+func (f fakeBlockRepo) Update(
+	ctx context.Context,
+	tenantID int64,
+	b domblock.Block,
+	fields ...repository.BlockField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, tenantID, b)
+		return f.updateFunc(ctx, tenantID, b, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -154,7 +159,11 @@ func (f fakeProviderRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeProviderRepo) Update(ctx context.Context, p domainprovider.Provider) error {
+func (f fakeProviderRepo) Update(
+	ctx context.Context,
+	p domainprovider.Provider,
+	fields ...repository.ProviderField,
+) error {
 	panic("Update not implemented")
 }
 
@@ -240,7 +249,12 @@ func (f fakeInfraTenantRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeInfraTenantRepo) Update(ctx context.Context, grantedToID *int64, t infra.InfraTenant) error {
+func (f fakeInfraTenantRepo) Update(
+	ctx context.Context,
+	grantedToID *int64,
+	t infra.InfraTenant,
+	fields ...repository.InfraTenantField,
+) error {
 	panic("Update not implemented")
 }
 

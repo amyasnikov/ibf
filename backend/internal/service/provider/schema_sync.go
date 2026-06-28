@@ -45,7 +45,11 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if err := s.schemaFiller.FillProviderSchema(ctx, &item.Obj); err != nil {
 			return err
 		}
-		if err := uow.ProviderTypeRepo().Update(ctx, item.Obj); err != nil {
+		if err := uow.ProviderTypeRepo().Update(
+			ctx,
+			item.Obj,
+			repository.ProviderTypeFieldSchema,
+		); err != nil {
 			return err
 		}
 		return nil

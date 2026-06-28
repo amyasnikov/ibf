@@ -184,25 +184,26 @@ func (r *BlockRepository) Create(
 	return result.WithObj(b), nil
 }
 
-func (r *BlockRepository) Update(ctx context.Context, tenantID int64, b domblock.Block) error {
+func (r *BlockRepository) Update(
+	ctx context.Context,
+	tenantID int64,
+	b domblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllBlockUpdateFields
+	}
 	values, err := blockValuesBytes(b.Values)
 	if err != nil {
 		return err
 	}
+	update := blockUpdate{Block: b, Values: values}
+	setSQL, args := blockFieldResolver.getSQL(update, fields)
+	args = append([]any{b.ID}, args...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE blocks
-		 SET name = $2,
-		     values = $3,
-		     status = $4,
-		     requires_validation = $5,
-		     updated_at = DEFAULT
-		 WHERE id = $1`,
-		b.ID,
-		b.Name,
-		values,
-		string(b.Status),
-		b.RequiresValidation,
+		fmt.Sprintf("UPDATE blocks SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		args...,
 	)
 	if err != nil {
 		if dupErr := mapBlockDuplicate(err, b, tenantID); dupErr != nil {

@@ -17,7 +17,7 @@ type fakeUserRepo struct {
 	getByIDFunc       func(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
 	getByUsernameFunc func(ctx context.Context, username string) (meta.WithMeta[user.User], error)
 	createFunc        func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
-	updateFunc        func(ctx context.Context, u user.User) error
+	updateFunc        func(ctx context.Context, u user.User, fields ...repository.UserField) error
 	deleteFunc        func(ctx context.Context, id int64) error
 }
 
@@ -68,9 +68,9 @@ func (f fakeUserRepo) Create(ctx context.Context, u user.User) (meta.WithMeta[us
 	panic("Create not implemented")
 }
 
-func (f fakeUserRepo) Update(ctx context.Context, u user.User) error {
+func (f fakeUserRepo) Update(ctx context.Context, u user.User, fields ...repository.UserField) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, u)
+		return f.updateFunc(ctx, u, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -180,7 +180,7 @@ type fakeTeamRepo struct {
 	getListFunc              func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error)
 	getByIDFunc              func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
 	createFunc               func(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
-	updateFunc               func(ctx context.Context, t team.Team) error
+	updateFunc               func(ctx context.Context, t team.Team, fields ...repository.TeamField) error
 	getDeletePreviewFunc     func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc               func(ctx context.Context, id int64) error
 	getMembersFunc           func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
@@ -229,9 +229,9 @@ func (f fakeTeamRepo) Create(ctx context.Context, t team.Team) (meta.WithMeta[te
 	panic("Create not implemented")
 }
 
-func (f fakeTeamRepo) Update(ctx context.Context, t team.Team) error {
+func (f fakeTeamRepo) Update(ctx context.Context, t team.Team, fields ...repository.TeamField) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, t)
+		return f.updateFunc(ctx, t, fields...)
 	}
 	panic("Update not implemented")
 }

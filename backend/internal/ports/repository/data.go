@@ -25,7 +25,7 @@ type DataFileRepository interface {
 		datasourceId int64,
 		datafile datasource.DataFile,
 	) (meta.WithMeta[datasource.DataFile], error)
-	Update(ctx context.Context, datafile datasource.DataFile) error
+	Update(ctx context.Context, datafile datasource.DataFile, fields ...DataFileField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

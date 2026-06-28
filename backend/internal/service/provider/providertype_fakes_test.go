@@ -21,7 +21,7 @@ type fakeProviderTypeRepo struct {
 	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error)
 	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error)
 	createFunc           func(ctx context.Context, infraID int64, pt domainprovider.ProviderType) (meta.WithMeta[domainprovider.ProviderType], error)
-	updateFunc           func(ctx context.Context, pt domainprovider.ProviderType) error
+	updateFunc           func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error
 	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
@@ -75,9 +75,13 @@ func (f fakeProviderTypeRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeProviderTypeRepo) Update(ctx context.Context, pt domainprovider.ProviderType) error {
+func (f fakeProviderTypeRepo) Update(
+	ctx context.Context,
+	pt domainprovider.ProviderType,
+	fields ...repository.ProviderTypeField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, pt)
+		return f.updateFunc(ctx, pt, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -250,7 +254,12 @@ func (f fakeInfraRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+func (f fakeInfraRepo) Update(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+	fields ...repository.InfraField,
+) error {
 	panic("Update not implemented")
 }
 

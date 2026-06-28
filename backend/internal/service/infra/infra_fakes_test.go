@@ -20,7 +20,7 @@ type fakeInfraRepo struct {
 		teamID int64,
 		i domaininfra.Infra,
 	) (meta.WithMeta[domaininfra.Infra], error)
-	updateFunc           func(ctx context.Context, teamID int64, i domaininfra.Infra) error
+	updateFunc           func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -69,9 +69,14 @@ func (f fakeInfraRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeInfraRepo) Update(ctx context.Context, teamID int64, i domaininfra.Infra) error {
+func (f fakeInfraRepo) Update(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+	fields ...repository.InfraField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, teamID, i)
+		return f.updateFunc(ctx, teamID, i, fields...)
 	}
 	panic("Update not implemented")
 }

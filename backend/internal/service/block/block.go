@@ -189,16 +189,16 @@ func (s *BlockService) Update(
 
 		blk := item.Obj
 		previousStatus := blk.Status
-		changes := false
+		changes := []repository.BlockField{}
 		if request.Name != nil && *request.Name != blk.Name {
 			blk.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.BlockFieldName)
 		}
 		if request.Values != nil && !reflect.DeepEqual(*request.Values, blk.Values) {
 			blk.Values = *request.Values
-			changes = true
+			changes = append(changes, repository.BlockFieldValues)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
 		}
 
@@ -213,10 +213,14 @@ func (s *BlockService) Update(
 		if err := s.validate(ctx, uow, tenant.Obj.Infra.ID, &blk); err != nil {
 			return err
 		}
+		if blk.RequiresValidation != item.Obj.RequiresValidation {
+			changes = append(changes, repository.BlockFieldRequiresValidation)
+		}
 		if previousStatus == domainblock.BlockStatusApplied {
 			blk.Status = domainblock.BlockStatusChanged
+			changes = append(changes, repository.BlockFieldStatus)
 		}
-		return uow.BlockRepo().Update(ctx, tenant.Obj.ID, blk)
+		return uow.BlockRepo().Update(ctx, tenant.Obj.ID, blk, changes...)
 	})
 }
 

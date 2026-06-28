@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -122,11 +123,22 @@ func (r *InfraRepository) Create(
 	return metaInfra.WithObj(i), nil
 }
 
-func (r *InfraRepository) Update(ctx context.Context, teamID int64, i infra.Infra) error {
-	cmdTag, err := r.db.getExec().Exec(ctx,
-		`UPDATE infras SET team_id = $2, name = $3, description = $4, executable = $5, type = $6, dedup_is_suffix = $7, dedup_length = $8,
-		 updated_at = DEFAULT WHERE id = $1`,
-		i.ID, teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
+func (r *InfraRepository) Update(
+	ctx context.Context,
+	teamID int64,
+	i infra.Infra,
+	fields ...repository.InfraField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllInfraUpdateFields
+	}
+	update := infraUpdate{Infra: i, TeamID: teamID}
+	setSQL, values := infraFieldResolver.getSQL(update, fields)
+	values = append([]any{i.ID}, values...)
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		fmt.Sprintf("UPDATE infras SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {

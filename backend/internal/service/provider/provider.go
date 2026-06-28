@@ -145,22 +145,22 @@ func (s *ProviderService) Update(
 		}
 
 		p := item.Obj
-		changes := false
+		changes := []repository.ProviderField{}
 		if request.Name != nil && *request.Name != item.Obj.Name {
 			p.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.ProviderFieldName)
 		}
 		if request.Values != nil && !utils.JSONEqual(*request.Values, item.Obj.Values) {
 			p.Values = *request.Values
-			changes = true
+			changes = append(changes, repository.ProviderFieldValues)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Provider", "no changes to update")
 		}
 		if err := p.Validate(); err != nil {
 			return err
 		}
-		return uow.ProviderRepo().Update(ctx, p)
+		return uow.ProviderRepo().Update(ctx, p, changes...)
 	})
 }
 

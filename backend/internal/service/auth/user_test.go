@@ -171,12 +171,14 @@ func TestUserService_Update(t *testing.T) {
 	u := newTestUser()
 
 	var updatedUser user.User
+	var updatedFields []repository.UserField
 	userRepo := fakeUserRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
 			return meta.NewMeta(u, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, u user.User) error {
+		updateFunc: func(ctx context.Context, u user.User, fields ...repository.UserField) error {
 			updatedUser = u
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -190,6 +192,7 @@ func TestUserService_Update(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "newalice@example.com", updatedUser.Email)
+	assert.Equal(t, []repository.UserField{repository.UserFieldEmail}, updatedFields)
 }
 
 func TestUserService_UpdatePassword(t *testing.T) {
@@ -200,12 +203,14 @@ func TestUserService_UpdatePassword(t *testing.T) {
 	u := newTestUser()
 
 	var updatedUser user.User
+	var updatedFields []repository.UserField
 	userRepo := fakeUserRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
 			return meta.NewMeta(u, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, u user.User) error {
+		updateFunc: func(ctx context.Context, u user.User, fields ...repository.UserField) error {
 			updatedUser = u
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -220,6 +225,7 @@ func TestUserService_UpdatePassword(t *testing.T) {
 	assert.NoError(t, err)
 	assert.NotEqual(t, u.PasswordHash, updatedUser.PasswordHash)
 	assert.True(t, updatedUser.CheckPassword("newsecurepassword"))
+	assert.Equal(t, []repository.UserField{repository.UserFieldPassword}, updatedFields)
 }
 
 func TestUserService_UpdateNonSuperuserCannotEditOthers(t *testing.T) {
@@ -273,12 +279,14 @@ func TestUserService_UpdateIsSuperuser(t *testing.T) {
 	u := newTestUser()
 
 	var updatedUser user.User
+	var updatedFields []repository.UserField
 	userRepo := fakeUserRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
 			return meta.NewMeta(u, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, u user.User) error {
+		updateFunc: func(ctx context.Context, u user.User, fields ...repository.UserField) error {
 			updatedUser = u
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -292,6 +300,7 @@ func TestUserService_UpdateIsSuperuser(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.True(t, updatedUser.IsSuperuser)
+	assert.Equal(t, []repository.UserField{repository.UserFieldIsSuperuser}, updatedFields)
 }
 
 func TestUserService_UpdateIsSuperuserNonSuperuserRejected(t *testing.T) {
