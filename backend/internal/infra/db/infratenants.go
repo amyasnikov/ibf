@@ -83,7 +83,8 @@ func (r *InfraTenantRepository) GetByID(
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT it.id, it.infra_id, i.name, i.dedup_length, it.name, it.deduplicator,
-		        it.granted_to, gt.short_name, it.default_provider_id, dp.name, it.created_at, it.updated_at
+		        it.last_diff, it.last_diff_at, it.granted_to, gt.short_name,
+		        it.default_provider_id, dp.name, it.created_at, it.updated_at
 		 FROM infra_tenants it
 		 INNER JOIN infras i ON it.infra_id = i.id
 		 LEFT JOIN teams gt ON it.granted_to = gt.id
@@ -301,6 +302,8 @@ func baseInfraTenantSelect() pgSelectQuery {
 			"i.dedup_length",
 			"it.name",
 			"it.deduplicator",
+			"it.last_diff",
+			"it.last_diff_at",
 			"it.granted_to",
 			"gt.short_name",
 			"it.default_provider_id",
@@ -334,6 +337,8 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		&t.Infra.DedupLength,
 		&t.Name,
 		&t.Deduplicator,
+		&t.LastDiff,
+		&t.LastDiffAt,
 		&grantedToID,
 		&grantedToName,
 		&providerID,

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"time"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -18,6 +19,8 @@ type InfraTenant struct {
 	Deduplicator    string
 	State           json.RawMessage
 	DefaultProvider *provider.Provider
+	LastDiff        string
+	LastDiffAt      *time.Time
 }
 
 func (t InfraTenant) GetID() int64             { return t.ID }

@@ -8,4 +8,6 @@ type ApplyService struct {
 	withApplier withIaCApplier
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, tenantId int64, blockIDs []int64)
+func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) error {
+	return nil
+}

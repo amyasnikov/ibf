@@ -207,6 +207,35 @@ func (s *InfraTenantAPISuite) TestListTenantsFilterByInfraID() {
 	}
 }
 
+func (s *InfraTenantAPISuite) TestTenantDiffFieldsReadBack() {
+	ctx := context.Background()
+	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	diffAt := time.Now().UTC()
+	_, err := s.Pool.Exec(
+		ctx,
+		"UPDATE infra_tenants SET last_diff = $1, last_diff_at = $2 WHERE id = $3",
+		"plan: 1 to add",
+		diffAt,
+		id,
+	)
+	s.Require().NoError(err)
+
+	got := s.fetchTenant(id)
+	s.Equal("plan: 1 to add", got.LastDiff)
+	s.Require().NotNil(got.LastDiffAt)
+	s.WithinDuration(diffAt, *got.LastDiffAt, time.Second)
+
+	list := s.fetchTenantsQuery(url.Values{
+		"infra_id": {fmt.Sprintf("%d", s.infraID)},
+		"page":     {"1"},
+		"size":     {"10"},
+	})
+	s.Require().Len(list.Items, 1)
+	s.Equal("plan: 1 to add", list.Items[0].LastDiff)
+	s.Require().NotNil(list.Items[0].LastDiffAt)
+	s.WithinDuration(diffAt, *list.Items[0].LastDiffAt, time.Second)
+}
+
 func (s *InfraTenantAPISuite) TestDeleteTenantHappyPath() {
 	ctx := context.Background()
 	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
@@ -242,14 +271,16 @@ type tenantCreateResponse struct {
 }
 
 type tenantResponse struct {
-	ID              int64     `json:"id"`
-	Infra           jsonLink  `json:"infra"`
-	GrantedTo       jsonLink  `json:"granted_to"`
-	DefaultProvider jsonLink  `json:"default_provider"`
-	Name            string    `json:"name"`
-	Deduplicator    string    `json:"deduplicator"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              int64      `json:"id"`
+	Infra           jsonLink   `json:"infra"`
+	GrantedTo       jsonLink   `json:"granted_to"`
+	DefaultProvider jsonLink   `json:"default_provider"`
+	Name            string     `json:"name"`
+	Deduplicator    string     `json:"deduplicator"`
+	LastDiff        string     `json:"last_diff"`
+	LastDiffAt      *time.Time `json:"last_diff_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func (s *InfraTenantAPISuite) fetchTenant(id int64) tenantResponse {

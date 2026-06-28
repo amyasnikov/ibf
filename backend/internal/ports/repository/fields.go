@@ -45,6 +45,8 @@ var (
 	InfraTenantFieldDeduplicator    InfraTenantField = "deduplicator"
 	InfraTenantFieldGrantedTo       InfraTenantField = "granted_to"
 	InfraTenantFieldDefaultProvider InfraTenantField = "default_provider_id"
+	InfraTenantFieldLastDiff        InfraTenantField = "last_diff"
+	InfraTenantFieldLastDiffAt      InfraTenantField = "last_diff_at"
 
 	BlockTemplateFieldName                BlockTemplateField = "name"
 	BlockTemplateFieldFormFields          BlockTemplateField = "form_fields"
@@ -109,6 +111,8 @@ var AllInfraTenantUpdateFields []InfraTenantField = []InfraTenantField{
 	InfraTenantFieldDeduplicator,
 	InfraTenantFieldGrantedTo,
 	InfraTenantFieldDefaultProvider,
+	InfraTenantFieldLastDiff,
+	InfraTenantFieldLastDiffAt,
 }
 
 var AllBlockTemplateUpdateFields []BlockTemplateField = []BlockTemplateField{

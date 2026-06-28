@@ -138,11 +138,14 @@ func TestInfraTenantService_List(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now().UTC()
+	diffAt := now.Add(-time.Minute)
 	item := meta.NewMeta(domaininfra.InfraTenant{
 		ID:           30,
 		Name:         "prod",
 		Deduplicator: "prd",
 		Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+		LastDiff:     "plan: 1 to add",
+		LastDiffAt:   &diffAt,
 	}, now, now)
 	item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 	uow := fakeInfraTenantUoW{
@@ -170,6 +173,8 @@ func TestInfraTenantService_List(t *testing.T) {
 	assert.Len(t, res.Items, 1)
 	assert.Equal(t, int64(10), res.Items[0].Infra.ID)
 	assert.Equal(t, int64(20), res.Items[0].GrantedTo.ID)
+	assert.Equal(t, "plan: 1 to add", res.Items[0].LastDiff)
+	assert.Equal(t, &diffAt, res.Items[0].LastDiffAt)
 }
 
 func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {

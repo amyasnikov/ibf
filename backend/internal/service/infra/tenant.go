@@ -252,6 +252,8 @@ func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 		DefaultProvider: providerLink(item.Obj.DefaultProvider),
 		Name:            item.Obj.Name,
 		Deduplicator:    item.Obj.Deduplicator,
+		LastDiff:        item.Obj.LastDiff,
+		LastDiffAt:      item.Obj.LastDiffAt,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}

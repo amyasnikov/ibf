@@ -67,12 +67,14 @@ type InfraTenantUpdateRequest struct {
 }
 
 type InfraTenant struct {
-	ID              int64     `json:"id"`
-	Infra           meta.Link `json:"infra"`
-	GrantedTo       meta.Link `json:"granted_to"`
-	DefaultProvider meta.Link `json:"default_provider"`
-	Name            string    `json:"name"`
-	Deduplicator    string    `json:"deduplicator"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              int64      `json:"id"`
+	Infra           meta.Link  `json:"infra"`
+	GrantedTo       meta.Link  `json:"granted_to"`
+	DefaultProvider meta.Link  `json:"default_provider"`
+	Name            string     `json:"name"`
+	Deduplicator    string     `json:"deduplicator"`
+	LastDiff        string     `json:"last_diff"`
+	LastDiffAt      *time.Time `json:"last_diff_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
