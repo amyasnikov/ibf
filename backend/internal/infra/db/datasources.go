@@ -294,14 +294,20 @@ func (r *DataSourceRepository) Create(
 	return metaDS.WithObj(ds), nil
 }
 
-func (r *DataSourceRepository) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+func (r *DataSourceRepository) Update(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	fields ...repository.DataSourceField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllDataSourceUpdateFields
+	}
+	setSQL, values := dataSourceFieldResolver.getSQL(ds, fields)
+	values = append([]any{ds.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE data_sources SET name = $2, type = $3, type_values = $4, updated_at = DEFAULT WHERE id = $1",
-		ds.ID,
-		ds.Name,
-		ds.Type,
-		normalizeTypeValues(ds.TypeValues),
+		fmt.Sprintf("UPDATE data_sources SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {

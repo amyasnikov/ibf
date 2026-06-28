@@ -46,7 +46,7 @@ type DataSourceRepository interface {
 		teamID int64,
 		ds datasource.GenericDataSource,
 	) (meta.WithMeta[datasource.GenericDataSource], error)
-	Update(ctx context.Context, ds datasource.GenericDataSource) error
+	Update(ctx context.Context, ds datasource.GenericDataSource, fields ...DataSourceField) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error

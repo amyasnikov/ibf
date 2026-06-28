@@ -226,7 +226,11 @@ func (f fakeDataSourceRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+func (f fakeDataSourceRepo) Update(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	fields ...repository.DataSourceField,
+) error {
 	panic("Update not implemented")
 }
 
