@@ -130,12 +130,14 @@ func TestTeamService_Update(t *testing.T) {
 	tm := team.Team{ID: 1, ShortName: "OLD", FullName: "Old Team"}
 
 	var updatedTeam team.Team
+	var updatedFields []repository.TeamField
 	teamRepo := fakeTeamRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 			return meta.NewMeta(tm, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, t team.Team) error {
+		updateFunc: func(ctx context.Context, t team.Team, fields ...repository.TeamField) error {
 			updatedTeam = t
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -149,6 +151,7 @@ func TestTeamService_Update(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "NEW", updatedTeam.ShortName)
 	assert.Equal(t, "Old Team", updatedTeam.FullName)
+	assert.Equal(t, []repository.TeamField{repository.TeamFieldShortName}, updatedFields)
 }
 
 func TestTeamService_UpdateFullName(t *testing.T) {
@@ -159,12 +162,14 @@ func TestTeamService_UpdateFullName(t *testing.T) {
 	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Old Name"}
 
 	var updatedTeam team.Team
+	var updatedFields []repository.TeamField
 	teamRepo := fakeTeamRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 			return meta.NewMeta(tm, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, t team.Team) error {
+		updateFunc: func(ctx context.Context, t team.Team, fields ...repository.TeamField) error {
 			updatedTeam = t
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -178,6 +183,7 @@ func TestTeamService_UpdateFullName(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "PLAT", updatedTeam.ShortName)
 	assert.Equal(t, "New Full Name", updatedTeam.FullName)
+	assert.Equal(t, []repository.TeamField{repository.TeamFieldFullName}, updatedFields)
 }
 
 func TestTeamService_UpdateNoChanges(t *testing.T) {

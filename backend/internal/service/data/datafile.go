@@ -161,12 +161,23 @@ func (s *DataFileService) Update(
 		if err := s.getAndCheckDataSource(ctx, dsLink.ID, uow); err != nil {
 			return err
 		}
+		changes := []repository.DataFileField{}
 		if request.Path != nil {
 			datafile.Obj.Path = *request.Path
+			changes = append(changes, repository.DataFileFieldPath)
 		}
 		if request.Data != nil {
 			datafile.Obj.Data = []byte(*request.Data)
-		} else {
+			changes = append(
+				changes,
+				repository.DataFileFieldData,
+				repository.DataFileFieldChecksum,
+			)
+		}
+		if len(changes) == 0 {
+			return meta.NewEntityValErrorGeneral("Data File", "no changes to update")
+		}
+		if request.Data == nil {
 			if err := uow.DataFileRepo().FillContents(ctx, &datafile.Obj); err != nil {
 				return err
 			}
@@ -174,7 +185,7 @@ func (s *DataFileService) Update(
 		if err := datafile.Obj.Validate(); err != nil {
 			return err
 		}
-		return uow.DataFileRepo().Update(ctx, datafile.Obj)
+		return uow.DataFileRepo().Update(ctx, datafile.Obj, changes...)
 	})
 }
 

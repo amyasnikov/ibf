@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -134,15 +135,23 @@ func (r *ProviderRepository) Create(
 	return result.WithObj(p), nil
 }
 
-func (r *ProviderRepository) Update(ctx context.Context, p provider.Provider) error {
+func (r *ProviderRepository) Update(
+	ctx context.Context,
+	p provider.Provider,
+	fields ...repository.ProviderField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllProviderUpdateFields
+	}
+	setSQL, values, err := providerFieldResolver.getSQL(p, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{p.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE providers
-		 SET name = $2, values = $3, updated_at = DEFAULT
-		 WHERE id = $1`,
-		p.ID,
-		p.Name,
-		valuesBytes(p.Values),
+		fmt.Sprintf("UPDATE providers SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		return err

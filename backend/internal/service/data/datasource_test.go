@@ -256,6 +256,7 @@ func TestDataSourceService_UpdateLocalName(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	var updated datasource.GenericDataSource
+	var updatedFields []repository.DataSourceField
 
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
@@ -267,8 +268,9 @@ func TestDataSourceService_UpdateLocalName(t *testing.T) {
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error {
 			updated = ds
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -284,6 +286,7 @@ func TestDataSourceService_UpdateLocalName(t *testing.T) {
 	err := service.Update(ctx, superuserCaller, 2, DataSourceUpdateRequest{Name: &name})
 	assert.NoError(t, err)
 	assert.Equal(t, "new-name", updated.Name)
+	assert.Equal(t, []repository.DataSourceField{repository.DataSourceFieldName}, updatedFields)
 }
 
 func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
@@ -292,6 +295,7 @@ func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	var updated datasource.GenericDataSource
+	var updatedFields []repository.DataSourceField
 
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
@@ -306,8 +310,9 @@ func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error {
 			updated = ds
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -326,6 +331,7 @@ func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "develop", updated.TypeValues["branch"])
+	assert.Equal(t, []repository.DataSourceField{repository.DataSourceFieldTypeValues}, updatedFields)
 }
 
 func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
@@ -363,6 +369,7 @@ func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	var updated datasource.GenericDataSource
+	var updatedFields []repository.DataSourceField
 
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
@@ -377,8 +384,9 @@ func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource) error {
+		updateFunc: func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error {
 			updated = ds
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -400,6 +408,7 @@ func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 	assert.Equal(t, "dev", updated.TypeValues["branch"])
 	_, exists := updated.TypeValues["unknown"]
 	assert.False(t, exists)
+	assert.Equal(t, []repository.DataSourceField{repository.DataSourceFieldTypeValues}, updatedFields)
 }
 
 func TestDataSourceService_UpdateRejectsInvalidTypeValue(t *testing.T) {

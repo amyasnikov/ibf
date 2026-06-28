@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -118,11 +119,19 @@ func (r *UserRepository) Create(
 	return metaUser.WithObj(u), nil
 }
 
-func (r *UserRepository) Update(ctx context.Context, u user.User) error {
-	cmdTag, err := r.db.getExec().Exec(ctx,
-		`UPDATE users SET username = $2, email = $3, password_hash = $4,
-		 is_superuser = $5, updated_at = DEFAULT WHERE id = $1`,
-		u.ID, u.Username, u.Email, u.PasswordHash, u.IsSuperuser,
+func (r *UserRepository) Update(ctx context.Context, u user.User, fields ...repository.UserField) error {
+	if len(fields) == 0 {
+		fields = repository.AllUserUpdateFields
+	}
+	setSQL, values, err := userFieldResolver.getSQL(u, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{u.ID}, values...)
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		fmt.Sprintf("UPDATE users SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapUserDuplicate(err, u); dupErr != nil {

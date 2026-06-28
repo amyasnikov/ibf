@@ -131,7 +131,7 @@ func (s *DataSourceService) Update(
 	request DataSourceUpdateRequest,
 ) error {
 	return s.withUoWTX(ctx, func(uow DataSourceUoW) error {
-		changes := false
+		changes := []repository.DataSourceField{}
 		ds, err := uow.DataSourceRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
@@ -141,23 +141,23 @@ func (s *DataSourceService) Update(
 		}
 		if request.Name != nil {
 			ds.Obj.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.DataSourceFieldName)
 		}
 		if ds.Obj.Type != datasource.DataSourceTypeLocal {
 			for k, v := range request.TypeValues {
 				if _, ok := ds.Obj.TypeValues[k]; ok {
 					ds.Obj.TypeValues[k] = v
-					changes = true
+					changes = append(changes, repository.DataSourceFieldTypeValues)
 				}
 			}
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Data Source", "no changes to update")
 		}
 		if err := ds.Obj.Validate(); err != nil {
 			return err
 		}
-		return uow.DataSourceRepo().Update(ctx, ds.Obj)
+		return uow.DataSourceRepo().Update(ctx, ds.Obj, changes...)
 	})
 }
 

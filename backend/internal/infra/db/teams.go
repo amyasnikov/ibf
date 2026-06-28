@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -108,11 +109,19 @@ func (r *TeamRepository) Create(
 	return metaTeam.WithObj(t), nil
 }
 
-func (r *TeamRepository) Update(ctx context.Context, t team.Team) error {
-	cmdTag, err := r.db.getExec().Exec(ctx,
-		`UPDATE teams SET short_name = $2, full_name = $3,
-		 updated_at = DEFAULT WHERE id = $1`,
-		t.ID, t.ShortName, t.FullName,
+func (r *TeamRepository) Update(ctx context.Context, t team.Team, fields ...repository.TeamField) error {
+	if len(fields) == 0 {
+		fields = repository.AllTeamUpdateFields
+	}
+	setSQL, values, err := teamFieldResolver.getSQL(t, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{t.ID}, values...)
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		fmt.Sprintf("UPDATE teams SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapTeamDuplicate(err, t); dupErr != nil {

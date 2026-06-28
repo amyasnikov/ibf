@@ -22,7 +22,7 @@ type fakeBlockTemplateRepo struct {
 	existWithOptsFunc            func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 	findCircularDependenciesFunc func(ctx context.Context, infraID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) (meta.WithMeta[domblock.BlockTemplate], error)
-	updateFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate) error
+	updateFunc                   func(ctx context.Context, infraID int64, t domblock.BlockTemplate, fields ...repository.BlockTemplateField) error
 	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
 }
@@ -104,9 +104,10 @@ func (f fakeBlockTemplateRepo) Update(
 	ctx context.Context,
 	infraID int64,
 	t domblock.BlockTemplate,
+	fields ...repository.BlockTemplateField,
 ) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, infraID, t)
+		return f.updateFunc(ctx, infraID, t, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -156,7 +157,11 @@ func (f fakeProviderTypeRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeProviderTypeRepo) Update(ctx context.Context, pt domainprovider.ProviderType) error {
+func (f fakeProviderTypeRepo) Update(
+	ctx context.Context,
+	pt domainprovider.ProviderType,
+	fields ...repository.ProviderTypeField,
+) error {
 	panic("Update not implemented")
 }
 
@@ -226,7 +231,11 @@ func (f fakeDataSourceRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+func (f fakeDataSourceRepo) Update(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	fields ...repository.DataSourceField,
+) error {
 	panic("Update not implemented")
 }
 
@@ -315,7 +324,11 @@ func (f fakeDataFileRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFile) error {
+func (f fakeDataFileRepo) Update(
+	ctx context.Context,
+	datafile datasource.DataFile,
+	fields ...repository.DataFileField,
+) error {
 	panic("Update not implemented")
 }
 

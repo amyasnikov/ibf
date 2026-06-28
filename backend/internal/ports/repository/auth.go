@@ -14,7 +14,7 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error)
 	GetByUsername(ctx context.Context, username string) (meta.WithMeta[user.User], error)
 	Create(ctx context.Context, u user.User) (meta.WithMeta[user.User], error)
-	Update(ctx context.Context, u user.User) error
+	Update(ctx context.Context, u user.User, fields ...UserField) error
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -31,7 +31,7 @@ type TeamRepository interface {
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[team.Team]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error)
 	Create(ctx context.Context, t team.Team) (meta.WithMeta[team.Team], error)
-	Update(ctx context.Context, t team.Team) error
+	Update(ctx context.Context, t team.Team, fields ...TeamField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)

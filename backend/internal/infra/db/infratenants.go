@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -187,17 +188,21 @@ func (r *InfraTenantRepository) Update(
 	ctx context.Context,
 	grantedToID *int64,
 	t infra.InfraTenant,
+	fields ...repository.InfraTenantField,
 ) error {
+	if len(fields) == 0 {
+		fields = repository.AllInfraTenantUpdateFields
+	}
+	update := infraTenantUpdate{InfraTenant: t, GrantedToID: grantedToID}
+	setSQL, values, err := infraTenantFieldResolver.getSQL(update, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE infra_tenants
-		 SET name = $2, deduplicator = $3, granted_to = $4, default_provider_id = $5, updated_at = DEFAULT
-		 WHERE id = $1`,
-		t.ID,
-		t.Name,
-		t.Deduplicator,
-		grantedToID,
-		defaultProviderID(t.DefaultProvider),
+		fmt.Sprintf("UPDATE infra_tenants SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {

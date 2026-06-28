@@ -111,33 +111,33 @@ func (s *UserService) Update(
 			return err
 		}
 
-		changes := false
+		changes := []repository.UserField{}
 		u := metaUser.Obj
 
 		if request.Email != nil {
 			u.Email = *request.Email
-			changes = true
+			changes = append(changes, repository.UserFieldEmail)
 		}
 		if request.Password != nil {
 			if err := u.SetPassword(*request.Password); err != nil {
 				return err
 			}
-			changes = true
+			changes = append(changes, repository.UserFieldPassword)
 		}
 		if request.IsSuperuser != nil {
 			if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
 				return err
 			}
 			u.IsSuperuser = *request.IsSuperuser
-			changes = true
+			changes = append(changes, repository.UserFieldIsSuperuser)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("User", "no changes to update")
 		}
 		if err := u.Validate(); err != nil {
 			return err
 		}
-		return uow.UserRepo().Update(ctx, u)
+		return uow.UserRepo().Update(ctx, u, changes...)
 	})
 }
 

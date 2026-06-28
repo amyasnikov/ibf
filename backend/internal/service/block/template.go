@@ -147,14 +147,14 @@ func (s *BlockTemplateService) Update(
 		}
 
 		t := item.Obj
-		changes := false
+		changes := []repository.BlockTemplateField{}
 		if request.Name != nil && *request.Name != t.Name {
 			t.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.BlockTemplateFieldName)
 		}
 		if request.FormFields != nil && !reflect.DeepEqual(*request.FormFields, t.FormFields) {
 			t.FormFields = *request.FormFields
-			changes = true
+			changes = append(changes, repository.BlockTemplateFieldFormFields)
 		}
 		if err := s.applyIaCUpdate(ctx, uow, &t, request.IaC, &changes); err != nil {
 			return err
@@ -162,7 +162,7 @@ func (s *BlockTemplateService) Update(
 		if err := s.applyValidatorUpdate(ctx, uow, &t, request, &changes); err != nil {
 			return err
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("BlockTemplate", "no changes to update")
 		}
 		infraID := item.GetLink("Infra").ID
@@ -175,7 +175,7 @@ func (s *BlockTemplateService) Update(
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
-		return uow.BlockTemplateRepo().Update(ctx, infraID, t)
+		return uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...)
 	})
 }
 
@@ -431,7 +431,7 @@ func (s *BlockTemplateService) applyIaCUpdate(
 	uow BlockTemplateUoW,
 	t *domblock.BlockTemplate,
 	request *IaCUpdateRequest,
-	changes *bool,
+	changes *[]repository.BlockTemplateField,
 ) error {
 	if request == nil {
 		return nil
@@ -443,12 +443,12 @@ func (s *BlockTemplateService) applyIaCUpdate(
 				return err
 			}
 			t.Module.Source = source.Obj
-			*changes = true
+			*changes = append(*changes, repository.BlockTemplateFieldIaCDataSource)
 		}
 	}
 	if request.Path != nil && *request.Path != t.Module.Path {
 		t.Module.Path = *request.Path
-		*changes = true
+		*changes = append(*changes, repository.BlockTemplateFieldIaCPath)
 	}
 	return nil
 }
@@ -458,7 +458,7 @@ func (s *BlockTemplateService) applyValidatorUpdate(
 	uow BlockTemplateUoW,
 	t *domblock.BlockTemplate,
 	request BlockTemplateUpdateRequest,
-	changes *bool,
+	changes *[]repository.BlockTemplateField,
 ) error {
 	if !request.ValidatorIsSet() {
 		return nil
@@ -466,7 +466,7 @@ func (s *BlockTemplateService) applyValidatorUpdate(
 	if request.Validator == nil {
 		if t.Validator != nil {
 			t.Validator = nil
-			*changes = true
+			*changes = append(*changes, validatorUpdateFields()...)
 		}
 		return nil
 	}
@@ -485,8 +485,17 @@ func (s *BlockTemplateService) applyValidatorUpdate(
 		return nil
 	}
 	t.Validator = validator
-	*changes = true
+	*changes = append(*changes, validatorUpdateFields()...)
 	return nil
+}
+
+func validatorUpdateFields() []repository.BlockTemplateField {
+	return []repository.BlockTemplateField{
+		repository.BlockTemplateFieldValidatorType,
+		repository.BlockTemplateFieldValidatorDataSource,
+		repository.BlockTemplateFieldValidatorPath,
+		repository.BlockTemplateFieldValidatorContext,
+	}
 }
 
 func (s *BlockTemplateService) buildValidator(

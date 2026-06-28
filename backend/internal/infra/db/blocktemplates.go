@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -214,39 +216,20 @@ func (r *BlockTemplateRepository) Update(
 	ctx context.Context,
 	infraID int64,
 	t domblock.BlockTemplate,
+	fields ...repository.BlockTemplateField,
 ) error {
-	formFields, err := blockTemplateFieldsBytes(t.FormFields)
+	if len(fields) == 0 {
+		fields = repository.AllBlockTemplateUpdateFields
+	}
+	setSQL, values, err := blockTemplateFieldResolver.getSQL(t, fields)
 	if err != nil {
 		return err
 	}
-	validatorType, validatorDataSourceID, validatorPath, validatorContext, err := blockTemplateValidatorValues(
-		t.Validator,
-	)
-	if err != nil {
-		return err
-	}
+	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE block_templates
-		 SET name = $2,
-		     form_fields = $3,
-		     validator_type = $4,
-		     validator_data_source = $5,
-		     validator_path = $6,
-		     validator_context = $7,
-		     iac_data_source_id = $8,
-		     iac_path = $9,
-		     updated_at = DEFAULT
-		 WHERE id = $1`,
-		t.ID,
-		t.Name,
-		formFields,
-		validatorType,
-		validatorDataSourceID,
-		validatorPath,
-		validatorContext,
-		t.Module.Source.ID,
-		t.Module.Path,
+		fmt.Sprintf("UPDATE block_templates SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := mapBlockTemplateDuplicate(err, t, infraID); dupErr != nil {
@@ -257,7 +240,10 @@ func (r *BlockTemplateRepository) Update(
 	if cmdTag.RowsAffected() == 0 {
 		return repository.ErrNotFound
 	}
-	return replaceBlockTemplateDynamicRelations(ctx, r.db, t)
+	if slices.Contains(fields, repository.BlockTemplateFieldFormFields) {
+		return replaceBlockTemplateDynamicRelations(ctx, r.db, t)
+	}
+	return nil
 }
 
 func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
@@ -477,19 +463,25 @@ func blockTemplateValidatorValues(validator domblock.Validator) (
 	validatorContext []byte,
 	err error,
 ) {
-	userContext := map[string]any{}
 	if validator != nil {
 		validatorType = string(validator.GetType())
 		dataSourceID := validator.GetDataSource().ID
 		validatorDataSourceID = &dataSourceID
 		validatorPath = validator.GetPath()
+	}
+	validatorContext, err = blockTemplateValidatorContextBytes(validator)
+	return validatorType, validatorDataSourceID, validatorPath, validatorContext, err
+}
+
+func blockTemplateValidatorContextBytes(validator domblock.Validator) ([]byte, error) {
+	userContext := map[string]any{}
+	if validator != nil {
 		userContext = validator.GetContext().UserContext
 	}
 	if userContext == nil {
 		userContext = map[string]any{}
 	}
-	validatorContext, err = json.Marshal(userContext)
-	return validatorType, validatorDataSourceID, validatorPath, validatorContext, err
+	return json.Marshal(userContext)
 }
 
 func parseValidationContext(contextJSON []byte) (map[string]any, error) {

@@ -116,44 +116,44 @@ func (s *InfraService) Update(
 		i := item.Obj
 		currentTeamID := item.GetLink("Team").ID
 		teamID := currentTeamID
-		var changes bool
+		changes := []repository.InfraField{}
 		if request.TeamID != nil {
 			teamID = *request.TeamID
 			if teamID != currentTeamID {
-				changes = true
+				changes = append(changes, repository.InfraFieldTeamID)
 			}
 		}
 		if request.Name != nil {
 			i.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.InfraFieldName)
 		}
 		if request.Description != nil {
 			i.Description = *request.Description
-			changes = true
+			changes = append(changes, repository.InfraFieldDescription)
 		}
 		if request.Executable != nil {
 			i.Executable = *request.Executable
-			changes = true
+			changes = append(changes, repository.InfraFieldExecutable)
 		}
 		if request.Type != nil {
 			i.Type = domaininfra.InfraType(*request.Type)
-			changes = true
+			changes = append(changes, repository.InfraFieldType)
 		}
 		if request.DedupIsSuffix != nil {
 			i.DedupIsSuffix = *request.DedupIsSuffix
-			changes = true
+			changes = append(changes, repository.InfraFieldDedupIsSuffix)
 		}
 		if request.DedupLength != nil {
 			i.DedupLength = *request.DedupLength
-			changes = true
+			changes = append(changes, repository.InfraFieldDedupLength)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Infra", "no changes to update")
 		}
 		if err := i.Validate(); err != nil {
 			return err
 		}
-		return uow.InfraRepo().Update(ctx, teamID, i)
+		return uow.InfraRepo().Update(ctx, teamID, i, changes...)
 	})
 }
 

@@ -125,14 +125,14 @@ func (s *InfraTenantService) Update(
 		}
 
 		t := item.Obj
-		changes := false
+		changes := []repository.InfraTenantField{}
 		if request.Name != nil && *request.Name != t.Name {
 			t.Name = *request.Name
-			changes = true
+			changes = append(changes, repository.InfraTenantFieldName)
 		}
 		if request.Deduplicator != nil && *request.Deduplicator != t.Deduplicator {
 			t.Deduplicator = *request.Deduplicator
-			changes = true
+			changes = append(changes, repository.InfraTenantFieldDeduplicator)
 		}
 
 		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
@@ -145,7 +145,7 @@ func (s *InfraTenantService) Update(
 				return err
 			}
 			if !equalInt64Ptr(grantedToID, linkIDPtr(item.GetLink("GrantedTo"))) {
-				changes = true
+				changes = append(changes, repository.InfraTenantFieldGrantedTo)
 			}
 		}
 		if request.DefaultProvider.IsSet() {
@@ -159,10 +159,10 @@ func (s *InfraTenantService) Update(
 				return err
 			}
 			if defaultProviderChanged {
-				changes = true
+				changes = append(changes, repository.InfraTenantFieldDefaultProvider)
 			}
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
 		}
 		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
@@ -171,7 +171,7 @@ func (s *InfraTenantService) Update(
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		return uow.InfraTenantRepo().Update(ctx, grantedToID, t)
+		return uow.InfraTenantRepo().Update(ctx, grantedToID, t, changes...)
 	})
 }
 

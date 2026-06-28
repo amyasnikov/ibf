@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -269,14 +270,23 @@ func (r *DataFileRepository) Create(
 	return metafile, nil
 }
 
-func (r *DataFileRepository) Update(ctx context.Context, datafile datasource.DataFile) error {
+func (r *DataFileRepository) Update(
+	ctx context.Context,
+	datafile datasource.DataFile,
+	fields ...repository.DataFileField,
+) error {
+	if len(fields) == 0 {
+		fields = repository.AllDataFileUpdateFields
+	}
+	setSQL, values, err := dataFileFieldResolver.getSQL(datafile, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{datafile.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE data_files SET path = $2, checksum = $3, data = $4, updated_at = DEFAULT WHERE id = $1",
-		datafile.ID,
-		datafile.Path,
-		datafile.Checksum,
-		datafile.Data,
+		fmt.Sprintf("UPDATE data_files SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		if dupErr := r.mapDataFileDuplicate(err, 0, datafile.Path); dupErr != nil {

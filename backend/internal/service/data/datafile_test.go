@@ -185,13 +185,15 @@ func TestDataFileService_Update(t *testing.T) {
 	dsID := int64(7)
 
 	var updated datasource.DataFile
+	var updatedFields []repository.DataFileField
 	repo := fakeDataFileRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
 			df := datasource.DataFile{ID: id, Path: "old.txt", Data: []byte("old")}
 			return newDataFileMeta(df, dsID, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, datafile datasource.DataFile) error {
+		updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
 			updated = datafile
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -211,6 +213,15 @@ func TestDataFileService_Update(t *testing.T) {
 	assert.Equal(t, newPath, updated.Path)
 	assert.Equal(t, newData, string(updated.Data))
 	assert.NotEmpty(t, updated.Checksum)
+	assert.Equal(
+		t,
+		[]repository.DataFileField{
+			repository.DataFileFieldPath,
+			repository.DataFileFieldData,
+			repository.DataFileFieldChecksum,
+		},
+		updatedFields,
+	)
 }
 
 func TestDataFileService_UpdateMissingDataSource(t *testing.T) {
@@ -231,6 +242,37 @@ func TestDataFileService_UpdateMissingDataSource(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "Data source not found")
 }
 
+func TestDataFileService_UpdateRejectsNoChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	dsID := int64(5)
+	updated := false
+
+	repo := fakeDataFileRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+			df := datasource.DataFile{ID: id, Path: "file.txt", Data: []byte("data")}
+			return newDataFileMeta(df, dsID, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
+			updated = true
+			return nil
+		},
+	}
+	dsRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return newLocalDataSourceMeta(id, now), nil
+		},
+	}
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+
+	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
+	meta.AssertValidationErrorContains(t, err, "no changes")
+	assert.False(t, updated)
+}
+
 func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {
 	t.Parallel()
 
@@ -244,7 +286,7 @@ func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {
 			df := datasource.DataFile{ID: id, Path: "file.txt", Data: []byte("data")}
 			return newDataFileMeta(df, dsID, now, now), nil
 		},
-		updateFunc: func(ctx context.Context, datafile datasource.DataFile) error {
+		updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
 			updated = true
 			return nil
 		},

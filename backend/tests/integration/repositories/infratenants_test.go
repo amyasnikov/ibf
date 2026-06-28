@@ -170,6 +170,25 @@ func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
 	})
 }
 
+func (s *InfraTenantRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+
+		tenant := created.Obj
+		tenant.Infra.ID = s.infraID
+		tenant.Name = "ignored"
+		err = repo.Update(ctx, nil, tenant, repository.InfraTenantFieldGrantedTo)
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal("prod", got.Obj.Name)
+		s.True(got.GetLink("GrantedTo").IsEmpty())
+	})
+}
+
 func (s *InfraTenantRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {

@@ -25,7 +25,7 @@ type BlockTemplateRepository interface {
 		targetIDs mapset.Set[int64],
 	) (mapset.Set[int64], error)
 	Create(ctx context.Context, infraID int64, t block.BlockTemplate) (meta.WithMeta[block.BlockTemplate], error)
-	Update(ctx context.Context, infraID int64, t block.BlockTemplate) error
+	Update(ctx context.Context, infraID int64, t block.BlockTemplate, fields ...BlockTemplateField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }
@@ -46,7 +46,7 @@ type BlockRepository interface {
 		targetIDs mapset.Set[int64],
 	) (mapset.Set[int64], error)
 	Create(ctx context.Context, tenantID int64, b block.Block) (meta.WithMeta[block.Block], error)
-	Update(ctx context.Context, tenantID int64, b block.Block) error
+	Update(ctx context.Context, tenantID int64, b block.Block, fields ...BlockField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

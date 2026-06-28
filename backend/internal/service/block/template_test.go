@@ -723,13 +723,20 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	}
 	var updated domblock.BlockTemplate
 	var updateInfraID int64
+	var updatedFields []repository.BlockTemplateField
 	repo := fakeBlockTemplateRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+			fields ...repository.BlockTemplateField,
+		) error {
 			updateInfraID = infraID
 			updated = tmpl
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -752,6 +759,15 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	assert.Equal(t, "modules/network-v2", updated.Module.Path)
 	require.Len(t, updated.FormFields, 1)
 	assert.Equal(t, domblock.FieldTypeProvider, updated.FormFields[0].GetType())
+	assert.Equal(
+		t,
+		[]repository.BlockTemplateField{
+			repository.BlockTemplateFieldName,
+			repository.BlockTemplateFieldFormFields,
+			repository.BlockTemplateFieldIaCPath,
+		},
+		updatedFields,
+	)
 }
 
 func TestBlockTemplateService_UpdateRejectsIaCDataSourceFromAnotherTeam(t *testing.T) {
@@ -767,7 +783,7 @@ func TestBlockTemplateService_UpdateRejectsIaCDataSourceFromAnotherTeam(t *testi
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate, fields ...repository.BlockTemplateField) error {
 			t.Fatal("Update should not be called when data source ownership validation fails")
 			return nil
 		},
@@ -816,7 +832,7 @@ func TestBlockTemplateService_UpdateRejectsValidatorDataSourceFromAnotherTeam(t 
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate, fields ...repository.BlockTemplateField) error {
 			t.Fatal("Update should not be called when data source ownership validation fails")
 			return nil
 		},
@@ -900,7 +916,7 @@ func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
 			assert.True(t, targetIDs.Equal(mapset.NewSet[int64](20)))
 			return mapset.NewSet[int64](20), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate, fields ...repository.BlockTemplateField) error {
 			t.Fatal("Update should not be called when relations are circular")
 			return nil
 		},
@@ -953,10 +969,11 @@ func TestBlockTemplateService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 			assert.True(t, targetIDs.Equal(mapset.NewSet[int64](20)))
 			return mapset.NewSet[int64](), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate, fields ...repository.BlockTemplateField) error {
 			updated = true
 			assert.Equal(t, int64(3), infraID)
 			assert.Equal(t, int64(10), tmpl.ID)
+			assert.Equal(t, []repository.BlockTemplateField{repository.BlockTemplateFieldFormFields}, fields)
 			return nil
 		},
 	}
@@ -983,12 +1000,19 @@ func TestBlockTemplateService_UpdateValidator(t *testing.T) {
 		},
 	}
 	var updated domblock.BlockTemplate
+	var updatedFields []repository.BlockTemplateField
 	repo := fakeBlockTemplateRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+			fields ...repository.BlockTemplateField,
+		) error {
 			updated = tmpl
+			updatedFields = fields
 			return nil
 		},
 	}
@@ -1026,6 +1050,7 @@ func TestBlockTemplateService_UpdateValidator(t *testing.T) {
 	require.NotNil(t, updated.Validator)
 	assert.Equal(t, int64(11), updated.Validator.GetDataSource().ID)
 	assert.Equal(t, "validate.js", updated.Validator.GetPath())
+	assert.Equal(t, validatorUpdateFields(), updatedFields)
 }
 
 func TestBlockTemplateService_UpdateRejectsMissingValidatorFile(t *testing.T) {
@@ -1044,7 +1069,7 @@ func TestBlockTemplateService_UpdateRejectsMissingValidatorFile(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
-		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate) error {
+		updateFunc: func(ctx context.Context, infraID int64, tmpl domblock.BlockTemplate, fields ...repository.BlockTemplateField) error {
 			t.Fatal("Update should not be called when validator file is missing")
 			return nil
 		},

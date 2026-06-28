@@ -178,6 +178,7 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var gotGrantedToID *int64
+	var updatedFields []repository.InfraTenantField
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
@@ -190,8 +191,14 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 				item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 				return item, nil
 			},
-			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
 				gotGrantedToID = grantedToID
+				updatedFields = fields
 				return nil
 			},
 		},
@@ -207,6 +214,7 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 	err := svc.Update(ctx, infraTenantCaller, 30, request)
 	assert.NoError(t, err)
 	assert.Nil(t, gotGrantedToID)
+	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldGrantedTo}, updatedFields)
 }
 
 func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
@@ -215,6 +223,7 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var gotDefaultProviderID int64
+	var updatedFields []repository.InfraTenantField
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
@@ -225,8 +234,14 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
 				gotDefaultProviderID = tenant.DefaultProvider.ID
+				updatedFields = fields
 				return nil
 			},
 		},
@@ -249,6 +264,7 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 	err := svc.Update(ctx, infraTenantCaller, 30, request)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(40), gotDefaultProviderID)
+	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldDefaultProvider}, updatedFields)
 }
 
 func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
@@ -257,6 +273,7 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	cleared := false
+	var updatedFields []repository.InfraTenantField
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
@@ -268,8 +285,14 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 					DefaultProvider: &domainprovider.Provider{ID: 40, Name: "aws-main"},
 				}, now, now), nil
 			},
-			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
 				cleared = tenant.DefaultProvider == nil
+				updatedFields = fields
 				return nil
 			},
 		},
@@ -285,6 +308,7 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 	err := svc.Update(ctx, infraTenantCaller, 30, request)
 	assert.NoError(t, err)
 	assert.True(t, cleared)
+	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldDefaultProvider}, updatedFields)
 }
 
 func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *testing.T) {
@@ -303,7 +327,12 @@ func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *test
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 				}, now, now), nil
 			},
-			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
 				updated = true
 				return nil
 			},
@@ -381,7 +410,12 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
-			updateFunc: func(ctx context.Context, grantedToID *int64, tenant domaininfra.InfraTenant) error {
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
 				updated = true
 				return nil
 			},

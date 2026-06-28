@@ -156,19 +156,23 @@ func (s *ProviderTypeService) Update(
 		}
 
 		pt := item.Obj
-		changes := false
+		changes := []repository.ProviderTypeField{}
 		if request.Version != nil && *request.Version != item.Obj.Version {
 			pt.Version = *request.Version
 			pt.SchemaIsSyncing = true
-			changes = true
+			changes = append(
+				changes,
+				repository.ProviderTypeFieldVersion,
+				repository.ProviderTypeFieldSchemaIsSyncing,
+			)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Provider Type", "no changes to update")
 		}
 		if err := pt.Validate(); err != nil {
 			return err
 		}
-		if err := uow.ProviderTypeRepo().Update(ctx, pt); err != nil {
+		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
 		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{

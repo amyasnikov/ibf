@@ -29,7 +29,7 @@ type fakeInfraTenantRepo struct {
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
 	) (meta.WithMeta[domaininfra.InfraTenant], error)
-	updateFunc           func(ctx context.Context, grantedToID *int64, t domaininfra.InfraTenant) error
+	updateFunc           func(ctx context.Context, grantedToID *int64, t domaininfra.InfraTenant, fields ...repository.InfraTenantField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -109,9 +109,10 @@ func (f fakeInfraTenantRepo) Update(
 	ctx context.Context,
 	grantedToID *int64,
 	t domaininfra.InfraTenant,
+	fields ...repository.InfraTenantField,
 ) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, grantedToID, t)
+		return f.updateFunc(ctx, grantedToID, t, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -197,7 +198,7 @@ func (f fakeTenantTeamRepo) Create(ctx context.Context, t team.Team) (meta.WithM
 	panic("Create not implemented")
 }
 
-func (f fakeTenantTeamRepo) Update(ctx context.Context, t team.Team) error {
+func (f fakeTenantTeamRepo) Update(ctx context.Context, t team.Team, fields ...repository.TeamField) error {
 	panic("Update not implemented")
 }
 
@@ -258,7 +259,11 @@ func (f fakeTenantProviderRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeTenantProviderRepo) Update(ctx context.Context, p domainprovider.Provider) error {
+func (f fakeTenantProviderRepo) Update(
+	ctx context.Context,
+	p domainprovider.Provider,
+	fields ...repository.ProviderField,
+) error {
 	panic("Update not implemented")
 }
 

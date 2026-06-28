@@ -103,24 +103,24 @@ func (s *TeamService) Update(
 			return err
 		}
 
-		changes := false
+		changes := []repository.TeamField{}
 		t := metaTeam.Obj
 
 		if request.ShortName != nil {
 			t.ShortName = *request.ShortName
-			changes = true
+			changes = append(changes, repository.TeamFieldShortName)
 		}
 		if request.FullName != nil {
 			t.FullName = *request.FullName
-			changes = true
+			changes = append(changes, repository.TeamFieldFullName)
 		}
-		if !changes {
+		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Team", "no changes to update")
 		}
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		return uow.TeamRepo().Update(ctx, t)
+		return uow.TeamRepo().Update(ctx, t, changes...)
 	})
 }
 

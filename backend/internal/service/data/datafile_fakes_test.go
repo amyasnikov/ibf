@@ -22,7 +22,7 @@ type fakeDataFileRepo struct {
 		path string,
 	) (meta.WithMeta[datasource.DataFile], error)
 	createFunc           func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc           func(ctx context.Context, datafile datasource.DataFile) error
+	updateFunc           func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -110,9 +110,13 @@ func (f fakeDataFileRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataFileRepo) Update(ctx context.Context, datafile datasource.DataFile) error {
+func (f fakeDataFileRepo) Update(
+	ctx context.Context,
+	datafile datasource.DataFile,
+	fields ...repository.DataFileField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, datafile)
+		return f.updateFunc(ctx, datafile, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -137,7 +141,7 @@ type fakeDataSourceRepo struct {
 	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	getByDataFileIDFunc  func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 	createFunc           func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
-	updateFunc           func(ctx context.Context, ds datasource.GenericDataSource) error
+	updateFunc           func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error
 	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
@@ -200,9 +204,13 @@ func (f fakeDataSourceRepo) Create(
 	panic("Create not implemented")
 }
 
-func (f fakeDataSourceRepo) Update(ctx context.Context, ds datasource.GenericDataSource) error {
+func (f fakeDataSourceRepo) Update(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	fields ...repository.DataSourceField,
+) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, ds)
+		return f.updateFunc(ctx, ds, fields...)
 	}
 	panic("Update not implemented")
 }
