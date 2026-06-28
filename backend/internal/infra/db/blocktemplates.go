@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -239,7 +240,7 @@ func (r *BlockTemplateRepository) Update(
 	if cmdTag.RowsAffected() == 0 {
 		return repository.ErrNotFound
 	}
-	if fieldsContain(fields, repository.BlockTemplateFieldFormFields) {
+	if slices.Contains(fields, repository.BlockTemplateFieldFormFields) {
 		return replaceBlockTemplateDynamicRelations(ctx, r.db, t)
 	}
 	return nil
