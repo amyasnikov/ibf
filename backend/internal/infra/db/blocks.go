@@ -193,12 +193,10 @@ func (r *BlockRepository) Update(
 	if len(fields) == 0 {
 		fields = repository.AllBlockUpdateFields
 	}
-	values, err := blockValuesBytes(b.Values)
+	setSQL, args, err := blockFieldResolver.getSQL(b, fields)
 	if err != nil {
 		return err
 	}
-	update := blockUpdate{Block: b, Values: values}
-	setSQL, args := blockFieldResolver.getSQL(update, fields)
 	args = append([]any{b.ID}, args...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

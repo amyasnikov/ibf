@@ -143,7 +143,10 @@ func (r *ProviderRepository) Update(
 	if len(fields) == 0 {
 		fields = repository.AllProviderUpdateFields
 	}
-	setSQL, values := providerFieldResolver.getSQL(p, fields)
+	setSQL, values, err := providerFieldResolver.getSQL(p, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{p.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

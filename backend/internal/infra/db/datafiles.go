@@ -278,7 +278,10 @@ func (r *DataFileRepository) Update(
 	if len(fields) == 0 {
 		fields = repository.AllDataFileUpdateFields
 	}
-	setSQL, values := dataFileFieldResolver.getSQL(datafile, fields)
+	setSQL, values, err := dataFileFieldResolver.getSQL(datafile, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{datafile.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

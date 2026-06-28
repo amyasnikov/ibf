@@ -13,35 +13,41 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type domainModel interface {
-	GetID() int64
-}
-
 type field interface {
 	~string
 }
 
-type fieldResolver[D domainModel, F field] struct {
-	extractMapping map[F]func(D) any
+type fieldResolver[D any, F field] struct {
+	extractMapping map[F]func(D) (any, error)
 }
 
-func (r *fieldResolver[D, F]) getValue(obj D, field F) any {
+func fieldValue[D any](fn func(D) any) func(D) (any, error) {
+	return func(obj D) (any, error) {
+		return fn(obj), nil
+	}
+}
+
+func (r *fieldResolver[D, F]) getValue(obj D, field F) (any, error) {
 	fn, ok := r.extractMapping[field]
 	if !ok {
-		panic(fmt.Sprintf("cannot extract field %s from %T, no mapping configured", field, obj))
+		return nil, fmt.Errorf("cannot extract field %s from %T, no mapping configured", field, obj)
 	}
 	return fn(obj)
 }
 
 // arg numbers start from $2
-func (r *fieldResolver[D, F]) getSQL(obj D, fields []F) (string, []any) {
+func (r *fieldResolver[D, F]) getSQL(obj D, fields []F) (string, []any, error) {
 	setClauses := make([]string, 0, len(fields))
 	args := make([]any, 0, len(fields))
 	for i, field := range fields {
+		value, err := r.getValue(obj, field)
+		if err != nil {
+			return "", nil, err
+		}
 		setClauses = append(setClauses, fmt.Sprintf("%s = $%d", string(field), i+2))
-		args = append(args, r.getValue(obj, field))
+		args = append(args, value)
 	}
-	return strings.Join(setClauses, ", "), args
+	return strings.Join(setClauses, ", "), args, nil
 }
 
 func fieldsContain[F comparable](fields []F, field F) bool {
@@ -56,47 +62,55 @@ func fieldsContain[F comparable](fields []F, field F) bool {
 // resolvers for each domain model
 
 var userFieldResolver fieldResolver[user.User, repository.UserField] = fieldResolver[user.User, repository.UserField]{
-	extractMapping: map[repository.UserField]func(user.User) any{
-		repository.UserFieldEmail:       func(u user.User) any { return u.Email },
-		repository.UserFieldPassword:    func(u user.User) any { return u.PasswordHash },
-		repository.UserFieldIsSuperuser: func(u user.User) any { return u.IsSuperuser },
+	extractMapping: map[repository.UserField]func(user.User) (any, error){
+		repository.UserFieldEmail:       fieldValue(func(u user.User) any { return u.Email }),
+		repository.UserFieldPassword:    fieldValue(func(u user.User) any { return u.PasswordHash }),
+		repository.UserFieldIsSuperuser: fieldValue(func(u user.User) any { return u.IsSuperuser }),
 	},
 }
 
 var teamFieldResolver fieldResolver[team.Team, repository.TeamField] = fieldResolver[team.Team, repository.TeamField]{
-	extractMapping: map[repository.TeamField]func(team.Team) any{
-		repository.TeamFieldShortName: func(t team.Team) any { return t.ShortName },
-		repository.TeamFieldFullName:  func(t team.Team) any { return t.FullName },
+	extractMapping: map[repository.TeamField]func(team.Team) (any, error){
+		repository.TeamFieldShortName: fieldValue(func(t team.Team) any { return t.ShortName }),
+		repository.TeamFieldFullName:  fieldValue(func(t team.Team) any { return t.FullName }),
 	},
 }
 
 var dataFileFieldResolver fieldResolver[datasource.DataFile, repository.DataFileField] = fieldResolver[datasource.DataFile, repository.DataFileField]{
-	extractMapping: map[repository.DataFileField]func(datasource.DataFile) any{
-		repository.DataFileFieldPath:     func(df datasource.DataFile) any { return df.Path },
-		repository.DataFileFieldData:     func(df datasource.DataFile) any { return df.Data },
-		repository.DataFileFieldChecksum: func(df datasource.DataFile) any { return df.Checksum },
+	extractMapping: map[repository.DataFileField]func(datasource.DataFile) (any, error){
+		repository.DataFileFieldPath:     fieldValue(func(df datasource.DataFile) any { return df.Path }),
+		repository.DataFileFieldData:     fieldValue(func(df datasource.DataFile) any { return df.Data }),
+		repository.DataFileFieldChecksum: fieldValue(func(df datasource.DataFile) any { return df.Checksum }),
 	},
 }
 
 var dataSourceFieldResolver fieldResolver[datasource.GenericDataSource, repository.DataSourceField] = fieldResolver[datasource.GenericDataSource, repository.DataSourceField]{
-	extractMapping: map[repository.DataSourceField]func(datasource.GenericDataSource) any{
-		repository.DataSourceFieldName:       func(gds datasource.GenericDataSource) any { return gds.Name },
-		repository.DataSourceFieldTypeValues: func(gds datasource.GenericDataSource) any { return normalizeTypeValues(gds.TypeValues) },
+	extractMapping: map[repository.DataSourceField]func(datasource.GenericDataSource) (any, error){
+		repository.DataSourceFieldName: fieldValue(func(gds datasource.GenericDataSource) any { return gds.Name }),
+		repository.DataSourceFieldTypeValues: fieldValue(func(gds datasource.GenericDataSource) any {
+			return normalizeTypeValues(gds.TypeValues)
+		}),
 	},
 }
 
 var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, repository.ProviderTypeField] = fieldResolver[domainprovider.ProviderType, repository.ProviderTypeField]{
-	extractMapping: map[repository.ProviderTypeField]func(domainprovider.ProviderType) any{
-		repository.ProviderTypeFieldVersion:         func(pt domainprovider.ProviderType) any { return pt.Version },
-		repository.ProviderTypeFieldSchema:          func(pt domainprovider.ProviderType) any { return schemaBytes(pt.Schema) },
-		repository.ProviderTypeFieldSchemaIsSyncing: func(pt domainprovider.ProviderType) any { return pt.SchemaIsSyncing },
+	extractMapping: map[repository.ProviderTypeField]func(domainprovider.ProviderType) (any, error){
+		repository.ProviderTypeFieldVersion: fieldValue(func(pt domainprovider.ProviderType) any { return pt.Version }),
+		repository.ProviderTypeFieldSchema: fieldValue(
+			func(pt domainprovider.ProviderType) any { return schemaBytes(pt.Schema) },
+		),
+		repository.ProviderTypeFieldSchemaIsSyncing: fieldValue(func(pt domainprovider.ProviderType) any {
+			return pt.SchemaIsSyncing
+		}),
 	},
 }
 
 var providerFieldResolver fieldResolver[domainprovider.Provider, repository.ProviderField] = fieldResolver[domainprovider.Provider, repository.ProviderField]{
-	extractMapping: map[repository.ProviderField]func(domainprovider.Provider) any{
-		repository.ProviderFieldName:   func(p domainprovider.Provider) any { return p.Name },
-		repository.ProviderFieldValues: func(p domainprovider.Provider) any { return valuesBytes(p.Values) },
+	extractMapping: map[repository.ProviderField]func(domainprovider.Provider) (any, error){
+		repository.ProviderFieldName: fieldValue(func(p domainprovider.Provider) any { return p.Name }),
+		repository.ProviderFieldValues: fieldValue(
+			func(p domainprovider.Provider) any { return valuesBytes(p.Values) },
+		),
 	},
 }
 
@@ -106,14 +120,14 @@ type infraUpdate struct {
 }
 
 var infraFieldResolver fieldResolver[infraUpdate, repository.InfraField] = fieldResolver[infraUpdate, repository.InfraField]{
-	extractMapping: map[repository.InfraField]func(infraUpdate) any{
-		repository.InfraFieldTeamID:        func(i infraUpdate) any { return i.TeamID },
-		repository.InfraFieldName:          func(i infraUpdate) any { return i.Name },
-		repository.InfraFieldDescription:   func(i infraUpdate) any { return i.Description },
-		repository.InfraFieldExecutable:    func(i infraUpdate) any { return i.Executable },
-		repository.InfraFieldType:          func(i infraUpdate) any { return i.Type },
-		repository.InfraFieldDedupIsSuffix: func(i infraUpdate) any { return i.DedupIsSuffix },
-		repository.InfraFieldDedupLength:   func(i infraUpdate) any { return i.DedupLength },
+	extractMapping: map[repository.InfraField]func(infraUpdate) (any, error){
+		repository.InfraFieldTeamID:        fieldValue(func(i infraUpdate) any { return i.TeamID }),
+		repository.InfraFieldName:          fieldValue(func(i infraUpdate) any { return i.Name }),
+		repository.InfraFieldDescription:   fieldValue(func(i infraUpdate) any { return i.Description }),
+		repository.InfraFieldExecutable:    fieldValue(func(i infraUpdate) any { return i.Executable }),
+		repository.InfraFieldType:          fieldValue(func(i infraUpdate) any { return i.Type }),
+		repository.InfraFieldDedupIsSuffix: fieldValue(func(i infraUpdate) any { return i.DedupIsSuffix }),
+		repository.InfraFieldDedupLength:   fieldValue(func(i infraUpdate) any { return i.DedupLength }),
 	},
 }
 
@@ -123,66 +137,70 @@ type infraTenantUpdate struct {
 }
 
 var infraTenantFieldResolver fieldResolver[infraTenantUpdate, repository.InfraTenantField] = fieldResolver[infraTenantUpdate, repository.InfraTenantField]{
-	extractMapping: map[repository.InfraTenantField]func(infraTenantUpdate) any{
-		repository.InfraTenantFieldName:         func(t infraTenantUpdate) any { return t.Name },
-		repository.InfraTenantFieldDeduplicator: func(t infraTenantUpdate) any { return t.Deduplicator },
-		repository.InfraTenantFieldGrantedTo: func(t infraTenantUpdate) any {
+	extractMapping: map[repository.InfraTenantField]func(infraTenantUpdate) (any, error){
+		repository.InfraTenantFieldName: fieldValue(func(t infraTenantUpdate) any { return t.Name }),
+		repository.InfraTenantFieldDeduplicator: fieldValue(func(t infraTenantUpdate) any {
+			return t.Deduplicator
+		}),
+		repository.InfraTenantFieldGrantedTo: func(t infraTenantUpdate) (any, error) {
 			if t.GrantedToID == nil {
-				return nil
+				return nil, nil
 			}
-			return *t.GrantedToID
+			return *t.GrantedToID, nil
 		},
-		repository.InfraTenantFieldDefaultProvider: func(t infraTenantUpdate) any {
+		repository.InfraTenantFieldDefaultProvider: func(t infraTenantUpdate) (any, error) {
 			id := defaultProviderID(t.DefaultProvider)
 			if id == nil {
-				return nil
+				return nil, nil
 			}
-			return *id
+			return *id, nil
 		},
 	},
 }
 
-type blockTemplateUpdate struct {
-	domblock.BlockTemplate
-	FormFields            []byte
-	ValidatorType         string
-	ValidatorDataSourceID *int64
-	ValidatorPath         string
-	ValidatorContext      []byte
-}
-
-var blockTemplateFieldResolver fieldResolver[blockTemplateUpdate, repository.BlockTemplateField] = fieldResolver[blockTemplateUpdate, repository.BlockTemplateField]{
-	extractMapping: map[repository.BlockTemplateField]func(blockTemplateUpdate) any{
-		repository.BlockTemplateFieldName:       func(t blockTemplateUpdate) any { return t.Name },
-		repository.BlockTemplateFieldFormFields: func(t blockTemplateUpdate) any { return t.FormFields },
-		repository.BlockTemplateFieldValidatorType: func(t blockTemplateUpdate) any {
-			return t.ValidatorType
+var blockTemplateFieldResolver fieldResolver[domblock.BlockTemplate, repository.BlockTemplateField] = fieldResolver[domblock.BlockTemplate, repository.BlockTemplateField]{
+	extractMapping: map[repository.BlockTemplateField]func(domblock.BlockTemplate) (any, error){
+		repository.BlockTemplateFieldName: fieldValue(func(t domblock.BlockTemplate) any { return t.Name }),
+		repository.BlockTemplateFieldFormFields: func(t domblock.BlockTemplate) (any, error) {
+			return blockTemplateFieldsBytes(t.FormFields)
 		},
-		repository.BlockTemplateFieldValidatorDataSource: func(t blockTemplateUpdate) any {
-			if t.ValidatorDataSourceID == nil {
-				return nil
+		repository.BlockTemplateFieldValidatorType: func(t domblock.BlockTemplate) (any, error) {
+			if t.Validator == nil {
+				return "", nil
 			}
-			return *t.ValidatorDataSourceID
+			return string(t.Validator.GetType()), nil
 		},
-		repository.BlockTemplateFieldValidatorPath:    func(t blockTemplateUpdate) any { return t.ValidatorPath },
-		repository.BlockTemplateFieldValidatorContext: func(t blockTemplateUpdate) any { return t.ValidatorContext },
-		repository.BlockTemplateFieldIaCDataSource: func(t blockTemplateUpdate) any {
-			return t.Module.Source.ID
+		repository.BlockTemplateFieldValidatorDataSource: func(t domblock.BlockTemplate) (any, error) {
+			if t.Validator == nil {
+				return nil, nil
+			}
+			return t.Validator.GetDataSource().ID, nil
 		},
-		repository.BlockTemplateFieldIaCPath: func(t blockTemplateUpdate) any { return t.Module.Path },
+		repository.BlockTemplateFieldValidatorPath: func(t domblock.BlockTemplate) (any, error) {
+			if t.Validator == nil {
+				return "", nil
+			}
+			return t.Validator.GetPath(), nil
+		},
+		repository.BlockTemplateFieldValidatorContext: func(t domblock.BlockTemplate) (any, error) {
+			return blockTemplateValidatorContextBytes(t.Validator)
+		},
+		repository.BlockTemplateFieldIaCDataSource: fieldValue(
+			func(t domblock.BlockTemplate) any { return t.Module.Source.ID },
+		),
+		repository.BlockTemplateFieldIaCPath: fieldValue(
+			func(t domblock.BlockTemplate) any { return t.Module.Path },
+		),
 	},
 }
 
-type blockUpdate struct {
-	domblock.Block
-	Values []byte
-}
-
-var blockFieldResolver fieldResolver[blockUpdate, repository.BlockField] = fieldResolver[blockUpdate, repository.BlockField]{
-	extractMapping: map[repository.BlockField]func(blockUpdate) any{
-		repository.BlockFieldName:               func(b blockUpdate) any { return b.Name },
-		repository.BlockFieldValues:             func(b blockUpdate) any { return b.Values },
-		repository.BlockFieldStatus:             func(b blockUpdate) any { return string(b.Status) },
-		repository.BlockFieldRequiresValidation: func(b blockUpdate) any { return b.RequiresValidation },
+var blockFieldResolver fieldResolver[domblock.Block, repository.BlockField] = fieldResolver[domblock.Block, repository.BlockField]{
+	extractMapping: map[repository.BlockField]func(domblock.Block) (any, error){
+		repository.BlockFieldName: fieldValue(func(b domblock.Block) any { return b.Name }),
+		repository.BlockFieldValues: func(b domblock.Block) (any, error) {
+			return blockValuesBytes(b.Values)
+		},
+		repository.BlockFieldStatus:             fieldValue(func(b domblock.Block) any { return string(b.Status) }),
+		repository.BlockFieldRequiresValidation: fieldValue(func(b domblock.Block) any { return b.RequiresValidation }),
 	},
 }

@@ -123,7 +123,10 @@ func (r *UserRepository) Update(ctx context.Context, u user.User, fields ...repo
 	if len(fields) == 0 {
 		fields = repository.AllUserUpdateFields
 	}
-	setSQL, values := userFieldResolver.getSQL(u, fields)
+	setSQL, values, err := userFieldResolver.getSQL(u, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{u.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

@@ -194,7 +194,10 @@ func (r *InfraTenantRepository) Update(
 		fields = repository.AllInfraTenantUpdateFields
 	}
 	update := infraTenantUpdate{InfraTenant: t, GrantedToID: grantedToID}
-	setSQL, values := infraTenantFieldResolver.getSQL(update, fields)
+	setSQL, values, err := infraTenantFieldResolver.getSQL(update, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

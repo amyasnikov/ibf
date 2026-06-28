@@ -302,7 +302,10 @@ func (r *DataSourceRepository) Update(
 	if len(fields) == 0 {
 		fields = repository.AllDataSourceUpdateFields
 	}
-	setSQL, values := dataSourceFieldResolver.getSQL(ds, fields)
+	setSQL, values, err := dataSourceFieldResolver.getSQL(ds, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{ds.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

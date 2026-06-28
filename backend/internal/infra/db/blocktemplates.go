@@ -220,25 +220,10 @@ func (r *BlockTemplateRepository) Update(
 	if len(fields) == 0 {
 		fields = repository.AllBlockTemplateUpdateFields
 	}
-	formFields, err := blockTemplateFieldsBytes(t.FormFields)
+	setSQL, values, err := blockTemplateFieldResolver.getSQL(t, fields)
 	if err != nil {
 		return err
 	}
-	validatorType, validatorDataSourceID, validatorPath, validatorContext, err := blockTemplateValidatorValues(
-		t.Validator,
-	)
-	if err != nil {
-		return err
-	}
-	update := blockTemplateUpdate{
-		BlockTemplate:         t,
-		FormFields:            formFields,
-		ValidatorType:         validatorType,
-		ValidatorDataSourceID: validatorDataSourceID,
-		ValidatorPath:         validatorPath,
-		ValidatorContext:      validatorContext,
-	}
-	setSQL, values := blockTemplateFieldResolver.getSQL(update, fields)
 	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
@@ -477,19 +462,25 @@ func blockTemplateValidatorValues(validator domblock.Validator) (
 	validatorContext []byte,
 	err error,
 ) {
-	userContext := map[string]any{}
 	if validator != nil {
 		validatorType = string(validator.GetType())
 		dataSourceID := validator.GetDataSource().ID
 		validatorDataSourceID = &dataSourceID
 		validatorPath = validator.GetPath()
+	}
+	validatorContext, err = blockTemplateValidatorContextBytes(validator)
+	return validatorType, validatorDataSourceID, validatorPath, validatorContext, err
+}
+
+func blockTemplateValidatorContextBytes(validator domblock.Validator) ([]byte, error) {
+	userContext := map[string]any{}
+	if validator != nil {
 		userContext = validator.GetContext().UserContext
 	}
 	if userContext == nil {
 		userContext = map[string]any{}
 	}
-	validatorContext, err = json.Marshal(userContext)
-	return validatorType, validatorDataSourceID, validatorPath, validatorContext, err
+	return json.Marshal(userContext)
 }
 
 func parseValidationContext(contextJSON []byte) (map[string]any, error) {

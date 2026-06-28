@@ -113,7 +113,10 @@ func (r *TeamRepository) Update(ctx context.Context, t team.Team, fields ...repo
 	if len(fields) == 0 {
 		fields = repository.AllTeamUpdateFields
 	}
-	setSQL, values := teamFieldResolver.getSQL(t, fields)
+	setSQL, values, err := teamFieldResolver.getSQL(t, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

@@ -133,7 +133,10 @@ func (r *InfraRepository) Update(
 		fields = repository.AllInfraUpdateFields
 	}
 	update := infraUpdate{Infra: i, TeamID: teamID}
-	setSQL, values := infraFieldResolver.getSQL(update, fields)
+	setSQL, values, err := infraFieldResolver.getSQL(update, fields)
+	if err != nil {
+		return err
+	}
 	values = append([]any{i.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
