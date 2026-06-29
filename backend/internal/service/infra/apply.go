@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
@@ -75,7 +77,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, userID, tenantID int64, blo
 		); err != nil {
 			return err
 		}
-		return s.markDirtyAppliedBlocksChanged(ctx, uow, tenant, diff.DirtyBlocks)
+		return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
 	})
 	return err
 }
@@ -86,23 +88,56 @@ func (s *ApplyService) releaseTenantLock(ctx context.Context, tenantID int64) er
 	})
 }
 
-func (s *ApplyService) markDirtyAppliedBlocksChanged(
+func (s *ApplyService) updateBlockStatusesFromDiff(
 	ctx context.Context,
 	uow InfraTenantUoW,
 	tenant domaininfra.FullInfraTenant,
+	dirtyBlocks mapset.Set[int64],
 	blockIDs []int64,
 ) error {
-	blocks := make([]domainblock.Block, 0, len(blockIDs))
-	for _, blockID := range blockIDs {
-		blk, err := tenant.ResolveBlock(blockID)
-		if err != nil {
-			return err
-		}
-		if blk.Status != domainblock.BlockStatusApplied {
+	if dirtyBlocks == nil {
+		dirtyBlocks = mapset.NewSet[int64]()
+	}
+	scopedBlocks, err := scopedTenantBlocks(tenant, blockIDs)
+	if err != nil {
+		return err
+	}
+	blocksToUpdate := []domainblock.Block{}
+	for i := range scopedBlocks {
+		block := scopedBlocks[i]
+		dirty := dirtyBlocks.ContainsOne(scopedBlocks[i].ID)
+		switch {
+		case block.Status == domainblock.BlockStatusApplied && dirty:
+			block.Status = domainblock.BlockStatusChanged
+		case block.Status == domainblock.BlockStatusChanged && !dirty:
+			block.Status = domainblock.BlockStatusApplied
+		default:
 			continue
 		}
-		blk.Status = domainblock.BlockStatusChanged
-		blocks = append(blocks, blk)
+		blocksToUpdate = append(blocksToUpdate, block)
 	}
-	return uow.BlockRepo().BulkUpdate(ctx, blocks, repository.BlockFieldStatus)
+	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
+}
+
+func scopedTenantBlocks(tenant domaininfra.FullInfraTenant, blockIDs []int64) ([]domainblock.Block, error) {
+	if blockIDs == nil {
+		blocks := []domainblock.Block{}
+		for block := range tenant.GetBlocks() {
+			blocks = append(blocks, block)
+		}
+		return blocks, nil
+	}
+	seen := mapset.NewSet[int64]()
+	blocks := make([]domainblock.Block, 0, len(blockIDs))
+	for _, blockID := range blockIDs {
+		if !seen.Add(blockID) {
+			continue
+		}
+		block, err := tenant.ResolveBlock(blockID)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, block)
+	}
+	return blocks, nil
 }

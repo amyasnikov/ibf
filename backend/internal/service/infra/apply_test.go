@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-func TestApplyServiceCalcDiffSavesDiffAndMarksDirtyAppliedBlocksChanged(t *testing.T) {
+func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -26,10 +27,12 @@ func TestApplyServiceCalcDiffSavesDiffAndMarksDirtyAppliedBlocksChanged(t *testi
 		{ID: 1, Status: domainblock.BlockStatusApplied},
 		{ID: 2, Status: domainblock.BlockStatusNew},
 		{ID: 3, Status: domainblock.BlockStatusChanged},
+		{ID: 4, Status: domainblock.BlockStatusChanged},
+		{ID: 5, Status: domainblock.BlockStatusApplied},
 	})
 	diff := portsiac.Diff{
 		Text:        "plan: 1 to change",
-		DirtyBlocks: []int64{1, 2, 3},
+		DirtyBlocks: mapset.NewSet[int64](1, 2, 3),
 	}
 	var (
 		gotLock        domaininfra.TenantLock
@@ -81,7 +84,7 @@ func TestApplyServiceCalcDiffSavesDiffAndMarksDirtyAppliedBlocksChanged(t *testi
 		},
 	}
 
-	err := svc.CalcDiff(ctx, userID, tenantID, []int64{1})
+	err := svc.CalcDiff(ctx, userID, tenantID, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, userID, gotLock.LockedByUserID)
@@ -100,10 +103,72 @@ func TestApplyServiceCalcDiffSavesDiffAndMarksDirtyAppliedBlocksChanged(t *testi
 		repository.InfraTenantFieldLastDiff,
 		repository.InfraTenantFieldLastDiffAt,
 	}, savedFields)
+	require.Len(t, updatedBlocks, 2)
+	gotStatuses := map[int64]domainblock.BlockStatus{}
+	for _, block := range updatedBlocks {
+		gotStatuses[block.ID] = block.Status
+	}
+	assert.Equal(t, map[int64]domainblock.BlockStatus{
+		1: domainblock.BlockStatusChanged,
+		4: domainblock.BlockStatusApplied,
+	}, gotStatuses)
+	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
+}
+
+func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	tenantID := int64(30)
+	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
+		{ID: 1, Status: domainblock.BlockStatusChanged},
+		{ID: 2, Status: domainblock.BlockStatusChanged},
+	})
+	diff := portsiac.Diff{
+		Text:        "No changes",
+		DirtyBlocks: mapset.NewSet[int64](),
+	}
+	var updatedBlocks []domainblock.Block
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
+				return nil
+			},
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
+				return fullTenant, nil
+			},
+			updateFunc: func(
+				ctx context.Context,
+				grantedToID *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
+				return nil
+			},
+			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
+				return nil
+			},
+		},
+		blockRepo: fakeTenantBlockRepo{
+			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
+				updatedBlocks = blocks
+				return nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoWTX: withInfraTenantUoW(uow, nil),
+		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+			return fn(fakeTenantApplier{diff: diff})
+		},
+	}
+
+	err := svc.CalcDiff(ctx, 7, tenantID, []int64{1})
+
+	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
 	assert.Equal(t, int64(1), updatedBlocks[0].ID)
-	assert.Equal(t, domainblock.BlockStatusChanged, updatedBlocks[0].Status)
-	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
+	assert.Equal(t, domainblock.BlockStatusApplied, updatedBlocks[0].Status)
 }
 
 func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {

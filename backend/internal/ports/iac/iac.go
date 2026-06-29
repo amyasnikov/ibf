@@ -3,6 +3,8 @@ package iac
 import (
 	"context"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
@@ -15,7 +17,7 @@ var (
 
 type Diff struct {
 	Text        string
-	DirtyBlocks []int64 // IDs of blocks that have diff
+	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
 }
 
 type IaCSchemaFiller interface {
