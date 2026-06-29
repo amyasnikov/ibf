@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -215,6 +216,70 @@ func (r *BlockRepository) Update(
 	return replaceBlockDynamicRelations(ctx, r.db, b)
 }
 
+func (r *BlockRepository) BulkUpdate(
+	ctx context.Context,
+	blocks []domblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if len(blocks) == 0 || len(fields) == 0 {
+		return nil
+	}
+	rows, err := bulkBlockUpdateRows(blocks, fields)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+
+	sets := make([]string, 0, len(fields)+1)
+	declarations := []string{"id bigint"}
+	for _, field := range fields {
+		column, pgType, err := bulkBlockUpdateColumn(field)
+		if err != nil {
+			return err
+		}
+		quoted := quoteIdent(column)
+		sets = append(sets, fmt.Sprintf("%s = bulk.%s", quoted, quoted))
+		declarations = append(declarations, fmt.Sprintf("%s %s", quoted, pgType))
+	}
+	sets = append(sets, "updated_at = DEFAULT")
+
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		fmt.Sprintf(
+			`UPDATE blocks AS b
+			 SET %s
+			 FROM jsonb_to_recordset($1::jsonb) AS bulk(%s)
+			 WHERE b.id = bulk.id`,
+			strings.Join(sets, ", "),
+			strings.Join(declarations, ", "),
+		),
+		data,
+	)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() != int64(len(blocks)) {
+		return repository.ErrNotFound
+	}
+	if !blockFieldsContain(fields, repository.BlockFieldValues) {
+		return nil
+	}
+	for i := range blocks {
+		fullBlock, err := r.GetByID(ctx, blocks[i].ID)
+		if err != nil {
+			return err
+		}
+		fullBlock.Obj.Values = blocks[i].Values
+		if err := replaceBlockDynamicRelations(ctx, r.db, fullBlock.Obj); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *BlockRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
@@ -400,6 +465,71 @@ func replaceBlockDynamicRelations(ctx context.Context, db *connProxy, b domblock
 		}
 	}
 	return replaceDynamicRelations(ctx, db, dynamicBlock(b.ID), relations)
+}
+
+func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField) ([]map[string]any, error) {
+	rows := make([]map[string]any, 0, len(blocks))
+	for i := range blocks {
+		if blocks[i].ID == 0 {
+			return nil, errors.New("bulk update blocks: missing id")
+		}
+		row := map[string]any{"id": blocks[i].ID}
+		for _, field := range fields {
+			value, err := bulkBlockUpdateValue(&blocks[i], field)
+			if err != nil {
+				return nil, err
+			}
+			row[string(field)] = value
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+func bulkBlockUpdateValue(b *domblock.Block, field repository.BlockField) (any, error) {
+	switch field {
+	case repository.BlockFieldName:
+		return b.Name, nil
+	case repository.BlockFieldValues:
+		if b.Values == nil {
+			return map[string]any{}, nil
+		}
+		return b.Values, nil
+	case repository.BlockFieldStatus:
+		return string(b.Status), nil
+	case repository.BlockFieldRequiresValidation:
+		return b.RequiresValidation, nil
+	default:
+		return nil, fmt.Errorf("cannot bulk update block field %s", field)
+	}
+}
+
+func bulkBlockUpdateColumn(field repository.BlockField) (string, string, error) {
+	switch field {
+	case repository.BlockFieldName:
+		return string(field), "text", nil
+	case repository.BlockFieldValues:
+		return string(field), "jsonb", nil
+	case repository.BlockFieldStatus:
+		return string(field), "text", nil
+	case repository.BlockFieldRequiresValidation:
+		return string(field), "boolean", nil
+	default:
+		return "", "", fmt.Errorf("cannot bulk update block field %s", field)
+	}
+}
+
+func blockFieldsContain(fields []repository.BlockField, target repository.BlockField) bool {
+	for _, field := range fields {
+		if field == target {
+			return true
+		}
+	}
+	return false
+}
+
+func quoteIdent(s string) string {
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
 func relationValueID(value any) (int64, error) {

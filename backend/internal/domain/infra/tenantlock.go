@@ -11,7 +11,8 @@ const DefaultTenantLockTTL = time.Hour
 type TenantLockReason string
 
 const (
-	TenantLockReasonApply TenantLockReason = "apply"
+	TenantLockReasonApply    TenantLockReason = "apply"
+	TenantLockReasonCalcDiff TenantLockReason = "calc_diff"
 )
 
 type TenantLock struct {

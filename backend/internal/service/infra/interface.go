@@ -21,6 +21,7 @@ type WithInfraUoW func(context.Context, func(InfraUoW) error) error
 type InfraTenantUoW interface {
 	service.BaseUoW
 	InfraTenantRepo() repository.InfraTenantRepository
+	BlockRepo() repository.BlockRepository
 	InfraRepo() repository.InfraRepository
 	ProviderRepo() repository.ProviderRepository
 	TeamRepo() repository.TeamRepository
@@ -39,4 +40,4 @@ type OwnerAuthorizer interface {
 	) error
 }
 
-type withIaCApplier func(context.Context, iac.AdapterType, func(iac.IaCTenantApplier) error)
+type withIaCApplier func(context.Context, iac.AdapterType, func(iac.IaCTenantApplier) error) error

@@ -13,6 +13,7 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
+	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -93,6 +94,31 @@ func (r *InfraTenantRepository) GetByID(
 		id,
 	)
 	return scanInfraTenant(row)
+}
+
+func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error) {
+	tenant, defaultProviderID, err := r.getFullTenantBase(ctx, id)
+	if err != nil {
+		return infra.FullInfraTenant{}, err
+	}
+	blocks, err := r.getTenantFullBlocks(ctx, id)
+	if err != nil {
+		return infra.FullInfraTenant{}, err
+	}
+	providers, err := r.getInfraFullProviders(ctx, tenant.Infra.ID)
+	if err != nil {
+		return infra.FullInfraTenant{}, err
+	}
+	if defaultProviderID != nil {
+		for i := range providers {
+			if providers[i].ID == *defaultProviderID {
+				p := providers[i]
+				tenant.DefaultProvider = &p
+				break
+			}
+		}
+	}
+	return infra.NewFullInfraTenant(tenant, blocks, providers), nil
 }
 
 func (r *InfraTenantRepository) AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error {
@@ -244,6 +270,114 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *InfraTenantRepository) getFullTenantBase(
+	ctx context.Context,
+	id int64,
+) (infra.InfraTenant, *int64, error) {
+	row := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT it.id, it.infra_id, i.name, i.type, i.dedup_length, i.dedup_is_suffix,
+		        it.name, it.deduplicator, it.state, it.last_diff, it.last_diff_at,
+		        it.default_provider_id
+		 FROM infra_tenants it
+		 INNER JOIN infras i ON it.infra_id = i.id
+		 WHERE it.id = $1`,
+		id,
+	)
+	var (
+		t                 infra.InfraTenant
+		infraType         string
+		defaultProviderID *int64
+	)
+	if err := row.Scan(
+		&t.ID,
+		&t.Infra.ID,
+		&t.Infra.Name,
+		&infraType,
+		&t.Infra.DedupLength,
+		&t.Infra.DedupIsSuffix,
+		&t.Name,
+		&t.Deduplicator,
+		&t.State,
+		&t.LastDiff,
+		&t.LastDiffAt,
+		&defaultProviderID,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return infra.InfraTenant{}, nil, repository.ErrNotFound
+		}
+		return infra.InfraTenant{}, nil, err
+	}
+	t.Infra.Type = infra.InfraType(infraType)
+	return t, defaultProviderID, nil
+}
+
+func (r *InfraTenantRepository) getTenantFullBlocks(ctx context.Context, tenantID int64) ([]domblock.Block, error) {
+	rows, err := r.db.getExec().Query(ctx, "SELECT id FROM blocks WHERE tenant_id = $1 ORDER BY id", tenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	blockRepo := BlockRepository{db: r.db}
+	blocks := make([]domblock.Block, 0, len(ids))
+	for _, id := range ids {
+		item, err := blockRepo.GetByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, item.Obj)
+	}
+	return blocks, nil
+}
+
+func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infraID int64) ([]provider.Provider, error) {
+	rows, err := r.db.getExec().Query(ctx, "SELECT id FROM providers WHERE infra_id = $1 ORDER BY id", infraID)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	providerRepo := ProviderRepository{db: r.db}
+	providers := make([]provider.Provider, 0, len(ids))
+	for _, id := range ids {
+		item, err := providerRepo.GetByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		providers = append(providers, item.Obj)
+	}
+	return providers, nil
 }
 
 func lockInfraTenantRow(ctx context.Context, db *connProxy, tenantID int64) error {
