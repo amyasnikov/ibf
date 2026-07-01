@@ -26,6 +26,20 @@ type BlockRepository struct {
 	db *connProxy
 }
 
+const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.requires_validation, b.created_at, b.updated_at,
+        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
+        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
+        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
+        bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
+ FROM blocks b
+ INNER JOIN infra_tenants it ON b.tenant_id = it.id
+ INNER JOIN infras i ON it.infra_id = i.id
+ INNER JOIN block_templates bt ON b.block_template_id = bt.id
+ INNER JOIN infras bi ON bt.infra_id = bi.id
+ INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
+ LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
+ LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path`
+
 func (r *BlockRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
@@ -102,20 +116,7 @@ func (r *BlockRepository) GetList(
 func (r *BlockRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT b.id, b.name, b.values, b.status, b.requires_validation, b.created_at, b.updated_at,
-		        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
-		        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
-		        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
-		        bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
-		 FROM blocks b
-		 INNER JOIN infra_tenants it ON b.tenant_id = it.id
-		 INNER JOIN infras i ON it.infra_id = i.id
-		 INNER JOIN block_templates bt ON b.block_template_id = bt.id
-		 INNER JOIN infras bi ON bt.infra_id = bi.id
-		 INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
-		 LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
-		 LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path
-		 WHERE b.id = $1`,
+		blockDetailSelect+" WHERE b.id = $1",
 		id,
 	)
 	return scanBlockDetail(row)

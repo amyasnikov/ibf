@@ -276,67 +276,43 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 }
 
 func (r *InfraTenantRepository) getTenantFullBlocks(ctx context.Context, tenantID int64) ([]domblock.Block, error) {
-	rows, err := r.db.getExec().Query(ctx, "SELECT id FROM blocks WHERE tenant_id = $1 ORDER BY id", tenantID)
+	rows, err := r.db.getExec().Query(ctx, blockDetailSelect+" WHERE b.tenant_id = $1 ORDER BY b.id", tenantID)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	ids := []int64{}
+	blocks := []domblock.Block{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	rows.Close()
-
-	blockRepo := BlockRepository{db: r.db}
-	blocks := make([]domblock.Block, 0, len(ids))
-	for _, id := range ids {
-		item, err := blockRepo.GetByID(ctx, id)
+		item, err := scanBlockDetail(rows)
 		if err != nil {
 			return nil, err
 		}
 		blocks = append(blocks, item.Obj)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return blocks, nil
 }
 
 func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infraID int64) ([]provider.Provider, error) {
-	rows, err := r.db.getExec().Query(ctx, "SELECT id FROM providers WHERE infra_id = $1 ORDER BY id", infraID)
+	rows, err := r.db.getExec().Query(ctx, providerDetailSelect+" WHERE p.infra_id = $1 ORDER BY p.id", infraID)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	ids := []int64{}
+	providers := []provider.Provider{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	rows.Close()
-
-	providerRepo := ProviderRepository{db: r.db}
-	providers := make([]provider.Provider, 0, len(ids))
-	for _, id := range ids {
-		item, err := providerRepo.GetByID(ctx, id)
+		item, err := scanProviderDetail(rows)
 		if err != nil {
 			return nil, err
 		}
 		providers = append(providers, item.Obj)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return providers, nil
 }
