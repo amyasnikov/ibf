@@ -83,8 +83,8 @@ func (r *InfraTenantRepository) GetByID(
 ) (meta.WithMeta[infra.InfraTenant], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT it.id, it.infra_id, i.name, i.dedup_length, it.name, it.deduplicator,
-		        it.last_diff, it.last_diff_at, it.granted_to, gt.short_name,
+		`SELECT it.id, it.infra_id, i.name, i.type, i.dedup_length, i.dedup_is_suffix,
+		        it.name, it.deduplicator, it.state, it.last_diff, it.last_diff_at, it.granted_to, gt.short_name,
 		        it.default_provider_id, dp.name, it.created_at, it.updated_at
 		 FROM infra_tenants it
 		 INNER JOIN infras i ON it.infra_id = i.id
@@ -93,14 +93,15 @@ func (r *InfraTenantRepository) GetByID(
 		 WHERE it.id = $1`,
 		id,
 	)
-	return scanInfraTenant(row)
+	return scanInfraTenantDetail(row)
 }
 
 func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error) {
-	tenant, defaultProviderID, err := r.getFullTenantBase(ctx, id)
+	item, err := r.GetByID(ctx, id)
 	if err != nil {
 		return infra.FullInfraTenant{}, err
 	}
+	tenant := item.Obj
 	blocks, err := r.getTenantFullBlocks(ctx, id)
 	if err != nil {
 		return infra.FullInfraTenant{}, err
@@ -109,9 +110,11 @@ func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infr
 	if err != nil {
 		return infra.FullInfraTenant{}, err
 	}
-	if defaultProviderID != nil {
+	if tenant.DefaultProvider != nil {
+		defaultProviderID := tenant.DefaultProvider.ID
+		tenant.DefaultProvider = nil
 		for i := range providers {
-			if providers[i].ID == *defaultProviderID {
+			if providers[i].ID == defaultProviderID {
 				p := providers[i]
 				tenant.DefaultProvider = &p
 				break
@@ -272,48 +275,6 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *InfraTenantRepository) getFullTenantBase(
-	ctx context.Context,
-	id int64,
-) (infra.InfraTenant, *int64, error) {
-	row := r.db.getExec().QueryRow(
-		ctx,
-		`SELECT it.id, it.infra_id, i.name, i.type, i.dedup_length, i.dedup_is_suffix,
-		        it.name, it.deduplicator, it.state, it.last_diff, it.last_diff_at,
-		        it.default_provider_id
-		 FROM infra_tenants it
-		 INNER JOIN infras i ON it.infra_id = i.id
-		 WHERE it.id = $1`,
-		id,
-	)
-	var (
-		t                 infra.InfraTenant
-		infraType         string
-		defaultProviderID *int64
-	)
-	if err := row.Scan(
-		&t.ID,
-		&t.Infra.ID,
-		&t.Infra.Name,
-		&infraType,
-		&t.Infra.DedupLength,
-		&t.Infra.DedupIsSuffix,
-		&t.Name,
-		&t.Deduplicator,
-		&t.State,
-		&t.LastDiff,
-		&t.LastDiffAt,
-		&defaultProviderID,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return infra.InfraTenant{}, nil, repository.ErrNotFound
-		}
-		return infra.InfraTenant{}, nil, err
-	}
-	t.Infra.Type = infra.InfraType(infraType)
-	return t, defaultProviderID, nil
-}
-
 func (r *InfraTenantRepository) getTenantFullBlocks(ctx context.Context, tenantID int64) ([]domblock.Block, error) {
 	rows, err := r.db.getExec().Query(ctx, "SELECT id FROM blocks WHERE tenant_id = $1 ORDER BY id", tenantID)
 	if err != nil {
@@ -455,8 +416,6 @@ func baseInfraTenantSelect() pgSelectQuery {
 func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	var (
 		t             infra.InfraTenant
-		infraID       int64
-		infraName     string
 		grantedToID   *int64
 		grantedToName *string
 		providerID    *int64
@@ -466,8 +425,8 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	)
 	if err := row.Scan(
 		&t.ID,
-		&infraID,
-		&infraName,
+		&t.Infra.ID,
+		&t.Infra.Name,
 		&t.Infra.DedupLength,
 		&t.Name,
 		&t.Deduplicator,
@@ -485,8 +444,57 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		}
 		return meta.WithMeta[infra.InfraTenant]{}, err
 	}
-	t.Infra.ID = infraID
-	t.Infra.Name = infraName
+	return infraTenantMeta(t, grantedToID, grantedToName, providerID, providerName, createdAt, updatedAt), nil
+}
+
+func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
+	var (
+		t             infra.InfraTenant
+		infraType     string
+		grantedToID   *int64
+		grantedToName *string
+		providerID    *int64
+		providerName  *string
+		createdAt     time.Time
+		updatedAt     time.Time
+	)
+	if err := row.Scan(
+		&t.ID,
+		&t.Infra.ID,
+		&t.Infra.Name,
+		&infraType,
+		&t.Infra.DedupLength,
+		&t.Infra.DedupIsSuffix,
+		&t.Name,
+		&t.Deduplicator,
+		&t.State,
+		&t.LastDiff,
+		&t.LastDiffAt,
+		&grantedToID,
+		&grantedToName,
+		&providerID,
+		&providerName,
+		&createdAt,
+		&updatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[infra.InfraTenant]{}, repository.ErrNotFound
+		}
+		return meta.WithMeta[infra.InfraTenant]{}, err
+	}
+	t.Infra.Type = infra.InfraType(infraType)
+	return infraTenantMeta(t, grantedToID, grantedToName, providerID, providerName, createdAt, updatedAt), nil
+}
+
+func infraTenantMeta(
+	t infra.InfraTenant,
+	grantedToID *int64,
+	grantedToName *string,
+	providerID *int64,
+	providerName *string,
+	createdAt time.Time,
+	updatedAt time.Time,
+) meta.WithMeta[infra.InfraTenant] {
 	if providerID != nil {
 		name := ""
 		if providerName != nil {
@@ -502,7 +510,7 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		}
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID, Name: name})
 	}
-	return result, nil
+	return result
 }
 
 func defaultProviderID(p *provider.Provider) *int64 {

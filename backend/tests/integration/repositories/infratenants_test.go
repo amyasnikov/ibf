@@ -60,6 +60,13 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 
 		created, err := repo.Create(ctx, &s.granteeTeamID, tenant)
 		s.Require().NoError(err)
+		_, err = s.Pool.Exec(
+			ctx,
+			`UPDATE infra_tenants SET state = $1 WHERE id = $2`,
+			`{"serial":1}`,
+			created.Obj.ID,
+		)
+		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
@@ -67,12 +74,15 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Equal("prd", got.Obj.Deduplicator)
 		s.Equal(s.infraID, got.Obj.Infra.ID)
 		s.Equal("core", got.Obj.Infra.Name)
+		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Infra.Type)
+		s.Equal(3, got.Obj.Infra.DedupLength)
+		s.False(got.Obj.Infra.DedupIsSuffix)
 		s.Equal(s.granteeTeamID, got.GetLink("GrantedTo").ID)
 		s.Equal("APP", got.GetLink("GrantedTo").Name)
 		s.Require().NotNil(got.Obj.DefaultProvider)
 		s.Equal(providerID, got.Obj.DefaultProvider.ID)
 		s.Equal("aws-main", got.Obj.DefaultProvider.Name)
-		s.Empty(got.Obj.State)
+		s.JSONEq(`{"serial":1}`, string(got.Obj.State))
 	})
 }
 
@@ -148,6 +158,13 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
 		_, err := repo.Create(ctx, &s.granteeTeamID, tenant)
 		s.Require().NoError(err)
+		_, err = s.Pool.Exec(
+			ctx,
+			`UPDATE infra_tenants SET state = $1 WHERE name = $2`,
+			`{"serial":1}`,
+			"prod",
+		)
+		s.Require().NoError(err)
 		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
 		_, err = repo.Create(ctx, nil, newTenant(otherInfraID, "other", "oth"))
@@ -168,6 +185,7 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		foundProvider := false
 		for _, item := range list.Items {
 			s.Equal(s.infraID, item.Obj.Infra.ID)
+			s.Empty(item.Obj.State)
 			if item.Obj.Name == "prod" {
 				s.Require().NotNil(item.Obj.DefaultProvider)
 				s.Equal(providerID, item.Obj.DefaultProvider.ID)
