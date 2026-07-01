@@ -236,13 +236,13 @@ func (r *BlockRepository) BulkUpdate(
 	sets := make([]string, 0, len(fields)+1)
 	declarations := []string{"id bigint"}
 	for _, field := range fields {
-		column, pgType, err := bulkBlockUpdateColumn(field)
-		if err != nil {
-			return err
+		pgType, ok := bulkBlockUpdateTypes[field]
+		if !ok {
+			return fmt.Errorf("cannot bulk update block field %s", field)
 		}
-		quoted := quoteIdent(column)
-		sets = append(sets, fmt.Sprintf("%s = bulk.%s", quoted, quoted))
-		declarations = append(declarations, fmt.Sprintf("%s %s", quoted, pgType))
+		column := string(field)
+		sets = append(sets, fmt.Sprintf("%s = bulk.%s", column, column))
+		declarations = append(declarations, fmt.Sprintf("%s %s", column, pgType))
 	}
 	sets = append(sets, "updated_at = DEFAULT")
 
@@ -263,19 +263,6 @@ func (r *BlockRepository) BulkUpdate(
 	}
 	if cmdTag.RowsAffected() != int64(len(blocks)) {
 		return repository.ErrNotFound
-	}
-	if !blockFieldsContain(fields, repository.BlockFieldValues) {
-		return nil
-	}
-	for i := range blocks {
-		fullBlock, err := r.GetByID(ctx, blocks[i].ID)
-		if err != nil {
-			return err
-		}
-		fullBlock.Obj.Values = blocks[i].Values
-		if err := replaceBlockDynamicRelations(ctx, r.db, fullBlock.Obj); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -475,9 +462,12 @@ func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField
 		}
 		row := map[string]any{"id": blocks[i].ID}
 		for _, field := range fields {
-			value, err := bulkBlockUpdateValue(&blocks[i], field)
+			value, err := blockFieldResolver.getValue(blocks[i], field)
 			if err != nil {
 				return nil, err
+			}
+			if raw, ok := value.([]byte); ok {
+				value = json.RawMessage(raw)
 			}
 			row[string(field)] = value
 		}
@@ -486,50 +476,11 @@ func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField
 	return rows, nil
 }
 
-func bulkBlockUpdateValue(b *domblock.Block, field repository.BlockField) (any, error) {
-	switch field {
-	case repository.BlockFieldName:
-		return b.Name, nil
-	case repository.BlockFieldValues:
-		if b.Values == nil {
-			return map[string]any{}, nil
-		}
-		return b.Values, nil
-	case repository.BlockFieldStatus:
-		return string(b.Status), nil
-	case repository.BlockFieldRequiresValidation:
-		return b.RequiresValidation, nil
-	default:
-		return nil, fmt.Errorf("cannot bulk update block field %s", field)
-	}
-}
-
-func bulkBlockUpdateColumn(field repository.BlockField) (string, string, error) {
-	switch field {
-	case repository.BlockFieldName:
-		return string(field), "text", nil
-	case repository.BlockFieldValues:
-		return string(field), "jsonb", nil
-	case repository.BlockFieldStatus:
-		return string(field), "text", nil
-	case repository.BlockFieldRequiresValidation:
-		return string(field), "boolean", nil
-	default:
-		return "", "", fmt.Errorf("cannot bulk update block field %s", field)
-	}
-}
-
-func blockFieldsContain(fields []repository.BlockField, target repository.BlockField) bool {
-	for _, field := range fields {
-		if field == target {
-			return true
-		}
-	}
-	return false
-}
-
-func quoteIdent(s string) string {
-	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+var bulkBlockUpdateTypes = map[repository.BlockField]string{
+	repository.BlockFieldName:               "text",
+	repository.BlockFieldValues:             "jsonb",
+	repository.BlockFieldStatus:             "text",
+	repository.BlockFieldRequiresValidation: "boolean",
 }
 
 func relationValueID(value any) (int64, error) {
