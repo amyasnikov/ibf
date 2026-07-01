@@ -55,7 +55,7 @@ func (s *InfraTenantService) GetByID(ctx context.Context, id int64) (res InfraTe
 		if err != nil {
 			return err
 		}
-		res = mapInfraTenant(item)
+		res = mapInfraTenantDetail(item)
 		return nil
 	})
 	return res, e
@@ -239,12 +239,22 @@ func rejectLockedTenant(
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {
 	res := make([]InfraTenant, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapInfraTenant(item))
+		res = append(res, mapInfraTenantList(item))
 	}
 	return res
 }
 
-func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
+func mapInfraTenantList(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
+	return mapInfraTenantBase(item)
+}
+
+func mapInfraTenantDetail(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
+	res := mapInfraTenantBase(item)
+	res.State = tenantState(item.Obj.State)
+	return res
+}
+
+func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	return InfraTenant{
 		ID:              item.Obj.ID,
 		Infra:           item.Obj.Infra.AsLink(),
@@ -257,6 +267,13 @@ func mapInfraTenant(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}
+}
+
+func tenantState(state []byte) []byte {
+	if len(state) == 0 {
+		return []byte("{}")
+	}
+	return state
 }
 
 func getGrantedToTeam(

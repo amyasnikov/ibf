@@ -144,6 +144,7 @@ func TestInfraTenantService_List(t *testing.T) {
 		Name:         "prod",
 		Deduplicator: "prd",
 		Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+		State:        json.RawMessage(`{"serial":1}`),
 		LastDiff:     "plan: 1 to add",
 		LastDiffAt:   &diffAt,
 	}, now, now)
@@ -175,6 +176,54 @@ func TestInfraTenantService_List(t *testing.T) {
 	assert.Equal(t, int64(20), res.Items[0].GrantedTo.ID)
 	assert.Equal(t, "plan: 1 to add", res.Items[0].LastDiff)
 	assert.Equal(t, &diffAt, res.Items[0].LastDiffAt)
+	assert.Empty(t, res.Items[0].State)
+	data, err := json.Marshal(res.Items[0])
+	assert.NoError(t, err)
+	assert.NotContains(t, string(data), `"state"`)
+}
+
+func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		name  string
+		state json.RawMessage
+		want  string
+	}{
+		{name: "stored", state: json.RawMessage(`{"serial":1}`), want: `{"serial":1}`},
+		{name: "empty", want: `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			uow := fakeInfraTenantUoW{
+				tenantRepo: fakeInfraTenantRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+						return meta.NewMeta(domaininfra.InfraTenant{
+							ID:           id,
+							Name:         "prod",
+							Deduplicator: "prd",
+							Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+							State:        tc.state,
+						}, now, now), nil
+					},
+				},
+			}
+			svc := NewInfraTenantService(
+				withInfraTenantUoW(uow, nil),
+				withInfraTenantUoW(uow, nil),
+				fakeTenantAuthorizer{},
+			)
+
+			res, err := svc.GetByID(ctx, 30)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.want, string(res.State))
+			data, err := json.Marshal(res)
+			assert.NoError(t, err)
+			assert.Contains(t, string(data), `"state"`)
+		})
+	}
 }
 
 func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
