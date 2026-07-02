@@ -24,6 +24,12 @@ type ProviderRepository struct {
 	db *connProxy
 }
 
+const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, p.created_at, p.updated_at,
+        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.schema_is_syncing
+ FROM providers p
+ INNER JOIN provider_types pt ON p.provider_type_id = pt.id
+ INNER JOIN infras i ON p.infra_id = i.id`
+
 func (r *ProviderRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
@@ -98,12 +104,7 @@ func (r *ProviderRepository) GetByID(
 ) (meta.WithMeta[provider.Provider], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT p.id, p.infra_id, i.name, p.name, p.values, p.created_at, p.updated_at,
-		        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.schema_is_syncing
-		 FROM providers p
-		 INNER JOIN provider_types pt ON p.provider_type_id = pt.id
-		 INNER JOIN infras i ON p.infra_id = i.id
-		 WHERE p.id = $1`,
+		providerDetailSelect+" WHERE p.id = $1",
 		id,
 	)
 	return scanProviderDetail(row)

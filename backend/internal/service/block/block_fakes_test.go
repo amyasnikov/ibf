@@ -25,6 +25,7 @@ type fakeBlockRepo struct {
 	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
 	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
 	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error
+	bulkUpdateFunc               func(ctx context.Context, blocks []domblock.Block, fields ...repository.BlockField) error
 	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
 }
@@ -112,6 +113,17 @@ func (f fakeBlockRepo) Update(
 		return f.updateFunc(ctx, tenantID, b, fields...)
 	}
 	panic("Update not implemented")
+}
+
+func (f fakeBlockRepo) BulkUpdate(
+	ctx context.Context,
+	blocks []domblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if f.bulkUpdateFunc != nil {
+		return f.bulkUpdateFunc(ctx, blocks, fields...)
+	}
+	panic("BulkUpdate not implemented")
 }
 
 func (f fakeBlockRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
@@ -215,6 +227,13 @@ func (f fakeInfraTenantRepo) GetByID(
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetFullByID(
+	ctx context.Context,
+	id int64,
+) (infra.FullInfraTenant, error) {
+	panic("GetFullByID not implemented")
 }
 
 func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error {

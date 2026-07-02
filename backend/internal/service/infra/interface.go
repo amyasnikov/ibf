@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -20,6 +21,7 @@ type WithInfraUoW func(context.Context, func(InfraUoW) error) error
 type InfraTenantUoW interface {
 	service.BaseUoW
 	InfraTenantRepo() repository.InfraTenantRepository
+	BlockRepo() repository.BlockRepository
 	InfraRepo() repository.InfraRepository
 	ProviderRepo() repository.ProviderRepository
 	TeamRepo() repository.TeamRepository
@@ -37,3 +39,5 @@ type OwnerAuthorizer interface {
 		opts ...authz.AuthorizerOption,
 	) error
 }
+
+type withIaCApplier func(context.Context, iac.AdapterType, func(iac.IaCTenantApplier) error) error

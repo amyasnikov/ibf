@@ -16,7 +16,7 @@ func TestNewTenantLock(t *testing.T) {
 	jobID := int64(42)
 	before := time.Now().UTC()
 
-	lock := NewTenantLock(10, 20, jobID, TenantLockReasonApply)
+	lock := NewTenantLock(10, 20, &jobID, TenantLockReasonApply)
 
 	after := time.Now().UTC()
 	require.NotNil(t, lock.JobID)
@@ -36,7 +36,7 @@ func TestNewTenantLock(t *testing.T) {
 func TestTenantLockEntityLockedError(t *testing.T) {
 	t.Parallel()
 
-	lock := NewTenantLock(10, 20, 30, TenantLockReasonApply)
+	lock := NewTenantLock(10, 20, new(int64(30)), TenantLockReasonApply)
 
 	err := lock.EntityLockedError()
 

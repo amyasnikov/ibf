@@ -141,6 +141,55 @@ func (s *BlockRepositorySuite) TestUpdate() {
 	})
 }
 
+func (s *BlockRepositorySuite) TestBulkUpdate() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+		first, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
+		s.Require().NoError(err)
+		second, err := repo.Create(ctx, s.tenantID, s.newBlock("database", tmpl, map[string]any{"region": "us"}))
+		s.Require().NoError(err)
+
+		firstUpdate := domblock.Block{
+			ID:     first.Obj.ID,
+			Status: domblock.BlockStatusChanged,
+			Values: map[string]any{"region": "eu", "count": json.Number("2")},
+		}
+		secondUpdate := domblock.Block{
+			ID:     second.Obj.ID,
+			Status: domblock.BlockStatusApplied,
+			Values: map[string]any{"region": "ap", "count": json.Number("3")},
+		}
+		err = repo.BulkUpdate(
+			ctx,
+			[]domblock.Block{firstUpdate, secondUpdate},
+			repository.BlockFieldStatus,
+			repository.BlockFieldValues,
+		)
+		s.Require().NoError(err)
+
+		gotFirst, err := repo.GetByID(ctx, first.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(domblock.BlockStatusChanged, gotFirst.Obj.Status)
+		s.Equal("eu", gotFirst.Obj.Values["region"])
+		s.Equal(json.Number("2"), gotFirst.Obj.Values["count"])
+
+		gotSecond, err := repo.GetByID(ctx, second.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(domblock.BlockStatusApplied, gotSecond.Obj.Status)
+		s.Equal("ap", gotSecond.Obj.Values["region"])
+		s.Equal(json.Number("3"), gotSecond.Obj.Values["count"])
+	})
+}
+
+func (s *BlockRepositorySuite) TestBulkUpdateNoFieldsNoop() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		err := repo.BulkUpdate(ctx, []domblock.Block{{ID: 0}})
+		s.Require().NoError(err)
+	})
+}
+
 func (s *BlockRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {

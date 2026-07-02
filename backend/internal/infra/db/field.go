@@ -141,6 +141,15 @@ var infraTenantFieldResolver fieldResolver[infraTenantUpdate, repository.InfraTe
 		repository.InfraTenantFieldDefaultProvider: withNilError(func(t infraTenantUpdate) any {
 			return defaultProviderID(t.DefaultProvider)
 		}),
+		repository.InfraTenantFieldState: withNilError(func(t infraTenantUpdate) any {
+			return valuesBytes(t.State)
+		}),
+		repository.InfraTenantFieldLastDiff: withNilError(func(t infraTenantUpdate) any {
+			return t.LastDiff
+		}),
+		repository.InfraTenantFieldLastDiffAt: withNilError(func(t infraTenantUpdate) any {
+			return t.LastDiffAt
+		}),
 	},
 }
 

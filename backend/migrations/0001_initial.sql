@@ -92,6 +92,8 @@ CREATE TABLE infra_tenants (
     name VARCHAR(255) NOT NULL,
     deduplicator VARCHAR(255) NOT NULL,
     state JSONB NOT NULL DEFAULT '{}'::jsonb,
+    last_diff TEXT NOT NULL DEFAULT '',
+    last_diff_at TIMESTAMPTZ NULL,
     granted_to BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
     default_provider_id BIGINT NULL REFERENCES providers(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

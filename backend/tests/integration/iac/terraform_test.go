@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -190,7 +191,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Contains(t, diff.Text, "module.aliased_block.terraform_data.east")
 	assert.Contains(t, diff.Text, "module.empty_alias_block.terraform_data.item")
 	assert.Contains(t, diff.Text, "module.default_provider_block.terraform_data.item")
-	assert.Equal(t, []int64{1, 2, 3}, diff.DirtyBlocks)
+	assert.True(t, diff.DirtyBlocks.Equal(mapset.NewSet[int64](1, 2, 3)))
 
 	require.NoError(t, adapter.Apply(ctx, &tenant, nil))
 	require.NotEmpty(t, tenant.State)
@@ -199,7 +200,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	diff, err = adapter.GetDiff(ctx, &tenant, nil)
 	require.NoError(t, err)
 	assert.Contains(t, diff.Text, "No changes")
-	assert.Empty(t, diff.DirtyBlocks)
+	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 }
 
 func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
@@ -224,7 +225,7 @@ func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Contains(t, diff.Text, "No changes")
-	assert.Empty(t, diff.DirtyBlocks)
+	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 	assert.NotEqual(t, string(initialState), string(tenant.State))
 	require.True(t, json.Valid(tenant.State))
 }
@@ -260,7 +261,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	require.NoError(t, err)
 	assert.Contains(t, targetedDiff.Text, "No changes")
 	assert.NotContains(t, targetedDiff.Text, "module.second")
-	assert.Empty(t, targetedDiff.DirtyBlocks)
+	assert.Zero(t, targetedDiff.DirtyBlocks.Cardinality())
 
 	require.NoError(t, adapter.Apply(ctx, &changed, []int64{1}))
 
@@ -268,7 +269,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	require.NoError(t, err)
 	assert.Contains(t, fullDiff.Text, "module.second.terraform_data.item")
 	assert.NotContains(t, fullDiff.Text, "\n  - destroy")
-	assert.Equal(t, []int64{2}, fullDiff.DirtyBlocks)
+	assert.True(t, fullDiff.DirtyBlocks.Equal(mapset.NewSet[int64](2)))
 }
 
 type namedValue struct {

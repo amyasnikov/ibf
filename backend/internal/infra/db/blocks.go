@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -24,6 +25,20 @@ import (
 type BlockRepository struct {
 	db *connProxy
 }
+
+const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.requires_validation, b.created_at, b.updated_at,
+        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
+        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
+        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
+        bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
+ FROM blocks b
+ INNER JOIN infra_tenants it ON b.tenant_id = it.id
+ INNER JOIN infras i ON it.infra_id = i.id
+ INNER JOIN block_templates bt ON b.block_template_id = bt.id
+ INNER JOIN infras bi ON bt.infra_id = bi.id
+ INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
+ LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
+ LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path`
 
 func (r *BlockRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
@@ -101,20 +116,7 @@ func (r *BlockRepository) GetList(
 func (r *BlockRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT b.id, b.name, b.values, b.status, b.requires_validation, b.created_at, b.updated_at,
-		        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
-		        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
-		        bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
-		        bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
-		 FROM blocks b
-		 INNER JOIN infra_tenants it ON b.tenant_id = it.id
-		 INNER JOIN infras i ON it.infra_id = i.id
-		 INNER JOIN block_templates bt ON b.block_template_id = bt.id
-		 INNER JOIN infras bi ON bt.infra_id = bi.id
-		 INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
-		 LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
-		 LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path
-		 WHERE b.id = $1`,
+		blockDetailSelect+" WHERE b.id = $1",
 		id,
 	)
 	return scanBlockDetail(row)
@@ -213,6 +215,57 @@ func (r *BlockRepository) Update(
 		return repository.ErrNotFound
 	}
 	return replaceBlockDynamicRelations(ctx, r.db, b)
+}
+
+func (r *BlockRepository) BulkUpdate(
+	ctx context.Context,
+	blocks []domblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if len(blocks) == 0 || len(fields) == 0 {
+		return nil
+	}
+	rows, err := bulkBlockUpdateRows(blocks, fields)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+
+	sets := make([]string, 0, len(fields)+1)
+	declarations := []string{"id bigint"}
+	for _, field := range fields {
+		pgType, ok := bulkBlockUpdateTypes[field]
+		if !ok {
+			return fmt.Errorf("cannot bulk update block field %s", field)
+		}
+		column := string(field)
+		sets = append(sets, fmt.Sprintf("%s = bulk.%s", column, column))
+		declarations = append(declarations, fmt.Sprintf("%s %s", column, pgType))
+	}
+	sets = append(sets, "updated_at = DEFAULT")
+
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		fmt.Sprintf(
+			`UPDATE blocks AS b
+			 SET %s
+			 FROM jsonb_to_recordset($1::jsonb) AS bulk(%s)
+			 WHERE b.id = bulk.id`,
+			strings.Join(sets, ", "),
+			strings.Join(declarations, ", "),
+		),
+		data,
+	)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() != int64(len(blocks)) {
+		return repository.ErrNotFound
+	}
+	return nil
 }
 
 func (r *BlockRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
@@ -400,6 +453,35 @@ func replaceBlockDynamicRelations(ctx context.Context, db *connProxy, b domblock
 		}
 	}
 	return replaceDynamicRelations(ctx, db, dynamicBlock(b.ID), relations)
+}
+
+func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField) ([]map[string]any, error) {
+	rows := make([]map[string]any, 0, len(blocks))
+	for i := range blocks {
+		if blocks[i].ID == 0 {
+			return nil, errors.New("bulk update blocks: missing id")
+		}
+		row := map[string]any{"id": blocks[i].ID}
+		for _, field := range fields {
+			value, err := blockFieldResolver.getValue(blocks[i], field)
+			if err != nil {
+				return nil, err
+			}
+			if raw, ok := value.([]byte); ok {
+				value = json.RawMessage(raw)
+			}
+			row[string(field)] = value
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+var bulkBlockUpdateTypes = map[repository.BlockField]string{
+	repository.BlockFieldName:               "text",
+	repository.BlockFieldValues:             "jsonb",
+	repository.BlockFieldStatus:             "text",
+	repository.BlockFieldRequiresValidation: "boolean",
 }
 
 func relationValueID(value any) (int64, error) {

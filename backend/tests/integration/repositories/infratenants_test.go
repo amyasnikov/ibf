@@ -60,6 +60,13 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 
 		created, err := repo.Create(ctx, &s.granteeTeamID, tenant)
 		s.Require().NoError(err)
+		_, err = s.Pool.Exec(
+			ctx,
+			`UPDATE infra_tenants SET state = $1 WHERE id = $2`,
+			`{"serial":1}`,
+			created.Obj.ID,
+		)
+		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
@@ -67,12 +74,15 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Equal("prd", got.Obj.Deduplicator)
 		s.Equal(s.infraID, got.Obj.Infra.ID)
 		s.Equal("core", got.Obj.Infra.Name)
+		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Infra.Type)
+		s.Equal(3, got.Obj.Infra.DedupLength)
+		s.False(got.Obj.Infra.DedupIsSuffix)
 		s.Equal(s.granteeTeamID, got.GetLink("GrantedTo").ID)
 		s.Equal("APP", got.GetLink("GrantedTo").Name)
 		s.Require().NotNil(got.Obj.DefaultProvider)
 		s.Equal(providerID, got.Obj.DefaultProvider.ID)
 		s.Equal("aws-main", got.Obj.DefaultProvider.Name)
-		s.Empty(got.Obj.State)
+		s.JSONEq(`{"serial":1}`, string(got.Obj.State))
 	})
 }
 
@@ -88,6 +98,57 @@ func (s *InfraTenantRepositorySuite) TestCreateWithoutGrant() {
 	})
 }
 
+func (s *InfraTenantRepositorySuite) TestGetFullByID() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+		providerID := s.createProvider(ctx, s.infraID, "aws-main")
+		tenant := newTenant(s.infraID, "prod", "prd")
+		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
+		created, err := repo.Create(ctx, nil, tenant)
+		s.Require().NoError(err)
+		_, err = s.Pool.Exec(
+			ctx,
+			`UPDATE infra_tenants SET state = $1 WHERE id = $2`,
+			`{"serial":1}`,
+			created.Obj.ID,
+		)
+		s.Require().NoError(err)
+		dataSourceID := s.insertDataSource(ctx)
+		templateID := s.insertBlockTemplate(ctx, dataSourceID)
+		blockID := s.insertBlock(ctx, created.Obj.ID, templateID)
+
+		full, err := repo.GetFullByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		s.Equal(created.Obj.ID, full.ID)
+		s.Equal("prod", full.Name)
+		s.Equal(s.infraID, full.Infra.ID)
+		s.Equal(domaininfra.InfraTypeTerraform, full.Infra.Type)
+		s.Equal(3, full.Infra.DedupLength)
+		s.False(full.Infra.DedupIsSuffix)
+		s.JSONEq(`{"serial":1}`, string(full.State))
+		s.Require().NotNil(full.DefaultProvider)
+		s.Equal(providerID, full.DefaultProvider.ID)
+		s.Equal("aws-main", full.DefaultProvider.Name)
+		s.Equal("hashicorp/aws-main-type", full.DefaultProvider.Type.Link)
+		s.Equal("1.0.0", full.DefaultProvider.Type.Version)
+
+		p, err := full.ResolveProvider(providerID)
+		s.Require().NoError(err)
+		s.Equal("hashicorp/aws-main-type", p.Type.Link)
+		s.Equal("1.0.0", p.Type.Version)
+
+		block, err := full.ResolveBlock(blockID)
+		s.Require().NoError(err)
+		s.Equal("network", block.Name)
+		s.Equal(created.Obj.ID, block.Tenant.ID)
+		s.Equal("prod", block.Tenant.Name)
+		s.Equal(templateID, block.Template.ID)
+		s.Equal("modules/network", block.Template.Module.Path)
+		s.Empty(block.Template.FormFields)
+	})
+}
+
 func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 	ctx := context.Background()
 	otherInfraID := s.createInfra(s.ownerTeamID, "edge", 3)
@@ -96,6 +157,13 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		tenant := newTenant(s.infraID, "prod", "prd")
 		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
 		_, err := repo.Create(ctx, &s.granteeTeamID, tenant)
+		s.Require().NoError(err)
+		_, err = s.Pool.Exec(
+			ctx,
+			`UPDATE infra_tenants SET state = $1 WHERE name = $2`,
+			`{"serial":1}`,
+			"prod",
+		)
 		s.Require().NoError(err)
 		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
@@ -117,6 +185,7 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 		foundProvider := false
 		for _, item := range list.Items {
 			s.Equal(s.infraID, item.Obj.Infra.ID)
+			s.Empty(item.Obj.State)
 			if item.Obj.Name == "prod" {
 				s.Require().NotNil(item.Obj.DefaultProvider)
 				s.Equal(providerID, item.Obj.DefaultProvider.ID)
@@ -211,7 +280,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			s.lockJobID,
+			&s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 
@@ -257,7 +326,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLockDeletesStaleLock() {
 			domaininfra.NewTenantLock(
 				created.Obj.ID,
 				s.lockUserID,
-				s.lockJobID,
+				&s.lockJobID,
 				domaininfra.TenantLockReasonApply,
 			),
 		)
@@ -303,7 +372,7 @@ func (s *InfraTenantRepositorySuite) TestReleaseTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			s.lockJobID,
+			&s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 		s.Require().NoError(repo.AcquireTenantLock(ctx, lock))

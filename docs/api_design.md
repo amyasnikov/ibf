@@ -164,6 +164,7 @@ Dependent on Infra. Granted to a Team. List is public.
 Create payloads use `infra` for the infra ID and optional `granted_to` for the grantee team ID.
 Read payloads expose `infra` and `granted_to` as relation links; `granted_to` is `null` when
 the tenant is not granted to a team. Tenant payloads do not include `state` or `blocks`.
+Read payloads include read-only `last_diff` and nullable `last_diff_at`.
 Use `infra_id` to filter the top-level tenant list by infra.
 
 Create:

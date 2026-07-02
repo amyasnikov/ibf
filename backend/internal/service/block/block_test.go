@@ -497,7 +497,7 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 					return domaininfra.NewTenantLock(
 						tenantID,
 						blockCaller.ID,
-						11,
+						new(int64(11)),
 						domaininfra.TenantLockReasonApply,
 					), nil
 				},
@@ -572,7 +572,7 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 					return domaininfra.NewTenantLock(
 						tenantID,
 						blockCaller.ID,
-						11,
+						new(int64(11)),
 						domaininfra.TenantLockReasonApply,
 					), nil
 				},
@@ -843,7 +843,7 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 					return domaininfra.NewTenantLock(
 						tenantID,
 						blockCaller.ID,
-						11,
+						new(int64(11)),
 						domaininfra.TenantLockReasonApply,
 					), nil
 				},

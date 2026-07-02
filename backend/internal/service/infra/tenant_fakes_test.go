@@ -3,6 +3,7 @@ package infra
 import (
 	"context"
 
+	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -20,6 +21,7 @@ type fakeInfraTenantRepo struct {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) ([]meta.WithMeta[domaininfra.InfraTenant], error)
+	getFullByIDFunc       func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error)
 	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
 	acquireTenantLockFunc func(ctx context.Context, lock domaininfra.TenantLock) error
 	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
@@ -68,6 +70,16 @@ func (f fakeInfraTenantRepo) GetByID(
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeInfraTenantRepo) GetFullByID(
+	ctx context.Context,
+	id int64,
+) (domaininfra.FullInfraTenant, error) {
+	if f.getFullByIDFunc != nil {
+		return f.getFullByIDFunc(ctx, id)
+	}
+	panic("GetFullByID not implemented")
 }
 
 func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock domaininfra.TenantLock) error {
@@ -133,6 +145,7 @@ func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
 
 type fakeInfraTenantUoW struct {
 	tenantRepo     repository.InfraTenantRepository
+	blockRepo      repository.BlockRepository
 	infraRepo      repository.InfraRepository
 	providerRepo   repository.ProviderRepository
 	teamRepo       repository.TeamRepository
@@ -145,6 +158,10 @@ func (u fakeInfraTenantUoW) Rollback(ctx context.Context) error { return nil }
 
 func (u fakeInfraTenantUoW) InfraTenantRepo() repository.InfraTenantRepository {
 	return u.tenantRepo
+}
+
+func (u fakeInfraTenantUoW) BlockRepo() repository.BlockRepository {
+	return u.blockRepo
 }
 
 func (u fakeInfraTenantUoW) InfraRepo() repository.InfraRepository {
@@ -281,6 +298,82 @@ func (f fakeTenantProviderRepo) Exist(
 	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
 	panic("Exist not implemented")
+}
+
+type fakeTenantBlockRepo struct {
+	updateFunc     func(ctx context.Context, tenantID int64, b domainblock.Block, fields ...repository.BlockField) error
+	bulkUpdateFunc func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error
+}
+
+func (f fakeTenantBlockRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeTenantBlockRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domainblock.Block]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeTenantBlockRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[domainblock.Block], error) {
+	panic("GetByID not implemented")
+}
+
+func (f fakeTenantBlockRepo) Exist(
+	ctx context.Context,
+	ids mapset.Set[int64],
+	opts ...repository.QueryOption,
+) (mapset.Set[int64], error) {
+	panic("Exist not implemented")
+}
+
+func (f fakeTenantBlockRepo) FindCircularDependencies(
+	ctx context.Context,
+	tenantID int64,
+	sourceID int64,
+	targetIDs mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	panic("FindCircularDependencies not implemented")
+}
+
+func (f fakeTenantBlockRepo) Create(
+	ctx context.Context,
+	tenantID int64,
+	b domainblock.Block,
+) (meta.WithMeta[domainblock.Block], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeTenantBlockRepo) Update(
+	ctx context.Context,
+	tenantID int64,
+	b domainblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, tenantID, b, fields...)
+	}
+	panic("Update not implemented")
+}
+
+func (f fakeTenantBlockRepo) BulkUpdate(
+	ctx context.Context,
+	blocks []domainblock.Block,
+	fields ...repository.BlockField,
+) error {
+	if f.bulkUpdateFunc != nil {
+		return f.bulkUpdateFunc(ctx, blocks, fields...)
+	}
+	panic("BulkUpdate not implemented")
+}
+
+func (f fakeTenantBlockRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeTenantBlockRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
 }
 
 type fakeTenantAuthorizer struct {

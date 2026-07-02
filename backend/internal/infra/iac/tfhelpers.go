@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	tfjson "github.com/hashicorp/terraform-json"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
@@ -208,13 +209,18 @@ func sortProviderConfigs(providers map[string][]map[string]any) {
 	}
 }
 
-func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) []int64 {
+func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) mapset.Set[int64] {
+	dirty := mapset.NewSet[int64]()
 	if plan == nil {
-		return nil
+		return dirty
 	}
 	dirtyRootModules := map[string]struct{}{}
 	for _, change := range plan.ResourceChanges {
-		if change == nil || change.Change == nil || change.Change.Actions.NoOp() || change.ModuleAddress == "" {
+		if change == nil ||
+			change.Change == nil ||
+			change.Change.Actions.NoOp() ||
+			change.Change.Actions.Read() ||
+			change.ModuleAddress == "" {
 			continue
 		}
 		if rootModule := rootModuleAddress(change.ModuleAddress); rootModule != "" {
@@ -222,13 +228,12 @@ func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) []int64 {
 		}
 	}
 	if len(dirtyRootModules) == 0 {
-		return nil
+		return dirty
 	}
 
-	dirty := []int64{}
 	for block := range tenant.GetBlocks() {
 		if _, ok := dirtyRootModules[block.Name]; ok {
-			dirty = append(dirty, block.ID)
+			dirty.Add(block.ID)
 		}
 	}
 	return dirty

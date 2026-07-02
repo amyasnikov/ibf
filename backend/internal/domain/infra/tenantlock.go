@@ -11,7 +11,8 @@ const DefaultTenantLockTTL = time.Hour
 type TenantLockReason string
 
 const (
-	TenantLockReasonApply TenantLockReason = "apply"
+	TenantLockReasonApply    TenantLockReason = "apply"
+	TenantLockReasonCalcDiff TenantLockReason = "calc_diff"
 )
 
 type TenantLock struct {
@@ -26,14 +27,14 @@ type TenantLock struct {
 func NewTenantLock(
 	tenantID int64,
 	lockedByUserID int64,
-	jobID int64,
+	jobID *int64,
 	reason TenantLockReason,
 ) TenantLock {
 	now := time.Now().UTC()
 	return TenantLock{
 		TenantID:       tenantID,
 		LockedByUserID: lockedByUserID,
-		JobID:          &jobID,
+		JobID:          jobID,
 		Reason:         reason,
 		CreatedAt:      now,
 		ExpiresAt:      now.Add(DefaultTenantLockTTL),
