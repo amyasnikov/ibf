@@ -164,7 +164,6 @@ CREATE TABLE blocks (
     requires_validation BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_applied_at TIMESTAMPTZ NULL,
     CONSTRAINT blocks_tenant_name_uniq UNIQUE (tenant_id, name)
 );
 

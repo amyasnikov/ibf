@@ -97,6 +97,7 @@ func (r *InfraTenantRepository) GetByID(
 }
 
 func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error) {
+	// TODO: The amount of data may be huge. Consider pagination
 	item, err := r.GetByID(ctx, id)
 	if err != nil {
 		return infra.FullInfraTenant{}, err

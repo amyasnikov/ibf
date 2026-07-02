@@ -27,14 +27,14 @@ type TenantLock struct {
 func NewTenantLock(
 	tenantID int64,
 	lockedByUserID int64,
-	jobID int64,
+	jobID *int64,
 	reason TenantLockReason,
 ) TenantLock {
 	now := time.Now().UTC()
 	return TenantLock{
 		TenantID:       tenantID,
 		LockedByUserID: lockedByUserID,
-		JobID:          &jobID,
+		JobID:          jobID,
 		Reason:         reason,
 		CreatedAt:      now,
 		ExpiresAt:      now.Add(DefaultTenantLockTTL),

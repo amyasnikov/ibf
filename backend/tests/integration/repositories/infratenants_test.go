@@ -280,7 +280,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			s.lockJobID,
+			&s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 
@@ -326,7 +326,7 @@ func (s *InfraTenantRepositorySuite) TestAcquireTenantLockDeletesStaleLock() {
 			domaininfra.NewTenantLock(
 				created.Obj.ID,
 				s.lockUserID,
-				s.lockJobID,
+				&s.lockJobID,
 				domaininfra.TenantLockReasonApply,
 			),
 		)
@@ -372,7 +372,7 @@ func (s *InfraTenantRepositorySuite) TestReleaseTenantLock() {
 		lock := domaininfra.NewTenantLock(
 			created.Obj.ID,
 			s.lockUserID,
-			s.lockJobID,
+			&s.lockJobID,
 			domaininfra.TenantLockReasonApply,
 		)
 		s.Require().NoError(repo.AcquireTenantLock(ctx, lock))

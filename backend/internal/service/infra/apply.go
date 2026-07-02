@@ -23,14 +23,11 @@ func (s *ApplyService) CalcDiff(ctx context.Context, userID, tenantID int64, blo
 		lockAcquired bool
 	)
 	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		now := time.Now().UTC()
-		lock := domaininfra.TenantLock{
-			TenantID:       tenantID,
-			LockedByUserID: userID,
-			Reason:         domaininfra.TenantLockReasonCalcDiff,
-			CreatedAt:      now,
-			ExpiresAt:      now.Add(domaininfra.DefaultTenantLockTTL),
+		var jobIDPtr *int64
+		if jobID, ok := ctx.Value("job_id").(int64); ok {
+			jobIDPtr = &jobID
 		}
+		lock := domaininfra.NewTenantLock(tenantID, userID, jobIDPtr, domaininfra.TenantLockReasonCalcDiff)
 		if err := uow.InfraTenantRepo().AcquireTenantLock(ctx, lock); err != nil {
 			return err
 		}

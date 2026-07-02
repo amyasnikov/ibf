@@ -460,7 +460,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					11,
+					new(int64(11)),
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
@@ -509,7 +509,7 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					11,
+					new(int64(11)),
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
