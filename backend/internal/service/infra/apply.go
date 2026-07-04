@@ -111,11 +111,8 @@ func (s *ApplyService) withLockedTenant(
 		lockAcquired bool
 	)
 	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		var jobIDPtr *int64
-		if jobID, ok := domainjob.JobIDFromContext(ctx); ok {
-			jobIDPtr = &jobID
-		}
-		lock := domaininfra.NewTenantLock(tenantID, userID, jobIDPtr, reason)
+		jobID := domainjob.JobIDFromContext(ctx)
+		lock := domaininfra.NewTenantLock(tenantID, userID, jobID, reason)
 		if err := uow.InfraTenantRepo().AcquireTenantLock(ctx, lock); err != nil {
 			return err
 		}

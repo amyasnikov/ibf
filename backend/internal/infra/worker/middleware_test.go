@@ -21,21 +21,21 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
 	})
-	var gotJobID int64
-	var gotJobIDOK bool
+	var gotJobID *int64
 
 	err := m.Work(
 		context.Background(),
 		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(ctx context.Context) error {
-			gotJobID, gotJobIDOK = domainjob.JobIDFromContext(ctx)
+			gotJobID = domainjob.JobIDFromContext(ctx)
 			return nil
 		},
 	)
 
 	assert.NoError(t, err)
-	assert.True(t, gotJobIDOK)
-	assert.Equal(t, int64(55), gotJobID)
+	if assert.NotNil(t, gotJobID) {
+		assert.Equal(t, int64(55), *gotJobID)
+	}
 }
 
 type fakeMiddlewareJobUoW struct {
