@@ -1,6 +1,8 @@
 package rest
 
 import (
+	"errors"
+	"io"
 	"strconv"
 	"time"
 
@@ -34,6 +36,13 @@ func extractPathID(c *gin.Context, param string) int64 {
 
 func extractID(c *gin.Context) int64 {
 	return extractPathID(c, "id")
+}
+
+func bindOptionalJSON(c *gin.Context, obj any) error {
+	if err := c.ShouldBindJSON(obj); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }
 
 func setSessionCookie(c *gin.Context, sessionID string, maxAge time.Duration) {

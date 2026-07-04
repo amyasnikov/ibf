@@ -28,7 +28,7 @@ type InfraTenantAPISuite struct {
 }
 
 func (s *InfraTenantAPISuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "providers", "provider_types", "infras", "teams")
+	s.TruncateTables("infra_tenants", "providers", "jobs", "provider_types", "infras", "teams")
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -247,6 +247,41 @@ func (s *InfraTenantAPISuite) TestDeleteTenantHappyPath() {
 	check := s.http.get(fmt.Sprintf("/api/v1/tenants/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
+}
+
+func (s *InfraTenantAPISuite) TestCalcDiffRejectsInvalidBlockIDs() {
+	ctx := context.Background()
+	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/calcdiff", id), map[string]any{
+		"block_ids": []int64{0},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertTenantError(resp, "malformed")
+}
+
+func (s *InfraTenantAPISuite) TestApplySchedulesJobWithEmptyBlockIDs() {
+	ctx := context.Background()
+	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/apply", id), map[string]any{
+		"block_ids": []int64{},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+	var got jobResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.NotZero(got.ID)
+	s.Equal("apply", got.Workflow)
+	s.Equal("pending", got.Status)
+	s.Equal(float64(id), got.Arguments["tenant_id"])
+	s.Equal(float64(1), got.Arguments["user_id"])
+	blockIDs, ok := got.Arguments["block_ids"].([]any)
+	s.Require().True(ok)
+	s.Empty(blockIDs)
 }
 
 type tenantCreateRequest struct {

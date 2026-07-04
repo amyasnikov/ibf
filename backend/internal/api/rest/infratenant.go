@@ -1,8 +1,6 @@
 package rest
 
 import (
-	"errors"
-	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -134,13 +132,6 @@ func (ctrl *InfraTenantController) apply(r gin.IRouter) {
 		c.JSON(http.StatusOK, job)
 		return nil
 	}))
-}
-
-func bindOptionalJSON(c *gin.Context, obj any) error {
-	if err := c.ShouldBindJSON(obj); err != nil && !errors.Is(err, io.EOF) {
-		return err
-	}
-	return nil
 }
 
 func (ctrl *InfraTenantController) Register(r gin.IRouter) {
