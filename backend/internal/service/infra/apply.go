@@ -17,7 +17,87 @@ type ApplyService struct {
 	withApplier withIaCApplier
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, userID, tenantID int64, blockIDs []int64) (err error) {
+func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error {
+	return s.withLockedTenant(
+		ctx,
+		tenantID,
+		userID,
+		domaininfra.TenantLockReasonApply,
+		func(tenant domaininfra.FullInfraTenant) error {
+			err := s.withApplier(
+				ctx,
+				portsiac.AdapterType(tenant.Infra.Type),
+				func(applier portsiac.IaCTenantApplier) error {
+					return applier.Apply(ctx, &tenant, blockIDs)
+				},
+			)
+			if err != nil {
+				return err
+			}
+
+			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+				if err := uow.InfraTenantRepo().Update(
+					ctx,
+					nil,
+					tenant.InfraTenant,
+					repository.InfraTenantFieldState,
+				); err != nil {
+					return err
+				}
+				return s.updateBlockStatusesFromApply(ctx, uow, tenant, blockIDs)
+			})
+		},
+	)
+}
+
+func (s *ApplyService) CalcDiff(ctx context.Context, tenantID, userID int64, blockIDs []int64) (err error) {
+	return s.withLockedTenant(
+		ctx,
+		tenantID,
+		userID,
+		domaininfra.TenantLockReasonCalcDiff,
+		func(tenant domaininfra.FullInfraTenant) error {
+			var diff portsiac.Diff
+			err := s.withApplier(
+				ctx,
+				portsiac.AdapterType(tenant.Infra.Type),
+				func(applier portsiac.IaCTenantApplier) error {
+					var err error
+					diff, err = applier.GetDiff(ctx, &tenant, blockIDs)
+					return err
+				},
+			)
+			if err != nil {
+				return err
+			}
+
+			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+				now := time.Now().UTC()
+				tenant.LastDiff = diff.Text
+				tenant.LastDiffAt = &now
+				if err := uow.InfraTenantRepo().Update(
+					ctx,
+					nil,
+					tenant.InfraTenant,
+					repository.InfraTenantFieldState,
+					repository.InfraTenantFieldLastDiff,
+					repository.InfraTenantFieldLastDiffAt,
+				); err != nil {
+					return err
+				}
+				return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
+			})
+		},
+	)
+}
+
+func (s *ApplyService) withLockedTenant(
+	ctx context.Context,
+	tenantID int64,
+	userID int64,
+	reason domaininfra.TenantLockReason,
+	fn func(domaininfra.FullInfraTenant) error,
+) (err error) {
 	var (
 		tenant       domaininfra.FullInfraTenant
 		lockAcquired bool
@@ -27,7 +107,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, userID, tenantID int64, blo
 		if jobID, ok := ctx.Value("job_id").(int64); ok {
 			jobIDPtr = &jobID
 		}
-		lock := domaininfra.NewTenantLock(tenantID, userID, jobIDPtr, domaininfra.TenantLockReasonCalcDiff)
+		lock := domaininfra.NewTenantLock(tenantID, userID, jobIDPtr, reason)
 		if err := uow.InfraTenantRepo().AcquireTenantLock(ctx, lock); err != nil {
 			return err
 		}
@@ -49,34 +129,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, userID, tenantID int64, blo
 	if err != nil {
 		return err
 	}
-
-	var diff portsiac.Diff
-	err = s.withApplier(ctx, portsiac.AdapterType(tenant.Infra.Type), func(applier portsiac.IaCTenantApplier) error {
-		var err error
-		diff, err = applier.GetDiff(ctx, &tenant, blockIDs)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-
-	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		now := time.Now().UTC()
-		tenant.LastDiff = diff.Text
-		tenant.LastDiffAt = &now
-		if err := uow.InfraTenantRepo().Update(
-			ctx,
-			nil,
-			tenant.InfraTenant,
-			repository.InfraTenantFieldState,
-			repository.InfraTenantFieldLastDiff,
-			repository.InfraTenantFieldLastDiffAt,
-		); err != nil {
-			return err
-		}
-		return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
-	})
-	return err
+	return fn(tenant)
 }
 
 func (s *ApplyService) releaseTenantLock(ctx context.Context, tenantID int64) error {
@@ -111,6 +164,28 @@ func (s *ApplyService) updateBlockStatusesFromDiff(
 		default:
 			continue
 		}
+		blocksToUpdate = append(blocksToUpdate, block)
+	}
+	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
+}
+
+func (s *ApplyService) updateBlockStatusesFromApply(
+	ctx context.Context,
+	uow InfraTenantUoW,
+	tenant domaininfra.FullInfraTenant,
+	blockIDs []int64,
+) error {
+	scopedBlocks, err := scopedTenantBlocks(tenant, blockIDs)
+	if err != nil {
+		return err
+	}
+	blocksToUpdate := []domainblock.Block{}
+	for i := range scopedBlocks {
+		block := scopedBlocks[i]
+		if block.Status == domainblock.BlockStatusApplied {
+			continue
+		}
+		block.Status = domainblock.BlockStatusApplied
 		blocksToUpdate = append(blocksToUpdate, block)
 	}
 	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
