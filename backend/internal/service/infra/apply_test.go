@@ -78,8 +78,8 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
-			gotAdapterType = adapterType
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+			gotAdapterType = portsiac.AdapterType(infra.Type)
 			return fn(fakeTenantApplier{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
@@ -158,7 +158,7 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{diff: diff})
 		},
 	}
@@ -203,7 +203,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{err: adapterErr})
 		},
 	}
@@ -269,8 +269,8 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
-			gotAdapterType = adapterType
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+			gotAdapterType = portsiac.AdapterType(infra.Type)
 			return fn(fakeTenantApplier{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
@@ -339,7 +339,7 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{})
 		},
 	}
@@ -390,7 +390,7 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{err: adapterErr})
 		},
 	}

@@ -67,6 +67,10 @@ type InfraTenantUpdateRequest struct {
 	DefaultProvider service.OptionalInt64 `json:"default_provider"`
 }
 
+type InfraTenantApplyRequest struct {
+	BlockIDs []int64 `json:"block_ids" binding:"omitempty,dive,gt=0"`
+}
+
 type InfraTenant struct {
 	ID              int64           `json:"id"`
 	Infra           meta.Link       `json:"infra"`

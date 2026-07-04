@@ -182,6 +182,11 @@ Reads and delete previews are not blocked. There is no background cleanup job; e
 are removed when a lock is acquired or checked. Blocked writes return `409 Conflict` with
 category `entity_locked` and lock details in `extra`.
 
+Calc diff and apply are background jobs. The optional request body is
+`{"block_ids":[10,20]}`. Omitted or `null` `block_ids` means all blocks; `[]`
+means no blocks. Triggering these jobs requires infra ownership or the team
+granted access to the tenant. The response is the created job; poll `/api/v1/jobs/:id`.
+
 ```
 GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
 POST   /api/v1/tenants                            # create a tenant
@@ -189,6 +194,8 @@ GET    /api/v1/tenants/:id                        # read tenant
 PATCH  /api/v1/tenants/:id                        # update tenant
 GET    /api/v1/tenants/:id/delete-preview         # preview deletion impact
 DELETE /api/v1/tenants/:id                        # delete tenant
+POST   /api/v1/tenants/:id/calcdiff               # schedule diff calculation
+POST   /api/v1/tenants/:id/apply                  # schedule apply
 ```
 
 

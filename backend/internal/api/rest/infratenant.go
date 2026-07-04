@@ -1,6 +1,8 @@
 package rest
 
 import (
+	"errors"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -104,6 +106,43 @@ func (ctrl *InfraTenantController) deletePreview(r gin.IRouter) {
 	}))
 }
 
+func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
+	r.POST("/tenants/:id/calcdiff", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraTenantApplyRequest
+		if err := bindOptionalJSON(c, &request); err != nil {
+			return err
+		}
+		job, err := ctrl.svc.ScheduleCalcDiff(c.Request.Context(), caller, id, request.BlockIDs)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, job)
+		return nil
+	}))
+}
+
+func (ctrl *InfraTenantController) apply(r gin.IRouter) {
+	r.POST("/tenants/:id/apply", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraTenantApplyRequest
+		if err := bindOptionalJSON(c, &request); err != nil {
+			return err
+		}
+		job, err := ctrl.svc.ScheduleApply(c.Request.Context(), caller, id, request.BlockIDs)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, job)
+		return nil
+	}))
+}
+
+func bindOptionalJSON(c *gin.Context, obj any) error {
+	if err := c.ShouldBindJSON(obj); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
 func (ctrl *InfraTenantController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
@@ -111,4 +150,6 @@ func (ctrl *InfraTenantController) Register(r gin.IRouter) {
 	ctrl.update(r)
 	ctrl.delete(r)
 	ctrl.deletePreview(r)
+	ctrl.calcDiff(r)
+	ctrl.apply(r)
 }

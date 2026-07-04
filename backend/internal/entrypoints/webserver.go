@@ -85,7 +85,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
-	c.addInfraTenants(protected, pool, authorizer)
+	c.addInfraTenants(protected, pool, runner, authorizer)
 	c.addProviderTypes(protected, pool, runner, authorizer)
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
@@ -199,9 +199,10 @@ func (c WebServerConfig) addInfras(
 func (c WebServerConfig) addInfraTenants(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
+	runner jobrunner.JobRunner,
 	authorizer *authz.Authorizer,
 ) {
-	svc := c.buildInfraTenantService(pool, authorizer)
+	svc := c.buildInfraTenantService(pool, runner, authorizer)
 	ctrl := rest.NewInfraTenantController(svc)
 	ctrl.Register(r)
 }
@@ -257,7 +258,7 @@ func (c WebServerConfig) addBlocks(
 			QueryLimit:           uint(queryLimit),
 			BlockService:         blockSvc,
 			BlockTemplateService: c.buildBlockTemplateService(pool, authorizer),
-			TenantService:        c.buildInfraTenantService(pool, authorizer),
+			TenantService:        c.buildInfraTenantService(pool, nil, authorizer),
 			InfraService:         c.buildInfraService(pool, authorizer),
 			ProviderService:      c.buildProviderService(pool, authorizer),
 			ProviderTypeService:  c.buildProviderTypeService(pool, nil, authorizer),
@@ -289,6 +290,7 @@ func (c WebServerConfig) buildInfraService(
 
 func (c WebServerConfig) buildInfraTenantService(
 	pool *pgxpool.Pool,
+	runner jobrunner.JobRunner,
 	authorizer *authz.Authorizer,
 ) *svcinfra.InfraTenantService {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
@@ -297,7 +299,7 @@ func (c WebServerConfig) buildInfraTenantService(
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
 		return db.NewPgUoW(conn)
 	})
-	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
+	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, runner, authorizer)
 }
 
 func (c WebServerConfig) buildProviderService(

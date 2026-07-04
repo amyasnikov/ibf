@@ -68,6 +68,7 @@ func (m *JobLogMiddleware) work(
 	}
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
+	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
 	if jobErr := doInner(ctx); jobErr != nil {
 		if err := m.failJob(ctx, db, dbJob, logger, jobErr); err != nil {
 			return err

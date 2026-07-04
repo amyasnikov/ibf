@@ -8,13 +8,21 @@ import (
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type ApplyService struct {
 	withUoWTX   WithInfraTenantUoW
-	withApplier withIaCApplier
+	withApplier WithIaCApplier
+}
+
+func NewApplyService(withUoWTX WithInfraTenantUoW, withApplier WithIaCApplier) *ApplyService {
+	return &ApplyService{
+		withUoWTX:   withUoWTX,
+		withApplier: withApplier,
+	}
 }
 
 func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error {
@@ -26,7 +34,7 @@ func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockI
 		func(tenant domaininfra.FullInfraTenant) error {
 			err := s.withApplier(
 				ctx,
-				portsiac.AdapterType(tenant.Infra.Type),
+				tenant.Infra,
 				func(applier portsiac.IaCTenantApplier) error {
 					return applier.Apply(ctx, &tenant, blockIDs)
 				},
@@ -60,7 +68,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID, userID int64, blo
 			var diff portsiac.Diff
 			err := s.withApplier(
 				ctx,
-				portsiac.AdapterType(tenant.Infra.Type),
+				tenant.Infra,
 				func(applier portsiac.IaCTenantApplier) error {
 					var err error
 					diff, err = applier.GetDiff(ctx, &tenant, blockIDs)
@@ -104,7 +112,7 @@ func (s *ApplyService) withLockedTenant(
 	)
 	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
 		var jobIDPtr *int64
-		if jobID, ok := ctx.Value("job_id").(int64); ok {
+		if jobID, ok := domainjob.JobIDFromContext(ctx); ok {
 			jobIDPtr = &jobID
 		}
 		lock := domaininfra.NewTenantLock(tenantID, userID, jobIDPtr, reason)

@@ -19,6 +19,8 @@ type Workflow string
 const (
 	WorkflowSync                   Workflow = "sync"
 	WorkflowProviderTypeSchemaSync Workflow = "provider_type_schema_sync"
+	WorkflowCalcDiff               Workflow = "calc_diff"
+	WorkflowApply                  Workflow = "apply"
 )
 
 type LogLevel string
