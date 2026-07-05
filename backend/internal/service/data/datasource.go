@@ -17,15 +17,15 @@ import (
 )
 
 type DataSourceService struct {
-	withUoW    withDataSourceUoWFunc
-	withUoWTX  withDataSourceUoWFunc
+	withUoW    withDataSourceUoW
+	withUoWTX  withDataSourceUoW
 	jobRunner  portsjobrunner.JobRunner
 	authorizer infraOwnerAuthorizer
 }
 
 func NewDataSourceService(
-	withReadUoW withDataSourceUoWFunc,
-	withWriteUoW withDataSourceUoWFunc,
+	withReadUoW withDataSourceUoW,
+	withWriteUoW withDataSourceUoW,
 	jobRunner portsjobrunner.JobRunner,
 	authorizer infraOwnerAuthorizer,
 ) *DataSourceService {

@@ -411,7 +411,7 @@ func (u fakeBlockTemplateUoW) DataFileRepo() repository.DataFileRepository {
 	return u.dataFileRepo
 }
 
-func withBlockTemplateUoW(uow BlockTemplateUoW, err error) withBlockTemplateUoWFunc {
+func fakeWithBlockTemplateUoW(uow BlockTemplateUoW, err error) withBlockTemplateUoW {
 	return func(ctx context.Context, fn func(BlockTemplateUoW) error) error {
 		if err != nil {
 			return err

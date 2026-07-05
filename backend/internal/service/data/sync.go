@@ -13,13 +13,13 @@ import (
 )
 
 type GitSyncService struct {
-	withUoWTX withDataFileUoWFunc
+	withUoWTX withDataFileUoW
 	tmpDir    string
 	cloner    gitCloner
 	batchSize int
 }
 
-func NewGitSyncService(withUoWTX withDataFileUoWFunc, tmpDir string, batchSize int) *GitSyncService {
+func NewGitSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *GitSyncService {
 	return &GitSyncService{
 		withUoWTX: withUoWTX,
 		tmpDir:    tmpDir,

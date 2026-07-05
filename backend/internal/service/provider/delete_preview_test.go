@@ -39,8 +39,8 @@ func TestProviderService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeProviderUoW{providerRepo: repo}
 	svc := NewProviderService(
-		withProviderUoW(uow, nil),
-		withProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
 		fakeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -90,8 +90,8 @@ func TestProviderTypeService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		fakeAuthorizer{
 			requireOwnerFunc: func(

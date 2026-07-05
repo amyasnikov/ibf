@@ -14,7 +14,7 @@ type AuthUoW interface {
 	SessionRepo() repository.SessionRepository
 }
 
-type withAuthUoWFunc func(context.Context, func(AuthUoW) error) error
+type withAuthUoW func(context.Context, func(AuthUoW) error) error
 
 type UserUoW interface {
 	service.BaseUoW
@@ -22,14 +22,14 @@ type UserUoW interface {
 	TeamRepo() repository.TeamRepository
 }
 
-type withUserUoWFunc func(context.Context, func(UserUoW) error) error
+type withUserUoW func(context.Context, func(UserUoW) error) error
 
 type TeamUoW interface {
 	service.BaseUoW
 	TeamRepo() repository.TeamRepository
 }
 
-type withTeamUoWFunc func(context.Context, func(TeamUoW) error) error
+type withTeamUoW func(context.Context, func(TeamUoW) error) error
 
 type superuserAuthorizer interface {
 	RequireSuperuser(ctx context.Context, caller user.User) error

@@ -35,7 +35,7 @@ func TestInfraService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
 		TeamID:        1,
@@ -56,7 +56,7 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeInfraUoW{infraRepo: fakeInfraRepo{}}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
 		TeamID:        1,
@@ -115,7 +115,7 @@ func TestInfraService_List(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
@@ -136,7 +136,7 @@ func TestInfraService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
@@ -168,7 +168,7 @@ func TestInfraService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
@@ -211,7 +211,7 @@ func TestInfraService_Update(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	newName := "core-updated"
 	newDedup := true
@@ -262,7 +262,7 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	teamID := int64(1)
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{TeamID: &teamID})
@@ -298,7 +298,7 @@ func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	name := "core-updated"
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{Name: &name})
@@ -330,7 +330,7 @@ func TestInfraService_Delete(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := svc.Delete(ctx, infraSuperuserCaller, 42)
 	assert.NoError(t, err)
@@ -360,7 +360,7 @@ func TestInfraService_DeletePropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
-	svc := NewInfraService(withInfraUoW(uow, nil), withInfraUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := svc.Delete(ctx, infraSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "delete failed")

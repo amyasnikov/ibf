@@ -34,8 +34,8 @@ func newProviderService(
 		providerTypeRepo: providerTypeRepo,
 	}
 	return NewProviderService(
-		withProviderUoW(uow, nil),
-		withProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
 		authz.NewAuthorizer(false),
 	)
 }
@@ -198,8 +198,8 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 	}
 	uow := fakeProviderUoW{providerRepo: providerRepo}
 	svc := NewProviderService(
-		withProviderUoW(uow, nil),
-		withProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
 		authorizer,
 	)
 
@@ -241,8 +241,8 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	}
 	uow := fakeProviderUoW{providerRepo: providerRepo}
 	svc := NewProviderService(
-		withProviderUoW(uow, nil),
-		withProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
+		fakeWithProviderUoW(uow, nil),
 		authorizer,
 	)
 

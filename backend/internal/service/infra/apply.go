@@ -14,11 +14,11 @@ import (
 )
 
 type ApplyService struct {
-	withUoWTX   withInfraTenantUoWFunc
+	withUoWTX   withInfraTenantUoW
 	withApplier withIaCApplier
 }
 
-func NewApplyService(withUoWTX withInfraTenantUoWFunc, withApplier withIaCApplier) *ApplyService {
+func NewApplyService(withUoWTX withInfraTenantUoW, withApplier withIaCApplier) *ApplyService {
 	return &ApplyService{
 		withUoWTX:   withUoWTX,
 		withApplier: withApplier,

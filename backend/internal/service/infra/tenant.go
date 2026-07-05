@@ -19,14 +19,14 @@ import (
 )
 
 type InfraTenantService struct {
-	withUoW    withInfraTenantUoWFunc
-	withUoWTX  withInfraTenantUoWFunc
+	withUoW    withInfraTenantUoW
+	withUoWTX  withInfraTenantUoW
 	jobRunner  portsjobrunner.JobRunner
 	authorizer ownerGranteeAuthorizer
 }
 
 func NewInfraTenantService(
-	withReadUoW, withWriteUoW withInfraTenantUoWFunc,
+	withReadUoW, withWriteUoW withInfraTenantUoW,
 	jobRunner portsjobrunner.JobRunner,
 	authorizer ownerGranteeAuthorizer,
 ) *InfraTenantService {

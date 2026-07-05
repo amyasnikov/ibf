@@ -19,15 +19,15 @@ import (
 )
 
 type BlockService struct {
-	withUoW          withBlockUoWFunc
-	withUoWTX        withBlockUoWFunc
+	withUoW          withBlockUoW
+	withUoWTX        withBlockUoW
 	authorizer       blockAuthorizer
 	apiClientFactory func(infraID, tenantID int64, queryLimit int) api.APIClient
 	clientQueryLimit int
 }
 
 func NewBlockService(
-	withReadUoW, withWriteUoW withBlockUoWFunc,
+	withReadUoW, withWriteUoW withBlockUoW,
 	authorizer blockAuthorizer,
 	apiClientFactory func(infraID, tenantID int64, queryLimit int) api.APIClient,
 	clientQueryLimit int,

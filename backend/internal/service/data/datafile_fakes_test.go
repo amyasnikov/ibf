@@ -278,7 +278,7 @@ func (u fakeDataFileUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
 }
 
-func withDataFileUoW(uow DataFileUoW, err error) withDataFileUoWFunc {
+func fakeWithDataFileUoW(uow DataFileUoW, err error) withDataFileUoW {
 	return func(ctx context.Context, fn func(DataFileUoW) error) error {
 		if err != nil {
 			return err

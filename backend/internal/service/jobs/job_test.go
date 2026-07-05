@@ -44,7 +44,7 @@ func TestJobService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := service.GetByID(ctx, 5)
 	assert.NoError(t, err)
@@ -70,7 +70,7 @@ func TestJobService_GetByIDPropagatesRepoError(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := service.GetByID(ctx, 1)
 	assert.ErrorContains(t, err, "get failed")
@@ -91,7 +91,7 @@ func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := service.GetByID(ctx, 1)
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
@@ -117,7 +117,7 @@ func TestJobService_GetAllPage(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := service.GetAllPage(ctx, repository.WithPage(2), repository.WithPageSize(25))
 	assert.NoError(t, err)
@@ -143,7 +143,7 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "list failed")
@@ -165,7 +165,7 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
@@ -183,7 +183,7 @@ func TestJobService_Delete(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := service.Delete(ctx, jobSuperuserCaller, 44)
 	assert.NoError(t, err)
@@ -200,7 +200,7 @@ func TestJobService_DeletePropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	service := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	err := service.Delete(ctx, jobSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "delete failed")

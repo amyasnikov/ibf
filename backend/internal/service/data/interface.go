@@ -16,7 +16,7 @@ type DataSourceUoW interface {
 	PermissionRepo() repository.PermissionRepository
 }
 
-type withDataSourceUoWFunc func(context.Context, func(DataSourceUoW) error) error
+type withDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
 
 type infraOwnerAuthorizer interface {
 	RequireOwner(
@@ -37,7 +37,7 @@ type DataFileUoW interface {
 	PermissionRepo() repository.PermissionRepository
 }
 
-type withDataFileUoWFunc func(context.Context, func(DataFileUoW) error) error
+type withDataFileUoW func(context.Context, func(DataFileUoW) error) error
 
 type gitCloner interface {
 	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error

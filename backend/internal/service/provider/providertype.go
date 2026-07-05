@@ -16,14 +16,14 @@ import (
 )
 
 type ProviderTypeService struct {
-	withUoW    withProviderTypeUoWFunc
-	withUoWTX  withProviderTypeUoWFunc
+	withUoW    withProviderTypeUoW
+	withUoWTX  withProviderTypeUoW
 	jobRunner  portsjobrunner.JobRunner
 	authorizer infraOwnerAuthorizer
 }
 
 func NewProviderTypeService(
-	withReadUoW, withWriteUoW withProviderTypeUoWFunc,
+	withReadUoW, withWriteUoW withProviderTypeUoW,
 	jobRunner portsjobrunner.JobRunner,
 	authorizer infraOwnerAuthorizer,
 ) *ProviderTypeService {

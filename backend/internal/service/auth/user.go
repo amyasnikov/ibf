@@ -10,13 +10,13 @@ import (
 )
 
 type UserService struct {
-	withUoW    withUserUoWFunc
-	withUoWTX  withUserUoWFunc
+	withUoW    withUserUoW
+	withUoWTX  withUserUoW
 	authorizer superuserAuthorizer
 }
 
 func NewUserService(
-	withReadUoW, withWriteUoW withUserUoWFunc,
+	withReadUoW, withWriteUoW withUserUoW,
 	authorizer superuserAuthorizer,
 ) *UserService {
 	return &UserService{

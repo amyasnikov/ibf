@@ -13,7 +13,7 @@ type JobUoW interface {
 	JobRepo() repository.JobRepository
 }
 
-type withJobUoWFunc func(context.Context, func(JobUoW) error) error
+type withJobUoW func(context.Context, func(JobUoW) error) error
 
 type superuserAuthorizer interface {
 	RequireSuperuser(ctx context.Context, caller user.User) error

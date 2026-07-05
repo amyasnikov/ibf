@@ -75,8 +75,8 @@ func TestInfraTenantService_Create(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(
@@ -126,8 +126,8 @@ func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T
 		tenantRepo: fakeInfraTenantRepo{},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -170,8 +170,8 @@ func TestInfraTenantService_List(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -219,8 +219,8 @@ func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
 				},
 			}
 			svc := NewInfraTenantService(
-				withInfraTenantUoW(uow, nil),
-				withInfraTenantUoW(uow, nil),
+				fakeWithInfraTenantUoW(uow, nil),
+				fakeWithInfraTenantUoW(uow, nil),
 				nil,
 				fakeTenantAuthorizer{},
 			)
@@ -267,8 +267,8 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -318,8 +318,8 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -363,8 +363,8 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -412,8 +412,8 @@ func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *test
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -443,8 +443,8 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -491,8 +491,8 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -537,8 +537,8 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{},
 	)
@@ -583,8 +583,8 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			}
 			authorized := false
 			svc := NewInfraTenantService(
-				withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
-				withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+				fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+				fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
 				runner,
 				fakeTenantAuthorizer{
 					requireTenantGranteeFunc: func(
@@ -638,8 +638,8 @@ func TestInfraTenantService_ScheduleApply(t *testing.T) {
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
 		runner,
 		fakeTenantAuthorizer{},
 	)
@@ -668,8 +668,8 @@ func TestInfraTenantService_ScheduleApplyRejectsUnauthorized(t *testing.T) {
 	}
 	ranJob := false
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
 		fakeJobRunner{
 			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 				ranJob = true
@@ -716,8 +716,8 @@ func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
 	}
 	ranJob := false
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
 		fakeJobRunner{
 			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 				ranJob = true
@@ -744,8 +744,8 @@ func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) 
 		},
 	}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
-		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeWithInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
 		fakeJobRunner{
 			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 				return domainjob.Job{}, errors.New("runner failed")

@@ -70,8 +70,8 @@ func newBlockTemplateService(
 		uow.permissionRepo = sameTeamPermissionRepo()
 	}
 	return NewBlockTemplateService(
-		withBlockTemplateUoW(uow, nil),
-		withBlockTemplateUoW(uow, nil),
+		fakeWithBlockTemplateUoW(uow, nil),
+		fakeWithBlockTemplateUoW(uow, nil),
 		authorizer,
 	)
 }
