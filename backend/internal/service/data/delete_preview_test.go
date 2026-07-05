@@ -48,8 +48,8 @@ func TestDataSourceService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeDataSourceUoW{dataSourceRepo: repo}
 	svc := NewDataSourceService(
-		withDataSourceUoW(uow, nil),
-		withDataSourceUoW(uow, nil),
+		fakeWithDataSourceUoW(uow, nil),
+		fakeWithDataSourceUoW(uow, nil),
 		fakeJobRunner{},
 		fakeDataAuthorizer{
 			requireOwnerFunc: func(
@@ -110,8 +110,8 @@ func TestDataFileService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeDataFileUoW{dataFileRepo: dataFileRepo, dataSourceRepo: dataSourceRepo}
 	svc := NewDataFileService(
-		withDataFileUoW(uow, nil),
-		withDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
 		fakeDataAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,

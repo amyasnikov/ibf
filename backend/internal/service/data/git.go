@@ -14,7 +14,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 )
 
-// GoGitCloner is a GitCloner implementation based on go-git.
+// GoGitCloner is a gitCloner implementation based on go-git.
 // It performs a shallow clone (depth=1) of a single branch into the provided directory.
 type GoGitCloner struct{}
 

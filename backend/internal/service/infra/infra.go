@@ -12,14 +12,14 @@ import (
 )
 
 type InfraService struct {
-	withUoW    WithInfraUoW
-	withUoWTX  WithInfraUoW
-	authorizer OwnerGranteeAuthorizer
+	withUoW    withInfraUoW
+	withUoWTX  withInfraUoW
+	authorizer ownerGranteeAuthorizer
 }
 
 func NewInfraService(
-	withReadUoW, withWriteUoW WithInfraUoW,
-	authorizer OwnerGranteeAuthorizer,
+	withReadUoW, withWriteUoW withInfraUoW,
+	authorizer ownerGranteeAuthorizer,
 ) *InfraService {
 	return &InfraService{
 		withUoW:    withReadUoW,

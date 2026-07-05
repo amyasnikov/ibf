@@ -738,7 +738,7 @@ func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 func newGitSyncService(
 	dataFileRepo repository.DataFileRepository,
 	dataSourceRepo repository.DataSourceRepository,
-	cloner GitCloner,
+	cloner gitCloner,
 	batchSize int,
 	tmpDir string,
 ) *GitSyncService {

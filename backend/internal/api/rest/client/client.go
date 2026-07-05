@@ -19,12 +19,12 @@ type ApiClient struct {
 	queryCount      uint
 	queryLimit      uint
 
-	blockTemplateService BlockTemplateService
-	blockService         BlockService
-	tenantService        InfraTenantService
-	infraService         InfraService
-	providerService      ProviderService
-	providerTypeService  ProviderTypeService
+	blockTemplateService blockTemplateService
+	blockService         blockService
+	tenantService        infraTenantService
+	infraService         infraService
+	providerService      providerService
+	providerTypeService  providerTypeService
 }
 
 type Config struct {
@@ -32,12 +32,12 @@ type Config struct {
 	CurrentTenantID int64
 	QueryLimit      uint
 
-	BlockTemplateService BlockTemplateService
-	BlockService         BlockService
-	TenantService        InfraTenantService
-	InfraService         InfraService
-	ProviderService      ProviderService
-	ProviderTypeService  ProviderTypeService
+	BlockTemplateService blockTemplateService
+	BlockService         blockService
+	TenantService        infraTenantService
+	InfraService         infraService
+	ProviderService      providerService
+	ProviderTypeService  providerTypeService
 }
 
 func New(config Config) *ApiClient {

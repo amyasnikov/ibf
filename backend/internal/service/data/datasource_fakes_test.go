@@ -45,7 +45,7 @@ func (u fakeDataSourceUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
 }
 
-func withDataSourceUoW(uow DataSourceUoW, err error) WithDataSourceUoW {
+func fakeWithDataSourceUoW(uow DataSourceUoW, err error) withDataSourceUoW {
 	return func(ctx context.Context, fn func(DataSourceUoW) error) error {
 		if err != nil {
 			return err

@@ -18,14 +18,14 @@ import (
 )
 
 type BlockTemplateService struct {
-	withUoW    WithBlockTemplateUoW
-	withUoWTX  WithBlockTemplateUoW
-	authorizer InfraOwnerAuthorizer
+	withUoW    withBlockTemplateUoW
+	withUoWTX  withBlockTemplateUoW
+	authorizer infraOwnerAuthorizer
 }
 
 func NewBlockTemplateService(
-	withReadUoW, withWriteUoW WithBlockTemplateUoW,
-	authorizer InfraOwnerAuthorizer,
+	withReadUoW, withWriteUoW withBlockTemplateUoW,
+	authorizer infraOwnerAuthorizer,
 ) *BlockTemplateService {
 	return &BlockTemplateService{
 		withUoW:    withReadUoW,

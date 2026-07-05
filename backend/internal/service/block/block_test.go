@@ -78,13 +78,13 @@ func metaInfraTenant(id, infraID int64) meta.WithMeta[domaininfra.InfraTenant] {
 	return meta.NewMeta(tenant, time.Now().UTC(), time.Now().UTC())
 }
 
-func newBlockService(uow fakeBlockUoW, authorizer BlockAuthorizer) *BlockService {
+func newBlockService(uow fakeBlockUoW, authorizer blockAuthorizer) *BlockService {
 	if authorizer == nil {
 		authorizer = fakeBlockAuthorizer{}
 	}
 	return NewBlockService(
-		withBlockUoW(uow, nil),
-		withBlockUoW(uow, nil),
+		fakeWithBlockUoW(uow, nil),
+		fakeWithBlockUoW(uow, nil),
 		authorizer,
 		func(int64, int64, int) api.APIClient { return fakeValidationAPIClient{} },
 		10,
@@ -295,7 +295,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	}
 	tmpl.Validator = validator
 	svc := NewBlockService(
-		withBlockUoW(fakeBlockUoW{
+		fakeWithBlockUoW(fakeBlockUoW{
 			blockRepo: fakeBlockRepo{
 				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 					return mapset.NewSet[int64](), nil
@@ -323,7 +323,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 				},
 			},
 		}, nil),
-		withBlockUoW(fakeBlockUoW{
+		fakeWithBlockUoW(fakeBlockUoW{
 			blockRepo: fakeBlockRepo{
 				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 					return mapset.NewSet[int64](), nil

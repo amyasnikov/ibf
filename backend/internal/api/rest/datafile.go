@@ -11,10 +11,10 @@ import (
 )
 
 type DataFileController struct {
-	svc DataFileService
+	svc dataFileService
 }
 
-func NewDataFileController(svc DataFileService) *DataFileController {
+func NewDataFileController(svc dataFileService) *DataFileController {
 	return &DataFileController{
 		svc: svc,
 	}

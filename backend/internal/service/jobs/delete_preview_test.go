@@ -34,7 +34,7 @@ func TestJobService_DeletePreview(t *testing.T) {
 		},
 	}
 	uow := fakeJobUoW{jobRepo: repo}
-	svc := NewJobService(withJobUoW(uow, nil), withJobUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.DeletePreview(ctx, user.User{ID: 1, IsSuperuser: true}, 10)
 	assert.NoError(t, err)

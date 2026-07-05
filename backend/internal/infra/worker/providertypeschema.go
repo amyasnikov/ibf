@@ -23,11 +23,11 @@ func (a *ProviderTypeSchemaSyncArgs) SetJobID(id int64) {
 
 type ProviderTypeSchemaSyncWorker struct {
 	river.WorkerDefaults[ProviderTypeSchemaSyncArgs]
-	syncService ProviderTypeSchemaSyncService
+	syncService providerTypeSchemaSyncService
 }
 
 func NewProviderTypeSchemaSyncWorker(
-	syncService ProviderTypeSchemaSyncService,
+	syncService providerTypeSchemaSyncService,
 ) *ProviderTypeSchemaSyncWorker {
 	return &ProviderTypeSchemaSyncWorker{
 		syncService: syncService,

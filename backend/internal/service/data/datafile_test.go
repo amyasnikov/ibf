@@ -39,7 +39,11 @@ func TestDataFileService_List(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	res, err := service.List(ctx, superuserCaller, dsID, repository.WithPage(2), repository.WithPageSize(20))
 	assert.NoError(t, err)
@@ -65,7 +69,11 @@ func TestDataFileService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := service.List(ctx, superuserCaller, 1, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
@@ -93,7 +101,11 @@ func TestDataFileService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	res, err := service.GetByID(ctx, superuserCaller, df.ID)
 	assert.NoError(t, err)
@@ -117,7 +129,11 @@ func TestDataFileService_GetByIDPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := service.GetByID(ctx, superuserCaller, 1)
 	assert.ErrorContains(t, err, "get failed")
@@ -147,7 +163,11 @@ func TestDataFileService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	req := DataFileCreateRequest{Path: "dir/file.txt", Data: "content"}
 	res, err := service.Create(ctx, superuserCaller, dsID, req)
@@ -171,7 +191,11 @@ func TestDataFileService_CreateRejectsNonLocalDataSource(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: fakeDataFileRepo{}, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := service.Create(ctx, superuserCaller, 1, DataFileCreateRequest{Path: "file.txt", Data: "data"})
 	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")
@@ -203,7 +227,11 @@ func TestDataFileService_Update(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	newPath := "new.txt"
 	newData := "new"
@@ -236,7 +264,11 @@ func TestDataFileService_UpdateMissingDataSource(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: fakeDataSourceRepo{}}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "Data source not found")
@@ -266,7 +298,11 @@ func TestDataFileService_UpdateRejectsNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "no changes")
@@ -297,7 +333,11 @@ func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")
@@ -323,7 +363,11 @@ func TestDataFileService_Delete(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	err := service.Delete(ctx, superuserCaller, 44)
 	assert.NoError(t, err)
@@ -340,7 +384,11 @@ func TestDataFileService_DeleteRejectsNonLocalDataSource(t *testing.T) {
 		},
 	}
 	uow := fakeDataFileUoW{dataFileRepo: fakeDataFileRepo{}, dataSourceRepo: dsRepo}
-	service := NewDataFileService(withDataFileUoW(uow, nil), withDataFileUoW(uow, nil), authz.NewAuthorizer(false))
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
 
 	err := service.Delete(ctx, superuserCaller, 3)
 	meta.AssertValidationErrorContains(t, err, "Data source is not a local data source")

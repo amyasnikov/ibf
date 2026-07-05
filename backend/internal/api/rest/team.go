@@ -11,10 +11,10 @@ import (
 )
 
 type TeamController struct {
-	svc TeamService
+	svc teamService
 }
 
-func NewTeamController(svc TeamService) *TeamController {
+func NewTeamController(svc teamService) *TeamController {
 	return &TeamController{svc: svc}
 }
 

@@ -11,10 +11,10 @@ import (
 )
 
 type InfraTenantController struct {
-	svc InfraTenantService
+	svc infraTenantService
 }
 
-func NewInfraTenantController(svc InfraTenantService) *InfraTenantController {
+func NewInfraTenantController(svc infraTenantService) *InfraTenantController {
 	return &InfraTenantController{svc: svc}
 }
 

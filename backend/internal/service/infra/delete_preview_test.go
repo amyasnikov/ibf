@@ -44,8 +44,8 @@ func TestInfraService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(
-		withInfraUoW(uow, nil),
-		withInfraUoW(uow, nil),
+		fakeWithInfraUoW(uow, nil),
+		fakeWithInfraUoW(uow, nil),
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -95,8 +95,8 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 	}
 	uow := fakeInfraTenantUoW{tenantRepo: repo}
 	svc := NewInfraTenantService(
-		withInfraTenantUoW(uow, nil),
-		withInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
+		fakeWithInfraTenantUoW(uow, nil),
 		nil,
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(

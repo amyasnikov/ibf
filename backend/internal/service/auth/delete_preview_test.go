@@ -25,7 +25,7 @@ func TestUserService_DeletePreviewEmpty(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: repo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.DeletePreview(ctx, user.User{ID: 1, IsSuperuser: true}, 10)
 	assert.NoError(t, err)
@@ -75,7 +75,7 @@ func TestTeamService_DeletePreview(t *testing.T) {
 		},
 	}
 	uow := fakeTeamUoW{teamRepo: repo}
-	svc := NewTeamService(withTeamUoW(uow, nil), withTeamUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.DeletePreview(ctx, teamSuperuserCaller, 10)
 	assert.NoError(t, err)

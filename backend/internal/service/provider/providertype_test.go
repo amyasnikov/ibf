@@ -53,8 +53,8 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		jobRunner,
 		authz.NewAuthorizer(false),
 	)
@@ -122,8 +122,8 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		authorizer,
 	)
@@ -175,8 +175,8 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		authorizer,
 	)
@@ -208,8 +208,8 @@ func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		jobRunner,
 		authz.NewAuthorizer(false),
 	)
@@ -261,8 +261,8 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		jobRunner,
 		authz.NewAuthorizer(false),
 	)
@@ -306,8 +306,8 @@ func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
@@ -334,8 +334,8 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
@@ -374,8 +374,8 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		jobRunner,
 		authz.NewAuthorizer(false),
 	)
@@ -412,8 +412,8 @@ func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
@@ -448,8 +448,8 @@ func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testi
 	}
 	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
 	svc := NewProviderTypeService(
-		withProviderTypeUoW(uow, nil),
-		withProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
 		jobRunner,
 		authz.NewAuthorizer(false),
 	)
@@ -464,7 +464,7 @@ func newSchemaSyncService(
 	filler fakeTerraformProviderSchemaFiller,
 ) *ProviderTypeSchemaSyncService {
 	uow := fakeProviderTypeUoW{providerTypeRepo: ptRepo, infraRepo: infraRepo}
-	return NewProviderTypeSchemaSyncService(withProviderTypeUoW(uow, nil), filler)
+	return NewProviderTypeSchemaSyncService(fakeWithProviderTypeUoW(uow, nil), filler)
 }
 
 func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {

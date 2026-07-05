@@ -182,7 +182,7 @@ func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
 }
 
-func withInfraTenantUoW(uow InfraTenantUoW, err error) WithInfraTenantUoW {
+func fakeWithInfraTenantUoW(uow InfraTenantUoW, err error) withInfraTenantUoW {
 	return func(ctx context.Context, fn func(InfraTenantUoW) error) error {
 		if err != nil {
 			return err

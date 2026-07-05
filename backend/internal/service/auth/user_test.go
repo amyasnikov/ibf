@@ -29,7 +29,7 @@ func TestUserService_Create(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	resp, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -48,7 +48,7 @@ func TestUserService_CreateNonSuperuserRejected(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -64,7 +64,7 @@ func TestUserService_CreateValidationError(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -80,7 +80,7 @@ func TestUserService_CreateShortPassword(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	_, err := svc.Create(ctx, caller, UserCreateRequest{
@@ -110,7 +110,7 @@ func TestUserService_List(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.NoError(t, err)
@@ -130,7 +130,7 @@ func TestUserService_ListPropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
 	assert.ErrorContains(t, err, "count failed")
@@ -154,7 +154,7 @@ func TestUserService_GetByID(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.GetByID(ctx, 5)
 	assert.NoError(t, err)
@@ -183,7 +183,7 @@ func TestUserService_Update(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	newEmail := "newalice@example.com"
@@ -215,7 +215,7 @@ func TestUserService_UpdatePassword(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	newPassword := "newsecurepassword"
@@ -241,7 +241,7 @@ func TestUserService_UpdateNonSuperuserCannotEditOthers(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	newEmail := "hacked@example.com"
@@ -264,7 +264,7 @@ func TestUserService_UpdateNoChanges(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	err := svc.Update(ctx, caller, 1, UserUpdateRequest{})
@@ -291,7 +291,7 @@ func TestUserService_UpdateIsSuperuser(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 99, IsSuperuser: true}
 	makeSuperuser := true
@@ -316,7 +316,7 @@ func TestUserService_UpdateIsSuperuserNonSuperuserRejected(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	makeSuperuser := true
@@ -338,7 +338,7 @@ func TestUserService_Delete(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	err := svc.Delete(ctx, caller, 42)
@@ -351,7 +351,7 @@ func TestUserService_DeleteNonSuperuserRejected(t *testing.T) {
 
 	ctx := context.Background()
 	uow := fakeUserUoW{userRepo: fakeUserRepo{}}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: false}
 	err := svc.Delete(ctx, caller, 42)
@@ -368,7 +368,7 @@ func TestUserService_DeletePropagatesError(t *testing.T) {
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo}
-	svc := NewUserService(withUserUoW(uow, nil), withUserUoW(uow, nil), authz.NewAuthorizer(false))
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	caller := user.User{ID: 1, IsSuperuser: true}
 	err := svc.Delete(ctx, caller, 1)

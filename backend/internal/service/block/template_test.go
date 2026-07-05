@@ -61,7 +61,7 @@ func metaBlockTemplate(tmpl domblock.BlockTemplate, now time.Time) meta.WithMeta
 
 func newBlockTemplateService(
 	uow fakeBlockTemplateUoW,
-	authorizer InfraOwnerAuthorizer,
+	authorizer infraOwnerAuthorizer,
 ) *BlockTemplateService {
 	if authorizer == nil {
 		authorizer = authz.NewAuthorizer(false)
@@ -70,8 +70,8 @@ func newBlockTemplateService(
 		uow.permissionRepo = sameTeamPermissionRepo()
 	}
 	return NewBlockTemplateService(
-		withBlockTemplateUoW(uow, nil),
-		withBlockTemplateUoW(uow, nil),
+		fakeWithBlockTemplateUoW(uow, nil),
+		fakeWithBlockTemplateUoW(uow, nil),
 		authorizer,
 	)
 }

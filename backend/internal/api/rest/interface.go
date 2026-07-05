@@ -17,7 +17,7 @@ import (
 	providersvc "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
-type DataSourceService interface {
+type dataSourceService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -37,7 +37,7 @@ type DataSourceService interface {
 	ScheduleSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }
 
-type DataFileService interface {
+type dataFileService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -56,7 +56,7 @@ type DataFileService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type JobService interface {
+type jobService interface {
 	GetByID(ctx context.Context, id int64) (jobs.Job, error)
 	GetAllPage(
 		ctx context.Context,
@@ -66,22 +66,22 @@ type JobService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type Controller interface {
+type controller interface {
 	Register(gin.IRouter)
 }
 
-type ExpectedError interface {
+type expectedError interface {
 	ErrorKind() meta.ErrorKind
 	ErrorExtra() any
 }
 
-type AuthService interface {
+type authService interface {
 	Login(ctx context.Context, request auth.LoginRequest) (string, auth.LoginResponse, error)
 	Authenticate(ctx context.Context, sessionID string) (user.User, error)
 	Logout(ctx context.Context, sessionID string) error
 }
 
-type UserService interface {
+type userService interface {
 	Create(
 		ctx context.Context,
 		caller user.User,
@@ -94,7 +94,7 @@ type UserService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type TeamService interface {
+type teamService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.TeamDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.TeamDTO, error)
 	Create(ctx context.Context, caller user.User, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
@@ -106,7 +106,7 @@ type TeamService interface {
 	RemoveMembers(ctx context.Context, caller user.User, teamID int64, request auth.TeamMembersRequest) error
 }
 
-type InfraService interface {
+type infraService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.Infra], error)
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
@@ -115,7 +115,7 @@ type InfraService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type InfraTenantService interface {
+type infraTenantService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraTenant], error)
 	GetByID(ctx context.Context, id int64) (infsvc.InfraTenant, error)
 	Create(
@@ -130,7 +130,7 @@ type InfraTenantService interface {
 	ScheduleApply(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
 }
 
-type ProviderService interface {
+type providerService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -154,7 +154,7 @@ type ProviderService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type ProviderTypeService interface {
+type providerTypeService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -179,7 +179,7 @@ type ProviderTypeService interface {
 	ScheduleSchemaSync(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 }
 
-type BlockTemplateService interface {
+type blockTemplateService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -203,7 +203,7 @@ type BlockTemplateService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type BlockService interface {
+type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,

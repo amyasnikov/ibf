@@ -320,7 +320,7 @@ func (u fakeBlockUoW) InfraTenantRepo() repository.InfraTenantRepository {
 	return u.infraTenantRepo
 }
 
-func withBlockUoW(uow BlockUoW, err error) WithBlockUoW {
+func fakeWithBlockUoW(uow BlockUoW, err error) withBlockUoW {
 	return func(ctx context.Context, fn func(BlockUoW) error) error {
 		if err != nil {
 			return err

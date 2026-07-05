@@ -12,10 +12,10 @@ import (
 )
 
 type UserController struct {
-	svc UserService
+	svc userService
 }
 
-func NewUserController(svc UserService) *UserController {
+func NewUserController(svc userService) *UserController {
 	return &UserController{svc: svc}
 }
 

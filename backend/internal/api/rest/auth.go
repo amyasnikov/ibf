@@ -10,10 +10,10 @@ import (
 )
 
 type AuthController struct {
-	svc AuthService
+	svc authService
 }
 
-func NewAuthController(svc AuthService) *AuthController {
+func NewAuthController(svc authService) *AuthController {
 	return &AuthController{svc: svc}
 }
 

@@ -111,7 +111,7 @@ func (u fakeJobUoW) JobRepo() repository.JobRepository {
 	return u.jobRepo
 }
 
-func withJobUoW(uow JobUoW, err error) WithJobUoW {
+func fakeWithJobUoW(uow JobUoW, err error) withJobUoW {
 	return func(ctx context.Context, fn func(JobUoW) error) error {
 		if err != nil {
 			return err
