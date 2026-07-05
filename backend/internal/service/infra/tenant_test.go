@@ -471,10 +471,11 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 			},
 			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
+				jobID := int64(11)
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					testInt64Ptr(11),
+					&jobID,
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
@@ -521,10 +522,11 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 			},
 			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
+				jobID := int64(11)
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					testInt64Ptr(11),
+					&jobID,
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
@@ -703,10 +705,11 @@ func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
 			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
 		},
 		getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
+			jobID := int64(11)
 			return domaininfra.NewTenantLock(
 				tenantID,
 				infraTenantCaller.ID,
-				testInt64Ptr(11),
+				&jobID,
 				domaininfra.TenantLockReasonApply,
 			), nil
 		},
@@ -758,10 +761,6 @@ func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) 
 
 type expectedError interface {
 	ErrorKind() meta.ErrorKind
-}
-
-func testInt64Ptr(v int64) *int64 {
-	return &v
 }
 
 func assertEntityLockedError(t *testing.T, err error) {

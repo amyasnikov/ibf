@@ -31,7 +31,7 @@ type InfraTenantUoW interface {
 
 type WithInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error
 
-type OwnerAuthorizer interface {
+type OwnerGranteeAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,
 		repo repository.PermissionRepository,

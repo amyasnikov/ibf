@@ -83,7 +83,7 @@ func (r *InfraTenantRepository) GetByID(
 ) (meta.WithMeta[infra.InfraTenant], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT it.id, it.infra_id, i.name, i.type, i.dedup_length, i.dedup_is_suffix,
+		`SELECT it.id, it.infra_id, i.name, i.executable, i.type, i.dedup_length, i.dedup_is_suffix,
 		        it.name, it.deduplicator, it.state, it.last_diff, it.last_diff_at, it.granted_to, gt.short_name,
 		        it.default_provider_id, dp.name, it.created_at, it.updated_at
 		 FROM infra_tenants it
@@ -439,6 +439,7 @@ func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], err
 		&t.ID,
 		&t.Infra.ID,
 		&t.Infra.Name,
+		&t.Infra.Executable,
 		&infraType,
 		&t.Infra.DedupLength,
 		&t.Infra.DedupIsSuffix,

@@ -74,6 +74,7 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 		s.Equal("prd", got.Obj.Deduplicator)
 		s.Equal(s.infraID, got.Obj.Infra.ID)
 		s.Equal("core", got.Obj.Infra.Name)
+		s.Equal("/usr/bin/terraform", got.Obj.Infra.Executable)
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Infra.Type)
 		s.Equal(3, got.Obj.Infra.DedupLength)
 		s.False(got.Obj.Infra.DedupIsSuffix)
@@ -123,6 +124,7 @@ func (s *InfraTenantRepositorySuite) TestGetFullByID() {
 		s.Equal(created.Obj.ID, full.ID)
 		s.Equal("prod", full.Name)
 		s.Equal(s.infraID, full.Infra.ID)
+		s.Equal("/usr/bin/terraform", full.Infra.Executable)
 		s.Equal(domaininfra.InfraTypeTerraform, full.Infra.Type)
 		s.Equal(3, full.Infra.DedupLength)
 		s.False(full.Infra.DedupIsSuffix)
@@ -463,12 +465,13 @@ func (s *InfraTenantRepositorySuite) createTeam(shortName, fullName string) int6
 func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedupLength int) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix, dedup_length)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix, dedup_length)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id`,
 		teamID,
 		name,
 		name+" infra",
+		"/usr/bin/terraform",
 		domaininfra.InfraTypeTerraform,
 		false,
 		dedupLength,

@@ -22,13 +22,13 @@ type InfraTenantService struct {
 	withUoW    WithInfraTenantUoW
 	withUoWTX  WithInfraTenantUoW
 	jobRunner  portsjobrunner.JobRunner
-	authorizer OwnerAuthorizer
+	authorizer OwnerGranteeAuthorizer
 }
 
 func NewInfraTenantService(
 	withReadUoW, withWriteUoW WithInfraTenantUoW,
 	jobRunner portsjobrunner.JobRunner,
-	authorizer OwnerAuthorizer,
+	authorizer OwnerGranteeAuthorizer,
 ) *InfraTenantService {
 	return &InfraTenantService{
 		withUoW:    withReadUoW,
