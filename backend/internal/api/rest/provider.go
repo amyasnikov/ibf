@@ -18,6 +18,22 @@ func NewProviderController(svc providerService) *ProviderController {
 	return &ProviderController{svc: svc}
 }
 
+// list lists providers.
+//
+// @Summary List providers
+// @Tags providers
+// @Produce json
+// @Param id path int true "Infra ID"
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param provider_type query int false "Provider type filter"
+// @Param name query string false "Name filter"
+// @Success 200 {object} ProviderListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id}/providers [get]
 func (ctrl *ProviderController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
 		var query queryparams.ProviderQuery
@@ -37,6 +53,16 @@ func (ctrl *ProviderController) list(r gin.IRouter) {
 	}))
 }
 
+// getByID gets a provider.
+//
+// @Summary Get provider
+// @Tags providers
+// @Produce json
+// @Param id path int true "Provider ID"
+// @Success 200 {object} provider.Provider
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /providers/{id} [get]
 func (ctrl *ProviderController) getByID(r gin.IRouter) {
 	r.GET("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
@@ -48,6 +74,18 @@ func (ctrl *ProviderController) getByID(r gin.IRouter) {
 	}))
 }
 
+// create creates a provider.
+//
+// @Summary Create provider
+// @Tags providers
+// @Accept json
+// @Produce json
+// @Param id path int true "Infra ID"
+// @Param request body provider.ProviderCreateRequest true "Provider"
+// @Success 201 {object} provider.ProviderCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id}/providers [post]
 func (ctrl *ProviderController) create(r gin.IRouter) {
 	r.POST("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
 		var request provider.ProviderCreateRequest
@@ -63,6 +101,18 @@ func (ctrl *ProviderController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates a provider.
+//
+// @Summary Update provider
+// @Tags providers
+// @Accept json
+// @Produce json
+// @Param id path int true "Provider ID"
+// @Param request body provider.ProviderUpdateRequest true "Provider patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /providers/{id} [patch]
 func (ctrl *ProviderController) update(r gin.IRouter) {
 	r.PATCH("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request provider.ProviderUpdateRequest
@@ -77,6 +127,15 @@ func (ctrl *ProviderController) update(r gin.IRouter) {
 	}))
 }
 
+// delete deletes a provider.
+//
+// @Summary Delete provider
+// @Tags providers
+// @Param id path int true "Provider ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /providers/{id} [delete]
 func (ctrl *ProviderController) delete(r gin.IRouter) {
 	r.DELETE("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		if err := ctrl.svc.Delete(c.Request.Context(), caller, id); err != nil {
@@ -87,6 +146,16 @@ func (ctrl *ProviderController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews provider deletion.
+//
+// @Summary Preview provider deletion
+// @Tags providers
+// @Produce json
+// @Param id path int true "Provider ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /providers/{id}/delete-preview [get]
 func (ctrl *ProviderController) deletePreview(r gin.IRouter) {
 	r.GET("/providers/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)

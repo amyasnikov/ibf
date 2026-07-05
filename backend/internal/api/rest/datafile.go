@@ -20,6 +20,21 @@ func NewDataFileController(svc dataFileService) *DataFileController {
 	}
 }
 
+// list lists data files.
+//
+// @Summary List data files
+// @Tags files
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param path query string false "Path filter"
+// @Success 200 {object} DataFileListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id}/files [get]
 func (ctrl *DataFileController) list(r gin.IRouter) {
 	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
 		var query queryparams.DataFileQuery
@@ -39,6 +54,16 @@ func (ctrl *DataFileController) list(r gin.IRouter) {
 	}))
 }
 
+// getByID gets a data file.
+//
+// @Summary Get data file
+// @Tags files
+// @Produce json
+// @Param id path int true "File ID"
+// @Success 200 {object} data.DataFileFull
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /files/{id} [get]
 func (ctrl *DataFileController) getByID(r gin.IRouter) {
 	r.GET("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
@@ -50,6 +75,18 @@ func (ctrl *DataFileController) getByID(r gin.IRouter) {
 	}))
 }
 
+// create creates a data file.
+//
+// @Summary Create data file
+// @Tags files
+// @Accept json
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Param request body data.DataFileCreateRequest true "Data file"
+// @Success 201 {object} data.DataFileCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id}/files [post]
 func (ctrl *DataFileController) create(r gin.IRouter) {
 	r.POST("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
 		var request data.DataFileCreateRequest
@@ -65,6 +102,18 @@ func (ctrl *DataFileController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates a data file.
+//
+// @Summary Update data file
+// @Tags files
+// @Accept json
+// @Produce json
+// @Param id path int true "File ID"
+// @Param request body data.DataFileUpdateRequest true "Data file patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /files/{id} [patch]
 func (ctrl *DataFileController) update(r gin.IRouter) {
 	r.PATCH("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request data.DataFileUpdateRequest
@@ -80,6 +129,15 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 	}))
 }
 
+// delete deletes a data file.
+//
+// @Summary Delete data file
+// @Tags files
+// @Param id path int true "File ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /files/{id} [delete]
 func (ctrl *DataFileController) delete(r gin.IRouter) {
 	r.DELETE("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -91,6 +149,16 @@ func (ctrl *DataFileController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews data file deletion.
+//
+// @Summary Preview data file deletion
+// @Tags files
+// @Produce json
+// @Param id path int true "File ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /files/{id}/delete-preview [get]
 func (ctrl *DataFileController) deletePreview(r gin.IRouter) {
 	r.GET("/files/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)

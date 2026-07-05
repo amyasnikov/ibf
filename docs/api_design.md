@@ -2,6 +2,9 @@
 
 Base path: `/api/v1`
 
+OpenAPI spec: `/swagger/openapi.json`
+Swagger UI: `/swagger/index.html`
+
 ## Conventions
 
 - All entity paths use plural, lowercase, concatenated names

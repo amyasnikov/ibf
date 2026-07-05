@@ -19,6 +19,22 @@ func NewUserController(svc userService) *UserController {
 	return &UserController{svc: svc}
 }
 
+// list lists users.
+//
+// @Summary List users
+// @Tags users
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param username query string false "Username filter"
+// @Param email query string false "Email filter"
+// @Param is_superuser query bool false "Superuser filter"
+// @Success 200 {object} UserListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users [get]
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", func(c *gin.Context) {
 		var query queryparams.UserQuery
@@ -40,6 +56,16 @@ func (ctrl *UserController) list(r gin.IRouter) {
 	})
 }
 
+// getByID gets a user.
+//
+// @Summary Get user
+// @Tags users
+// @Produce json
+// @Param id path int true "User ID"
+// @Success 200 {object} auth.UserDTO
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users/{id} [get]
 func (ctrl *UserController) getByID(r gin.IRouter) {
 	r.GET("/users/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -55,6 +81,17 @@ func (ctrl *UserController) getByID(r gin.IRouter) {
 	})
 }
 
+// create creates a user.
+//
+// @Summary Create user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param request body auth.UserCreateRequest true "User"
+// @Success 201 {object} auth.UserCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users [post]
 func (ctrl *UserController) create(r gin.IRouter) {
 	r.POST("/users", func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
@@ -77,6 +114,18 @@ func (ctrl *UserController) create(r gin.IRouter) {
 	})
 }
 
+// update updates a user.
+//
+// @Summary Update user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path int true "User ID"
+// @Param request body auth.UserUpdateRequest true "User patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users/{id} [patch]
 func (ctrl *UserController) update(r gin.IRouter) {
 	r.PATCH("/users/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -103,6 +152,15 @@ func (ctrl *UserController) update(r gin.IRouter) {
 	})
 }
 
+// delete deletes a user.
+//
+// @Summary Delete user
+// @Tags users
+// @Param id path int true "User ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users/{id} [delete]
 func (ctrl *UserController) delete(r gin.IRouter) {
 	r.DELETE("/users/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -114,6 +172,16 @@ func (ctrl *UserController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews user deletion.
+//
+// @Summary Preview user deletion
+// @Tags users
+// @Produce json
+// @Param id path int true "User ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users/{id}/delete-preview [get]
 func (ctrl *UserController) deletePreview(r gin.IRouter) {
 	r.GET("/users/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)

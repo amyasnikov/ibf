@@ -18,6 +18,21 @@ func NewInfraController(svc infraService) *InfraController {
 	return &InfraController{svc: svc}
 }
 
+// list lists infras.
+//
+// @Summary List infras
+// @Tags infras
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param name query string false "Name filter"
+// @Param type query string false "Type filter"
+// @Success 200 {object} InfraListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", func(c *gin.Context) {
 		var query queryparams.InfraQuery
@@ -39,6 +54,16 @@ func (ctrl *InfraController) list(r gin.IRouter) {
 	})
 }
 
+// getByID gets an infra.
+//
+// @Summary Get infra
+// @Tags infras
+// @Produce json
+// @Param id path int true "Infra ID"
+// @Success 200 {object} infra.Infra
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id} [get]
 func (ctrl *InfraController) getByID(r gin.IRouter) {
 	r.GET("/infras/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -54,6 +79,17 @@ func (ctrl *InfraController) getByID(r gin.IRouter) {
 	})
 }
 
+// create creates an infra.
+//
+// @Summary Create infra
+// @Tags infras
+// @Accept json
+// @Produce json
+// @Param request body infra.InfraCreateRequest true "Infra"
+// @Success 201 {object} infra.InfraCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras [post]
 func (ctrl *InfraController) create(r gin.IRouter) {
 	r.POST("/infras", handler(func(c *gin.Context, caller user.User) error {
 		var request infra.InfraCreateRequest
@@ -69,6 +105,18 @@ func (ctrl *InfraController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates an infra.
+//
+// @Summary Update infra
+// @Tags infras
+// @Accept json
+// @Produce json
+// @Param id path int true "Infra ID"
+// @Param request body infra.InfraUpdateRequest true "Infra patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id} [patch]
 func (ctrl *InfraController) update(r gin.IRouter) {
 	r.PATCH("/infras/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request infra.InfraUpdateRequest
@@ -84,6 +132,15 @@ func (ctrl *InfraController) update(r gin.IRouter) {
 	}))
 }
 
+// delete deletes an infra.
+//
+// @Summary Delete infra
+// @Tags infras
+// @Param id path int true "Infra ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id} [delete]
 func (ctrl *InfraController) delete(r gin.IRouter) {
 	r.DELETE("/infras/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -95,6 +152,16 @@ func (ctrl *InfraController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews infra deletion.
+//
+// @Summary Preview infra deletion
+// @Tags infras
+// @Produce json
+// @Param id path int true "Infra ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /infras/{id}/delete-preview [get]
 func (ctrl *InfraController) deletePreview(r gin.IRouter) {
 	r.GET("/infras/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)

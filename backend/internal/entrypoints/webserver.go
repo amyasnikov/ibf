@@ -7,7 +7,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+	swagger "github.com/swaggo/swag/v2"
 
+	_ "github.com/amyasnikov/iacinator/docs"
 	"github.com/amyasnikov/iacinator/internal/api/rest"
 	restclient "github.com/amyasnikov/iacinator/internal/api/rest/client"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
@@ -60,6 +64,19 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"healthy": true})
+	})
+	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
+	r.GET("/swagger/*any", func(c *gin.Context) {
+		if c.Param("any") == "/openapi.json" {
+			doc, err := swagger.ReadDoc()
+			if err != nil {
+				c.String(http.StatusInternalServerError, err.Error())
+				return
+			}
+			c.Data(http.StatusOK, "application/json; charset=utf-8", []byte(doc))
+			return
+		}
+		swaggerHandler(c)
 	})
 
 	// Auth service (needed for middleware and login/logout routes)

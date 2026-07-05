@@ -19,6 +19,21 @@ func NewJobController(svc jobService) *JobController {
 	}
 }
 
+// list lists jobs.
+//
+// @Summary List jobs
+// @Tags jobs
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param status query string false "Status filter"
+// @Param kind query string false "Kind filter"
+// @Success 200 {object} JobListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /jobs [get]
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", func(c *gin.Context) {
 		var query queryparams.JobQuery
@@ -40,6 +55,16 @@ func (ctrl *JobController) list(r gin.IRouter) {
 	})
 }
 
+// getByID gets a job.
+//
+// @Summary Get job
+// @Tags jobs
+// @Produce json
+// @Param id path int true "Job ID"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /jobs/{id} [get]
 func (ctrl *JobController) getByID(r gin.IRouter) {
 	r.GET("/jobs/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -55,6 +80,15 @@ func (ctrl *JobController) getByID(r gin.IRouter) {
 	})
 }
 
+// delete deletes a job.
+//
+// @Summary Delete job
+// @Tags jobs
+// @Param id path int true "Job ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /jobs/{id} [delete]
 func (ctrl *JobController) delete(r gin.IRouter) {
 	r.DELETE("/jobs/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -66,6 +100,16 @@ func (ctrl *JobController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews job deletion.
+//
+// @Summary Preview job deletion
+// @Tags jobs
+// @Produce json
+// @Param id path int true "Job ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /jobs/{id}/delete-preview [get]
 func (ctrl *JobController) deletePreview(r gin.IRouter) {
 	r.GET("/jobs/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
