@@ -78,7 +78,7 @@ func metaInfraTenant(id, infraID int64) meta.WithMeta[domaininfra.InfraTenant] {
 	return meta.NewMeta(tenant, time.Now().UTC(), time.Now().UTC())
 }
 
-func newBlockService(uow fakeBlockUoW, authorizer BlockAuthorizer) *BlockService {
+func newBlockService(uow fakeBlockUoW, authorizer blockAuthorizer) *BlockService {
 	if authorizer == nil {
 		authorizer = fakeBlockAuthorizer{}
 	}

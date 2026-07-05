@@ -11,10 +11,10 @@ import (
 )
 
 type DataSourceController struct {
-	svc DataSourceService
+	svc dataSourceService
 }
 
-func NewDataSourceController(svc DataSourceService) *DataSourceController {
+func NewDataSourceController(svc dataSourceService) *DataSourceController {
 	return &DataSourceController{
 		svc: svc,
 	}

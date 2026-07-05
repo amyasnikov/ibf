@@ -126,7 +126,7 @@ func (u fakeProviderUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
 }
 
-func withProviderUoW(uow ProviderUoW, err error) WithProviderUoW {
+func withProviderUoW(uow ProviderUoW, err error) withProviderUoWFunc {
 	return func(ctx context.Context, fn func(ProviderUoW) error) error {
 		if err != nil {
 			return err

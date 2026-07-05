@@ -13,14 +13,14 @@ import (
 )
 
 type JobService struct {
-	withUoW    WithJobUoW
-	withUoWTX  WithJobUoW
-	authorizer SuperuserAuthorizer
+	withUoW    withJobUoWFunc
+	withUoWTX  withJobUoWFunc
+	authorizer superuserAuthorizer
 }
 
 func NewJobService(
-	withReadUoW, withWriteUoW WithJobUoW,
-	authorizer SuperuserAuthorizer,
+	withReadUoW, withWriteUoW withJobUoWFunc,
+	authorizer superuserAuthorizer,
 ) *JobService {
 	return &JobService{
 		withUoW:    withReadUoW,

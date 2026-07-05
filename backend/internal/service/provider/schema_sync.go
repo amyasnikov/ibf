@@ -10,13 +10,13 @@ import (
 )
 
 type ProviderTypeSchemaSyncService struct {
-	withUoWTX    WithProviderTypeUoW
-	schemaFiller IaCProviderSchemaFiller
+	withUoWTX    withProviderTypeUoWFunc
+	schemaFiller iaCProviderSchemaFiller
 }
 
 func NewProviderTypeSchemaSyncService(
-	withUoWTX WithProviderTypeUoW,
-	schemaFiller IaCProviderSchemaFiller,
+	withUoWTX withProviderTypeUoWFunc,
+	schemaFiller iaCProviderSchemaFiller,
 ) *ProviderTypeSchemaSyncService {
 	return &ProviderTypeSchemaSyncService{
 		withUoWTX:    withUoWTX,

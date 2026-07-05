@@ -11,10 +11,10 @@ import (
 )
 
 type BlockController struct {
-	svc BlockService
+	svc blockService
 }
 
-func NewBlockController(svc BlockService) *BlockController {
+func NewBlockController(svc blockService) *BlockController {
 	return &BlockController{svc: svc}
 }
 

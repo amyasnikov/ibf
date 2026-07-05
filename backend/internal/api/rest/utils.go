@@ -12,7 +12,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
-func RergisterAll(r gin.IRouter, prefix string, controllers ...Controller) {
+func RergisterAll(r gin.IRouter, prefix string, controllers ...controller) {
 	for _, controller := range controllers {
 		controller.Register(r.Group(prefix))
 	}

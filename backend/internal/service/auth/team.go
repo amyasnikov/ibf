@@ -11,14 +11,14 @@ import (
 )
 
 type TeamService struct {
-	withUoW    WithTeamUoW
-	withUoWTX  WithTeamUoW
-	authorizer SuperuserAuthorizer
+	withUoW    withTeamUoWFunc
+	withUoWTX  withTeamUoWFunc
+	authorizer superuserAuthorizer
 }
 
 func NewTeamService(
-	withReadUoW, withWriteUoW WithTeamUoW,
-	authorizer SuperuserAuthorizer,
+	withReadUoW, withWriteUoW withTeamUoWFunc,
+	authorizer superuserAuthorizer,
 ) *TeamService {
 	return &TeamService{
 		withUoW:    withReadUoW,

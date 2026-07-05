@@ -11,10 +11,10 @@ import (
 )
 
 type ProviderTypeController struct {
-	svc ProviderTypeService
+	svc providerTypeService
 }
 
-func NewProviderTypeController(svc ProviderTypeService) *ProviderTypeController {
+func NewProviderTypeController(svc providerTypeService) *ProviderTypeController {
 	return &ProviderTypeController{svc: svc}
 }
 

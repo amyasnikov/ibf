@@ -13,14 +13,14 @@ import (
 )
 
 type ProviderService struct {
-	withUoW    WithProviderUoW
-	withUoWTX  WithProviderUoW
-	authorizer InfraOwnerAuthorizer
+	withUoW    withProviderUoWFunc
+	withUoWTX  withProviderUoWFunc
+	authorizer infraOwnerAuthorizer
 }
 
 func NewProviderService(
-	withReadUoW, withWriteUoW WithProviderUoW,
-	authorizer InfraOwnerAuthorizer,
+	withReadUoW, withWriteUoW withProviderUoWFunc,
+	authorizer infraOwnerAuthorizer,
 ) *ProviderService {
 	return &ProviderService{
 		withUoW:    withReadUoW,

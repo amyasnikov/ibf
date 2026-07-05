@@ -17,7 +17,7 @@ type InfraUoW interface {
 	PermissionRepo() repository.PermissionRepository
 }
 
-type WithInfraUoW func(context.Context, func(InfraUoW) error) error
+type withInfraUoWFunc func(context.Context, func(InfraUoW) error) error
 
 type InfraTenantUoW interface {
 	service.BaseUoW
@@ -29,9 +29,9 @@ type InfraTenantUoW interface {
 	PermissionRepo() repository.PermissionRepository
 }
 
-type WithInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error
+type withInfraTenantUoWFunc func(context.Context, func(InfraTenantUoW) error) error
 
-type OwnerGranteeAuthorizer interface {
+type ownerGranteeAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,
 		repo repository.PermissionRepository,
@@ -48,4 +48,4 @@ type OwnerGranteeAuthorizer interface {
 	) error
 }
 
-type WithIaCApplier func(context.Context, domaininfra.Infra, func(iac.IaCTenantApplier) error) error
+type withIaCApplier func(context.Context, domaininfra.Infra, func(iac.IaCTenantApplier) error) error

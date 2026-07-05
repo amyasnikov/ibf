@@ -141,7 +141,7 @@ func (u fakeAuthUoW) Rollback(ctx context.Context) error { return nil }
 func (u fakeAuthUoW) UserRepo() repository.UserRepository       { return u.userRepo }
 func (u fakeAuthUoW) SessionRepo() repository.SessionRepository { return u.sessionRepo }
 
-func withAuthUoW(uow AuthUoW, err error) WithAuthUoW {
+func withAuthUoW(uow AuthUoW, err error) withAuthUoWFunc {
 	return func(ctx context.Context, fn func(AuthUoW) error) error {
 		if err != nil {
 			return err
@@ -164,7 +164,7 @@ func (u fakeUserUoW) Rollback(ctx context.Context) error { return nil }
 func (u fakeUserUoW) UserRepo() repository.UserRepository { return u.userRepo }
 func (u fakeUserUoW) TeamRepo() repository.TeamRepository { return u.teamRepo }
 
-func withUserUoW(uow UserUoW, err error) WithUserUoW {
+func withUserUoW(uow UserUoW, err error) withUserUoWFunc {
 	return func(ctx context.Context, fn func(UserUoW) error) error {
 		if err != nil {
 			return err
@@ -290,7 +290,7 @@ func (u fakeTeamUoW) Rollback(ctx context.Context) error { return nil }
 
 func (u fakeTeamUoW) TeamRepo() repository.TeamRepository { return u.teamRepo }
 
-func withTeamUoW(uow TeamUoW, err error) WithTeamUoW {
+func withTeamUoW(uow TeamUoW, err error) withTeamUoWFunc {
 	return func(ctx context.Context, fn func(TeamUoW) error) error {
 		if err != nil {
 			return err

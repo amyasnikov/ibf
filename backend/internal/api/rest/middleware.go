@@ -12,7 +12,7 @@ import (
 
 const sessionCookieName = "session_id"
 
-func AuthMiddleware(authSvc AuthService) gin.HandlerFunc {
+func AuthMiddleware(authSvc authService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		sessionID, err := c.Cookie(sessionCookieName)
 		if err != nil || sessionID == "" {

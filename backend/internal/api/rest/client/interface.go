@@ -11,17 +11,17 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
-type InfraService interface {
+type infraService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.Infra], error)
 	GetByID(ctx context.Context, id int64) (infra.Infra, error)
 }
 
-type InfraTenantService interface {
+type infraTenantService interface {
 	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraTenant], error)
 	GetByID(ctx context.Context, id int64) (infra.InfraTenant, error)
 }
 
-type ProviderTypeService interface {
+type providerTypeService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -31,7 +31,7 @@ type ProviderTypeService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (provider.ProviderType, error)
 }
 
-type ProviderService interface {
+type providerService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -41,7 +41,7 @@ type ProviderService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (provider.Provider, error)
 }
 
-type BlockTemplateService interface {
+type blockTemplateService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
@@ -51,7 +51,7 @@ type BlockTemplateService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (block.BlockTemplate, error)
 }
 
-type BlockService interface {
+type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,

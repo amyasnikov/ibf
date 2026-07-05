@@ -25,10 +25,10 @@ func (a *CalcDiffArgs) SetJobID(id int64) {
 
 type CalcDiffWorker struct {
 	river.WorkerDefaults[CalcDiffArgs]
-	applyService TenantApplyService
+	applyService tenantApplyService
 }
 
-func NewCalcDiffWorker(applyService TenantApplyService) *CalcDiffWorker {
+func NewCalcDiffWorker(applyService tenantApplyService) *CalcDiffWorker {
 	return &CalcDiffWorker{applyService: applyService}
 }
 
@@ -53,10 +53,10 @@ func (a *ApplyArgs) SetJobID(id int64) {
 
 type ApplyWorker struct {
 	river.WorkerDefaults[ApplyArgs]
-	applyService TenantApplyService
+	applyService tenantApplyService
 }
 
-func NewApplyWorker(applyService TenantApplyService) *ApplyWorker {
+func NewApplyWorker(applyService tenantApplyService) *ApplyWorker {
 	return &ApplyWorker{applyService: applyService}
 }
 

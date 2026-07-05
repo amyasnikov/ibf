@@ -140,7 +140,7 @@ func (u fakeProviderTypeUoW) InfraRepo() repository.InfraRepository {
 	return u.infraRepo
 }
 
-func withProviderTypeUoW(uow ProviderTypeUoW, err error) WithProviderTypeUoW {
+func withProviderTypeUoW(uow ProviderTypeUoW, err error) withProviderTypeUoWFunc {
 	return func(ctx context.Context, fn func(ProviderTypeUoW) error) error {
 		if err != nil {
 			return err

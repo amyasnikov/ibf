@@ -23,10 +23,10 @@ var ErrJob = errors.New("job error")
 // Wraps job execution with Job DB object. Inserts logger into context.
 type JobLogMiddleware struct {
 	river.MiddlewareDefaults
-	withUoWTX WithJobUoW
+	withUoWTX withJobUoW
 }
 
-func NewJobLogMiddleware(withUoWTX WithJobUoW) *JobLogMiddleware {
+func NewJobLogMiddleware(withUoWTX withJobUoW) *JobLogMiddleware {
 	return &JobLogMiddleware{
 		withUoWTX: withUoWTX,
 	}

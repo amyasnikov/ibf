@@ -12,11 +12,11 @@ import (
 var ErrInvalidCredentials = meta.NewAuthenticationError("invalid credentials")
 
 type AuthService struct {
-	withUoW   WithAuthUoW
-	withUoWTX WithAuthUoW
+	withUoW   withAuthUoWFunc
+	withUoWTX withAuthUoWFunc
 }
 
-func NewAuthService(withReadUoW, withWriteUoW WithAuthUoW) *AuthService {
+func NewAuthService(withReadUoW, withWriteUoW withAuthUoWFunc) *AuthService {
 	return &AuthService{
 		withUoW:   withReadUoW,
 		withUoWTX: withWriteUoW,

@@ -11,15 +11,15 @@ import (
 )
 
 type DataFileService struct {
-	withUoW    WithDataFileUoW
-	withUoWTX  WithDataFileUoW
-	authorizer InfraOwnerAuthorizer
+	withUoW    withDataFileUoWFunc
+	withUoWTX  withDataFileUoWFunc
+	authorizer infraOwnerAuthorizer
 }
 
 func NewDataFileService(
-	withReadUoW WithDataFileUoW,
-	withWriteUoW WithDataFileUoW,
-	authorizer InfraOwnerAuthorizer,
+	withReadUoW withDataFileUoWFunc,
+	withWriteUoW withDataFileUoWFunc,
+	authorizer infraOwnerAuthorizer,
 ) *DataFileService {
 	return &DataFileService{
 		withUoW:    withReadUoW,

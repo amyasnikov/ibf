@@ -7,11 +7,11 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type SyncService interface {
+type syncService interface {
 	Sync(ctx context.Context, logger portslogger.Logger, datasourceId int64) error
 }
 
-type ProviderTypeSchemaSyncService interface {
+type providerTypeSchemaSyncService interface {
 	SyncProviderTypeSchema(
 		ctx context.Context,
 		logger portslogger.Logger,
@@ -19,20 +19,20 @@ type ProviderTypeSchemaSyncService interface {
 	) error
 }
 
-type TenantApplyService interface {
+type tenantApplyService interface {
 	CalcDiff(ctx context.Context, tenantID, userID int64, blockIDs []int64) error
 	Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error
 }
 
-type BaseUoW interface {
+type baseUoW interface {
 	Begin(ctx context.Context) error
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
 }
 
 type JobUoW interface {
-	BaseUoW
+	baseUoW
 	JobRepo() repository.JobRepository
 }
 
-type WithJobUoW func(context.Context, func(JobUoW) error) error
+type withJobUoW func(context.Context, func(JobUoW) error) error

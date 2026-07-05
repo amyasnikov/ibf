@@ -23,10 +23,10 @@ func (a *SyncArgs) SetJobID(id int64) {
 
 type SyncWorker struct {
 	river.WorkerDefaults[SyncArgs]
-	syncService SyncService
+	syncService syncService
 }
 
-func NewSyncWorker(syncService SyncService) *SyncWorker {
+func NewSyncWorker(syncService syncService) *SyncWorker {
 	return &SyncWorker{
 		syncService: syncService,
 	}
