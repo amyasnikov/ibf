@@ -97,7 +97,7 @@ func (c WorkerConfig) buildApplyService(pool *pgxpool.Pool) *svcinfra.ApplyServi
 	return svcinfra.NewApplyService(
 		withUoW,
 		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			if portsiac.AdapterType(infra.Type) != portsiac.TerraformAdapterType {
+			if infra.Type != domaininfra.InfraTypeTerraform {
 				return fmt.Errorf("unsupported iac adapter %q", infra.Type)
 			}
 			terraformAdapter, err := iac.NewTerraformAdapter(infra.Executable, nil)
