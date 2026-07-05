@@ -97,6 +97,7 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,

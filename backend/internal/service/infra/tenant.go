@@ -3,29 +3,37 @@ package infra
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
 type InfraTenantService struct {
 	withUoW    WithInfraTenantUoW
 	withUoWTX  WithInfraTenantUoW
-	authorizer OwnerAuthorizer
+	jobRunner  portsjobrunner.JobRunner
+	authorizer OwnerGranteeAuthorizer
 }
 
 func NewInfraTenantService(
 	withReadUoW, withWriteUoW WithInfraTenantUoW,
-	authorizer OwnerAuthorizer,
+	jobRunner portsjobrunner.JobRunner,
+	authorizer OwnerGranteeAuthorizer,
 ) *InfraTenantService {
 	return &InfraTenantService{
 		withUoW:    withReadUoW,
 		withUoWTX:  withWriteUoW,
+		jobRunner:  jobRunner,
 		authorizer: authorizer,
 	}
 }
@@ -217,6 +225,68 @@ func (s *InfraTenantService) DeletePreview(
 			impact,
 		)
 		return nil
+	})
+	return res, e
+}
+
+func (s *InfraTenantService) ScheduleCalcDiff(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	blockIDs []int64,
+) (jobs.Job, error) {
+	return s.scheduleTenantJob(ctx, caller, id, &worker.CalcDiffArgs{
+		TenantID: id,
+		UserID:   caller.ID,
+		BlockIDs: blockIDs,
+	}, domainjob.WorkflowCalcDiff)
+}
+
+func (s *InfraTenantService) ScheduleApply(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	blockIDs []int64,
+) (jobs.Job, error) {
+	return s.scheduleTenantJob(ctx, caller, id, &worker.ApplyArgs{
+		TenantID: id,
+		UserID:   caller.ID,
+		BlockIDs: blockIDs,
+	}, domainjob.WorkflowApply)
+}
+
+func (s *InfraTenantService) scheduleTenantJob(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	args portsjobrunner.JobArgs,
+	workflow domainjob.Workflow,
+) (res jobs.Job, e error) {
+	if s.jobRunner == nil {
+		return jobs.Job{}, errors.New("job runner is not configured")
+	}
+	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
+			return err
+		}
+		jb, err := s.jobRunner.RunJob(ctx, args)
+		if err != nil {
+			return fmt.Errorf("failed to schedule %s job: %w", workflow, err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
 	})
 	return res, e
 }

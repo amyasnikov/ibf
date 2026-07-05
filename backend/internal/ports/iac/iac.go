@@ -9,12 +9,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
-type AdapterType string
-
-var (
-	TerraformAdapterType AdapterType = "terraform"
-)
-
 type Diff struct {
 	Text        string
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff

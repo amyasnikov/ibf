@@ -3,6 +3,7 @@ package infra
 import (
 	"context"
 
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -30,8 +31,15 @@ type InfraTenantUoW interface {
 
 type WithInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error
 
-type OwnerAuthorizer interface {
+type OwnerGranteeAuthorizer interface {
 	RequireOwner(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
+	RequireTenantGrantee(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -40,4 +48,4 @@ type OwnerAuthorizer interface {
 	) error
 }
 
-type withIaCApplier func(context.Context, iac.AdapterType, func(iac.IaCTenantApplier) error) error
+type WithIaCApplier func(context.Context, domaininfra.Infra, func(iac.IaCTenantApplier) error) error

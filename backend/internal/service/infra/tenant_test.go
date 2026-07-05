@@ -3,16 +3,21 @@ package infra
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
@@ -72,6 +77,7 @@ func TestInfraTenantService_Create(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -122,6 +128,7 @@ func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 
@@ -165,6 +172,7 @@ func TestInfraTenantService_List(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 
@@ -213,6 +221,7 @@ func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
 			svc := NewInfraTenantService(
 				withInfraTenantUoW(uow, nil),
 				withInfraTenantUoW(uow, nil),
+				nil,
 				fakeTenantAuthorizer{},
 			)
 
@@ -260,6 +269,7 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 	var request InfraTenantUpdateRequest
@@ -310,6 +320,7 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 	var request InfraTenantUpdateRequest
@@ -354,6 +365,7 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 	var request InfraTenantUpdateRequest
@@ -402,6 +414,7 @@ func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *test
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 	var request InfraTenantUpdateRequest
@@ -432,6 +445,7 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 
@@ -457,10 +471,11 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 			},
 			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
+				jobID := int64(11)
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					new(int64(11)),
+					&jobID,
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
@@ -478,6 +493,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 	name := "dev"
@@ -506,10 +522,11 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 			},
 			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 				assert.Equal(t, int64(30), tenantID)
+				jobID := int64(11)
 				return domaininfra.NewTenantLock(
 					tenantID,
 					infraTenantCaller.ID,
-					new(int64(11)),
+					&jobID,
 					domaininfra.TenantLockReasonApply,
 				), nil
 			},
@@ -522,6 +539,7 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 	svc := NewInfraTenantService(
 		withInfraTenantUoW(uow, nil),
 		withInfraTenantUoW(uow, nil),
+		nil,
 		fakeTenantAuthorizer{},
 	)
 
@@ -529,6 +547,216 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 
 	assertEntityLockedError(t, err)
 	assert.False(t, deleted)
+}
+
+func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		name     string
+		blockIDs []int64
+		wantNil  bool
+	}{
+		{name: "nil", wantNil: true},
+		{name: "empty", blockIDs: []int64{}},
+		{name: "targeted", blockIDs: []int64{10, 20}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := fakeInfraTenantRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+				},
+			}
+			var captured portsjobrunner.JobArgs
+			runner := fakeJobRunner{
+				runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+					captured = args
+					return domainjob.Job{
+						ID:       42,
+						Workflow: domainjob.WorkflowCalcDiff,
+						Status:   domainjob.JobStatusPending,
+					}, nil
+				},
+			}
+			authorized := false
+			svc := NewInfraTenantService(
+				withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+				withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+				runner,
+				fakeTenantAuthorizer{
+					requireTenantGranteeFunc: func(
+						ctx context.Context,
+						repo repository.PermissionRepository,
+						caller user.User,
+						entity authz.Entity,
+						opts ...authz.AuthorizerOption,
+					) error {
+						authorized = true
+						assert.Equal(t, int64(30), entity.GetID())
+						return nil
+					},
+				},
+			)
+
+			res, err := svc.ScheduleCalcDiff(ctx, infraTenantCaller, 30, tc.blockIDs)
+
+			assert.NoError(t, err)
+			assert.True(t, authorized)
+			assert.Equal(t, int64(42), res.ID)
+			assert.Equal(t, string(domainjob.WorkflowCalcDiff), res.Workflow)
+			args, ok := captured.(*worker.CalcDiffArgs)
+			require.True(t, ok)
+			assert.Equal(t, int64(30), args.TenantID)
+			assert.Equal(t, infraTenantCaller.ID, args.UserID)
+			if tc.wantNil {
+				assert.Nil(t, args.BlockIDs)
+			} else {
+				assert.Equal(t, tc.blockIDs, args.BlockIDs)
+			}
+		})
+	}
+}
+
+func TestInfraTenantService_ScheduleApply(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraTenantRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+		},
+	}
+	var captured portsjobrunner.JobArgs
+	runner := fakeJobRunner{
+		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+			captured = args
+			return domainjob.Job{ID: 43, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending}, nil
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		runner,
+		fakeTenantAuthorizer{},
+	)
+
+	res, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, []int64{10, 20})
+
+	assert.NoError(t, err)
+	assert.Equal(t, int64(43), res.ID)
+	assert.Equal(t, string(domainjob.WorkflowApply), res.Workflow)
+	args, ok := captured.(*worker.ApplyArgs)
+	require.True(t, ok)
+	assert.Equal(t, int64(30), args.TenantID)
+	assert.Equal(t, infraTenantCaller.ID, args.UserID)
+	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
+}
+
+func TestInfraTenantService_ScheduleApplyRejectsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraTenantRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+		},
+	}
+	ranJob := false
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeJobRunner{
+			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+				ranJob = true
+				return domainjob.Job{}, nil
+			},
+		},
+		fakeTenantAuthorizer{
+			requireTenantGranteeFunc: func(
+				ctx context.Context,
+				repo repository.PermissionRepository,
+				caller user.User,
+				entity authz.Entity,
+				opts ...authz.AuthorizerOption,
+			) error {
+				return meta.NewAuthorizationError("nope")
+			},
+		},
+	)
+
+	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+
+	assert.ErrorContains(t, err, "nope")
+	assert.False(t, ranJob)
+}
+
+func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraTenantRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+		},
+		getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
+			jobID := int64(11)
+			return domaininfra.NewTenantLock(
+				tenantID,
+				infraTenantCaller.ID,
+				&jobID,
+				domaininfra.TenantLockReasonApply,
+			), nil
+		},
+	}
+	ranJob := false
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeJobRunner{
+			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+				ranJob = true
+				return domainjob.Job{}, nil
+			},
+		},
+		fakeTenantAuthorizer{},
+	)
+
+	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+
+	assertEntityLockedError(t, err)
+	assert.False(t, ranJob)
+}
+
+func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	repo := fakeInfraTenantRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+		},
+	}
+	svc := NewInfraTenantService(
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		withInfraTenantUoW(fakeInfraTenantUoW{tenantRepo: repo}, nil),
+		fakeJobRunner{
+			runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+				return domainjob.Job{}, errors.New("runner failed")
+			},
+		},
+		fakeTenantAuthorizer{},
+	)
+
+	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+
+	assert.ErrorContains(t, err, "runner failed")
 }
 
 type expectedError interface {

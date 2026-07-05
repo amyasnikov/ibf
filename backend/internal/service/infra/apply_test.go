@@ -41,7 +41,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		savedFields    []repository.InfraTenantField
 		updatedBlocks  []domainblock.Block
 		updatedFields  []repository.BlockField
-		gotAdapterType portsiac.AdapterType
+		gotInfraType   domaininfra.InfraType
 	)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
@@ -78,8 +78,8 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
-			gotAdapterType = adapterType
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+			gotInfraType = infra.Type
 			return fn(fakeTenantApplier{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
@@ -94,7 +94,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	assert.False(t, gotLock.CreatedAt.IsZero())
 	assert.True(t, gotLock.ExpiresAt.After(gotLock.CreatedAt))
 	assert.Equal(t, tenantID, releasedTenant)
-	assert.Equal(t, portsiac.TerraformAdapterType, gotAdapterType)
+	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
 	assert.Equal(t, diff.Text, savedTenant.LastDiff)
 	require.NotNil(t, savedTenant.LastDiffAt)
@@ -158,7 +158,7 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{diff: diff})
 		},
 	}
@@ -203,7 +203,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{err: adapterErr})
 		},
 	}
@@ -232,7 +232,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		savedFields    []repository.InfraTenantField
 		updatedBlocks  []domainblock.Block
 		updatedFields  []repository.BlockField
-		gotAdapterType portsiac.AdapterType
+		gotInfraType   domaininfra.InfraType
 	)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
@@ -269,8 +269,8 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
-			gotAdapterType = adapterType
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+			gotInfraType = infra.Type
 			return fn(fakeTenantApplier{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
@@ -285,7 +285,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	assert.False(t, gotLock.CreatedAt.IsZero())
 	assert.True(t, gotLock.ExpiresAt.After(gotLock.CreatedAt))
 	assert.Equal(t, tenantID, releasedTenant)
-	assert.Equal(t, portsiac.TerraformAdapterType, gotAdapterType)
+	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
 	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, savedFields)
 	require.Len(t, updatedBlocks, 2)
@@ -339,7 +339,7 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{})
 		},
 	}
@@ -390,7 +390,7 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: withInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, adapterType portsiac.AdapterType, fn func(portsiac.IaCTenantApplier) error) error {
+		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			return fn(fakeTenantApplier{err: adapterErr})
 		},
 	}

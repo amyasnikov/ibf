@@ -11,10 +11,13 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/service/data"
+	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
@@ -68,6 +71,9 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) (*river.Workers, error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
+	applyService := c.buildApplyService(pool)
+	river.AddWorker(workers, worker.NewCalcDiffWorker(applyService))
+	river.AddWorker(workers, worker.NewApplyWorker(applyService))
 	schemaSyncWorker, err := c.buildProviderTypeSchemaSyncWorker(pool)
 	if err != nil {
 		return nil, err
@@ -82,6 +88,25 @@ func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 	})
 	svc := data.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
 	return worker.NewSyncWorker(svc)
+}
+
+func (c WorkerConfig) buildApplyService(pool *pgxpool.Pool) *svcinfra.ApplyService {
+	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+		return db.NewPgUoW(conn)
+	})
+	return svcinfra.NewApplyService(
+		withUoW,
+		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+			if infra.Type != domaininfra.InfraTypeTerraform {
+				return fmt.Errorf("unsupported iac adapter %q", infra.Type)
+			}
+			terraformAdapter, err := iac.NewTerraformAdapter(infra.Executable, nil)
+			if err != nil {
+				return err
+			}
+			return fn(terraformAdapter)
+		},
+	)
 }
 
 func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(

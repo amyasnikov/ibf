@@ -5,10 +5,12 @@ import (
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 
@@ -384,6 +386,13 @@ type fakeTenantAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+	requireTenantGranteeFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 }
 
 func (f fakeTenantAuthorizer) RequireOwner(
@@ -397,4 +406,28 @@ func (f fakeTenantAuthorizer) RequireOwner(
 		return f.requireOwnerFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
+}
+
+func (f fakeTenantAuthorizer) RequireTenantGrantee(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireTenantGranteeFunc != nil {
+		return f.requireTenantGranteeFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}
+
+type fakeJobRunner struct {
+	runJobFunc func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error)
+}
+
+func (f fakeJobRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+	if f.runJobFunc != nil {
+		return f.runJobFunc(ctx, args)
+	}
+	panic("RunJob not implemented")
 }
