@@ -2,10 +2,8 @@
 
 
 * Introduce secrets
-* Introduce swagger
 * check out SQL queries for checking permissions. Perhaps some indices are required.
-* Update queries - add list of the fields to update effectively updating only the fields that were specified in PATCH
-
+* auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
 
 ## Big features
 
