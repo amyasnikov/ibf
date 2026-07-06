@@ -23,9 +23,8 @@ services:
     env_file:
       - .env
     volumes:
-      - ./.air.api.toml:/app/.air.api.toml
-      - ../backend:/app
-    command: ["air", "-c", ".air.api.toml"]
+      - ../dist:/dist:ro
+    command: ["/dist/iacinator-dev", "runweb", "--bind", "0.0.0.0:8009"]
     ports:
       - "8009:8009"
 
@@ -39,9 +38,8 @@ services:
     env_file:
       - .env
     volumes:
-      - ./.air.worker.toml:/app/.air.worker.toml
-      - ../backend:/app
-    command: ["air", "-c", ".air.worker.toml"]
+      - ../dist:/dist:ro
+    command: ["/dist/iacinator-dev", "runworker"]
 
 volumes:
   db_data:

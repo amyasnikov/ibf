@@ -1,6 +1,8 @@
 package rest
 
 import (
+	_ "embed"
+
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
@@ -10,6 +12,9 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 	"github.com/amyasnikov/iacinator/internal/service/provider"
 )
+
+//go:embed swagger.json
+var OpenAPISpec []byte
 
 type MessageResponse struct {
 	Message string `json:"message"`
