@@ -13,8 +13,8 @@ func TestEmbeddedOpenAPISpec(t *testing.T) {
 	if err := json.Unmarshal(OpenAPISpec, &spec); err != nil {
 		t.Fatalf("unmarshal embedded OpenAPI spec: %v", err)
 	}
-	if spec.OpenAPI != "3.1.0" {
-		t.Fatalf("openapi = %q, want 3.1.0", spec.OpenAPI)
+	if spec.OpenAPI != "3.0.3" {
+		t.Fatalf("openapi = %q, want 3.0.3", spec.OpenAPI)
 	}
 	for _, path := range []string{"/login", "/infras", "/blocks/{id}"} {
 		if _, ok := spec.Paths[path]; !ok {

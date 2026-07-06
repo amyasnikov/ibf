@@ -3,8 +3,10 @@ services:
     image: postgres:17
     env_file:
       - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-${POSTGRES_USER}}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -18,17 +20,19 @@ services:
       context: ../backend
       dockerfile: ../development/Dockerfile
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - .env
+    environment:
+      ICN_DBURL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-${POSTGRES_USER}}?sslmode=disable
     volumes:
       - ../dist:/dist:ro
     command: ["/dist/iacinator-dev", "runweb", "--bind", "0.0.0.0:8009"]
     ports:
       - "8009:8009"
 
-  worker:
+  migrate:
     build:
       context: ../backend
       dockerfile: ../development/Dockerfile
@@ -37,6 +41,23 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    environment:
+      ICN_DBURL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-${POSTGRES_USER}}?sslmode=disable
+    volumes:
+      - ../dist:/dist:ro
+    command: ["/dist/iacinator-dev", "migrate", "up"]
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: ../development/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      ICN_DBURL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-${POSTGRES_USER}}?sslmode=disable
     volumes:
       - ../dist:/dist:ro
     command: ["/dist/iacinator-dev", "runworker"]
