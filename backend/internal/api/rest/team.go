@@ -18,6 +18,20 @@ func NewTeamController(svc teamService) *TeamController {
 	return &TeamController{svc: svc}
 }
 
+// list lists teams.
+//
+// @Summary List teams
+// @Tags teams
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param short_name query string false "Short name filter"
+// @Success 200 {object} TeamListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams [get]
 func (ctrl *TeamController) list(r gin.IRouter) {
 	r.GET("/teams", func(c *gin.Context) {
 		var query queryparams.TeamQuery
@@ -39,6 +53,16 @@ func (ctrl *TeamController) list(r gin.IRouter) {
 	})
 }
 
+// getByID gets a team.
+//
+// @Summary Get team
+// @Tags teams
+// @Produce json
+// @Param id path int true "Team ID"
+// @Success 200 {object} auth.TeamDTO
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id} [get]
 func (ctrl *TeamController) getByID(r gin.IRouter) {
 	r.GET("/teams/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -54,6 +78,17 @@ func (ctrl *TeamController) getByID(r gin.IRouter) {
 	})
 }
 
+// create creates a team.
+//
+// @Summary Create team
+// @Tags teams
+// @Accept json
+// @Produce json
+// @Param request body auth.TeamCreateRequest true "Team"
+// @Success 201 {object} auth.TeamCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams [post]
 func (ctrl *TeamController) create(r gin.IRouter) {
 	r.POST("/teams", handler(func(c *gin.Context, caller user.User) error {
 		var request auth.TeamCreateRequest
@@ -69,6 +104,18 @@ func (ctrl *TeamController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates a team.
+//
+// @Summary Update team
+// @Tags teams
+// @Accept json
+// @Produce json
+// @Param id path int true "Team ID"
+// @Param request body auth.TeamUpdateRequest true "Team patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id} [patch]
 func (ctrl *TeamController) update(r gin.IRouter) {
 	r.PATCH("/teams/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request auth.TeamUpdateRequest
@@ -79,11 +126,20 @@ func (ctrl *TeamController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "team updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "team updated"})
 		return nil
 	}))
 }
 
+// delete deletes a team.
+//
+// @Summary Delete team
+// @Tags teams
+// @Param id path int true "Team ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id} [delete]
 func (ctrl *TeamController) delete(r gin.IRouter) {
 	r.DELETE("/teams/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -95,6 +151,16 @@ func (ctrl *TeamController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews team deletion.
+//
+// @Summary Preview team deletion
+// @Tags teams
+// @Produce json
+// @Param id path int true "Team ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/delete-preview [get]
 func (ctrl *TeamController) deletePreview(r gin.IRouter) {
 	r.GET("/teams/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
@@ -106,6 +172,16 @@ func (ctrl *TeamController) deletePreview(r gin.IRouter) {
 	}))
 }
 
+// listMembers lists team members.
+//
+// @Summary List team members
+// @Tags teams
+// @Produce json
+// @Param id path int true "Team ID"
+// @Success 200 {array} auth.UserDTO
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/members [get]
 func (ctrl *TeamController) listMembers(r gin.IRouter) {
 	r.GET("/teams/:id/members", func(c *gin.Context) {
 		id := extractID(c)
@@ -121,6 +197,18 @@ func (ctrl *TeamController) listMembers(r gin.IRouter) {
 	})
 }
 
+// addMembers adds team members.
+//
+// @Summary Add team members
+// @Tags teams
+// @Accept json
+// @Produce json
+// @Param id path int true "Team ID"
+// @Param request body auth.TeamMembersRequest true "Members"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/members [post]
 func (ctrl *TeamController) addMembers(r gin.IRouter) {
 	r.POST("/teams/:id/members", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request auth.TeamMembersRequest
@@ -131,11 +219,22 @@ func (ctrl *TeamController) addMembers(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "members added"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "members added"})
 		return nil
 	}))
 }
 
+// removeMembers removes team members.
+//
+// @Summary Remove team members
+// @Tags teams
+// @Accept json
+// @Param id path int true "Team ID"
+// @Param request body auth.TeamMembersRequest true "Members"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/members [delete]
 func (ctrl *TeamController) removeMembers(r gin.IRouter) {
 	r.DELETE("/teams/:id/members", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request auth.TeamMembersRequest

@@ -7,6 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"github.com/amyasnikov/iacinator/internal/api/rest"
 	restclient "github.com/amyasnikov/iacinator/internal/api/rest/client"
@@ -58,9 +60,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 		r.Use(rest.CORSMiddleware(c.CORSAllowedOrigins))
 	}
 
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"healthy": true})
-	})
+	c.addPublicRoutes(r)
 
 	// Auth service (needed for middleware and login/logout routes)
 	authSvc := c.buildAuthService(pool)
@@ -93,6 +93,26 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
+}
+
+func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"healthy": true})
+	})
+	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
+	serveSwagger := func(c *gin.Context) {
+		switch c.Param("any") {
+		case "", "/":
+			c.Request.URL.Path = "/swagger/index.html"
+			c.Request.RequestURI = "/swagger/index.html"
+		case "/openapi.json":
+			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
+			return
+		}
+		swaggerHandler(c)
+	}
+	r.GET("/swagger", serveSwagger)
+	r.GET("/swagger/*any", serveSwagger)
 }
 
 func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {

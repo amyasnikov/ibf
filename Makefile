@@ -1,0 +1,26 @@
+BACKEND_DIR := backend
+DIST_DIR := dist
+APP := iacinator
+
+.PHONY: build build-dev build-prod dev-build production-build openapi test test-unit test-integration
+
+build: build-dev
+
+dev-build: build-dev
+
+production-build: build-prod
+
+build-dev: openapi | $(DIST_DIR)
+	go -C $(BACKEND_DIR) build -o ../$(DIST_DIR)/$(APP)-dev ./cmd
+
+build-prod: openapi | $(DIST_DIR)
+	CGO_ENABLED=0 go -C $(BACKEND_DIR) build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o ../$(DIST_DIR)/$(APP) ./cmd
+
+openapi:
+	go -C $(BACKEND_DIR) generate ./cmd
+
+test:
+	go -C $(BACKEND_DIR) test -tags=integration ./...
+
+$(DIST_DIR):
+	mkdir -p $(DIST_DIR)

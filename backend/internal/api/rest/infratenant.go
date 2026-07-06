@@ -18,6 +18,21 @@ func NewInfraTenantController(svc infraTenantService) *InfraTenantController {
 	return &InfraTenantController{svc: svc}
 }
 
+// list lists tenants.
+//
+// @Summary List tenants
+// @Tags tenants
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param infra_id query int false "Infra filter"
+// @Param name query string false "Name filter"
+// @Success 200 {object} InfraTenantListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants [get]
 func (ctrl *InfraTenantController) list(r gin.IRouter) {
 	r.GET("/tenants", func(c *gin.Context) {
 		var query queryparams.InfraTenantQuery
@@ -39,6 +54,16 @@ func (ctrl *InfraTenantController) list(r gin.IRouter) {
 	})
 }
 
+// getByID gets a tenant.
+//
+// @Summary Get tenant
+// @Tags tenants
+// @Produce json
+// @Param id path int true "Tenant ID"
+// @Success 200 {object} infra.InfraTenant
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id} [get]
 func (ctrl *InfraTenantController) getByID(r gin.IRouter) {
 	r.GET("/tenants/:id", func(c *gin.Context) {
 		id := extractID(c)
@@ -54,6 +79,17 @@ func (ctrl *InfraTenantController) getByID(r gin.IRouter) {
 	})
 }
 
+// create creates a tenant.
+//
+// @Summary Create tenant
+// @Tags tenants
+// @Accept json
+// @Produce json
+// @Param request body infra.InfraTenantCreateRequest true "Tenant"
+// @Success 201 {object} infra.InfraTenantCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants [post]
 func (ctrl *InfraTenantController) create(r gin.IRouter) {
 	r.POST("/tenants", handler(func(c *gin.Context, caller user.User) error {
 		var request infra.InfraTenantCreateRequest
@@ -69,6 +105,18 @@ func (ctrl *InfraTenantController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates a tenant.
+//
+// @Summary Update tenant
+// @Tags tenants
+// @Accept json
+// @Produce json
+// @Param id path int true "Tenant ID"
+// @Param request body infra.InfraTenantUpdateRequest true "Tenant patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id} [patch]
 func (ctrl *InfraTenantController) update(r gin.IRouter) {
 	r.PATCH("/tenants/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request infra.InfraTenantUpdateRequest
@@ -78,11 +126,20 @@ func (ctrl *InfraTenantController) update(r gin.IRouter) {
 		if err := ctrl.svc.Update(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "tenant updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "tenant updated"})
 		return nil
 	}))
 }
 
+// delete deletes a tenant.
+//
+// @Summary Delete tenant
+// @Tags tenants
+// @Param id path int true "Tenant ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id} [delete]
 func (ctrl *InfraTenantController) delete(r gin.IRouter) {
 	r.DELETE("/tenants/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		if err := ctrl.svc.Delete(c.Request.Context(), caller, id); err != nil {
@@ -93,6 +150,16 @@ func (ctrl *InfraTenantController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews tenant deletion.
+//
+// @Summary Preview tenant deletion
+// @Tags tenants
+// @Produce json
+// @Param id path int true "Tenant ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id}/delete-preview [get]
 func (ctrl *InfraTenantController) deletePreview(r gin.IRouter) {
 	r.GET("/tenants/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
@@ -104,6 +171,18 @@ func (ctrl *InfraTenantController) deletePreview(r gin.IRouter) {
 	}))
 }
 
+// calcDiff schedules diff calculation.
+//
+// @Summary Schedule tenant diff
+// @Tags tenants
+// @Accept json
+// @Produce json
+// @Param id path int true "Tenant ID"
+// @Param request body infra.InfraTenantApplyRequest false "Block filter"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id}/calcdiff [post]
 func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
 	r.POST("/tenants/:id/calcdiff", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request infra.InfraTenantApplyRequest
@@ -119,6 +198,18 @@ func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
 	}))
 }
 
+// apply schedules tenant apply.
+//
+// @Summary Schedule tenant apply
+// @Tags tenants
+// @Accept json
+// @Produce json
+// @Param id path int true "Tenant ID"
+// @Param request body infra.InfraTenantApplyRequest false "Block filter"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /tenants/{id}/apply [post]
 func (ctrl *InfraTenantController) apply(r gin.IRouter) {
 	r.POST("/tenants/:id/apply", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request infra.InfraTenantApplyRequest

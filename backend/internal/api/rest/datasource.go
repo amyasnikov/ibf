@@ -20,6 +20,22 @@ func NewDataSourceController(svc dataSourceService) *DataSourceController {
 	}
 }
 
+// list lists data sources for a team.
+//
+// @Summary List data sources
+// @Tags datasources
+// @Produce json
+// @Param id path int true "Team ID"
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param name query string false "Name filter"
+// @Param type query string false "Type filter"
+// @Success 200 {object} DataSourceListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/datasources [get]
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
 		var query queryparams.DataSourceQuery
@@ -39,6 +55,16 @@ func (ctrl *DataSourceController) list(r gin.IRouter) {
 	}))
 }
 
+// getByID gets a data source.
+//
+// @Summary Get data source
+// @Tags datasources
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Success 200 {object} data.DataSource
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id} [get]
 func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 	r.GET("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
@@ -50,6 +76,18 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 	}))
 }
 
+// create creates a data source.
+//
+// @Summary Create data source
+// @Tags datasources
+// @Accept json
+// @Produce json
+// @Param id path int true "Team ID"
+// @Param request body data.DataSourceCreateRequest true "Data source"
+// @Success 201 {object} data.DataSourceCreateResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /teams/{id}/datasources [post]
 func (ctrl *DataSourceController) create(r gin.IRouter) {
 	r.POST("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
 		var request data.DataSourceCreateRequest
@@ -65,6 +103,18 @@ func (ctrl *DataSourceController) create(r gin.IRouter) {
 	}))
 }
 
+// update updates a data source.
+//
+// @Summary Update data source
+// @Tags datasources
+// @Accept json
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Param request body data.DataSourceUpdateRequest true "Data source patch"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id} [patch]
 func (ctrl *DataSourceController) update(r gin.IRouter) {
 	r.PATCH("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		var request data.DataSourceUpdateRequest
@@ -75,11 +125,20 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "data source updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "data source updated"})
 		return nil
 	}))
 }
 
+// delete deletes a data source.
+//
+// @Summary Delete data source
+// @Tags datasources
+// @Param id path int true "Data source ID"
+// @Success 204
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id} [delete]
 func (ctrl *DataSourceController) delete(r gin.IRouter) {
 	r.DELETE("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		err := ctrl.svc.Delete(c.Request.Context(), caller, id)
@@ -91,6 +150,16 @@ func (ctrl *DataSourceController) delete(r gin.IRouter) {
 	}))
 }
 
+// deletePreview previews data source deletion.
+//
+// @Summary Preview data source deletion
+// @Tags datasources
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Success 200 {object} DeletePreviewResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id}/delete-preview [get]
 func (ctrl *DataSourceController) deletePreview(r gin.IRouter) {
 	r.GET("/datasources/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
@@ -102,6 +171,16 @@ func (ctrl *DataSourceController) deletePreview(r gin.IRouter) {
 	}))
 }
 
+// scheduleSync schedules data source sync.
+//
+// @Summary Schedule data source sync
+// @Tags datasources
+// @Produce json
+// @Param id path int true "Data source ID"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /datasources/{id}/sync [post]
 func (ctrl *DataSourceController) scheduleSync(r gin.IRouter) {
 	r.POST("/datasources/:id/sync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		job, err := ctrl.svc.ScheduleSync(c.Request.Context(), caller, id)
