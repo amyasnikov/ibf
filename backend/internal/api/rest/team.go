@@ -126,7 +126,7 @@ func (ctrl *TeamController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "team updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "team updated"})
 		return nil
 	}))
 }
@@ -219,7 +219,7 @@ func (ctrl *TeamController) addMembers(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "members added"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "members added"})
 		return nil
 	}))
 }

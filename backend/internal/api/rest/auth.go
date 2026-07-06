@@ -56,12 +56,12 @@ func (ctrl *AuthController) logout(r gin.IRouter) {
 	r.POST("/logout", func(c *gin.Context) {
 		sessionID, err := c.Cookie(sessionCookieName)
 		if err != nil || sessionID == "" {
-			c.JSON(http.StatusOK, gin.H{"message": "logged out"})
+			c.JSON(http.StatusOK, MessageResponse{Message: "logged out"})
 			return
 		}
 		_ = ctrl.svc.Logout(c.Request.Context(), sessionID)
 		clearSessionCookie(c)
-		c.JSON(http.StatusOK, gin.H{"message": "logged out"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "logged out"})
 	})
 }
 

@@ -16,10 +16,6 @@ import (
 //go:embed swagger.json
 var OpenAPISpec []byte
 
-type MessageResponse struct {
-	Message string `json:"message"`
-}
-
 type UserListResponse = service.ListContainer[auth.UserDTO]
 type TeamListResponse = service.ListContainer[auth.TeamDTO]
 type InfraListResponse = service.ListContainer[infra.Infra]

@@ -125,7 +125,7 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "data source updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "data source updated"})
 		return nil
 	}))
 }

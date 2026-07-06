@@ -124,7 +124,7 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "data file updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "data file updated"})
 		return nil
 	}))
 }

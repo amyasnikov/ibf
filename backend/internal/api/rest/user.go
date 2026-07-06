@@ -148,7 +148,7 @@ func (ctrl *UserController) update(r gin.IRouter) {
 			handleError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "user updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "user updated"})
 	})
 }
 

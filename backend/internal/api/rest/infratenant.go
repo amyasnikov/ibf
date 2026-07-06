@@ -126,7 +126,7 @@ func (ctrl *InfraTenantController) update(r gin.IRouter) {
 		if err := ctrl.svc.Update(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "tenant updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "tenant updated"})
 		return nil
 	}))
 }

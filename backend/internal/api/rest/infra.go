@@ -127,7 +127,7 @@ func (ctrl *InfraController) update(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "infra updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "infra updated"})
 		return nil
 	}))
 }

@@ -122,7 +122,7 @@ func (ctrl *ProviderController) update(r gin.IRouter) {
 		if err := ctrl.svc.Update(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "provider updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "provider updated"})
 		return nil
 	}))
 }

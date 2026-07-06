@@ -60,17 +60,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 		r.Use(rest.CORSMiddleware(c.CORSAllowedOrigins))
 	}
 
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"healthy": true})
-	})
-	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
-	r.GET("/swagger/*any", func(c *gin.Context) {
-		if c.Param("any") == "/openapi.json" {
-			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
-			return
-		}
-		swaggerHandler(c)
-	})
+	c.addPublicRoutes(r)
 
 	// Auth service (needed for middleware and login/logout routes)
 	authSvc := c.buildAuthService(pool)
@@ -103,6 +93,20 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
+}
+
+func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"healthy": true})
+	})
+	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
+	r.GET("/swagger/*any", func(c *gin.Context) {
+		if c.Param("any") == "/openapi.json" {
+			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
+			return
+		}
+		swaggerHandler(c)
+	})
 }
 
 func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {

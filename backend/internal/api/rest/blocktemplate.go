@@ -121,7 +121,7 @@ func (ctrl *BlockTemplateController) update(r gin.IRouter) {
 		if err := ctrl.svc.Update(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "block template updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "block template updated"})
 		return nil
 	}))
 }
