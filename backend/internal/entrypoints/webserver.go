@@ -100,13 +100,19 @@ func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
 		c.JSON(http.StatusOK, gin.H{"healthy": true})
 	})
 	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
-	r.GET("/swagger/*any", func(c *gin.Context) {
-		if c.Param("any") == "/openapi.json" {
+	serveSwagger := func(c *gin.Context) {
+		switch c.Param("any") {
+		case "", "/":
+			c.Request.URL.Path = "/swagger/index.html"
+			c.Request.RequestURI = "/swagger/index.html"
+		case "/openapi.json":
 			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
 			return
 		}
 		swaggerHandler(c)
-	})
+	}
+	r.GET("/swagger", serveSwagger)
+	r.GET("/swagger/*any", serveSwagger)
 }
 
 func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {
