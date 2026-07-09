@@ -139,7 +139,7 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 			path:       fmt.Sprintf("/api/v1/jobs/%d/delete-preview", s.ids.jobID),
 			entityType: meta.EntityTypeJob,
 			id:         s.ids.jobID,
-			label:      "sync",
+			label:      "datasource_sync",
 		},
 	}
 
@@ -266,7 +266,7 @@ func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
 		`INSERT INTO jobs (workflow, status)
 		 VALUES ($1, $2)
 		 RETURNING id`,
-		"sync",
+		"datasource_sync",
 		"queued",
 	).Scan(&ids.jobID))
 

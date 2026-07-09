@@ -14,7 +14,7 @@ type SyncArgs struct {
 }
 
 func (a SyncArgs) Kind() string {
-	return "sync"
+	return string(job.WorkflowDSSync)
 }
 
 func (a *SyncArgs) SetJobID(id int64) {

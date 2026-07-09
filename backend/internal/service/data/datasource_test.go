@@ -512,7 +512,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 			capturedArgs = args
 			return job.Job{
 				ID:        99,
-				Workflow:  job.WorkflowSync,
+				Workflow:  job.WorkflowDSSync,
 				Status:    job.JobStatusPending,
 				Arguments: argsJSON,
 			}, nil
@@ -529,7 +529,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	res, err := service.ScheduleSync(ctx, superuserCaller, 44)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(99), res.ID)
-	assert.Equal(t, "sync", res.Workflow)
+	assert.Equal(t, "datasource_sync", res.Workflow)
 	assert.Equal(t, "pending", res.Status)
 	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)

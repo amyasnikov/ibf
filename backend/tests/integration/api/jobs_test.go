@@ -47,7 +47,7 @@ func (s *JobAPISuite) TestListJobsPagination() {
 	var jobIDs []int64
 	s.withRepo(ctx, func(repo repository.JobRepository) {
 		for range 4 {
-			created, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"seed":1}`))
+			created, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"seed":1}`))
 			s.Require().NoError(err)
 			jobIDs = append(jobIDs, created.ID)
 			time.Sleep(10 * time.Millisecond)
@@ -72,16 +72,16 @@ func (s *JobAPISuite) TestListJobsPagination() {
 func (s *JobAPISuite) TestListJobsFilterByWorkflow() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		_, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"a":1}`))
+		_, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"a":1}`))
 		s.Require().NoError(err)
 		_, err = repo.StartNew(ctx, job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
 		s.Require().NoError(err)
 	})
 
-	got := s.fetchJobsQuery(url.Values{"workflow": {"sync"}, "page": {"1"}, "size": {"10"}})
+	got := s.fetchJobsQuery(url.Values{"workflow": {"datasource_sync"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
-	s.Equal("sync", got.Items[0].Workflow)
+	s.Equal("datasource_sync", got.Items[0].Workflow)
 }
 
 type jobResponse struct {
@@ -118,7 +118,7 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 		argsJSON, err := json.Marshal(args)
 		s.Require().NoError(err)
 
-		created, err := repo.StartNew(ctx, job.WorkflowSync, argsJSON)
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, argsJSON)
 		s.Require().NoError(err)
 		logTime := time.Now().UTC().Truncate(time.Millisecond)
 		completedAt := logTime.Add(time.Second)
@@ -141,7 +141,7 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 
 		expected = expectedJob{
 			ID:         created.ID,
-			Workflow:   string(job.WorkflowSync),
+			Workflow:   string(job.WorkflowDSSync),
 			Status:     string(job.JobStatusCompleted),
 			Arguments:  args,
 			Logs:       s.mapLogs(created.Logs),

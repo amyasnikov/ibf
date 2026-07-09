@@ -26,7 +26,7 @@ func TestJobService_DeletePreview(t *testing.T) {
 	repo := fakeJobRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 			assert.Equal(t, int64(10), id)
-			return domainjob.Job{ID: id, Workflow: domainjob.WorkflowSync}, nil
+			return domainjob.Job{ID: id, Workflow: domainjob.WorkflowDSSync}, nil
 		},
 		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 			assert.Equal(t, int64(10), id)
@@ -38,7 +38,7 @@ func TestJobService_DeletePreview(t *testing.T) {
 
 	res, err := svc.DeletePreview(ctx, user.User{ID: 1, IsSuperuser: true}, 10)
 	assert.NoError(t, err)
-	assert.Equal(t, meta.DeletePreviewTarget{Entity: meta.EntityTypeJob, ID: 10, Name: "sync"}, res.Target)
+	assert.Equal(t, meta.DeletePreviewTarget{Entity: meta.EntityTypeJob, ID: 10, Name: "datasource_sync"}, res.Target)
 	assert.True(t, res.CanDelete)
 	assert.Equal(t, 0, res.PreventingDeletion.Total)
 	assert.Equal(t, 1, res.CascadeDeleted.Total)

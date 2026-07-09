@@ -11,7 +11,7 @@ type jobOption func(*Job)
 func newValidJob(opts ...jobOption) Job {
 	j := Job{
 		ID:        1,
-		Workflow:  WorkflowSync,
+		Workflow:  WorkflowDSSync,
 		Arguments: []byte(`{"id":42}`),
 		Status:    JobStatusPending,
 	}

@@ -29,7 +29,7 @@ func TestJobService_GetByID(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 			return domainjob.Job{
 				ID:        id,
-				Workflow:  domainjob.WorkflowSync,
+				Workflow:  domainjob.WorkflowDSSync,
 				Status:    domainjob.JobStatusRunning,
 				Arguments: argsJSON,
 				Logs: []domainjob.LogMessage{
@@ -49,7 +49,7 @@ func TestJobService_GetByID(t *testing.T) {
 	res, err := service.GetByID(ctx, 5)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(5), res.ID)
-	assert.Equal(t, "sync", res.Workflow)
+	assert.Equal(t, "datasource_sync", res.Workflow)
 	assert.Equal(t, "running", res.Status)
 	assert.Equal(t, map[string]any{"source_id": float64(10)}, res.Arguments)
 	if assert.Len(t, res.Logs, 1) {
@@ -84,7 +84,7 @@ func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 			return domainjob.Job{
 				ID:        id,
-				Workflow:  domainjob.WorkflowSync,
+				Workflow:  domainjob.WorkflowDSSync,
 				Status:    domainjob.JobStatusPending,
 				Arguments: []byte("{bad"),
 			}, nil
@@ -105,8 +105,8 @@ func TestJobService_GetAllPage(t *testing.T) {
 	assert.NoError(t, err)
 
 	items := []domainjob.Job{
-		{ID: 1, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusPending, Arguments: argsJSON},
-		{ID: 2, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusCompleted, Arguments: argsJSON},
+		{ID: 1, Workflow: domainjob.WorkflowDSSync, Status: domainjob.JobStatusPending, Arguments: argsJSON},
+		{ID: 2, Workflow: domainjob.WorkflowDSSync, Status: domainjob.JobStatusCompleted, Arguments: argsJSON},
 	}
 	repo := fakeJobRepo{
 		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {
@@ -154,7 +154,7 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 
 	ctx := context.Background()
 	items := []domainjob.Job{
-		{ID: 1, Workflow: domainjob.WorkflowSync, Status: domainjob.JobStatusPending, Arguments: []byte("{bad")},
+		{ID: 1, Workflow: domainjob.WorkflowDSSync, Status: domainjob.JobStatusPending, Arguments: []byte("{bad")},
 	}
 	repo := fakeJobRepo{
 		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error) {

@@ -29,7 +29,7 @@ func (s *JobRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	var jobID int64
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		created, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"foo":"bar"}`))
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"foo":"bar"}`))
 		s.Require().NoError(err)
 		jobID = created.ID
 	})
@@ -38,7 +38,7 @@ func (s *JobRepositorySuite) TestGetByID() {
 		got, err := repo.GetByID(ctx, jobID)
 		s.Require().NoError(err)
 		s.Equal(jobID, got.ID)
-		s.Equal(job.WorkflowSync, got.Workflow)
+		s.Equal(job.WorkflowDSSync, got.Workflow)
 		s.Equal(job.JobStatusRunning, got.Status)
 	})
 }
@@ -46,9 +46,9 @@ func (s *JobRepositorySuite) TestGetByID() {
 func (s *JobRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		first, err := repo.StartNew(ctx, job.WorkflowSync, nil)
+		first, err := repo.StartNew(ctx, job.WorkflowDSSync, nil)
 		s.Require().NoError(err)
-		second, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"bar":1}`))
+		second, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"bar":1}`))
 		s.Require().NoError(err)
 
 		list, err := repo.GetList(ctx, repository.WithPage(1), repository.WithPageSize(10))
@@ -62,7 +62,7 @@ func (s *JobRepositorySuite) TestGetList() {
 func (s *JobRepositorySuite) TestStartNew() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		created, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"a":1}`))
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"a":1}`))
 		s.Require().NoError(err)
 		s.NotZero(created.ID)
 		s.Equal(job.JobStatusRunning, created.Status)
@@ -81,7 +81,7 @@ func (s *JobRepositorySuite) TestStartNew() {
 func (s *JobRepositorySuite) TestUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		created, err := repo.StartNew(ctx, job.WorkflowSync, []byte(`{"a":1}`))
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"a":1}`))
 		s.Require().NoError(err)
 
 		finishedAt := time.Now().UTC()
@@ -100,7 +100,7 @@ func (s *JobRepositorySuite) TestUpdate() {
 func (s *JobRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		created, err := repo.StartNew(ctx, job.WorkflowSync, nil)
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, nil)
 		s.Require().NoError(err)
 
 		err = repo.Delete(ctx, created.ID)
@@ -114,7 +114,7 @@ func (s *JobRepositorySuite) TestDelete() {
 func (s *JobRepositorySuite) TestGetDeletePreviewIsEmpty() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		created, err := repo.StartNew(ctx, job.WorkflowSync, nil)
+		created, err := repo.StartNew(ctx, job.WorkflowDSSync, nil)
 		s.Require().NoError(err)
 
 		preview, err := repo.GetDeletePreview(ctx, created.ID)
