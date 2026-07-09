@@ -43,8 +43,11 @@ MVP requirement no longer fits it.
 | Formatting/linting | Prettier and ESLint | Deterministic code style and common React checks. |
 | Browser testing | Playwright | Verifies the user journeys that matter with the real UI. |
 
-Use the current Node.js LTS release. The scaffold must pin its major version in
-`frontend/.nvmrc` and commit `frontend/package-lock.json`.
+Use Node.js 18.19.1, which is the current project baseline. The scaffold pins
+the exact version in `frontend/.nvmrc` and commits `frontend/package-lock.json`.
+Upgrade Node and the frontend toolchain together in a dedicated maintenance
+change; do not allow an unpinned transitive dependency to raise the runtime
+requirement implicitly.
 
 ### Deliberate omissions
 
