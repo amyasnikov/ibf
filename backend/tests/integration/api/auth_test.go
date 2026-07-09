@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"testing"
@@ -253,6 +254,26 @@ func (s *AuthAPISuite) TestGetUserByID() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.Equal("admin", got.Username)
 	s.Equal("admin@example.com", got.Email)
+}
+
+func (s *AuthAPISuite) TestGetCurrentUser() {
+	userID := s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
+
+	client := s.LoginAs("alice", "password123")
+
+	meResp := s.GetWithClient(client, "/api/v1/users/me")
+	defer meResp.Body.Close()
+	s.Equal(http.StatusOK, meResp.StatusCode)
+	meBody, err := io.ReadAll(meResp.Body)
+	s.Require().NoError(err)
+
+	idResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", userID))
+	defer idResp.Body.Close()
+	s.Equal(http.StatusOK, idResp.StatusCode)
+	idBody, err := io.ReadAll(idResp.Body)
+	s.Require().NoError(err)
+
+	s.JSONEq(string(idBody), string(meBody))
 }
 
 func (s *AuthAPISuite) TestUpdateUserSelf() {

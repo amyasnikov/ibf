@@ -90,9 +90,10 @@ buttons, not setup terminology.
 
 ## Permissions and Role Display
 
-The login response includes the current user, `is_superuser`, and team links.
-The UI can infer common capabilities from current user teams and entity links,
-then still handle API authorization errors as the final source of truth.
+The login response and `GET /api/v1/users/me` include the current user,
+`is_superuser`, and team links. The UI can infer common capabilities from
+current user teams and entity links, then still handle API authorization errors
+as the final source of truth.
 
 Role badges:
 
@@ -203,6 +204,7 @@ Route: `/login`
 API:
 
 - `POST /api/v1/login`
+- `GET /api/v1/users/me` for current user hydration after page refresh
 
 Fields:
 
@@ -210,6 +212,8 @@ Fields:
 - Password
 
 After success, store the returned user in frontend auth state and enter `/`.
+On app load, call `GET /api/v1/users/me`; if it returns authentication error,
+redirect to login.
 
 ### Profile
 
@@ -991,6 +995,7 @@ Domain components:
 Current relevant API defaults and conventions:
 
 - Base path: `/api/v1`
+- Current user: `GET /api/v1/users/me`
 - Pagination: `page`, `size`, default size 50
 - Search: `q`
 - Sort: Django-style field names, for example `name` and `-name`
@@ -1013,8 +1018,6 @@ Current API constraints to respect:
 
 ## Open Questions and API Gaps
 
-- There is no current-user hydration endpoint. Login returns the user, but a
-  frontend refresh needs either persisted user state or a future `/me` endpoint.
 - There is no explicit capabilities endpoint. The UI should infer obvious roles
   from user teams and entity links, but API authorization remains final.
 - Data sources are listed per team. The UI can aggregate across the current

@@ -35,6 +35,7 @@ Superuser-only for create/update/delete. List is public. Team membership is mana
 ```
 GET    /api/v1/users                              # list all users
 POST   /api/v1/users                              # create user
+GET    /api/v1/users/me                           # read current user
 GET    /api/v1/users/:id                          # read user
 PATCH  /api/v1/users/:id                          # update user
 GET    /api/v1/users/:id/delete-preview           # preview deletion impact

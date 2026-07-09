@@ -56,6 +56,26 @@ func (ctrl *UserController) list(r gin.IRouter) {
 	})
 }
 
+// getMe gets the current authenticated user.
+//
+// @Summary Get current user
+// @Tags users
+// @Produce json
+// @Success 200 {object} auth.UserDTO
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /users/me [get]
+func (ctrl *UserController) getMe(r gin.IRouter) {
+	r.GET("/users/me", handler(func(c *gin.Context, caller user.User) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller.ID)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, item)
+		return nil
+	}))
+}
+
 // getByID gets a user.
 //
 // @Summary Get user
@@ -195,6 +215,7 @@ func (ctrl *UserController) deletePreview(r gin.IRouter) {
 
 func (ctrl *UserController) Register(r gin.IRouter) {
 	ctrl.list(r)
+	ctrl.getMe(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
