@@ -1,0 +1,1041 @@
+# IaCinator UI Design
+
+This document describes the first frontend design for the current API only.
+It is the handoff artifact for frontend development: screen map, workflows,
+interaction rules, and component inventory.
+
+## Scope
+
+- Current API only. Secrets, approval modes, branching, multitenancy UX, dark
+  theme, visual form builder, and mobile-first layouts are later work.
+- Desktop-first polished SPA. The UI should feel like a GitHub-style operational
+  tool: clear, restrained, dense enough for daily work, but not bare admin CRUD.
+- All current roles and workflows are in scope: infra owner, infra customer, and
+  superuser/admin.
+- User-facing domain terms stay aligned with the backend except for one clarity
+  label: API/domain `Block` is shown as "Resource Block" in the UI.
+- API/domain `Block Template` is shown as "Resource Template" in the UI.
+- Other user-facing terms are Infra, Infra Tenant, Provider Type, Provider,
+  Data Source, Data File, and Job.
+
+## Design Principles
+
+- The central owner entity is Infra.
+- The central customer entry point is the Infra Tenant list.
+- Customer flows must be maximally simple and straightforward. Editing a tenant,
+  calculating diff, and applying changes should be intuitive for an engineer
+  without a guide.
+- Owner and admin flows can be denser and more technical because setup,
+  governance, and template maintenance are inherently more complex.
+- Owners and customers use the same screens. Permissions change which actions
+  are enabled.
+- Contextual roles are visible. A user can be an owner for one infra and a
+  customer for another tenant.
+- The app is not team-centric. A typical user has one team. If a user belongs to
+  multiple teams, resources from all teams should be at hand, with team shown as
+  metadata where needed.
+- Tables use server pagination, filtering, and sorting. Default page size is 50.
+- Destructive actions always call delete preview before delete.
+- Entity editing happens inline on the detail screen after pressing a gear icon.
+  Avoid separate edit screens unless the thing being edited is naturally an
+  editor surface, such as a data file or resource template YAML/JSON.
+
+## App Shell
+
+All authenticated pages share the same shell:
+
+- Left sidebar with IaCinator branding and primary sections.
+- Main content area with breadcrumb, title, contextual role badge, and primary
+  actions.
+- Top-right username menu with Profile and Logout.
+- Detail pages use tabs for dense child data.
+- No public pages except login. Unauthenticated users go to login.
+
+Sidebar:
+
+```text
+Operate
+  Home
+  Tenants
+  Jobs
+
+Configure
+  Infras
+  Data Sources
+
+Admin
+  Users
+  Teams
+```
+
+The default post-login path is `/`. MVP home is a focused customer work queue:
+available tenants first, not a generic dashboard.
+
+## Customer Execution Path
+
+Primary customer flow:
+
+1. Login.
+2. Land on `/`.
+3. Scan infra tenants available for action.
+4. Open a tenant.
+5. Edit resource blocks if needed.
+6. Click Calculate diff or Apply from the tenant page.
+
+The tenant detail header must keep diff/apply actions visible on the main tenant
+workflow, not buried in setup/configuration screens. The Resource Blocks tab can
+provide selected-resource scope, but the no-selection default is all resource
+blocks. Customer-facing controls should use direct labels and obvious primary
+buttons, not setup terminology.
+
+## Permissions and Role Display
+
+The login response includes the current user, `is_superuser`, and team links.
+The UI can infer common capabilities from current user teams and entity links,
+then still handle API authorization errors as the final source of truth.
+
+Role badges:
+
+- `Superuser`: user has global access.
+- `Owner`: user belongs to the team that owns the infra.
+- `Customer`: user belongs to the team granted to the tenant.
+- `Read-only`: user can read the listed object but cannot act on it.
+
+Tenant rows must make read/write state obvious:
+
+- Owner or customer tenants show enabled resource block, diff, and apply actions.
+- Read-only tenants show metadata and last diff when available, but resource
+  block, apply, and mutation actions are disabled with a tooltip.
+- Forbidden actions are shown disabled, not hidden, when the user can reasonably
+  see the object.
+
+API errors:
+
+- `validation`: show inline errors where a field can be identified, plus a
+  global error banner.
+- `authentication`: redirect to login.
+- `authorization`: keep the screen visible when data is already loaded, disable
+  relevant actions, and show the API detail.
+- `deletion_blocked`: show preventing entities from delete preview as links.
+- `entity_locked`: show lock details from `extra`; no job link is assumed.
+
+## Route Map
+
+Frontend routes do not need to mirror API paths exactly, but they should stay
+stable and implementation-ready.
+
+| Route | Screen |
+| --- | --- |
+| `/login` | Login |
+| `/` | Available tenant home |
+| `/profile` | Current user profile |
+| `/tenants` | All visible tenant list |
+| `/tenants/:tenantId/blocks` | Tenant resource blocks |
+| `/tenants/:tenantId/diff` | Tenant diff and apply |
+| `/tenants/:tenantId/state` | Tenant state YAML/JSON |
+| `/tenants/:tenantId/settings` | Tenant metadata and grant settings |
+| `/infras` | Infra list |
+| `/infras/new` | Create infra |
+| `/infras/:infraId/overview` | Infra overview and setup checklist |
+| `/infras/:infraId/tenants` | Infra tenants |
+| `/infras/:infraId/block-templates` | Infra resource templates |
+| `/infras/:infraId/provider-types` | Infra provider types |
+| `/infras/:infraId/providers` | Infra providers |
+| `/infras/:infraId/settings` | Infra settings |
+| `/block-templates/:blockTemplateId` | Resource template detail |
+| `/provider-types/:providerTypeId` | Provider type detail |
+| `/providers/:providerId` | Provider detail |
+| `/datasources` | Data source list across current user's teams |
+| `/datasources/:dataSourceId/files` | Data source files |
+| `/files/:fileId` | Data file editor |
+| `/jobs` | Job audit list |
+| `/jobs/:jobId` | Job detail and logs |
+| `/admin/users` | User list |
+| `/admin/users/:userId` | User detail |
+| `/admin/teams` | Team list |
+| `/admin/teams/:teamId` | Team detail and members |
+
+## Common List Behavior
+
+Every list screen uses the same table pattern:
+
+- Search box mapped to API `q`.
+- Column sorting mapped to API `sort` with Django-style values such as `name`
+  and `-name`.
+- Filters are defined by workflow need. If the current API lacks a required
+  filter, add it to the API rather than weakening the UI.
+- Pagination uses `page` and `size`; default `size=50`.
+- Preserve table state in the URL query string. For example:
+  `/tenants?page=2&size=50&sort=name&q=prod`.
+
+"Preserve" means browser back/forward, reload, and shared URLs keep the same
+table view.
+
+## Common Detail Behavior
+
+Detail pages use the same pattern:
+
+- Header: entity name, ID, status/role badges, primary action buttons.
+- Read mode by default.
+- Gear icon enables inline editing for fields supported by `PATCH`.
+- Save and Cancel appear only while editing.
+- Delete button opens delete-preview modal first.
+- Relation links navigate to related entity detail screens.
+- Every detail view shows Created and Last updated near the header, using
+  smaller text and lower visual weight than the title, status, and primary
+  actions.
+
+## Delete Preview Modal
+
+All deletes use:
+
+1. `GET .../:id/delete-preview`
+2. Show target, `can_delete`, preventing entities, and cascade entities.
+3. If `can_delete=false`, disable confirm and link preventing entities.
+4. If `can_delete=true`, require explicit confirm and then call `DELETE`.
+
+## Auth and Profile
+
+### Login
+
+Route: `/login`
+
+API:
+
+- `POST /api/v1/login`
+
+Fields:
+
+- Username
+- Password
+
+After success, store the returned user in frontend auth state and enter `/`.
+
+### Profile
+
+Route: `/profile`
+
+Purpose:
+
+- Let users update their own email/password.
+- Show username, email, superuser flag, and teams.
+
+Do not over-invest in profile UX for MVP.
+
+## Tenants
+
+### Available Tenant Home
+
+Route: `/`
+
+API:
+
+- `GET /api/v1/tenants`
+- `GET /api/v1/infras` if owner-role inference needs parent infra teams
+
+Purpose:
+
+- Main customer entry point.
+- Show only tenants the user can act on: Superuser, Owner, or Customer.
+- Exclude read-only tenants from this view.
+
+Columns:
+
+- Name
+- Infra
+- Role: Owner, Customer, Superuser
+- Last diff time
+
+Actions:
+
+- Open tenant
+- Calculate diff
+- Apply
+
+### Tenant List
+
+Route: `/tenants`
+
+API:
+
+- `GET /api/v1/tenants`
+
+Purpose:
+
+- Full tenant index.
+- Show all visible tenants, including read-only tenants.
+
+Columns:
+
+- Name
+- Infra
+- Role: Owner, Customer, Read-only, Superuser
+- Granted to
+- Default provider
+- Last diff time
+
+Filters:
+
+- Search `q`
+- `infra_id`
+- `name`
+
+Actions:
+
+- Open tenant
+- Create tenant, enabled for infra owners when an infra is selected or chosen
+  in the create form
+
+### Tenant Detail
+
+Default route: `/tenants/:tenantId/blocks`
+
+API:
+
+- `GET /api/v1/tenants/:id`
+- `GET /api/v1/tenants/:id/blocks`
+- `POST /api/v1/tenants/:id/calcdiff`
+- `POST /api/v1/tenants/:id/apply`
+
+Tabs:
+
+- Resource Blocks
+- Diff and Apply
+- State
+- Settings
+
+Header:
+
+- Tenant name
+- Infra link
+- Role badge
+- Grant badge
+- Default provider
+- Last diff timestamp
+- Calculate diff action
+- Apply action
+
+Read-only tenant behavior:
+
+- Settings are read-only.
+- Resource Blocks tab is disabled if the API denies resource block list.
+- Diff tab can show `last_diff` from tenant detail but cannot calculate/apply.
+
+### Tenant Resource Blocks Tab
+
+Purpose:
+
+- List, select, create, edit, and delete resource blocks under a tenant with as
+  few steps as possible.
+
+Columns:
+
+- Selection checkbox
+- Name
+- Status: `new`, `applied`, `changed`
+- Resource Template
+- Requires validation
+
+Actions:
+
+- Add Resource Block
+- Edit selected resource block through inline/detail panel or row expansion
+- Delete selected resource block through delete preview
+- Calculate diff for selected resource blocks
+- Apply selected resource blocks
+
+Selection behavior:
+
+- If no resource blocks are selected, diff/apply means all resource blocks.
+- If one or more resource blocks are selected, request body uses `{"block_ids":[...]}`.
+- Empty explicit selection should not send `[]`; treat no selection as omitted
+  or `null` because `[]` means no resource blocks.
+
+Resource block create/edit:
+
+- Use generated form fields from the selected resource template.
+- Name is always editable unless locked by permissions.
+- Values are generated from `form_fields`.
+- Save relies on backend validation and then reloads the resource block/tenant data.
+
+Generated field controls:
+
+- `string`: text input, or select if `choices` exists.
+- `number`: number input.
+- `boolean`: checkbox/toggle.
+- `provider`: searchable provider select scoped to the same infra and filtered
+  by `provider_type`.
+- `block`: searchable resource block select scoped to the same tenant and
+  filtered by `block_template`.
+- `hidden`: visible but UI-locked for MVP.
+
+For resource block relation selects, first use available tenant resource block
+list data and client-filter by `block_template`. If this becomes slow, add
+backend filtering later.
+
+### Tenant Diff and Apply Tab
+
+Purpose:
+
+- Show current/last diff and run diff/apply jobs.
+
+UI:
+
+- Terminal-like diff viewer: black background, monospace font, framed window,
+  three small Mac-style circles in the frame.
+- Raw diff text only for MVP.
+- Spinner and label while diff/apply job is pending or running.
+
+Actions:
+
+- Calculate diff
+- Apply
+
+Behavior:
+
+- After calculate diff, stay on the diff tab, show spinner, poll the created
+  job, and reload tenant data when complete.
+- After apply, stay on tenant, show spinner and "Applying", poll the created
+  job, and reload tenant data when complete.
+- Failed jobs show the error and link to job detail.
+
+### Tenant State Tab
+
+Purpose:
+
+- Inspect `state` from tenant detail.
+
+UI:
+
+- Read-only YAML/JSON viewer, monospace with line numbers. YAML is the default;
+  users can switch to JSON.
+
+### Tenant Settings Tab
+
+Editable by infra owners:
+
+- Name
+- Deduplicator
+- Granted to team
+- Default provider
+
+Customers and read-only users see disabled controls with tooltips.
+
+## Infras
+
+### Infra List
+
+Route: `/infras`
+
+API:
+
+- `GET /api/v1/infras`
+- `POST /api/v1/infras`
+
+Purpose:
+
+- Main owner entry point and central configuration index.
+
+Columns:
+
+- Name
+- Team
+- Type
+- Executable
+- Dedup style
+- Role
+
+Filters:
+
+- Search `q`
+- `name`
+- `type`
+
+Create Infra:
+
+- Use a normal create page, not a wizard, for MVP.
+- After create, navigate to infra overview with a setup checklist.
+
+Required create fields:
+
+- Team
+- Name
+- Description
+- Type, currently `terraform`
+- Executable, absolute POSIX path
+- Dedup length, 1 to 5
+- Dedup position: left/right mobile-style toggle where left is Prefix and right
+  is Suffix; maps to `dedup_is_suffix`.
+
+### Infra Overview
+
+Route: `/infras/:infraId/overview`
+
+Purpose:
+
+- Owner hub for an infra.
+- Show next setup steps without forcing a wizard.
+
+Setup checklist:
+
+- Create provider type
+- Create provider
+- Create resource template
+- Create tenant
+- Calculate first diff
+
+Each checklist item links to the relevant tab/screen.
+
+### Infra Child Tabs
+
+Infra detail uses tabs:
+
+- Tenants
+- Resource Templates
+- Provider Types
+- Providers
+- Settings
+
+Routes:
+
+- `/infras/:infraId/tenants`
+- `/infras/:infraId/block-templates`
+- `/infras/:infraId/provider-types`
+- `/infras/:infraId/providers`
+- `/infras/:infraId/settings`
+
+Use the same list/detail patterns as top-level screens. Creation forms stay in
+the tab context and navigate to the created entity or refresh the tab list.
+
+Tenants tab:
+
+- Shows all infra tenants under the current infra.
+- Uses `GET /api/v1/tenants?infra_id=:infraId`.
+- Supports opening a tenant, creating a tenant, and seeing which team each
+  tenant is granted to.
+
+## Resource Templates
+
+### Resource Template List
+
+Route: `/infras/:infraId/block-templates`
+
+API:
+
+- `GET /api/v1/infras/:id/blocktemplates`
+- `POST /api/v1/infras/:id/blocktemplates`
+
+Columns:
+
+- Name
+- IaC data source
+- IaC path
+- Validator
+- Form field count
+
+Creation note:
+
+- Resource templates require IaC and optional validator data sources.
+- Data sources are owned by teams, not infra. If the needed data source does
+  not exist, create it from the Data Sources section or from the resource
+  template data source picker.
+
+### Resource Template Detail
+
+Route: `/block-templates/:blockTemplateId`
+
+API:
+
+- `GET /api/v1/blocktemplates/:id`
+- `PATCH /api/v1/blocktemplates/:id`
+
+Sections:
+
+- Summary
+- Form fields YAML/JSON
+- IaC module
+- Validator
+- Resource blocks using this template
+
+MVP editing:
+
+- `form_fields` uses a YAML/JSON editor, not a visual builder. YAML is the
+  default; users can switch to JSON.
+- The editor uses monospace font, line numbers, formatting action, and validation
+  errors mapped to structured paths when possible.
+- Hidden fields are still visible in the editor and generated resource block
+  forms, but locked in resource block forms.
+
+Supported field types:
+
+- `string`
+- `number`
+- `boolean`
+- `provider`
+- `block`
+
+Supported field modes:
+
+- `required`
+- `optional`
+- `hidden`
+
+IaC module:
+
+- Data source select.
+- Module directory path typeahead select.
+- Path values are directories inferred from data files in the selected data
+  source.
+- User can type a prefix to narrow options.
+- If the selected data source is local, show a plus button to create a new
+  module directory in place, then select that directory.
+- If the selected data source is git, the plus button is disabled with tooltip
+  because directories come from synced files.
+
+Validator:
+
+- Optional.
+- Type is `javascript` for current functional validation.
+- Data source select.
+- File path typeahead select.
+- If the selected data source is local, show a plus button to create a new file
+  in place, then select it.
+- User context YAML/JSON editor, YAML by default.
+- Validator code is edited through the selected data file editor. When opened
+  from this section, use JavaScript syntax highlighting.
+
+## Data Sources and Files
+
+### Data Source List
+
+Route: `/datasources`
+
+API:
+
+- `GET /api/v1/teams/:id/datasources`
+- `POST /api/v1/teams/:id/datasources`
+
+Because the API lists data sources by team, the frontend route aggregates data
+sources across current user teams. If the user has multiple teams, group rows by
+team and ask for owning team on create.
+
+Columns:
+
+- Name
+- Type
+- Team
+- File count
+- Syncable
+- Last sync job
+
+Types:
+
+- `local`
+- `git`
+
+Create/edit fields:
+
+- Name
+- Type
+- For local: no type values
+- For git: URL, branch, username, password, include patterns
+
+Git validation expectations:
+
+- URL starts with `http://` or `https://`.
+- Branch is required.
+- Username is required if password is provided.
+- Include patterns are an array of strings.
+
+Actions:
+
+- Open files
+- Sync, enabled for syncable git data sources
+- Delete through delete preview
+
+### Data Source Files
+
+Route: `/datasources/:dataSourceId/files`
+
+API:
+
+- `GET /api/v1/datasources/:id/files`
+- `POST /api/v1/datasources/:id/files`
+
+MVP layout:
+
+- Flat table, not a tree.
+- Columns: path, checksum.
+
+Local data source:
+
+- Create file enabled.
+- Edit file enabled.
+- Delete file enabled through delete preview.
+
+Git data source:
+
+- File creation/edit/delete disabled with tooltip.
+- Sync is the way files change.
+
+### Data File Editor
+
+Route: `/files/:fileId`
+
+API:
+
+- `GET /api/v1/files/:id`
+- `PATCH /api/v1/files/:id`
+
+UI:
+
+- Path field.
+- Text editor with monospace font and line numbers.
+- JavaScript syntax highlighting when opened as validator code.
+- Save writes `path` and/or `data`.
+
+Keep the editor simple. No full IDE behavior in MVP.
+
+## Provider Types and Providers
+
+### Provider Types
+
+Route: `/infras/:infraId/provider-types`
+
+API:
+
+- `GET /api/v1/infras/:id/providertypes`
+- `POST /api/v1/infras/:id/providertypes`
+- `POST /api/v1/providertypes/:id/schemasync`
+
+Columns:
+
+- Name
+- Link
+- Version
+- Schema sync state
+- Last sync job
+
+Create fields:
+
+- Name
+- Link
+- Version
+
+Editable field:
+
+- Version
+
+Detail route:
+
+- `/provider-types/:providerTypeId`
+
+Detail sections:
+
+- Summary
+- Schema inspector
+- Sync history link to last job
+
+Schema inspector:
+
+- Show provider schema as expandable YAML/JSON or structured tree, YAML by
+  default.
+- Show `schema_is_syncing` badge and spinner.
+- Allow schema sync action when permitted.
+- Disable version edit and manual schema sync while `schema_is_syncing=true`.
+
+### Providers
+
+Route: `/infras/:infraId/providers`
+
+API:
+
+- `GET /api/v1/infras/:id/providers`
+- `POST /api/v1/infras/:id/providers`
+
+Columns:
+
+- Name
+- Provider Type
+
+Create/edit fields:
+
+- Name
+- Provider type select
+- Values as raw YAML/JSON editor for MVP, YAML by default
+
+No special secret treatment in MVP.
+
+## Jobs
+
+### Job List
+
+Route: `/jobs`
+
+API:
+
+- `GET /api/v1/jobs`
+
+Purpose:
+
+- Audit-oriented global job history.
+
+Columns:
+
+- ID
+- Workflow
+- Status
+- Started
+- Finished
+
+Filters:
+
+- Search `q` over workflow
+- `workflow`
+- `status`
+
+Sort:
+
+- `id`, `-id`
+- `workflow`, `-workflow`
+- `status`, `-status`
+- `started_at`, `-started_at`
+- `finished_at`, `-finished_at`
+- `created_at`, `-created_at`
+
+Statuses:
+
+- `pending`
+- `running`
+- `completed`
+- `failed`
+
+Workflows:
+
+- `datasource_sync`
+- `provider_type_schema_sync`
+- `calc_diff`
+- `apply`
+
+### Job Detail
+
+Route: `/jobs/:jobId`
+
+API:
+
+- `GET /api/v1/jobs/:id`
+
+Sections:
+
+- Summary
+- Arguments YAML/JSON
+- Logs
+
+Logs:
+
+- Monospace timeline.
+- Levels: `info`, `warning`, `error`.
+- Show `extra` as collapsible YAML/JSON, YAML by default.
+
+## Admin
+
+### Users
+
+Route: `/admin/users`
+
+API:
+
+- `GET /api/v1/users`
+- `POST /api/v1/users`
+
+List columns:
+
+- Username
+- Email
+- Superuser
+- Teams
+
+Superuser actions:
+
+- Create user
+- Update email/password/superuser flag
+- Delete through delete preview
+
+Normal authenticated users can read users as API allows. Disabled controls use
+tooltips.
+
+### User Detail
+
+Route: `/admin/users/:userId`
+
+Sections:
+
+- Profile fields
+- Teams
+- Deletion
+
+Team membership can be managed here by adding/removing the user from teams.
+
+### Teams
+
+Route: `/admin/teams`
+
+API:
+
+- `GET /api/v1/teams`
+- `POST /api/v1/teams`
+
+List columns:
+
+- Short name
+- Full name
+
+### Team Detail
+
+Route: `/admin/teams/:teamId`
+
+API:
+
+- `GET /api/v1/teams/:id`
+- `GET /api/v1/teams/:id/members`
+- `POST /api/v1/teams/:id/members`
+- `DELETE /api/v1/teams/:id/members`
+
+Sections:
+
+- Team fields
+- Members
+- Data sources link/list summary
+- Deletion
+
+Membership is manageable from both team detail and user detail.
+Team create, update, delete, and membership writes are superuser-only.
+
+## Visual System
+
+Direction:
+
+- Light theme only.
+- GitHub-inspired colors, controls, spacing, and table treatment.
+- Polished operational interface, not a marketing site.
+- Use restrained neutral surfaces, clear borders, and status colors.
+
+Layout:
+
+- Left sidebar fixed width.
+- Page content max width only where readability matters; tables use available
+  width.
+- Detail pages use tabs and two-column metadata where useful.
+- Cards are for repeated items or contained panels only; do not nest cards.
+
+Controls:
+
+- Gear icon for edit mode.
+- Trash icon for delete.
+- Play/refresh-like icons for sync, diff, apply where appropriate.
+- Disabled controls always have tooltips.
+- Statuses use badges with consistent colors.
+
+Status colors:
+
+- Success/completed/applied: green
+- Pending/running/syncing: blue
+- Changed/warning: yellow
+- Failed/error/deletion blocked: red
+- New/neutral/read-only: gray
+
+## Component Inventory
+
+A component inventory is the list of reusable UI pieces the frontend should
+build once and use across screens.
+
+Core components:
+
+- App shell
+- Sidebar navigation
+- Breadcrumbs
+- Page header
+- Role badge
+- Status badge
+- Server table
+- Filter bar
+- Pagination controls
+- Delete preview modal
+- Error banner
+- Inline field errors
+- Tooltip
+- Inline edit section
+- Relation link
+- YAML/JSON editor
+- Code editor
+- Terminal diff viewer
+- Job status poller
+- Data source path picker
+- Create-local-file modal
+- Searchable relation select
+- Empty state
+
+Domain components:
+
+- Tenant role badge
+- Resource block status badge
+- Resource block generated form
+- Resource block selection toolbar
+- Infra setup checklist
+- Provider schema inspector
+- Job log timeline
+- Team member picker
+
+## API Notes for Frontend
+
+Current relevant API defaults and conventions:
+
+- Base path: `/api/v1`
+- Pagination: `page`, `size`, default size 50
+- Search: `q`
+- Sort: Django-style field names, for example `name` and `-name`
+- Lists return `{items,total,last_page}`
+- Relation reads use `{id,name}` links
+- Relation writes use IDs
+- Delete preview exists for all deletable entities
+- Long-running operations return a Job; poll `/api/v1/jobs/:id`
+
+Current API constraints to respect:
+
+- Data file create/update/delete only works for local data sources.
+- Git data sources change via sync.
+- Tenant update/delete and resource block create/update/delete are blocked while
+  tenant apply/diff lock is active.
+- Tenant calc diff/apply accepts omitted or null `block_ids` for all resource
+  blocks.
+- Empty `block_ids: []` means no resource blocks and should not be used for
+  ordinary "nothing selected" state.
+
+## Open Questions and API Gaps
+
+- There is no current-user hydration endpoint. Login returns the user, but a
+  frontend refresh needs either persisted user state or a future `/me` endpoint.
+- There is no explicit capabilities endpoint. The UI should infer obvious roles
+  from user teams and entity links, but API authorization remains final.
+- Data sources are listed per team. The UI can aggregate across the current
+  user's teams, but a top-level data source list endpoint would simplify this
+  later.
+- Resource block relation selects may need better backend filtering for large
+  tenants. Current MVP can fetch tenant resource blocks and client-filter by
+  resource template.
+- Data file path typeahead can start with `q`; if prefix matching is required
+  exactly, backend filtering can be tightened later.
+
+## Later Boundary
+
+Do not include in MVP:
+
+- Visual resource template form builder
+- Dark theme
+- Mobile-first layouts
+- Secrets management
+- Approval mode / owner-only apply mode
+- Branching support
+- Rich dashboard analytics
+- Full IDE-style file editor
+- Separate edit pages for ordinary entities
