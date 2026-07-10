@@ -557,16 +557,12 @@ func mapBlockTemplates(items []meta.WithMeta[domblock.BlockTemplate]) []BlockTem
 }
 
 func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate {
-	formFieldCount := item.GetRelatedCounter("FormFields")
-	if formFieldCount < 0 {
-		formFieldCount = len(item.Obj.FormFields)
-	}
 	return BlockTemplate{
 		ID:             item.Obj.ID,
 		Name:           item.Obj.Name,
 		Infra:          item.GetLink("Infra"),
 		FormFields:     item.Obj.FormFields,
-		FormFieldCount: formFieldCount,
+		FormFieldCount: item.GetRelatedCounter("FormFields"),
 		Validator:      mapValidator(item.Obj.Validator),
 		IaC: IaC{
 			DataSource: item.Obj.Module.Source.AsLink(),
