@@ -1,0 +1,123 @@
+import type { components } from './schema';
+
+const apiBasePath = '/api/v1';
+
+export type ApiErrorPayload = components['schemas']['api_rest.ApiError'];
+
+export class ApiRequestError extends Error {
+  readonly category: string | undefined;
+  readonly extra: unknown;
+  readonly status: number;
+
+  constructor({
+    status,
+    category,
+    detail,
+    extra,
+  }: {
+    status: number;
+    category?: string;
+    detail: string;
+    extra?: unknown;
+  }) {
+    super(detail);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.category = category;
+    this.extra = extra;
+  }
+}
+
+function isApiErrorPayload(value: unknown): value is ApiErrorPayload {
+  return typeof value === 'object' && value !== null && 'detail' in value;
+}
+
+async function readResponseBody(response: Response): Promise<unknown> {
+  const body = await response.text();
+  if (body === '') {
+    return undefined;
+  }
+
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return body;
+  }
+}
+
+export function isAuthenticationError(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    (error.status === 401 || error.category === 'authentication')
+  );
+}
+
+export function getApiErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.message;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return 'An unexpected error occurred.';
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  if (!path.startsWith('/')) {
+    throw new Error('API paths must start with /.');
+  }
+
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBasePath}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+    });
+  } catch {
+    throw new ApiRequestError({
+      status: 0,
+      detail:
+        'Could not connect to the IaCinator API. Check that it is running.',
+    });
+  }
+
+  const body = await readResponseBody(response);
+  if (!response.ok) {
+    if (isApiErrorPayload(body)) {
+      throw new ApiRequestError({
+        status: response.status,
+        category: body.category,
+        detail: body.detail ?? 'The API rejected this request.',
+        extra: body.extra,
+      });
+    }
+
+    throw new ApiRequestError({
+      status: response.status,
+      detail:
+        typeof body === 'string' && body !== ''
+          ? body
+          : `The API returned ${response.status}.`,
+    });
+  }
+
+  return body as T;
+}
+
+export function postJson<T>(path: string, body?: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}

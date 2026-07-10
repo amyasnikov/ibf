@@ -15,10 +15,18 @@
   text-rendering: optimizeLegibility;
 }
 
+html {
+  background: #f6f8fa;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 button,
