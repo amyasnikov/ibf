@@ -308,34 +308,39 @@ func (r *TeamRepository) RemoveMembers(
 	return err
 }
 
-func (r *TeamRepository) GetTeamLinksByUserID(
+func (r *TeamRepository) GetTeamLinksByUserIDs(
 	ctx context.Context,
-	userID int64,
-) ([]meta.Link, error) {
+	userIDs []int64,
+) (map[int64][]meta.Link, error) {
+	linksByUserID := make(map[int64][]meta.Link, len(userIDs))
+	for _, userID := range userIDs {
+		linksByUserID[userID] = []meta.Link{}
+	}
+	if len(userIDs) == 0 {
+		return linksByUserID, nil
+	}
+
 	rows, err := r.db.getExec().Query(ctx,
-		`SELECT tu.team_id, t.short_name
+		`SELECT tu.user_id, tu.team_id, t.short_name
 		 FROM team_users tu
 		 JOIN teams t ON tu.team_id = t.id
-		 WHERE tu.user_id = $1
-		 ORDER BY tu.team_id`, userID,
+		 WHERE tu.user_id = ANY($1)
+		 ORDER BY tu.user_id, tu.team_id`, userIDs,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var links []meta.Link
 	for rows.Next() {
+		var userID int64
 		var link meta.Link
-		if err := rows.Scan(&link.ID, &link.Name); err != nil {
+		if err := rows.Scan(&userID, &link.ID, &link.Name); err != nil {
 			return nil, err
 		}
-		links = append(links, link)
+		linksByUserID[userID] = append(linksByUserID[userID], link)
 	}
-	if links == nil {
-		links = []meta.Link{}
-	}
-	return links, nil
+	return linksByUserID, rows.Err()
 }
 
 func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {

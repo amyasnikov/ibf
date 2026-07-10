@@ -78,7 +78,7 @@ type InfraTenant struct {
 	DefaultProvider meta.Link       `json:"default_provider"`
 	Name            string          `json:"name"`
 	Deduplicator    string          `json:"deduplicator"`
-	State           json.RawMessage `json:"state,omitempty"`
+	State           json.RawMessage `json:"state,omitempty" swaggertype:"object"`
 	LastDiff        string          `json:"last_diff"`
 	LastDiffAt      *time.Time      `json:"last_diff_at"`
 	CreatedAt       time.Time       `json:"created_at"`

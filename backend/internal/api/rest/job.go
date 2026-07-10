@@ -29,7 +29,7 @@ func NewJobController(svc jobService) *JobController {
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param status query string false "Status filter"
-// @Param kind query string false "Kind filter"
+// @Param workflow query string false "Workflow filter"
 // @Success 200 {object} JobListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth

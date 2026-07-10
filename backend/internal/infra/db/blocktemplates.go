@@ -57,6 +57,7 @@ func (r *BlockTemplateRepository) GetList(
 			"bt.infra_id",
 			"i.name",
 			"bt.name",
+			"jsonb_array_length(bt.form_fields)",
 			"bt.validator_type",
 			"bt.validator_data_source",
 			"vds.name",
@@ -314,6 +315,7 @@ type scannedBlockTemplate struct {
 	infraID                 int64
 	infraName               string
 	formFieldsJSON          []byte
+	formFieldCount          int
 	validatorType           string
 	validatorDataSourceID   *int64
 	validatorDataSourceName *string
@@ -334,6 +336,7 @@ func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTempl
 		&rec.infraID,
 		&rec.infraName,
 		&rec.template.Name,
+		&rec.formFieldCount,
 		&rec.validatorType,
 		&rec.validatorDataSourceID,
 		&rec.validatorDataSourceName,
@@ -388,6 +391,7 @@ func (r scannedBlockTemplate) toMeta() (meta.WithMeta[domblock.BlockTemplate], e
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
 	}
 	r.template.FormFields = fields
+	r.formFieldCount = len(fields)
 	return r.toMetaWithTemplate()
 }
 
@@ -416,6 +420,7 @@ func (r scannedBlockTemplate) toMetaWithTemplate() (meta.WithMeta[domblock.Block
 		r.createdAt,
 		r.updatedAt,
 		meta.RelatedField{FieldName: "Infra", ID: r.infraID, DisplayName: r.infraName},
+		meta.Counter{Name: "FormFields", Count: r.formFieldCount},
 	)
 	return result, nil
 }

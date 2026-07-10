@@ -144,11 +144,15 @@ func (s *DataSourceService) Update(
 			changes = append(changes, repository.DataSourceFieldName)
 		}
 		if ds.Obj.Type != datasource.DataSourceTypeLocal {
+			typeValuesChanged := false
 			for k, v := range request.TypeValues {
 				if _, ok := ds.Obj.TypeValues[k]; ok {
 					ds.Obj.TypeValues[k] = v
-					changes = append(changes, repository.DataSourceFieldTypeValues)
+					typeValuesChanged = true
 				}
+			}
+			if typeValuesChanged {
+				changes = append(changes, repository.DataSourceFieldTypeValues)
 			}
 		}
 		if len(changes) == 0 {

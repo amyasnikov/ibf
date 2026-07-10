@@ -98,14 +98,15 @@ func (r BlockTemplateUpdateRequest) ValidatorIsSet() bool {
 }
 
 type BlockTemplate struct {
-	ID         int64               `json:"id"`
-	Name       string              `json:"name"`
-	Infra      meta.Link           `json:"infra"`
-	FormFields []domainblock.Field `json:"form_fields,omitempty"`
-	Validator  *Validator          `json:"validator"`
-	IaC        IaC                 `json:"iac"`
-	CreatedAt  time.Time           `json:"created_at"`
-	UpdatedAt  time.Time           `json:"updated_at"`
+	ID             int64               `json:"id"`
+	Name           string              `json:"name"`
+	Infra          meta.Link           `json:"infra"`
+	FormFields     []domainblock.Field `json:"form_fields,omitempty"`
+	FormFieldCount int                 `json:"form_field_count"`
+	Validator      *Validator          `json:"validator"`
+	IaC            IaC                 `json:"iac"`
+	CreatedAt      time.Time           `json:"created_at"`
+	UpdatedAt      time.Time           `json:"updated_at"`
 }
 
 type BlockCreateRequest struct {

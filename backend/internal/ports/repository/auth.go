@@ -37,5 +37,5 @@ type TeamRepository interface {
 	GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
 	AddMembers(ctx context.Context, teamID int64, userIDs []int64) error
 	RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error
-	GetTeamLinksByUserID(ctx context.Context, userID int64) ([]meta.Link, error)
+	GetTeamLinksByUserIDs(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
 }

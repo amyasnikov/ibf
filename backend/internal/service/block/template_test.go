@@ -55,6 +55,7 @@ func metaBlockTemplate(tmpl domblock.BlockTemplate, now time.Time) meta.WithMeta
 		now,
 		now,
 		meta.RelatedField{FieldName: "Infra", ID: 3, DisplayName: "core"},
+		meta.Counter{Name: "FormFields", Count: len(tmpl.FormFields)},
 	)
 	return item
 }
@@ -170,6 +171,7 @@ func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *t
 	require.Len(t, res.Items, 1)
 	assert.Equal(t, int64(10), res.Items[0].ID)
 	assert.Equal(t, int64(3), res.Items[0].Infra.ID)
+	assert.Equal(t, 1, res.Items[0].FormFieldCount)
 }
 
 func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {

@@ -109,7 +109,21 @@ func TestUserService_List(t *testing.T) {
 			return users, nil
 		},
 	}
-	uow := fakeUserUoW{userRepo: userRepo}
+	teamRepoCalls := 0
+	teamRepo := fakeTeamRepo{
+		getTeamLinksByUserIDsFunc: func(
+			ctx context.Context,
+			userIDs []int64,
+		) (map[int64][]meta.Link, error) {
+			teamRepoCalls++
+			assert.Equal(t, []int64{1, 2}, userIDs)
+			return map[int64][]meta.Link{
+				1: {{ID: 10, Name: "PLAT"}},
+				2: {{ID: 20, Name: "APP"}, {ID: 30, Name: "OPS"}},
+			}, nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
 	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
@@ -117,7 +131,10 @@ func TestUserService_List(t *testing.T) {
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
 	assert.Equal(t, "alice", res.Items[0].Username)
+	assert.Equal(t, []meta.Link{{ID: 10, Name: "PLAT"}}, res.Items[0].Teams)
 	assert.Equal(t, "bob", res.Items[1].Username)
+	assert.Equal(t, []meta.Link{{ID: 20, Name: "APP"}, {ID: 30, Name: "OPS"}}, res.Items[1].Teams)
+	assert.Equal(t, 1, teamRepoCalls)
 }
 
 func TestUserService_ListPropagatesError(t *testing.T) {
@@ -149,8 +166,14 @@ func TestUserService_GetByID(t *testing.T) {
 		},
 	}
 	teamRepo := fakeTeamRepo{
-		getTeamLinksByUserIDFunc: func(ctx context.Context, userID int64) ([]meta.Link, error) {
-			return []meta.Link{{ID: 1, Name: "A"}, {ID: 3, Name: "B"}}, nil
+		getTeamLinksByUserIDsFunc: func(
+			ctx context.Context,
+			userIDs []int64,
+		) (map[int64][]meta.Link, error) {
+			assert.Equal(t, []int64{5}, userIDs)
+			return map[int64][]meta.Link{
+				5: {{ID: 1, Name: "A"}, {ID: 3, Name: "B"}},
+			}, nil
 		},
 	}
 	uow := fakeUserUoW{userRepo: userRepo, teamRepo: teamRepo}
