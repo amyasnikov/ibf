@@ -149,6 +149,56 @@ func TestBaseFieldValidateName(t *testing.T) {
 	}
 }
 
+func TestStringFieldMarshalJSON(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		field StringField
+		want  string
+	}{
+		{
+			name: "constraints",
+			field: StringField{
+				BaseField: BaseField{Name: "size", Mode: FieldModeOptional},
+				Default:   new("small"),
+				Choices:   []string{"small", "large"},
+			},
+			want: `{"name":"size","mode":"optional","default":"small","choices":["small","large"],"type":"string"}`,
+		},
+		{
+			name: "regex",
+			field: StringField{
+				BaseField: BaseField{Name: "region", Mode: FieldModeRequired},
+				Regex:     `^[a-z]+-[a-z]+-[0-9]+$`,
+			},
+			want: `{"name":"region","mode":"required","regex":"^[a-z]+-[a-z]+-[0-9]+$","type":"string"}`,
+		},
+		{
+			name:  "empty options omitted",
+			field: StringField{BaseField: BaseField{Name: "region"}},
+			want:  `{"name":"region","mode":"","type":"string"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := json.Marshal(tt.field)
+			if !assert.NoError(t, err) {
+				return
+			}
+			assert.JSONEq(t, tt.want, string(data))
+
+			var got StringField
+			if assert.NoError(t, json.Unmarshal(data, &got)) {
+				assert.Equal(t, tt.field, got)
+			}
+		})
+	}
+}
+
 func TestStringFieldValidate(t *testing.T) {
 	t.Parallel()
 
@@ -368,6 +418,49 @@ func TestStringFieldValidateValue(t *testing.T) {
 				return
 			}
 			assert.ErrorContains(t, err, tt.wantErrText)
+		})
+	}
+}
+
+func TestNumberFieldMarshalJSON(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		field NumberField
+		want  string
+	}{
+		{
+			name: "constraints",
+			field: NumberField{
+				BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional},
+				Default:   new(float64(2)),
+				Min:       new(float64(1)),
+				Max:       new(float64(5)),
+			},
+			want: `{"name":"replicas","mode":"optional","default":2,"min":1,"max":5,"type":"number"}`,
+		},
+		{
+			name:  "empty options omitted",
+			field: NumberField{BaseField: BaseField{Name: "replicas"}},
+			want:  `{"name":"replicas","mode":"","type":"number"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := json.Marshal(tt.field)
+			if !assert.NoError(t, err) {
+				return
+			}
+			assert.JSONEq(t, tt.want, string(data))
+
+			var got NumberField
+			if assert.NoError(t, json.Unmarshal(data, &got)) {
+				assert.Equal(t, tt.field, got)
+			}
 		})
 	}
 }

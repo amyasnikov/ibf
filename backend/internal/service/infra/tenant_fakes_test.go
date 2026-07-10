@@ -241,8 +241,11 @@ func (f fakeTenantTeamRepo) RemoveMembers(ctx context.Context, teamID int64, use
 	panic("RemoveMembers not implemented")
 }
 
-func (f fakeTenantTeamRepo) GetTeamLinksByUserID(ctx context.Context, userID int64) ([]meta.Link, error) {
-	panic("GetTeamLinksByUserID not implemented")
+func (f fakeTenantTeamRepo) GetTeamLinksByUserIDs(
+	ctx context.Context,
+	userIDs []int64,
+) (map[int64][]meta.Link, error) {
+	panic("GetTeamLinksByUserIDs not implemented")
 }
 
 type fakeTenantProviderRepo struct {

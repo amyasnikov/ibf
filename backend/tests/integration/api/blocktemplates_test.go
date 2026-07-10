@@ -294,6 +294,9 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	s.Require().Len(page.Items, 1)
 	_, hasFormFields := page.Items[0]["form_fields"]
 	s.False(hasFormFields)
+	var formFieldCount int
+	s.Require().NoError(json.Unmarshal(page.Items[0]["form_field_count"], &formFieldCount))
+	s.Equal(1, formFieldCount)
 	validatorPayload := map[string]json.RawMessage{}
 	s.Require().NoError(json.Unmarshal(page.Items[0]["validator"], &validatorPayload))
 	_, hasContext := validatorPayload["user_context"]

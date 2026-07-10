@@ -211,10 +211,14 @@ func (f StringField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
 		Default *string   `json:"default,omitempty"`
+		Regex   string    `json:"regex,omitempty"`
+		Choices []string  `json:"choices,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
 		Default:   f.Default,
+		Regex:     f.Regex,
+		Choices:   f.Choices,
 		Type:      f.GetType(),
 	})
 }
@@ -334,10 +338,14 @@ func (f NumberField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
 		Default *float64  `json:"default,omitempty"`
+		Min     *float64  `json:"min,omitempty"`
+		Max     *float64  `json:"max,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
 		Default:   f.Default,
+		Min:       f.Min,
+		Max:       f.Max,
 		Type:      f.GetType(),
 	})
 }

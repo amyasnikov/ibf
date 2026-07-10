@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
@@ -22,7 +23,7 @@ type AuthAPISuite struct {
 }
 
 func (s *AuthAPISuite) SetupTest() {
-	s.TruncateTables("sessions", "data_files", "data_sources", "jobs", "users")
+	s.TruncateTables("sessions", "data_files", "data_sources", "jobs", "team_users", "teams", "users")
 }
 
 // --- Login tests ---
@@ -165,7 +166,23 @@ func (s *AuthAPISuite) TestCreateUserByNonSuperuserRejected() {
 
 func (s *AuthAPISuite) TestListUsers() {
 	s.CreateUser(context.Background(), "admin", "admin@example.com", "password123", true)
-	s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
+	aliceID := s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
+
+	var teamID int64
+	err := s.Pool.QueryRow(
+		context.Background(),
+		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"PLAT",
+		"Platform Engineering",
+	).Scan(&teamID)
+	s.Require().NoError(err)
+	_, err = s.Pool.Exec(
+		context.Background(),
+		"INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)",
+		aliceID,
+		teamID,
+	)
+	s.Require().NoError(err)
 
 	client := s.LoginAs("admin", "password123")
 
@@ -178,7 +195,9 @@ func (s *AuthAPISuite) TestListUsers() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.Equal(2, got.Total)
 	s.True(got.LastPage)
-	s.Len(got.Items, 2)
+	s.Require().Len(got.Items, 2)
+	s.Empty(got.Items[0].Teams)
+	s.Equal([]meta.Link{{ID: teamID, Name: "PLAT"}}, got.Items[1].Teams)
 }
 
 func (s *AuthAPISuite) TestListUsersPagination() {
@@ -355,10 +374,11 @@ type userCreateResponse struct {
 }
 
 type userResponse struct {
-	ID          int64  `json:"id"`
-	Username    string `json:"username"`
-	Email       string `json:"email"`
-	IsSuperuser bool   `json:"is_superuser"`
+	ID          int64       `json:"id"`
+	Username    string      `json:"username"`
+	Email       string      `json:"email"`
+	IsSuperuser bool        `json:"is_superuser"`
+	Teams       []meta.Link `json:"teams"`
 }
 
 func (s *AuthAPISuite) fetchUsers(client *http.Client, q url.Values) listResponse[userResponse] {

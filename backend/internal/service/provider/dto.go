@@ -27,7 +27,7 @@ type ProviderTypeUpdateRequest struct {
 type ProviderCreateRequest struct {
 	Name           string          `json:"name"          binding:"required"`
 	ProviderTypeID int64           `json:"provider_type" binding:"required"`
-	Values         json.RawMessage `json:"values"        binding:"required"`
+	Values         json.RawMessage `json:"values"        binding:"required" swaggertype:"object"`
 }
 
 type ProviderCreateResponse struct {
@@ -38,7 +38,7 @@ type ProviderCreateResponse struct {
 
 type ProviderUpdateRequest struct {
 	Name   *string          `json:"name"`
-	Values *json.RawMessage `json:"values"`
+	Values *json.RawMessage `json:"values" swaggertype:"object"`
 }
 
 type Provider struct {
@@ -46,7 +46,7 @@ type Provider struct {
 	Infra        meta.Link       `json:"infra"`
 	ProviderType meta.Link       `json:"provider_type"`
 	Name         string          `json:"name"`
-	Values       json.RawMessage `json:"values"`
+	Values       json.RawMessage `json:"values" swaggertype:"object"`
 	CreatedAt    time.Time       `json:"created_at"`
 	UpdatedAt    time.Time       `json:"updated_at"`
 }
@@ -57,7 +57,7 @@ type ProviderType struct {
 	Name            string                        `json:"name"`
 	Link            string                        `json:"link"`
 	Version         string                        `json:"version"`
-	Schema          domainprovider.ProviderSchema `json:"schema"`
+	Schema          domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
 	SchemaIsSyncing bool                          `json:"schema_is_syncing"`
 	CreatedAt       time.Time                     `json:"created_at"`
 	UpdatedAt       time.Time                     `json:"updated_at"`

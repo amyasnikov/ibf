@@ -202,6 +202,26 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceHappyPath() {
 	s.Equal("ds-updated", got.Name)
 }
 
+func (s *DataSourceAPISuite) TestUpdateGitDataSourceMultipleTypeValues() {
+	ctx := context.Background()
+	dsID := s.createGitDataSourceViaRepo(ctx, "ds-git")
+
+	body := dataSourceUpdateRequest{
+		TypeValues: map[string]any{
+			"url":    "https://example.com/updated.git",
+			"branch": "develop",
+		},
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchDataSource(dsID)
+	s.Equal("https://example.com/updated.git", got.TypeValues["url"])
+	s.Equal("develop", got.TypeValues["branch"])
+}
+
 func (s *DataSourceAPISuite) TestDeleteDataSourceValidationFailed() {
 	resp := s.http.delete("/api/v1/datasources/0")
 	defer resp.Body.Close()

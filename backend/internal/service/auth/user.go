@@ -73,6 +73,19 @@ func (s *UserService) List(
 			return err
 		}
 		mapped := mapUserDTOs(list.Items)
+		if len(mapped) > 0 {
+			userIDs := make([]int64, len(mapped))
+			for i := range mapped {
+				userIDs[i] = mapped[i].ID
+			}
+			teamLinks, err := uow.TeamRepo().GetTeamLinksByUserIDs(ctx, userIDs)
+			if err != nil {
+				return err
+			}
+			for i := range mapped {
+				mapped[i].Teams = teamLinks[mapped[i].ID]
+			}
+		}
 		res = service.NewListContainer(count, list.Page, list.PageSize, mapped)
 		return nil
 	})
@@ -86,11 +99,11 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (res UserDTO, e err
 			return err
 		}
 		res = mapUserDTO(item)
-		teamLinks, err := uow.TeamRepo().GetTeamLinksByUserID(ctx, id)
+		teamLinks, err := uow.TeamRepo().GetTeamLinksByUserIDs(ctx, []int64{id})
 		if err != nil {
 			return err
 		}
-		res.Teams = teamLinks
+		res.Teams = teamLinks[id]
 		return nil
 	})
 	return res, e
