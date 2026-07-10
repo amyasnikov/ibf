@@ -5,6 +5,7 @@ import {
   ApiRequestError,
   isAuthenticationError,
   postJson,
+  withQuery,
 } from './client';
 
 describe('apiRequest', () => {
@@ -75,5 +76,24 @@ describe('apiRequest', () => {
       status: 401,
     } satisfies Partial<ApiRequestError>);
     expect(isAuthenticationError(receivedError)).toBe(true);
+  });
+});
+
+describe('withQuery', () => {
+  it('encodes set values and omits empty ones', () => {
+    expect(
+      withQuery('/jobs', {
+        page: 2,
+        q: 'plan & apply',
+        status: '',
+        workflow: undefined,
+      }),
+    ).toBe('/jobs?page=2&q=plan+%26+apply');
+  });
+
+  it('preserves false boolean filters', () => {
+    expect(withQuery('/users', { is_superuser: false })).toBe(
+      '/users?is_superuser=false',
+    );
   });
 });

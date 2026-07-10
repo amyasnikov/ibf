@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -13,11 +14,15 @@ export function PageHeader({
   description,
   breadcrumbs,
   badge,
+  actions,
+  metadata,
 }: {
   title: string;
   description?: string;
   breadcrumbs?: Breadcrumb[];
   badge?: { label: string; tone?: StatusTone };
+  actions?: ReactNode;
+  metadata?: ReactNode;
 }) {
   return (
     <header className="border-b border-slate-200 bg-white px-6 py-5 sm:px-8">
@@ -45,17 +50,29 @@ export function PageHeader({
           ))}
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-          {title}
-        </h1>
-        {badge ? (
-          <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+              {title}
+            </h1>
+            {badge ? (
+              <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+            ) : null}
+          </div>
+          {description ? (
+            <p className="mt-2 max-w-3xl text-sm text-slate-600">
+              {description}
+            </p>
+          ) : null}
+          {metadata ? (
+            <div className="mt-2 text-xs text-slate-500">{metadata}</div>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
-      {description ? (
-        <p className="mt-2 max-w-3xl text-sm text-slate-600">{description}</p>
-      ) : null}
     </header>
   );
 }

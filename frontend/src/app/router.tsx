@@ -1,7 +1,41 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 import { AuthenticatedLayout } from '../features/auth/authenticated-layout';
 import { LoginPage } from '../features/auth/login-page';
+import {
+  TeamDetailPage,
+  TeamsPage,
+  UserDetailPage,
+  UsersPage,
+} from '../features/admin';
+import {
+  DataFilePage,
+  DataSourceFilesPage,
+  DataSourceListPage,
+} from '../features/datasources';
+import {
+  BlockTemplateDetailPage,
+  InfraBlockTemplatesPage,
+  InfraCreatePage,
+  InfraListPage,
+  InfraOverviewPage,
+  InfraProvidersPage,
+  InfraProviderTypesPage,
+  InfraSettingsPage,
+  InfraTenantsPage,
+  ProviderDetailPage,
+  ProviderTypeDetailPage,
+} from '../features/infras';
+import { JobDetailPage, JobsPage } from '../features/jobs';
+import { ProfilePage } from '../features/profile';
+import {
+  AvailableTenantsPage,
+  TenantBlocksPage,
+  TenantDiffPage,
+  TenantListPage,
+  TenantSettingsPage,
+  TenantStatePage,
+} from '../features/tenants';
 import { PlaceholderPage } from '../pages/placeholder-page';
 
 export const router = createBrowserRouter([
@@ -12,80 +46,56 @@ export const router = createBrowserRouter([
   {
     element: <AuthenticatedLayout />,
     children: [
+      { index: true, element: <AvailableTenantsPage /> },
+      { path: 'profile', element: <ProfilePage /> },
+      { path: 'tenants', element: <TenantListPage /> },
       {
-        index: true,
-        element: (
-          <PlaceholderPage
-            description="Your available infrastructure tenants will appear here."
-            title="Available tenants"
-          />
-        ),
+        path: 'tenants/:tenantId',
+        element: <Navigate replace to="blocks" />,
+      },
+      { path: 'tenants/:tenantId/blocks', element: <TenantBlocksPage /> },
+      { path: 'tenants/:tenantId/diff', element: <TenantDiffPage /> },
+      { path: 'tenants/:tenantId/state', element: <TenantStatePage /> },
+      { path: 'tenants/:tenantId/settings', element: <TenantSettingsPage /> },
+      { path: 'jobs', element: <JobsPage /> },
+      { path: 'jobs/:jobId', element: <JobDetailPage /> },
+      { path: 'infras', element: <InfraListPage /> },
+      { path: 'infras/new', element: <InfraCreatePage /> },
+      {
+        path: 'infras/:infraId',
+        element: <Navigate replace to="overview" />,
+      },
+      { path: 'infras/:infraId/overview', element: <InfraOverviewPage /> },
+      { path: 'infras/:infraId/tenants', element: <InfraTenantsPage /> },
+      {
+        path: 'infras/:infraId/block-templates',
+        element: <InfraBlockTemplatesPage />,
       },
       {
-        path: 'tenants',
-        element: (
-          <PlaceholderPage
-            description="Browse all visible infrastructure tenants."
-            title="Tenants"
-          />
-        ),
+        path: 'infras/:infraId/provider-types',
+        element: <InfraProviderTypesPage />,
+      },
+      { path: 'infras/:infraId/providers', element: <InfraProvidersPage /> },
+      { path: 'infras/:infraId/settings', element: <InfraSettingsPage /> },
+      {
+        path: 'block-templates/:blockTemplateId',
+        element: <BlockTemplateDetailPage />,
       },
       {
-        path: 'jobs',
-        element: (
-          <PlaceholderPage
-            description="Review infrastructure job activity."
-            title="Jobs"
-          />
-        ),
+        path: 'provider-types/:providerTypeId',
+        element: <ProviderTypeDetailPage />,
       },
+      { path: 'providers/:providerId', element: <ProviderDetailPage /> },
+      { path: 'datasources', element: <DataSourceListPage /> },
       {
-        path: 'infras',
-        element: (
-          <PlaceholderPage
-            description="Configure infrastructure definitions."
-            title="Infras"
-          />
-        ),
+        path: 'datasources/:dataSourceId/files',
+        element: <DataSourceFilesPage />,
       },
-      {
-        path: 'datasources',
-        element: (
-          <PlaceholderPage
-            description="Manage team-owned data sources."
-            title="Data Sources"
-          />
-        ),
-      },
-      {
-        path: 'admin/users',
-        element: (
-          <PlaceholderPage
-            breadcrumbs={[{ label: 'Admin' }, { label: 'Users' }]}
-            description="Manage user accounts and their permissions."
-            title="Users"
-          />
-        ),
-      },
-      {
-        path: 'admin/teams',
-        element: (
-          <PlaceholderPage
-            breadcrumbs={[{ label: 'Admin' }, { label: 'Teams' }]}
-            description="Manage teams and their members."
-            title="Teams"
-          />
-        ),
-      },
-      {
-        path: 'profile',
-        element: (
-          <PlaceholderPage
-            description="Review your account details."
-            title="Profile"
-          />
-        ),
-      },
+      { path: 'files/:fileId', element: <DataFilePage /> },
+      { path: 'admin/users', element: <UsersPage /> },
+      { path: 'admin/users/:userId', element: <UserDetailPage /> },
+      { path: 'admin/teams', element: <TeamsPage /> },
+      { path: 'admin/teams/:teamId', element: <TeamDetailPage /> },
       {
         path: '*',
         element: (

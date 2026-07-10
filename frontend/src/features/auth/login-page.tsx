@@ -3,7 +3,7 @@ import { LogIn } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { login, currentUserQueryKey } from '../../api/auth';
+import { currentUserQueryKey, getCurrentUser, login } from '../../api/auth';
 import { isAuthenticationError } from '../../api/client';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { LoadingScreen } from '../../components/loading-screen';
@@ -13,8 +13,11 @@ type LocationState = {
   from?: string;
 };
 
-function loginDestination(state: unknown): string {
-  const candidate = (state as LocationState | null)?.from;
+function loginDestination(state: unknown, search: string): string {
+  const candidate =
+    (state as LocationState | null)?.from ??
+    new URLSearchParams(search).get('from') ??
+    undefined;
   return candidate?.startsWith('/') && !candidate.startsWith('//')
     ? candidate
     : '/';
@@ -27,9 +30,12 @@ export function LoginPage() {
   const currentUser = useCurrentUser();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const destination = loginDestination(location.state);
+  const destination = loginDestination(location.state, location.search);
   const loginMutation = useMutation({
-    mutationFn: login,
+    mutationFn: async (credentials: Parameters<typeof login>[0]) => {
+      await login(credentials);
+      return getCurrentUser();
+    },
     onSuccess: (user) => {
       queryClient.setQueryData(currentUserQueryKey, user);
       navigate(destination, { replace: true });

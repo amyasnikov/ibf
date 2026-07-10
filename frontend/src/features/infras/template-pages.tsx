@@ -1,0 +1,905 @@
+import { useId, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import type {
+  BlockTemplate,
+  BlockTemplateCreate,
+  DataSource,
+} from '../../api/types';
+import { ApiErrorBanner } from '../../components/api-error-banner';
+import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { displayName, formatDate } from '../../components/format';
+import {
+  DetailGrid,
+  EmptyState,
+  PageContent,
+  Panel,
+} from '../../components/page';
+import { PageHeader } from '../../components/page-header';
+import {
+  Pagination,
+  SearchForm,
+  ServerTable,
+} from '../../components/server-table';
+import { StructuredEditor } from '../../components/structured-editor';
+import {
+  createBlockTemplate,
+  getBlockTemplate,
+  getInfra,
+  infraKeys,
+  createDataFile,
+  listAllDataFiles,
+  listBlockTemplates,
+  listTeamDataSources,
+  listTemplateBlocks,
+  updateBlockTemplate,
+  type BlockTemplateUpdate,
+} from './api';
+import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import { useIsInfraOwner, useListParams } from './hooks';
+
+function routeId(value: string | undefined): number {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function DataSourceOptions({ sources }: { sources: DataSource[] }) {
+  return sources.map((source) => (
+    <option key={source.id} value={source.id}>
+      {source.name} ({source.type})
+    </option>
+  ));
+}
+
+function TemplateForm({
+  sources,
+  initial,
+  submitting,
+  error,
+  submitLabel,
+  onCancel,
+  onSubmit,
+}: {
+  sources: DataSource[];
+  initial?: BlockTemplate;
+  submitting: boolean;
+  error?: unknown;
+  submitLabel: string;
+  onCancel: () => void;
+  onSubmit: (payload: BlockTemplateCreate | BlockTemplateUpdate) => void;
+}) {
+  const [formFields, setFormFields] = useState<unknown>(
+    initial?.form_fields ?? [],
+  );
+  const [fieldsValid, setFieldsValid] = useState(true);
+  const [validatorEnabled, setValidatorEnabled] = useState(
+    Boolean(initial?.validator),
+  );
+  const [validatorContext, setValidatorContext] = useState<unknown>(
+    initial?.validator?.user_context ?? {},
+  );
+  const [contextValid, setContextValid] = useState(true);
+  const [iacSourceId, setIacSourceId] = useState(
+    initial?.iac?.data_source?.id ?? 0,
+  );
+  const [validatorSourceId, setValidatorSourceId] = useState(
+    initial?.validator?.data_source?.id ?? 0,
+  );
+  const [iacPath, setIacPath] = useState(initial?.iac?.path ?? '');
+  const [validatorPath, setValidatorPath] = useState(
+    initial?.validator?.path ?? '',
+  );
+  const [newModulePath, setNewModulePath] = useState('');
+  const [newValidatorPath, setNewValidatorPath] = useState('');
+  const queryClient = useQueryClient();
+  const moduleListId = useId();
+  const validatorListId = useId();
+  const iacFiles = useQuery({
+    queryKey: ['datasources', iacSourceId, 'files', 'path-picker'],
+    queryFn: () => listAllDataFiles(iacSourceId),
+    enabled: iacSourceId > 0,
+  });
+  const validatorFiles = useQuery({
+    queryKey: ['datasources', validatorSourceId, 'files', 'path-picker'],
+    queryFn: () => listAllDataFiles(validatorSourceId),
+    enabled: validatorSourceId > 0,
+  });
+  const moduleDirectories = useMemo(
+    () =>
+      [
+        ...new Set(
+          (iacFiles.data ?? []).flatMap((file) => {
+            const path = file.path ?? '';
+            const separator = path.lastIndexOf('/');
+            return separator > 0 ? [path.slice(0, separator)] : [];
+          }),
+        ),
+      ].sort(),
+    [iacFiles.data],
+  );
+  const iacSource = sources.find((source) => source.id === iacSourceId);
+  const validatorSource = sources.find(
+    (source) => source.id === validatorSourceId,
+  );
+  const selectedValidatorFile = validatorFiles.data?.find(
+    (file) => file.path === validatorPath,
+  );
+  const createFile = useMutation({
+    mutationFn: async ({
+      kind,
+      sourceId,
+      path,
+    }: {
+      kind: 'module' | 'validator';
+      sourceId: number;
+      path: string;
+    }) => {
+      const normalized = path.replace(/^\/+|\/+$/g, '');
+      if (!normalized) throw new Error('Enter a path.');
+      const filePath = kind === 'module' ? `${normalized}/main.tf` : normalized;
+      await createDataFile(sourceId, {
+        path: filePath,
+        data:
+          kind === 'module'
+            ? '# New IaCinator module\n'
+            : 'function validate(block, context) {\n  return null;\n}\n',
+      });
+      return { kind, path: normalized, sourceId };
+    },
+    onSuccess: async ({ kind, path, sourceId }) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['datasources', sourceId, 'files', 'path-picker'],
+      });
+      if (kind === 'module') {
+        setIacPath(path);
+        setNewModulePath('');
+      } else {
+        setValidatorPath(path);
+        setNewValidatorPath('');
+      }
+    },
+  });
+
+  return (
+    <form
+      className="space-y-6 p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (
+          !Array.isArray(formFields) ||
+          !fieldsValid ||
+          (validatorEnabled && (!contextValid || !isObject(validatorContext)))
+        ) {
+          return;
+        }
+        const form = new FormData(event.currentTarget);
+        const validator = validatorEnabled
+          ? {
+              type: 'javascript',
+              data_source: validatorSourceId,
+              path: validatorPath,
+              user_context: validatorContext as Record<string, unknown>,
+            }
+          : initial
+            ? null
+            : undefined;
+        const base = {
+          name: String(form.get('name') ?? ''),
+          form_fields: formFields,
+          iac: {
+            data_source: iacSourceId,
+            path: iacPath,
+          },
+          validator,
+        };
+        onSubmit(base as BlockTemplateCreate | BlockTemplateUpdate);
+      }}
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className="sm:col-span-2">
+          <span className="icn-label">
+            Name
+            <RequiredMark />
+          </span>
+          <input
+            className="icn-input"
+            defaultValue={initial?.name}
+            name="name"
+            required
+          />
+        </label>
+        <label>
+          <span className="icn-label">
+            IaC data source
+            <RequiredMark />
+          </span>
+          <select
+            className="icn-input"
+            name="iac_data_source"
+            onChange={(event) => {
+              setIacSourceId(Number(event.target.value));
+              setIacPath('');
+            }}
+            required
+            value={iacSourceId || ''}
+          >
+            <option value="">Select a data source</option>
+            <DataSourceOptions sources={sources} />
+          </select>
+        </label>
+        <div>
+          <label htmlFor="iac-module-path">
+            <span className="icn-label">
+              Module directory
+              <RequiredMark />
+            </span>
+            <input
+              className="icn-input font-mono"
+              id="iac-module-path"
+              list={moduleListId}
+              name="iac_path"
+              onChange={(event) => setIacPath(event.target.value)}
+              placeholder="modules/network"
+              required
+              value={iacPath}
+            />
+          </label>
+          <datalist id={moduleListId}>
+            {moduleDirectories.map((path) => (
+              <option key={path} value={path} />
+            ))}
+          </datalist>
+          {iacFiles.isPending && iacSourceId ? (
+            <p className="mt-1 text-xs text-slate-500">Loading module paths…</p>
+          ) : null}
+          {iacSource?.type === 'local' ? (
+            <details className="mt-2 rounded-md border border-slate-200 p-2">
+              <summary className="cursor-pointer text-sm font-medium text-blue-700">
+                Create a module directory
+              </summary>
+              <div className="mt-2 flex gap-2">
+                <input
+                  aria-label="New module directory"
+                  className="icn-input font-mono"
+                  onChange={(event) => setNewModulePath(event.target.value)}
+                  placeholder="modules/new-module"
+                  value={newModulePath}
+                />
+                <button
+                  className="icn-button-secondary"
+                  disabled={!newModulePath || createFile.isPending}
+                  onClick={() =>
+                    createFile.mutate({
+                      kind: 'module',
+                      path: newModulePath,
+                      sourceId: iacSourceId,
+                    })
+                  }
+                  type="button"
+                >
+                  <Plus aria-hidden="true" className="size-4" />
+                  Create
+                </button>
+              </div>
+            </details>
+          ) : iacSource?.type === 'git' ? (
+            <p className="mt-1 text-xs text-slate-500">
+              Git module directories come from synchronized files.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <StructuredEditor
+        label="Form fields"
+        onChange={setFormFields}
+        onValidityChange={setFieldsValid}
+        value={formFields}
+      />
+      {!Array.isArray(formFields) ? (
+        <p className="text-sm text-red-700" role="alert">
+          Form fields must be a YAML or JSON array.
+        </p>
+      ) : null}
+      <section className="space-y-4 rounded-md border border-slate-200 p-4">
+        <label className="flex items-center gap-3">
+          <input
+            checked={validatorEnabled}
+            onChange={(event) =>
+              setValidatorEnabled(event.currentTarget.checked)
+            }
+            type="checkbox"
+          />
+          <span className="text-sm font-semibold text-slate-900">
+            Use JavaScript validator
+          </span>
+        </label>
+        {validatorEnabled ? (
+          <>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label>
+                <span className="icn-label">Validator data source</span>
+                <select
+                  className="icn-input"
+                  name="validator_data_source"
+                  onChange={(event) => {
+                    setValidatorSourceId(Number(event.target.value));
+                    setValidatorPath('');
+                  }}
+                  required
+                  value={validatorSourceId || ''}
+                >
+                  <option value="">Select a data source</option>
+                  <DataSourceOptions sources={sources} />
+                </select>
+              </label>
+              <div>
+                <label htmlFor="validator-file-path">
+                  <span className="icn-label">Validator file path</span>
+                  <input
+                    className="icn-input font-mono"
+                    id="validator-file-path"
+                    list={validatorListId}
+                    name="validator_path"
+                    onChange={(event) => setValidatorPath(event.target.value)}
+                    placeholder="validators/network.js"
+                    required
+                    value={validatorPath}
+                  />
+                </label>
+                <datalist id={validatorListId}>
+                  {(validatorFiles.data ?? []).map((file) => (
+                    <option key={file.id} value={file.path} />
+                  ))}
+                </datalist>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {selectedValidatorFile?.id ? (
+                    <Link
+                      aria-label="Open validator editor in a new tab"
+                      className="icn-link text-sm"
+                      rel="noreferrer"
+                      target="_blank"
+                      to={`/files/${selectedValidatorFile.id}?language=javascript`}
+                    >
+                      Open validator editor
+                    </Link>
+                  ) : null}
+                  {validatorSource?.type === 'git' ? (
+                    <span className="text-xs text-slate-500">
+                      Git validator files come from sync.
+                    </span>
+                  ) : null}
+                </div>
+                {validatorSource?.type === 'local' ? (
+                  <details className="mt-2 rounded-md border border-slate-200 p-2">
+                    <summary className="cursor-pointer text-sm font-medium text-blue-700">
+                      Create a validator file
+                    </summary>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        aria-label="New validator file path"
+                        className="icn-input font-mono"
+                        onChange={(event) =>
+                          setNewValidatorPath(event.target.value)
+                        }
+                        placeholder="validators/new-validator.js"
+                        value={newValidatorPath}
+                      />
+                      <button
+                        className="icn-button-secondary"
+                        disabled={!newValidatorPath || createFile.isPending}
+                        onClick={() =>
+                          createFile.mutate({
+                            kind: 'validator',
+                            path: newValidatorPath,
+                            sourceId: validatorSourceId,
+                          })
+                        }
+                        type="button"
+                      >
+                        <Plus aria-hidden="true" className="size-4" />
+                        Create
+                      </button>
+                    </div>
+                  </details>
+                ) : null}
+              </div>
+            </div>
+            <StructuredEditor
+              label="Validator user context"
+              minHeight="160px"
+              onChange={setValidatorContext}
+              onValidityChange={setContextValid}
+              value={validatorContext}
+            />
+            {!isObject(validatorContext) ? (
+              <p className="text-sm text-red-700" role="alert">
+                Validator user context must be a YAML or JSON object.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+      {sources.length === 0 ? (
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          Create a data source owned by this infra team before saving a resource
+          template.
+        </p>
+      ) : null}
+      {error ? <ApiErrorBanner error={error} /> : null}
+      {iacFiles.error || validatorFiles.error || createFile.error ? (
+        <ApiErrorBanner
+          error={iacFiles.error || validatorFiles.error || createFile.error}
+        />
+      ) : null}
+      <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
+        <button
+          className="icn-button-secondary"
+          onClick={onCancel}
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          className="icn-button-primary"
+          disabled={
+            submitting ||
+            sources.length === 0 ||
+            !fieldsValid ||
+            (validatorEnabled &&
+              (!contextValid || !isObject(validatorContext))) ||
+            !Array.isArray(formFields) ||
+            iacFiles.isPending ||
+            (validatorEnabled && validatorFiles.isPending) ||
+            Boolean(
+              iacFiles.error || (validatorEnabled && validatorFiles.error),
+            )
+          }
+          type="submit"
+        >
+          <Save aria-hidden="true" className="size-4" />
+          {submitting ? 'Saving…' : submitLabel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function InfraBlockTemplatesPage() {
+  const infraId = routeId(useParams().infraId);
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const listState = useListParams('name');
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const templates = useQuery({
+    queryKey: infraKeys.templates(infraId, listState.params),
+    queryFn: () => listBlockTemplates(infraId, listState.params),
+    enabled: infraId > 0,
+    retry: false,
+  });
+  const sources = useQuery({
+    queryKey: infraKeys.dataSources(infra.data?.team?.id ?? 0),
+    queryFn: () => listTeamDataSources(infra.data?.team?.id ?? 0),
+    enabled: creating && owner && Boolean(infra.data?.team?.id),
+  });
+  const create = useMutation({
+    mutationFn: (payload: BlockTemplateCreate) =>
+      createBlockTemplate(infraId, payload),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'block-templates'],
+      });
+      setCreating(false);
+      if (created.id) navigate(`/block-templates/${created.id}`);
+    },
+  });
+
+  if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
+  if (infra.isPending)
+    return <RouteLoading label="Loading resource templates…" />;
+  if (infra.error)
+    return (
+      <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
+    );
+  if (!infra.data) return null;
+
+  return (
+    <InfraChrome
+      actions={
+        <button
+          className="icn-button-primary"
+          disabled={!owner}
+          onClick={() => setCreating((value) => !value)}
+          title={
+            owner ? undefined : 'Only the infra owner can create templates.'
+          }
+          type="button"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Create Resource Template
+        </button>
+      }
+      infra={infra.data}
+      section="Resource Templates"
+    >
+      {creating ? (
+        <Panel title="Create resource template">
+          {sources.error ? (
+            <div className="p-5">
+              <ApiErrorBanner error={sources.error} />
+            </div>
+          ) : null}
+          {sources.isPending ? (
+            <p className="p-5 text-sm text-slate-600" role="status">
+              Loading data sources…
+            </p>
+          ) : null}
+          {sources.data ? (
+            <TemplateForm
+              error={create.error}
+              onCancel={() => setCreating(false)}
+              onSubmit={(payload) =>
+                create.mutate(payload as BlockTemplateCreate)
+              }
+              sources={sources.data.items ?? []}
+              submitLabel="Create template"
+              submitting={create.isPending}
+            />
+          ) : null}
+        </Panel>
+      ) : null}
+      <Panel>
+        <SearchForm
+          onSearch={listState.setSearch}
+          placeholder="Search resource templates"
+          value={listState.params.q}
+        />
+        {templates.isPending ? (
+          <p className="p-5 text-sm text-slate-600" role="status">
+            Loading templates…
+          </p>
+        ) : null}
+        {templates.error ? (
+          <div className="p-5">
+            <ApiErrorBanner
+              error={templates.error}
+              onRetry={() => void templates.refetch()}
+            />
+          </div>
+        ) : null}
+        {templates.data ? (
+          <>
+            <ServerTable
+              columns={[
+                {
+                  key: 'name',
+                  label: 'Name',
+                  sortKey: 'name',
+                  render: (template) => (
+                    <Link
+                      className="icn-link"
+                      to={`/block-templates/${template.id}`}
+                    >
+                      {displayName(template.name)}
+                    </Link>
+                  ),
+                },
+                {
+                  key: 'source',
+                  label: 'IaC data source',
+                  render: (template) =>
+                    displayName(template.iac?.data_source?.name),
+                },
+                {
+                  key: 'path',
+                  label: 'IaC path',
+                  render: (template) => (
+                    <code className="text-xs">{template.iac?.path ?? '—'}</code>
+                  ),
+                },
+                {
+                  key: 'validator',
+                  label: 'Validator',
+                  render: (template) => template.validator?.type ?? 'None',
+                },
+                {
+                  key: 'fields',
+                  label: 'Form fields',
+                  render: (template) => template.form_field_count ?? 0,
+                },
+              ]}
+              emptyDescription="Templates define the resource forms available to tenants."
+              emptyTitle="No resource templates found"
+              items={templates.data.items ?? []}
+              onSort={listState.setSort}
+              rowKey={(template) => template.id ?? template.name ?? ''}
+              sort={listState.params.sort}
+            />
+            <Pagination
+              lastPage={Boolean(templates.data.last_page)}
+              onPage={listState.setPage}
+              page={listState.params.page}
+              total={templates.data.total}
+            />
+          </>
+        ) : null}
+      </Panel>
+    </InfraChrome>
+  );
+}
+
+function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
+  const infraId = template.infra?.id ?? 0;
+  const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const listState = useListParams('name');
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const sources = useQuery({
+    queryKey: infraKeys.dataSources(infra.data?.team?.id ?? 0),
+    queryFn: () => listTeamDataSources(infra.data?.team?.id ?? 0),
+    enabled: editing && owner && Boolean(infra.data?.team?.id),
+  });
+  const blocks = useQuery({
+    queryKey: infraKeys.templateBlocks(template.id ?? 0, listState.params),
+    queryFn: () => listTemplateBlocks(template.id ?? 0, listState.params),
+    enabled: owner && Boolean(template.id),
+    retry: false,
+  });
+  const update = useMutation({
+    mutationFn: (payload: BlockTemplateUpdate) =>
+      updateBlockTemplate(template.id ?? 0, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: infraKeys.template(template.id ?? 0),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'block-templates'],
+      });
+      setEditing(false);
+    },
+  });
+
+  return (
+    <>
+      <PageHeader
+        actions={
+          <>
+            <button
+              className="icn-button-secondary"
+              disabled={!owner}
+              onClick={() => setEditing((value) => !value)}
+              title={
+                owner ? undefined : 'Only the infra owner can edit templates.'
+              }
+              type="button"
+            >
+              {editing ? (
+                <X aria-hidden="true" className="size-4" />
+              ) : (
+                <Pencil aria-hidden="true" className="size-4" />
+              )}
+              {editing ? 'Cancel edit' : 'Edit'}
+            </button>
+            <button
+              className="icn-button-danger"
+              disabled={!owner}
+              onClick={() => setDeleteOpen(true)}
+              type="button"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              Delete
+            </button>
+          </>
+        }
+        badge={{
+          label: owner ? 'Owner' : 'Read-only',
+          tone: owner ? 'success' : 'neutral',
+        }}
+        breadcrumbs={[
+          { label: 'Infras', to: '/infras' },
+          {
+            label: template.infra?.name ?? `Infra #${infraId}`,
+            to: `/infras/${infraId}/block-templates`,
+          },
+          { label: 'Resource Templates' },
+        ]}
+        metadata={`Created ${formatDate(template.created_at)} · Updated ${formatDate(template.updated_at)}`}
+        title={template.name ?? `Resource Template #${template.id}`}
+      />
+      <PageContent>
+        {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
+        {editing ? (
+          <Panel title="Edit resource template">
+            {sources.error ? (
+              <div className="p-5">
+                <ApiErrorBanner error={sources.error} />
+              </div>
+            ) : null}
+            {sources.isPending ? (
+              <p className="p-5 text-sm text-slate-600" role="status">
+                Loading data sources…
+              </p>
+            ) : null}
+            {sources.data ? (
+              <TemplateForm
+                error={update.error}
+                initial={template}
+                onCancel={() => setEditing(false)}
+                onSubmit={(payload) =>
+                  update.mutate(payload as BlockTemplateUpdate)
+                }
+                sources={sources.data.items ?? []}
+                submitLabel="Save template"
+                submitting={update.isPending}
+              />
+            ) : null}
+          </Panel>
+        ) : (
+          <>
+            <div className="grid gap-6 xl:grid-cols-2">
+              <Panel title="Summary">
+                <DetailGrid
+                  items={[
+                    { label: 'Infra', value: template.infra?.name },
+                    {
+                      label: 'IaC data source',
+                      value: template.iac?.data_source?.name,
+                    },
+                    { label: 'IaC path', value: template.iac?.path },
+                    {
+                      label: 'Validator',
+                      value: template.validator?.type ?? 'None',
+                    },
+                    {
+                      label: 'Validator path',
+                      value: template.validator?.path,
+                    },
+                    {
+                      label: 'Form field count',
+                      value: template.form_fields?.length ?? 0,
+                    },
+                  ]}
+                />
+              </Panel>
+              {template.validator?.error ? (
+                <ApiErrorBanner error={new Error(template.validator.error)} />
+              ) : null}
+            </div>
+            <Panel title="Form fields YAML / JSON">
+              <div className="p-5">
+                <StructuredEditor
+                  disabled
+                  label="Form fields"
+                  onChange={() => undefined}
+                  value={template.form_fields ?? []}
+                />
+              </div>
+            </Panel>
+          </>
+        )}
+        <Panel title="Resource blocks using this template">
+          {!owner ? (
+            <EmptyState
+              description="This relationship list is available only to the infra owner."
+              title="Owner access required"
+            />
+          ) : null}
+          {owner && blocks.isPending ? (
+            <p className="p-5 text-sm text-slate-600" role="status">
+              Loading resource blocks…
+            </p>
+          ) : null}
+          {owner && blocks.error ? (
+            <div className="p-5">
+              <ApiErrorBanner
+                error={blocks.error}
+                onRetry={() => void blocks.refetch()}
+              />
+            </div>
+          ) : null}
+          {owner && blocks.data ? (
+            <>
+              <SearchForm
+                onSearch={listState.setSearch}
+                placeholder="Search resource blocks"
+                value={listState.params.q}
+              />
+              <ServerTable
+                columns={[
+                  {
+                    key: 'name',
+                    label: 'Name',
+                    sortKey: 'name',
+                    render: (block) => displayName(block.name),
+                  },
+                  {
+                    key: 'tenant',
+                    label: 'Tenant',
+                    render: (block) =>
+                      block.tenant?.id ? (
+                        <Link
+                          className="icn-link"
+                          to={`/tenants/${block.tenant.id}/blocks`}
+                        >
+                          {displayName(block.tenant.name)}
+                        </Link>
+                      ) : (
+                        '—'
+                      ),
+                  },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    render: (block) => block.status ?? '—',
+                  },
+                ]}
+                emptyTitle="No resource blocks use this template"
+                items={blocks.data.items ?? []}
+                onSort={listState.setSort}
+                rowKey={(block) => block.id ?? block.name ?? ''}
+                sort={listState.params.sort}
+              />
+              <Pagination
+                lastPage={Boolean(blocks.data.last_page)}
+                onPage={listState.setPage}
+                page={listState.params.page}
+                total={blocks.data.total}
+              />
+            </>
+          ) : null}
+        </Panel>
+        <DeletePreviewDialog
+          invalidate={[[...infraKeys.templates(infraId, listState.params)]]}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => navigate(`/infras/${infraId}/block-templates`)}
+          open={deleteOpen}
+          path={`/blocktemplates/${template.id}`}
+        />
+      </PageContent>
+    </>
+  );
+}
+
+export function BlockTemplateDetailPage() {
+  const templateId = routeId(useParams().blockTemplateId);
+  const template = useQuery({
+    queryKey: infraKeys.template(templateId),
+    queryFn: () => getBlockTemplate(templateId),
+    enabled: templateId > 0,
+  });
+  if (!templateId)
+    return <RouteError error={new Error('Invalid resource template ID.')} />;
+  if (template.isPending)
+    return <RouteLoading label="Loading resource template…" />;
+  if (template.error)
+    return (
+      <RouteError
+        error={template.error}
+        onRetry={() => void template.refetch()}
+      />
+    );
+  return template.data ? (
+    <BlockTemplateDetailLoaded
+      key={template.data.updated_at}
+      template={template.data}
+    />
+  ) : null;
+}

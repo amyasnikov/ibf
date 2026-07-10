@@ -13,9 +13,51 @@ function errorTitle(error: unknown): string {
     if (error.category === 'validation') {
       return 'Please correct the highlighted details';
     }
+    if (error.category === 'entity_locked') {
+      return 'Resource is temporarily locked';
+    }
+    if (error.category === 'deletion_blocked') {
+      return 'Deletion is blocked';
+    }
   }
 
   return 'Something went wrong';
+}
+
+type ValidationExtra = {
+  field_errors?: {
+    field_name?: string;
+    error_message?: string;
+    schema_errors?: { path?: string; message?: string }[];
+  }[];
+  general_errors?: string[];
+  reason?: string;
+  expires_at?: string;
+};
+
+function errorDetails(error: unknown) {
+  if (!(error instanceof ApiRequestError) || !error.extra) return [];
+  const extra = error.extra as ValidationExtra;
+  const details = [...(extra.general_errors ?? [])];
+  for (const field of extra.field_errors ?? []) {
+    const label = field.field_name || 'Field';
+    details.push(`${label}: ${field.error_message || 'invalid value'}`);
+    for (const schemaError of field.schema_errors ?? []) {
+      details.push(
+        `${label}${schemaError.path ? ` ${schemaError.path}` : ''}: ${schemaError.message || 'invalid value'}`,
+      );
+    }
+  }
+  if (error.category === 'entity_locked' && extra.reason) {
+    details.push(
+      `Locked for ${extra.reason.replaceAll('_', ' ')}${
+        extra.expires_at
+          ? ` until ${new Date(extra.expires_at).toLocaleString()}`
+          : ''
+      }`,
+    );
+  }
+  return details;
 }
 
 export function ApiErrorBanner({
@@ -25,6 +67,8 @@ export function ApiErrorBanner({
   error: unknown;
   onRetry?: () => void;
 }) {
+  const details = errorDetails(error);
+
   return (
     <div
       className="flex items-start gap-3 rounded-md border border-red-200 bg-red-50 p-4 text-red-950"
@@ -37,6 +81,13 @@ export function ApiErrorBanner({
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{errorTitle(error)}</p>
         <p className="mt-1 text-sm text-red-800">{getApiErrorMessage(error)}</p>
+        {details.length > 0 ? (
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-red-800">
+            {details.map((detail, index) => (
+              <li key={`${detail}-${index}`}>{detail}</li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {onRetry ? (
         <button

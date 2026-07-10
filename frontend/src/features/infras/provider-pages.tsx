@@ -1,0 +1,927 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import type { Provider, ProviderTypeCreate } from '../../api/types';
+import { ApiErrorBanner } from '../../components/api-error-banner';
+import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { displayName, formatDate } from '../../components/format';
+import { DetailGrid, PageContent, Panel } from '../../components/page';
+import { PageHeader } from '../../components/page-header';
+import {
+  Pagination,
+  SearchForm,
+  ServerTable,
+} from '../../components/server-table';
+import { StatusBadge } from '../../components/status-badge';
+import { StructuredEditor } from '../../components/structured-editor';
+import {
+  createProvider,
+  createProviderType,
+  getInfra,
+  getProvider,
+  getProviderType,
+  infraKeys,
+  listAllProviderTypes,
+  listProviderTypes,
+  listProviders,
+  syncProviderType,
+  updateProvider,
+  updateProviderType,
+  type ProviderCreate,
+  type ProviderUpdate,
+} from './api';
+import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import { useIsInfraOwner, useListParams } from './hooks';
+
+function routeId(value: string | undefined): number {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+export function InfraProviderTypesPage() {
+  const infraId = routeId(useParams().infraId);
+  const [creating, setCreating] = useState(false);
+  const listState = useListParams('-created_at');
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const providerTypes = useQuery({
+    queryKey: infraKeys.providerTypes(infraId, listState.params),
+    queryFn: () => listProviderTypes(infraId, listState.params),
+    enabled: infraId > 0,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.items?.some((item) => item.schema_is_syncing)
+        ? 2000
+        : false,
+  });
+  const create = useMutation({
+    mutationFn: (payload: ProviderTypeCreate) =>
+      createProviderType(infraId, payload),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'provider-types'],
+      });
+      setCreating(false);
+      if (created.id) navigate(`/provider-types/${created.id}`);
+    },
+  });
+
+  if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
+  if (infra.isPending) return <RouteLoading label="Loading provider types…" />;
+  if (infra.error)
+    return (
+      <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
+    );
+  if (!infra.data) return null;
+
+  return (
+    <InfraChrome
+      actions={
+        <button
+          className="icn-button-primary"
+          disabled={!owner}
+          onClick={() => setCreating((value) => !value)}
+          title={
+            owner
+              ? undefined
+              : 'Only the infra owner can create provider types.'
+          }
+          type="button"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Create Provider Type
+        </button>
+      }
+      infra={infra.data}
+      section="Provider Types"
+    >
+      {creating ? (
+        <Panel title="Create provider type">
+          <form
+            className="space-y-5 p-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              create.mutate({
+                name: String(form.get('name') ?? ''),
+                link: String(form.get('link') ?? ''),
+                version: String(form.get('version') ?? ''),
+              });
+            }}
+          >
+            <div className="grid gap-5 sm:grid-cols-3">
+              <label>
+                <span className="icn-label">
+                  Name
+                  <RequiredMark />
+                </span>
+                <input
+                  className="icn-input"
+                  name="name"
+                  placeholder="aws"
+                  required
+                />
+              </label>
+              <label>
+                <span className="icn-label">
+                  Source
+                  <RequiredMark />
+                </span>
+                <input
+                  className="icn-input"
+                  name="link"
+                  placeholder="hashicorp/aws"
+                  required
+                />
+              </label>
+              <label>
+                <span className="icn-label">
+                  Version
+                  <RequiredMark />
+                </span>
+                <input
+                  className="icn-input"
+                  name="version"
+                  placeholder="5.0.0"
+                  required
+                />
+              </label>
+            </div>
+            <p className="text-sm text-slate-600">
+              Schema sync starts automatically after creation.
+            </p>
+            {create.error ? <ApiErrorBanner error={create.error} /> : null}
+            <div className="flex justify-end gap-2">
+              <button
+                className="icn-button-secondary"
+                onClick={() => setCreating(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="icn-button-primary"
+                disabled={create.isPending}
+                type="submit"
+              >
+                {create.isPending ? 'Creating…' : 'Create Provider Type'}
+              </button>
+            </div>
+          </form>
+        </Panel>
+      ) : null}
+      <Panel>
+        <SearchForm
+          onSearch={listState.setSearch}
+          placeholder="Search provider types"
+          value={listState.params.q}
+        />
+        {providerTypes.isPending ? (
+          <p className="p-5 text-sm text-slate-600" role="status">
+            Loading provider types…
+          </p>
+        ) : null}
+        {providerTypes.error ? (
+          <div className="p-5">
+            <ApiErrorBanner
+              error={providerTypes.error}
+              onRetry={() => void providerTypes.refetch()}
+            />
+          </div>
+        ) : null}
+        {providerTypes.data ? (
+          <>
+            <ServerTable
+              columns={[
+                {
+                  key: 'name',
+                  label: 'Name',
+                  sortKey: 'name',
+                  render: (type) => (
+                    <Link
+                      className="icn-link"
+                      to={`/provider-types/${type.id}`}
+                    >
+                      {displayName(type.name)}
+                    </Link>
+                  ),
+                },
+                {
+                  key: 'link',
+                  label: 'Source',
+                  sortKey: 'link',
+                  render: (type) => type.link ?? '—',
+                },
+                {
+                  key: 'version',
+                  label: 'Version',
+                  render: (type) => type.version ?? '—',
+                },
+                {
+                  key: 'sync',
+                  label: 'Schema sync',
+                  render: (type) => (
+                    <StatusBadge
+                      tone={type.schema_is_syncing ? 'info' : 'success'}
+                    >
+                      {type.schema_is_syncing ? 'Syncing' : 'Ready'}
+                    </StatusBadge>
+                  ),
+                },
+                {
+                  key: 'job',
+                  label: 'Last job',
+                  render: (type) =>
+                    type.last_sync_job?.id ? (
+                      <Link
+                        className="icn-link"
+                        to={`/jobs/${type.last_sync_job.id}`}
+                      >
+                        Job #{type.last_sync_job.id}
+                      </Link>
+                    ) : (
+                      '—'
+                    ),
+                },
+              ]}
+              emptyDescription="Create a provider type before configuring providers."
+              emptyTitle="No provider types found"
+              items={providerTypes.data.items ?? []}
+              onSort={listState.setSort}
+              rowKey={(type) => type.id ?? type.name ?? ''}
+              sort={listState.params.sort}
+            />
+            <Pagination
+              lastPage={Boolean(providerTypes.data.last_page)}
+              onPage={listState.setPage}
+              page={listState.params.page}
+              total={providerTypes.data.total}
+            />
+          </>
+        ) : null}
+      </Panel>
+    </InfraChrome>
+  );
+}
+
+export function ProviderTypeDetailPage() {
+  const providerTypeId = routeId(useParams().providerTypeId);
+  const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const providerType = useQuery({
+    queryKey: infraKeys.providerType(providerTypeId),
+    queryFn: () => getProviderType(providerTypeId),
+    enabled: providerTypeId > 0,
+    refetchInterval: (query) =>
+      query.state.data?.schema_is_syncing ? 2000 : false,
+  });
+  const infraId = providerType.data?.infra?.id ?? 0;
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const update = useMutation({
+    mutationFn: (version: string) =>
+      updateProviderType(providerTypeId, { version }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: infraKeys.providerType(providerTypeId),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'provider-types'],
+      });
+      setEditing(false);
+    },
+  });
+  const sync = useMutation({
+    mutationFn: () => syncProviderType(providerTypeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: infraKeys.providerType(providerTypeId),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'provider-types'],
+      });
+    },
+  });
+
+  if (!providerTypeId)
+    return <RouteError error={new Error('Invalid provider type ID.')} />;
+  if (providerType.isPending)
+    return <RouteLoading label="Loading provider type…" />;
+  if (providerType.error)
+    return (
+      <RouteError
+        error={providerType.error}
+        onRetry={() => void providerType.refetch()}
+      />
+    );
+  if (!providerType.data) return null;
+  const item = providerType.data;
+  const syncing = Boolean(item.schema_is_syncing);
+
+  return (
+    <>
+      <PageHeader
+        actions={
+          <>
+            <button
+              className="icn-button-secondary"
+              disabled={!owner || (syncing && !editing)}
+              onClick={() => setEditing((value) => !value)}
+              title={
+                !owner
+                  ? 'Only the infra owner can edit provider types.'
+                  : syncing
+                    ? editing
+                      ? undefined
+                      : 'Version editing is disabled while schema sync is running.'
+                    : undefined
+              }
+              type="button"
+            >
+              {editing ? (
+                <X aria-hidden="true" className="size-4" />
+              ) : (
+                <Pencil aria-hidden="true" className="size-4" />
+              )}
+              {editing ? 'Cancel edit' : 'Edit version'}
+            </button>
+            <button
+              className="icn-button-primary"
+              disabled={!owner || editing || syncing || sync.isPending}
+              onClick={() => sync.mutate()}
+              title={
+                editing
+                  ? 'Finish or cancel version editing before syncing.'
+                  : syncing
+                    ? 'Schema sync is already running.'
+                    : undefined
+              }
+              type="button"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={`size-4 ${syncing ? 'animate-spin' : ''}`}
+              />
+              {syncing ? 'Syncing schema…' : 'Sync schema'}
+            </button>
+            <button
+              className="icn-button-danger"
+              disabled={!owner}
+              onClick={() => setDeleteOpen(true)}
+              type="button"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              Delete
+            </button>
+          </>
+        }
+        badge={{
+          label: syncing ? 'Schema syncing' : owner ? 'Owner' : 'Read-only',
+          tone: syncing ? 'info' : owner ? 'success' : 'neutral',
+        }}
+        breadcrumbs={[
+          { label: 'Infras', to: '/infras' },
+          {
+            label: item.infra?.name ?? `Infra #${infraId}`,
+            to: `/infras/${infraId}/provider-types`,
+          },
+          { label: 'Provider Types' },
+        ]}
+        metadata={`Created ${formatDate(item.created_at)} · Updated ${formatDate(item.updated_at)}`}
+        title={item.name ?? `Provider Type #${item.id}`}
+      />
+      <PageContent>
+        {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
+        {sync.error ? <ApiErrorBanner error={sync.error} /> : null}
+        {editing ? (
+          <Panel title="Edit version">
+            <form
+              className="space-y-5 p-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                update.mutate(
+                  String(
+                    new FormData(event.currentTarget).get('version') ?? '',
+                  ),
+                );
+              }}
+            >
+              <label className="block max-w-md">
+                <span className="icn-label">Version</span>
+                <input
+                  className="icn-input"
+                  defaultValue={item.version}
+                  name="version"
+                  required
+                />
+              </label>
+              <p className="text-sm text-slate-600">
+                Saving a new version immediately starts schema synchronization.
+              </p>
+              {update.error ? <ApiErrorBanner error={update.error} /> : null}
+              <button
+                className="icn-button-primary"
+                disabled={syncing || update.isPending}
+                type="submit"
+              >
+                <Save aria-hidden="true" className="size-4" />
+                {update.isPending ? 'Saving…' : 'Save and sync'}
+              </button>
+            </form>
+          </Panel>
+        ) : null}
+        <Panel title="Summary">
+          <DetailGrid
+            items={[
+              { label: 'Infra', value: item.infra?.name },
+              { label: 'Source', value: item.link },
+              { label: 'Version', value: item.version },
+              {
+                label: 'Schema state',
+                value: syncing ? 'Syncing' : 'Ready',
+              },
+              {
+                label: 'Last sync job',
+                value: item.last_sync_job?.id ? (
+                  <Link
+                    className="icn-link"
+                    to={`/jobs/${item.last_sync_job.id}`}
+                  >
+                    Job #{item.last_sync_job.id}
+                  </Link>
+                ) : (
+                  '—'
+                ),
+              },
+              { label: 'Provider type ID', value: item.id },
+            ]}
+          />
+        </Panel>
+        <Panel
+          description="Provider and resource configuration schemas returned by the IaC executable."
+          title="Schema inspector"
+        >
+          <div className="p-5">
+            <StructuredEditor
+              disabled
+              label="Provider schema"
+              minHeight="360px"
+              onChange={() => undefined}
+              value={item.schema ?? {}}
+            />
+          </div>
+        </Panel>
+        <DeletePreviewDialog
+          invalidate={[[...infraKeys.all]]}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => navigate(`/infras/${infraId}/provider-types`)}
+          open={deleteOpen}
+          path={`/providertypes/${providerTypeId}`}
+        />
+      </PageContent>
+    </>
+  );
+}
+
+function ProviderEditor({
+  initial,
+  types,
+  submitting,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  initial?: Provider;
+  types: { id?: number; name?: string }[];
+  submitting: boolean;
+  error?: unknown;
+  onCancel: () => void;
+  onSubmit: (payload: ProviderCreate | ProviderUpdate) => void;
+}) {
+  const [values, setValues] = useState<unknown>(initial?.values ?? {});
+  const [valid, setValid] = useState(true);
+  return (
+    <form
+      className="space-y-6 p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!valid) return;
+        const form = new FormData(event.currentTarget);
+        onSubmit(
+          initial
+            ? { name: String(form.get('name') ?? ''), values }
+            : {
+                name: String(form.get('name') ?? ''),
+                provider_type: Number(form.get('provider_type')),
+                values,
+              },
+        );
+      }}
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label>
+          <span className="icn-label">
+            Name
+            <RequiredMark />
+          </span>
+          <input
+            className="icn-input"
+            defaultValue={initial?.name}
+            name="name"
+            required
+          />
+        </label>
+        <label>
+          <span className="icn-label">
+            Provider type
+            <RequiredMark />
+          </span>
+          <select
+            className="icn-input"
+            defaultValue={initial?.provider_type?.id ?? ''}
+            disabled={Boolean(initial)}
+            name="provider_type"
+            required
+          >
+            <option value="">Select provider type</option>
+            {types.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <StructuredEditor
+        label="Provider values"
+        onChange={setValues}
+        onValidityChange={setValid}
+        value={values}
+      />
+      {error ? <ApiErrorBanner error={error} /> : null}
+      <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
+        <button
+          className="icn-button-secondary"
+          onClick={onCancel}
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          className="icn-button-primary"
+          disabled={submitting || !valid || (!initial && types.length === 0)}
+          type="submit"
+        >
+          <Save aria-hidden="true" className="size-4" />
+          {submitting
+            ? 'Saving…'
+            : initial
+              ? 'Save provider'
+              : 'Create provider'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function InfraProvidersPage() {
+  const infraId = routeId(useParams().infraId);
+  const [creating, setCreating] = useState(false);
+  const listState = useListParams('name');
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const providers = useQuery({
+    queryKey: infraKeys.providers(infraId, listState.params),
+    queryFn: () => listProviders(infraId, listState.params),
+    enabled: infraId > 0,
+    retry: false,
+  });
+  const providerTypes = useQuery({
+    queryKey: ['infras', infraId, 'provider-types', 'all'],
+    queryFn: () => listAllProviderTypes(infraId),
+    enabled: creating && owner,
+  });
+  const create = useMutation({
+    mutationFn: (payload: ProviderCreate) => createProvider(infraId, payload),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'providers'],
+      });
+      setCreating(false);
+      if (created.id) navigate(`/providers/${created.id}`);
+    },
+  });
+
+  if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
+  if (infra.isPending) return <RouteLoading label="Loading providers…" />;
+  if (infra.error)
+    return (
+      <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
+    );
+  if (!infra.data) return null;
+
+  return (
+    <InfraChrome
+      actions={
+        <button
+          className="icn-button-primary"
+          disabled={!owner}
+          onClick={() => setCreating((value) => !value)}
+          title={
+            owner ? undefined : 'Only the infra owner can create providers.'
+          }
+          type="button"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Create Provider
+        </button>
+      }
+      infra={infra.data}
+      section="Providers"
+    >
+      {creating ? (
+        <Panel title="Create provider">
+          {providerTypes.error ? (
+            <div className="p-5">
+              <ApiErrorBanner error={providerTypes.error} />
+            </div>
+          ) : null}
+          {providerTypes.isPending ? (
+            <p className="p-5 text-sm text-slate-600" role="status">
+              Loading provider types…
+            </p>
+          ) : null}
+          {providerTypes.data ? (
+            <ProviderEditor
+              error={create.error}
+              onCancel={() => setCreating(false)}
+              onSubmit={(payload) => create.mutate(payload as ProviderCreate)}
+              submitting={create.isPending}
+              types={providerTypes.data}
+            />
+          ) : null}
+        </Panel>
+      ) : null}
+      <Panel>
+        <SearchForm
+          onSearch={listState.setSearch}
+          placeholder="Search providers"
+          value={listState.params.q}
+        />
+        {providers.isPending ? (
+          <p className="p-5 text-sm text-slate-600" role="status">
+            Loading providers…
+          </p>
+        ) : null}
+        {providers.error ? (
+          <div className="p-5">
+            <ApiErrorBanner
+              error={providers.error}
+              onRetry={() => void providers.refetch()}
+            />
+          </div>
+        ) : null}
+        {providers.data ? (
+          <>
+            <ServerTable
+              columns={[
+                {
+                  key: 'name',
+                  label: 'Name',
+                  sortKey: 'name',
+                  render: (provider) => (
+                    <Link className="icn-link" to={`/providers/${provider.id}`}>
+                      {displayName(provider.name)}
+                    </Link>
+                  ),
+                },
+                {
+                  key: 'type',
+                  label: 'Provider type',
+                  sortKey: 'provider_type',
+                  render: (provider) =>
+                    provider.provider_type?.id ? (
+                      <Link
+                        className="icn-link"
+                        to={`/provider-types/${provider.provider_type.id}`}
+                      >
+                        {displayName(provider.provider_type.name)}
+                      </Link>
+                    ) : (
+                      '—'
+                    ),
+                },
+                {
+                  key: 'updated',
+                  label: 'Updated',
+                  sortKey: 'updated_at',
+                  render: (provider) => formatDate(provider.updated_at),
+                },
+              ]}
+              emptyDescription="Create a provider to supply values to resource templates and tenants."
+              emptyTitle="No providers found"
+              items={providers.data.items ?? []}
+              onSort={listState.setSort}
+              rowKey={(provider) => provider.id ?? provider.name ?? ''}
+              sort={listState.params.sort}
+            />
+            <Pagination
+              lastPage={Boolean(providers.data.last_page)}
+              onPage={listState.setPage}
+              page={listState.params.page}
+              total={providers.data.total}
+            />
+          </>
+        ) : null}
+      </Panel>
+    </InfraChrome>
+  );
+}
+
+function ProviderDetailLoaded({ provider }: { provider: Provider }) {
+  const infraId = provider.infra?.id ?? 0;
+  const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+  const update = useMutation({
+    mutationFn: (payload: ProviderUpdate) =>
+      updateProvider(provider.id ?? 0, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: infraKeys.provider(provider.id ?? 0),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'providers'],
+      });
+      setEditing(false);
+    },
+  });
+
+  return (
+    <>
+      <PageHeader
+        actions={
+          <>
+            <button
+              className="icn-button-secondary"
+              disabled={!owner}
+              onClick={() => setEditing((value) => !value)}
+              title={
+                owner ? undefined : 'Only the infra owner can edit providers.'
+              }
+              type="button"
+            >
+              {editing ? (
+                <X aria-hidden="true" className="size-4" />
+              ) : (
+                <Pencil aria-hidden="true" className="size-4" />
+              )}
+              {editing ? 'Cancel edit' : 'Edit'}
+            </button>
+            <button
+              className="icn-button-danger"
+              disabled={!owner}
+              onClick={() => setDeleteOpen(true)}
+              type="button"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              Delete
+            </button>
+          </>
+        }
+        badge={{
+          label: owner ? 'Owner' : 'Read-only',
+          tone: owner ? 'success' : 'neutral',
+        }}
+        breadcrumbs={[
+          { label: 'Infras', to: '/infras' },
+          {
+            label: provider.infra?.name ?? `Infra #${infraId}`,
+            to: `/infras/${infraId}/providers`,
+          },
+          { label: 'Providers' },
+        ]}
+        metadata={`Created ${formatDate(provider.created_at)} · Updated ${formatDate(provider.updated_at)}`}
+        title={provider.name ?? `Provider #${provider.id}`}
+      />
+      <PageContent>
+        {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
+        {editing ? (
+          <Panel title="Edit provider">
+            <ProviderEditor
+              error={update.error}
+              initial={provider}
+              onCancel={() => setEditing(false)}
+              onSubmit={(payload) => update.mutate(payload as ProviderUpdate)}
+              submitting={update.isPending}
+              types={
+                provider.provider_type
+                  ? [
+                      {
+                        id: provider.provider_type.id,
+                        name: provider.provider_type.name,
+                      },
+                    ]
+                  : []
+              }
+            />
+          </Panel>
+        ) : (
+          <>
+            <Panel title="Summary">
+              <DetailGrid
+                items={[
+                  { label: 'Infra', value: provider.infra?.name },
+                  {
+                    label: 'Provider type',
+                    value: provider.provider_type?.id ? (
+                      <Link
+                        className="icn-link"
+                        to={`/provider-types/${provider.provider_type.id}`}
+                      >
+                        {displayName(provider.provider_type.name)}
+                      </Link>
+                    ) : (
+                      '—'
+                    ),
+                  },
+                  { label: 'Provider ID', value: provider.id },
+                  { label: 'Updated', value: formatDate(provider.updated_at) },
+                ]}
+              />
+            </Panel>
+            <Panel title="Provider values">
+              <div className="p-5">
+                <StructuredEditor
+                  disabled
+                  label="Provider values"
+                  onChange={() => undefined}
+                  value={provider.values ?? {}}
+                />
+              </div>
+            </Panel>
+          </>
+        )}
+        <DeletePreviewDialog
+          invalidate={[[...infraKeys.all]]}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => navigate(`/infras/${infraId}/providers`)}
+          open={deleteOpen}
+          path={`/providers/${provider.id}`}
+        />
+      </PageContent>
+    </>
+  );
+}
+
+export function ProviderDetailPage() {
+  const providerId = routeId(useParams().providerId);
+  const provider = useQuery({
+    queryKey: infraKeys.provider(providerId),
+    queryFn: () => getProvider(providerId),
+    enabled: providerId > 0,
+  });
+  if (!providerId)
+    return <RouteError error={new Error('Invalid provider ID.')} />;
+  if (provider.isPending) return <RouteLoading label="Loading provider…" />;
+  if (provider.error)
+    return (
+      <RouteError
+        error={provider.error}
+        onRetry={() => void provider.refetch()}
+      />
+    );
+  return provider.data ? (
+    <ProviderDetailLoaded
+      key={provider.data.updated_at}
+      provider={provider.data}
+    />
+  ) : null;
+}

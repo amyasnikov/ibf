@@ -121,3 +121,33 @@ export function postJson<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
+
+export function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteJson<T = void>(path: string, body?: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    method: 'DELETE',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+type QueryValue = boolean | number | string | null | undefined;
+
+export function withQuery(
+  path: string,
+  values: Record<string, QueryValue>,
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined && value !== null && value !== '') {
+      query.set(key, String(value));
+    }
+  }
+  const encoded = query.toString();
+  return encoded === '' ? path : `${path}?${encoded}`;
+}

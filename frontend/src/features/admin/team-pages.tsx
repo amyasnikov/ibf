@@ -1,0 +1,678 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Database, Pencil, Plus, ShieldPlus, Trash2 } from 'lucide-react';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+
+import type { Team, TeamCreate, TeamUpdate, User } from '../../api/types';
+import { currentUserQueryKey } from '../../api/auth';
+import { ApiErrorBanner } from '../../components/api-error-banner';
+import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { formatDate } from '../../components/format';
+import { Modal } from '../../components/modal';
+import { PageHeader } from '../../components/page-header';
+import { DetailGrid, PageContent, Panel } from '../../components/page';
+import {
+  Pagination,
+  SearchForm,
+  ServerTable,
+  type TableColumn,
+} from '../../components/server-table';
+import { StatusBadge } from '../../components/status-badge';
+import { useCurrentUser } from '../auth/use-current-user';
+import {
+  addTeamMembers,
+  createTeam,
+  getTeam,
+  listAllUsers,
+  listTeamMembers,
+  listTeams,
+  removeTeamMembers,
+  teamKeys,
+  updateTeam,
+  userKeys,
+} from './api';
+import { InvalidAdminEntity, ReadOnlyNotice } from './admin-utils';
+import { positiveInt } from './params';
+
+function CreateTeamDialog({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (id: number | undefined) => void;
+}) {
+  const [shortName, setShortName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const mutation = useMutation({
+    mutationFn: (body: TeamCreate) => createTeam(body),
+    onSuccess: (created) => onCreated(created.id),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    mutation.mutate({
+      short_name: shortName.trim().toUpperCase(),
+      full_name: fullName.trim(),
+    });
+  }
+
+  return (
+    <Modal
+      description="Teams own infrastructure and data sources."
+      onClose={onClose}
+      open
+      title="Create team"
+    >
+      <form onSubmit={submit}>
+        <div className="space-y-4 p-5">
+          {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
+          <label className="block">
+            <span className="icn-label">Short name</span>
+            <input
+              autoFocus
+              className="icn-input uppercase"
+              disabled={mutation.isPending}
+              maxLength={8}
+              onChange={(event) => setShortName(event.target.value)}
+              pattern="[A-Za-z]+"
+              required
+              value={shortName}
+            />
+            <span className="mt-1 block text-xs text-slate-500">
+              1–8 uppercase English letters.
+            </span>
+          </label>
+          <label className="block">
+            <span className="icn-label">Full name</span>
+            <input
+              className="icn-input"
+              disabled={mutation.isPending}
+              maxLength={255}
+              onChange={(event) => setFullName(event.target.value)}
+              required
+              value={fullName}
+            />
+          </label>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+          <button
+            className="icn-button-secondary"
+            disabled={mutation.isPending}
+            onClick={onClose}
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            className="icn-button-primary"
+            disabled={mutation.isPending}
+            type="submit"
+          >
+            <ShieldPlus aria-hidden="true" className="size-4" />
+            {mutation.isPending ? 'Creating…' : 'Create team'}
+          </button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+export function TeamsPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [createOpen, setCreateOpen] = useState(false);
+  const page = positiveInt(searchParams.get('page'), 1);
+  const size = positiveInt(searchParams.get('size'), 50);
+  const q = searchParams.get('q') ?? '';
+  const sort = searchParams.get('sort') ?? '';
+  const queryString = searchParams.toString();
+  const teams = useQuery({
+    queryKey: teamKeys.list(queryString),
+    queryFn: () => listTeams({ page, size, q, sort }),
+  });
+  const superuser = currentUser.data?.is_superuser === true;
+
+  function update(values: Record<string, string | number | undefined>) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(values)) {
+        if (value === undefined || value === '') next.delete(key);
+        else next.set(key, String(value));
+      }
+      return next;
+    });
+  }
+
+  const columns: TableColumn<Team>[] = [
+    {
+      key: 'short_name',
+      label: 'Short name',
+      sortKey: 'short_name',
+      render: (team) =>
+        team.id === undefined ? (
+          (team.short_name ?? '—')
+        ) : (
+          <Link className="icn-link" to={`/admin/teams/${team.id}`}>
+            {team.short_name ?? `Team #${team.id}`}
+          </Link>
+        ),
+    },
+    {
+      key: 'full_name',
+      label: 'Full name',
+      sortKey: 'full_name',
+      render: (team) => team.full_name ?? '—',
+    },
+    {
+      key: 'updated_at',
+      label: 'Updated',
+      sortKey: 'updated_at',
+      render: (team) => formatDate(team.updated_at),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        actions={
+          <button
+            className="icn-button-primary"
+            disabled={!superuser}
+            onClick={() => setCreateOpen(true)}
+            title={
+              superuser ? 'Create team' : 'Only superusers can create teams'
+            }
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Create team
+          </button>
+        }
+        breadcrumbs={[{ label: 'Admin' }, { label: 'Teams' }]}
+        description="Manage ownership groups and their members."
+        title="Teams"
+      />
+      <PageContent>
+        {!superuser ? (
+          <ReadOnlyNotice>
+            You can review teams and members. Team and membership changes are
+            restricted to superusers.
+          </ReadOnlyNotice>
+        ) : null}
+        <Panel>
+          <SearchForm
+            onSearch={(value) => update({ q: value.trim(), page: 1 })}
+            placeholder="Search short or full name…"
+            value={q}
+          />
+          {teams.isPending ? (
+            <p className="p-6 text-sm text-slate-600" role="status">
+              Loading teams…
+            </p>
+          ) : null}
+          {teams.error ? (
+            <div className="p-5">
+              <ApiErrorBanner
+                error={teams.error}
+                onRetry={() => void teams.refetch()}
+              />
+            </div>
+          ) : null}
+          {teams.data ? (
+            <>
+              <ServerTable
+                columns={columns}
+                emptyDescription="Try changing the search."
+                emptyTitle="No teams found"
+                items={teams.data.items ?? []}
+                onSort={(value) => update({ sort: value, page: 1 })}
+                rowKey={(team) => team.id ?? team.short_name ?? 'unknown-team'}
+                sort={sort}
+              />
+              <Pagination
+                lastPage={teams.data.last_page ?? true}
+                onPage={(value) => update({ page: value })}
+                page={page}
+                total={teams.data.total}
+              />
+            </>
+          ) : null}
+        </Panel>
+      </PageContent>
+      {createOpen && superuser ? (
+        <CreateTeamDialog
+          onClose={() => setCreateOpen(false)}
+          onCreated={(id) => {
+            setCreateOpen(false);
+            void queryClient.invalidateQueries({ queryKey: teamKeys.all });
+            if (id !== undefined) navigate(`/admin/teams/${id}`);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function TeamDetailPage() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
+  const superuser = currentUser.data?.is_superuser === true;
+  const id = positiveInt(params.teamId ?? null, 0);
+  const [editing, setEditing] = useState(false);
+  const [shortName, setShortName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [formError, setFormError] = useState<string>();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [addUserID, setAddUserID] = useState('');
+  const team = useQuery({
+    queryKey: teamKeys.detail(id),
+    queryFn: () => getTeam(id),
+    enabled: id > 0,
+  });
+  const members = useQuery({
+    queryKey: teamKeys.members(id),
+    queryFn: () => listTeamMembers(id),
+    enabled: id > 0,
+  });
+  const users = useQuery({
+    queryKey: userKeys.list('membership-picker'),
+    queryFn: listAllUsers,
+    enabled: id > 0 && superuser,
+  });
+
+  async function invalidateTeam() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+      queryClient.invalidateQueries({ queryKey: teamKeys.detail(id) }),
+      queryClient.invalidateQueries({ queryKey: teamKeys.members(id) }),
+      queryClient.invalidateQueries({ queryKey: userKeys.all }),
+      queryClient.invalidateQueries({ queryKey: currentUserQueryKey }),
+    ]);
+  }
+
+  const updateMutation = useMutation({
+    mutationFn: (body: TeamUpdate) => updateTeam(id, body),
+    onSuccess: async () => {
+      await invalidateTeam();
+      setEditing(false);
+    },
+  });
+  const addMember = useMutation({
+    mutationFn: (userID: number) => addTeamMembers(id, [userID]),
+    onSuccess: async () => {
+      setAddUserID('');
+      await invalidateTeam();
+    },
+  });
+  const removeMember = useMutation({
+    mutationFn: (userID: number) => removeTeamMembers(id, [userID]),
+    onSuccess: invalidateTeam,
+  });
+
+  if (id <= 0) {
+    return <InvalidAdminEntity backTo="/admin/teams" entity="team" />;
+  }
+
+  if (team.isPending) {
+    return (
+      <>
+        <PageHeader title={`Team #${id}`} />
+        <PageContent>
+          <p className="text-sm text-slate-600" role="status">
+            Loading team…
+          </p>
+        </PageContent>
+      </>
+    );
+  }
+
+  if (team.error || !team.data) {
+    return (
+      <>
+        <PageHeader title={`Team #${id}`} />
+        <PageContent>
+          <ApiErrorBanner
+            error={team.error ?? new Error('Team data is unavailable.')}
+            onRetry={() => void team.refetch()}
+          />
+        </PageContent>
+      </>
+    );
+  }
+
+  const item = team.data;
+  const canViewDataSources =
+    superuser ||
+    Boolean(
+      currentUser.data?.teams?.some((membership) => membership.id === id),
+    );
+  const memberItems = members.data ?? [];
+  const memberIDs = new Set(memberItems.map((member) => member.id));
+  const availableUsers = (users.data ?? []).filter(
+    (user) => user.id !== undefined && !memberIDs.has(user.id),
+  );
+
+  function beginEditing() {
+    setShortName(item.short_name ?? '');
+    setFullName(item.full_name ?? '');
+    setFormError(undefined);
+    setEditing(true);
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body: TeamUpdate = {};
+    const nextShortName = shortName.trim().toUpperCase();
+    const nextFullName = fullName.trim();
+    if (nextShortName !== (item.short_name ?? '')) {
+      body.short_name = nextShortName;
+    }
+    if (nextFullName !== (item.full_name ?? '')) body.full_name = nextFullName;
+    if (Object.keys(body).length === 0) {
+      setFormError('Change at least one field before saving.');
+      return;
+    }
+    setFormError(undefined);
+    updateMutation.mutate(body);
+  }
+
+  const memberColumns: TableColumn<User>[] = [
+    {
+      key: 'username',
+      label: 'Username',
+      render: (user) =>
+        user.id === undefined ? (
+          (user.username ?? '—')
+        ) : (
+          <Link className="icn-link" to={`/admin/users/${user.id}`}>
+            {user.username ?? `User #${user.id}`}
+          </Link>
+        ),
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      render: (user) => user.email ?? '—',
+    },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (user) => (
+        <StatusBadge tone={user.is_superuser ? 'info' : 'neutral'}>
+          {user.is_superuser ? 'Superuser' : 'User'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'actions',
+      className: 'text-right',
+      label: 'Actions',
+      render: (user) => (
+        <button
+          className="icn-button-secondary"
+          disabled={
+            !superuser ||
+            user.id === undefined ||
+            (removeMember.isPending && removeMember.variables === user.id)
+          }
+          onClick={() =>
+            user.id === undefined ? undefined : removeMember.mutate(user.id)
+          }
+          title={
+            superuser
+              ? 'Remove team member'
+              : 'Only superusers can manage members'
+          }
+          type="button"
+        >
+          Remove
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        actions={
+          <button
+            className="icn-button-danger"
+            disabled={!superuser}
+            onClick={() => setDeleteOpen(true)}
+            title={
+              superuser ? 'Delete team' : 'Only superusers can delete teams'
+            }
+            type="button"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            Delete
+          </button>
+        }
+        breadcrumbs={[
+          { label: 'Admin' },
+          { label: 'Teams', to: '/admin/teams' },
+          { label: item.short_name ?? `#${id}` },
+        ]}
+        metadata={
+          <span>
+            Created {formatDate(item.created_at)} · Updated{' '}
+            {formatDate(item.updated_at)}
+          </span>
+        }
+        title={item.short_name ?? `Team #${id}`}
+      />
+      <PageContent>
+        {!superuser ? (
+          <ReadOnlyNotice>
+            Team fields and membership changes are restricted to superusers.
+          </ReadOnlyNotice>
+        ) : null}
+        <Panel
+          actions={
+            !editing ? (
+              <button
+                className="icn-button-secondary"
+                disabled={!superuser}
+                onClick={beginEditing}
+                title={
+                  superuser ? 'Edit team' : 'Only superusers can edit teams'
+                }
+                type="button"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+                Edit
+              </button>
+            ) : null
+          }
+          title="Team fields"
+        >
+          {editing ? (
+            <form onSubmit={save}>
+              <div className="space-y-4 p-5">
+                {formError ? (
+                  <p className="text-sm text-red-700" role="alert">
+                    {formError}
+                  </p>
+                ) : null}
+                {updateMutation.error ? (
+                  <ApiErrorBanner error={updateMutation.error} />
+                ) : null}
+                <label className="block">
+                  <span className="icn-label">Short name</span>
+                  <input
+                    className="icn-input uppercase"
+                    disabled={updateMutation.isPending}
+                    maxLength={8}
+                    onChange={(event) => setShortName(event.target.value)}
+                    pattern="[A-Za-z]+"
+                    required
+                    value={shortName}
+                  />
+                </label>
+                <label className="block">
+                  <span className="icn-label">Full name</span>
+                  <input
+                    className="icn-input"
+                    disabled={updateMutation.isPending}
+                    maxLength={255}
+                    onChange={(event) => setFullName(event.target.value)}
+                    required
+                    value={fullName}
+                  />
+                </label>
+              </div>
+              <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+                <button
+                  className="icn-button-secondary"
+                  disabled={updateMutation.isPending}
+                  onClick={() => setEditing(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="icn-button-primary"
+                  disabled={updateMutation.isPending}
+                  type="submit"
+                >
+                  {updateMutation.isPending ? 'Saving…' : 'Save'}
+                </button>
+              </footer>
+            </form>
+          ) : (
+            <DetailGrid
+              items={[
+                { label: 'Short name', value: item.short_name },
+                { label: 'Full name', value: item.full_name },
+                { label: 'Team ID', value: `#${item.id ?? id}` },
+              ]}
+            />
+          )}
+        </Panel>
+        <Panel
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="User to add"
+                className="icn-input min-w-52"
+                disabled={!superuser || availableUsers.length === 0}
+                onChange={(event) => setAddUserID(event.target.value)}
+                value={addUserID}
+              >
+                <option value="">Select user…</option>
+                {availableUsers.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.username ?? `User #${user.id}`}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="icn-button-secondary"
+                disabled={!superuser || addUserID === '' || addMember.isPending}
+                onClick={() => addMember.mutate(Number(addUserID))}
+                title={
+                  superuser
+                    ? 'Add team member'
+                    : 'Only superusers can manage members'
+                }
+                type="button"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Add member
+              </button>
+            </div>
+          }
+          title="Members"
+        >
+          {members.isPending || (superuser && users.isPending) ? (
+            <p className="p-5 text-sm text-slate-600" role="status">
+              Loading members…
+            </p>
+          ) : null}
+          {members.error ? (
+            <div className="p-5">
+              <ApiErrorBanner
+                error={members.error}
+                onRetry={() => void members.refetch()}
+              />
+            </div>
+          ) : null}
+          {users.error ? (
+            <div className="p-5">
+              <ApiErrorBanner
+                error={users.error}
+                onRetry={() => void users.refetch()}
+              />
+            </div>
+          ) : null}
+          {addMember.error ? (
+            <div className="p-5">
+              <ApiErrorBanner error={addMember.error} />
+            </div>
+          ) : null}
+          {removeMember.error ? (
+            <div className="p-5">
+              <ApiErrorBanner error={removeMember.error} />
+            </div>
+          ) : null}
+          {members.data ? (
+            <ServerTable
+              columns={memberColumns}
+              emptyDescription="Add a user to start this team."
+              emptyTitle="No team members"
+              items={memberItems}
+              rowKey={(user) => user.id ?? user.username ?? 'unknown-user'}
+            />
+          ) : null}
+        </Panel>
+        <Panel
+          actions={
+            canViewDataSources ? (
+              <Link
+                className="icn-button-secondary"
+                to={`/datasources?team=${id}`}
+              >
+                <Database aria-hidden="true" className="size-4" />
+                View data sources
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                aria-label="View data sources: You are not a member of this team"
+                className="icn-button-secondary cursor-not-allowed opacity-55"
+                tabIndex={0}
+                title="You are not a member of this team."
+              >
+                <Database aria-hidden="true" className="size-4" />
+                View data sources
+              </span>
+            )
+          }
+          description="Data sources are owned by teams and managed in Configure."
+          title="Data sources"
+        >
+          <div className="p-5 text-sm text-slate-600">
+            Open the team-filtered data source list to review files and sync
+            status.
+          </div>
+        </Panel>
+      </PageContent>
+      <DeletePreviewDialog
+        invalidate={[teamKeys.all, currentUserQueryKey]}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => navigate('/admin/teams', { replace: true })}
+        open={deleteOpen}
+        path={`/teams/${id}`}
+      />
+    </>
+  );
+}

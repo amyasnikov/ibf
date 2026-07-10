@@ -1393,8 +1393,8 @@ export interface paths {
                     sort?: string;
                     /** @description Status filter */
                     status?: string;
-                    /** @description Kind filter */
-                    kind?: string;
+                    /** @description Workflow filter */
+                    workflow?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3321,12 +3321,6 @@ export interface components {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_domain_provider.ProviderSchema": {
-            provider?: number[];
-            resources?: {
-                [key: string]: number[];
-            };
-        };
         "github_com_amyasnikov_iacinator_internal_service_auth.LoginRequest": {
             password: string;
             username: string;
@@ -3412,6 +3406,7 @@ export interface components {
         };
         "github_com_amyasnikov_iacinator_internal_service_block.BlockTemplate": {
             created_at?: string;
+            form_field_count?: number;
             form_fields?: unknown[];
             iac?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.IaC"];
             id?: number;
@@ -3576,7 +3571,7 @@ export interface components {
             last_diff?: string;
             last_diff_at?: string;
             name?: string;
-            state?: number[];
+            state?: Record<string, never>;
             updated_at?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyRequest": {
@@ -3635,12 +3630,12 @@ export interface components {
             name?: string;
             provider_type?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             updated_at?: string;
-            values?: number[];
+            values?: Record<string, never>;
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateRequest": {
             name: string;
             provider_type: number;
-            values: number[];
+            values: Record<string, never>;
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateResponse": {
             id?: number;
@@ -3654,7 +3649,7 @@ export interface components {
             last_sync_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             link?: string;
             name?: string;
-            schema?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_provider.ProviderSchema"];
+            schema?: Record<string, never>;
             schema_is_syncing?: boolean;
             updated_at?: string;
             version?: string;
@@ -3674,7 +3669,7 @@ export interface components {
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderUpdateRequest": {
             name?: string;
-            values?: number[];
+            values?: Record<string, never>;
         };
         "service.OptionalInt64": Record<string, never>;
     };

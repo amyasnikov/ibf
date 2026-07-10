@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 
 :root {
+  --icn-border: #d0d7de;
+  --icn-surface: #ffffff;
+  --icn-canvas: #f6f8fa;
+  --icn-primary: #0969da;
   color: #1f2328;
   background: #ffffff;
   font-family:
@@ -34,4 +38,40 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+@layer components {
+  .icn-input {
+    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
+  }
+
+  .icn-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-800;
+  }
+
+  .icn-button-primary,
+  .icn-button-secondary,
+  .icn-button-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .icn-button-primary {
+    @apply bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-700;
+  }
+
+  .icn-button-secondary {
+    @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-blue-600;
+  }
+
+  .icn-button-danger {
+    @apply bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-700;
+  }
+
+  .icn-link {
+    @apply font-medium text-blue-700 hover:text-blue-900 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-blue-600;
+  }
 }
