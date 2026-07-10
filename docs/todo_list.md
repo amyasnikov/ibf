@@ -4,6 +4,7 @@
 * Introduce secrets
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
+* Superuser creation via CLI mist show user text is something goes wrong
 
 ## Big features
 

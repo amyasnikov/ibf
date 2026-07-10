@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8009',
+        target: process.env.ICN_API_PROXY_TARGET ?? 'http://127.0.0.1:8009',
         changeOrigin: true,
       },
     },

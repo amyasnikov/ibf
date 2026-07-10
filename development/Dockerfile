@@ -12,4 +12,4 @@ RUN apt-get update \
 
 RUN go install github.com/air-verse/air@latest
 
-WORKDIR /app
+WORKDIR /dist
