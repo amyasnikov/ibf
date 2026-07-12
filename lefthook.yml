@@ -8,3 +8,12 @@ pre-commit:
     golangci-lint-run:
       glob: "backend/**/*.go"
       run: golangci-lint run --config backend/.golangci.yml ./backend/...
+    frontend-format:
+      root: frontend/
+      glob: "frontend/*.{css,html,js,json,md,ts,tsx}"
+      run: npm exec -- prettier --write {staged_files}
+      stage_fixed: true
+    frontend-lint:
+      root: frontend/
+      glob: "frontend/*.{js,ts,tsx}"
+      run: npm exec -- eslint --no-warn-ignored {staged_files}

@@ -4,7 +4,9 @@
 * Introduce secrets
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
-* Superuser creation via CLI mist show user text is something goes wrong
+* Superuser creation via CLI must show error text is something goes wrong
+* Datafile validation should prevent creating a file with path which includes another file impling it's a folder
+    E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
 
 ## Big features
 
