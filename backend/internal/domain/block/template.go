@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"path/filepath"
 	"regexp"
 
@@ -118,18 +119,16 @@ func (b BlockTemplate) ValidateValues(ctx context.Context, blk *Block) error {
 	return b.Validator.ValidateValues(ctx, blk)
 }
 
-func (b BlockTemplate) GetRelationFields() <-chan RelationField {
-	ch := make(chan RelationField)
-
-	go func() {
+func (b BlockTemplate) GetRelationFields() iter.Seq[RelationField] {
+	return func(yield func(RelationField) bool) {
 		for _, f := range b.FormFields {
 			if f.GetType() == FieldTypeProvider || f.GetType() == FieldTypeBlock {
-				ch <- f.(RelationField)
+				if !yield(f.(RelationField)) {
+					return
+				}
 			}
 		}
-		close(ch)
-	}()
-	return ch
+	}
 }
 
 func (b *BlockTemplate) SetValidationAPIClient(client api.APIClient) {
