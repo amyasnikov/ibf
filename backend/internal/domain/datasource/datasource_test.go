@@ -12,9 +12,8 @@ type localDataSourceOption func(*LocalDataSource)
 
 func newValidLocalDataSource(opts ...localDataSourceOption) LocalDataSource {
 	ds := LocalDataSource{
-		ID:        1,
-		Name:      "source-1",
-		LocalPath: "",
+		ID:   1,
+		Name: "source-1",
 	}
 	for _, opt := range opts {
 		opt(&ds)
@@ -25,12 +24,6 @@ func newValidLocalDataSource(opts ...localDataSourceOption) LocalDataSource {
 func withLocalName(name string) localDataSourceOption {
 	return func(ds *LocalDataSource) {
 		ds.Name = name
-	}
-}
-
-func withLocalPath(path string) localDataSourceOption {
-	return func(ds *LocalDataSource) {
-		ds.LocalPath = path
 	}
 }
 
@@ -149,16 +142,6 @@ func TestLocalDataSourceValidateName(t *testing.T) {
 			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
-}
-
-func TestLocalDataSourceIsWrittenDown(t *testing.T) {
-	t.Parallel()
-
-	ds := newValidLocalDataSource()
-	assert.False(t, ds.IsWrittenDown())
-
-	ds = newValidLocalDataSource(withLocalPath("/tmp/ds"))
-	assert.True(t, ds.IsWrittenDown())
 }
 
 func TestGitDataSourceValidate(t *testing.T) {

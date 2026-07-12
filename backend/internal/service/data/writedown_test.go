@@ -29,7 +29,7 @@ func TestWritedownService_WriteDown_ContextError(t *testing.T) {
 		FileDir: t.TempDir(),
 	}
 
-	err := service.WriteDown(ctx, &datasource.LocalDataSource{ID: 1, Name: "ds"})
+	err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
 
 	assert.ErrorIs(t, err, context.Canceled)
 }
@@ -47,7 +47,7 @@ func TestWritedownService_WriteDown_RepoError(t *testing.T) {
 		FileDir: t.TempDir(),
 	}
 
-	err := service.WriteDown(ctx, &datasource.LocalDataSource{ID: 1, Name: "ds"})
+	err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
 
 	assert.ErrorIs(t, err, expected)
 }
@@ -55,7 +55,7 @@ func TestWritedownService_WriteDown_RepoError(t *testing.T) {
 func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 	ctx := context.Background()
 	baseDir := t.TempDir()
-	ds := &datasource.LocalDataSource{ID: 1, Name: "ds"}
+	ds := datasource.GenericDataSource{ID: 1, Name: "ds"}
 	dsDir := filepath.Join(baseDir, ds.Name)
 	require.NoError(t, os.MkdirAll(dsDir, 0o755))
 
@@ -92,7 +92,6 @@ func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 	err := service.WriteDown(ctx, ds)
 
 	require.NoError(t, err)
-	require.Equal(t, dsDir, ds.LocalPath)
 	assert.Equal(t, 1, fillCalls)
 	assert.Equal(t, []byte("keep"), readFile(t, filepath.Join(dsDir, "keep.txt")))
 	assert.Equal(t, []byte("repo"), readFile(t, filepath.Join(dsDir, "change.txt")))
@@ -102,7 +101,7 @@ func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 func TestWritedownService_WriteDown_CreatesNestedFilesWhenDirMissing(t *testing.T) {
 	ctx := context.Background()
 	baseDir := t.TempDir()
-	ds := &datasource.LocalDataSource{ID: 7, Name: "nested-ds"}
+	ds := datasource.GenericDataSource{ID: 7, Name: "nested-ds"}
 	dsDir := filepath.Join(baseDir, ds.Name)
 
 	existing := []datasource.DataFile{
@@ -131,7 +130,6 @@ func TestWritedownService_WriteDown_CreatesNestedFilesWhenDirMissing(t *testing.
 	err := service.WriteDown(ctx, ds)
 
 	require.NoError(t, err)
-	require.Equal(t, dsDir, ds.LocalPath)
 	assert.Equal(t, []byte("repo"), readFile(t, filepath.Join(dsDir, "nested", "sub", "file.txt")))
 }
 

@@ -19,7 +19,7 @@ type WritedownService struct {
 
 // write down the data source to the file system
 // already present files are not overwritten
-func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDataSource) error {
+func (s *WritedownService) WriteDown(ctx context.Context, ds datasource.GenericDataSource) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -32,7 +32,6 @@ func (s *WritedownService) WriteDown(ctx context.Context, ds *datasource.LocalDa
 		return err
 	}
 	fileMap := filemap(meta.NoMeta(list.Items), dir)
-	ds.LocalPath = dir
 	if err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {
 			return err

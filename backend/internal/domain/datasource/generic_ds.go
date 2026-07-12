@@ -54,9 +54,8 @@ func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 		)
 	}
 	return LocalDataSource{
-		ID:        d.ID,
-		Name:      d.Name,
-		LocalPath: "",
+		ID:   d.ID,
+		Name: d.Name,
 	}, nil
 }
 
@@ -102,9 +101,8 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 	}
 	errs := meta.NewEntityValidationError("Data Source")
 	local := LocalDataSource{
-		ID:        d.ID,
-		Name:      d.Name,
-		LocalPath: "",
+		ID:   d.ID,
+		Name: d.Name,
 	}
 	url, err := d.getStringRequired("url")
 	errs.AddError(err)
