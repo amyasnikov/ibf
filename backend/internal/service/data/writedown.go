@@ -19,7 +19,10 @@ type WritedownService struct {
 
 // write down the data source to the file system
 // already present files are not overwritten
-func (s *WritedownService) WriteDown(ctx context.Context, ds datasource.GenericDataSource) error {
+func (s *WritedownService) WriteDown(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+) (string, error) {
 	return s.writeDown(ctx, ds, ".")
 }
 
@@ -27,7 +30,7 @@ func (s *WritedownService) WriteDownPartial(
 	ctx context.Context,
 	ds datasource.GenericDataSource,
 	folder string,
-) error {
+) (string, error) {
 	return s.writeDown(ctx, ds, folder)
 }
 
@@ -35,13 +38,13 @@ func (s *WritedownService) writeDown(
 	ctx context.Context,
 	ds datasource.GenericDataSource,
 	folder string,
-) error {
+) (string, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return "", err
 	}
 	folder = filepath.Clean(folder)
 	if !filepath.IsLocal(folder) {
-		return fmt.Errorf("folder %q must stay within the data source", folder)
+		return "", fmt.Errorf("folder %q must stay within the data source", folder)
 	}
 
 	opts := []repository.QueryOption{repository.WithDataSourceID(ds.ID)}
@@ -52,23 +55,29 @@ func (s *WritedownService) writeDown(
 	}
 	list, err := s.DataFileRepository.GetList(ctx, opts...)
 	if err != nil {
-		return err
+		return "", err
 	}
 	files := meta.NoMeta(list.Items)
-	dir := filepath.Join(s.FileDir, ds.Name)
+	dir, err := s.dataSourceDir(ds)
+	if err != nil {
+		return "", err
+	}
 	walkDir := filepath.Join(dir, folder)
 	if err := os.MkdirAll(walkDir, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	fileMap := filemap(files, dir)
 	dirs, err := s.reconcileExistingFiles(ctx, fileMap, dir, walkDir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := s.writeMissingFiles(ctx, fileMap, dir); err != nil {
-		return err
+		return "", err
 	}
-	return removeEmptyDirs(ctx, dirs)
+	if err := removeEmptyDirs(ctx, dirs); err != nil {
+		return "", err
+	}
+	return walkDir, nil
 }
 
 func (s *WritedownService) reconcileExistingFiles(
@@ -145,10 +154,21 @@ func removeEmptyDirs(ctx context.Context, dirs []string) error {
 	return nil
 }
 
-func (s *WritedownService) Delete(datasourceName string) error {
-	dir := filepath.Join(s.FileDir, datasourceName)
+func (s *WritedownService) Delete(ds datasource.GenericDataSource) error {
+	dir, err := s.dataSourceDir(ds)
+	if err != nil {
+		return err
+	}
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
 	return nil
+}
+
+func (s *WritedownService) dataSourceDir(ds datasource.GenericDataSource) (string, error) {
+	baseDir, err := filepath.Abs(s.FileDir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(baseDir, fmt.Sprintf("%d_%s", ds.ID, ds.Name)), nil
 }

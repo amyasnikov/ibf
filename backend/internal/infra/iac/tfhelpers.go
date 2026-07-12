@@ -25,8 +25,31 @@ type terraformConfig struct {
 	Module    map[string]map[string]any   `json:"module,omitempty"`
 }
 
-func writeTerraformWorkspace(dir string, tenant *infra.FullInfraTenant) error {
-	cfg, err := renderTerraformConfig(tenant)
+type terraformModuleKey struct {
+	dataSourceID int64
+	path         string
+}
+
+func newTerraformModuleKey(module domblock.IaCModule) (terraformModuleKey, error) {
+	if module.Source.ID <= 0 || module.Source.Name == "" {
+		return terraformModuleKey{}, fmt.Errorf("data source has incomplete identity")
+	}
+	if module.Path == "" {
+		return terraformModuleKey{}, fmt.Errorf("path is empty")
+	}
+	path := filepath.Clean(module.Path)
+	if !filepath.IsLocal(path) {
+		return terraformModuleKey{}, fmt.Errorf("path %q must stay within the data source", module.Path)
+	}
+	return terraformModuleKey{dataSourceID: module.Source.ID, path: path}, nil
+}
+
+func writeTerraformWorkspace(
+	dir string,
+	tenant *infra.FullInfraTenant,
+	moduleSources map[terraformModuleKey]string,
+) error {
+	cfg, err := renderTerraformConfig(tenant, moduleSources)
 	if err != nil {
 		return err
 	}
@@ -43,7 +66,10 @@ func writeTerraformWorkspace(dir string, tenant *infra.FullInfraTenant) error {
 	return nil
 }
 
-func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, error) {
+func renderTerraformConfig(
+	tenant *infra.FullInfraTenant,
+	moduleSources map[terraformModuleKey]string,
+) (terraformConfig, error) {
 	cfg := terraformConfig{
 		Provider: map[string][]map[string]any{},
 		Module:   map[string]map[string]any{},
@@ -74,7 +100,15 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 	}
 
 	for blk := range tenant.GetBlocks() {
-		module, err := renderTerraformModule(tenant, blk, addProvider)
+		key, err := newTerraformModuleKey(blk.Template.Module)
+		if err != nil {
+			return terraformConfig{}, fmt.Errorf("block %q module: %w", blk.Name, err)
+		}
+		source, ok := moduleSources[key]
+		if !ok {
+			return terraformConfig{}, fmt.Errorf("block %q module was not materialized", blk.Name)
+		}
+		module, err := renderTerraformModule(tenant, blk, source, addProvider)
 		if err != nil {
 			return terraformConfig{}, err
 		}
@@ -97,9 +131,10 @@ func renderTerraformConfig(tenant *infra.FullInfraTenant) (terraformConfig, erro
 func renderTerraformModule(
 	tenant *infra.FullInfraTenant,
 	blk domblock.Block,
+	source string,
 	addProvider func(provider.Provider) (string, string, error),
 ) (map[string]any, error) {
-	module := map[string]any{"source": blk.Template.Module.Path}
+	module := map[string]any{"source": source}
 	providers := map[string]string{}
 	hasProviderField := false
 

@@ -5,6 +5,7 @@ package iac
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	dominfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
@@ -102,15 +104,19 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 	})
 }
 
-func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
+func TestTerraformTenantAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleRoot := t.TempDir()
-	aliasedModule := filepath.Join(moduleRoot, "aliased")
-	simpleModule := filepath.Join(moduleRoot, "simple")
-	writeAliasedTerraformDataModule(t, aliasedModule)
-	writeSimpleTerraformDataModule(t, simpleModule)
+	writeAliasedTerraformDataModule(t, filepath.Join(moduleRoot, "aliased"))
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
 
-	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	materialized := map[string]int{}
+	adapter, err := iac.NewTerraformTenantAdapter(
+		tfPath,
+		nil,
+		recordingModuleMaterializer(t, moduleSource, moduleRoot, materialized),
+	)
 	require.NoError(t, err)
 
 	pt := builtinProviderType()
@@ -130,7 +136,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				ID:   1,
 				Name: "aliased_block",
 				Template: domblock.BlockTemplate{
-					Module: domblock.IaCModule{Path: aliasedModule},
+					Module: domblock.IaCModule{Path: "aliased", Source: moduleSource},
 					FormFields: []domblock.Field{
 						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
 						domblock.ProviderField{
@@ -155,7 +161,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				ID:   2,
 				Name: "empty_alias_block",
 				Template: domblock.BlockTemplate{
-					Module: domblock.IaCModule{Path: simpleModule},
+					Module: domblock.IaCModule{Path: "simple", Source: moduleSource},
 					FormFields: []domblock.Field{
 						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
 						domblock.ProviderField{
@@ -173,7 +179,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				ID:   3,
 				Name: "default_provider_block",
 				Template: domblock.BlockTemplate{
-					Module: domblock.IaCModule{Path: simpleModule},
+					Module: domblock.IaCModule{Path: "simple", Source: moduleSource},
 					FormFields: []domblock.Field{
 						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
 					},
@@ -187,6 +193,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	ctx := context.Background()
 	diff, err := adapter.GetDiff(ctx, &tenant, nil)
 	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"aliased": 1, "simple": 1}, materialized)
 	assert.Contains(t, diff.Text, "Plan: 4 to add")
 	assert.Contains(t, diff.Text, "module.aliased_block.terraform_data.east")
 	assert.Contains(t, diff.Text, "module.empty_alias_block.terraform_data.item")
@@ -203,9 +210,16 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 }
 
-func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
+func TestTerraformTenantAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	tfPath := requireTerraform(t)
-	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
+	adapter, err := iac.NewTerraformTenantAdapter(
+		tfPath,
+		nil,
+		func(context.Context, datasource.GenericDataSource, string) (string, error) {
+			t.Fatal("materializer called for tenant without blocks")
+			return "", nil
+		},
+	)
 	require.NoError(t, err)
 
 	initialState := json.RawMessage(
@@ -230,18 +244,64 @@ func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	require.True(t, json.Valid(tenant.State))
 }
 
-func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
+func TestTerraformTenantAdapterPropagatesMaterializerError(t *testing.T) {
 	tfPath := requireTerraform(t)
-	moduleDir := filepath.Join(t.TempDir(), "simple")
-	writeSimpleTerraformDataModule(t, moduleDir)
+	expected := errors.New("write down failed")
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := iac.NewTerraformTenantAdapter(
+		tfPath,
+		nil,
+		func(context.Context, datasource.GenericDataSource, string) (string, error) {
+			return "", expected
+		},
+	)
+	require.NoError(t, err)
+	tenant := tenantWithModule(moduleSource)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath, nil)
+	_, err = adapter.GetDiff(context.Background(), &tenant, nil)
+
+	assert.ErrorIs(t, err, expected)
+	assert.Empty(t, tenant.State)
+}
+
+func TestTerraformTenantAdapterRejectsRelativeMaterializedPath(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := iac.NewTerraformTenantAdapter(
+		tfPath,
+		nil,
+		func(context.Context, datasource.GenericDataSource, string) (string, error) {
+			return "relative/module", nil
+		},
+	)
+	require.NoError(t, err)
+	tenant := tenantWithModule(moduleSource)
+
+	_, err = adapter.GetDiff(context.Background(), &tenant, nil)
+
+	assert.ErrorContains(t, err, "is not absolute")
+	assert.Empty(t, tenant.State)
+}
+
+func TestTerraformTenantAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "first"))
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "second"))
+
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	materialized := map[string]int{}
+	adapter, err := iac.NewTerraformTenantAdapter(
+		tfPath,
+		nil,
+		recordingModuleMaterializer(t, moduleSource, moduleRoot, materialized),
+	)
 	require.NoError(t, err)
 
 	pt := builtinProviderType()
 	mainProvider := terraformProvider(10, "main-provider", pt)
 	initial := fullTenantWithSimpleBlocks(
-		moduleDir,
+		moduleSource,
 		mainProvider,
 		[]namedValue{{name: "first"}, {name: "second"}},
 		nil,
@@ -251,19 +311,23 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	require.NoError(t, adapter.Apply(ctx, &initial, nil))
 	require.NotEmpty(t, initial.State)
 
+	clear(materialized)
 	changed := fullTenantWithSimpleBlocks(
-		moduleDir,
+		moduleSource,
 		mainProvider,
 		[]namedValue{{name: "first"}, {name: "second", input: "second-changed"}},
 		initial.State,
 	)
 	targetedDiff, err := adapter.GetDiff(ctx, &changed, []int64{1})
 	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"first": 1, "second": 1}, materialized)
 	assert.Contains(t, targetedDiff.Text, "No changes")
 	assert.NotContains(t, targetedDiff.Text, "module.second")
 	assert.Zero(t, targetedDiff.DirtyBlocks.Cardinality())
 
+	clear(materialized)
 	require.NoError(t, adapter.Apply(ctx, &changed, []int64{1}))
+	assert.Equal(t, map[string]int{"first": 1, "second": 1}, materialized)
 
 	fullDiff, err := adapter.GetDiff(ctx, &changed, nil)
 	require.NoError(t, err)
@@ -304,7 +368,7 @@ func terraformProvider(id int64, name string, pt provider.ProviderType) provider
 }
 
 func fullTenantWithSimpleBlocks(
-	modulePath string,
+	moduleSource datasource.GenericDataSource,
 	defaultProvider provider.Provider,
 	values []namedValue,
 	state json.RawMessage,
@@ -320,7 +384,7 @@ func fullTenantWithSimpleBlocks(
 			ID:   id,
 			Name: value.name,
 			Template: domblock.BlockTemplate{
-				Module: domblock.IaCModule{Path: modulePath},
+				Module: domblock.IaCModule{Path: value.name, Source: moduleSource},
 				FormFields: []domblock.Field{
 					domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
 				},
@@ -338,6 +402,34 @@ func fullTenantWithSimpleBlocks(
 		blocks,
 		nil,
 	)
+}
+
+func tenantWithModule(source datasource.GenericDataSource) dominfra.FullInfraTenant {
+	return dominfra.NewFullInfraTenant(
+		dominfra.InfraTenant{ID: 1, Name: "prod"},
+		[]domblock.Block{{
+			ID:   1,
+			Name: "network",
+			Template: domblock.BlockTemplate{
+				Module: domblock.IaCModule{Path: "network", Source: source},
+			},
+		}},
+		nil,
+	)
+}
+
+func recordingModuleMaterializer(
+	t *testing.T,
+	wantSource datasource.GenericDataSource,
+	moduleRoot string,
+	materialized map[string]int,
+) iac.ModuleMaterializer {
+	t.Helper()
+	return func(_ context.Context, source datasource.GenericDataSource, modulePath string) (string, error) {
+		assert.Equal(t, wantSource, source)
+		materialized[modulePath]++
+		return filepath.Join(moduleRoot, modulePath), nil
+	}
 }
 
 func writeSimpleTerraformDataModule(t *testing.T, dir string) {

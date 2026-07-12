@@ -48,12 +48,10 @@ func (t FullInfraTenant) ResolveBlock(id int64) (block.Block, error) {
 }
 
 func (t FullInfraTenant) GetBlocks() <-chan block.Block {
-	ch := make(chan block.Block)
-	go func() {
-		for id := range t.blockMap {
-			ch <- t.blockMap[id]
-		}
-		close(ch)
-	}()
+	ch := make(chan block.Block, len(t.blockMap))
+	for id := range t.blockMap {
+		ch <- t.blockMap[id]
+	}
+	close(ch)
 	return ch
 }

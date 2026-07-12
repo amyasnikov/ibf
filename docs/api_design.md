@@ -151,6 +151,7 @@ Dependent on Infra.
 `form_fields` must be a JSON array. Use `[]` for templates with no form fields; `null` is invalid.
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
 Omit `validator` or set it to `null` for templates without a validator.
+`iac.path` is a local relative directory within its data source; use `.` for the data source root.
 
 ```
 GET    /api/v1/infras/:id/blocktemplates          # list block templates for an infra

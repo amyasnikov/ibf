@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
@@ -94,19 +96,49 @@ func (c WorkerConfig) buildApplyService(pool *pgxpool.Pool) *svcinfra.ApplyServi
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
 		return db.NewPgUoW(conn)
 	})
+	materializeModule := c.moduleMaterializer(pool)
 	return svcinfra.NewApplyService(
 		withUoW,
 		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
 			if infra.Type != domaininfra.InfraTypeTerraform {
 				return fmt.Errorf("unsupported iac adapter %q", infra.Type)
 			}
-			terraformAdapter, err := iac.NewTerraformAdapter(infra.Executable, nil)
+			terraformAdapter, err := iac.NewTerraformTenantAdapter(
+				infra.Executable,
+				nil,
+				materializeModule,
+			)
 			if err != nil {
 				return err
 			}
 			return fn(terraformAdapter)
 		},
 	)
+}
+
+func (c WorkerConfig) moduleMaterializer(pool *pgxpool.Pool) iac.ModuleMaterializer {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
+		return db.NewPgUoW(conn)
+	})
+	return func(
+		ctx context.Context,
+		source datasource.GenericDataSource,
+		modulePath string,
+	) (dir string, err error) {
+		fileDir, err := filepath.Abs(filepath.Join(c.SyncConfig.TmpDir, "iacinator", "datasources"))
+		if err != nil {
+			return "", err
+		}
+		err = withUoW(ctx, func(uow data.DataFileUoW) error {
+			writedown := data.WritedownService{
+				DataFileRepository: uow.DataFileRepo(),
+				FileDir:            fileDir,
+			}
+			dir, err = writedown.WriteDownPartial(ctx, source, modulePath)
+			return err
+		})
+		return dir, err
+	}
 }
 
 func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(

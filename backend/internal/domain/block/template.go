@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
@@ -90,10 +91,22 @@ func (b *BlockTemplate) validateValidator() error {
 	return nil
 }
 
+func (b *BlockTemplate) validateModulePath() error {
+	if err := meta.ValidateFieldLength("iac.path", b.Module.Path, 1, 255); err != nil {
+		return err
+	}
+	path := filepath.Clean(b.Module.Path)
+	if !filepath.IsLocal(path) {
+		return meta.NewFieldError("iac.path", "path must be relative and stay within the data source")
+	}
+	return nil
+}
+
 func (b *BlockTemplate) Validate() error {
 	errs := meta.NewEntityValidationError("BlockTemplate")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateFields())
+	errs.AddError(b.validateModulePath())
 	errs.AddError(b.validateValidator())
 	return errs.Err()
 }

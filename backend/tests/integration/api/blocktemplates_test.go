@@ -175,6 +175,30 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 	s.assertBlockTemplateError(resp, "validation")
 }
 
+func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidIaCPath() {
+	for name, path := range map[string]string{
+		"empty":    "",
+		"absolute": "/tmp/module",
+		"escaping": "../module",
+	} {
+		s.Run(name, func() {
+			body := blockTemplateCreateRequest{
+				Name:       "database",
+				FormFields: []map[string]any{},
+				IaC: blockTemplateIaCRequest{
+					DataSourceID: s.dataSourceID,
+					Path:         path,
+				},
+			}
+			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+			defer resp.Body.Close()
+
+			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+			s.assertBlockTemplateError(resp, "validation")
+		})
+	}
+}
+
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsMissingValidatorFile() {
 	body := blockTemplateCreateRequest{
 		Name:       "database",
