@@ -50,6 +50,7 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 ## Working Rules
 
 - Don't ever try to do duct tape stuff or something similar. Always write production-quality code that is going to pass strict review.
+- Do not write long functions in production code. If a function does not fit the screen (50 LoC), you should refactor it. Tests are out of scope.
 - In most cases less code is better than more code, and less diff is better than more diff. This point is NOT the reason to write duct tape stuff.
 - Keep changes scoped to the requested behavior and leave unrelated files alone.
 - Do not overwrite local user changes. If the worktree is dirty, inspect the relevant files before editing.

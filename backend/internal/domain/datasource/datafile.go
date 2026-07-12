@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
@@ -20,16 +19,17 @@ type DataFile struct {
 }
 
 func (d *DataFile) validatePath() error {
-	if err := meta.ValidateFieldLength("path", d.Path, 1, 255); err != nil {
+	path := filepath.Clean(d.Path)
+	if err := meta.ValidateFieldLength("path", path, 1, 255); err != nil {
 		return err
 	}
-	path := filepath.Clean(d.Path)
 	if path == "." {
 		return meta.NewFieldError("path", "path cannot be the current directory")
 	}
-	if strings.HasPrefix(path, "/") {
-		return meta.NewFieldError("path", "path must be relative")
+	if !filepath.IsLocal(path) {
+		return meta.NewFieldError("path", "path must be relative and stay within the data source")
 	}
+	d.Path = path
 	return nil
 }
 
@@ -94,6 +94,9 @@ func (d *DataFile) HasChanged(dir string) (bool, error) {
 }
 
 func (d *DataFile) ReadFrom(dir string) error {
+	if err := d.validatePath(); err != nil {
+		return err
+	}
 	filePath := filepath.Join(dir, d.Path)
 	if !fileExists(filePath) {
 		return errors.New("file does not exist")
