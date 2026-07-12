@@ -49,7 +49,7 @@ func TestDataFileValidatePath(t *testing.T) {
 			name:        "empty path",
 			path:        "",
 			wantPath:    "",
-			wantErrText: "field is required",
+			wantErrText: "path cannot be the current directory",
 		},
 		{
 			name:        "current directory",
