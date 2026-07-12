@@ -3,10 +3,11 @@ package repository
 type FilterOp string
 
 const (
-	OpEq FilterOp = "eq"
-	OpIn FilterOp = "in"
-	OpGt FilterOp = "gt"
-	OpLt FilterOp = "lt"
+	OpEq     FilterOp = "eq"
+	OpIn     FilterOp = "in"
+	OpGt     FilterOp = "gt"
+	OpLt     FilterOp = "lt"
+	OpPrefix FilterOp = "prefix"
 )
 
 type Filter struct {

@@ -2,8 +2,8 @@ package data
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
-
 	"os"
 	"path/filepath"
 
@@ -20,48 +20,126 @@ type WritedownService struct {
 // write down the data source to the file system
 // already present files are not overwritten
 func (s *WritedownService) WriteDown(ctx context.Context, ds datasource.GenericDataSource) error {
+	return s.writeDown(ctx, ds, ".")
+}
+
+func (s *WritedownService) WriteDownPartial(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	folder string,
+) error {
+	return s.writeDown(ctx, ds, folder)
+}
+
+func (s *WritedownService) writeDown(
+	ctx context.Context,
+	ds datasource.GenericDataSource,
+	folder string,
+) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	list, err := s.DataFileRepository.GetList(ctx, repository.WithDataSourceID(ds.ID))
+	folder = filepath.Clean(folder)
+	if !filepath.IsLocal(folder) {
+		return fmt.Errorf("folder %q must stay within the data source", folder)
+	}
+
+	opts := []repository.QueryOption{repository.WithDataSourceID(ds.ID)}
+	prefix := ""
+	if folder != "." {
+		prefix = folder + string(filepath.Separator)
+		opts = append(opts, repository.WithFilePrefix(prefix))
+	}
+	list, err := s.DataFileRepository.GetList(ctx, opts...)
 	if err != nil {
 		return err
 	}
+	files := meta.NoMeta(list.Items)
 	dir := filepath.Join(s.FileDir, ds.Name)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	walkDir := filepath.Join(dir, folder)
+	if err := os.MkdirAll(walkDir, 0o755); err != nil {
 		return err
 	}
-	fileMap := filemap(meta.NoMeta(list.Items), dir)
-	if err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	fileMap := filemap(files, dir)
+	dirs, err := s.reconcileExistingFiles(ctx, fileMap, dir, walkDir)
+	if err != nil {
+		return err
+	}
+	if err := s.writeMissingFiles(ctx, fileMap, dir); err != nil {
+		return err
+	}
+	return removeEmptyDirs(ctx, dirs)
+}
+
+func (s *WritedownService) reconcileExistingFiles(
+	ctx context.Context,
+	fileMap map[string]datasource.DataFile,
+	dir string,
+	walkDir string,
+) ([]string, error) {
+	var dirs []string
+	err := filepath.WalkDir(walkDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if d.IsDir() {
+			if path != walkDir {
+				dirs = append(dirs, path)
+			}
 			return nil
 		}
-		if file, ok := fileMap[path]; ok {
-			delete(fileMap, path)
-			if hasChanged, err := file.HasChanged(dir); err != nil {
-				return err
-			} else if hasChanged {
-				if err := s.DataFileRepository.FillContents(ctx, &file); err != nil {
-					return err
-				}
-				return file.WriteDown(dir)
-			}
-		} else {
+		file, ok := fileMap[path]
+		if !ok {
 			return os.Remove(path)
 		}
-		return nil
-	}); err != nil {
-		return err
-	}
+		delete(fileMap, path)
+		hasChanged, err := file.HasChanged(dir)
+		if err != nil || !hasChanged {
+			return err
+		}
+		if err := s.DataFileRepository.FillContents(ctx, &file); err != nil {
+			return err
+		}
+		return file.WriteDown(dir)
+	})
+	return dirs, err
+}
+
+func (s *WritedownService) writeMissingFiles(
+	ctx context.Context,
+	fileMap map[string]datasource.DataFile,
+	dir string,
+) error {
 	for _, file := range fileMap {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := s.DataFileRepository.FillContents(ctx, &file); err != nil {
 			return err
 		}
 		if err := file.WriteDown(dir); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func removeEmptyDirs(ctx context.Context, dirs []string) error {
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		entries, err := os.ReadDir(dirs[i])
+		if err != nil {
+			return err
+		}
+		if len(entries) == 0 {
+			if err := os.Remove(dirs[i]); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

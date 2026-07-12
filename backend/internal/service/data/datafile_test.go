@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -169,14 +170,19 @@ func TestDataFileService_Create(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	req := DataFileCreateRequest{Path: "dir/file.txt", Data: "content"}
+	separator := string(filepath.Separator)
+	req := DataFileCreateRequest{
+		Path: "dir" + separator + "nested" + separator + ".." + separator + "." + separator + "file.txt",
+		Data: "content",
+	}
+	wantPath := filepath.Join("dir", "file.txt")
 	res, err := service.Create(ctx, superuserCaller, dsID, req)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(55), res.ID)
-	assert.Equal(t, req.Path, res.Path)
+	assert.Equal(t, wantPath, res.Path)
 	assert.Equal(t, created.Checksum, res.Checksum)
 	assert.Equal(t, dsID, createdDSID)
-	assert.Equal(t, req.Path, created.Path)
+	assert.Equal(t, wantPath, created.Path)
 	assert.Equal(t, req.Data, string(created.Data))
 	assert.NotEmpty(t, created.Checksum)
 }
@@ -233,12 +239,14 @@ func TestDataFileService_Update(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	newPath := "new.txt"
+	separator := string(filepath.Separator)
+	newPath := "dir" + separator + "nested" + separator + ".." + separator + "." + separator + "new.txt"
+	wantPath := filepath.Join("dir", "new.txt")
 	newData := "new"
 	err := service.Update(ctx, superuserCaller, 99, DataFileUpdateRequest{Path: &newPath, Data: &newData})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(99), updated.ID)
-	assert.Equal(t, newPath, updated.Path)
+	assert.Equal(t, wantPath, updated.Path)
 	assert.Equal(t, newData, string(updated.Data))
 	assert.NotEmpty(t, updated.Checksum)
 	assert.Equal(

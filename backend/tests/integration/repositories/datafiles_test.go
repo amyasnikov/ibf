@@ -5,6 +5,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -54,6 +55,65 @@ func (s *DataFileRepositorySuite) TestGetList() {
 		s.Require().NoError(err)
 		s.Len(list.Items, 2)
 		s.containsDataFilePaths(list.Items, []string{"one.txt", "two.txt"})
+	})
+}
+
+func (s *DataFileRepositorySuite) TestGetListWithFilePrefix() {
+	ctx := context.Background()
+	dsID := s.createDataSource(ctx, "ds-one")
+	otherDSID := s.createDataSource(ctx, "ds-two")
+	prefix := filepath.Join("modules", "aws") + string(filepath.Separator)
+	literalDir := `special%_\`
+	literalPrefix := literalDir + string(filepath.Separator)
+
+	s.withRepo(ctx, func(repo repository.DataFileRepository) {
+		paths := []string{
+			filepath.Join("modules", "aws", "main.tf"),
+			filepath.Join("modules", "aws", "nested", "variables.tf"),
+			filepath.Join("modules", "aws-extra", "main.tf"),
+			filepath.Join("modules", "gcp", "main.tf"),
+			filepath.Join(literalDir, "match.tf"),
+			filepath.Join("specialABX", "decoy.tf"),
+		}
+		for _, path := range paths {
+			_, err := repo.Create(ctx, dsID, newDataFile(path, []byte(path)))
+			s.Require().NoError(err)
+		}
+		_, err := repo.Create(
+			ctx,
+			otherDSID,
+			newDataFile(filepath.Join("modules", "aws", "other.tf"), []byte("other")),
+		)
+		s.Require().NoError(err)
+
+		list, err := repo.GetList(
+			ctx,
+			repository.WithDataSourceID(dsID),
+			repository.WithFilePrefix(prefix),
+		)
+		s.Require().NoError(err)
+		s.Len(list.Items, 2)
+		s.containsDataFilePaths(list.Items, []string{
+			filepath.Join("modules", "aws", "main.tf"),
+			filepath.Join("modules", "aws", "nested", "variables.tf"),
+		})
+
+		count, err := repo.Count(
+			ctx,
+			repository.WithDataSourceID(dsID),
+			repository.WithFilePrefix(prefix),
+		)
+		s.Require().NoError(err)
+		s.Equal(2, count)
+
+		literalList, err := repo.GetList(
+			ctx,
+			repository.WithDataSourceID(dsID),
+			repository.WithFilePrefix(literalPrefix),
+		)
+		s.Require().NoError(err)
+		s.Len(literalList.Items, 1)
+		s.Equal(filepath.Join(literalDir, "match.tf"), literalList.Items[0].Obj.Path)
 	})
 }
 

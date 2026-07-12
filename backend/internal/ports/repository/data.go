@@ -62,6 +62,10 @@ func WithDataSourceID(id int64) QueryOption {
 	}
 }
 
+func WithFilePrefix(prefix string) QueryOption {
+	return WithFilter("path", OpPrefix, prefix)
+}
+
 func WithTeamID(id int64) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{

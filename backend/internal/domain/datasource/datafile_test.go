@@ -38,30 +38,46 @@ func withData(data []byte) dataFileOption {
 func TestDataFileValidatePath(t *testing.T) {
 	t.Parallel()
 
+	separator := string(filepath.Separator)
 	tests := []struct {
 		name        string
 		path        string
+		wantPath    string
 		wantErrText string
 	}{
 		{
 			name:        "empty path",
 			path:        "",
+			wantPath:    "",
 			wantErrText: "field is required",
 		},
 		{
 			name:        "current directory",
 			path:        ".",
+			wantPath:    ".",
 			wantErrText: "path cannot be the current directory",
 		},
 		{
 			name:        "absolute path",
 			path:        "/tmp/file.txt",
+			wantPath:    "/tmp/file.txt",
 			wantErrText: "path must be relative",
 		},
 		{
-			name:        "valid relative path",
-			path:        "dir/file.txt",
-			wantErrText: "",
+			name:        "escaping path",
+			path:        ".." + separator + "file.txt",
+			wantPath:    ".." + separator + "file.txt",
+			wantErrText: "stay within the data source",
+		},
+		{
+			name:     "path requiring cleanup",
+			path:     "dir" + separator + separator + "." + separator + "nested" + separator + ".." + separator + "file.txt" + separator,
+			wantPath: filepath.Join("dir", "file.txt"),
+		},
+		{
+			name:     "valid relative path",
+			path:     filepath.Join("dir", "file.txt"),
+			wantPath: filepath.Join("dir", "file.txt"),
 		},
 	}
 
@@ -71,6 +87,7 @@ func TestDataFileValidatePath(t *testing.T) {
 
 			df := newValidDataFile(withPath(test.path))
 			err := df.Validate()
+			assert.Equal(t, test.wantPath, df.Path)
 			if test.wantErrText == "" {
 				assert.NoError(t, err)
 				return
@@ -126,10 +143,13 @@ func TestDataFileWriteDownAndReadFrom(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, data, written)
 
-	readBack := newValidDataFile(withPath(relPath))
+	separator := string(filepath.Separator)
+	uncleanRelPath := "nested" + separator + "child" + separator + ".." + separator + "." + separator + "file.txt"
+	readBack := newValidDataFile(withPath(uncleanRelPath))
 	readBack.Data = nil
 	err = readBack.ReadFrom(dir)
 	assert.NoError(t, err)
+	assert.Equal(t, relPath, readBack.Path)
 	assert.Equal(t, data, readBack.Data)
 	err = df.CalculateChecksum()
 	assert.NoError(t, err)

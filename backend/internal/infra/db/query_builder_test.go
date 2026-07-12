@@ -40,3 +40,32 @@ func TestApplyFiltersAndSearchBuildsEscapedIContainsSearch(t *testing.T) {
 		t.Fatalf("args\ngot  %#v\nwant %#v", args, wantArgs)
 	}
 }
+
+func TestApplyFiltersBuildsLiteralPrefix(t *testing.T) {
+	prefix := `modules/%_\`
+	spec := repository.NewQuerySpec(
+		repository.WithDataSourceID(7),
+		repository.WithFilePrefix(prefix),
+	)
+	q := psql.Select(
+		sm.Columns(psql.Raw("*")),
+		sm.From("data_files AS f"),
+	)
+
+	applyFiltersAndSearch(q, spec, "f")
+
+	sql, args, err := bob.Build(context.Background(), q)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	wantSQL := `starts_with("f"."path", $2)`
+	if !strings.Contains(sql, wantSQL) {
+		t.Fatalf("SQL\ngot  %s\nwant substring %s", sql, wantSQL)
+	}
+
+	wantArgs := []any{int64(7), prefix}
+	if !reflect.DeepEqual(args, wantArgs) {
+		t.Fatalf("args\ngot  %#v\nwant %#v", args, wantArgs)
+	}
+}
