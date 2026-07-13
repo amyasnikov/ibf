@@ -182,6 +182,10 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidIaCPath() {
 		"escaping": "../module",
 	} {
 		s.Run(name, func() {
+			expectedStatus, expectedCategory := http.StatusUnprocessableEntity, "validation"
+			if path == "" {
+				expectedStatus, expectedCategory = http.StatusBadRequest, "malformed"
+			}
 			body := blockTemplateCreateRequest{
 				Name:       "database",
 				FormFields: []map[string]any{},
@@ -193,8 +197,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidIaCPath() {
 			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
 			defer resp.Body.Close()
 
-			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
-			s.assertBlockTemplateError(resp, "validation")
+			s.Equal(expectedStatus, resp.StatusCode)
+			s.assertBlockTemplateError(resp, expectedCategory)
 		})
 	}
 }
