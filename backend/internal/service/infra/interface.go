@@ -45,4 +45,3 @@ type ownerGranteeAuthorizer interface {
 		opts ...authz.AuthorizerOption,
 	) error
 }
-

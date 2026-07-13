@@ -78,9 +78,9 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
-			return fn(fakeTenantApplier{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
+			return fn(fakeIaCAdapter{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
 
@@ -158,8 +158,8 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			return fn(fakeTenantApplier{diff: diff})
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{diff: diff})
 		},
 	}
 
@@ -203,8 +203,8 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			return fn(fakeTenantApplier{err: adapterErr})
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
@@ -269,9 +269,9 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
-			return fn(fakeTenantApplier{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
+			return fn(fakeIaCAdapter{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
 
@@ -339,8 +339,8 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			return fn(fakeTenantApplier{})
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{})
 		},
 	}
 
@@ -390,8 +390,8 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 	}
 	svc := ApplyService{
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
-		withApplier: func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			return fn(fakeTenantApplier{err: adapterErr})
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
@@ -401,13 +401,13 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 	assert.Equal(t, tenantID, releasedTenant)
 }
 
-type fakeTenantApplier struct {
+type fakeIaCAdapter struct {
 	diff  portsiac.Diff
 	state json.RawMessage
 	err   error
 }
 
-func (f fakeTenantApplier) GetDiff(
+func (f fakeIaCAdapter) GetDiff(
 	ctx context.Context,
 	tenant *domaininfra.FullInfraTenant,
 	blockIDs []int64,
@@ -419,7 +419,7 @@ func (f fakeTenantApplier) GetDiff(
 	return f.diff, nil
 }
 
-func (f fakeTenantApplier) Apply(
+func (f fakeIaCAdapter) Apply(
 	ctx context.Context,
 	tenant *domaininfra.FullInfraTenant,
 	blockIDs []int64,
@@ -429,6 +429,13 @@ func (f fakeTenantApplier) Apply(
 	}
 	tenant.State = f.state
 	return nil
+}
+
+func (f fakeIaCAdapter) FillProviderSchema(
+	ctx context.Context,
+	providerType *domainprovider.ProviderType,
+) error {
+	panic("FillProviderSchema not implemented")
 }
 
 func testFullInfraTenant(tenantID int64, blocks []domainblock.Block) domaininfra.FullInfraTenant {

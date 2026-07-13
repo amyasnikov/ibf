@@ -20,5 +20,4 @@ type IaCAdapter interface {
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 
-
 type WithIaCAdapter func(infra.Infra, func(IaCAdapter) error) error

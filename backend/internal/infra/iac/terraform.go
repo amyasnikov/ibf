@@ -19,22 +19,20 @@ import (
 
 const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
 
-// ModuleMaterializer writes a data-source module to disk and returns its absolute directory.
-type ModuleMaterializer func(
+// FileMaterializer writes a data-source path to disk and returns its absolute directory.
+type FileMaterializer func(
 	ctx context.Context,
 	source datasource.GenericDataSource,
-	modulePath string,
+	dsPath string,
 ) (string, error)
 
-// TerraformTenantAdapter runs Terraform operations for a fully loaded infra tenant.
-
-
-// TerraformAdapter runs Terraform CLI (terraform-exec) to fetch provider schema JSON.
+// TerraformAdapter runs Terraform CLI operations.
 type TerraformAdapter struct {
-	terraformPath string
-	envVars       map[string]string
-	materializeModule ModuleMaterializer
+	terraformPath   string
+	envVars         map[string]string
+	materializeFile FileMaterializer
 }
+
 func defaultTerraformEnvVars() map[string]string {
 	envVars := map[string]string{
 		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator", "tfcache"),
@@ -47,7 +45,11 @@ func defaultTerraformEnvVars() map[string]string {
 	return envVars
 }
 
-func NewTerraformAdapter(terraformPath string, envVars map[string]string, materializeModule ModuleMaterializer) (*TerraformAdapter, error) {
+func NewTerraformAdapter(
+	terraformPath string,
+	envVars map[string]string,
+	materializeFile FileMaterializer,
+) (*TerraformAdapter, error) {
 	if terraformPath == "" {
 		return nil, fmt.Errorf("terraform executable path is empty")
 	}
@@ -67,9 +69,9 @@ func NewTerraformAdapter(terraformPath string, envVars map[string]string, materi
 		return nil, fmt.Errorf("terraform plugin cache dir: %w", err)
 	}
 	return &TerraformAdapter{
-		terraformPath: terraformPath,
-		envVars:       terraformEnvVars,
-		materializeModule: materializeModule,
+		terraformPath:   terraformPath,
+		envVars:         terraformEnvVars,
+		materializeFile: materializeFile,
 	}, nil
 }
 
@@ -123,7 +125,10 @@ func (a *TerraformAdapter) materializeTerraformModules(
 		if _, ok := moduleSources[key]; ok {
 			continue
 		}
-		dir, err := a.materializeModule(ctx, module.Source, key.path)
+		if a.materializeFile == nil {
+			return nil, fmt.Errorf("materialize block %q module: file materializer is nil", blk.Name)
+		}
+		dir, err := a.materializeFile(ctx, module.Source, key.path)
 		if err != nil {
 			return nil, fmt.Errorf("materialize block %q module: %w", blk.Name, err)
 		}

@@ -20,6 +20,7 @@ import (
 	dominfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 )
 
 func TestFillProviderSchema_TLS(t *testing.T) {
@@ -32,7 +33,7 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 	require.NoError(t, err)
 	defer os.RemoveAll(cacheDir)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath, map[string]string{"TF_PLUGIN_CACHE_DIR": cacheDir})
+	adapter, err := iac.NewTerraformAdapter(tfPath, map[string]string{"TF_PLUGIN_CACHE_DIR": cacheDir}, nil)
 	require.NoError(t, err)
 
 	pt := &provider.ProviderType{
@@ -104,7 +105,48 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 	})
 }
 
-func TestTerraformTenantAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
+func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {
+	tfPath := requireTerraform(t)
+	expected := errors.New("write down failed")
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	factory := iac.NewIaCAdapterFactory(
+		func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
+			assert.Equal(t, moduleSource, source)
+			assert.Equal(t, "network", dsPath)
+			return "", expected
+		},
+	)
+	tenant := tenantWithModule(moduleSource)
+
+	err := factory.WithAdapter(
+		dominfra.Infra{Type: dominfra.InfraTypeTerraform, Executable: tfPath},
+		func(adapter portsiac.IaCAdapter) error {
+			_, err := adapter.GetDiff(context.Background(), &tenant, nil)
+			return err
+		},
+	)
+
+	assert.ErrorIs(t, err, expected)
+	assert.Empty(t, tenant.State)
+}
+
+func TestIaCAdapterFactoryRejectsUnsupportedInfra(t *testing.T) {
+	factory := iac.NewIaCAdapterFactory(nil)
+	called := false
+
+	err := factory.WithAdapter(
+		dominfra.Infra{Type: "pulumi"},
+		func(portsiac.IaCAdapter) error {
+			called = true
+			return nil
+		},
+	)
+
+	assert.ErrorContains(t, err, `unsupported iac adapter "pulumi"`)
+	assert.False(t, called)
+}
+
+func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleRoot := t.TempDir()
 	writeAliasedTerraformDataModule(t, filepath.Join(moduleRoot, "aliased"))
@@ -112,10 +154,10 @@ func TestTerraformTenantAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
 	materialized := map[string]int{}
-	adapter, err := iac.NewTerraformTenantAdapter(
+	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
-		recordingModuleMaterializer(t, moduleSource, moduleRoot, materialized),
+		recordingFileMaterializer(t, moduleSource, moduleRoot, materialized),
 	)
 	require.NoError(t, err)
 
@@ -210,9 +252,9 @@ func TestTerraformTenantAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 }
 
-func TestTerraformTenantAdapterGetDiffUpdatesTenantState(t *testing.T) {
+func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	tfPath := requireTerraform(t)
-	adapter, err := iac.NewTerraformTenantAdapter(
+	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -244,11 +286,11 @@ func TestTerraformTenantAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	require.True(t, json.Valid(tenant.State))
 }
 
-func TestTerraformTenantAdapterPropagatesMaterializerError(t *testing.T) {
+func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
 	tfPath := requireTerraform(t)
 	expected := errors.New("write down failed")
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	adapter, err := iac.NewTerraformTenantAdapter(
+	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -264,10 +306,10 @@ func TestTerraformTenantAdapterPropagatesMaterializerError(t *testing.T) {
 	assert.Empty(t, tenant.State)
 }
 
-func TestTerraformTenantAdapterRejectsRelativeMaterializedPath(t *testing.T) {
+func TestTerraformAdapterRejectsRelativeMaterializedPath(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	adapter, err := iac.NewTerraformTenantAdapter(
+	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -283,7 +325,7 @@ func TestTerraformTenantAdapterRejectsRelativeMaterializedPath(t *testing.T) {
 	assert.Empty(t, tenant.State)
 }
 
-func TestTerraformTenantAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
+func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleRoot := t.TempDir()
 	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "first"))
@@ -291,10 +333,10 @@ func TestTerraformTenantAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *tes
 
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
 	materialized := map[string]int{}
-	adapter, err := iac.NewTerraformTenantAdapter(
+	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
-		recordingModuleMaterializer(t, moduleSource, moduleRoot, materialized),
+		recordingFileMaterializer(t, moduleSource, moduleRoot, materialized),
 	)
 	require.NoError(t, err)
 
@@ -418,17 +460,17 @@ func tenantWithModule(source datasource.GenericDataSource) dominfra.FullInfraTen
 	)
 }
 
-func recordingModuleMaterializer(
+func recordingFileMaterializer(
 	t *testing.T,
 	wantSource datasource.GenericDataSource,
 	moduleRoot string,
 	materialized map[string]int,
-) iac.ModuleMaterializer {
+) iac.FileMaterializer {
 	t.Helper()
-	return func(_ context.Context, source datasource.GenericDataSource, modulePath string) (string, error) {
+	return func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
 		assert.Equal(t, wantSource, source)
-		materialized[modulePath]++
-		return filepath.Join(moduleRoot, modulePath), nil
+		materialized[dsPath]++
+		return filepath.Join(moduleRoot, dsPath), nil
 	}
 }
 

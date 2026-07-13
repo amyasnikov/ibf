@@ -20,7 +20,7 @@ func NewProviderTypeSchemaSyncService(
 	withAdapter portsiac.WithIaCAdapter,
 ) *ProviderTypeSchemaSyncService {
 	return &ProviderTypeSchemaSyncService{
-		withUoWTX:    withUoWTX,
+		withUoWTX:   withUoWTX,
 		withAdapter: withAdapter,
 	}
 }

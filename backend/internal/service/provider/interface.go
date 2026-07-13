@@ -43,4 +43,3 @@ type infraOwnerAuthorizer interface {
 		opts ...authz.AuthorizerOption,
 	) error
 }
-
