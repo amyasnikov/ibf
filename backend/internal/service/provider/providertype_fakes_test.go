@@ -294,11 +294,7 @@ func (f fakeTerraformProviderSchemaFiller) GetDiff(
 	panic("GetDiff not implemented")
 }
 
-func (f fakeTerraformProviderSchemaFiller) Apply(
-	context.Context,
-	*domaininfra.FullInfraTenant,
-	[]int64,
-) error {
+func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraTenant, []int64) error {
 	panic("Apply not implemented")
 }
 

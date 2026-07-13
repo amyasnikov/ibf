@@ -20,11 +20,7 @@ import (
 const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
 
 // FileMaterializer writes a data-source path to disk and returns its absolute directory.
-type FileMaterializer func(
-	ctx context.Context,
-	source datasource.GenericDataSource,
-	dsPath string,
-) (string, error)
+type FileMaterializer func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (string, error)
 
 // TerraformAdapter runs Terraform CLI operations.
 type TerraformAdapter struct {

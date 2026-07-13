@@ -19,10 +19,7 @@ type WritedownService struct {
 
 // write down the data source to the file system
 // already present files are not overwritten
-func (s *WritedownService) WriteDown(
-	ctx context.Context,
-	ds datasource.GenericDataSource,
-) (string, error) {
+func (s *WritedownService) WriteDown(ctx context.Context, ds datasource.GenericDataSource) (string, error) {
 	return s.writeDown(ctx, ds, ".")
 }
 

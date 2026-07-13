@@ -431,10 +431,7 @@ func (f fakeIaCAdapter) Apply(
 	return nil
 }
 
-func (f fakeIaCAdapter) FillProviderSchema(
-	ctx context.Context,
-	providerType *domainprovider.ProviderType,
-) error {
+func (f fakeIaCAdapter) FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error {
 	panic("FillProviderSchema not implemented")
 }
 

@@ -15,10 +15,7 @@ type IaCAdapterFactory struct {
 func NewIaCAdapterFactory(fileMaterializer FileMaterializer) *IaCAdapterFactory {
 	return &IaCAdapterFactory{
 		fileMaterializer: fileMaterializer,
-		adapterMap: map[domaininfra.InfraType]func(
-			domaininfra.Infra,
-			FileMaterializer,
-		) (portsiac.IaCAdapter, error){
+		adapterMap: map[domaininfra.InfraType]func(domaininfra.Infra, FileMaterializer) (portsiac.IaCAdapter, error){
 			domaininfra.InfraTypeTerraform: func(
 				infra domaininfra.Infra,
 				materializePath FileMaterializer,

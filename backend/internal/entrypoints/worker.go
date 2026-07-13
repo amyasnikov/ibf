@@ -98,11 +98,7 @@ func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) iac.FileMaterializer 
 	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	return func(
-		ctx context.Context,
-		source datasource.GenericDataSource,
-		dsPath string,
-	) (dir string, err error) {
+	return func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (dir string, err error) {
 		fileDir, err := filepath.Abs(filepath.Join(c.SyncConfig.TmpDir, "iacinator", "datasources"))
 		if err != nil {
 			return "", err
