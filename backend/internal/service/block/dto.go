@@ -233,7 +233,7 @@ type Validator struct {
 
 type IaCCreateRequest struct {
 	DataSourceID int64  `json:"data_source" binding:"required,gt=0"`
-	Path         string `json:"path"`
+	Path         string `json:"path"        binding:"required"`
 }
 
 type IaCUpdateRequest struct {

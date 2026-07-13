@@ -21,9 +21,9 @@ func NewIaCAdapterFactory(fileMaterializer FileMaterializer) *IaCAdapterFactory 
 		) (portsiac.IaCAdapter, error){
 			domaininfra.InfraTypeTerraform: func(
 				infra domaininfra.Infra,
-				materializeFile FileMaterializer,
+				materializePath FileMaterializer,
 			) (portsiac.IaCAdapter, error) {
-				return NewTerraformAdapter(infra.Executable, nil, materializeFile)
+				return NewTerraformAdapter(infra.Executable, nil, materializePath)
 			},
 		},
 	}

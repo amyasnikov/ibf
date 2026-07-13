@@ -30,7 +30,7 @@ type FileMaterializer func(
 type TerraformAdapter struct {
 	terraformPath   string
 	envVars         map[string]string
-	materializeFile FileMaterializer
+	materializePath FileMaterializer
 }
 
 func defaultTerraformEnvVars() map[string]string {
@@ -48,7 +48,7 @@ func defaultTerraformEnvVars() map[string]string {
 func NewTerraformAdapter(
 	terraformPath string,
 	envVars map[string]string,
-	materializeFile FileMaterializer,
+	materializePath FileMaterializer,
 ) (*TerraformAdapter, error) {
 	if terraformPath == "" {
 		return nil, fmt.Errorf("terraform executable path is empty")
@@ -71,7 +71,7 @@ func NewTerraformAdapter(
 	return &TerraformAdapter{
 		terraformPath:   terraformPath,
 		envVars:         terraformEnvVars,
-		materializeFile: materializeFile,
+		materializePath: materializePath,
 	}, nil
 }
 
@@ -118,17 +118,14 @@ func (a *TerraformAdapter) materializeTerraformModules(
 	moduleSources := map[terraformModuleKey]string{}
 	for blk := range tenant.GetBlocks() {
 		module := blk.Template.Module
-		key, err := newTerraformModuleKey(module)
-		if err != nil {
-			return nil, fmt.Errorf("block %q module: %w", blk.Name, err)
-		}
+		key := newTerraformModuleKey(module)
 		if _, ok := moduleSources[key]; ok {
 			continue
 		}
-		if a.materializeFile == nil {
+		if a.materializePath == nil {
 			return nil, fmt.Errorf("materialize block %q module: file materializer is nil", blk.Name)
 		}
-		dir, err := a.materializeFile(ctx, module.Source, key.path)
+		dir, err := a.materializePath(ctx, module.Source, key.path)
 		if err != nil {
 			return nil, fmt.Errorf("materialize block %q module: %w", blk.Name, err)
 		}
@@ -180,11 +177,7 @@ func (a *TerraformAdapter) GetDiff(
 	return portsiac.Diff{Text: text, DirtyBlocks: dirtyBlockIDs(tenant, plan)}, nil
 }
 
-func (a *TerraformAdapter) Apply(
-	ctx context.Context,
-	tenant *infra.FullInfraTenant,
-	blockIDs []int64,
-) error {
+func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error {
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return nil
 	}

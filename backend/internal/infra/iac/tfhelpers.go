@@ -30,18 +30,8 @@ type terraformModuleKey struct {
 	path         string
 }
 
-func newTerraformModuleKey(module domblock.IaCModule) (terraformModuleKey, error) {
-	if module.Source.ID <= 0 || module.Source.Name == "" {
-		return terraformModuleKey{}, fmt.Errorf("data source has incomplete identity")
-	}
-	if module.Path == "" {
-		return terraformModuleKey{}, fmt.Errorf("path is empty")
-	}
-	path := filepath.Clean(module.Path)
-	if !filepath.IsLocal(path) {
-		return terraformModuleKey{}, fmt.Errorf("path %q must stay within the data source", module.Path)
-	}
-	return terraformModuleKey{dataSourceID: module.Source.ID, path: path}, nil
+func newTerraformModuleKey(module domblock.IaCModule) terraformModuleKey {
+	return terraformModuleKey{dataSourceID: module.Source.ID, path: module.Path}
 }
 
 func writeTerraformWorkspace(
@@ -100,10 +90,7 @@ func renderTerraformConfig(
 	}
 
 	for blk := range tenant.GetBlocks() {
-		key, err := newTerraformModuleKey(blk.Template.Module)
-		if err != nil {
-			return terraformConfig{}, fmt.Errorf("block %q module: %w", blk.Name, err)
-		}
+		key := newTerraformModuleKey(blk.Template.Module)
 		source, ok := moduleSources[key]
 		if !ok {
 			return terraformConfig{}, fmt.Errorf("block %q module was not materialized", blk.Name)
