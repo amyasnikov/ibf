@@ -5,22 +5,23 @@ import (
 	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type ProviderTypeSchemaSyncService struct {
-	withUoWTX    withProviderTypeUoW
-	schemaFiller iaCProviderSchemaFiller
+	withUoWTX   withProviderTypeUoW
+	withAdapter portsiac.WithIaCAdapter
 }
 
 func NewProviderTypeSchemaSyncService(
 	withUoWTX withProviderTypeUoW,
-	schemaFiller iaCProviderSchemaFiller,
+	withAdapter portsiac.WithIaCAdapter,
 ) *ProviderTypeSchemaSyncService {
 	return &ProviderTypeSchemaSyncService{
-		withUoWTX:    withUoWTX,
-		schemaFiller: schemaFiller,
+		withUoWTX:   withUoWTX,
+		withAdapter: withAdapter,
 	}
 }
 
@@ -42,7 +43,9 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if infra.Obj.Type != domaininfra.InfraTypeTerraform {
 			return fmt.Errorf("only terraform is supported for provider type schema sync")
 		}
-		if err := s.schemaFiller.FillProviderSchema(ctx, &item.Obj); err != nil {
+		if err := s.withAdapter(infra.Obj, func(adapter portsiac.IaCAdapter) error {
+			return adapter.FillProviderSchema(ctx, &item.Obj)
+		}); err != nil {
 			return err
 		}
 		if err := uow.ProviderTypeRepo().Update(

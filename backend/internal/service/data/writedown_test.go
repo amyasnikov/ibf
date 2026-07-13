@@ -29,9 +29,10 @@ func TestWritedownService_WriteDown_ContextError(t *testing.T) {
 		FileDir: t.TempDir(),
 	}
 
-	err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
+	dir, err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
 
 	assert.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, dir)
 }
 
 func TestWritedownService_WriteDown_RepoError(t *testing.T) {
@@ -47,16 +48,17 @@ func TestWritedownService_WriteDown_RepoError(t *testing.T) {
 		FileDir: t.TempDir(),
 	}
 
-	err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
+	dir, err := service.WriteDown(ctx, datasource.GenericDataSource{ID: 1, Name: "ds"})
 
 	assert.ErrorIs(t, err, expected)
+	assert.Empty(t, dir)
 }
 
 func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 	ctx := context.Background()
 	baseDir := t.TempDir()
 	ds := datasource.GenericDataSource{ID: 1, Name: "ds"}
-	dsDir := filepath.Join(baseDir, ds.Name)
+	dsDir := filepath.Join(baseDir, "1_ds")
 	require.NoError(t, os.MkdirAll(dsDir, 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(dsDir, "empty", "nested"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(dsDir, "obsolete", "nested"), 0o755))
@@ -91,9 +93,10 @@ func TestWritedownService_WriteDown_UpdatesAndCleans(t *testing.T) {
 		FileDir:            baseDir,
 	}
 
-	err := service.WriteDown(ctx, ds)
+	dir, err := service.WriteDown(ctx, ds)
 
 	require.NoError(t, err)
+	assert.Equal(t, dsDir, dir)
 	assert.Equal(t, 1, fillCalls)
 	assert.DirExists(t, dsDir)
 	assert.Equal(t, []byte("keep"), readFile(t, filepath.Join(dsDir, "keep.txt")))
@@ -106,7 +109,7 @@ func TestWritedownService_WriteDown_CreatesNestedFilesWhenDirMissing(t *testing.
 	ctx := context.Background()
 	baseDir := t.TempDir()
 	ds := datasource.GenericDataSource{ID: 7, Name: "nested-ds"}
-	dsDir := filepath.Join(baseDir, ds.Name)
+	dsDir := filepath.Join(baseDir, "7_nested-ds")
 
 	existing := []datasource.DataFile{
 		dataFileWithChecksum(1, filepath.Join("nested", "sub", "file.txt"), []byte("old")),
@@ -131,9 +134,10 @@ func TestWritedownService_WriteDown_CreatesNestedFilesWhenDirMissing(t *testing.
 		FileDir:            baseDir,
 	}
 
-	err := service.WriteDown(ctx, ds)
+	dir, err := service.WriteDown(ctx, ds)
 
 	require.NoError(t, err)
+	assert.Equal(t, dsDir, dir)
 	assert.Equal(t, []byte("repo"), readFile(t, filepath.Join(dsDir, "nested", "sub", "file.txt")))
 }
 
@@ -141,7 +145,7 @@ func TestWritedownService_WriteDownPartial_SyncsSelectedFolder(t *testing.T) {
 	ctx := context.Background()
 	baseDir := t.TempDir()
 	ds := datasource.GenericDataSource{ID: 11, Name: "ds"}
-	dsDir := filepath.Join(baseDir, ds.Name)
+	dsDir := filepath.Join(baseDir, "11_ds")
 	selectedRel := filepath.Join("modules", "network")
 	selectedDir := filepath.Join(dsDir, selectedRel)
 	siblingDir := filepath.Join(dsDir, "modules", "storage")
@@ -188,9 +192,10 @@ func TestWritedownService_WriteDownPartial_SyncsSelectedFolder(t *testing.T) {
 	separator := string(filepath.Separator)
 	folder := "." + separator + "modules" + separator + "temp" + separator + ".." + separator + "network" + separator
 
-	err := service.WriteDownPartial(ctx, ds, folder)
+	dir, err := service.WriteDownPartial(ctx, ds, folder)
 
 	require.NoError(t, err)
+	assert.Equal(t, selectedDir, dir)
 	assert.ElementsMatch(t, []string{
 		filepath.Join(selectedRel, "change.txt"),
 		filepath.Join(selectedRel, "new", "nested.txt"),
@@ -244,10 +249,12 @@ func TestWritedownService_WriteDownPartial_NormalizesFolderAndKeepsSyncRoot(t *t
 			}
 			service := WritedownService{DataFileRepository: dataFileRepo, FileDir: baseDir}
 
-			err := service.WriteDownPartial(context.Background(), ds, test.folder)
+			dir, err := service.WriteDownPartial(context.Background(), ds, test.folder)
 
 			require.NoError(t, err)
-			assert.DirExists(t, filepath.Join(baseDir, ds.Name, test.clean))
+			expectedDir := filepath.Join(baseDir, "12_ds", test.clean)
+			assert.Equal(t, expectedDir, dir)
+			assert.DirExists(t, expectedDir)
 		})
 	}
 }
@@ -275,28 +282,33 @@ func TestWritedownService_WriteDownPartial_RejectsFoldersOutsideDataSource(t *te
 				FileDir: baseDir,
 			}
 
-			err := service.WriteDownPartial(context.Background(), ds, folder)
+			dir, err := service.WriteDownPartial(context.Background(), ds, folder)
 
 			assert.Error(t, err)
+			assert.Empty(t, dir)
 			assert.False(t, called)
-			assert.NoDirExists(t, filepath.Join(baseDir, ds.Name))
+			assert.NoDirExists(t, filepath.Join(baseDir, "13_ds"))
 		})
 	}
 }
 
 func TestWritedownService_Delete(t *testing.T) {
 	baseDir := t.TempDir()
-	dsName := "ds"
-	dsDir := filepath.Join(baseDir, dsName)
+	ds := datasource.GenericDataSource{ID: 14, Name: "ds"}
+	dsDir := filepath.Join(baseDir, "14_ds")
+	siblingDir := filepath.Join(baseDir, "15_ds")
 	require.NoError(t, os.MkdirAll(dsDir, 0o755))
+	require.NoError(t, os.MkdirAll(siblingDir, 0o755))
 	writeFileAt(t, filepath.Join(dsDir, "file.txt"), []byte("data"))
+	writeFileAt(t, filepath.Join(siblingDir, "file.txt"), []byte("other data"))
 
 	service := WritedownService{FileDir: baseDir}
 
-	err := service.Delete(dsName)
+	err := service.Delete(ds)
 
 	require.NoError(t, err)
 	assert.NoDirExists(t, dsDir)
+	assert.DirExists(t, siblingDir)
 }
 
 func writeFileAt(t *testing.T, path string, data []byte) {

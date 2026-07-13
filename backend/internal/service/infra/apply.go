@@ -15,13 +15,13 @@ import (
 
 type ApplyService struct {
 	withUoWTX   withInfraTenantUoW
-	withApplier withIaCApplier
+	withAdapter portsiac.WithIaCAdapter
 }
 
-func NewApplyService(withUoWTX withInfraTenantUoW, withApplier withIaCApplier) *ApplyService {
+func NewApplyService(withUoWTX withInfraTenantUoW, withAdapter portsiac.WithIaCAdapter) *ApplyService {
 	return &ApplyService{
 		withUoWTX:   withUoWTX,
-		withApplier: withApplier,
+		withAdapter: withAdapter,
 	}
 }
 
@@ -32,11 +32,10 @@ func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockI
 		userID,
 		domaininfra.TenantLockReasonApply,
 		func(tenant domaininfra.FullInfraTenant) error {
-			err := s.withApplier(
-				ctx,
+			err := s.withAdapter(
 				tenant.Infra,
-				func(applier portsiac.IaCTenantApplier) error {
-					return applier.Apply(ctx, &tenant, blockIDs)
+				func(adapter portsiac.IaCAdapter) error {
+					return adapter.Apply(ctx, &tenant, blockIDs)
 				},
 			)
 			if err != nil {
@@ -66,12 +65,11 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID, userID int64, blo
 		domaininfra.TenantLockReasonCalcDiff,
 		func(tenant domaininfra.FullInfraTenant) error {
 			var diff portsiac.Diff
-			err := s.withApplier(
-				ctx,
+			err := s.withAdapter(
 				tenant.Infra,
-				func(applier portsiac.IaCTenantApplier) error {
+				func(adapter portsiac.IaCAdapter) error {
 					var err error
-					diff, err = applier.GetDiff(ctx, &tenant, blockIDs)
+					diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
 					return err
 				},
 			)

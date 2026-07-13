@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 
@@ -18,10 +19,14 @@ import (
 
 const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
 
-// TerraformAdapter runs Terraform CLI (terraform-exec) to fetch provider schema JSON.
+// FileMaterializer writes a data-source path to disk and returns its absolute directory.
+type FileMaterializer func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (string, error)
+
+// TerraformAdapter runs Terraform CLI operations.
 type TerraformAdapter struct {
-	terraformPath string
-	envVars       map[string]string
+	terraformPath   string
+	envVars         map[string]string
+	materializePath FileMaterializer
 }
 
 func defaultTerraformEnvVars() map[string]string {
@@ -36,7 +41,11 @@ func defaultTerraformEnvVars() map[string]string {
 	return envVars
 }
 
-func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*TerraformAdapter, error) {
+func NewTerraformAdapter(
+	terraformPath string,
+	envVars map[string]string,
+	materializePath FileMaterializer,
+) (*TerraformAdapter, error) {
 	if terraformPath == "" {
 		return nil, fmt.Errorf("terraform executable path is empty")
 	}
@@ -56,8 +65,9 @@ func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*Terr
 		return nil, fmt.Errorf("terraform plugin cache dir: %w", err)
 	}
 	return &TerraformAdapter{
-		terraformPath: terraformPath,
-		envVars:       terraformEnvVars,
+		terraformPath:   terraformPath,
+		envVars:         terraformEnvVars,
+		materializePath: materializePath,
 	}, nil
 }
 
@@ -66,13 +76,18 @@ func (a *TerraformAdapter) withTenantProject(
 	tenant *infra.FullInfraTenant,
 	fn func(tf *tfexec.Terraform) error,
 ) error {
+	moduleSources, err := a.materializeTerraformModules(ctx, tenant)
+	if err != nil {
+		return err
+	}
+
 	tmpDir, err := os.MkdirTemp("", "iacinator-terraform-*")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmpDir)
 
-	if err := writeTerraformWorkspace(tmpDir, tenant); err != nil {
+	if err := writeTerraformWorkspace(tmpDir, tenant, moduleSources); err != nil {
 		return err
 	}
 
@@ -90,6 +105,32 @@ func (a *TerraformAdapter) withTenantProject(
 	}
 	tenant.State = []byte(state)
 	return nil
+}
+
+func (a *TerraformAdapter) materializeTerraformModules(
+	ctx context.Context,
+	tenant *infra.FullInfraTenant,
+) (map[terraformModuleKey]string, error) {
+	moduleSources := map[terraformModuleKey]string{}
+	for blk := range tenant.GetBlocks() {
+		module := blk.Template.Module
+		key := newTerraformModuleKey(module)
+		if _, ok := moduleSources[key]; ok {
+			continue
+		}
+		if a.materializePath == nil {
+			return nil, fmt.Errorf("materialize block %q module: file materializer is nil", blk.Name)
+		}
+		dir, err := a.materializePath(ctx, module.Source, key.path)
+		if err != nil {
+			return nil, fmt.Errorf("materialize block %q module: %w", blk.Name, err)
+		}
+		if !filepath.IsAbs(dir) {
+			return nil, fmt.Errorf("materialize block %q module: returned path %q is not absolute", blk.Name, dir)
+		}
+		moduleSources[key] = filepath.Clean(dir)
+	}
+	return moduleSources, nil
 }
 
 func (a *TerraformAdapter) GetDiff(

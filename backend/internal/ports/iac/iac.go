@@ -14,11 +14,10 @@ type Diff struct {
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
 }
 
-type IaCSchemaFiller interface {
+type IaCAdapter interface {
+	GetDiff(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) (Diff, error)
+	Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 
-type IaCTenantApplier interface {
-	GetDiff(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) (Diff, error)
-	Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error
-}
+type WithIaCAdapter func(infra.Infra, func(IaCAdapter) error) error

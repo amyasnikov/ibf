@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 
-	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -43,8 +42,4 @@ type infraOwnerAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-}
-
-type iaCProviderSchemaFiller interface {
-	FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error
 }

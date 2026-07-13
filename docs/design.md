@@ -108,7 +108,7 @@ BlockTemplate
 - validator_path
 - validator_context (json)
 - iac_data_source (fk -> DataSource)
-- iac_path   # path to folder inside data_source, defaults to "/"
+- iac_path   # local relative path to a folder inside data_source; "." selects the data source root
 - infra (fk -> Infra)
 
 

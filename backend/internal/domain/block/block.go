@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"regexp"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -90,9 +91,8 @@ func (b *Block) validateValuesViaFields() error {
 	return nil
 }
 
-func (b Block) GetBoundFields() <-chan BoundField[Field] {
-	ch := make(chan BoundField[Field])
-	go func() {
+func (b Block) GetBoundFields() iter.Seq[BoundField[Field]] {
+	return func(yield func(BoundField[Field]) bool) {
 		for _, field := range b.Template.FormFields {
 			value, ok := b.Values[field.GetName()]
 			bf := BoundField[Field]{
@@ -100,26 +100,25 @@ func (b Block) GetBoundFields() <-chan BoundField[Field] {
 				Value:       value,
 				ValueFilled: ok,
 			}
-			ch <- bf
+			if !yield(bf) {
+				return
+			}
 		}
-		close(ch)
-	}()
-	return ch
+	}
 }
 
-func (b Block) GetBoundRelationFields() <-chan BoundField[RelationField] {
-	ch := make(chan BoundField[RelationField])
-	go func() {
+func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
+	return func(yield func(BoundField[RelationField]) bool) {
 		for bf := range b.GetBoundFields() {
 			if brf, ok := bf.Field.(RelationField); ok {
-				ch <- BoundField[RelationField]{
+				if !yield(BoundField[RelationField]{
 					Field:       brf,
 					Value:       bf.Value,
 					ValueFilled: bf.ValueFilled,
+				}) {
+					return
 				}
 			}
 		}
-		close(ch)
-	}()
-	return ch
+	}
 }

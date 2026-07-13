@@ -3,9 +3,7 @@ package infra
 import (
 	"context"
 
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -47,5 +45,3 @@ type ownerGranteeAuthorizer interface {
 		opts ...authz.AuthorizerOption,
 	) error
 }
-
-type withIaCApplier func(context.Context, domaininfra.Infra, func(iac.IaCTenantApplier) error) error

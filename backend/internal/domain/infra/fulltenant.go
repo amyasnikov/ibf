@@ -2,6 +2,7 @@ package infra
 
 import (
 	"fmt"
+	"iter"
 
 	"github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
@@ -47,13 +48,12 @@ func (t FullInfraTenant) ResolveBlock(id int64) (block.Block, error) {
 	return b, nil
 }
 
-func (t FullInfraTenant) GetBlocks() <-chan block.Block {
-	ch := make(chan block.Block)
-	go func() {
+func (t FullInfraTenant) GetBlocks() iter.Seq[block.Block] {
+	return func(yield func(block.Block) bool) {
 		for id := range t.blockMap {
-			ch <- t.blockMap[id]
+			if !yield(t.blockMap[id]) {
+				return
+			}
 		}
-		close(ch)
-	}()
-	return ch
+	}
 }

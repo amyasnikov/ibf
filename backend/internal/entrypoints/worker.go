@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os/exec"
+	"path/filepath"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/iac"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
@@ -38,10 +38,7 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	workers, err := c.buildWorkers(pool)
-	if err != nil {
-		return err
-	}
+	workers := c.buildWorkers(pool)
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) worker.JobUoW {
 		return db.NewPgUoW(conn)
 	})
@@ -67,19 +64,16 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 	return nil
 }
 
-func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) (*river.Workers, error) {
+func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
-	applyService := c.buildApplyService(pool)
+	adapterFactory := iac.NewIaCAdapterFactory(c.fileMaterializer(pool))
+	applyService := c.buildApplyService(pool, adapterFactory.WithAdapter)
 	river.AddWorker(workers, worker.NewCalcDiffWorker(applyService))
 	river.AddWorker(workers, worker.NewApplyWorker(applyService))
-	schemaSyncWorker, err := c.buildProviderTypeSchemaSyncWorker(pool)
-	if err != nil {
-		return nil, err
-	}
-	river.AddWorker(workers, schemaSyncWorker)
-	return workers, nil
+	river.AddWorker(workers, c.buildProviderTypeSchemaSyncWorker(pool, adapterFactory.WithAdapter))
+	return workers
 }
 
 func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
@@ -90,40 +84,44 @@ func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 	return worker.NewSyncWorker(svc)
 }
 
-func (c WorkerConfig) buildApplyService(pool *pgxpool.Pool) *svcinfra.ApplyService {
+func (c WorkerConfig) buildApplyService(
+	pool *pgxpool.Pool,
+	withAdapter portsiac.WithIaCAdapter,
+) *svcinfra.ApplyService {
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
 		return db.NewPgUoW(conn)
 	})
-	return svcinfra.NewApplyService(
-		withUoW,
-		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
-			if infra.Type != domaininfra.InfraTypeTerraform {
-				return fmt.Errorf("unsupported iac adapter %q", infra.Type)
+	return svcinfra.NewApplyService(withUoW, withAdapter)
+}
+
+func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) iac.FileMaterializer {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
+		return db.NewPgUoW(conn)
+	})
+	return func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (dir string, err error) {
+		fileDir, err := filepath.Abs(filepath.Join(c.SyncConfig.TmpDir, "iacinator", "datasources"))
+		if err != nil {
+			return "", err
+		}
+		err = withUoW(ctx, func(uow data.DataFileUoW) error {
+			writedown := data.WritedownService{
+				DataFileRepository: uow.DataFileRepo(),
+				FileDir:            fileDir,
 			}
-			terraformAdapter, err := iac.NewTerraformAdapter(infra.Executable, nil)
-			if err != nil {
-				return err
-			}
-			return fn(terraformAdapter)
-		},
-	)
+			dir, err = writedown.WriteDownPartial(ctx, source, dsPath)
+			return err
+		})
+		return dir, err
+	}
 }
 
 func (c WorkerConfig) buildProviderTypeSchemaSyncWorker(
 	pool *pgxpool.Pool,
-) (*worker.ProviderTypeSchemaSyncWorker, error) {
+	withAdapter portsiac.WithIaCAdapter,
+) *worker.ProviderTypeSchemaSyncWorker {
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
 		return db.NewPgUoW(conn)
 	})
-	// TODO: implement more generic way of providing iac adapters to the workers
-	terraformPath, err := exec.LookPath("terraform")
-	if err != nil {
-		return nil, fmt.Errorf("terraform executable: %w", err)
-	}
-	terraformAdapter, err := iac.NewTerraformAdapter(terraformPath, nil)
-	if err != nil {
-		return nil, err
-	}
-	svc := svcprovider.NewProviderTypeSchemaSyncService(withUoW, terraformAdapter)
-	return worker.NewProviderTypeSchemaSyncWorker(svc), nil
+	svc := svcprovider.NewProviderTypeSchemaSyncService(withUoW, withAdapter)
+	return worker.NewProviderTypeSchemaSyncWorker(svc)
 }

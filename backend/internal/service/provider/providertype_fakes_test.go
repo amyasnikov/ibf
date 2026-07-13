@@ -10,6 +10,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -283,6 +284,24 @@ func (f fakeTerraformProviderSchemaFiller) FillProviderSchema(
 		return f.fillProviderSchemaFunc(ctx, providerType)
 	}
 	panic("FillProviderSchema not implemented")
+}
+
+func (f fakeTerraformProviderSchemaFiller) GetDiff(
+	context.Context,
+	*domaininfra.FullInfraTenant,
+	[]int64,
+) (portsiac.Diff, error) {
+	panic("GetDiff not implemented")
+}
+
+func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraTenant, []int64) error {
+	panic("Apply not implemented")
+}
+
+func fakeWithIaCAdapter(adapter portsiac.IaCAdapter) portsiac.WithIaCAdapter {
+	return func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+		return fn(adapter)
+	}
 }
 
 var _ portslogger.Logger = (*fakeLogger)(nil)

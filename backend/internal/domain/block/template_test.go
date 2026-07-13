@@ -3,6 +3,8 @@ package block
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -21,6 +23,7 @@ func newValidTemplate(opts ...templateOption) BlockTemplate {
 		FormFields: []Field{
 			StringField{BaseField: BaseField{Name: "region"}},
 		},
+		Module: IaCModule{Path: "modules/network"},
 	}
 	for _, opt := range opts {
 		opt(&t)
@@ -43,6 +46,12 @@ func withTemplateFields(fields ...Field) templateOption {
 func withTemplateValidator(validator Validator) templateOption {
 	return func(t *BlockTemplate) {
 		t.Validator = validator
+	}
+}
+
+func withTemplateModulePath(path string) templateOption {
+	return func(t *BlockTemplate) {
+		t.Module.Path = path
 	}
 }
 
@@ -209,6 +218,67 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 				return
 			}
 			meta.AssertValidationErrorContains(t, err, test.wantErr)
+		})
+	}
+}
+
+func TestBlockTemplateValidateModulePath(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		path        string
+		wantErrText string
+	}{
+		{
+			name: "nested directory",
+			path: filepath.Join("modules", "network"),
+		},
+		{
+			name: "data source root",
+			path: ".",
+		},
+		{
+			name: "path requiring cleanup",
+			path: "modules//network/../database/",
+		},
+		{
+			name: "maximum length",
+			path: strings.Repeat("a", 255),
+		},
+		{
+			name:        "empty path",
+			path:        "",
+			wantErrText: "iac.path: field is required",
+		},
+		{
+			name:        "path too long",
+			path:        strings.Repeat("a", 256),
+			wantErrText: "iac.path: field must be less than 255 characters",
+		},
+		{
+			name:        "absolute path",
+			path:        filepath.Join(string(filepath.Separator), "tmp", "module"),
+			wantErrText: "iac.path: path must be relative",
+		},
+		{
+			name:        "escaping path",
+			path:        filepath.Join("..", "module"),
+			wantErrText: "iac.path: path must be relative and stay within the data source",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			template := newValidTemplate(withTemplateModulePath(test.path))
+			err := template.Validate()
+			if test.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
 }
