@@ -99,7 +99,7 @@ func (c WorkerConfig) buildApplyService(pool *pgxpool.Pool) *svcinfra.ApplyServi
 	materializeModule := c.moduleMaterializer(pool)
 	return svcinfra.NewApplyService(
 		withUoW,
-		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCTenantApplier) error) error {
+		func(ctx context.Context, infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			if infra.Type != domaininfra.InfraTypeTerraform {
 				return fmt.Errorf("unsupported iac adapter %q", infra.Type)
 			}

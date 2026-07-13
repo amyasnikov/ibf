@@ -19,12 +19,6 @@ import (
 
 const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
 
-// TerraformAdapter runs Terraform CLI (terraform-exec) to fetch provider schema JSON.
-type TerraformAdapter struct {
-	terraformPath string
-	envVars       map[string]string
-}
-
 // ModuleMaterializer writes a data-source module to disk and returns its absolute directory.
 type ModuleMaterializer func(
 	ctx context.Context,
@@ -33,11 +27,14 @@ type ModuleMaterializer func(
 ) (string, error)
 
 // TerraformTenantAdapter runs Terraform operations for a fully loaded infra tenant.
-type TerraformTenantAdapter struct {
-	*TerraformAdapter
+
+
+// TerraformAdapter runs Terraform CLI (terraform-exec) to fetch provider schema JSON.
+type TerraformAdapter struct {
+	terraformPath string
+	envVars       map[string]string
 	materializeModule ModuleMaterializer
 }
-
 func defaultTerraformEnvVars() map[string]string {
 	envVars := map[string]string{
 		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator", "tfcache"),
@@ -50,7 +47,7 @@ func defaultTerraformEnvVars() map[string]string {
 	return envVars
 }
 
-func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*TerraformAdapter, error) {
+func NewTerraformAdapter(terraformPath string, envVars map[string]string, materializeModule ModuleMaterializer) (*TerraformAdapter, error) {
 	if terraformPath == "" {
 		return nil, fmt.Errorf("terraform executable path is empty")
 	}
@@ -72,29 +69,11 @@ func NewTerraformAdapter(terraformPath string, envVars map[string]string) (*Terr
 	return &TerraformAdapter{
 		terraformPath: terraformPath,
 		envVars:       terraformEnvVars,
-	}, nil
-}
-
-// NewTerraformTenantAdapter creates an adapter that materializes local modules before Terraform runs.
-func NewTerraformTenantAdapter(
-	terraformPath string,
-	envVars map[string]string,
-	materializeModule ModuleMaterializer,
-) (*TerraformTenantAdapter, error) {
-	if materializeModule == nil {
-		return nil, fmt.Errorf("terraform module materializer is nil")
-	}
-	adapter, err := NewTerraformAdapter(terraformPath, envVars)
-	if err != nil {
-		return nil, err
-	}
-	return &TerraformTenantAdapter{
-		TerraformAdapter:  adapter,
 		materializeModule: materializeModule,
 	}, nil
 }
 
-func (a *TerraformTenantAdapter) withTenantProject(
+func (a *TerraformAdapter) withTenantProject(
 	ctx context.Context,
 	tenant *infra.FullInfraTenant,
 	fn func(tf *tfexec.Terraform) error,
@@ -130,7 +109,7 @@ func (a *TerraformTenantAdapter) withTenantProject(
 	return nil
 }
 
-func (a *TerraformTenantAdapter) materializeTerraformModules(
+func (a *TerraformAdapter) materializeTerraformModules(
 	ctx context.Context,
 	tenant *infra.FullInfraTenant,
 ) (map[terraformModuleKey]string, error) {
@@ -156,7 +135,7 @@ func (a *TerraformTenantAdapter) materializeTerraformModules(
 	return moduleSources, nil
 }
 
-func (a *TerraformTenantAdapter) GetDiff(
+func (a *TerraformAdapter) GetDiff(
 	ctx context.Context,
 	tenant *infra.FullInfraTenant,
 	blockIDs []int64,
@@ -196,7 +175,7 @@ func (a *TerraformTenantAdapter) GetDiff(
 	return portsiac.Diff{Text: text, DirtyBlocks: dirtyBlockIDs(tenant, plan)}, nil
 }
 
-func (a *TerraformTenantAdapter) Apply(
+func (a *TerraformAdapter) Apply(
 	ctx context.Context,
 	tenant *infra.FullInfraTenant,
 	blockIDs []int64,
