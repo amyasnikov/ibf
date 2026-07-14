@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 
 import type {
   FieldMode,
@@ -44,6 +46,7 @@ function optionalNumber(value: string): number | undefined {
 }
 
 export function TemplateFieldEditor(props: EditorProps) {
+  const [addedIndex, setAddedIndex] = useState<number>();
   const duplicates = duplicateFieldNames(props.fields);
 
   function replace(index: number, field: ResourceTemplateField) {
@@ -56,15 +59,16 @@ export function TemplateFieldEditor(props: EditorProps) {
     props.onChange(next);
   }
 
+  function add() {
+    setAddedIndex(props.fields.length);
+    props.onChange([...props.fields, newResourceTemplateField()]);
+  }
+
   return (
-    <section aria-labelledby="template-fields-heading" className="space-y-3">
-      <EditorHeader
-        onAdd={() =>
-          props.onChange([...props.fields, newResourceTemplateField()])
-        }
-      />
+    <section aria-labelledby="template-fields-heading" className="space-y-2">
+      <EditorHeader />
       {props.fields.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 p-5 text-center text-sm text-slate-600">
+        <p className="rounded-md border border-dashed border-slate-300 p-4 text-center text-sm text-slate-600">
           No form fields. Add one when this resource needs user-supplied values.
         </p>
       ) : null}
@@ -73,6 +77,7 @@ export function TemplateFieldEditor(props: EditorProps) {
           blockTemplates={props.blockTemplates}
           duplicateName={duplicates.has(field.name)}
           field={field}
+          focusOnMount={addedIndex === index}
           index={index}
           key={index}
           onChange={(next) => replace(index, next)}
@@ -84,6 +89,14 @@ export function TemplateFieldEditor(props: EditorProps) {
           total={props.fields.length}
         />
       ))}
+      <button
+        className="icn-button-secondary w-full border-dashed py-2.5 text-blue-700"
+        onClick={add}
+        type="button"
+      >
+        <Plus aria-hidden="true" className="size-4" />
+        {props.fields.length === 0 ? 'Add field' : 'Add another field'}
+      </button>
       {duplicates.size > 0 ? (
         <p className="text-sm text-red-700" role="alert">
           Field names must be unique: {[...duplicates].join(', ')}.
@@ -93,24 +106,18 @@ export function TemplateFieldEditor(props: EditorProps) {
   );
 }
 
-function EditorHeader({ onAdd }: { onAdd: () => void }) {
+function EditorHeader() {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h3
-          className="text-sm font-semibold text-slate-900"
-          id="template-fields-heading"
-        >
-          Form fields
-        </h3>
-        <p className="mt-1 text-sm text-slate-600">
-          Fields appear in this order when users configure a resource block.
-        </p>
-      </div>
-      <button className="icn-button-secondary" onClick={onAdd} type="button">
-        <Plus aria-hidden="true" className="size-4" />
-        Add field
-      </button>
+    <div>
+      <h3
+        className="text-sm font-semibold text-slate-900"
+        id="template-fields-heading"
+      >
+        Form fields
+      </h3>
+      <p className="mt-1 text-sm text-slate-600">
+        Fields appear in this order when users configure a resource block.
+      </p>
     </div>
   );
 }
@@ -119,6 +126,7 @@ type FieldCardProps = {
   blockTemplates: BlockTemplate[];
   duplicateName: boolean;
   field: ResourceTemplateField;
+  focusOnMount: boolean;
   index: number;
   onChange: (field: ResourceTemplateField) => void;
   onDelete: () => void;
@@ -128,44 +136,83 @@ type FieldCardProps = {
 };
 
 function FieldCard(props: FieldCardProps) {
+  const cardRef = useRef<HTMLDetailsElement>(null);
+  const { focusOnMount } = props;
   const patch = (value: Partial<ResourceTemplateField>) =>
     props.onChange({ ...props.field, ...value });
+
+  useEffect(() => {
+    if (!focusOnMount) return;
+    if (cardRef.current) cardRef.current.open = true;
+    cardRef.current?.scrollIntoView({ block: 'center' });
+    cardRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [focusOnMount]);
+
   return (
-    <fieldset className="rounded-lg border border-slate-300 bg-slate-50/60 p-4">
-      <legend className="sr-only">Field {props.index + 1}</legend>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-900">
-            Field {props.index + 1}
-          </span>
-          <code className="rounded bg-slate-200 px-1.5 py-0.5 text-xs">
-            {props.field.name || 'unnamed'}
-          </code>
-        </div>
-        <FieldActions {...props} />
+    <details
+      className="group overflow-hidden rounded-lg border-2 border-slate-300 bg-white shadow-sm open:border-blue-300 open:shadow-md"
+      ref={cardRef}
+    >
+      <FieldCardHeader {...props} />
+      <fieldset
+        className="border-t-2 border-slate-200 p-3"
+        onInvalid={() => {
+          if (cardRef.current) cardRef.current.open = true;
+        }}
+      >
+        <legend className="sr-only">Field {props.index + 1}</legend>
+        <CommonFieldControls
+          duplicateName={props.duplicateName}
+          field={props.field}
+          onChange={props.onChange}
+          onPatch={patch}
+        />
+        <TypeOptions
+          blockTemplates={props.blockTemplates}
+          field={props.field}
+          onPatch={patch}
+          providerTypes={props.providerTypes}
+        />
+      </fieldset>
+    </details>
+  );
+}
+
+function FieldCardHeader(props: FieldCardProps) {
+  return (
+    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-slate-100 px-3 py-2.5 transition hover:bg-slate-200 [&::-webkit-details-marker]:hidden">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-slate-500 transition group-open:rotate-180"
+        />
+        <span className="rounded bg-blue-50 px-2 py-1 font-mono text-xs font-semibold text-blue-800">
+          #{props.index + 1}
+        </span>
+        <code className="max-w-48 truncate rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-800 shadow-sm">
+          {props.field.name || 'unnamed'}
+        </code>
+        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-800">
+          {props.field.type}
+        </span>
+        <span className="rounded bg-white px-1.5 py-0.5 text-xs font-medium text-slate-600 shadow-sm">
+          {props.field.mode}
+        </span>
       </div>
-      <CommonFieldControls
-        duplicateName={props.duplicateName}
-        field={props.field}
-        onChange={props.onChange}
-        onPatch={patch}
-      />
-      <TypeOptions
-        blockTemplates={props.blockTemplates}
-        field={props.field}
-        onPatch={patch}
-        providerTypes={props.providerTypes}
-      />
-    </fieldset>
+      <FieldActions {...props} />
+    </summary>
   );
 }
 
 function FieldActions(props: FieldCardProps) {
   return (
-    <div className="flex items-center gap-1">
+    <div
+      className="flex shrink-0 items-center gap-1"
+      onClick={(event) => event.stopPropagation()}
+    >
       <button
         aria-label={`Move field ${props.index + 1} up`}
-        className="icn-button-secondary p-2"
+        className="icn-button-secondary size-8 p-0"
         disabled={props.index === 0}
         onClick={() => props.onMove(-1)}
         title="Move up"
@@ -175,7 +222,7 @@ function FieldActions(props: FieldCardProps) {
       </button>
       <button
         aria-label={`Move field ${props.index + 1} down`}
-        className="icn-button-secondary p-2"
+        className="icn-button-secondary size-8 p-0"
         disabled={props.index === props.total - 1}
         onClick={() => props.onMove(1)}
         title="Move down"
@@ -185,7 +232,7 @@ function FieldActions(props: FieldCardProps) {
       </button>
       <button
         aria-label={`Delete field ${props.index + 1}`}
-        className="icn-button-danger p-2"
+        className="icn-button-secondary size-8 p-0 text-red-700 hover:bg-red-50 hover:text-red-800"
         onClick={props.onDelete}
         title="Delete field"
         type="button"
@@ -206,7 +253,7 @@ type CommonControlsProps = {
 function CommonFieldControls(props: CommonControlsProps) {
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         <NameControl {...props} />
         <TypeControl {...props} />
         <ModeControl {...props} />
@@ -296,8 +343,8 @@ function ModeControl(props: CommonControlsProps) {
 
 function MetadataControls(props: CommonControlsProps) {
   return (
-    <div className="mt-4 grid gap-4 md:grid-cols-3">
-      <label className="md:col-span-2">
+    <div className="mt-3 grid gap-3 md:grid-cols-2">
+      <label>
         <span className="icn-label">
           Verbose name{' '}
           <span className="font-normal text-slate-500">(optional)</span>
@@ -311,17 +358,18 @@ function MetadataControls(props: CommonControlsProps) {
           value={props.field.verbose_name ?? ''}
         />
       </label>
-      <label className="md:col-span-3">
+      <label>
         <span className="icn-label">
           Description{' '}
           <span className="font-normal text-slate-500">(optional)</span>
         </span>
         <textarea
-          className="icn-input min-h-20 resize-y"
+          className="icn-input min-h-10 resize-y"
           onChange={(event) =>
             props.onPatch({ description: optionalText(event.target.value) })
           }
           placeholder="Help users understand what value to provide"
+          rows={1}
           value={props.field.description ?? ''}
         />
       </label>
@@ -654,18 +702,31 @@ export function TemplateFieldsView({
     );
   }
   return (
-    <div className="grid gap-4 p-5 lg:grid-cols-2">
+    <div className="grid gap-4 p-5">
       {fields.map((field, index) => (
-        <FieldSummary field={field} key={`${field.name}-${index}`} />
+        <FieldSummary
+          field={field}
+          index={index}
+          key={`${field.name}-${index}`}
+        />
       ))}
     </div>
   );
 }
 
-function FieldSummary({ field }: { field: ResourceTemplateField }) {
+function FieldSummary({
+  field,
+  index,
+}: {
+  field: ResourceTemplateField;
+  index: number;
+}) {
   const details = fieldDetails(field);
   return (
-    <article className="rounded-lg border border-slate-200 p-4">
+    <article className="relative rounded-lg border-2 border-blue-300 py-4 pr-4 pl-16">
+      <span className="absolute top-4 left-4 rounded bg-blue-50 px-2 py-1 font-mono text-xs font-semibold text-blue-800">
+        #{index + 1}
+      </span>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold text-slate-900">

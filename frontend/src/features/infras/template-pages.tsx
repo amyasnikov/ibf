@@ -810,7 +810,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
           </Panel>
         ) : (
           <>
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="max-w-5xl space-y-6">
               <Panel title="Summary">
                 <DetailGrid
                   items={[
@@ -838,16 +838,16 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
               {template.validator?.error ? (
                 <ApiErrorBanner error={new Error(template.validator.error)} />
               ) : null}
+              <Panel title="Form fields">
+                {displayFields ? (
+                  <TemplateFieldsView fields={displayFields} />
+                ) : (
+                  <p className="p-5 text-sm text-red-700" role="alert">
+                    This template contains an unsupported form field.
+                  </p>
+                )}
+              </Panel>
             </div>
-            <Panel title="Form fields">
-              {displayFields ? (
-                <TemplateFieldsView fields={displayFields} />
-              ) : (
-                <p className="p-5 text-sm text-red-700" role="alert">
-                  This template contains an unsupported form field.
-                </p>
-              )}
-            </Panel>
           </>
         )}
         <Panel title="Resource blocks using this template">
