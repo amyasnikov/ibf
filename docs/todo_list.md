@@ -7,6 +7,8 @@
 * Superuser creation via CLI must show error text is something goes wrong
 * Datafile validation should prevent creating a file with path which includes another file implying it's a folder
     E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
+* Destroy some or all blocks, add destroy button
+
 
 ## Big features
 
@@ -26,6 +28,17 @@
 * http://127.0.0.1:5173/infras/1/providers -  UI path shows *Infras > mikrotik* which is weird, mikrotik is a provider type. Moreover, this label does not change if I switch the tab (to resource blocks for instance)
 * tenant creation - UI should hint about deduplicator length and suffix/prefix
 * When tenant is created UI is switched to tenant detail view which is outside of infra. This is inconvenient, a user likely want to proceed with infra provisioning.
+
 * Tenant detail view - infra link should be more visible
 * Blocks list under a tenant. Resource Template is not clickable, must be a link.
+* Caustomer should be able to see data files of a block template
+
 * Resource Template detail view. Data source is not a link as well. Plus local path should be a link to files list with a prefix equal to that path
+* Diff and apply UX is weeeeeird. When waiting for a new diff the old one should disappear, it looks confusing.
+* Apply is super silent + does not update the diff. It should be something like a spinner and "APPLIED" inscription when the jobs gets completed. The diff must be updated as well.
+* when a Job is in progress a spinner should appear instead of diff
+* Diff and apply buttons are duplicated - there is no sense in it.
+
+
+## Open questions
+* Is there an option to specify a list of allowed providers in a block template?
