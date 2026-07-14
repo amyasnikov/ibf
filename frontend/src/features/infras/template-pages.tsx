@@ -8,6 +8,11 @@ import type {
   BlockTemplateCreate,
   DataSource,
 } from '../../api/types';
+import {
+  duplicateFieldNames,
+  resourceTemplateFields,
+  type ResourceTemplateField,
+} from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { displayName, formatDate } from '../../components/format';
@@ -31,6 +36,8 @@ import {
   infraKeys,
   createDataFile,
   listAllDataFiles,
+  listAllBlockTemplates,
+  listAllProviderTypes,
   listBlockTemplates,
   listTeamDataSources,
   listTemplateBlocks,
@@ -39,6 +46,10 @@ import {
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
+import {
+  TemplateFieldEditor,
+  TemplateFieldsView,
+} from './template-field-editor';
 
 function routeId(value: string | undefined): number {
   const id = Number(value);
@@ -58,6 +69,7 @@ function DataSourceOptions({ sources }: { sources: DataSource[] }) {
 }
 
 function TemplateForm({
+  infraId,
   sources,
   initial,
   submitting,
@@ -66,6 +78,7 @@ function TemplateForm({
   onCancel,
   onSubmit,
 }: {
+  infraId: number;
   sources: DataSource[];
   initial?: BlockTemplate;
   submitting: boolean;
@@ -74,10 +87,10 @@ function TemplateForm({
   onCancel: () => void;
   onSubmit: (payload: BlockTemplateCreate | BlockTemplateUpdate) => void;
 }) {
-  const [formFields, setFormFields] = useState<unknown>(
-    initial?.form_fields ?? [],
+  const parsedFields = resourceTemplateFields(initial?.form_fields ?? []);
+  const [formFields, setFormFields] = useState<ResourceTemplateField[]>(
+    parsedFields ?? [],
   );
-  const [fieldsValid, setFieldsValid] = useState(true);
   const [validatorEnabled, setValidatorEnabled] = useState(
     Boolean(initial?.validator),
   );
@@ -109,6 +122,22 @@ function TemplateForm({
     queryKey: ['datasources', validatorSourceId, 'files', 'path-picker'],
     queryFn: () => listAllDataFiles(validatorSourceId),
     enabled: validatorSourceId > 0,
+  });
+  const needsProviderTypes = formFields.some(
+    (field) => field.type === 'provider',
+  );
+  const needsBlockTemplates = formFields.some(
+    (field) => field.type === 'block',
+  );
+  const providerTypes = useQuery({
+    queryKey: ['infras', infraId, 'provider-types', 'field-editor'],
+    queryFn: () => listAllProviderTypes(infraId),
+    enabled: needsProviderTypes,
+  });
+  const blockTemplates = useQuery({
+    queryKey: ['infras', infraId, 'block-templates', 'field-editor'],
+    queryFn: () => listAllBlockTemplates(infraId),
+    enabled: needsBlockTemplates,
   });
   const moduleDirectories = useMemo(
     () =>
@@ -172,8 +201,8 @@ function TemplateForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (
-          !Array.isArray(formFields) ||
-          !fieldsValid ||
+          parsedFields === null ||
+          duplicateFieldNames(formFields).size > 0 ||
           (validatorEnabled && (!contextValid || !isObject(validatorContext)))
         ) {
           return;
@@ -295,15 +324,25 @@ function TemplateForm({
           ) : null}
         </div>
       </div>
-      <StructuredEditor
-        label="Form fields"
-        onChange={setFormFields}
-        onValidityChange={setFieldsValid}
-        value={formFields}
-      />
-      {!Array.isArray(formFields) ? (
+      {parsedFields === null ? (
         <p className="text-sm text-red-700" role="alert">
-          Form fields must be a YAML or JSON array.
+          This template contains an unsupported form field and cannot be edited
+          visually.
+        </p>
+      ) : (
+        <TemplateFieldEditor
+          blockTemplates={(blockTemplates.data ?? []).filter(
+            (template) => template.id !== initial?.id,
+          )}
+          fields={formFields}
+          onChange={setFormFields}
+          providerTypes={providerTypes.data ?? []}
+        />
+      )}
+      {(needsProviderTypes && providerTypes.isPending) ||
+      (needsBlockTemplates && blockTemplates.isPending) ? (
+        <p className="text-sm text-slate-600" role="status">
+          Loading relation options…
         </p>
       ) : null}
       <section className="space-y-4 rounded-md border border-slate-200 p-4">
@@ -432,9 +471,19 @@ function TemplateForm({
         </p>
       ) : null}
       {error ? <ApiErrorBanner error={error} /> : null}
-      {iacFiles.error || validatorFiles.error || createFile.error ? (
+      {iacFiles.error ||
+      validatorFiles.error ||
+      createFile.error ||
+      providerTypes.error ||
+      blockTemplates.error ? (
         <ApiErrorBanner
-          error={iacFiles.error || validatorFiles.error || createFile.error}
+          error={
+            iacFiles.error ||
+            validatorFiles.error ||
+            createFile.error ||
+            providerTypes.error ||
+            blockTemplates.error
+          }
         />
       ) : null}
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
@@ -450,10 +499,14 @@ function TemplateForm({
           disabled={
             submitting ||
             sources.length === 0 ||
-            !fieldsValid ||
+            parsedFields === null ||
+            duplicateFieldNames(formFields).size > 0 ||
             (validatorEnabled &&
               (!contextValid || !isObject(validatorContext))) ||
-            !Array.isArray(formFields) ||
+            (needsProviderTypes &&
+              (providerTypes.isPending || Boolean(providerTypes.error))) ||
+            (needsBlockTemplates &&
+              (blockTemplates.isPending || Boolean(blockTemplates.error))) ||
             iacFiles.isPending ||
             (validatorEnabled && validatorFiles.isPending) ||
             Boolean(
@@ -548,6 +601,7 @@ export function InfraBlockTemplatesPage() {
           {sources.data ? (
             <TemplateForm
               error={create.error}
+              infraId={infraId}
               onCancel={() => setCreating(false)}
               onSubmit={(payload) =>
                 create.mutate(payload as BlockTemplateCreate)
@@ -641,6 +695,7 @@ export function InfraBlockTemplatesPage() {
 
 function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   const infraId = template.infra?.id ?? 0;
+  const displayFields = resourceTemplateFields(template.form_fields ?? []);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const listState = useListParams('name');
@@ -741,6 +796,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             {sources.data ? (
               <TemplateForm
                 error={update.error}
+                infraId={infraId}
                 initial={template}
                 onCancel={() => setEditing(false)}
                 onSubmit={(payload) =>
@@ -783,15 +839,14 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
                 <ApiErrorBanner error={new Error(template.validator.error)} />
               ) : null}
             </div>
-            <Panel title="Form fields YAML / JSON">
-              <div className="p-5">
-                <StructuredEditor
-                  disabled
-                  label="Form fields"
-                  onChange={() => undefined}
-                  value={template.form_fields ?? []}
-                />
-              </div>
+            <Panel title="Form fields">
+              {displayFields ? (
+                <TemplateFieldsView fields={displayFields} />
+              ) : (
+                <p className="p-5 text-sm text-red-700" role="alert">
+                  This template contains an unsupported form field.
+                </p>
+              )}
             </Panel>
           </>
         )}
