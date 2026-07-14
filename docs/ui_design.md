@@ -7,7 +7,7 @@ interaction rules, and component inventory.
 ## Scope
 
 - Current API only. Secrets, approval modes, branching, multitenancy UX, dark
-  theme, visual form builder, and mobile-first layouts are later work.
+  theme, and mobile-first layouts are later work.
 - Desktop-first polished SPA. The UI should feel like a GitHub-style operational
   tool: clear, restrained, dense enough for daily work, but not bare admin CRUD.
 - All current roles and workflows are in scope: infra owner, infra customer, and
@@ -38,7 +38,7 @@ interaction rules, and component inventory.
 - Destructive actions always call delete preview before delete.
 - Entity editing happens inline on the detail screen after pressing a gear icon.
   Avoid separate edit screens unless the thing being edited is naturally an
-  editor surface, such as a data file or resource template YAML/JSON.
+  editor surface, such as a data file.
 
 ## App Shell
 
@@ -556,19 +556,29 @@ API:
 Sections:
 
 - Summary
-- Form fields YAML/JSON
+- Form fields
 - IaC module
 - Validator
 - Resource blocks using this template
 
-MVP editing:
+Visual form editing:
 
-- `form_fields` uses a YAML/JSON editor, not a visual builder. YAML is the
-  default; users can switch to JSON.
-- The editor uses monospace font, line numbers, formatting action, and validation
-  errors mapped to structured paths when possible.
-- Hidden fields are still visible in the editor and generated resource block
-  forms, but locked in resource block forms.
+- Show each field as an ordered card with add, move up/down, and delete actions.
+- Every field has a required machine name and mode, plus optional verbose name
+  and description.
+- Every field supports `required`, `optional`, and `hidden` modes.
+- `string` fields support an optional default, regular expression, or a list of
+  choices. Regular expressions and choices are mutually exclusive.
+- `number` fields support optional default, minimum, and maximum values.
+- `boolean` fields support an optional true/false default.
+- `provider` fields select a provider type and optionally set a provider alias.
+- `block` fields select another resource template and require a block accessor.
+- Relation options use provider types and resource templates from the same
+  infra. A template cannot select itself as a block relation.
+- Hidden fields remain visible in this editor and read-only template details,
+  but are locked in generated resource block forms.
+- Nested and array fields are not currently supported. They require a future
+  backend domain and API design before being added to the visual editor.
 
 Supported field types:
 
@@ -1033,7 +1043,6 @@ Current API constraints to respect:
 
 Do not include in MVP:
 
-- Visual resource template form builder
 - Dark theme
 - Mobile-first layouts
 - Secrets management

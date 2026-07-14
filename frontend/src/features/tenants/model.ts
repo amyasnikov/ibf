@@ -1,5 +1,8 @@
 import type { Infra, Tenant, User } from '../../api/types';
+import type { FormField } from '../../api/template-fields';
 import type { StatusTone } from '../../components/status-badge';
+
+export { formFields, type FormField } from '../../api/template-fields';
 
 export type TenantRole = 'Superuser' | 'Owner' | 'Customer' | 'Read-only';
 
@@ -35,51 +38,6 @@ export function roleTone(role: TenantRole): StatusTone {
 export function positiveInteger(value: string | null): number | undefined {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-type FieldType = 'block' | 'boolean' | 'number' | 'provider' | 'string';
-
-export type FormField = {
-  block_accessor?: string;
-  block_template?: number;
-  choices?: string[];
-  default?: unknown;
-  description?: string;
-  max?: number;
-  min?: number;
-  mode?: 'hidden' | 'optional' | 'required' | string;
-  name: string;
-  provider_alias?: string;
-  provider_type?: number;
-  regex?: string;
-  type: FieldType;
-  verbose_name?: string;
-};
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const fieldTypes = new Set<FieldType>([
-  'block',
-  'boolean',
-  'number',
-  'provider',
-  'string',
-]);
-
-export function formFields(value: unknown): FormField[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    if (!record(item) || typeof item.name !== 'string') return [];
-    if (
-      typeof item.type !== 'string' ||
-      !fieldTypes.has(item.type as FieldType)
-    ) {
-      return [];
-    }
-    return [item as FormField];
-  });
 }
 
 export function blockFieldValue(

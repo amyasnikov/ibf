@@ -228,6 +228,14 @@ export function listAllProviderTypes(infraId: number): Promise<ProviderType[]> {
   });
 }
 
+export function listAllBlockTemplates(
+  infraId: number,
+): Promise<BlockTemplate[]> {
+  return allItems<BlockTemplate>(`/infras/${infraId}/blocktemplates`, {
+    sort: 'name',
+  });
+}
+
 export function listAllInfraTenants(infraId: number) {
   return allItems<NonNullable<TenantList['items']>[number]>('/tenants', {
     infra_id: infraId,

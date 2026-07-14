@@ -23,7 +23,7 @@ MVP requirement no longer fits it.
 
 - Server-side rendering, a frontend backend-for-frontend, or a second
   authentication system.
-- A custom design-system package or a visual form builder.
+- A custom design-system package.
 - Mobile-first work, a dark theme, dashboards, or a full IDE editor. These are
   explicitly outside the MVP in `ui_design.md`.
 
@@ -55,11 +55,12 @@ requirement implicitly.
 - Do not add Redux, Zustand, or another global client-state store. Auth and UI
   state fit React context; API state belongs in TanStack Query.
 - Do not add a form framework initially. Native controls plus server-side
-  validation are enough for the first forms. Reconsider React Hook Form only
-  when the generated Resource Block form makes controlled forms repetitive.
-- Do not install a code editor or a YAML library until the file/template editor
-  milestone needs it. Use CodeMirror and a maintained YAML parser then; never
-  implement either from scratch.
+  validation are enough for the visual resource-template editor and generated
+  Resource Block forms. Reconsider React Hook Form only if repetition becomes
+  a measured maintenance problem.
+- Keep CodeMirror and YAML parsing limited to data files and structured raw
+  values such as validator context. Resource-template fields use native visual
+  controls.
 - Do not add a component merely because a library can provide it. Add only the
   shadcn/ui primitives used by an implemented screen.
 
