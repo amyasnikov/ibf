@@ -28,6 +28,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
+// @Param block_template query int false "Block template ID"
 // @Param name query string false "Name filter"
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
@@ -62,6 +63,7 @@ func (ctrl *BlockController) listByTenant(r gin.IRouter) {
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
+// @Param block_template query int false "Block template ID"
 // @Param name query string false "Name filter"
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError

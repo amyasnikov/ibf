@@ -12,6 +12,11 @@ import type { Team, TeamCreate, TeamUpdate, User } from '../../api/types';
 import { currentUserQueryKey } from '../../api/auth';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
 import { formatDate } from '../../components/format';
 import { Modal } from '../../components/modal';
 import { PageHeader } from '../../components/page-header';
@@ -28,9 +33,9 @@ import {
   addTeamMembers,
   createTeam,
   getTeam,
-  listAllUsers,
   listTeamMembers,
   listTeams,
+  listUsers,
   removeTeamMembers,
   teamKeys,
   updateTeam,
@@ -272,7 +277,7 @@ export function TeamDetailPage() {
   const [fullName, setFullName] = useState('');
   const [formError, setFormError] = useState<string>();
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [addUserID, setAddUserID] = useState('');
+  const [addUserID, setAddUserID] = useState<number>();
   const team = useQuery({
     queryKey: teamKeys.detail(id),
     queryFn: () => getTeam(id),
@@ -282,11 +287,6 @@ export function TeamDetailPage() {
     queryKey: teamKeys.members(id),
     queryFn: () => listTeamMembers(id),
     enabled: id > 0,
-  });
-  const users = useQuery({
-    queryKey: userKeys.list('membership-picker'),
-    queryFn: listAllUsers,
-    enabled: id > 0 && superuser,
   });
 
   async function invalidateTeam() {
@@ -309,7 +309,7 @@ export function TeamDetailPage() {
   const addMember = useMutation({
     mutationFn: (userID: number) => addTeamMembers(id, [userID]),
     onSuccess: async () => {
-      setAddUserID('');
+      setAddUserID(undefined);
       await invalidateTeam();
     },
   });
@@ -357,9 +357,6 @@ export function TeamDetailPage() {
     );
   const memberItems = members.data ?? [];
   const memberIDs = new Set(memberItems.map((member) => member.id));
-  const availableUsers = (users.data ?? []).filter(
-    (user) => user.id !== undefined && !memberIDs.has(user.id),
-  );
 
   function beginEditing() {
     setShortName(item.short_name ?? '');
@@ -561,24 +558,49 @@ export function TeamDetailPage() {
         <Panel
           actions={
             <div className="flex flex-wrap gap-2">
-              <select
+              <EntityPicker
                 aria-label="User to add"
-                className="icn-input min-w-52"
-                disabled={!superuser || availableUsers.length === 0}
-                onChange={(event) => setAddUserID(event.target.value)}
+                className="min-w-52"
+                disabled={
+                  !superuser || members.isPending || Boolean(members.error)
+                }
+                loadOptions={async (query, page, signal) => {
+                  const result = await listUsers(
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'username',
+                    },
+                    signal,
+                  );
+                  return {
+                    ...toEntityPage(result, (user) => ({
+                      value: user.id!,
+                      label: user.username ?? `User #${user.id}`,
+                    })),
+                    options: (result.items ?? [])
+                      .filter((user) => user.id && !memberIDs.has(user.id))
+                      .map((user) => ({
+                        value: user.id!,
+                        label: user.username ?? `User #${user.id}`,
+                      })),
+                  };
+                }}
+                onValueChange={setAddUserID}
+                placeholder="Select user…"
+                queryKey={[
+                  'users',
+                  'team-membership',
+                  id,
+                  [...memberIDs].sort(),
+                ]}
                 value={addUserID}
-              >
-                <option value="">Select user…</option>
-                {availableUsers.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.username ?? `User #${user.id}`}
-                  </option>
-                ))}
-              </select>
+              />
               <button
                 className="icn-button-secondary"
-                disabled={!superuser || addUserID === '' || addMember.isPending}
-                onClick={() => addMember.mutate(Number(addUserID))}
+                disabled={!superuser || !addUserID || addMember.isPending}
+                onClick={() => addUserID && addMember.mutate(addUserID)}
                 title={
                   superuser
                     ? 'Add team member'
@@ -593,7 +615,7 @@ export function TeamDetailPage() {
           }
           title="Members"
         >
-          {members.isPending || (superuser && users.isPending) ? (
+          {members.isPending ? (
             <p className="p-5 text-sm text-slate-600" role="status">
               Loading members…
             </p>
@@ -603,14 +625,6 @@ export function TeamDetailPage() {
               <ApiErrorBanner
                 error={members.error}
                 onRetry={() => void members.refetch()}
-              />
-            </div>
-          ) : null}
-          {users.error ? (
-            <div className="p-5">
-              <ApiErrorBanner
-                error={users.error}
-                onRetry={() => void users.refetch()}
               />
             </div>
           ) : null}

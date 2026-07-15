@@ -986,7 +986,7 @@ Core components:
 - Job status poller
 - Data source path picker
 - Create-local-file modal
-- Searchable relation select
+- API-backed entity picker (single-field search, ten-item pages, infinite scroll)
 - Empty state
 
 Domain components:
@@ -1010,6 +1010,9 @@ Current relevant API defaults and conventions:
 - Search: `q`
 - Sort: Django-style field names, for example `name` and `-name`
 - Lists return `{items,total,last_page}`
+- Foreign-entity pickers request `size=10`, search with `q`, and append the
+  next page until `last_page=true`. Bounded session relationships may use
+  static options.
 - Relation reads use `{id,name}` links
 - Relation writes use IDs
 - Delete preview exists for all deletable entities

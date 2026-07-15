@@ -13,7 +13,12 @@ import {
   duplicateFieldNames,
   newResourceTemplateField,
 } from '../../api/template-fields';
-import type { BlockTemplate, ProviderType } from '../../api/types';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
+import { listBlockTemplates, listProviderTypes } from './api';
 import { RequiredMark } from './shared';
 
 const fieldTypes: { label: string; value: FieldType }[] = [
@@ -31,10 +36,10 @@ const fieldModes: { label: string; value: FieldMode }[] = [
 ];
 
 type EditorProps = {
-  blockTemplates: BlockTemplate[];
+  currentTemplateId?: number;
   fields: ResourceTemplateField[];
+  infraId: number;
   onChange: (fields: ResourceTemplateField[]) => void;
-  providerTypes: ProviderType[];
 };
 
 function optionalText(value: string): string | undefined {
@@ -74,18 +79,18 @@ export function TemplateFieldEditor(props: EditorProps) {
       ) : null}
       {props.fields.map((field, index) => (
         <FieldCard
-          blockTemplates={props.blockTemplates}
+          currentTemplateId={props.currentTemplateId}
           duplicateName={duplicates.has(field.name)}
           field={field}
           focusOnMount={addedIndex === index}
           index={index}
+          infraId={props.infraId}
           key={index}
           onChange={(next) => replace(index, next)}
           onDelete={() =>
             props.onChange(props.fields.filter((_, i) => i !== index))
           }
           onMove={(offset) => move(index, offset)}
-          providerTypes={props.providerTypes}
           total={props.fields.length}
         />
       ))}
@@ -123,15 +128,15 @@ function EditorHeader() {
 }
 
 type FieldCardProps = {
-  blockTemplates: BlockTemplate[];
+  currentTemplateId?: number;
   duplicateName: boolean;
   field: ResourceTemplateField;
   focusOnMount: boolean;
   index: number;
+  infraId: number;
   onChange: (field: ResourceTemplateField) => void;
   onDelete: () => void;
   onMove: (offset: -1 | 1) => void;
-  providerTypes: ProviderType[];
   total: number;
 };
 
@@ -168,10 +173,10 @@ function FieldCard(props: FieldCardProps) {
           onPatch={patch}
         />
         <TypeOptions
-          blockTemplates={props.blockTemplates}
+          currentTemplateId={props.currentTemplateId}
           field={props.field}
+          infraId={props.infraId}
           onPatch={patch}
-          providerTypes={props.providerTypes}
         />
       </fieldset>
     </details>
@@ -378,10 +383,10 @@ function MetadataControls(props: CommonControlsProps) {
 }
 
 type TypeOptionsProps = {
-  blockTemplates: BlockTemplate[];
+  currentTemplateId?: number;
   field: ResourceTemplateField;
+  infraId: number;
   onPatch: (value: Partial<ResourceTemplateField>) => void;
-  providerTypes: ProviderType[];
 };
 
 function TypeOptions(props: TypeOptionsProps) {
@@ -390,9 +395,15 @@ function TypeOptions(props: TypeOptionsProps) {
   if (props.field.type === 'number') return <NumberOptions {...options} />;
   if (props.field.type === 'boolean') return <BooleanOptions {...options} />;
   if (props.field.type === 'provider') {
-    return <ProviderOptions {...options} providerTypes={props.providerTypes} />;
+    return <ProviderOptions {...options} infraId={props.infraId} />;
   }
-  return <BlockOptions {...options} blockTemplates={props.blockTemplates} />;
+  return (
+    <BlockOptions
+      {...options}
+      currentTemplateId={props.currentTemplateId}
+      infraId={props.infraId}
+    />
+  );
 }
 
 type OptionsProps = Pick<TypeOptionsProps, 'field' | 'onPatch'>;
@@ -563,16 +574,17 @@ function BooleanOptions({ field, onPatch }: OptionsProps) {
 
 function ProviderOptions({
   field,
+  infraId,
   onPatch,
-  providerTypes,
-}: OptionsProps & { providerTypes: ProviderType[] }) {
+}: OptionsProps & { infraId: number }) {
   return (
     <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
       <RelationSelect
         label="Provider type"
+        infraId={infraId}
         onChange={(value) => onPatch({ provider_type: value })}
-        options={providerTypes}
         placeholder="Select a provider type"
+        type="provider-type"
         value={field.provider_type}
       />
       <label>
@@ -593,17 +605,20 @@ function ProviderOptions({
 }
 
 function BlockOptions({
+  currentTemplateId,
   field,
+  infraId,
   onPatch,
-  blockTemplates,
-}: OptionsProps & { blockTemplates: BlockTemplate[] }) {
+}: OptionsProps & { currentTemplateId?: number; infraId: number }) {
   return (
     <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
       <RelationSelect
+        currentTemplateId={currentTemplateId}
+        infraId={infraId}
         label="Resource template"
         onChange={(value) => onPatch({ block_template: value })}
-        options={blockTemplates}
         placeholder="Select a resource template"
+        type="block-template"
         value={field.block_template}
       />
       <label>
@@ -625,40 +640,61 @@ function BlockOptions({
 }
 
 type RelationSelectProps = {
+  currentTemplateId?: number;
+  infraId: number;
   label: string;
   onChange: (value: number | undefined) => void;
-  options: { id?: number; name?: string }[];
   placeholder: string;
+  type: 'block-template' | 'provider-type';
   value?: number;
 };
 
 function RelationSelect(props: RelationSelectProps) {
-  const missing =
-    props.value && !props.options.some((item) => item.id === props.value);
   return (
     <label>
       <span className="icn-label">
         {props.label}
         <RequiredMark />
       </span>
-      <select
-        className="icn-input"
-        onChange={(event) => props.onChange(optionalNumber(event.target.value))}
+      <EntityPicker
+        aria-label={props.label}
+        loadOptions={async (query, page, signal) => {
+          const params = {
+            page,
+            size: ENTITY_PICKER_PAGE_SIZE,
+            q: query,
+            sort: 'name',
+          };
+          const result =
+            props.type === 'provider-type'
+              ? await listProviderTypes(props.infraId, params, signal)
+              : await listBlockTemplates(props.infraId, params, signal);
+          return {
+            ...toEntityPage(result, (item) => ({
+              value: item.id!,
+              label: item.name ?? '',
+            })),
+            options: (result.items ?? [])
+              .filter((item) => item.id !== props.currentTemplateId)
+              .map((item) => ({ value: item.id!, label: item.name ?? '' })),
+          };
+        }}
+        onValueChange={props.onChange}
+        placeholder={props.placeholder}
+        queryKey={[
+          'infras',
+          props.infraId,
+          props.type,
+          props.currentTemplateId ?? 0,
+        ]}
         required
-        value={props.value ?? ''}
-      >
-        <option value="">{props.placeholder}</option>
-        {missing ? (
-          <option value={props.value}>
-            {props.label} #{props.value}
-          </option>
-        ) : null}
-        {props.options.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
+        selectedOption={
+          props.value
+            ? { value: props.value, label: `${props.label} #${props.value}` }
+            : undefined
+        }
+        value={props.value}
+      />
     </label>
   );
 }

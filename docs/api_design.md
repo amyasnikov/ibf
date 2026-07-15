@@ -220,6 +220,9 @@ DELETE /api/v1/blocks/:id                         # delete block
 ```
 
 Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
+Block lists accept `block_template=<id>` alongside `q`, `page`, `size`, and
+`sort`. Tenant block pickers combine the tenant route with this filter so a
+related-block search cannot return blocks from another template.
 
 ## Jobs
 

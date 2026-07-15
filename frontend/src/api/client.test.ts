@@ -77,6 +77,17 @@ describe('apiRequest', () => {
     } satisfies Partial<ApiRequestError>);
     expect(isAuthenticationError(receivedError)).toBe(true);
   });
+
+  it('preserves abort errors so cancelled picker searches stay silent', async () => {
+    const controller = new AbortController();
+    const aborted = new DOMException('Aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(aborted));
+    controller.abort();
+
+    await expect(
+      apiRequest('/teams?page=1&size=10', { signal: controller.signal }),
+    ).rejects.toBe(aborted);
+  });
 });
 
 describe('withQuery', () => {

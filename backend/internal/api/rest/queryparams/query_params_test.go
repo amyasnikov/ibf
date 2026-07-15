@@ -164,6 +164,7 @@ func TestExtractOptions_blockQuerySortAndSearch(t *testing.T) {
 	q.Size = 10
 	q.Sort = "-updated_at"
 	q.Search = "network"
+	q.BlockTemplateID = 42
 
 	got, err := ExtractOptions(q)
 	if err != nil {
@@ -174,8 +175,11 @@ func TestExtractOptions_blockQuerySortAndSearch(t *testing.T) {
 		t.Fatalf("OrderBy: got %#v", spec.OrderBy)
 	}
 	assertSearch(t, spec.Search, []string{"name"}, "network")
-	if len(spec.Filters) != 0 {
-		t.Fatalf("expected no filters, got %#v", spec.Filters)
+	wantFilters := []repository.Filter{
+		{Field: "block_template_id", Op: repository.OpEq, Value: int64(42)},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
 	}
 }
 

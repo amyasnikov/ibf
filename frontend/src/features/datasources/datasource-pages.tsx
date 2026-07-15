@@ -16,6 +16,12 @@ import {
 import type { DataFile, DataSource, EntityLink, Job } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+  type EntityPickerProps,
+} from '../../components/entity-picker';
 import { formatDate } from '../../components/format';
 import { Modal } from '../../components/modal';
 import { EmptyState, PageContent, Panel } from '../../components/page';
@@ -36,6 +42,7 @@ import {
   getJob,
   listDataSources,
   listFiles,
+  listTeamOptions,
   listTeams,
   syncDataSource,
   updateDataSource,
@@ -73,16 +80,45 @@ function DataSourceForm({
   open,
   source,
   teams,
+  useRemoteTeams,
   onClose,
 }: {
   open: boolean;
   source?: DataSource;
   teams: EntityLink[];
+  useRemoteTeams: boolean;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const [type, setType] = useState(source?.type ?? 'local');
   const values = record(source?.type_values);
+  const teamPicker: EntityPickerProps = useRemoteTeams
+    ? {
+        queryKey: ['teams', 'data-source-owner'],
+        loadOptions: async (query, page, signal) =>
+          toEntityPage(
+            await listTeamOptions(
+              {
+                page,
+                size: ENTITY_PICKER_PAGE_SIZE,
+                q: query,
+                sort: 'short_name',
+              },
+              signal,
+            ),
+            (team) => ({
+              value: team.id!,
+              label: `${team.short_name} — ${team.full_name}`,
+            }),
+          ),
+      }
+    : {
+        options: teams.flatMap((team) =>
+          team.id
+            ? [{ value: team.id, label: team.name || `Team #${team.id}` }]
+            : [],
+        ),
+      };
   const mutation = useMutation({
     mutationFn: async ({
       teamId,
@@ -159,16 +195,15 @@ function DataSourceForm({
         <div className="space-y-4 p-5">
           {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
           {!source ? (
-            <label>
+            <label htmlFor="data-source-team">
               <span className="icn-label">Owning team</span>
-              <select className="icn-input" name="team" required>
-                <option value="">Select a team</option>
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name || `Team #${team.id}`}
-                  </option>
-                ))}
-              </select>
+              <EntityPicker
+                {...teamPicker}
+                id="data-source-team"
+                name="team"
+                placeholder="Select a team"
+                required
+              />
             </label>
           ) : null}
           <label>
@@ -661,6 +696,7 @@ export function DataSourceListPage() {
         open={formOpen}
         source={editing}
         teams={teamLinks}
+        useRemoteTeams={Boolean(currentUser.data?.is_superuser)}
       />
       {deleting?.id ? (
         <DeletePreviewDialog

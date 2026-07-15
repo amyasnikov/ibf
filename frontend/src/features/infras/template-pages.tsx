@@ -1,13 +1,9 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import type {
-  BlockTemplate,
-  BlockTemplateCreate,
-  DataSource,
-} from '../../api/types';
+import type { BlockTemplate, BlockTemplateCreate } from '../../api/types';
 import {
   duplicateFieldNames,
   resourceTemplateFields,
@@ -15,6 +11,11 @@ import {
 } from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
 import { displayName, formatDate } from '../../components/format';
 import {
   DetailGrid,
@@ -31,15 +32,15 @@ import {
 import { StructuredEditor } from '../../components/structured-editor';
 import {
   createBlockTemplate,
+  getDataSource,
   getBlockTemplate,
   getInfra,
   infraKeys,
   createDataFile,
   listAllDataFiles,
-  listAllBlockTemplates,
-  listAllProviderTypes,
   listBlockTemplates,
-  listTeamDataSources,
+  listDataFiles,
+  listTeamDataSourceOptions,
   listTemplateBlocks,
   updateBlockTemplate,
   type BlockTemplateUpdate,
@@ -60,17 +61,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function DataSourceOptions({ sources }: { sources: DataSource[] }) {
-  return sources.map((source) => (
-    <option key={source.id} value={source.id}>
-      {source.name} ({source.type})
-    </option>
-  ));
-}
-
 function TemplateForm({
   infraId,
-  sources,
+  teamId,
   initial,
   submitting,
   error,
@@ -79,7 +72,7 @@ function TemplateForm({
   onSubmit,
 }: {
   infraId: number;
-  sources: DataSource[];
+  teamId: number;
   initial?: BlockTemplate;
   submitting: boolean;
   error?: unknown;
@@ -108,36 +101,51 @@ function TemplateForm({
   const [validatorPath, setValidatorPath] = useState(
     initial?.validator?.path ?? '',
   );
+  const [validatorFileId, setValidatorFileId] = useState<number>();
   const [newModulePath, setNewModulePath] = useState('');
   const [newValidatorPath, setNewValidatorPath] = useState('');
   const queryClient = useQueryClient();
   const moduleListId = useId();
-  const validatorListId = useId();
+  const validatorFilePaths = useRef(new Map<number, string>());
   const iacFiles = useQuery({
     queryKey: ['datasources', iacSourceId, 'files', 'path-picker'],
     queryFn: () => listAllDataFiles(iacSourceId),
     enabled: iacSourceId > 0,
   });
-  const validatorFiles = useQuery({
-    queryKey: ['datasources', validatorSourceId, 'files', 'path-picker'],
-    queryFn: () => listAllDataFiles(validatorSourceId),
+  const selectedValidatorFile = useQuery({
+    queryKey: [
+      'datasources',
+      validatorSourceId,
+      'files',
+      'selected',
+      validatorPath,
+    ],
+    queryFn: ({ signal }) =>
+      listDataFiles(
+        validatorSourceId,
+        {
+          page: 1,
+          size: 1,
+          q: '',
+          sort: 'path',
+          path: validatorPath,
+        },
+        signal,
+      ),
+    enabled:
+      validatorSourceId > 0 &&
+      validatorPath !== '' &&
+      validatorFileId === undefined,
+  });
+  const iacSource = useQuery({
+    queryKey: ['datasources', iacSourceId, 'detail'],
+    queryFn: () => getDataSource(iacSourceId),
+    enabled: iacSourceId > 0,
+  });
+  const validatorSource = useQuery({
+    queryKey: ['datasources', validatorSourceId, 'detail'],
+    queryFn: () => getDataSource(validatorSourceId),
     enabled: validatorSourceId > 0,
-  });
-  const needsProviderTypes = formFields.some(
-    (field) => field.type === 'provider',
-  );
-  const needsBlockTemplates = formFields.some(
-    (field) => field.type === 'block',
-  );
-  const providerTypes = useQuery({
-    queryKey: ['infras', infraId, 'provider-types', 'field-editor'],
-    queryFn: () => listAllProviderTypes(infraId),
-    enabled: needsProviderTypes,
-  });
-  const blockTemplates = useQuery({
-    queryKey: ['infras', infraId, 'block-templates', 'field-editor'],
-    queryFn: () => listAllBlockTemplates(infraId),
-    enabled: needsBlockTemplates,
   });
   const moduleDirectories = useMemo(
     () =>
@@ -152,13 +160,8 @@ function TemplateForm({
       ].sort(),
     [iacFiles.data],
   );
-  const iacSource = sources.find((source) => source.id === iacSourceId);
-  const validatorSource = sources.find(
-    (source) => source.id === validatorSourceId,
-  );
-  const selectedValidatorFile = validatorFiles.data?.find(
-    (file) => file.path === validatorPath,
-  );
+  const selectedValidatorFileId =
+    validatorFileId ?? selectedValidatorFile.data?.items?.[0]?.id;
   const createFile = useMutation({
     mutationFn: async ({
       kind,
@@ -172,24 +175,34 @@ function TemplateForm({
       const normalized = path.replace(/^\/+|\/+$/g, '');
       if (!normalized) throw new Error('Enter a path.');
       const filePath = kind === 'module' ? `${normalized}/main.tf` : normalized;
-      await createDataFile(sourceId, {
+      const created = await createDataFile(sourceId, {
         path: filePath,
         data:
           kind === 'module'
             ? '# New IaCinator module\n'
             : 'function validate(block, context) {\n  return null;\n}\n',
       });
-      return { kind, path: normalized, sourceId };
+      return { fileId: created.id, kind, path: normalized, sourceId };
     },
-    onSuccess: async ({ kind, path, sourceId }) => {
+    onSuccess: async ({ fileId, kind, path, sourceId }) => {
       await queryClient.invalidateQueries({
         queryKey: ['datasources', sourceId, 'files', 'path-picker'],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: [
+          'entity-picker',
+          'datasources',
+          sourceId,
+          'files',
+          'validator',
+        ],
       });
       if (kind === 'module') {
         setIacPath(path);
         setNewModulePath('');
       } else {
         setValidatorPath(path);
+        setValidatorFileId(fileId);
         setNewValidatorPath('');
       }
     },
@@ -243,24 +256,49 @@ function TemplateForm({
             required
           />
         </label>
-        <label>
+        <label htmlFor="template-iac-data-source">
           <span className="icn-label">
             IaC data source
             <RequiredMark />
           </span>
-          <select
-            className="icn-input"
+          <EntityPicker
+            id="template-iac-data-source"
+            loadOptions={async (query, page, signal) =>
+              toEntityPage(
+                await listTeamDataSourceOptions(
+                  teamId,
+                  {
+                    page,
+                    size: ENTITY_PICKER_PAGE_SIZE,
+                    q: query,
+                    sort: 'name',
+                  },
+                  signal,
+                ),
+                (source) => ({
+                  value: source.id!,
+                  label: `${source.name} (${source.type})`,
+                }),
+              )
+            }
             name="iac_data_source"
-            onChange={(event) => {
-              setIacSourceId(Number(event.target.value));
+            onValueChange={(value) => {
+              setIacSourceId(value ?? 0);
               setIacPath('');
             }}
+            placeholder="Select a data source"
+            queryKey={['teams', teamId, 'data-sources', 'template-iac']}
             required
-            value={iacSourceId || ''}
-          >
-            <option value="">Select a data source</option>
-            <DataSourceOptions sources={sources} />
-          </select>
+            selectedOption={
+              initial?.iac?.data_source?.id
+                ? {
+                    value: initial.iac.data_source.id,
+                    label: initial.iac.data_source.name ?? '',
+                  }
+                : undefined
+            }
+            value={iacSourceId || undefined}
+          />
         </label>
         <div>
           <label htmlFor="iac-module-path">
@@ -287,7 +325,7 @@ function TemplateForm({
           {iacFiles.isPending && iacSourceId ? (
             <p className="mt-1 text-xs text-slate-500">Loading module paths…</p>
           ) : null}
-          {iacSource?.type === 'local' ? (
+          {iacSource.data?.type === 'local' ? (
             <details className="mt-2 rounded-md border border-slate-200 p-2">
               <summary className="cursor-pointer text-sm font-medium text-blue-700">
                 Create a module directory
@@ -317,7 +355,7 @@ function TemplateForm({
                 </button>
               </div>
             </details>
-          ) : iacSource?.type === 'git' ? (
+          ) : iacSource.data?.type === 'git' ? (
             <p className="mt-1 text-xs text-slate-500">
               Git module directories come from synchronized files.
             </p>
@@ -331,20 +369,12 @@ function TemplateForm({
         </p>
       ) : (
         <TemplateFieldEditor
-          blockTemplates={(blockTemplates.data ?? []).filter(
-            (template) => template.id !== initial?.id,
-          )}
+          currentTemplateId={initial?.id}
           fields={formFields}
+          infraId={infraId}
           onChange={setFormFields}
-          providerTypes={providerTypes.data ?? []}
         />
       )}
-      {(needsProviderTypes && providerTypes.isPending) ||
-      (needsBlockTemplates && blockTemplates.isPending) ? (
-        <p className="text-sm text-slate-600" role="status">
-          Loading relation options…
-        </p>
-      ) : null}
       <section className="space-y-4 rounded-md border border-slate-200 p-4">
         <label className="flex items-center gap-3">
           <input
@@ -361,60 +391,132 @@ function TemplateForm({
         {validatorEnabled ? (
           <>
             <div className="grid gap-5 sm:grid-cols-2">
-              <label>
+              <label htmlFor="template-validator-data-source">
                 <span className="icn-label">Validator data source</span>
-                <select
-                  className="icn-input"
+                <EntityPicker
+                  id="template-validator-data-source"
+                  loadOptions={async (query, page, signal) =>
+                    toEntityPage(
+                      await listTeamDataSourceOptions(
+                        teamId,
+                        {
+                          page,
+                          size: ENTITY_PICKER_PAGE_SIZE,
+                          q: query,
+                          sort: 'name',
+                        },
+                        signal,
+                      ),
+                      (source) => ({
+                        value: source.id!,
+                        label: `${source.name} (${source.type})`,
+                      }),
+                    )
+                  }
                   name="validator_data_source"
-                  onChange={(event) => {
-                    setValidatorSourceId(Number(event.target.value));
+                  onValueChange={(value) => {
+                    setValidatorSourceId(value ?? 0);
                     setValidatorPath('');
+                    setValidatorFileId(undefined);
+                    validatorFilePaths.current.clear();
                   }}
+                  placeholder="Select a data source"
+                  queryKey={[
+                    'teams',
+                    teamId,
+                    'data-sources',
+                    'template-validator',
+                  ]}
                   required
-                  value={validatorSourceId || ''}
-                >
-                  <option value="">Select a data source</option>
-                  <DataSourceOptions sources={sources} />
-                </select>
+                  selectedOption={
+                    initial?.validator?.data_source?.id
+                      ? {
+                          value: initial.validator.data_source.id,
+                          label: initial.validator.data_source.name ?? '',
+                        }
+                      : undefined
+                  }
+                  value={validatorSourceId || undefined}
+                />
               </label>
               <div>
                 <label htmlFor="validator-file-path">
                   <span className="icn-label">Validator file path</span>
-                  <input
-                    className="icn-input font-mono"
+                  <EntityPicker
+                    className="font-mono"
+                    disabled={validatorSourceId <= 0}
                     id="validator-file-path"
-                    list={validatorListId}
-                    name="validator_path"
-                    onChange={(event) => setValidatorPath(event.target.value)}
-                    placeholder="validators/network.js"
+                    loadOptions={async (query, page, signal) => {
+                      const result = await listDataFiles(
+                        validatorSourceId,
+                        {
+                          page,
+                          size: ENTITY_PICKER_PAGE_SIZE,
+                          q: query,
+                          sort: 'path',
+                        },
+                        signal,
+                      );
+                      for (const file of result.items ?? []) {
+                        if (file.id && file.path) {
+                          validatorFilePaths.current.set(file.id, file.path);
+                        }
+                      }
+                      return toEntityPage(result, (file) => ({
+                        value: file.id!,
+                        label: file.path ?? `File #${file.id}`,
+                      }));
+                    }}
+                    onValueChange={(value) => {
+                      setValidatorFileId(value);
+                      setValidatorPath(
+                        value
+                          ? (validatorFilePaths.current.get(value) ?? '')
+                          : '',
+                      );
+                    }}
+                    placeholder={
+                      validatorSourceId > 0
+                        ? 'Select a validator file'
+                        : 'Select a data source first'
+                    }
+                    queryKey={[
+                      'datasources',
+                      validatorSourceId,
+                      'files',
+                      'validator',
+                    ]}
                     required
-                    value={validatorPath}
+                    selectedOption={
+                      selectedValidatorFileId && validatorPath
+                        ? {
+                            value: selectedValidatorFileId,
+                            label: validatorPath,
+                          }
+                        : undefined
+                    }
+                    value={selectedValidatorFileId}
                   />
                 </label>
-                <datalist id={validatorListId}>
-                  {(validatorFiles.data ?? []).map((file) => (
-                    <option key={file.id} value={file.path} />
-                  ))}
-                </datalist>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {selectedValidatorFile?.id ? (
+                  {selectedValidatorFileId ? (
                     <Link
                       aria-label="Open validator editor in a new tab"
                       className="icn-link text-sm"
                       rel="noreferrer"
                       target="_blank"
-                      to={`/files/${selectedValidatorFile.id}?language=javascript`}
+                      to={`/files/${selectedValidatorFileId}?language=javascript`}
                     >
                       Open validator editor
                     </Link>
                   ) : null}
-                  {validatorSource?.type === 'git' ? (
+                  {validatorSource.data?.type === 'git' ? (
                     <span className="text-xs text-slate-500">
                       Git validator files come from sync.
                     </span>
                   ) : null}
                 </div>
-                {validatorSource?.type === 'local' ? (
+                {validatorSource.data?.type === 'local' ? (
                   <details className="mt-2 rounded-md border border-slate-200 p-2">
                     <summary className="cursor-pointer text-sm font-medium text-blue-700">
                       Create a validator file
@@ -464,25 +566,19 @@ function TemplateForm({
           </>
         ) : null}
       </section>
-      {sources.length === 0 ? (
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          Create a data source owned by this infra team before saving a resource
-          template.
-        </p>
-      ) : null}
       {error ? <ApiErrorBanner error={error} /> : null}
       {iacFiles.error ||
-      validatorFiles.error ||
+      selectedValidatorFile.error ||
       createFile.error ||
-      providerTypes.error ||
-      blockTemplates.error ? (
+      iacSource.error ||
+      validatorSource.error ? (
         <ApiErrorBanner
           error={
             iacFiles.error ||
-            validatorFiles.error ||
+            selectedValidatorFile.error ||
             createFile.error ||
-            providerTypes.error ||
-            blockTemplates.error
+            iacSource.error ||
+            validatorSource.error
           }
         />
       ) : null}
@@ -498,20 +594,12 @@ function TemplateForm({
           className="icn-button-primary"
           disabled={
             submitting ||
-            sources.length === 0 ||
             parsedFields === null ||
             duplicateFieldNames(formFields).size > 0 ||
             (validatorEnabled &&
               (!contextValid || !isObject(validatorContext))) ||
-            (needsProviderTypes &&
-              (providerTypes.isPending || Boolean(providerTypes.error))) ||
-            (needsBlockTemplates &&
-              (blockTemplates.isPending || Boolean(blockTemplates.error))) ||
             iacFiles.isPending ||
-            (validatorEnabled && validatorFiles.isPending) ||
-            Boolean(
-              iacFiles.error || (validatorEnabled && validatorFiles.error),
-            )
+            Boolean(iacFiles.error)
           }
           type="submit"
         >
@@ -540,11 +628,6 @@ export function InfraBlockTemplatesPage() {
     queryFn: () => listBlockTemplates(infraId, listState.params),
     enabled: infraId > 0,
     retry: false,
-  });
-  const sources = useQuery({
-    queryKey: infraKeys.dataSources(infra.data?.team?.id ?? 0),
-    queryFn: () => listTeamDataSources(infra.data?.team?.id ?? 0),
-    enabled: creating && owner && Boolean(infra.data?.team?.id),
   });
   const create = useMutation({
     mutationFn: (payload: BlockTemplateCreate) =>
@@ -588,29 +671,17 @@ export function InfraBlockTemplatesPage() {
     >
       {creating ? (
         <Panel title="Create resource template">
-          {sources.error ? (
-            <div className="p-5">
-              <ApiErrorBanner error={sources.error} />
-            </div>
-          ) : null}
-          {sources.isPending ? (
-            <p className="p-5 text-sm text-slate-600" role="status">
-              Loading data sources…
-            </p>
-          ) : null}
-          {sources.data ? (
-            <TemplateForm
-              error={create.error}
-              infraId={infraId}
-              onCancel={() => setCreating(false)}
-              onSubmit={(payload) =>
-                create.mutate(payload as BlockTemplateCreate)
-              }
-              sources={sources.data.items ?? []}
-              submitLabel="Create template"
-              submitting={create.isPending}
-            />
-          ) : null}
+          <TemplateForm
+            error={create.error}
+            infraId={infraId}
+            onCancel={() => setCreating(false)}
+            onSubmit={(payload) =>
+              create.mutate(payload as BlockTemplateCreate)
+            }
+            submitLabel="Create template"
+            submitting={create.isPending}
+            teamId={infra.data.team?.id ?? 0}
+          />
         </Panel>
       ) : null}
       <Panel>
@@ -707,11 +778,6 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
-  const sources = useQuery({
-    queryKey: infraKeys.dataSources(infra.data?.team?.id ?? 0),
-    queryFn: () => listTeamDataSources(infra.data?.team?.id ?? 0),
-    enabled: editing && owner && Boolean(infra.data?.team?.id),
-  });
   const blocks = useQuery({
     queryKey: infraKeys.templateBlocks(template.id ?? 0, listState.params),
     queryFn: () => listTemplateBlocks(template.id ?? 0, listState.params),
@@ -783,30 +849,18 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
         {editing ? (
           <Panel title="Edit resource template">
-            {sources.error ? (
-              <div className="p-5">
-                <ApiErrorBanner error={sources.error} />
-              </div>
-            ) : null}
-            {sources.isPending ? (
-              <p className="p-5 text-sm text-slate-600" role="status">
-                Loading data sources…
-              </p>
-            ) : null}
-            {sources.data ? (
-              <TemplateForm
-                error={update.error}
-                infraId={infraId}
-                initial={template}
-                onCancel={() => setEditing(false)}
-                onSubmit={(payload) =>
-                  update.mutate(payload as BlockTemplateUpdate)
-                }
-                sources={sources.data.items ?? []}
-                submitLabel="Save template"
-                submitting={update.isPending}
-              />
-            ) : null}
+            <TemplateForm
+              error={update.error}
+              infraId={infraId}
+              initial={template}
+              onCancel={() => setEditing(false)}
+              onSubmit={(payload) =>
+                update.mutate(payload as BlockTemplateUpdate)
+              }
+              submitLabel="Save template"
+              submitting={update.isPending}
+              teamId={infra.data?.team?.id ?? 0}
+            />
           </Panel>
         ) : (
           <>

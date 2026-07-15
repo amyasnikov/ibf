@@ -114,6 +114,9 @@ endpoints and invalidate that user query.
 - TanStack Query owns REST data, including loading, error, retry, and cache
   invalidation behaviour.
 - Query keys include entity IDs and list URL parameters.
+- Foreign-entity pickers use Tom Select virtual scrolling over TanStack Query.
+  Their keys include entity type, relationship scope, search text, and page;
+  each API request uses `size=10`.
 - List-screen `page`, `size`, `sort`, `q`, and filters are read from and
   written to the URL query string. This implements the shareable-table-state
   requirement in `ui_design.md`.

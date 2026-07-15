@@ -7,6 +7,7 @@ import type {
   BlockTemplateList,
   DataFile,
   DataFileCreate,
+  DataFileList,
   DataSource,
   DataSourceList,
   Infra,
@@ -20,7 +21,6 @@ import type {
   ProviderTypeCreate,
   ProviderTypeList,
   TeamList,
-  Team,
   TenantCreate,
   TenantList,
 } from '../../api/types';
@@ -91,8 +91,9 @@ export const infraKeys = {
 
 export function listInfras(
   params: ListParams & { type?: string },
+  signal?: AbortSignal,
 ): Promise<InfraList> {
-  return apiRequest(withQuery('/infras', params));
+  return apiRequest(withQuery('/infras', params), { signal });
 }
 
 export function getInfra(id: number): Promise<Infra> {
@@ -121,8 +122,11 @@ export function createTenant(payload: TenantCreate): Promise<{ id?: number }> {
 export function listBlockTemplates(
   infraId: number,
   params: ListParams,
+  signal?: AbortSignal,
 ): Promise<BlockTemplateList> {
-  return apiRequest(withQuery(`/infras/${infraId}/blocktemplates`, params));
+  return apiRequest(withQuery(`/infras/${infraId}/blocktemplates`, params), {
+    signal,
+  });
 }
 
 export function getBlockTemplate(id: number): Promise<BlockTemplate> {
@@ -153,8 +157,11 @@ export function listTemplateBlocks(
 export function listProviderTypes(
   infraId: number,
   params: ListParams,
+  signal?: AbortSignal,
 ): Promise<ProviderTypeList> {
-  return apiRequest(withQuery(`/infras/${infraId}/providertypes`, params));
+  return apiRequest(withQuery(`/infras/${infraId}/providertypes`, params), {
+    signal,
+  });
 }
 
 export function getProviderType(id: number): Promise<ProviderType> {
@@ -181,9 +188,12 @@ export function syncProviderType(id: number): Promise<Job> {
 
 export function listProviders(
   infraId: number,
-  params: ListParams,
+  params: ListParams & { provider_type?: number },
+  signal?: AbortSignal,
 ): Promise<ProviderList> {
-  return apiRequest(withQuery(`/infras/${infraId}/providers`, params));
+  return apiRequest(withQuery(`/infras/${infraId}/providers`, params), {
+    signal,
+  });
 }
 
 export function getProvider(id: number): Promise<Provider> {
@@ -204,36 +214,25 @@ export function updateProvider(
   return patchJson(`/providers/${id}`, payload);
 }
 
-export function listTeamDataSources(teamId: number): Promise<DataSourceList> {
-  return allItems<DataSource>(`/teams/${teamId}/datasources`, {
-    sort: 'name',
-  }).then((items) => ({ items, total: items.length, last_page: true }));
-}
-
-export function listTeams(): Promise<TeamList> {
-  return allItems<Team>('/teams', { sort: 'short_name' }).then((items) => ({
-    items,
-    total: items.length,
-    last_page: true,
-  }));
-}
-
-export function listAllProviders(infraId: number): Promise<Provider[]> {
-  return allItems<Provider>(`/infras/${infraId}/providers`, { sort: 'name' });
-}
-
-export function listAllProviderTypes(infraId: number): Promise<ProviderType[]> {
-  return allItems<ProviderType>(`/infras/${infraId}/providertypes`, {
-    sort: 'name',
+export function listTeamDataSourceOptions(
+  teamId: number,
+  params: ListParams,
+  signal?: AbortSignal,
+): Promise<DataSourceList> {
+  return apiRequest(withQuery(`/teams/${teamId}/datasources`, params), {
+    signal,
   });
 }
 
-export function listAllBlockTemplates(
-  infraId: number,
-): Promise<BlockTemplate[]> {
-  return allItems<BlockTemplate>(`/infras/${infraId}/blocktemplates`, {
-    sort: 'name',
-  });
+export function getDataSource(id: number): Promise<DataSource> {
+  return apiRequest(`/datasources/${id}`);
+}
+
+export function listTeamOptions(
+  params: ListParams,
+  signal?: AbortSignal,
+): Promise<TeamList> {
+  return apiRequest(withQuery('/teams', params), { signal });
 }
 
 export function listAllInfraTenants(infraId: number) {
@@ -246,6 +245,16 @@ export function listAllInfraTenants(infraId: number) {
 export function listAllDataFiles(dataSourceId: number): Promise<DataFile[]> {
   return allItems<DataFile>(`/datasources/${dataSourceId}/files`, {
     sort: 'path',
+  });
+}
+
+export function listDataFiles(
+  dataSourceId: number,
+  params: ListParams & { path?: string },
+  signal?: AbortSignal,
+): Promise<DataFileList> {
+  return apiRequest(withQuery(`/datasources/${dataSourceId}/files`, params), {
+    signal,
   });
 }
 

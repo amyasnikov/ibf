@@ -1,10 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -12,6 +7,11 @@ import { ApiRequestError } from '../../api/client';
 import type { Block, BlockCreate, BlockUpdate, Tenant } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
 import { Modal } from '../../components/modal';
 import { Panel } from '../../components/page';
 import {
@@ -24,11 +24,9 @@ import { StatusBadge } from '../../components/status-badge';
 import {
   createBlock,
   getTemplate,
-  listAllBlocks,
-  listAllProviders,
-  listAllTemplates,
   listBlocks,
-  providerKeys,
+  listProviderOptions,
+  listTemplateOptions,
   templateKeys,
   tenantKeys,
   updateBlock,
@@ -46,127 +44,106 @@ import {
   type TenantRole,
 } from './model';
 
-type RelationOption = { id?: number; name?: string };
-
-function SearchableSelect({
-  disabled,
-  id,
-  label,
-  onChange,
-  options,
-  required,
-  value,
-}: {
-  disabled: boolean;
-  id: string;
-  label: string;
-  onChange: (value: number | undefined) => void;
-  options: RelationOption[];
-  required: boolean;
-  value: unknown;
-}) {
-  const [search, setSearch] = useState('');
-  const selected =
-    typeof value === 'number' ? value : Number(value) || undefined;
-  const visible = options.filter(
-    (option) =>
-      option.id === selected ||
-      (option.name ?? '').toLowerCase().includes(search.toLowerCase()),
-  );
-
-  return (
-    <div className="space-y-2">
-      <input
-        aria-label={`Search ${label}`}
-        className="icn-input"
-        disabled={disabled}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={`Search ${label.toLowerCase()}…`}
-        type="search"
-        value={search}
-      />
-      <select
-        aria-label={label}
-        className="icn-input"
-        disabled={disabled}
-        id={id}
-        onChange={(event) =>
-          onChange(event.target.value ? Number(event.target.value) : undefined)
-        }
-        required={required}
-        value={selected ?? ''}
-      >
-        <option value="">Select {label.toLowerCase()}</option>
-        {visible.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name ?? `#${option.id}`}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function ProviderControl({
-  disabled,
-  field,
-  id,
-  onChange,
-  providers,
-  value,
-}: {
-  disabled: boolean;
-  field: FormField;
-  id: string;
-  onChange: (value: unknown) => void;
-  providers: {
-    data?: RelationOption[];
-    error?: unknown;
-    isPending: boolean;
-  };
-  value: unknown;
-}) {
-  return (
-    <>
-      <SearchableSelect
-        disabled={disabled || providers.isPending || Boolean(providers.error)}
-        id={id}
-        label="Provider"
-        onChange={onChange}
-        options={providers.data ?? []}
-        required={field.mode === 'required'}
-        value={value}
-      />
-      {providers.error ? (
-        <p className="mt-1 text-sm text-red-700" role="alert">
-          Could not load providers.
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-function FieldControl({
-  allBlocks,
-  currentBlockId,
-  disabled,
-  field,
-  id,
-  onChange,
-  providerState,
-  value,
-}: {
-  allBlocks: Block[];
+type RelationPickerProps = {
   currentBlockId?: number;
   disabled: boolean;
   field: FormField;
   id: string;
+  infraId: number;
   onChange: (value: unknown) => void;
-  providerState?: {
-    data?: RelationOption[];
-    error?: unknown;
-    isPending: boolean;
+  tenantId: number;
+  value: unknown;
+};
+
+async function loadRelationOptions(
+  props: RelationPickerProps,
+  query: string,
+  page: number,
+  signal: AbortSignal,
+) {
+  const params = {
+    page,
+    size: ENTITY_PICKER_PAGE_SIZE,
+    q: query,
+    sort: 'name',
   };
+  if (props.field.type === 'provider') {
+    const result = await listProviderOptions(
+      props.infraId,
+      { ...params, providerType: props.field.provider_type },
+      signal,
+    );
+    return toEntityPage(result, (provider) => ({
+      value: provider.id!,
+      label: provider.name ?? '',
+    }));
+  }
+  const result = await listBlocks(
+    props.tenantId,
+    { ...params, blockTemplate: props.field.block_template },
+    signal,
+  );
+  return {
+    lastPage: result.last_page !== false,
+    options: (result.items ?? [])
+      .filter((block) => block.id !== props.currentBlockId)
+      .map((block) => ({ value: block.id!, label: block.name ?? '' })),
+  };
+}
+
+function RelationPicker(props: RelationPickerProps) {
+  const { disabled, field, id, infraId, onChange, tenantId, value } = props;
+  const selected =
+    typeof value === 'number' ? value : Number(value) || undefined;
+  const providerType =
+    field.type === 'provider' ? field.provider_type : undefined;
+  const blockTemplate =
+    field.type === 'block' ? field.block_template : undefined;
+  const label = field.type === 'provider' ? 'Provider' : 'Resource Block';
+
+  return (
+    <EntityPicker
+      aria-label={label}
+      disabled={disabled || (!providerType && !blockTemplate)}
+      id={id}
+      loadOptions={(query, page, signal) =>
+        loadRelationOptions(props, query, page, signal)
+      }
+      onValueChange={onChange}
+      placeholder={`Select ${label.toLowerCase()}`}
+      queryKey={[
+        field.type === 'provider' ? 'providers' : 'blocks',
+        field.type === 'provider' ? infraId : tenantId,
+        providerType ?? blockTemplate ?? 0,
+      ]}
+      required={field.mode === 'required'}
+      selectedOption={
+        selected
+          ? { value: selected, label: `${label} #${selected}` }
+          : undefined
+      }
+      value={selected}
+    />
+  );
+}
+
+function FieldControl({
+  currentBlockId,
+  disabled,
+  field,
+  id,
+  infraId,
+  onChange,
+  tenantId,
+  value,
+}: {
+  currentBlockId?: number;
+  disabled: boolean;
+  field: FormField;
+  id: string;
+  infraId: number;
+  onChange: (value: unknown) => void;
+  tenantId: number;
   value: unknown;
 }) {
   const required = field.mode === 'required';
@@ -235,31 +212,15 @@ function FieldControl({
       </label>
     );
   }
-  if (field.type === 'provider') {
-    return (
-      <ProviderControl
-        disabled={disabled}
-        field={field}
-        id={id}
-        onChange={onChange}
-        providers={providerState ?? { data: [], isPending: false }}
-        value={value}
-      />
-    );
-  }
-  const candidates = allBlocks.filter(
-    (block) =>
-      block.id !== currentBlockId &&
-      block.block_template?.id === field.block_template,
-  );
   return (
-    <SearchableSelect
+    <RelationPicker
+      currentBlockId={currentBlockId}
       disabled={disabled}
+      field={field}
       id={id}
-      label="Resource Block"
+      infraId={infraId}
       onChange={onChange}
-      options={candidates}
-      required={required}
+      tenantId={tenantId}
       value={value}
     />
   );
@@ -314,36 +275,13 @@ function BlockFormDialog({
   const [values, setValues] = useState<Record<string, unknown>>(
     block?.values ?? {},
   );
-  const templates = useQuery({
-    queryKey: templateKeys.list(infraId),
-    queryFn: () => listAllTemplates(infraId),
-  });
-  const effectiveTemplateId =
-    templateId ?? (block ? block.block_template?.id : templates.data?.[0]?.id);
+  const effectiveTemplateId = templateId;
   const template = useQuery({
     queryKey: templateKeys.detail(effectiveTemplateId ?? 0),
     queryFn: () => getTemplate(effectiveTemplateId!),
     enabled: effectiveTemplateId !== undefined,
   });
   const fields = formFields(template.data?.form_fields);
-  const providerFields = fields.filter((field) => field.type === 'provider');
-  const providerQueries = useQueries({
-    queries: providerFields.map((field) => ({
-      queryKey: providerKeys.list(infraId, field.provider_type),
-      queryFn: () => listAllProviders(infraId, field.provider_type),
-      enabled: field.provider_type !== undefined,
-    })),
-  });
-  const providerStates = new Map(
-    providerFields.map((field, index) => [field.name, providerQueries[index]]),
-  );
-  const providerError = providerQueries.find((query) => query.error)?.error;
-  const providerPending = providerQueries.some((query) => query.isPending);
-  const relatedBlocks = useQuery({
-    queryKey: tenantKeys.blocks(tenantId),
-    queryFn: () => listAllBlocks(tenantId),
-    enabled: fields.some((field) => field.type === 'block'),
-  });
   const nextValues = blockValuesFor(fields, values);
   const dirty =
     !block ||
@@ -389,12 +327,7 @@ function BlockFormDialog({
       <form onSubmit={submit}>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           {save.error ? <ApiErrorBanner error={save.error} /> : null}
-          {templates.error ? <ApiErrorBanner error={templates.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
-          {relatedBlocks.error ? (
-            <ApiErrorBanner error={relatedBlocks.error} />
-          ) : null}
-          {providerError ? <ApiErrorBanner error={providerError} /> : null}
           <label>
             <span className="icn-label">Name</span>
             <input
@@ -410,24 +343,43 @@ function BlockFormDialog({
               </span>
             ) : null}
           </label>
-          <label>
+          <label htmlFor="block-template-picker">
             <span className="icn-label">Resource Template</span>
-            <select
-              className="icn-input"
-              disabled={
-                block !== undefined || templates.isPending || save.isPending
+            <EntityPicker
+              disabled={block !== undefined || save.isPending}
+              id="block-template-picker"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listTemplateOptions(
+                    infraId,
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'name',
+                    },
+                    signal,
+                  ),
+                  (item) => ({ value: item.id!, label: item.name ?? '' }),
+                )
               }
-              onChange={(event) => setTemplateId(Number(event.target.value))}
+              onValueChange={(next) => {
+                setTemplateId(next);
+                setValues({});
+              }}
+              placeholder="Select a template"
+              queryKey={['infras', infraId, 'block-templates', 'block-form']}
               required
-              value={effectiveTemplateId ?? ''}
-            >
-              <option value="">Select a template</option>
-              {(templates.data ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              selectedOption={
+                block?.block_template?.id
+                  ? {
+                      value: block.block_template.id,
+                      label: block.block_template.name ?? '',
+                    }
+                  : undefined
+              }
+              value={effectiveTemplateId}
+            />
           </label>
           {template.isPending && effectiveTemplateId ? (
             <p className="text-sm text-slate-600" role="status">
@@ -436,9 +388,6 @@ function BlockFormDialog({
           ) : null}
           {fields.map((field) => {
             const hidden = field.mode === 'hidden';
-            const relationUnavailable =
-              field.type === 'block' &&
-              (relatedBlocks.isPending || Boolean(relatedBlocks.error));
             const value = blockFieldValue(field, values);
             const message = validationMessage(save.error, field.name);
             const fieldId = `block-field-${field.name}`;
@@ -451,18 +400,18 @@ function BlockFormDialog({
                 </label>
                 <div>
                   <FieldControl
-                    allBlocks={relatedBlocks.data ?? []}
                     currentBlockId={block?.id}
-                    disabled={hidden || relationUnavailable || save.isPending}
+                    disabled={hidden || save.isPending}
                     field={field}
                     id={fieldId}
+                    infraId={infraId}
                     onChange={(next) =>
                       setValues((current) => ({
                         ...current,
                         [field.name]: next,
                       }))
                     }
-                    providerState={providerStates.get(field.name)}
+                    tenantId={tenantId}
                     value={value}
                   />
                 </div>
@@ -500,11 +449,7 @@ function BlockFormDialog({
               save.isPending ||
               !effectiveTemplateId ||
               template.isPending ||
-              !dirty ||
-              (fields.some((field) => field.type === 'block') &&
-                (relatedBlocks.isPending || Boolean(relatedBlocks.error))) ||
-              providerPending ||
-              Boolean(providerError)
+              !dirty
             }
             type="submit"
           >

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'tom-select/dist/css/tom-select.default.css';
 
 :root {
   --icn-border: #d0d7de;
@@ -73,5 +74,51 @@ button:disabled {
 
   .icn-link {
     @apply font-medium text-blue-700 hover:text-blue-900 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-blue-600;
+  }
+
+  .ts-wrapper.icn-entity-picker {
+    @apply w-full text-sm;
+  }
+
+  .ts-wrapper.icn-entity-picker .ts-control {
+    @apply min-h-10 rounded-md border-slate-300 bg-white px-3 py-2 text-slate-950 shadow-sm transition;
+  }
+
+  .ts-wrapper.icn-entity-picker.focus .ts-control {
+    @apply border-blue-600 ring-3 ring-blue-100;
+  }
+
+  .ts-wrapper.icn-entity-picker.disabled .ts-control {
+    @apply cursor-not-allowed bg-slate-100 text-slate-500 opacity-100;
+  }
+
+  .ts-wrapper.icn-entity-picker .ts-dropdown {
+    @apply z-50 mt-1 overflow-hidden rounded-md border-slate-300 shadow-lg;
+  }
+
+  .ts-wrapper.icn-entity-picker .ts-dropdown-content {
+    @apply max-h-64;
+  }
+
+  .ts-wrapper.icn-entity-picker .option {
+    @apply px-3 py-2;
+  }
+
+  .ts-wrapper.icn-entity-picker .option.active {
+    @apply bg-blue-50 text-blue-950;
+  }
+
+  .entity-picker-description {
+    @apply mt-0.5 block text-xs text-slate-500;
+  }
+
+  .ts-wrapper.icn-entity-picker .loading-more-results,
+  .ts-wrapper.icn-entity-picker .no-more-results,
+  .ts-wrapper.icn-entity-picker .no-results {
+    @apply px-3 py-2 text-sm text-slate-500;
+  }
+
+  .ts-wrapper.icn-entity-picker .option[data-value^='__error_'] {
+    @apply text-red-700;
   }
 }

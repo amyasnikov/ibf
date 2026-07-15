@@ -6,6 +6,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Provider, ProviderTypeCreate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
 import { displayName, formatDate } from '../../components/format';
 import { DetailGrid, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
@@ -23,7 +28,6 @@ import {
   getProvider,
   getProviderType,
   infraKeys,
-  listAllProviderTypes,
   listProviderTypes,
   listProviders,
   syncProviderType,
@@ -499,14 +503,14 @@ export function ProviderTypeDetailPage() {
 
 function ProviderEditor({
   initial,
-  types,
+  infraId,
   submitting,
   error,
   onCancel,
   onSubmit,
 }: {
   initial?: Provider;
-  types: { id?: number; name?: string }[];
+  infraId: number;
   submitting: boolean;
   error?: unknown;
   onCancel: () => void;
@@ -533,7 +537,7 @@ function ProviderEditor({
       }}
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <label>
+        <label htmlFor="provider-type-picker">
           <span className="icn-label">
             Name
             <RequiredMark />
@@ -550,20 +554,38 @@ function ProviderEditor({
             Provider type
             <RequiredMark />
           </span>
-          <select
-            className="icn-input"
-            defaultValue={initial?.provider_type?.id ?? ''}
+          <EntityPicker
+            defaultValue={initial?.provider_type?.id}
             disabled={Boolean(initial)}
+            id="provider-type-picker"
+            loadOptions={async (query, page, signal) =>
+              toEntityPage(
+                await listProviderTypes(
+                  infraId,
+                  {
+                    page,
+                    size: ENTITY_PICKER_PAGE_SIZE,
+                    q: query,
+                    sort: 'name',
+                  },
+                  signal,
+                ),
+                (type) => ({ value: type.id!, label: type.name ?? '' }),
+              )
+            }
             name="provider_type"
+            placeholder="Select provider type"
+            queryKey={['infras', infraId, 'provider-types', 'provider-form']}
             required
-          >
-            <option value="">Select provider type</option>
-            {types.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
+            selectedOption={
+              initial?.provider_type?.id
+                ? {
+                    value: initial.provider_type.id,
+                    label: initial.provider_type.name ?? '',
+                  }
+                : undefined
+            }
+          />
         </label>
       </div>
       <StructuredEditor
@@ -583,7 +605,7 @@ function ProviderEditor({
         </button>
         <button
           className="icn-button-primary"
-          disabled={submitting || !valid || (!initial && types.length === 0)}
+          disabled={submitting || !valid}
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />
@@ -615,11 +637,6 @@ export function InfraProvidersPage() {
     queryFn: () => listProviders(infraId, listState.params),
     enabled: infraId > 0,
     retry: false,
-  });
-  const providerTypes = useQuery({
-    queryKey: ['infras', infraId, 'provider-types', 'all'],
-    queryFn: () => listAllProviderTypes(infraId),
-    enabled: creating && owner,
   });
   const create = useMutation({
     mutationFn: (payload: ProviderCreate) => createProvider(infraId, payload),
@@ -661,25 +678,13 @@ export function InfraProvidersPage() {
     >
       {creating ? (
         <Panel title="Create provider">
-          {providerTypes.error ? (
-            <div className="p-5">
-              <ApiErrorBanner error={providerTypes.error} />
-            </div>
-          ) : null}
-          {providerTypes.isPending ? (
-            <p className="p-5 text-sm text-slate-600" role="status">
-              Loading provider types…
-            </p>
-          ) : null}
-          {providerTypes.data ? (
-            <ProviderEditor
-              error={create.error}
-              onCancel={() => setCreating(false)}
-              onSubmit={(payload) => create.mutate(payload as ProviderCreate)}
-              submitting={create.isPending}
-              types={providerTypes.data}
-            />
-          ) : null}
+          <ProviderEditor
+            error={create.error}
+            infraId={infraId}
+            onCancel={() => setCreating(false)}
+            onSubmit={(payload) => create.mutate(payload as ProviderCreate)}
+            submitting={create.isPending}
+          />
         </Panel>
       ) : null}
       <Panel>
@@ -837,20 +842,11 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
           <Panel title="Edit provider">
             <ProviderEditor
               error={update.error}
+              infraId={infraId}
               initial={provider}
               onCancel={() => setEditing(false)}
               onSubmit={(payload) => update.mutate(payload as ProviderUpdate)}
               submitting={update.isPending}
-              types={
-                provider.provider_type
-                  ? [
-                      {
-                        id: provider.provider_type.id,
-                        name: provider.provider_type.name,
-                      },
-                    ]
-                  : []
-              }
             />
           </Panel>
         ) : (

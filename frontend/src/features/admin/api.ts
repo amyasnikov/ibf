@@ -13,7 +13,6 @@ import type {
   TeamUpdate,
   User,
   UserCreate,
-  ListResult,
   UserList,
   UserUpdate,
 } from '../../api/types';
@@ -54,23 +53,11 @@ export const teamKeys = {
   members: (id: number) => ['teams', 'detail', id, 'members'] as const,
 };
 
-export function listUsers(params: UserListParams): Promise<UserList> {
-  return apiRequest<UserList>(withQuery('/users', params));
-}
-
-async function allPages<Item>(
-  load: (page: number) => Promise<ListResult<Item>>,
-): Promise<Item[]> {
-  const items: Item[] = [];
-  for (let page = 1; ; page += 1) {
-    const response = await load(page);
-    items.push(...(response.items ?? []));
-    if (response.last_page ?? true) return items;
-  }
-}
-
-export function listAllUsers(): Promise<User[]> {
-  return allPages((page) => listUsers({ page, size: 250, sort: 'username' }));
+export function listUsers(
+  params: UserListParams,
+  signal?: AbortSignal,
+): Promise<UserList> {
+  return apiRequest<UserList>(withQuery('/users', params), { signal });
 }
 
 export function getUser(id: number): Promise<User> {
@@ -88,12 +75,11 @@ export function updateUser(
   return patchJson<MessageResponse>(`/users/${id}`, body);
 }
 
-export function listTeams(params: TeamListParams): Promise<TeamList> {
-  return apiRequest<TeamList>(withQuery('/teams', params));
-}
-
-export function listAllTeams(): Promise<Team[]> {
-  return allPages((page) => listTeams({ page, size: 250, sort: 'short_name' }));
+export function listTeams(
+  params: TeamListParams,
+  signal?: AbortSignal,
+): Promise<TeamList> {
+  return apiRequest<TeamList>(withQuery('/teams', params), { signal });
 }
 
 export function getTeam(id: number): Promise<Team> {

@@ -1,0 +1,335 @@
+import {
+  useEffect,
+  useRef,
+  type RefObject,
+  type SelectHTMLAttributes,
+} from 'react';
+import { isCancelledError } from '@tanstack/react-query';
+import TomSelect from 'tom-select';
+import type { TomOption } from 'tom-select/dist/esm/types/core.js';
+
+import { queryClient } from '../app/query-client';
+
+export const ENTITY_PICKER_PAGE_SIZE = 10;
+
+export type EntityOption = {
+  value: number;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+};
+
+export type EntityPage = {
+  options: EntityOption[];
+  lastPage: boolean;
+};
+
+// Shared result mapping belongs next to the picker contract.
+// eslint-disable-next-line react-refresh/only-export-components
+export function toEntityPage<Item>(
+  result: { items?: Item[]; last_page?: boolean },
+  map: (item: Item) => EntityOption,
+): EntityPage {
+  return {
+    options: (result.items ?? []).map(map),
+    lastPage: result.last_page !== false,
+  };
+}
+
+type CommonProps = Pick<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  'aria-label' | 'className' | 'disabled' | 'id' | 'name' | 'required'
+> & {
+  placeholder?: string;
+  selectedOption?: EntityOption;
+  value?: number;
+  defaultValue?: number;
+  onValueChange?: (value: number | undefined) => void;
+};
+
+type RemoteProps = CommonProps & {
+  queryKey: readonly unknown[];
+  loadOptions: (
+    query: string,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<EntityPage>;
+  options?: never;
+};
+
+type StaticProps = CommonProps & {
+  options: EntityOption[];
+  queryKey?: never;
+  loadOptions?: never;
+};
+
+export type EntityPickerProps = RemoteProps | StaticProps;
+
+type PageToken = { query: string; page: number };
+const livePickers = new WeakSet<TomSelect>();
+
+function isRemote(props: EntityPickerProps): props is RemoteProps {
+  return typeof props.loadOptions === 'function';
+}
+
+function optionMarkup(option: TomOption, escape: (value: string) => string) {
+  const description = option.description
+    ? `<span class="entity-picker-description">${escape(String(option.description))}</span>`
+    : '';
+  return `<div><span>${escape(String(option.label))}</span>${description}</div>`;
+}
+
+function initialOptions(props: EntityPickerProps): EntityOption[] {
+  const selected = props.selectedOption;
+  if ('options' in props && props.options) {
+    if (
+      !selected ||
+      props.options.some((option) => option.value === selected.value)
+    ) {
+      return props.options;
+    }
+    return [selected, ...props.options];
+  }
+  return selected ? [selected] : [];
+}
+
+function selectedValue(props: EntityPickerProps): string {
+  const value = Object.hasOwn(props, 'value')
+    ? props.value
+    : (props.defaultValue ?? props.selectedOption?.value);
+  return value ? String(value) : '';
+}
+
+function uniqueOptions(
+  picker: TomSelect,
+  options: EntityOption[],
+  page: number,
+) {
+  const values = new Set<string>();
+  return options.filter((option) => {
+    const value = String(option.value);
+    if (values.has(value) || (page > 1 && picker.options[value])) return false;
+    values.add(value);
+    return true;
+  });
+}
+
+function remoteSettings(
+  props: RemoteProps,
+  onChange: (value: string | number) => void,
+) {
+  const cacheKey = ['entity-picker', ...props.queryKey] as const;
+  return {
+    plugins: {
+      virtual_scroll: {},
+      clear_button: { title: 'Clear selection' },
+    },
+    firstUrl: (query: string): PageToken => ({ query, page: 1 }),
+    load(
+      this: TomSelect,
+      query: string,
+      callback: (options?: TomOption[]) => void,
+    ) {
+      const token = this.getUrl(query) as PageToken | undefined;
+      if (!token) return callback();
+      void loadRemotePage(this, props, cacheKey, token, callback);
+    },
+    loadThrottle: 300,
+    maxOptions: null,
+    preload: 'focus',
+    searchField: [],
+    shouldLoad: () => true,
+    onChange,
+  };
+}
+
+async function loadRemotePage(
+  picker: TomSelect,
+  props: RemoteProps,
+  cacheKey: readonly unknown[],
+  token: PageToken,
+  callback: (options?: TomOption[]) => void,
+) {
+  try {
+    const result = await queryClient.fetchQuery({
+      queryKey: [...cacheKey, token.query, token.page],
+      queryFn: ({ signal }) =>
+        props.loadOptions(token.query, token.page, signal),
+      retry: false,
+      staleTime: 30_000,
+    });
+    if (!livePickers.has(picker)) return;
+    picker.setNextUrl(
+      token.query,
+      result.lastPage ? undefined : { ...token, page: token.page + 1 },
+    );
+    callback(uniqueOptions(picker, result.options, token.page));
+  } catch (error) {
+    if (!livePickers.has(picker)) return;
+    if (isCancelledError(error)) {
+      picker.setNextUrl(token.query, undefined);
+      return callback();
+    }
+    picker.setNextUrl(token.query, token);
+    callback([
+      {
+        value: `__error_${token.query}_${token.page}`,
+        label:
+          error instanceof Error ? error.message : 'Could not load options',
+        disabled: true,
+        loadError: true,
+      },
+    ]);
+  }
+}
+
+function enableKeyboardPagination(picker: TomSelect) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowDown') return;
+    queueMicrotask(() => {
+      if (
+        livePickers.has(picker) &&
+        picker.settings.shouldLoadMore.call(picker)
+      ) {
+        picker.dropdown_content.dispatchEvent(new Event('scroll'));
+      }
+    });
+  };
+  picker.control_input.addEventListener('keydown', onKeyDown);
+  picker.on('destroy', () => {
+    picker.control_input.removeEventListener('keydown', onKeyDown);
+  });
+}
+
+function createPicker(
+  element: HTMLSelectElement,
+  props: EntityPickerProps,
+): TomSelect {
+  const onChange = (raw: string | number) => {
+    const value = Number(raw);
+    props.onValueChange?.(
+      Number.isInteger(value) && value > 0 ? value : undefined,
+    );
+  };
+  const common = {
+    allowEmptyOption: false,
+    copyClassesToDropdown: false,
+    create: false,
+    labelField: 'label',
+    valueField: 'value',
+    disabledField: 'disabled',
+    maxItems: 1,
+    placeholder: props.placeholder ?? 'Search and select…',
+    refreshThrottle: 0,
+    render: {
+      item: optionMarkup,
+      option: optionMarkup,
+      no_results: () => '<div class="no-results">No matching results</div>',
+      loading_more: () =>
+        '<div class="loading-more-results">Loading more…</div>',
+      no_more_results: () =>
+        '<div class="no-more-results">End of results</div>',
+    },
+  };
+  const settings = isRemote(props)
+    ? remoteSettings(props, onChange)
+    : {
+        plugins: { clear_button: { title: 'Clear selection' } },
+        options: props.options,
+        onChange,
+      };
+  const picker = new TomSelect(element, { ...common, ...settings });
+  livePickers.add(picker);
+  if (isRemote(props)) {
+    enableKeyboardPagination(picker);
+    picker.on('type', () => {
+      void queryClient.cancelQueries({
+        queryKey: ['entity-picker', ...props.queryKey],
+      });
+    });
+  }
+  return picker;
+}
+
+function NativeEntitySelect({
+  props,
+  selectRef,
+}: {
+  props: EntityPickerProps;
+  selectRef: RefObject<HTMLSelectElement>;
+}) {
+  return (
+    <select
+      aria-label={props['aria-label']}
+      className={`icn-entity-picker ${props.className ?? ''}`}
+      defaultValue={selectedValue(props)}
+      disabled={props.disabled}
+      id={props.id}
+      name={props.name}
+      ref={selectRef}
+      required={props.required}
+    >
+      <option value="" />
+      {initialOptions(props).map((option) => (
+        <option
+          disabled={option.disabled}
+          key={option.value}
+          value={option.value}
+        >
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function EntityPicker(props: EntityPickerProps) {
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const pickerRef = useRef<TomSelect>();
+  const scopeKey = isRemote(props)
+    ? JSON.stringify(props.queryKey)
+    : JSON.stringify(['static-options', props.options]);
+  const controlled = Object.hasOwn(props, 'value');
+
+  useEffect(() => {
+    if (!selectRef.current) return;
+    const picker = createPicker(selectRef.current, props);
+    pickerRef.current = picker;
+    return () => {
+      livePickers.delete(picker);
+      if (isRemote(props)) {
+        void queryClient.cancelQueries({
+          queryKey: ['entity-picker', ...props.queryKey],
+        });
+      }
+      picker.destroy();
+      pickerRef.current = undefined;
+    };
+    // Reinitialization is intentional when the relationship scope changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey]);
+
+  useEffect(() => {
+    const picker = pickerRef.current;
+    if (!picker) return;
+    if (props.disabled) picker.disable();
+    else picker.enable();
+  }, [props.disabled]);
+
+  useEffect(() => {
+    const picker = pickerRef.current;
+    if (!picker || !controlled) return;
+    if (
+      props.value &&
+      props.selectedOption &&
+      props.selectedOption.value === props.value
+    ) {
+      const key = String(props.value);
+      if (picker.options[key]) picker.updateOption(key, props.selectedOption);
+      else picker.addOption(props.selectedOption);
+    }
+    picker.setValue(props.value ? String(props.value) : '', true);
+  }, [controlled, props.selectedOption, props.value]);
+
+  return <NativeEntitySelect props={props} selectRef={selectRef} />;
+}

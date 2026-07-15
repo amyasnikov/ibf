@@ -139,8 +139,9 @@ func (q BlockTemplateQuery) GetSearchFields() []string { return []string{"name"}
 // BlockQuery binds GET /tenants/:id/blocks and GET /blocktemplates/:id/blocks list query params.
 type BlockQuery struct {
 	PageQuery
-	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
-	Name string `form:"name"`
+	Sort            string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	BlockTemplateID int64  `form:"block_template" field:"block_template_id"`
+	Name            string `form:"name"`
 }
 
 func (q BlockQuery) GetSearchFields() []string { return []string{"name"} }

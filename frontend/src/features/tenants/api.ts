@@ -1,6 +1,5 @@
 import { apiRequest, patchJson, postJson, withQuery } from '../../api/client';
 import type {
-  Block,
   BlockCreate,
   BlockList,
   BlockTemplate,
@@ -105,13 +104,10 @@ export function getInfra(id: number): Promise<Infra> {
   return apiRequest<Infra>(`/infras/${id}`);
 }
 
-export function listAllTeams(): Promise<Team[]> {
-  return allPages<Team>('/teams', { sort: 'short_name' });
-}
-
 export function listBlocks(
   tenantId: number,
-  params: PageParams,
+  params: PageParams & { blockTemplate?: number },
+  signal?: AbortSignal,
 ): Promise<BlockList> {
   return apiRequest<BlockList>(
     withQuery(`/tenants/${tenantId}/blocks`, {
@@ -120,12 +116,10 @@ export function listBlocks(
       q: params.q,
       sort: params.sort,
       name: params.name,
+      block_template: params.blockTemplate,
     }),
+    { signal },
   );
-}
-
-export function listAllBlocks(tenantId: number): Promise<Block[]> {
-  return allPages<Block>(`/tenants/${tenantId}/blocks`, { sort: 'name' });
 }
 
 export function createBlock(
@@ -142,24 +136,46 @@ export function updateBlock(
   return patchJson(`/blocks/${blockId}`, body);
 }
 
-export function listAllTemplates(infraId: number): Promise<BlockTemplate[]> {
-  return allPages<BlockTemplate>(`/infras/${infraId}/blocktemplates`, {
-    sort: 'name',
-  });
-}
-
 export function getTemplate(id: number): Promise<BlockTemplate> {
   return apiRequest<BlockTemplate>(`/blocktemplates/${id}`);
 }
 
-export function listAllProviders(
+export function listInfraOptions(
+  params: PageParams,
+  signal?: AbortSignal,
+): Promise<ListResult<Infra>> {
+  return apiRequest(withQuery('/infras', params), { signal });
+}
+
+export function listTeamOptions(
+  params: PageParams,
+  signal?: AbortSignal,
+): Promise<ListResult<Team>> {
+  return apiRequest(withQuery('/teams', params), { signal });
+}
+
+export function listTemplateOptions(
   infraId: number,
-  providerType?: number,
-): Promise<Provider[]> {
-  return allPages<Provider>(`/infras/${infraId}/providers`, {
-    sort: 'name',
-    provider_type: providerType,
+  params: PageParams,
+  signal?: AbortSignal,
+): Promise<ListResult<BlockTemplate>> {
+  return apiRequest(withQuery(`/infras/${infraId}/blocktemplates`, params), {
+    signal,
   });
+}
+
+export function listProviderOptions(
+  infraId: number,
+  params: PageParams & { providerType?: number },
+  signal?: AbortSignal,
+): Promise<ListResult<Provider>> {
+  return apiRequest(
+    withQuery(`/infras/${infraId}/providers`, {
+      ...params,
+      provider_type: params.providerType,
+    }),
+    { signal },
+  );
 }
 
 export async function scheduleTenantJob(

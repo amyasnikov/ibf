@@ -294,6 +294,8 @@ export interface paths {
                     q?: string;
                     /** @description Sort field */
                     sort?: string;
+                    /** @description Block template ID */
+                    block_template?: number;
                     /** @description Name filter */
                     name?: string;
                 };
@@ -2743,6 +2745,8 @@ export interface paths {
                     q?: string;
                     /** @description Sort field */
                     sort?: string;
+                    /** @description Block template ID */
+                    block_template?: number;
                     /** @description Name filter */
                     name?: string;
                 };

@@ -84,7 +84,8 @@ export async function apiRequest<T>(
       credentials: 'include',
       headers,
     });
-  } catch {
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
     throw new ApiRequestError({
       status: 0,
       detail:

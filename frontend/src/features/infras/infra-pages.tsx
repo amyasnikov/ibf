@@ -3,9 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import type { Infra, InfraCreate, Team, TenantCreate } from '../../api/types';
+import type { Infra, InfraCreate, TenantCreate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+  type EntityPickerProps,
+} from '../../components/entity-picker';
 import { displayName, formatDate } from '../../components/format';
 import {
   DetailGrid,
@@ -29,11 +35,10 @@ import {
   infraKeys,
   listBlockTemplates,
   listAllInfraTenants,
-  listAllProviders,
   listInfras,
   listProviderTypes,
   listProviders,
-  listTeams,
+  listTeamOptions,
   listTenants,
   updateInfra,
   type ListParams,
@@ -181,22 +186,21 @@ export function InfraListPage() {
   );
 }
 
-function InfraFields({ teams }: { teams: Team[] }) {
+function InfraFields({ teamPicker }: { teamPicker: EntityPickerProps }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <label>
+      <label htmlFor="infra-owner-team">
         <span className="icn-label">
           Owner team
           <RequiredMark />
         </span>
-        <select className="icn-input" name="team" required>
-          <option value="">Select a team</option>
-          {teams.map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.short_name} — {team.full_name}
-            </option>
-          ))}
-        </select>
+        <EntityPicker
+          {...teamPicker}
+          id="infra-owner-team"
+          name="team"
+          placeholder="Select a team"
+          required
+        />
       </label>
       <label>
         <span className="icn-label">
@@ -258,28 +262,37 @@ function InfraFields({ teams }: { teams: Team[] }) {
 export function InfraCreatePage() {
   const navigate = useNavigate();
   const currentUser = useCurrentUser();
-  const allTeams = useQuery({
-    queryKey: infraKeys.teams,
-    queryFn: listTeams,
-    enabled: Boolean(currentUser.data?.is_superuser),
-  });
-  const teams = currentUser.data?.is_superuser
-    ? (allTeams.data?.items ?? [])
-    : (currentUser.data?.teams ?? []).map((team) => ({
-        id: team.id,
-        short_name: team.name,
-        full_name: team.name,
-      }));
+  const ownTeams = (currentUser.data?.teams ?? []).flatMap((team) =>
+    team.id ? [{ value: team.id, label: team.name || `Team #${team.id}` }] : [],
+  );
+  const teamPicker: EntityPickerProps = currentUser.data?.is_superuser
+    ? {
+        queryKey: ['teams', 'infra-owner'],
+        loadOptions: async (query, page, signal) =>
+          toEntityPage(
+            await listTeamOptions(
+              {
+                page,
+                size: ENTITY_PICKER_PAGE_SIZE,
+                q: query,
+                sort: 'short_name',
+              },
+              signal,
+            ),
+            (team) => ({
+              value: team.id!,
+              label: `${team.short_name} — ${team.full_name}`,
+            }),
+          ),
+      }
+    : { options: ownTeams };
   const mutation = useMutation({
     mutationFn: createInfra,
     onSuccess: (created) =>
       navigate(created.id ? `/infras/${created.id}/overview` : '/infras'),
   });
 
-  if (
-    currentUser.isPending ||
-    (currentUser.data?.is_superuser && allTeams.isPending)
-  ) {
+  if (currentUser.isPending) {
     return <RouteLoading label="Loading owner teams…" />;
   }
 
@@ -291,9 +304,8 @@ export function InfraCreatePage() {
         title="Create Infra"
       />
       <PageContent>
-        {allTeams.error ? <ApiErrorBanner error={allTeams.error} /> : null}
         <Panel>
-          {teams.length === 0 ? (
+          {!currentUser.data?.is_superuser && ownTeams.length === 0 ? (
             <EmptyState
               description="You must belong to an owner team before creating an infra."
               title="No owner team available"
@@ -315,7 +327,7 @@ export function InfraCreatePage() {
                 } satisfies InfraCreate);
               }}
             >
-              <InfraFields teams={teams} />
+              <InfraFields teamPicker={teamPicker} />
               {mutation.error ? (
                 <ApiErrorBanner error={mutation.error} />
               ) : null}
@@ -487,16 +499,6 @@ export function InfraTenantsPage() {
     queryFn: () => listTenants(infraId, listState.params),
     enabled: infraId > 0,
   });
-  const providers = useQuery({
-    queryKey: [...infraKeys.providers(infraId, checklistParams), 'all'],
-    queryFn: () => listAllProviders(infraId),
-    enabled: creating && owner,
-  });
-  const teams = useQuery({
-    queryKey: infraKeys.teams,
-    queryFn: listTeams,
-    enabled: creating && owner,
-  });
   const create = useMutation({
     mutationFn: createTenant,
     onSuccess: async (created) => {
@@ -566,32 +568,60 @@ export function InfraTenantsPage() {
                 </span>
                 <input className="icn-input" name="deduplicator" required />
               </label>
-              <label>
+              <label htmlFor="infra-tenant-granted-team">
                 <span className="icn-label">Granted team</span>
-                <select className="icn-input" name="granted_to">
-                  <option value="">None</option>
-                  {teams.data?.items?.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.short_name}
-                    </option>
-                  ))}
-                </select>
+                <EntityPicker
+                  id="infra-tenant-granted-team"
+                  loadOptions={async (query, page, signal) =>
+                    toEntityPage(
+                      await listTeamOptions(
+                        {
+                          page,
+                          size: ENTITY_PICKER_PAGE_SIZE,
+                          q: query,
+                          sort: 'short_name',
+                        },
+                        signal,
+                      ),
+                      (team) => ({
+                        value: team.id!,
+                        label: team.short_name ?? '',
+                      }),
+                    )
+                  }
+                  name="granted_to"
+                  placeholder="None"
+                  queryKey={['teams', 'tenant-grant']}
+                />
               </label>
-              <label>
+              <label htmlFor="infra-tenant-default-provider">
                 <span className="icn-label">Default provider</span>
-                <select className="icn-input" name="default_provider">
-                  <option value="">None</option>
-                  {providers.data?.map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.name}
-                    </option>
-                  ))}
-                </select>
+                <EntityPicker
+                  id="infra-tenant-default-provider"
+                  loadOptions={async (query, page, signal) =>
+                    toEntityPage(
+                      await listProviders(
+                        infraId,
+                        {
+                          page,
+                          size: ENTITY_PICKER_PAGE_SIZE,
+                          q: query,
+                          sort: 'name',
+                        },
+                        signal,
+                      ),
+                      (provider) => ({
+                        value: provider.id!,
+                        label: provider.name ?? '',
+                      }),
+                    )
+                  }
+                  name="default_provider"
+                  placeholder="None"
+                  queryKey={['infras', infraId, 'providers', 'tenant-default']}
+                />
               </label>
             </div>
-            {teams.error || providers.error ? (
-              <ApiErrorBanner error={teams.error || providers.error} />
-            ) : null}
             {create.error ? <ApiErrorBanner error={create.error} /> : null}
             <div className="flex justify-end gap-2">
               <button
@@ -698,28 +728,6 @@ export function InfraSettingsPage() {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
-  const allTeams = useQuery({
-    queryKey: infraKeys.teams,
-    queryFn: listTeams,
-    enabled: Boolean(currentUser.data?.is_superuser) && editing,
-  });
-  const teams = currentUser.data?.is_superuser
-    ? (allTeams.data?.items ?? [])
-    : (currentUser.data?.teams ?? []).map((team) => ({
-        id: team.id,
-        short_name: team.name,
-      }));
-  const teamOptions =
-    infra.data?.team?.id &&
-    !teams.some((team) => team.id === infra.data?.team?.id)
-      ? [
-          {
-            id: infra.data.team.id,
-            short_name: infra.data.team.name,
-          },
-          ...teams,
-        ]
-      : teams;
   const update = useMutation({
     mutationFn: (payload: Parameters<typeof updateInfra>[1]) =>
       updateInfra(infraId, payload),
@@ -739,6 +747,34 @@ export function InfraSettingsPage() {
       <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
     );
   if (!infra.data) return null;
+
+  const selectedTeam = infra.data.team?.id
+    ? {
+        value: infra.data.team.id,
+        label: infra.data.team.name || `Team #${infra.data.team.id}`,
+      }
+    : undefined;
+  const ownTeamOptions = (currentUser.data?.teams ?? []).flatMap((team) =>
+    team.id ? [{ value: team.id, label: team.name || `Team #${team.id}` }] : [],
+  );
+  const teamPicker: EntityPickerProps = currentUser.data?.is_superuser
+    ? {
+        queryKey: ['teams', 'infra-owner-settings'],
+        loadOptions: async (query, page, signal) =>
+          toEntityPage(
+            await listTeamOptions(
+              {
+                page,
+                size: ENTITY_PICKER_PAGE_SIZE,
+                q: query,
+                sort: 'short_name',
+              },
+              signal,
+            ),
+            (team) => ({ value: team.id!, label: team.short_name ?? '' }),
+          ),
+      }
+    : { options: ownTeamOptions };
 
   return (
     <InfraChrome
@@ -811,21 +847,17 @@ export function InfraSettingsPage() {
           }}
         >
           <div className="grid gap-5 sm:grid-cols-2">
-            <label>
+            <label htmlFor="infra-settings-owner-team">
               <span className="icn-label">Owner team</span>
-              <select
-                className="icn-input"
+              <EntityPicker
+                {...teamPicker}
                 defaultValue={infra.data.team?.id}
                 disabled={!owner || !editing}
+                id="infra-settings-owner-team"
                 name="team"
+                selectedOption={selectedTeam}
                 required
-              >
-                {teamOptions.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.short_name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label>
               <span className="icn-label">Name</span>
@@ -882,12 +914,6 @@ export function InfraSettingsPage() {
             </label>
           </div>
           {update.error ? <ApiErrorBanner error={update.error} /> : null}
-          {allTeams.error ? <ApiErrorBanner error={allTeams.error} /> : null}
-          {editing && allTeams.isPending && currentUser.data?.is_superuser ? (
-            <p className="text-sm text-slate-600" role="status">
-              Loading teams…
-            </p>
-          ) : null}
           {update.isSuccess ? (
             <p className="text-sm text-emerald-700" role="status">
               Settings saved.
@@ -907,11 +933,7 @@ export function InfraSettingsPage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={
-                  update.isPending ||
-                  (Boolean(currentUser.data?.is_superuser) &&
-                    allTeams.isPending)
-                }
+                disabled={update.isPending}
                 type="submit"
               >
                 <Settings aria-hidden="true" className="size-4" />

@@ -26,6 +26,13 @@ export function listTeams(): Promise<TeamList> {
   return listAllTeams();
 }
 
+export function listTeamOptions(
+  params: { page: number; size: number; q: string; sort: string },
+  signal?: AbortSignal,
+): Promise<TeamList> {
+  return apiRequest<TeamList>(withQuery('/teams', params), { signal });
+}
+
 async function listAllTeams(): Promise<TeamList> {
   const items: NonNullable<TeamList['items']> = [];
   let page = 1;

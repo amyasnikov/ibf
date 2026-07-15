@@ -11,14 +11,20 @@ import type {
 } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import {
+  ENTITY_PICKER_PAGE_SIZE,
+  EntityPicker,
+  toEntityPage,
+} from '../../components/entity-picker';
 import { Modal } from '../../components/modal';
 import { Panel } from '../../components/page';
 import {
   createTenant,
-  listAllProviders,
-  listAllTeams,
-  providerKeys,
-  teamKeys,
+  getInfra,
+  infraKeys,
+  listInfraOptions,
+  listProviderOptions,
+  listTeamOptions,
   tenantKeys,
   updateTenant,
 } from './api';
@@ -38,13 +44,13 @@ export function TenantCreateDialog({
 }) {
   const queryClient = useQueryClient();
   const [infraId, setInfraId] = useState<number | undefined>(infras[0]?.id);
-  const infra = infras.find((item) => item.id === infraId);
-  const teams = useQuery({ queryKey: teamKeys.all, queryFn: listAllTeams });
-  const providers = useQuery({
-    queryKey: providerKeys.list(infraId ?? 0),
-    queryFn: () => listAllProviders(infraId!),
+  const [defaultProvider, setDefaultProvider] = useState<number>();
+  const infraQuery = useQuery({
+    queryKey: infraKeys.detail(infraId ?? 0),
+    queryFn: () => getInfra(infraId!),
     enabled: infraId !== undefined,
   });
+  const infra = infras.find((item) => item.id === infraId) ?? infraQuery.data;
   const creation = useMutation({
     mutationFn: createTenant,
     onSuccess: async () => {
@@ -79,22 +85,41 @@ export function TenantCreateDialog({
       <form onSubmit={submit}>
         <div className="space-y-4 p-5">
           {creation.error ? <ApiErrorBanner error={creation.error} /> : null}
-          {teams.error ? <ApiErrorBanner error={teams.error} /> : null}
-          {providers.error ? <ApiErrorBanner error={providers.error} /> : null}
-          <label>
+          <label htmlFor="tenant-create-infra">
             <span className="icn-label">Infra</span>
-            <select
-              className="icn-input"
-              onChange={(event) => setInfraId(Number(event.target.value))}
+            <EntityPicker
+              id="tenant-create-infra"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listInfraOptions(
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'name',
+                    },
+                    signal,
+                  ),
+                  (item) => ({ value: item.id!, label: item.name ?? '' }),
+                )
+              }
+              onValueChange={(value) => {
+                setInfraId(value);
+                setDefaultProvider(undefined);
+              }}
+              placeholder="Select an infra"
+              queryKey={['infras', 'tenant-create']}
               required
-              value={infraId ?? ''}
-            >
-              {infras.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              value={infraId}
+              selectedOption={
+                infraId
+                  ? {
+                      value: infraId,
+                      label: infra?.name ?? `Infra #${infraId}`,
+                    }
+                  : undefined
+              }
+            />
           </label>
           <label>
             <span className="icn-label">Name</span>
@@ -115,27 +140,61 @@ export function TenantCreateDialog({
                 : 'Length is defined by the selected infra.'}
             </span>
           </label>
-          <label>
+          <label htmlFor="tenant-create-team">
             <span className="icn-label">Granted to team</span>
-            <select className="icn-input" name="granted_to">
-              <option value="">No team</option>
-              {(teams.data ?? []).map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.short_name} — {team.full_name}
-                </option>
-              ))}
-            </select>
+            <EntityPicker
+              id="tenant-create-team"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listTeamOptions(
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'short_name',
+                    },
+                    signal,
+                  ),
+                  (team) => ({
+                    value: team.id!,
+                    label: `${team.short_name} — ${team.full_name}`,
+                  }),
+                )
+              }
+              name="granted_to"
+              placeholder="No team"
+              queryKey={['teams', 'tenant-create']}
+            />
           </label>
-          <label>
+          <label htmlFor="tenant-create-provider">
             <span className="icn-label">Default provider</span>
-            <select className="icn-input" name="default_provider">
-              <option value="">No default provider</option>
-              {(providers.data ?? []).map((provider) => (
-                <option key={provider.id} value={provider.id}>
-                  {provider.name}
-                </option>
-              ))}
-            </select>
+            <EntityPicker
+              disabled={!infraId}
+              id="tenant-create-provider"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listProviderOptions(
+                    infraId!,
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'name',
+                    },
+                    signal,
+                  ),
+                  (provider) => ({
+                    value: provider.id!,
+                    label: provider.name ?? '',
+                  }),
+                )
+              }
+              name="default_provider"
+              onValueChange={setDefaultProvider}
+              placeholder="No default provider"
+              queryKey={['infras', infraId ?? 0, 'providers', 'tenant-create']}
+              value={defaultProvider}
+            />
           </label>
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
@@ -179,22 +238,10 @@ export function TenantSettingsPanel({
   const [message, setMessage] = useState<string>();
   const [name, setName] = useState(tenant.name ?? '');
   const [deduplicator, setDeduplicator] = useState(tenant.deduplicator ?? '');
-  const [grantedTo, setGrantedTo] = useState(
-    tenant.granted_to?.id ? String(tenant.granted_to.id) : '',
-  );
+  const [grantedTo, setGrantedTo] = useState(tenant.granted_to?.id);
   const [defaultProvider, setDefaultProvider] = useState(
-    tenant.default_provider?.id ? String(tenant.default_provider.id) : '',
+    tenant.default_provider?.id,
   );
-  const teams = useQuery({
-    queryKey: teamKeys.all,
-    queryFn: listAllTeams,
-    enabled: editing && editable,
-  });
-  const providers = useQuery({
-    queryKey: providerKeys.list(infra.id ?? 0),
-    queryFn: () => listAllProviders(infra.id!),
-    enabled: editing && editable && infra.id !== undefined,
-  });
   const update = useMutation({
     mutationFn: (body: TenantUpdate) => updateTenant(tenant.id!, body),
     onSuccess: async () => {
@@ -207,10 +254,8 @@ export function TenantSettingsPanel({
   function cancel() {
     setName(tenant.name ?? '');
     setDeduplicator(tenant.deduplicator ?? '');
-    setGrantedTo(tenant.granted_to?.id ? String(tenant.granted_to.id) : '');
-    setDefaultProvider(
-      tenant.default_provider?.id ? String(tenant.default_provider.id) : '',
-    );
+    setGrantedTo(tenant.granted_to?.id);
+    setDefaultProvider(tenant.default_provider?.id);
     setMessage(undefined);
     update.reset();
     setEditing(false);
@@ -223,10 +268,10 @@ export function TenantSettingsPanel({
     if (deduplicator !== (tenant.deduplicator ?? '')) {
       body.deduplicator = deduplicator;
     }
-    const grant = grantedTo ? Number(grantedTo) : null;
+    const grant = grantedTo ?? null;
     const currentGrant = tenant.granted_to?.id ?? null;
     if (grant !== currentGrant) body.granted_to = grant;
-    const provider = defaultProvider ? Number(defaultProvider) : null;
+    const provider = defaultProvider ?? null;
     const currentProvider = tenant.default_provider?.id ?? null;
     if (provider !== currentProvider) body.default_provider = provider;
 
@@ -311,62 +356,90 @@ export function TenantSettingsPanel({
                 value={deduplicator}
               />
             </label>
-            <label>
+            <label htmlFor="tenant-settings-team">
               <span className="icn-label">Granted to team</span>
-              <select
-                className="icn-input"
+              <EntityPicker
                 disabled={!editing}
-                onChange={(event) => setGrantedTo(event.target.value)}
+                id="tenant-settings-team"
+                loadOptions={async (query, page, signal) =>
+                  toEntityPage(
+                    await listTeamOptions(
+                      {
+                        page,
+                        size: ENTITY_PICKER_PAGE_SIZE,
+                        q: query,
+                        sort: 'short_name',
+                      },
+                      signal,
+                    ),
+                    (team) => ({
+                      value: team.id!,
+                      label: `${team.short_name} — ${team.full_name}`,
+                    }),
+                  )
+                }
+                onValueChange={setGrantedTo}
+                placeholder="No team"
+                queryKey={['teams', 'tenant-settings']}
                 value={grantedTo}
-              >
-                <option value="">No team</option>
-                {tenant.granted_to?.id &&
-                !(teams.data ?? []).some(
-                  (team) => team.id === tenant.granted_to?.id,
-                ) ? (
-                  <option value={tenant.granted_to.id}>
-                    {tenant.granted_to.name ?? `#${tenant.granted_to.id}`}
-                  </option>
-                ) : null}
-                {(teams.data ?? []).map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.short_name} — {team.full_name}
-                  </option>
-                ))}
-              </select>
+                selectedOption={
+                  tenant.granted_to?.id
+                    ? {
+                        value: tenant.granted_to.id,
+                        label:
+                          tenant.granted_to.name ?? `#${tenant.granted_to.id}`,
+                      }
+                    : undefined
+                }
+              />
             </label>
-            <label>
+            <label htmlFor="tenant-settings-provider">
               <span className="icn-label">Default provider</span>
-              <select
-                className="icn-input"
+              <EntityPicker
                 disabled={!editing}
-                onChange={(event) => setDefaultProvider(event.target.value)}
+                id="tenant-settings-provider"
+                loadOptions={async (query, page, signal) =>
+                  toEntityPage(
+                    await listProviderOptions(
+                      infra.id!,
+                      {
+                        page,
+                        size: ENTITY_PICKER_PAGE_SIZE,
+                        q: query,
+                        sort: 'name',
+                      },
+                      signal,
+                    ),
+                    (provider) => ({
+                      value: provider.id!,
+                      label: provider.name ?? '',
+                    }),
+                  )
+                }
+                onValueChange={setDefaultProvider}
+                placeholder="No default provider"
+                queryKey={[
+                  'infras',
+                  infra.id ?? 0,
+                  'providers',
+                  'tenant-settings',
+                ]}
                 value={defaultProvider}
-              >
-                <option value="">No default provider</option>
-                {tenant.default_provider?.id &&
-                !(providers.data ?? []).some(
-                  (provider) => provider.id === tenant.default_provider?.id,
-                ) ? (
-                  <option value={tenant.default_provider.id}>
-                    {tenant.default_provider.name ??
-                      `#${tenant.default_provider.id}`}
-                  </option>
-                ) : null}
-                {(providers.data ?? []).map((provider) => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name}
-                  </option>
-                ))}
-              </select>
+                selectedOption={
+                  tenant.default_provider?.id
+                    ? {
+                        value: tenant.default_provider.id,
+                        label:
+                          tenant.default_provider.name ??
+                          `#${tenant.default_provider.id}`,
+                      }
+                    : undefined
+                }
+              />
             </label>
           </div>
-          {teams.error || providers.error || update.error || message ? (
+          {update.error || message ? (
             <div className="space-y-3 px-5 pb-5">
-              {teams.error ? <ApiErrorBanner error={teams.error} /> : null}
-              {providers.error ? (
-                <ApiErrorBanner error={providers.error} />
-              ) : null}
               {update.error ? <ApiErrorBanner error={update.error} /> : null}
               {message ? (
                 <p className="text-sm text-amber-700" role="status">
@@ -386,13 +459,7 @@ export function TenantSettingsPanel({
               </button>
               <button
                 className="icn-button-primary"
-                disabled={
-                  update.isPending ||
-                  locked ||
-                  teams.isPending ||
-                  providers.isPending ||
-                  Boolean(teams.error || providers.error)
-                }
+                disabled={update.isPending || locked}
                 type="submit"
               >
                 {update.isPending ? 'Saving…' : 'Save'}
