@@ -155,7 +155,7 @@ function FieldCard(props: FieldCardProps) {
 
   return (
     <details
-      className="group overflow-hidden rounded-lg border-2 border-slate-300 bg-white shadow-sm open:border-blue-300 open:shadow-md"
+      className="group rounded-lg border-2 border-slate-300 bg-white shadow-sm open:border-blue-300 open:shadow-md"
       ref={cardRef}
     >
       <FieldCardHeader {...props} />

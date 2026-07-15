@@ -77,6 +77,7 @@ button:disabled {
   }
 
   .ts-wrapper.icn-entity-picker {
+    --ts-pr-clear-button: 1.75rem;
     @apply w-full text-sm;
   }
 
@@ -92,33 +93,86 @@ button:disabled {
     @apply cursor-not-allowed bg-slate-100 text-slate-500 opacity-100;
   }
 
-  .ts-wrapper.icn-entity-picker .ts-dropdown {
-    @apply z-50 mt-1 overflow-hidden rounded-md border-slate-300 shadow-lg;
+  .ts-wrapper.icn-entity-picker .ts-control > .item {
+    @apply font-medium text-slate-900;
   }
 
-  .ts-wrapper.icn-entity-picker .ts-dropdown-content {
+  .ts-wrapper.icn-entity-picker .ts-dropdown,
+  .ts-dropdown.icn-entity-picker {
+    @apply z-50 mt-1 overflow-hidden rounded-md border-slate-300 bg-white shadow-lg;
+  }
+
+  .ts-wrapper.icn-entity-picker .ts-dropdown-content,
+  .ts-dropdown.icn-entity-picker .ts-dropdown-content {
     @apply max-h-64;
   }
 
-  .ts-wrapper.icn-entity-picker .option {
-    @apply px-3 py-2;
+  .ts-wrapper.icn-entity-picker .option,
+  .ts-dropdown.icn-entity-picker .option {
+    @apply px-3 py-2 text-slate-800;
   }
 
-  .ts-wrapper.icn-entity-picker .option.active {
+  .ts-wrapper.icn-entity-picker .option.active,
+  .ts-dropdown.icn-entity-picker .option.active {
     @apply bg-blue-50 text-blue-950;
   }
 
+  .entity-picker-label {
+    @apply font-medium;
+  }
+
   .entity-picker-description {
-    @apply mt-0.5 block text-xs text-slate-500;
+    @apply mt-0.5 block text-xs font-normal text-slate-500;
+  }
+
+  .ts-wrapper.icn-entity-picker.plugin-clear_button.has-items:not(.disabled)
+    .clear-button {
+    @apply inline-flex size-5 items-center justify-center rounded text-slate-400 opacity-100 transition hover:bg-slate-100 hover:text-slate-700;
+    top: 0;
+    bottom: 0;
+    margin-top: auto;
+    margin-bottom: auto;
+    transform: none;
+    line-height: 0;
+  }
+
+  .ts-wrapper.icn-entity-picker .clear-button svg {
+    @apply size-4 stroke-current;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ts-wrapper.icn-entity-picker.single .ts-control::after {
+    top: 0;
+    bottom: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-top: auto;
+    margin-bottom: auto;
+    border: none;
+    background-color: #64748b;
+    clip-path: polygon(50% 70%, 0 30%, 100% 30%);
+  }
+
+  .ts-wrapper.icn-entity-picker.single.dropdown-active .ts-control::after {
+    margin-top: auto;
+    border: none;
+    clip-path: polygon(50% 30%, 0 70%, 100% 70%);
   }
 
   .ts-wrapper.icn-entity-picker .loading-more-results,
   .ts-wrapper.icn-entity-picker .no-more-results,
-  .ts-wrapper.icn-entity-picker .no-results {
+  .ts-wrapper.icn-entity-picker .no-results,
+  .ts-dropdown.icn-entity-picker .loading-more-results,
+  .ts-dropdown.icn-entity-picker .no-more-results,
+  .ts-dropdown.icn-entity-picker .no-results {
     @apply px-3 py-2 text-sm text-slate-500;
   }
 
-  .ts-wrapper.icn-entity-picker .option[data-value^='__error_'] {
+  .ts-wrapper.icn-entity-picker .option[data-value^='__error_'],
+  .ts-dropdown.icn-entity-picker .option[data-value^='__error_'] {
     @apply text-red-700;
   }
 }

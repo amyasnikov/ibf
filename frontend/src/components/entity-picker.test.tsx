@@ -2,7 +2,7 @@
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import TomSelect from 'tom-select';
 import {
   afterAll,
@@ -221,18 +221,42 @@ describe('EntityPicker', () => {
 
   it('clears a required selection with the clear button', () => {
     const onValueChange = vi.fn();
-    const { picker, select } = renderPicker({
-      name: 'owner',
-      onValueChange,
-      options: [{ value: 7, label: 'Owner seven' }],
-      required: true,
-      value: 7,
-    });
-    const clearButton = picker.control.querySelector(
+    function ControlledPicker() {
+      const [value, setValue] = useState<number | undefined>(7);
+      return (
+        <EntityPicker
+          loadOptions={async () => ({ lastPage: true, options: [] })}
+          name="owner"
+          onValueChange={(next) => {
+            onValueChange(next);
+            setValue(next);
+          }}
+          queryKey={['test', 'controlled-clear']}
+          required
+          selectedOption={
+            value ? { value, label: `Provider type #${value}` } : undefined
+          }
+          value={value}
+        />
+      );
+    }
+
+    act(() =>
+      root.render(
+        <StrictMode>
+          <form>
+            <ControlledPicker />
+          </form>
+        </StrictMode>,
+      ),
+    );
+    const select = container.querySelector('select') as SelectWithPicker;
+    const clearButton = select.tomselect.control.querySelector(
       '.clear-button',
     ) as HTMLElement;
 
     expect(clearButton.title).toBe('Clear selection');
+    expect(clearButton.querySelector('svg')).not.toBeNull();
     act(() => clearButton.click());
 
     expect(select.value).toBe('');
@@ -262,5 +286,48 @@ describe('EntityPicker', () => {
     picker.focus();
     await finishDebounce();
     expect(picker.dropdown_content.querySelector('.no-results')).not.toBeNull();
+  });
+
+  it('mounts the dropdown on the owning dialog to escape scroll clipping', () => {
+    const dialog = document.createElement('dialog');
+    const scroll = document.createElement('div');
+    scroll.style.overflowY = 'auto';
+    dialog.append(scroll);
+    document.body.append(dialog);
+    const dialogRoot = createRoot(scroll);
+
+    act(() => {
+      dialogRoot.render(
+        <EntityPicker
+          options={[{ value: 1, label: 'One' }]}
+          aria-label="One"
+        />,
+      );
+    });
+
+    const select = scroll.querySelector('select') as SelectWithPicker;
+    expect(select.tomselect.dropdown.parentElement).toBe(dialog);
+    act(() => dialogRoot.unmount());
+    dialog.remove();
+  });
+
+  it('mounts the dropdown on body when a scroll container clips outside dialogs', () => {
+    const scroll = document.createElement('div');
+    scroll.style.overflowY = 'auto';
+    const scrollRoot = createRoot(scroll);
+    container.append(scroll);
+
+    act(() => {
+      scrollRoot.render(
+        <EntityPicker
+          options={[{ value: 1, label: 'One' }]}
+          aria-label="One"
+        />,
+      );
+    });
+
+    const select = scroll.querySelector('select') as SelectWithPicker;
+    expect(select.tomselect.dropdown.parentElement).toBe(document.body);
+    act(() => scrollRoot.unmount());
   });
 });

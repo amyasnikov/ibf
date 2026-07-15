@@ -68,6 +68,19 @@ export type EntityPickerProps = RemoteProps | StaticProps;
 type PageToken = { query: string; page: number };
 const livePickers = new WeakSet<TomSelect>();
 
+const clearButtonPlugin = {
+  clear_button: {
+    title: 'Clear selection',
+    html: (data: {
+      className: string;
+      title: string;
+      role: string;
+      tabindex: string | number;
+    }) =>
+      `<div class="${data.className}" title="${data.title}" role="${data.role}" tabindex="${data.tabindex}" aria-label="${data.title}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></div>`,
+  },
+};
+
 function isRemote(props: EntityPickerProps): props is RemoteProps {
   return typeof props.loadOptions === 'function';
 }
@@ -76,7 +89,7 @@ function optionMarkup(option: TomOption, escape: (value: string) => string) {
   const description = option.description
     ? `<span class="entity-picker-description">${escape(String(option.description))}</span>`
     : '';
-  return `<div><span>${escape(String(option.label))}</span>${description}</div>`;
+  return `<div class="entity-picker-option"><span class="entity-picker-label">${escape(String(option.label))}</span>${description}</div>`;
 }
 
 function initialOptions(props: EntityPickerProps): EntityOption[] {
@@ -122,7 +135,7 @@ function remoteSettings(
   return {
     plugins: {
       virtual_scroll: {},
-      clear_button: { title: 'Clear selection' },
+      ...clearButtonPlugin,
     },
     firstUrl: (query: string): PageToken => ({ query, page: 1 }),
     load(
@@ -183,6 +196,60 @@ async function loadRemotePage(
   }
 }
 
+function hasScrollClippingAncestor(element: HTMLElement): boolean {
+  let node = element.parentElement;
+  while (node && node !== document.body) {
+    const { overflow, overflowX, overflowY } = getComputedStyle(node);
+    if (
+      [overflow, overflowX, overflowY].some((value) =>
+        /auto|scroll|hidden|clip/.test(value),
+      )
+    ) {
+      return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function resolveDropdownParent(
+  element: HTMLSelectElement,
+): 'body' | HTMLElement | null {
+  const dialog = element.closest('dialog');
+  if (dialog instanceof HTMLElement) return dialog;
+  if (hasScrollClippingAncestor(element)) return 'body';
+  return null;
+}
+
+function enableAnchoredDropdownPosition(
+  picker: TomSelect,
+  parent: HTMLElement,
+) {
+  const position = () => {
+    if (!picker.isOpen) return;
+    const controlRect = picker.control.getBoundingClientRect();
+    const parentRect = parent.getBoundingClientRect();
+    Object.assign(picker.dropdown.style, {
+      position: 'absolute',
+      width: `${controlRect.width}px`,
+      top: `${controlRect.bottom - parentRect.top + parent.scrollTop}px`,
+      left: `${controlRect.left - parentRect.left + parent.scrollLeft}px`,
+      right: 'auto',
+      bottom: 'auto',
+      marginTop: '0.25rem',
+    });
+  };
+
+  picker.on('dropdown_open', position);
+  const onReposition = () => position();
+  window.addEventListener('resize', onReposition);
+  parent.addEventListener('scroll', onReposition, true);
+  picker.on('destroy', () => {
+    window.removeEventListener('resize', onReposition);
+    parent.removeEventListener('scroll', onReposition, true);
+  });
+}
+
 function enableKeyboardPagination(picker: TomSelect) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowDown') return;
@@ -205,6 +272,8 @@ function createPicker(
   element: HTMLSelectElement,
   props: EntityPickerProps,
 ): TomSelect {
+  const initialValue = selectedValue(props);
+  const dropdownParent = resolveDropdownParent(element);
   const onChange = (raw: string | number) => {
     const value = Number(raw);
     props.onValueChange?.(
@@ -213,12 +282,15 @@ function createPicker(
   };
   const common = {
     allowEmptyOption: false,
-    copyClassesToDropdown: false,
+    copyClassesToDropdown: dropdownParent !== null,
     create: false,
+    ...(dropdownParent ? { dropdownParent } : {}),
     labelField: 'label',
     valueField: 'value',
     disabledField: 'disabled',
     maxItems: 1,
+    items: initialValue ? [initialValue] : [],
+    options: initialOptions(props),
     placeholder: props.placeholder ?? 'Search and select…',
     refreshThrottle: 0,
     render: {
@@ -234,12 +306,17 @@ function createPicker(
   const settings = isRemote(props)
     ? remoteSettings(props, onChange)
     : {
-        plugins: { clear_button: { title: 'Clear selection' } },
-        options: props.options,
+        plugins: clearButtonPlugin,
         onChange,
       };
-  const picker = new TomSelect(element, { ...common, ...settings });
+  const picker = new TomSelect(element, {
+    ...common,
+    ...settings,
+  } as ConstructorParameters<typeof TomSelect>[1]);
   livePickers.add(picker);
+  if (dropdownParent && dropdownParent !== 'body') {
+    enableAnchoredDropdownPosition(picker, dropdownParent);
+  }
   if (isRemote(props)) {
     enableKeyboardPagination(picker);
     picker.on('type', () => {
@@ -262,24 +339,12 @@ function NativeEntitySelect({
     <select
       aria-label={props['aria-label']}
       className={`icn-entity-picker ${props.className ?? ''}`}
-      defaultValue={selectedValue(props)}
       disabled={props.disabled}
       id={props.id}
       name={props.name}
       ref={selectRef}
       required={props.required}
-    >
-      <option value="" />
-      {initialOptions(props).map((option) => (
-        <option
-          disabled={option.disabled}
-          key={option.value}
-          value={option.value}
-        >
-          {option.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 
