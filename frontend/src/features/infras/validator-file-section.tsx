@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Lock, Pencil, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Pencil, Plus } from 'lucide-react';
 
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import {
@@ -390,34 +389,14 @@ export function ValidatorFileSection({
                   />
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-slate-600">
-                    <Lock aria-hidden="true" className="size-4 shrink-0" />
-                    <span>Locked preview — click Edit to change this file</span>
-                  </div>
-                  <CodeEditor
-                    disabled
-                    editorClassName="bg-slate-100"
-                    hint={
-                      <>
-                        Or open the{' '}
-                        <Link
-                          className="icn-link"
-                          rel="noreferrer"
-                          target="_blank"
-                          to={`/files/${selectedFileId}?language=javascript`}
-                        >
-                          full file editor
-                        </Link>
-                      </>
-                    }
-                    javascriptMode
-                    label="Validator code"
-                    minHeight={VALIDATOR_EDITOR_HEIGHT}
-                    onChange={() => {}}
-                    value={previewContent}
-                  />
-                </div>
+                <CodeEditor
+                  disabled
+                  javascriptMode
+                  label="Validator code"
+                  minHeight={VALIDATOR_EDITOR_HEIGHT}
+                  onChange={() => {}}
+                  value={previewContent}
+                />
               )
             ) : null}
           </div>

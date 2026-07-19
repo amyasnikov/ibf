@@ -121,19 +121,25 @@ export function CodeEditor({
   hint?: ReactNode;
   editorClassName?: string;
 }) {
+  const readOnlySurfaceClass = disabled
+    ? 'border-slate-200 bg-slate-200 [&_.cm-editor]:!min-h-full [&_.cm-editor]:h-full [&_.cm-editor]:bg-slate-200 [&_.cm-scroller]:!min-h-full [&_.cm-scroller]:h-full [&_.cm-scroller]:bg-slate-200 [&_.cm-content]:bg-slate-200'
+    : '';
+
   return (
     <div>
       <label className="mb-2 block text-sm font-medium text-slate-800">
         {label}
       </label>
       <div
-        className={`overflow-hidden rounded-md border border-slate-300 ${editorClassName ?? ''}`}
+        className={`overflow-hidden rounded-md border border-slate-300 ${readOnlySurfaceClass} ${editorClassName ?? ''}`}
+        style={disabled ? { minHeight } : undefined}
       >
         <CodeMirror
           aria-label={label}
-          basicSetup={{ lineNumbers: true, foldGutter: true }}
+          basicSetup={{ lineNumbers: !disabled, foldGutter: !disabled }}
           editable={!disabled}
           extensions={javascriptMode ? [javascript()] : []}
+          height={disabled ? minHeight : undefined}
           minHeight={minHeight}
           onChange={onChange}
           value={value}

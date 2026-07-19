@@ -226,12 +226,13 @@ describe('ValidatorFileSection', () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain('Locked preview');
+    expect(container.textContent).toContain('return "ok"');
     expect(
       container
         .querySelector('[data-testid="code-editor"]')
         ?.getAttribute('data-disabled'),
     ).toBe('true');
+    expect(container.textContent).not.toContain('Locked preview');
 
     act(() => {
       container
