@@ -1,4 +1,4 @@
-import { useId, useEffect, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -37,14 +37,12 @@ import {
   getInfra,
   infraKeys,
   createDataFile,
-  createValidatorDataFile,
   listAllDataFiles,
   listBlockTemplates,
   listDataFiles,
   listTeamDataSourceOptions,
   listTemplateBlocks,
   updateBlockTemplate,
-  updateValidatorDataFile,
   type BlockTemplateUpdate,
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
@@ -53,11 +51,7 @@ import {
   TemplateFieldEditor,
   TemplateFieldsView,
 } from './template-field-editor';
-import {
-  VALIDATOR_FILE_STUB,
-  ValidatorFileSection,
-  type ValidatorFileMode,
-} from './validator-file-section';
+import { ValidatorFileSection } from './validator-file-section';
 
 function routeId(value: string | undefined): number {
   const id = Number(value);
@@ -66,10 +60,6 @@ function routeId(value: string | undefined): number {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function normalizeValidatorPath(path: string): string {
-  return path.replace(/^\/+|\/+$/g, '');
 }
 
 function TemplateForm({
@@ -113,15 +103,7 @@ function TemplateForm({
     initial?.validator?.path ?? '',
   );
   const [validatorFileId, setValidatorFileId] = useState<number>();
-  const [validatorFileMode, setValidatorFileMode] = useState<ValidatorFileMode>(
-    initial?.validator?.path ? 'existing' : 'create',
-  );
   const [newModulePath, setNewModulePath] = useState('');
-  const [newValidatorPath, setNewValidatorPath] = useState('');
-  const [newValidatorContent, setNewValidatorContent] =
-    useState(VALIDATOR_FILE_STUB);
-  const [creatingValidatorFile, setCreatingValidatorFile] = useState(false);
-  const [createValidatorError, setCreateValidatorError] = useState<unknown>();
   const queryClient = useQueryClient();
   const moduleListId = useId();
   const iacFiles = useQuery({
@@ -206,23 +188,12 @@ function TemplateForm({
 
   const validatorFileReady =
     !validatorEnabled ||
-    (validatorFileMode === 'existing'
-      ? validatorPath !== '' && selectedValidatorFileId !== undefined
-      : newValidatorPath.trim() !== '' && newValidatorContent.trim() !== '');
-
-  useEffect(() => {
-    if (
-      validatorSource.data?.type === 'git' &&
-      validatorFileMode === 'create'
-    ) {
-      setValidatorFileMode('existing');
-    }
-  }, [validatorSource.data?.type, validatorFileMode]);
+    (validatorPath !== '' && selectedValidatorFileId !== undefined);
 
   return (
     <form
       className="space-y-6 p-5"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         if (
           parsedFields === null ||
@@ -230,60 +201,16 @@ function TemplateForm({
           (validatorEnabled &&
             (!contextValid ||
               !isObject(validatorContext) ||
-              !validatorFileReady)) ||
-          creatingValidatorFile
+              !validatorFileReady))
         ) {
           return;
         }
         const form = new FormData(event.currentTarget);
-        let resolvedValidatorPath = validatorPath;
-        try {
-          if (validatorEnabled && validatorFileMode === 'create') {
-            setCreatingValidatorFile(true);
-            setCreateValidatorError(undefined);
-            const normalized = normalizeValidatorPath(newValidatorPath);
-            if (
-              validatorFileId &&
-              normalized === normalizeValidatorPath(validatorPath)
-            ) {
-              await updateValidatorDataFile(
-                validatorFileId,
-                newValidatorContent,
-              );
-              resolvedValidatorPath = validatorPath;
-            } else {
-              const created = await createValidatorDataFile(
-                validatorSourceId,
-                normalized,
-                newValidatorContent,
-              );
-              resolvedValidatorPath = normalized;
-              if (created.id) {
-                setValidatorFileId(created.id);
-              }
-              setValidatorPath(normalized);
-            }
-            await queryClient.invalidateQueries({
-              queryKey: [
-                'entity-picker',
-                'datasources',
-                validatorSourceId,
-                'files',
-                'validator',
-              ],
-            });
-          }
-        } catch (caught) {
-          setCreateValidatorError(caught);
-          setCreatingValidatorFile(false);
-          return;
-        }
-        setCreatingValidatorFile(false);
         const validator = validatorEnabled
           ? {
               type: 'javascript',
               data_source: validatorSourceId,
-              path: resolvedValidatorPath,
+              path: validatorPath,
               user_context: validatorContext as Record<string, unknown>,
             }
           : initial
@@ -448,8 +375,6 @@ function TemplateForm({
         {validatorEnabled ? (
           <>
             <ValidatorFileSection
-              draftContent={newValidatorContent}
-              draftPath={newValidatorPath}
               initialSourceOption={
                 initial?.validator?.data_source?.id
                   ? {
@@ -458,23 +383,10 @@ function TemplateForm({
                     }
                   : undefined
               }
-              mode={validatorFileMode}
-              onDraftContentChange={setNewValidatorContent}
-              onDraftPathChange={(path) => {
-                if (
-                  validatorFileId &&
-                  normalizeValidatorPath(path) !==
-                    normalizeValidatorPath(validatorPath)
-                ) {
-                  setValidatorFileId(undefined);
-                }
-                setNewValidatorPath(path);
-              }}
               onFileSelect={(fileId, filePath) => {
                 setValidatorFileId(fileId);
                 setValidatorPath(filePath);
               }}
-              onModeChange={setValidatorFileMode}
               onSourceChange={(sourceId) => {
                 setValidatorSourceId(sourceId);
                 setValidatorPath('');
@@ -512,9 +424,6 @@ function TemplateForm({
         ) : null}
       </section>
       {error ? <ApiErrorBanner error={error} /> : null}
-      {createValidatorError ? (
-        <ApiErrorBanner error={createValidatorError} />
-      ) : null}
       {iacFiles.error ||
       selectedValidatorFile.error ||
       createFile.error ||
@@ -542,7 +451,6 @@ function TemplateForm({
           className="icn-button-primary"
           disabled={
             submitting ||
-            creatingValidatorFile ||
             parsedFields === null ||
             duplicateFieldNames(formFields).size > 0 ||
             (validatorEnabled &&
@@ -555,7 +463,7 @@ function TemplateForm({
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />
-          {submitting || creatingValidatorFile ? 'Saving…' : submitLabel}
+          {submitting ? 'Saving…' : submitLabel}
         </button>
       </div>
     </form>

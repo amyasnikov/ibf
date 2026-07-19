@@ -15,7 +15,7 @@ import {
 } from 'vitest';
 
 import {
-  VALIDATOR_FILE_STUB,
+  VALIDATOR_FILE_DISCLAIMER,
   ValidatorFileSection,
 } from './validator-file-section';
 
@@ -57,13 +57,25 @@ vi.mock('../../components/structured-editor', () => ({
   ),
 }));
 
-vi.mock('./api', () => ({
+const {
+  createValidatorDataFile,
+  updateValidatorDataFile,
+  listTeamDataSourceOptions,
+  listDataFiles,
+  getFile,
+} = vi.hoisted(() => ({
+  createValidatorDataFile: vi.fn(),
+  updateValidatorDataFile: vi.fn(),
   listTeamDataSourceOptions: vi.fn(),
   listDataFiles: vi.fn(),
+  getFile: vi.fn(),
 }));
 
-const { getFile } = vi.hoisted(() => ({
-  getFile: vi.fn(),
+vi.mock('./api', () => ({
+  createValidatorDataFile,
+  updateValidatorDataFile,
+  listTeamDataSourceOptions,
+  listDataFiles,
 }));
 
 vi.mock('../datasources/api', () => ({
@@ -72,30 +84,17 @@ vi.mock('../datasources/api', () => ({
 
 let container: HTMLDivElement;
 let root: Root;
-
 let testQueryClient: QueryClient;
 
 function renderSection(
   props: Partial<ComponentProps<typeof ValidatorFileSection>> = {},
 ) {
-  const onFileSelect = vi.fn();
-  const onModeChange = vi.fn();
-  const onDraftPathChange = vi.fn();
-  const onDraftContentChange = vi.fn();
-  const onSourceChange = vi.fn();
-
   act(() => {
     root.render(
       <QueryClientProvider client={testQueryClient}>
         <ValidatorFileSection
-          draftContent={VALIDATOR_FILE_STUB}
-          draftPath=""
-          mode="existing"
-          onDraftContentChange={onDraftContentChange}
-          onDraftPathChange={onDraftPathChange}
-          onFileSelect={onFileSelect}
-          onModeChange={onModeChange}
-          onSourceChange={onSourceChange}
+          onFileSelect={vi.fn()}
+          onSourceChange={vi.fn()}
           path=""
           teamId={1}
           validatorSourceId={2}
@@ -104,14 +103,6 @@ function renderSection(
       </QueryClientProvider>,
     );
   });
-
-  return {
-    onFileSelect,
-    onModeChange,
-    onDraftPathChange,
-    onDraftContentChange,
-    onSourceChange,
-  };
 }
 
 beforeAll(() => {
@@ -131,6 +122,8 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   });
   getFile.mockReset();
+  createValidatorDataFile.mockReset();
+  updateValidatorDataFile.mockReset();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -143,43 +136,77 @@ afterEach(() => {
 });
 
 describe('ValidatorFileSection', () => {
-  it('shows create mode controls with the validate stub', () => {
-    renderSection({ mode: 'create', sourceType: 'local' });
+  it('shows create file only when no file is selected', () => {
+    renderSection({ sourceType: 'local' });
 
     expect(
-      container.querySelector(
-        'input[placeholder="validators/new-validator.js"]',
-      ),
-    ).not.toBeNull();
-    expect(container.textContent).toContain(
-      'function validate(block, context)',
-    );
-    expect(container.textContent).toContain(
-      'The file is created when you save this template.',
-    );
-  });
-
-  it('hides create mode toggle for git data sources', () => {
-    renderSection({ sourceType: 'git' });
-
-    expect(container.textContent).not.toContain('Create new file');
-    expect(container.textContent).toContain('Existing file');
-  });
-
-  it('shows existing file picker in existing mode', () => {
-    renderSection({ mode: 'existing', sourceType: 'local' });
-
-    expect(
-      container.querySelector('[data-testid="validator-file-path"]'),
+      container.querySelector('[aria-label="Create validator file"]'),
     ).not.toBeNull();
     expect(
-      container.querySelector(
-        'input[placeholder="validators/new-validator.js"]',
-      ),
+      container.querySelector('[aria-label="Edit validator file"]'),
     ).toBeNull();
   });
 
-  it('renders read-only preview when an existing file is selected', async () => {
+  it('hides create and shows edit when a file is selected', async () => {
+    getFile.mockResolvedValue({
+      id: 42,
+      data: 'function validate(block, context) {\n  return null;\n}\n',
+    });
+    await testQueryClient.prefetchQuery({
+      queryKey: ['files', 42, 'validator-preview'],
+      queryFn: () => getFile(42),
+    });
+
+    renderSection({
+      sourceType: 'local',
+      selectedFileId: 42,
+      path: 'validators/check.js',
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(
+      container.querySelector('[aria-label="Create validator file"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Edit validator file"]'),
+    ).not.toBeNull();
+  });
+
+  it('hides local file actions for git data sources', () => {
+    renderSection({ sourceType: 'git' });
+
+    expect(
+      container.querySelector('[aria-label="Create validator file"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[aria-label="Edit validator file"]'),
+    ).toBeNull();
+  });
+
+  it('shows inline create editor with save and cancel', () => {
+    renderSection({ sourceType: 'local' });
+
+    act(() => {
+      container
+        .querySelector('[aria-label="Create validator file"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(container.textContent).toContain('Creating a new validator file');
+    expect(container.textContent).toContain('Save file');
+    expect(container.textContent).toContain('Cancel');
+    expect(container.textContent).toContain(VALIDATOR_FILE_DISCLAIMER);
+    expect(
+      container
+        .querySelector('[data-testid="code-editor"]')
+        ?.getAttribute('data-disabled'),
+    ).toBe('false');
+  });
+
+  it('shows locked preview until edit is clicked', async () => {
     getFile.mockResolvedValue({
       id: 42,
       data: 'function validate(block, context) {\n  return "ok";\n}\n',
@@ -190,48 +217,34 @@ describe('ValidatorFileSection', () => {
     });
 
     renderSection({
-      mode: 'existing',
+      sourceType: 'local',
       selectedFileId: 42,
       path: 'validators/check.js',
-      sourceType: 'local',
     });
 
     await act(async () => {
       await Promise.resolve();
     });
 
-    expect(getFile).toHaveBeenCalledWith(42);
-    expect(container.textContent).toContain('Read-only preview');
-    expect(container.textContent).toContain('return "ok"');
-    expect(
-      container.querySelector('a[href="/files/42?language=javascript"]'),
-    ).not.toBeNull();
+    expect(container.textContent).toContain('Locked preview');
     expect(
       container
         .querySelector('[data-testid="code-editor"]')
         ?.getAttribute('data-disabled'),
     ).toBe('true');
-  });
-
-  it('switches modes and clears opposing state', () => {
-    getFile.mockResolvedValue({ id: 7, data: VALIDATOR_FILE_STUB });
-    const { onFileSelect, onModeChange } = renderSection({
-      mode: 'existing',
-      selectedFileId: 7,
-      path: 'validators/old.js',
-      sourceType: 'local',
-    });
-
-    const createButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'Create new file',
-    );
-    expect(createButton).not.toBeUndefined();
 
     act(() => {
-      createButton!.click();
+      container
+        .querySelector('[aria-label="Edit validator file"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(onModeChange).toHaveBeenCalledWith('create');
-    expect(onFileSelect).toHaveBeenCalledWith(undefined, '');
+    expect(container.textContent).toContain('Editing validators/check.js');
+    expect(container.textContent).toContain('Save file');
+    expect(
+      container
+        .querySelector('[data-testid="code-editor"]')
+        ?.getAttribute('data-disabled'),
+    ).toBe('false');
   });
 });

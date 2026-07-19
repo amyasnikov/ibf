@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export function Modal({
@@ -25,7 +26,7 @@ export function Modal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  return (
+  const dialog = (
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
@@ -60,4 +61,8 @@ export function Modal({
       {children}
     </dialog>
   );
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(dialog, document.body);
 }

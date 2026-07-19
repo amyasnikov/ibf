@@ -611,17 +611,24 @@ Validator:
 - Optional.
 - Type is `javascript` for current functional validation.
 - Data source select.
-- Mutually exclusive mode toggle: **Existing file** or **Create new file**
-  (create mode is available only for local data sources).
-- Existing file mode: file path typeahead select plus inline read-only JavaScript
-  preview of the selected file, with a link to the full file editor.
-- Create new file mode: path input plus inline editable JavaScript editor
-  pre-filled with a `validate(block, context)` stub. The file is created when the
-  template form is saved.
+- File path typeahead select with locked JavaScript preview below when a file
+  is selected.
+- For local data sources:
+  - Show **Create file** when a data source is selected but no file is chosen.
+    Clicking it opens an inline create panel with path input, editable code
+    editor, and **Save file** / **Cancel** above the editor.
+  - When a file is selected, hide **Create file** and show a locked preview with
+    an **Edit** button. Clicking **Edit** unlocks the editor and shows **Save
+    file** / **Cancel** above it.
+  - Saving a validator file writes to the data source immediately via
+    `validate_contents: js_validate`. Saving the block template is a separate
+    step (show a short disclaimer).
+  - Switching the selected file or data source discards unsaved inline edits.
+- Git data sources: file picker, sync helper text, and locked preview only.
 - User context YAML/JSON editor below the validator file panel, YAML by default.
   Keep this section visually secondary to the validator file configuration.
-- Validator code editing for existing files happens in the data file editor.
-  When opened from the preview link, use JavaScript syntax highlighting.
+- Full file editor page remains available from the preview link for advanced
+  edits.
 
 ## Data Sources and Files
 

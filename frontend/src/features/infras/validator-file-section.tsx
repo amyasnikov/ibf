@@ -1,5 +1,6 @@
-import { useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Lock, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -11,69 +12,67 @@ import {
 } from '../../components/entity-picker';
 import { CodeEditor } from '../../components/structured-editor';
 import { getFile } from '../datasources/api';
-import { listDataFiles, listTeamDataSourceOptions } from './api';
+import {
+  createValidatorDataFile,
+  listDataFiles,
+  listTeamDataSourceOptions,
+  updateValidatorDataFile,
+} from './api';
 
 export const VALIDATOR_FILE_STUB =
   'function validate(block, context) {\n  return null;\n}\n';
 
 export const VALIDATOR_EDITOR_HEIGHT = '240px';
 
-export type ValidatorFileMode = 'existing' | 'create';
+export const VALIDATOR_FILE_DISCLAIMER =
+  'Validator file changes are saved to the data source immediately. Saving this block template is a separate step.';
+
+type InlineMode = 'view' | 'edit' | 'create';
+
+function normalizeValidatorPath(path: string): string {
+  return path.replace(/^\/+|\/+$/g, '');
+}
 
 type ValidatorFileSectionProps = {
   teamId: number;
   validatorSourceId: number;
   onSourceChange: (sourceId: number) => void;
   initialSourceOption?: EntityOption;
-  mode: ValidatorFileMode;
-  onModeChange: (mode: ValidatorFileMode) => void;
   selectedFileId?: number;
   path: string;
   onFileSelect: (fileId: number | undefined, path: string) => void;
-  draftPath: string;
-  draftContent: string;
-  onDraftPathChange: (path: string) => void;
-  onDraftContentChange: (content: string) => void;
   sourceType?: 'local' | 'git';
 };
 
-function ModeToggle({
-  mode,
-  onModeChange,
-  showCreate,
+function EditorActions({
+  saving,
+  onCancel,
+  onSave,
+  saveLabel = 'Save file',
 }: {
-  mode: ValidatorFileMode;
-  onModeChange: (mode: ValidatorFileMode) => void;
-  showCreate: boolean;
+  saving: boolean;
+  onCancel: () => void;
+  onSave: () => void;
+  saveLabel?: string;
 }) {
-  const options: { value: ValidatorFileMode; label: string }[] = [
-    { value: 'existing', label: 'Existing file' },
-  ];
-  if (showCreate) {
-    options.push({ value: 'create', label: 'Create new file' });
-  }
-
   return (
-    <div
-      aria-label="Validator file source"
-      className="inline-flex rounded-md border border-slate-300 p-0.5"
-      role="group"
-    >
-      {options.map((option) => (
-        <button
-          aria-pressed={mode === option.value}
-          className={`rounded px-3 py-1.5 text-sm font-medium ${
-            mode === option.value
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-          key={option.value}
-          onClick={() => onModeChange(option.value)}
-          type="button"
-        >
-          {option.label}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        className="icn-button-primary"
+        disabled={saving}
+        onClick={onSave}
+        type="button"
+      >
+        {saving ? 'Saving…' : saveLabel}
+      </button>
+      <button
+        className="icn-button-secondary"
+        disabled={saving}
+        onClick={onCancel}
+        type="button"
+      >
+        Cancel
+      </button>
     </div>
   );
 }
@@ -83,35 +82,114 @@ export function ValidatorFileSection({
   validatorSourceId,
   onSourceChange,
   initialSourceOption,
-  mode,
-  onModeChange,
   selectedFileId,
   path,
   onFileSelect,
-  draftPath,
-  draftContent,
-  onDraftPathChange,
-  onDraftContentChange,
   sourceType,
 }: ValidatorFileSectionProps) {
+  const queryClient = useQueryClient();
   const validatorFilePaths = useRef(new Map<number, string>());
-  const canCreate = sourceType === 'local';
+  const [inlineMode, setInlineMode] = useState<InlineMode>('view');
+  const [draftPath, setDraftPath] = useState('');
+  const [draftContent, setDraftContent] = useState(VALIDATOR_FILE_STUB);
+  const [baselineContent, setBaselineContent] = useState('');
+  const canManageFiles = sourceType === 'local';
   const filePreview = useQuery({
     queryKey: ['files', selectedFileId, 'validator-preview'],
     queryFn: () => getFile(selectedFileId!),
-    enabled: mode === 'existing' && selectedFileId !== undefined,
+    enabled: selectedFileId !== undefined,
   });
 
-  function handleModeChange(next: ValidatorFileMode) {
-    if (next === mode) return;
-    if (next === 'create') {
-      onFileSelect(undefined, '');
-    } else {
-      onDraftPathChange('');
-      onDraftContentChange(VALIDATOR_FILE_STUB);
+  const saveFile = useMutation({
+    mutationFn: async () => {
+      if (inlineMode === 'create') {
+        const normalized = normalizeValidatorPath(draftPath);
+        if (!normalized) throw new Error('Enter a path.');
+        if (!draftContent.trim()) throw new Error('Enter validator code.');
+        const created = await createValidatorDataFile(
+          validatorSourceId,
+          normalized,
+          draftContent,
+        );
+        if (!created.id) throw new Error('File was not created.');
+        return {
+          fileId: created.id,
+          path: created.path ?? normalized,
+        };
+      }
+      if (!selectedFileId) throw new Error('Select a validator file to edit.');
+      if (!draftContent.trim()) throw new Error('Enter validator code.');
+      await updateValidatorDataFile(selectedFileId, draftContent);
+      return { fileId: selectedFileId, path };
+    },
+    onSuccess: async ({ fileId, path: savedPath }) => {
+      validatorFilePaths.current.set(fileId, savedPath);
+      onFileSelect(fileId, savedPath);
+      setInlineMode('view');
+      setBaselineContent(draftContent);
+      await queryClient.invalidateQueries({
+        queryKey: [
+          'entity-picker',
+          'datasources',
+          validatorSourceId,
+          'files',
+          'validator',
+        ],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['files', fileId, 'validator-preview'],
+      });
+    },
+  });
+
+  useEffect(() => {
+    setInlineMode('view');
+    saveFile.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when selection changes
+  }, [selectedFileId, validatorSourceId]);
+
+  useEffect(() => {
+    if (filePreview.data?.data !== undefined) {
+      setBaselineContent(filePreview.data.data);
+      if (inlineMode === 'view') {
+        setDraftContent(filePreview.data.data);
+      }
     }
-    onModeChange(next);
+  }, [filePreview.data?.data, inlineMode]);
+
+  function startCreate() {
+    saveFile.reset();
+    setDraftPath('');
+    setDraftContent(VALIDATOR_FILE_STUB);
+    setInlineMode('create');
+    onFileSelect(undefined, '');
   }
+
+  function startEdit() {
+    if (!filePreview.data?.data) return;
+    saveFile.reset();
+    setDraftContent(filePreview.data.data);
+    setBaselineContent(filePreview.data.data);
+    setInlineMode('edit');
+  }
+
+  function cancelInlineEdit() {
+    saveFile.reset();
+    if (inlineMode === 'create') {
+      setInlineMode('view');
+      setDraftPath('');
+      setDraftContent(VALIDATOR_FILE_STUB);
+      return;
+    }
+    setDraftContent(baselineContent);
+    setInlineMode('view');
+  }
+
+  const showCreateButton =
+    canManageFiles && !selectedFileId && inlineMode !== 'create';
+  const showEditButton =
+    canManageFiles && selectedFileId !== undefined && inlineMode === 'view';
+  const previewContent = filePreview.data?.data ?? '';
 
   return (
     <div className="space-y-4">
@@ -138,7 +216,11 @@ export function ValidatorFileSection({
             )
           }
           name="validator_data_source"
-          onValueChange={(value) => onSourceChange(value ?? 0)}
+          onValueChange={(value) => {
+            setInlineMode('view');
+            saveFile.reset();
+            onSourceChange(value ?? 0);
+          }}
           placeholder="Select a data source"
           queryKey={['teams', teamId, 'data-sources', 'template-validator']}
           required
@@ -148,138 +230,198 @@ export function ValidatorFileSection({
       </label>
 
       <div className="space-y-4 rounded-md border border-slate-200 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-slate-900">
-            Validator file
-          </h3>
-          {validatorSourceId > 0 ? (
-            <ModeToggle
-              mode={mode}
-              onModeChange={handleModeChange}
-              showCreate={canCreate}
-            />
-          ) : null}
-        </div>
+        <h3 className="text-sm font-semibold text-slate-900">Validator file</h3>
 
         {validatorSourceId <= 0 ? (
           <p className="text-sm text-slate-500">
             Select a data source to choose or create a validator file.
           </p>
-        ) : null}
-
-        {validatorSourceId > 0 && mode === 'existing' ? (
+        ) : (
           <div className="space-y-4">
-            <label htmlFor="validator-file-path">
-              <span className="icn-label">Validator file path</span>
-              <EntityPicker
-                className="font-mono"
-                id="validator-file-path"
-                loadOptions={async (query, page, signal) => {
-                  const result = await listDataFiles(
-                    validatorSourceId,
-                    {
-                      page,
-                      size: ENTITY_PICKER_PAGE_SIZE,
-                      q: query,
-                      sort: 'path',
-                    },
-                    signal,
-                  );
-                  for (const file of result.items ?? []) {
-                    if (file.id && file.path) {
-                      validatorFilePaths.current.set(file.id, file.path);
+            {inlineMode !== 'create' ? (
+              <label htmlFor="validator-file-path">
+                <span className="icn-label">Validator file path</span>
+                <div className="mt-1">
+                  <EntityPicker
+                    className="font-mono"
+                    id="validator-file-path"
+                    loadOptions={async (query, page, signal) => {
+                      const result = await listDataFiles(
+                        validatorSourceId,
+                        {
+                          page,
+                          size: ENTITY_PICKER_PAGE_SIZE,
+                          q: query,
+                          sort: 'path',
+                        },
+                        signal,
+                      );
+                      for (const file of result.items ?? []) {
+                        if (file.id && file.path) {
+                          validatorFilePaths.current.set(file.id, file.path);
+                        }
+                      }
+                      return toEntityPage(result, (file) => ({
+                        value: file.id!,
+                        label: file.path ?? `File #${file.id}`,
+                      }));
+                    }}
+                    onValueChange={(value) => {
+                      setInlineMode('view');
+                      saveFile.reset();
+                      onFileSelect(
+                        value,
+                        value
+                          ? (validatorFilePaths.current.get(value) ?? '')
+                          : '',
+                      );
+                    }}
+                    placeholder="Select a validator file"
+                    queryKey={[
+                      'datasources',
+                      validatorSourceId,
+                      'files',
+                      'validator',
+                    ]}
+                    required
+                    selectedOption={
+                      selectedFileId && path
+                        ? { value: selectedFileId, label: path }
+                        : undefined
                     }
-                  }
-                  return toEntityPage(result, (file) => ({
-                    value: file.id!,
-                    label: file.path ?? `File #${file.id}`,
-                  }));
-                }}
-                onValueChange={(value) => {
-                  onFileSelect(
-                    value,
-                    value ? (validatorFilePaths.current.get(value) ?? '') : '',
-                  );
-                }}
-                placeholder="Select a validator file"
-                queryKey={[
-                  'datasources',
-                  validatorSourceId,
-                  'files',
-                  'validator',
-                ]}
-                required
-                selectedOption={
-                  selectedFileId && path
-                    ? { value: selectedFileId, label: path }
-                    : undefined
-                }
-                value={selectedFileId}
-              />
-            </label>
+                    value={selectedFileId}
+                  />
+                </div>
+              </label>
+            ) : null}
+
+            {canManageFiles ? (
+              <p className="text-xs text-slate-500">
+                {VALIDATOR_FILE_DISCLAIMER}
+              </p>
+            ) : null}
+
+            {showCreateButton ? (
+              <button
+                aria-label="Create validator file"
+                className="icn-button-secondary bg-slate-100"
+                onClick={startCreate}
+                type="button"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Create file
+              </button>
+            ) : null}
+
+            {showEditButton ? (
+              <button
+                aria-label="Edit validator file"
+                className="icn-button-secondary bg-slate-100"
+                onClick={startEdit}
+                type="button"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+                Edit
+              </button>
+            ) : null}
+
             {sourceType === 'git' ? (
               <p className="text-xs text-slate-500">
                 Git validator files come from sync.
               </p>
             ) : null}
-            {selectedFileId ? (
+
+            {inlineMode === 'create' ? (
+              <div className="space-y-4 rounded-md border border-blue-200 bg-blue-50/40 p-4">
+                <p className="text-sm font-medium text-slate-900">
+                  Creating a new validator file
+                </p>
+                <EditorActions
+                  onCancel={cancelInlineEdit}
+                  onSave={() => saveFile.mutate()}
+                  saving={saveFile.isPending}
+                />
+                {saveFile.error ? (
+                  <ApiErrorBanner error={saveFile.error} />
+                ) : null}
+                <label>
+                  <span className="icn-label">New file path</span>
+                  <input
+                    className="icn-input font-mono"
+                    onChange={(event) => setDraftPath(event.target.value)}
+                    placeholder="validators/new-validator.js"
+                    value={draftPath}
+                  />
+                </label>
+                <CodeEditor
+                  javascriptMode
+                  label="Validator code"
+                  minHeight={VALIDATOR_EDITOR_HEIGHT}
+                  onChange={setDraftContent}
+                  value={draftContent}
+                />
+              </div>
+            ) : null}
+
+            {selectedFileId && inlineMode !== 'create' ? (
               filePreview.isPending ? (
                 <p className="text-sm text-slate-500">Loading file preview…</p>
               ) : filePreview.error ? (
                 <ApiErrorBanner error={filePreview.error} />
+              ) : inlineMode === 'edit' ? (
+                <div className="space-y-4 rounded-md border border-amber-200 bg-amber-50/40 p-4">
+                  <p className="text-sm font-medium text-slate-900">
+                    Editing {path}
+                  </p>
+                  <EditorActions
+                    onCancel={cancelInlineEdit}
+                    onSave={() => saveFile.mutate()}
+                    saving={saveFile.isPending}
+                  />
+                  {saveFile.error ? (
+                    <ApiErrorBanner error={saveFile.error} />
+                  ) : null}
+                  <CodeEditor
+                    javascriptMode
+                    label="Validator code"
+                    minHeight={VALIDATOR_EDITOR_HEIGHT}
+                    onChange={setDraftContent}
+                    value={draftContent}
+                  />
+                </div>
               ) : (
-                <CodeEditor
-                  disabled
-                  editorClassName="bg-slate-50"
-                  hint={
-                    <>
-                      Read-only preview — edit in the{' '}
-                      <Link
-                        className="icn-link"
-                        rel="noreferrer"
-                        target="_blank"
-                        to={`/files/${selectedFileId}?language=javascript`}
-                      >
-                        file editor
-                      </Link>
-                    </>
-                  }
-                  javascriptMode
-                  label="Validator code"
-                  minHeight={VALIDATOR_EDITOR_HEIGHT}
-                  onChange={() => {}}
-                  value={filePreview.data?.data ?? ''}
-                />
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm text-slate-600">
+                    <Lock aria-hidden="true" className="size-4 shrink-0" />
+                    <span>Locked preview — click Edit to change this file</span>
+                  </div>
+                  <CodeEditor
+                    disabled
+                    editorClassName="bg-slate-100"
+                    hint={
+                      <>
+                        Or open the{' '}
+                        <Link
+                          className="icn-link"
+                          rel="noreferrer"
+                          target="_blank"
+                          to={`/files/${selectedFileId}?language=javascript`}
+                        >
+                          full file editor
+                        </Link>
+                      </>
+                    }
+                    javascriptMode
+                    label="Validator code"
+                    minHeight={VALIDATOR_EDITOR_HEIGHT}
+                    onChange={() => {}}
+                    value={previewContent}
+                  />
+                </div>
               )
             ) : null}
           </div>
-        ) : null}
-
-        {validatorSourceId > 0 && mode === 'create' && canCreate ? (
-          <div className="space-y-4">
-            <label>
-              <span className="icn-label">New validator file path</span>
-              <input
-                aria-label="New validator file path"
-                className="icn-input font-mono"
-                onChange={(event) => onDraftPathChange(event.target.value)}
-                placeholder="validators/new-validator.js"
-                required
-                value={draftPath}
-              />
-            </label>
-            <CodeEditor
-              javascriptMode
-              label="Validator code"
-              minHeight={VALIDATOR_EDITOR_HEIGHT}
-              onChange={onDraftContentChange}
-              value={draftContent}
-            />
-            <p className="text-xs text-slate-500">
-              The file is created when you save this template.
-            </p>
-          </div>
-        ) : null}
+        )}
       </div>
     </div>
   );
