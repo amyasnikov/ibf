@@ -110,7 +110,7 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 func (s *BlockTemplateRepositorySuite) TestValidatorByDataSourceAndPath() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockTemplateRepository) {
-		validatorFileID := s.createDataFile(
+		s.createDataFile(
 			"validate.js",
 			[]byte("function validate(values, context) { return null; }"),
 		)
