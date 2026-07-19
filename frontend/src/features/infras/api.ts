@@ -8,6 +8,7 @@ import type {
   DataFile,
   DataFileCreate,
   DataFileList,
+  DataFileUpdate,
   DataSource,
   DataSourceList,
   Infra,
@@ -263,4 +264,35 @@ export function createDataFile(
   payload: DataFileCreate,
 ): Promise<{ id?: number; path?: string }> {
   return postJson(`/datasources/${dataSourceId}/files`, payload);
+}
+
+export const JS_VALIDATE_CONTENTS = 'js_validate';
+
+export function updateDataFile(
+  fileId: number,
+  payload: DataFileUpdate,
+): Promise<void> {
+  return patchJson(`/files/${fileId}`, payload);
+}
+
+export function createValidatorDataFile(
+  dataSourceId: number,
+  path: string,
+  data: string,
+): Promise<{ id?: number; path?: string }> {
+  return createDataFile(dataSourceId, {
+    path,
+    data,
+    validate_contents: JS_VALIDATE_CONTENTS,
+  });
+}
+
+export function updateValidatorDataFile(
+  fileId: number,
+  data: string,
+): Promise<void> {
+  return updateDataFile(fileId, {
+    data,
+    validate_contents: JS_VALIDATE_CONTENTS,
+  });
 }

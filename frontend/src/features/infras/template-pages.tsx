@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -37,12 +37,14 @@ import {
   getInfra,
   infraKeys,
   createDataFile,
+  createValidatorDataFile,
   listAllDataFiles,
   listBlockTemplates,
   listDataFiles,
   listTeamDataSourceOptions,
   listTemplateBlocks,
   updateBlockTemplate,
+  updateValidatorDataFile,
   type BlockTemplateUpdate,
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
@@ -51,6 +53,11 @@ import {
   TemplateFieldEditor,
   TemplateFieldsView,
 } from './template-field-editor';
+import {
+  VALIDATOR_FILE_STUB,
+  ValidatorFileSection,
+  type ValidatorFileMode,
+} from './validator-file-section';
 
 function routeId(value: string | undefined): number {
   const id = Number(value);
@@ -59,6 +66,10 @@ function routeId(value: string | undefined): number {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeValidatorPath(path: string): string {
+  return path.replace(/^\/+|\/+$/g, '');
 }
 
 function TemplateForm({
@@ -102,11 +113,17 @@ function TemplateForm({
     initial?.validator?.path ?? '',
   );
   const [validatorFileId, setValidatorFileId] = useState<number>();
+  const [validatorFileMode, setValidatorFileMode] = useState<ValidatorFileMode>(
+    initial?.validator?.path ? 'existing' : 'create',
+  );
   const [newModulePath, setNewModulePath] = useState('');
   const [newValidatorPath, setNewValidatorPath] = useState('');
+  const [newValidatorContent, setNewValidatorContent] =
+    useState(VALIDATOR_FILE_STUB);
+  const [creatingValidatorFile, setCreatingValidatorFile] = useState(false);
+  const [createValidatorError, setCreateValidatorError] = useState<unknown>();
   const queryClient = useQueryClient();
   const moduleListId = useId();
-  const validatorFilePaths = useRef(new Map<number, string>());
   const iacFiles = useQuery({
     queryKey: ['datasources', iacSourceId, 'files', 'path-picker'],
     queryFn: () => listAllDataFiles(iacSourceId),
@@ -164,68 +181,109 @@ function TemplateForm({
     validatorFileId ?? selectedValidatorFile.data?.items?.[0]?.id;
   const createFile = useMutation({
     mutationFn: async ({
-      kind,
       sourceId,
       path,
     }: {
-      kind: 'module' | 'validator';
       sourceId: number;
       path: string;
     }) => {
       const normalized = path.replace(/^\/+|\/+$/g, '');
       if (!normalized) throw new Error('Enter a path.');
-      const filePath = kind === 'module' ? `${normalized}/main.tf` : normalized;
-      const created = await createDataFile(sourceId, {
-        path: filePath,
-        data:
-          kind === 'module'
-            ? '# New IaCinator module\n'
-            : 'function validate(block, context) {\n  return null;\n}\n',
+      await createDataFile(sourceId, {
+        path: `${normalized}/main.tf`,
+        data: '# New IaCinator module\n',
       });
-      return { fileId: created.id, kind, path: normalized, sourceId };
+      return { path: normalized, sourceId };
     },
-    onSuccess: async ({ fileId, kind, path, sourceId }) => {
+    onSuccess: async ({ path, sourceId }) => {
       await queryClient.invalidateQueries({
         queryKey: ['datasources', sourceId, 'files', 'path-picker'],
       });
-      await queryClient.invalidateQueries({
-        queryKey: [
-          'entity-picker',
-          'datasources',
-          sourceId,
-          'files',
-          'validator',
-        ],
-      });
-      if (kind === 'module') {
-        setIacPath(path);
-        setNewModulePath('');
-      } else {
-        setValidatorPath(path);
-        setValidatorFileId(fileId);
-        setNewValidatorPath('');
-      }
+      setIacPath(path);
+      setNewModulePath('');
     },
   });
+
+  const validatorFileReady =
+    !validatorEnabled ||
+    (validatorFileMode === 'existing'
+      ? validatorPath !== '' && selectedValidatorFileId !== undefined
+      : newValidatorPath.trim() !== '' && newValidatorContent.trim() !== '');
+
+  useEffect(() => {
+    if (
+      validatorSource.data?.type === 'git' &&
+      validatorFileMode === 'create'
+    ) {
+      setValidatorFileMode('existing');
+    }
+  }, [validatorSource.data?.type, validatorFileMode]);
 
   return (
     <form
       className="space-y-6 p-5"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (
           parsedFields === null ||
           duplicateFieldNames(formFields).size > 0 ||
-          (validatorEnabled && (!contextValid || !isObject(validatorContext)))
+          (validatorEnabled &&
+            (!contextValid ||
+              !isObject(validatorContext) ||
+              !validatorFileReady)) ||
+          creatingValidatorFile
         ) {
           return;
         }
         const form = new FormData(event.currentTarget);
+        let resolvedValidatorPath = validatorPath;
+        try {
+          if (validatorEnabled && validatorFileMode === 'create') {
+            setCreatingValidatorFile(true);
+            setCreateValidatorError(undefined);
+            const normalized = normalizeValidatorPath(newValidatorPath);
+            if (
+              validatorFileId &&
+              normalized === normalizeValidatorPath(validatorPath)
+            ) {
+              await updateValidatorDataFile(
+                validatorFileId,
+                newValidatorContent,
+              );
+              resolvedValidatorPath = validatorPath;
+            } else {
+              const created = await createValidatorDataFile(
+                validatorSourceId,
+                normalized,
+                newValidatorContent,
+              );
+              resolvedValidatorPath = normalized;
+              if (created.id) {
+                setValidatorFileId(created.id);
+              }
+              setValidatorPath(normalized);
+            }
+            await queryClient.invalidateQueries({
+              queryKey: [
+                'entity-picker',
+                'datasources',
+                validatorSourceId,
+                'files',
+                'validator',
+              ],
+            });
+          }
+        } catch (caught) {
+          setCreateValidatorError(caught);
+          setCreatingValidatorFile(false);
+          return;
+        }
+        setCreatingValidatorFile(false);
         const validator = validatorEnabled
           ? {
               type: 'javascript',
               data_source: validatorSourceId,
-              path: validatorPath,
+              path: resolvedValidatorPath,
               user_context: validatorContext as Record<string, unknown>,
             }
           : initial
@@ -343,7 +401,6 @@ function TemplateForm({
                   disabled={!newModulePath || createFile.isPending}
                   onClick={() =>
                     createFile.mutate({
-                      kind: 'module',
                       path: newModulePath,
                       sourceId: iacSourceId,
                     })
@@ -390,183 +447,74 @@ function TemplateForm({
         </label>
         {validatorEnabled ? (
           <>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <label htmlFor="template-validator-data-source">
-                <span className="icn-label">Validator data source</span>
-                <EntityPicker
-                  id="template-validator-data-source"
-                  loadOptions={async (query, page, signal) =>
-                    toEntityPage(
-                      await listTeamDataSourceOptions(
-                        teamId,
-                        {
-                          page,
-                          size: ENTITY_PICKER_PAGE_SIZE,
-                          q: query,
-                          sort: 'name',
-                        },
-                        signal,
-                      ),
-                      (source) => ({
-                        value: source.id!,
-                        label: `${source.name} (${source.type})`,
-                      }),
-                    )
-                  }
-                  name="validator_data_source"
-                  onValueChange={(value) => {
-                    setValidatorSourceId(value ?? 0);
-                    setValidatorPath('');
-                    setValidatorFileId(undefined);
-                    validatorFilePaths.current.clear();
-                  }}
-                  placeholder="Select a data source"
-                  queryKey={[
-                    'teams',
-                    teamId,
-                    'data-sources',
-                    'template-validator',
-                  ]}
-                  required
-                  selectedOption={
-                    initial?.validator?.data_source?.id
-                      ? {
-                          value: initial.validator.data_source.id,
-                          label: initial.validator.data_source.name ?? '',
-                        }
-                      : undefined
-                  }
-                  value={validatorSourceId || undefined}
-                />
-              </label>
-              <div>
-                <label htmlFor="validator-file-path">
-                  <span className="icn-label">Validator file path</span>
-                  <EntityPicker
-                    className="font-mono"
-                    disabled={validatorSourceId <= 0}
-                    id="validator-file-path"
-                    loadOptions={async (query, page, signal) => {
-                      const result = await listDataFiles(
-                        validatorSourceId,
-                        {
-                          page,
-                          size: ENTITY_PICKER_PAGE_SIZE,
-                          q: query,
-                          sort: 'path',
-                        },
-                        signal,
-                      );
-                      for (const file of result.items ?? []) {
-                        if (file.id && file.path) {
-                          validatorFilePaths.current.set(file.id, file.path);
-                        }
-                      }
-                      return toEntityPage(result, (file) => ({
-                        value: file.id!,
-                        label: file.path ?? `File #${file.id}`,
-                      }));
-                    }}
-                    onValueChange={(value) => {
-                      setValidatorFileId(value);
-                      setValidatorPath(
-                        value
-                          ? (validatorFilePaths.current.get(value) ?? '')
-                          : '',
-                      );
-                    }}
-                    placeholder={
-                      validatorSourceId > 0
-                        ? 'Select a validator file'
-                        : 'Select a data source first'
+            <ValidatorFileSection
+              draftContent={newValidatorContent}
+              draftPath={newValidatorPath}
+              initialSourceOption={
+                initial?.validator?.data_source?.id
+                  ? {
+                      value: initial.validator.data_source.id,
+                      label: initial.validator.data_source.name ?? '',
                     }
-                    queryKey={[
-                      'datasources',
-                      validatorSourceId,
-                      'files',
-                      'validator',
-                    ]}
-                    required
-                    selectedOption={
-                      selectedValidatorFileId && validatorPath
-                        ? {
-                            value: selectedValidatorFileId,
-                            label: validatorPath,
-                          }
-                        : undefined
-                    }
-                    value={selectedValidatorFileId}
-                  />
-                </label>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {selectedValidatorFileId ? (
-                    <Link
-                      aria-label="Open validator editor in a new tab"
-                      className="icn-link text-sm"
-                      rel="noreferrer"
-                      target="_blank"
-                      to={`/files/${selectedValidatorFileId}?language=javascript`}
-                    >
-                      Open validator editor
-                    </Link>
-                  ) : null}
-                  {validatorSource.data?.type === 'git' ? (
-                    <span className="text-xs text-slate-500">
-                      Git validator files come from sync.
-                    </span>
-                  ) : null}
-                </div>
-                {validatorSource.data?.type === 'local' ? (
-                  <details className="mt-2 rounded-md border border-slate-200 p-2">
-                    <summary className="cursor-pointer text-sm font-medium text-blue-700">
-                      Create a validator file
-                    </summary>
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        aria-label="New validator file path"
-                        className="icn-input font-mono"
-                        onChange={(event) =>
-                          setNewValidatorPath(event.target.value)
-                        }
-                        placeholder="validators/new-validator.js"
-                        value={newValidatorPath}
-                      />
-                      <button
-                        className="icn-button-secondary"
-                        disabled={!newValidatorPath || createFile.isPending}
-                        onClick={() =>
-                          createFile.mutate({
-                            kind: 'validator',
-                            path: newValidatorPath,
-                            sourceId: validatorSourceId,
-                          })
-                        }
-                        type="button"
-                      >
-                        <Plus aria-hidden="true" className="size-4" />
-                        Create
-                      </button>
-                    </div>
-                  </details>
-                ) : null}
-              </div>
-            </div>
-            <StructuredEditor
-              label="Validator user context"
-              minHeight="160px"
-              onChange={setValidatorContext}
-              onValidityChange={setContextValid}
-              value={validatorContext}
+                  : undefined
+              }
+              mode={validatorFileMode}
+              onDraftContentChange={setNewValidatorContent}
+              onDraftPathChange={(path) => {
+                if (
+                  validatorFileId &&
+                  normalizeValidatorPath(path) !==
+                    normalizeValidatorPath(validatorPath)
+                ) {
+                  setValidatorFileId(undefined);
+                }
+                setNewValidatorPath(path);
+              }}
+              onFileSelect={(fileId, filePath) => {
+                setValidatorFileId(fileId);
+                setValidatorPath(filePath);
+              }}
+              onModeChange={setValidatorFileMode}
+              onSourceChange={(sourceId) => {
+                setValidatorSourceId(sourceId);
+                setValidatorPath('');
+                setValidatorFileId(undefined);
+              }}
+              path={validatorPath}
+              selectedFileId={selectedValidatorFileId}
+              sourceType={
+                validatorSource.data?.type === 'local' ||
+                validatorSource.data?.type === 'git'
+                  ? validatorSource.data.type
+                  : undefined
+              }
+              teamId={teamId}
+              validatorSourceId={validatorSourceId}
             />
-            {!isObject(validatorContext) ? (
-              <p className="text-sm text-red-700" role="alert">
-                Validator user context must be a YAML or JSON object.
+            <div className="rounded-md border border-slate-100 p-4">
+              <StructuredEditor
+                label="Validator user context"
+                minHeight="100px"
+                onChange={setValidatorContext}
+                onValidityChange={setContextValid}
+                value={validatorContext}
+              />
+              <p className="mt-2 text-xs text-slate-500">
+                Optional extra context passed to the validator.
               </p>
-            ) : null}
+              {!isObject(validatorContext) ? (
+                <p className="mt-2 text-sm text-red-700" role="alert">
+                  Validator user context must be a YAML or JSON object.
+                </p>
+              ) : null}
+            </div>
           </>
         ) : null}
       </section>
       {error ? <ApiErrorBanner error={error} /> : null}
+      {createValidatorError ? (
+        <ApiErrorBanner error={createValidatorError} />
+      ) : null}
       {iacFiles.error ||
       selectedValidatorFile.error ||
       createFile.error ||
@@ -594,17 +542,20 @@ function TemplateForm({
           className="icn-button-primary"
           disabled={
             submitting ||
+            creatingValidatorFile ||
             parsedFields === null ||
             duplicateFieldNames(formFields).size > 0 ||
             (validatorEnabled &&
-              (!contextValid || !isObject(validatorContext))) ||
+              (!contextValid ||
+                !isObject(validatorContext) ||
+                !validatorFileReady)) ||
             iacFiles.isPending ||
             Boolean(iacFiles.error)
           }
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />
-          {submitting ? 'Saving…' : submitLabel}
+          {submitting || creatingValidatorFile ? 'Saving…' : submitLabel}
         </button>
       </div>
     </form>

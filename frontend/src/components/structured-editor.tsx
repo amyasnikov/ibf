@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { javascript } from '@codemirror/lang-javascript';
@@ -108,29 +108,38 @@ export function CodeEditor({
   label,
   disabled = false,
   javascriptMode = false,
+  minHeight = '360px',
+  hint,
+  editorClassName,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   disabled?: boolean;
   javascriptMode?: boolean;
+  minHeight?: string;
+  hint?: ReactNode;
+  editorClassName?: string;
 }) {
   return (
     <div>
       <label className="mb-2 block text-sm font-medium text-slate-800">
         {label}
       </label>
-      <div className="overflow-hidden rounded-md border border-slate-300">
+      <div
+        className={`overflow-hidden rounded-md border border-slate-300 ${editorClassName ?? ''}`}
+      >
         <CodeMirror
           aria-label={label}
           basicSetup={{ lineNumbers: true, foldGutter: true }}
           editable={!disabled}
           extensions={javascriptMode ? [javascript()] : []}
-          minHeight="360px"
+          minHeight={minHeight}
           onChange={onChange}
           value={value}
         />
       </div>
+      {hint ? <p className="mt-1.5 text-xs text-slate-500">{hint}</p> : null}
     </div>
   );
 }

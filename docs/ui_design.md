@@ -611,12 +611,17 @@ Validator:
 - Optional.
 - Type is `javascript` for current functional validation.
 - Data source select.
-- File path typeahead select.
-- If the selected data source is local, show a plus button to create a new file
-  in place, then select it.
-- User context YAML/JSON editor, YAML by default.
-- Validator code is edited through the selected data file editor. When opened
-  from this section, use JavaScript syntax highlighting.
+- Mutually exclusive mode toggle: **Existing file** or **Create new file**
+  (create mode is available only for local data sources).
+- Existing file mode: file path typeahead select plus inline read-only JavaScript
+  preview of the selected file, with a link to the full file editor.
+- Create new file mode: path input plus inline editable JavaScript editor
+  pre-filled with a `validate(block, context)` stub. The file is created when the
+  template form is saved.
+- User context YAML/JSON editor below the validator file panel, YAML by default.
+  Keep this section visually secondary to the validator file configuration.
+- Validator code editing for existing files happens in the data file editor.
+  When opened from the preview link, use JavaScript syntax highlighting.
 
 ## Data Sources and Files
 

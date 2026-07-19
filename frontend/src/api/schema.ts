@@ -3489,6 +3489,7 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_service_data.DataFileCreateRequest": {
             data: string;
             path: string;
+            validate_contents?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_data.DataFileCreateResponse": {
             checksum?: string;
@@ -3507,6 +3508,7 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_service_data.DataFileUpdateRequest": {
             data?: string;
             path?: string;
+            validate_contents?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_data.DataSource": {
             created_at?: string;
