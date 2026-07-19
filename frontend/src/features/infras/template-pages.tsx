@@ -62,12 +62,55 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function stableEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function blockTemplateHasChanges(
+  initial: BlockTemplate,
+  payload: BlockTemplateUpdate,
+): boolean {
+  if (payload.name !== initial.name) {
+    return true;
+  }
+  const initialFields = resourceTemplateFields(initial.form_fields ?? []);
+  if (!stableEqual(payload.form_fields ?? [], initialFields ?? [])) {
+    return true;
+  }
+  if (payload.iac?.data_source !== initial.iac?.data_source?.id) {
+    return true;
+  }
+  if (payload.iac?.path !== initial.iac?.path) {
+    return true;
+  }
+
+  const initialValidator = initial.validator;
+  const payloadValidator = payload.validator;
+  if (payloadValidator === null || payloadValidator === undefined) {
+    return Boolean(initialValidator);
+  }
+  if (!initialValidator) {
+    return true;
+  }
+  if (payloadValidator.data_source !== initialValidator.data_source?.id) {
+    return true;
+  }
+  if (payloadValidator.path !== initialValidator.path) {
+    return true;
+  }
+  return !stableEqual(
+    payloadValidator.user_context ?? {},
+    initialValidator.user_context ?? {},
+  );
+}
+
 function TemplateForm({
   infraId,
   teamId,
   initial,
   submitting,
   error,
+  message,
   submitLabel,
   onCancel,
   onSubmit,
@@ -77,6 +120,7 @@ function TemplateForm({
   initial?: BlockTemplate;
   submitting: boolean;
   error?: unknown;
+  message?: string;
   submitLabel: string;
   onCancel: () => void;
   onSubmit: (payload: BlockTemplateCreate | BlockTemplateUpdate) => void;
@@ -423,7 +467,16 @@ function TemplateForm({
           </>
         ) : null}
       </section>
-      {error ? <ApiErrorBanner error={error} /> : null}
+      {error || message ? (
+        <div className="space-y-3">
+          {error ? <ApiErrorBanner error={error} /> : null}
+          {message ? (
+            <p className="text-sm text-amber-700" role="status">
+              {message}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {iacFiles.error ||
       selectedValidatorFile.error ||
       createFile.error ||
@@ -628,6 +681,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   const displayFields = resourceTemplateFields(template.form_fields ?? []);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [message, setMessage] = useState<string>();
   const listState = useListParams('name');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -653,9 +707,22 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
       await queryClient.invalidateQueries({
         queryKey: ['infras', infraId, 'block-templates'],
       });
+      setMessage(undefined);
       setEditing(false);
     },
   });
+
+  function stopEditing() {
+    update.reset();
+    setMessage(undefined);
+    setEditing(false);
+  }
+
+  function startEditing() {
+    update.reset();
+    setMessage(undefined);
+    setEditing(true);
+  }
 
   return (
     <>
@@ -665,7 +732,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             <button
               className="icn-button-secondary"
               disabled={!owner}
-              onClick={() => setEditing((value) => !value)}
+              onClick={() => (editing ? stopEditing() : startEditing())}
               title={
                 owner ? undefined : 'Only the infra owner can edit templates.'
               }
@@ -712,10 +779,21 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
               error={update.error}
               infraId={infraId}
               initial={template}
-              onCancel={() => setEditing(false)}
-              onSubmit={(payload) =>
-                update.mutate(payload as BlockTemplateUpdate)
-              }
+              message={message}
+              onCancel={stopEditing}
+              onSubmit={(payload) => {
+                if (
+                  !blockTemplateHasChanges(
+                    template,
+                    payload as BlockTemplateUpdate,
+                  )
+                ) {
+                  setMessage('No changes to save.');
+                  return;
+                }
+                setMessage(undefined);
+                update.mutate(payload as BlockTemplateUpdate);
+              }}
               submitLabel="Save template"
               submitting={update.isPending}
               teamId={infra.data?.team?.id ?? 0}
