@@ -8,14 +8,23 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
+type ContentsValidatorType string
+
+const (
+	ContentsValidatorNone       ContentsValidatorType = "none"
+	ContentsValidatorJSValidate ContentsValidatorType = "js_validate"
+)
+
 type DataFile struct {
-	ID       int64
-	Path     string
-	Data     []byte
-	Checksum string
+	ID                int64
+	Path              string
+	Data              []byte
+	Checksum          string
+	ContentsValidator CodeValidator
 }
 
 func (d *DataFile) validatePath() error {
@@ -40,14 +49,44 @@ func (d DataFile) GetType() meta.EntityType { return meta.EntityTypeDataFile }
 func (d *DataFile) Validate() error {
 	errs := meta.NewEntityValidationError("Data File")
 	if err := d.validatePath(); err != nil {
-		errs := meta.NewEntityValidationError("Data File")
 		errs.AddError(err)
-		return errs.Err()
+	}
+	if err := d.validateContents(); err != nil {
+		errs.AddError(err)
 	}
 	if err := d.CalculateChecksum(); err != nil {
 		errs.AddError(err)
 	}
 	return errs.Err()
+}
+
+func (d *DataFile) validateContents() error {
+	if d.ContentsValidator == nil {
+		return nil
+	}
+	return d.ContentsValidator.ValidateCode()
+}
+
+func (d *DataFile) SetContentsValidator(validatorType ContentsValidatorType) error {
+	switch validatorType {
+	case ContentsValidatorNone, "":
+		d.ContentsValidator = nil
+	case ContentsValidatorJSValidate:
+		v, err := filevalidation.NewFileValidator(
+			filevalidation.ValidatorTypeJS,
+			meta.Link{},
+			d.Path,
+			d.Data,
+			filevalidation.ValidationContext{},
+		)
+		if err != nil {
+			return err
+		}
+		d.ContentsValidator = v
+	default:
+		return meta.NewEntityValErrorField("Data File", "validate_contents", "unknown validator type")
+	}
+	return nil
 }
 
 func (d *DataFile) CalculateChecksum() error {

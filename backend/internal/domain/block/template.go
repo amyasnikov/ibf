@@ -116,7 +116,13 @@ func (b BlockTemplate) ValidateValues(ctx context.Context, blk *Block) error {
 	if b.Validator == nil {
 		return nil
 	}
-	return b.Validator.ValidateValues(ctx, blk)
+	repr := newBlockRepr(*blk)
+	if err := b.Validator.ValidateValues(ctx, &repr); err != nil {
+		return err
+	}
+	blk.Name = repr.Name
+	blk.Values = repr.Values
+	return nil
 }
 
 func (b BlockTemplate) GetRelationFields() iter.Seq[RelationField] {

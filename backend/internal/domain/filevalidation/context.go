@@ -1,4 +1,4 @@
-package block
+package filevalidation
 
 import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -16,14 +16,4 @@ type BlockRepr struct {
 	Template meta.Link      `json:"template"`
 	Tenant   meta.Link      `json:"tenant"`
 	Values   map[string]any `json:"values"`
-}
-
-func newBlockRepr(blk Block) *BlockRepr {
-	return &BlockRepr{
-		ID:       blk.ID,
-		Name:     blk.Name,
-		Template: blk.Template.AsLink(),
-		Tenant:   blk.Tenant.AsLink(),
-		Values:   blk.Values,
-	}
 }

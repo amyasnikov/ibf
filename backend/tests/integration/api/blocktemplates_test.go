@@ -15,7 +15,9 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
@@ -298,12 +300,13 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndSearch() {
 
 func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	ctx := context.Background()
-	validatorFileID := s.createDataFile("validate.js", []byte("function validate(values, context) { return null; }"))
-	validator, err := domblock.NewValidator(
-		domblock.ValidatorTypeJS,
-		datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
-		datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
-		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
+	s.createDataFile("validate.js", []byte("function validate(values, context) { return null; }"))
+	validator, err := filevalidation.NewFileValidator(
+		filevalidation.ValidatorTypeJS,
+		meta.Link{ID: s.dataSourceID, Name: "modules"},
+		"validate.js",
+		[]byte("function validate(values, context) { return null; }"),
+		filevalidation.ValidationContext{UserContext: map[string]any{"env": "prod"}},
 	)
 	s.Require().NoError(err)
 	id := s.createBlockTemplateWithValidatorViaRepo(

@@ -104,6 +104,11 @@ func (s *DataFileService) Create(
 			Path: request.Path,
 			Data: []byte(request.Data),
 		}
+		if err := datafile.SetContentsValidator(
+			datasource.ContentsValidatorType(request.ValidateContents),
+		); err != nil {
+			return err
+		}
 		if err := datafile.Validate(); err != nil {
 			return err
 		}
@@ -181,6 +186,11 @@ func (s *DataFileService) Update(
 			if err := uow.DataFileRepo().FillContents(ctx, &datafile.Obj); err != nil {
 				return err
 			}
+		}
+		if err := datafile.Obj.SetContentsValidator(
+			datasource.ContentsValidatorType(request.ValidateContents),
+		); err != nil {
+			return err
 		}
 		if err := datafile.Obj.Validate(); err != nil {
 			return err

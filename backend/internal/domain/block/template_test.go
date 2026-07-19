@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/api"
 
 	"github.com/stretchr/testify/assert"
-
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 )
 
 type templateOption func(*BlockTemplate)
@@ -84,36 +84,42 @@ func (f fakeTemplateField) ValidateValue(value any) (any, error) {
 	return value, nil
 }
 
-type fakeValidationBackend struct {
+type fakeTemplateValidator struct {
 	err error
 }
 
-func (b fakeValidationBackend) Validate(string) error {
-	return b.err
+func (v fakeTemplateValidator) ValidateCode() error {
+	return v.err
 }
 
-func (b fakeValidationBackend) ValidateValues(
-	ctx context.Context,
-	code string,
-	validationContext ValidationContext,
-	blk *BlockRepr,
-) error {
+func (v fakeTemplateValidator) ValidateValues(context.Context, *filevalidation.BlockRepr) error {
 	return nil
 }
 
+func (v fakeTemplateValidator) GetType() filevalidation.ValidatorType {
+	return filevalidation.ValidatorTypeJS
+}
+
+func (v fakeTemplateValidator) GetDataSource() meta.Link {
+	return meta.Link{ID: 2, Name: "validators"}
+}
+
+func (v fakeTemplateValidator) GetPath() string {
+	return "validate.js"
+}
+
+func (v fakeTemplateValidator) GetContext() filevalidation.ValidationContext {
+	return filevalidation.ValidationContext{}
+}
+
+func (v fakeTemplateValidator) Warning() error {
+	return nil
+}
+
+func (v fakeTemplateValidator) SetAPIClient(api.APIClient) {}
+
 func newTemplateValidator(err error) Validator {
-	return &FileValidator{
-		vType: ValidatorTypeJS,
-		dataSource: datasource.GenericDataSource{
-			ID:   2,
-			Name: "validators",
-		},
-		file: datasource.DataFile{
-			Path: "validate.js",
-			Data: []byte("function validate() { return true }"),
-		},
-		backend: fakeValidationBackend{err: err},
-	}
+	return fakeTemplateValidator{err: err}
 }
 
 func TestBlockTemplateValidateName(t *testing.T) {
@@ -348,22 +354,4 @@ func TestBlockTemplateValidateValidator(t *testing.T) {
 			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
 	}
-}
-
-func TestMissingFileValidator(t *testing.T) {
-	t.Parallel()
-
-	validator, err := NewMissingFileValidator(
-		ValidatorTypeJS,
-		datasource.GenericDataSource{ID: 2, Name: "validators"},
-		"validate.js",
-		ValidationContext{},
-	)
-	assert.NoError(t, err)
-
-	template := newValidTemplate(withTemplateValidator(validator))
-
-	assert.NoError(t, template.Validate())
-	assert.ErrorContains(t, template.ValidateValues(context.Background(), &Block{}), "does not have validator file")
-	assert.ErrorContains(t, validator.Warning(), "does not have validator file")
 }

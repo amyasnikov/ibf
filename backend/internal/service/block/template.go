@@ -10,6 +10,7 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -523,11 +524,12 @@ func (s *BlockTemplateService) buildValidator(
 	if err != nil {
 		return nil, err
 	}
-	validator, err := domblock.NewValidator(
-		domblock.ValidatorType(vType),
-		source.Obj,
-		fileMeta.Obj,
-		domblock.ValidationContext{UserContext: validatorContext},
+	validator, err := filevalidation.NewFileValidator(
+		filevalidation.ValidatorType(vType),
+		source.Obj.AsLink(),
+		fileMeta.Obj.Path,
+		fileMeta.Obj.Data,
+		filevalidation.ValidationContext{UserContext: validatorContext},
 	)
 	if err != nil {
 		return nil, meta.NewEntityValErrorField("BlockTemplate", "validator.type", err.Error())
@@ -579,7 +581,7 @@ func mapValidator(validator domblock.Validator) *Validator {
 	}
 	res := &Validator{
 		Type:        string(validator.GetType()),
-		DataSource:  validator.GetDataSource().AsLink(),
+		DataSource:  validator.GetDataSource(),
 		Path:        validator.GetPath(),
 		UserContext: validator.GetContext().UserContext,
 	}

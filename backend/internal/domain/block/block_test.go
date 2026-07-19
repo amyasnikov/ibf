@@ -6,11 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 )
 
@@ -94,17 +93,17 @@ func (f fakeBlockField) ValidateValue(any) (any, error) {
 
 type fakeBlockValidator struct {
 	err    error
-	block  *Block
-	mutate func(*Block)
+	repr   *filevalidation.BlockRepr
+	mutate func(*filevalidation.BlockRepr)
 	values map[string]any
 }
 
-func (v *fakeBlockValidator) ValidateValues(_ context.Context, blk *Block) error {
-	v.block = blk
-	if blk != nil {
-		v.values = blk.Values
+func (v *fakeBlockValidator) ValidateValues(_ context.Context, repr *filevalidation.BlockRepr) error {
+	v.repr = repr
+	if repr != nil {
+		v.values = repr.Values
 		if v.mutate != nil {
-			v.mutate(blk)
+			v.mutate(repr)
 		}
 	}
 	return v.err
@@ -114,20 +113,20 @@ func (v *fakeBlockValidator) ValidateCode() error {
 	return nil
 }
 
-func (v *fakeBlockValidator) GetType() ValidatorType {
-	return ValidatorTypeJS
+func (v *fakeBlockValidator) GetType() filevalidation.ValidatorType {
+	return filevalidation.ValidatorTypeJS
 }
 
-func (v *fakeBlockValidator) GetDataSource() datasource.GenericDataSource {
-	return datasource.GenericDataSource{}
+func (v *fakeBlockValidator) GetDataSource() meta.Link {
+	return meta.Link{}
 }
 
 func (v *fakeBlockValidator) GetPath() string {
 	return ""
 }
 
-func (v *fakeBlockValidator) GetContext() ValidationContext {
-	return ValidationContext{}
+func (v *fakeBlockValidator) GetContext() filevalidation.ValidationContext {
+	return filevalidation.ValidationContext{}
 }
 
 func (v *fakeBlockValidator) Warning() error {
@@ -243,14 +242,14 @@ func TestBlockValidateAfterUsesDeduplicatedName(t *testing.T) {
 
 	err := block.Validate()
 	assert.NoError(t, err)
-	assert.Nil(t, validator.block)
+	assert.Nil(t, validator.repr)
 
 	err = block.ValidateAfter(context.Background())
 
 	assert.NoError(t, err)
 	assert.Equal(t, "network_abc", block.Name)
-	if assert.NotNil(t, validator.block) {
-		assert.Equal(t, "network_abc", validator.block.Name)
+	if assert.NotNil(t, validator.repr) {
+		assert.Equal(t, "network_abc", validator.repr.Name)
 	}
 }
 
@@ -277,7 +276,7 @@ func TestBlockValidateAfter(t *testing.T) {
 
 		err := block.Validate()
 		assert.NoError(t, err)
-		assert.Nil(t, validator.block)
+		assert.Nil(t, validator.repr)
 		assert.Equal(t, map[string]any{
 			"region": "eu-central-1",
 			"count":  2.0,
@@ -286,7 +285,9 @@ func TestBlockValidateAfter(t *testing.T) {
 		err = block.ValidateAfter(context.Background())
 		assert.NoError(t, err)
 		assert.False(t, block.RequiresValidation)
-		assert.Equal(t, &block, validator.block)
+		if assert.NotNil(t, validator.repr) {
+			assert.Equal(t, "network-prod_1", validator.repr.Name)
+		}
 		assert.Equal(t, map[string]any{
 			"region": "eu-central-1",
 			"count":  2.0,
@@ -303,8 +304,8 @@ func TestBlockValidateAfter(t *testing.T) {
 					NumberField{BaseField: BaseField{Name: "count"}, Min: new(float64(2))},
 				),
 				withTemplateValidator(&fakeBlockValidator{
-					mutate: func(blk *Block) {
-						blk.Values["count"] = 1.0
+					mutate: func(repr *filevalidation.BlockRepr) {
+						repr.Values["count"] = 1.0
 					},
 				}),
 			)),

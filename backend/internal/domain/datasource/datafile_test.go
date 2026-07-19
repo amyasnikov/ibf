@@ -194,3 +194,59 @@ func TestDataFileHasChanged(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, changed)
 }
+
+func TestDataFileSetContentsValidator(t *testing.T) {
+	t.Parallel()
+
+	t.Run("none clears validator", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile()
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorJSValidate))
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorNone))
+		assert.Nil(t, df.ContentsValidator)
+	})
+
+	t.Run("empty clears validator", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile()
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorJSValidate))
+		assert.NoError(t, df.SetContentsValidator(""))
+		assert.Nil(t, df.ContentsValidator)
+	})
+
+	t.Run("unknown type", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile()
+		err := df.SetContentsValidator("unknown")
+		meta.AssertValidationErrorContains(t, err, "unknown validator type")
+	})
+
+	t.Run("valid javascript", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile(withData([]byte("function validate() { return true; }")))
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorJSValidate))
+		assert.NoError(t, df.Validate())
+	})
+
+	t.Run("invalid javascript", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile(withData([]byte("function validate(")))
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorJSValidate))
+		err := df.Validate()
+		meta.AssertValidationErrorContains(t, err, "invalid javascript")
+	})
+
+	t.Run("missing validate function", func(t *testing.T) {
+		t.Parallel()
+
+		df := newValidDataFile(withData([]byte("const helper = function() {};")))
+		assert.NoError(t, df.SetContentsValidator(ContentsValidatorJSValidate))
+		err := df.Validate()
+		meta.AssertValidationErrorContains(t, err, "validator must define validate(block, context) function")
+	})
+}

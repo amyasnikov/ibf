@@ -187,6 +187,89 @@ func TestDataFileService_Create(t *testing.T) {
 	assert.NotEmpty(t, created.Checksum)
 }
 
+func TestDataFileService_CreateWithValidateContents(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	dsID := int64(10)
+
+	repo := fakeDataFileRepo{
+		createFunc: func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error) {
+			datafile.ID = 55
+			return meta.NewMeta(datafile, now, now), nil
+		},
+	}
+	dsRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return newLocalDataSourceMeta(id, now), nil
+		},
+	}
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	_, err := service.Create(ctx, superuserCaller, dsID, DataFileCreateRequest{
+		Path:             "validate.js",
+		Data:             "function validate() { return true; }",
+		ValidateContents: string(datasource.ContentsValidatorJSValidate),
+	})
+	assert.NoError(t, err)
+
+	_, err = service.Create(ctx, superuserCaller, dsID, DataFileCreateRequest{
+		Path:             "broken.js",
+		Data:             "function validate(",
+		ValidateContents: string(datasource.ContentsValidatorJSValidate),
+	})
+	meta.AssertValidationErrorContains(t, err, "invalid javascript")
+}
+
+func TestDataFileService_UpdateWithValidateContents(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now()
+	dsID := int64(5)
+
+	repo := fakeDataFileRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+			df := datasource.DataFile{ID: id, Path: "validate.js", Data: []byte("old")}
+			return newDataFileMeta(df, dsID, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
+			return nil
+		},
+	}
+	dsRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return newLocalDataSourceMeta(id, now), nil
+		},
+	}
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	newData := "function validate() { return true; }"
+	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{
+		Data:             &newData,
+		ValidateContents: string(datasource.ContentsValidatorJSValidate),
+	})
+	assert.NoError(t, err)
+
+	broken := "function validate("
+	err = service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{
+		Data:             &broken,
+		ValidateContents: string(datasource.ContentsValidatorJSValidate),
+	})
+	meta.AssertValidationErrorContains(t, err, "invalid javascript")
+}
+
 func TestDataFileService_CreateRejectsNonLocalDataSource(t *testing.T) {
 	t.Parallel()
 

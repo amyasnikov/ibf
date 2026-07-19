@@ -18,6 +18,7 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	svcblock "github.com/amyasnikov/iacinator/internal/service/block"
@@ -429,27 +430,24 @@ func (r scannedBlockTemplate) toValidator(validationContext map[string]any) (dom
 	if r.validatorDataSourceID == nil || r.validatorPath == "" {
 		return nil, nil
 	}
-	source := datasource.GenericDataSource{
+	source := meta.Link{
 		ID:   *r.validatorDataSourceID,
 		Name: stringPtrValue(r.validatorDataSourceName),
 	}
-	validatorContext := domblock.ValidationContext{UserContext: validationContext}
+	validatorContext := filevalidation.ValidationContext{UserContext: validationContext}
 	if r.validatorFileID == nil {
-		return domblock.NewMissingFileValidator(
-			domblock.ValidatorType(r.validatorType),
+		return filevalidation.NewMissingFileValidator(
+			filevalidation.ValidatorType(r.validatorType),
 			source,
 			r.validatorPath,
 			validatorContext,
 		)
 	}
-	return domblock.NewValidator(
-		domblock.ValidatorType(r.validatorType),
+	return filevalidation.NewFileValidator(
+		filevalidation.ValidatorType(r.validatorType),
 		source,
-		datasource.DataFile{
-			ID:   *r.validatorFileID,
-			Path: r.validatorPath,
-			Data: r.validatorFileData,
-		},
+		r.validatorPath,
+		r.validatorFileData,
 		validatorContext,
 	)
 }

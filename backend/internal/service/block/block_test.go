@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -268,20 +268,17 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	var gotInfraID, gotTenantID int64
 	var gotLimit int
 	var created domblock.Block
-	validator, err := domblock.NewValidator(
-		domblock.ValidatorTypeJS,
-		datasource.GenericDataSource{ID: 11, Name: "validators"},
-		datasource.DataFile{
-			ID:   12,
-			Path: "validate.js",
-			Data: []byte(`
+	validator, err := filevalidation.NewFileValidator(
+		filevalidation.ValidatorTypeJS,
+		meta.Link{ID: 11, Name: "validators"},
+		"validate.js",
+		[]byte(`
 				function validate(block) {
 					block.name = "router";
 					block.values.region = "eu-west-1";
 				}
 			`),
-		},
-		domblock.ValidationContext{},
+		filevalidation.ValidationContext{},
 	)
 	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()

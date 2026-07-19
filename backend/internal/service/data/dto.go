@@ -51,8 +51,9 @@ type DataFileFull struct {
 }
 
 type DataFileCreateRequest struct {
-	Path string `json:"path" binding:"required"`
-	Data string `json:"data" binding:"required"`
+	Path             string `json:"path" binding:"required"`
+	Data             string `json:"data" binding:"required"`
+	ValidateContents string `json:"validate_contents"`
 }
 
 type DataFileCreateResponse struct {
@@ -62,6 +63,7 @@ type DataFileCreateResponse struct {
 }
 
 type DataFileUpdateRequest struct {
-	Path *string `json:"path"`
-	Data *string `json:"data"`
+	Path             *string `json:"path"`
+	Data             *string `json:"data"`
+	ValidateContents string  `json:"validate_contents"`
 }

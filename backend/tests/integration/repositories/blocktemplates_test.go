@@ -12,6 +12,7 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
@@ -114,11 +115,12 @@ func (s *BlockTemplateRepositorySuite) TestValidatorByDataSourceAndPath() {
 			[]byte("function validate(values, context) { return null; }"),
 		)
 		tmpl := s.newBlockTemplate("database", []domblock.Field{})
-		validator, err := domblock.NewValidator(
-			domblock.ValidatorTypeJS,
-			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
-			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
-			domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
+		validator, err := filevalidation.NewFileValidator(
+			filevalidation.ValidatorTypeJS,
+			meta.Link{ID: s.dataSourceID, Name: "modules"},
+			"validate.js",
+			[]byte("function validate(values, context) { return null; }"),
+			filevalidation.ValidationContext{UserContext: map[string]any{"env": "prod"}},
 		)
 		s.Require().NoError(err)
 		tmpl.Validator = validator
@@ -129,7 +131,7 @@ func (s *BlockTemplateRepositorySuite) TestValidatorByDataSourceAndPath() {
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.Require().NotNil(got.Obj.Validator)
-		s.Equal(domblock.ValidatorTypeJS, got.Obj.Validator.GetType())
+		s.Equal(filevalidation.ValidatorTypeJS, got.Obj.Validator.GetType())
 		s.Equal(s.dataSourceID, got.Obj.Validator.GetDataSource().ID)
 		s.Equal("validate.js", got.Obj.Validator.GetPath())
 		s.Equal(map[string]any{"env": "prod"}, got.Obj.Validator.GetContext().UserContext)
@@ -145,11 +147,12 @@ func (s *BlockTemplateRepositorySuite) TestGetByIDReturnsMissingFileValidator() 
 			[]byte("function validate(values, context) { return null; }"),
 		)
 		tmpl := s.newBlockTemplate("database", []domblock.Field{})
-		validator, err := domblock.NewValidator(
-			domblock.ValidatorTypeJS,
-			datasource.GenericDataSource{ID: s.dataSourceID, Name: "modules"},
-			datasource.DataFile{ID: validatorFileID, Path: "validate.js"},
-			domblock.ValidationContext{},
+		validator, err := filevalidation.NewFileValidator(
+			filevalidation.ValidatorTypeJS,
+			meta.Link{ID: s.dataSourceID, Name: "modules"},
+			"validate.js",
+			[]byte("function validate(values, context) { return null; }"),
+			filevalidation.ValidationContext{},
 		)
 		s.Require().NoError(err)
 		tmpl.Validator = validator

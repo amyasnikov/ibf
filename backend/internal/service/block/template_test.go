@@ -11,6 +11,7 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -179,11 +180,11 @@ func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	validator, err := domblock.NewMissingFileValidator(
-		domblock.ValidatorTypeJS,
-		datasource.GenericDataSource{ID: 11, Name: "validators"},
+	validator, err := filevalidation.NewMissingFileValidator(
+		filevalidation.ValidatorTypeJS,
+		meta.Link{ID: 11, Name: "validators"},
 		"validate.js",
-		domblock.ValidationContext{},
+		filevalidation.ValidationContext{},
 	)
 	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()
@@ -214,18 +215,15 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	validator, err := domblock.NewValidator(
-		domblock.ValidatorTypeJS,
-		datasource.GenericDataSource{
+	validator, err := filevalidation.NewFileValidator(
+		filevalidation.ValidatorTypeJS,
+		meta.Link{
 			ID:   11,
 			Name: "validators",
 		},
-		datasource.DataFile{
-			ID:   12,
-			Path: "validate.js",
-			Data: []byte("function validate() { return true; }"),
-		},
-		domblock.ValidationContext{UserContext: map[string]any{"env": "prod"}},
+		"validate.js",
+		[]byte("function validate() { return true; }"),
+		filevalidation.ValidationContext{UserContext: map[string]any{"env": "prod"}},
 	)
 	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()
@@ -273,11 +271,11 @@ func TestBlockTemplateService_GetByIDMapsMissingValidatorWarning(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	validator, err := domblock.NewMissingFileValidator(
-		domblock.ValidatorTypeJS,
-		datasource.GenericDataSource{ID: 11, Name: "validators"},
+	validator, err := filevalidation.NewMissingFileValidator(
+		filevalidation.ValidatorTypeJS,
+		meta.Link{ID: 11, Name: "validators"},
 		"validate.js",
-		domblock.ValidationContext{},
+		filevalidation.ValidationContext{},
 	)
 	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()
