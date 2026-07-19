@@ -63,11 +63,17 @@ export function EmptyState({
 
 export function DetailGrid({
   items,
+  className,
 }: {
   items: { label: string; value: ReactNode }[];
+  className?: string;
 }) {
   return (
-    <dl className="grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2">
+    <dl
+      className={['grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2', className]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {items.map((item) => (
         <div key={item.label}>
           <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">

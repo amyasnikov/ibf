@@ -17,12 +17,7 @@ import {
   toEntityPage,
 } from '../../components/entity-picker';
 import { displayName, formatDate } from '../../components/format';
-import {
-  DetailGrid,
-  EmptyState,
-  PageContent,
-  Panel,
-} from '../../components/page';
+import { EmptyState, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import {
   Pagination,
@@ -47,10 +42,8 @@ import {
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
-import {
-  TemplateFieldEditor,
-  TemplateFieldsView,
-} from './template-field-editor';
+import { TemplateFieldEditor } from './template-field-editor';
+import { BlockTemplateReadOnlyContent } from './template-summary';
 import { ValidatorFileSection } from './validator-file-section';
 
 function routeId(value: string | undefined): number {
@@ -800,46 +793,10 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             />
           </Panel>
         ) : (
-          <>
-            <div className="max-w-5xl space-y-6">
-              <Panel title="Summary">
-                <DetailGrid
-                  items={[
-                    { label: 'Infra', value: template.infra?.name },
-                    {
-                      label: 'IaC data source',
-                      value: template.iac?.data_source?.name,
-                    },
-                    { label: 'IaC path', value: template.iac?.path },
-                    {
-                      label: 'Validator',
-                      value: template.validator?.type ?? 'None',
-                    },
-                    {
-                      label: 'Validator path',
-                      value: template.validator?.path,
-                    },
-                    {
-                      label: 'Form field count',
-                      value: template.form_fields?.length ?? 0,
-                    },
-                  ]}
-                />
-              </Panel>
-              {template.validator?.error ? (
-                <ApiErrorBanner error={new Error(template.validator.error)} />
-              ) : null}
-              <Panel title="Form fields">
-                {displayFields ? (
-                  <TemplateFieldsView fields={displayFields} />
-                ) : (
-                  <p className="p-5 text-sm text-red-700" role="alert">
-                    This template contains an unsupported form field.
-                  </p>
-                )}
-              </Panel>
-            </div>
-          </>
+          <BlockTemplateReadOnlyContent
+            displayFields={displayFields}
+            template={template}
+          />
         )}
         <Panel title="Resource blocks using this template">
           {!owner ? (
