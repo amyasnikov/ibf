@@ -18,7 +18,7 @@ export function PageHeader({
   metadata,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   breadcrumbs?: Breadcrumb[];
   badge?: { label: string; tone?: StatusTone };
   actions?: ReactNode;

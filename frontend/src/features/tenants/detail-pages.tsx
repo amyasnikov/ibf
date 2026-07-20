@@ -164,17 +164,44 @@ function LoadedTenantDetail({
         }
         badge={{ label: role, tone: roleTone(role) }}
         breadcrumbs={[
-          { label: 'Tenants', to: '/tenants' },
-          { label: tenant.data.name ?? `#${tenantId}` },
+          { label: 'Infras', to: '/infras' },
+          {
+            label: infra.data.name ?? `Infra #${infra.data.id}`,
+            to: `/infras/${infra.data.id}/overview`,
+          },
+          { label: 'Tenants', to: `/infras/${infra.data.id}/tenants` },
+          { label: tenant.data.name ?? `Tenant #${tenantId}` },
         ]}
-        description={`Granted to: ${tenant.data.granted_to?.name ?? 'No team'} · Default provider: ${tenant.data.default_provider?.name ?? 'None'}`}
+        description={
+          <>
+            Granted to:{' '}
+            {tenant.data.granted_to?.id ? (
+              <Link
+                className="icn-link"
+                to={`/admin/teams/${tenant.data.granted_to.id}`}
+              >
+                {tenant.data.granted_to.name ?? `#${tenant.data.granted_to.id}`}
+              </Link>
+            ) : (
+              'No team'
+            )}
+            {' · '}Default provider:{' '}
+            {tenant.data.default_provider?.id ? (
+              <Link
+                className="icn-link"
+                to={`/providers/${tenant.data.default_provider.id}`}
+              >
+                {tenant.data.default_provider.name ??
+                  `#${tenant.data.default_provider.id}`}
+              </Link>
+            ) : (
+              'None'
+            )}
+          </>
+        }
         metadata={
           <span>
-            Infra:{' '}
-            <Link className="icn-link" to={`/infras/${infra.data.id}/overview`}>
-              {infra.data.name ?? `#${infra.data.id}`}
-            </Link>{' '}
-            · Created {formatDate(tenant.data.created_at)} · Last updated{' '}
+            Created {formatDate(tenant.data.created_at)} · Last updated{' '}
             {formatDate(tenant.data.updated_at)} · Last diff{' '}
             {formatDate(tenant.data.last_diff_at)}
           </span>
