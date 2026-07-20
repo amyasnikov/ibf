@@ -43,6 +43,7 @@ import {
   updateInfra,
   type ListParams,
 } from './api';
+import { InfraDeduplicationFields } from './infra-deduplication-fields';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
 
@@ -94,8 +95,8 @@ export function InfraListPage() {
       render: (infra) => infra.executable ?? 'Detail only',
     },
     {
-      key: 'dedup',
-      label: 'Dedup',
+      key: 'deduplication',
+      label: 'Deduplication',
       render: (infra) =>
         `${infra.dedup_is_suffix ? 'Suffix' : 'Prefix'} · ${infra.dedup_length ?? '—'}`,
     },
@@ -234,27 +235,7 @@ function InfraFields({ teamPicker }: { teamPicker: EntityPickerProps }) {
           required
         />
       </label>
-      <label>
-        <span className="icn-label">
-          Dedup length
-          <RequiredMark />
-        </span>
-        <input
-          className="icn-input"
-          defaultValue="3"
-          max="5"
-          min="1"
-          name="dedup_length"
-          required
-          type="number"
-        />
-      </label>
-      <label className="flex items-center gap-3 self-end rounded-md border border-slate-200 px-3 py-2">
-        <input name="dedup_is_suffix" type="checkbox" />
-        <span className="text-sm font-medium text-slate-800">
-          Use suffix deduplication
-        </span>
-      </label>
+      <InfraDeduplicationFields />
     </div>
   );
 }
@@ -847,6 +828,16 @@ export function InfraSettingsPage() {
           }}
         >
           <div className="grid gap-5 sm:grid-cols-2">
+            <label>
+              <span className="icn-label">Name</span>
+              <input
+                className="icn-input"
+                defaultValue={infra.data.name}
+                disabled={!owner || !editing}
+                name="name"
+                required
+              />
+            </label>
             <label htmlFor="infra-settings-owner-team">
               <span className="icn-label">Owner team</span>
               <EntityPicker
@@ -856,16 +847,6 @@ export function InfraSettingsPage() {
                 id="infra-settings-owner-team"
                 name="team"
                 selectedOption={selectedTeam}
-                required
-              />
-            </label>
-            <label>
-              <span className="icn-label">Name</span>
-              <input
-                className="icn-input"
-                defaultValue={infra.data.name}
-                disabled={!owner || !editing}
-                name="name"
                 required
               />
             </label>
@@ -888,30 +869,11 @@ export function InfraSettingsPage() {
                 required
               />
             </label>
-            <label>
-              <span className="icn-label">Dedup length</span>
-              <input
-                className="icn-input"
-                defaultValue={infra.data.dedup_length}
-                disabled={!owner || !editing}
-                max="5"
-                min="1"
-                name="dedup_length"
-                required
-                type="number"
-              />
-            </label>
-            <label className="flex items-center gap-3 rounded-md border border-slate-200 px-3 py-2">
-              <input
-                defaultChecked={infra.data.dedup_is_suffix}
-                disabled={!owner || !editing}
-                name="dedup_is_suffix"
-                type="checkbox"
-              />
-              <span className="text-sm font-medium text-slate-800">
-                Use suffix deduplication
-              </span>
-            </label>
+            <InfraDeduplicationFields
+              defaultIsSuffix={infra.data.dedup_is_suffix}
+              defaultLength={infra.data.dedup_length}
+              disabled={!owner || !editing}
+            />
           </div>
           {update.error ? <ApiErrorBanner error={update.error} /> : null}
           {update.isSuccess ? (
