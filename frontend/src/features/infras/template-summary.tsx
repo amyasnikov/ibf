@@ -25,7 +25,7 @@ function SummaryValue({
     return <>—</>;
   }
   const content = mono ? (
-    <span className="font-mono text-xs">{children}</span>
+    <span className="font-mono">{children}</span>
   ) : (
     children
   );
@@ -33,7 +33,7 @@ function SummaryValue({
     return <>{content}</>;
   }
   return (
-    <Link className={`icn-link${mono ? ' font-mono text-xs' : ''}`} to={to}>
+    <Link className={`icn-link${mono ? ' font-mono' : ''}`} to={to}>
       {children}
     </Link>
   );
@@ -54,10 +54,25 @@ function dataSourcePathLink(
   return `/datasources/${dataSourceId}/files?${params}`;
 }
 
+function formatSourceValue(
+  sourceName: string | undefined,
+  path: string | undefined,
+): string | undefined {
+  if (!sourceName && !path) return undefined;
+  if (!sourceName) return path;
+  if (!path) return sourceName;
+  return `${sourceName}:${path}`;
+}
+
 function IaCModulePanel({ template }: { template: BlockTemplate }) {
   const infraId = template.infra?.id;
   const dataSourceId = template.iac?.data_source?.id;
+  const sourceName = template.iac?.data_source?.name;
   const iacPath = template.iac?.path;
+  const sourceValue = formatSourceValue(sourceName, iacPath);
+  const sourceLink =
+    dataSourcePathLink(dataSourceId, iacPath) ??
+    dataSourceFilesLink(dataSourceId);
 
   return (
     <Panel title="IaC module">
@@ -74,18 +89,10 @@ function IaCModulePanel({ template }: { template: BlockTemplate }) {
             ),
           },
           {
-            label: 'Data source',
+            label: 'Source',
             value: (
-              <SummaryValue to={dataSourceFilesLink(dataSourceId)}>
-                {template.iac?.data_source?.name}
-              </SummaryValue>
-            ),
-          },
-          {
-            label: 'Module path',
-            value: (
-              <SummaryValue mono to={dataSourcePathLink(dataSourceId, iacPath)}>
-                {iacPath}
+              <SummaryValue mono to={sourceLink}>
+                {sourceValue}
               </SummaryValue>
             ),
           },

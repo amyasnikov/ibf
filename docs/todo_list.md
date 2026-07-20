@@ -24,13 +24,11 @@
 * provider type schema sync - only "providers" makes sense, resources take too much space and no sense in the app
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
-* http://127.0.0.1:5173/infras/1/providers -  UI path shows *Infras > mikrotik* which is weird, mikrotik is a provider type. Moreover, this label does not change if I switch the tab (to resource blocks for instance)
 
-* Tenant detail view - infra link should be more visible
+
 * Blocks list under a tenant. Resource Template is not clickable, must be a link.
 * Caustomer should be able to see data files of a block template
 
-* Resource Template detail view. Data source is not a link as well. Plus local path should be a link to files list with a prefix equal to that path
 * Diff and apply UX is weeeeeird. When waiting for a new diff the old one should disappear, it looks confusing.
 * Apply is super silent + does not update the diff. It should be something like a spinner and "APPLIED" inscription when the jobs gets completed. The diff must be updated as well.
 * when a Job is in progress a spinner should appear instead of diff
