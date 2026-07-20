@@ -473,7 +473,6 @@ export function InfraTenantsPage() {
   const [creating, setCreating] = useState(false);
   const listState = useListParams('name');
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const infra = useQuery({
     queryKey: infraKeys.detail(infraId),
     queryFn: () => getInfra(infraId),
@@ -492,7 +491,7 @@ export function InfraTenantsPage() {
         queryKey: ['infras', infraId, 'tenants'],
       });
       setCreating(false);
-      if (created.id) navigate(`/tenants/${created.id}/blocks`);
+      if (created.name) listState.setSearch(created.name);
     },
   });
 

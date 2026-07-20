@@ -25,7 +25,6 @@
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
 * http://127.0.0.1:5173/infras/1/providers -  UI path shows *Infras > mikrotik* which is weird, mikrotik is a provider type. Moreover, this label does not change if I switch the tab (to resource blocks for instance)
-* When tenant is created UI is switched to tenant detail view which is outside of infra. This is inconvenient, a user likely wants to proceed with infra provisioning.
 
 * Tenant detail view - infra link should be more visible
 * Blocks list under a tenant. Resource Template is not clickable, must be a link.

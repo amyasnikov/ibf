@@ -116,7 +116,9 @@ export function listTenants(
   return apiRequest(withQuery('/tenants', { ...params, infra_id: infraId }));
 }
 
-export function createTenant(payload: TenantCreate): Promise<{ id?: number }> {
+export function createTenant(
+  payload: TenantCreate,
+): Promise<{ id?: number; name?: string }> {
   return postJson('/tenants', payload);
 }
 
