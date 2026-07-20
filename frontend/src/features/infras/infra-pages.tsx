@@ -43,6 +43,11 @@ import {
   updateInfra,
   type ListParams,
 } from './api';
+import {
+  DEDUPLICATOR_PREFIX_SUFFIX_HINT,
+  tenantDeduplicatorInputProps,
+} from './deduplication-hint';
+import { FieldHint, TenantDeduplicatorHint } from './deduplication-hint-ui';
 import { InfraDeduplicationFields } from './infra-deduplication-fields';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
@@ -543,11 +548,18 @@ export function InfraTenantsPage() {
                 <input className="icn-input" name="name" required />
               </label>
               <label>
-                <span className="icn-label">
+                <span className="icn-label inline-flex items-center gap-1.5">
                   Deduplicator
                   <RequiredMark />
+                  <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
                 </span>
-                <input className="icn-input" name="deduplicator" required />
+                <input
+                  className="icn-input"
+                  name="deduplicator"
+                  required
+                  {...tenantDeduplicatorInputProps(infra.data)}
+                />
+                <TenantDeduplicatorHint infra={infra.data} />
               </label>
               <label htmlFor="infra-tenant-granted-team">
                 <span className="icn-label">Granted team</span>

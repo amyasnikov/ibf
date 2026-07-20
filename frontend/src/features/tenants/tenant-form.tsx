@@ -29,6 +29,14 @@ import {
   updateTenant,
 } from './api';
 import { canManage, type TenantRole } from './model';
+import {
+  DEDUPLICATOR_PREFIX_SUFFIX_HINT,
+  tenantDeduplicatorInputProps,
+} from '../infras/deduplication-hint';
+import {
+  FieldHint,
+  TenantDeduplicatorHint,
+} from '../infras/deduplication-hint-ui';
 
 function optionalID(form: FormData, name: string): number | undefined {
   const value = Number(form.get(name));
@@ -126,19 +134,17 @@ export function TenantCreateDialog({
             <input className="icn-input" name="name" required />
           </label>
           <label>
-            <span className="icn-label">Deduplicator</span>
+            <span className="icn-label inline-flex items-center gap-1.5">
+              Deduplicator
+              <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
+            </span>
             <input
               className="icn-input"
-              maxLength={infra?.dedup_length}
-              minLength={infra?.dedup_length}
               name="deduplicator"
               required
+              {...tenantDeduplicatorInputProps(infra)}
             />
-            <span className="mt-1 block text-xs text-slate-500">
-              {infra?.dedup_length
-                ? `Exactly ${infra.dedup_length} characters.`
-                : 'Length is defined by the selected infra.'}
-            </span>
+            <TenantDeduplicatorHint infra={infra} />
           </label>
           <label htmlFor="tenant-create-team">
             <span className="icn-label">Granted to team</span>
@@ -345,16 +351,19 @@ export function TenantSettingsPanel({
               />
             </label>
             <label>
-              <span className="icn-label">Deduplicator</span>
+              <span className="icn-label inline-flex items-center gap-1.5">
+                Deduplicator
+                <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
+              </span>
               <input
                 className="icn-input"
                 disabled={!editing}
-                maxLength={infra.dedup_length}
-                minLength={infra.dedup_length}
                 onChange={(event) => setDeduplicator(event.target.value)}
                 required
                 value={deduplicator}
+                {...tenantDeduplicatorInputProps(infra)}
               />
+              <TenantDeduplicatorHint infra={infra} />
             </label>
             <label htmlFor="tenant-settings-team">
               <span className="icn-label">Granted to team</span>

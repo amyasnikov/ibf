@@ -1,22 +1,6 @@
-import { Info } from 'lucide-react';
-
+import { DEDUPLICATOR_PREFIX_SUFFIX_HINT } from './deduplication-hint';
+import { FieldHint } from './deduplication-hint-ui';
 import { RequiredMark } from './shared';
-
-const PREFIX_SUFFIX_HINT =
-  'Tenant deduplicator will be added to the beginning (prefix) or the end (suffix) of the name of a resource block.';
-
-function FieldHint({ text }: { text: string }) {
-  return (
-    <button
-      aria-label={text}
-      className="inline-flex text-slate-400 transition hover:text-slate-600 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
-      title={text}
-      type="button"
-    >
-      <Info aria-hidden="true" className="size-3.5" />
-    </button>
-  );
-}
 
 type PrefixSuffixToggleProps = {
   defaultIsSuffix?: boolean;
@@ -83,7 +67,7 @@ export function InfraDeduplicationFields({
           disabled={disabled}
           name="dedup_is_suffix"
         />
-        <FieldHint text={PREFIX_SUFFIX_HINT} />
+        <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
       </div>
       <label>
         <span className="icn-label">
