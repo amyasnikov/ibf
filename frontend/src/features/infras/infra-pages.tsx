@@ -12,6 +12,7 @@ import {
   toEntityPage,
   type EntityPickerProps,
 } from '../../components/entity-picker';
+import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
 import {
   DetailGrid,
@@ -86,7 +87,7 @@ export function InfraListPage() {
       key: 'team',
       label: 'Team',
       sortKey: 'team_id',
-      render: (infra) => displayName(infra.team?.name),
+      render: (infra) => <EntityRefLink entity="team" item={infra.team} />,
     },
     {
       key: 'type',
@@ -95,15 +96,16 @@ export function InfraListPage() {
       render: (infra) => infra.type ?? '—',
     },
     {
-      key: 'executable',
-      label: 'Executable',
-      render: (infra) => infra.executable ?? 'Detail only',
-    },
-    {
-      key: 'deduplication',
-      label: 'Deduplication',
+      key: 'tenants',
+      label: 'Tenants',
       render: (infra) =>
-        `${infra.dedup_is_suffix ? 'Suffix' : 'Prefix'} · ${infra.dedup_length ?? '—'}`,
+        infra.id ? (
+          <Link className="icn-link" to={`/infras/${infra.id}/tenants`}>
+            {infra.tenant_count ?? 0}
+          </Link>
+        ) : (
+          (infra.tenant_count ?? 0)
+        ),
     },
     {
       key: 'role',
@@ -423,7 +425,10 @@ export function InfraOverviewPage() {
         <Panel title="Summary">
           <DetailGrid
             items={[
-              { label: 'Team', value: infra.data.team?.name },
+              {
+                label: 'Team',
+                value: <EntityRefLink entity="team" item={infra.data.team} />,
+              },
               { label: 'Type', value: infra.data.type },
               { label: 'Executable', value: infra.data.executable },
               {
@@ -673,13 +678,19 @@ export function InfraTenantsPage() {
                 {
                   key: 'granted',
                   label: 'Granted team',
-                  render: (tenant) => displayName(tenant.granted_to?.name),
+                  render: (tenant) => (
+                    <EntityRefLink entity="team" item={tenant.granted_to} />
+                  ),
                 },
                 {
                   key: 'provider',
                   label: 'Default provider',
-                  render: (tenant) =>
-                    displayName(tenant.default_provider?.name),
+                  render: (tenant) => (
+                    <EntityRefLink
+                      entity="provider"
+                      item={tenant.default_provider}
+                    />
+                  ),
                 },
                 {
                   key: 'last-diff',

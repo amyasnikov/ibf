@@ -3551,6 +3551,7 @@ export interface components {
             id?: number;
             name?: string;
             team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            tenant_count?: number;
             type?: string;
             updated_at?: string;
         };

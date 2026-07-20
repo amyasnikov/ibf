@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import type { Infra, Tenant, User } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
+import { EntityRefLink } from '../../components/entity-link';
 import { formatDate } from '../../components/format';
 import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
@@ -134,7 +135,7 @@ export function AvailableTenantsPage() {
     {
       key: 'infra',
       label: 'Infra',
-      render: (tenant) => tenant.infra?.name ?? `#${tenant.infra?.id ?? '—'}`,
+      render: (tenant) => <EntityRefLink entity="infra" item={tenant.infra} />,
     },
     {
       key: 'role',
@@ -245,7 +246,7 @@ export function TenantListPage() {
       key: 'infra',
       label: 'Infra',
       sortKey: 'infra_id',
-      render: (tenant) => tenant.infra?.name ?? `#${tenant.infra?.id ?? '—'}`,
+      render: (tenant) => <EntityRefLink entity="infra" item={tenant.infra} />,
     },
     {
       key: 'role',
@@ -262,12 +263,16 @@ export function TenantListPage() {
     {
       key: 'grant',
       label: 'Granted to',
-      render: (tenant) => tenant.granted_to?.name ?? '—',
+      render: (tenant) => (
+        <EntityRefLink entity="team" item={tenant.granted_to} />
+      ),
     },
     {
       key: 'provider',
       label: 'Default provider',
-      render: (tenant) => tenant.default_provider?.name ?? '—',
+      render: (tenant) => (
+        <EntityRefLink entity="provider" item={tenant.default_provider} />
+      ),
     },
     {
       key: 'last-diff',

@@ -42,6 +42,7 @@ type Infra struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
+	TenantCount   int       `json:"tenant_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }

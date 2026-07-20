@@ -10,6 +10,8 @@ import { CodeEditor } from '../../components/structured-editor';
 import { getFile } from '../datasources/api';
 import { listDataFiles } from './api';
 import { TemplateFieldsView } from './template-field-editor';
+import { dataSourceFilesLink, dataSourcePathLink } from './template-source';
+import { TemplateIaCSourceLink } from './template-iac-source-link';
 import { VALIDATOR_EDITOR_HEIGHT } from './validator-file-section';
 
 function SummaryValue({
@@ -39,40 +41,8 @@ function SummaryValue({
   );
 }
 
-function dataSourceFilesLink(
-  dataSourceId: number | undefined,
-): string | undefined {
-  return dataSourceId ? `/datasources/${dataSourceId}/files` : undefined;
-}
-
-function dataSourcePathLink(
-  dataSourceId: number | undefined,
-  path: string | undefined,
-): string | undefined {
-  if (!dataSourceId || !path) return undefined;
-  const params = new URLSearchParams({ q: path });
-  return `/datasources/${dataSourceId}/files?${params}`;
-}
-
-function formatSourceValue(
-  sourceName: string | undefined,
-  path: string | undefined,
-): string | undefined {
-  if (!sourceName && !path) return undefined;
-  if (!sourceName) return path;
-  if (!path) return sourceName;
-  return `${sourceName}:${path}`;
-}
-
 function IaCModulePanel({ template }: { template: BlockTemplate }) {
   const infraId = template.infra?.id;
-  const dataSourceId = template.iac?.data_source?.id;
-  const sourceName = template.iac?.data_source?.name;
-  const iacPath = template.iac?.path;
-  const sourceValue = formatSourceValue(sourceName, iacPath);
-  const sourceLink =
-    dataSourcePathLink(dataSourceId, iacPath) ??
-    dataSourceFilesLink(dataSourceId);
 
   return (
     <Panel title="IaC module">
@@ -91,9 +61,10 @@ function IaCModulePanel({ template }: { template: BlockTemplate }) {
           {
             label: 'Source',
             value: (
-              <SummaryValue mono to={sourceLink}>
-                {sourceValue}
-              </SummaryValue>
+              <TemplateIaCSourceLink
+                className="icn-link font-mono"
+                iac={template.iac}
+              />
             ),
           },
         ]}

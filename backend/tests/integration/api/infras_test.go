@@ -26,7 +26,7 @@ type InfraAPISuite struct {
 }
 
 func (s *InfraAPISuite) SetupTest() {
-	s.TruncateTables("infras", "teams")
+	s.TruncateTables("infra_tenants", "infras", "teams")
 	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
@@ -261,6 +261,20 @@ func (s *InfraAPISuite) TestListInfrasSearchByName() {
 	s.Equal("core-stack", got.Items[0].Name)
 }
 
+func (s *InfraAPISuite) TestListAndDetailIncludeTenantCount() {
+	ctx := context.Background()
+	infraID := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	s.insertInfraTenant(ctx, infraID, "prod", "prd")
+	s.insertInfraTenant(ctx, infraID, "dev", "dev")
+
+	list := s.fetchInfrasPage(1, 10)
+	s.Require().Len(list.Items, 1)
+	s.Equal(2, list.Items[0].TenantCount)
+
+	detail := s.fetchInfra(infraID)
+	s.Equal(2, detail.TenantCount)
+}
+
 func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
 	ctx := context.Background()
 	_ = s.createInfraViaRepo(ctx, "core", strings.Repeat("x", 5000), true)
@@ -317,6 +331,7 @@ type infraResponse struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
+	TenantCount   int       `json:"tenant_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -328,6 +343,7 @@ type infraListResponse struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
+	TenantCount   int       `json:"tenant_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -377,6 +393,22 @@ func (s *InfraAPISuite) assertError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
 	s.Equal(expected, errResp.Category)
+}
+
+func (s *InfraAPISuite) insertInfraTenant(
+	ctx context.Context,
+	infraID int64,
+	name string,
+	deduplicator string,
+) {
+	_, err := s.Pool.Exec(
+		ctx,
+		`INSERT INTO infra_tenants (infra_id, name, deduplicator) VALUES ($1, $2, $3)`,
+		infraID,
+		name,
+		deduplicator,
+	)
+	s.Require().NoError(err)
 }
 
 func (s *InfraAPISuite) createInfraViaRepo(

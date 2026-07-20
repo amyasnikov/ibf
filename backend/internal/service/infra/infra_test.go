@@ -88,6 +88,7 @@ func TestInfraService_List(t *testing.T) {
 			},
 			now,
 			now,
+			meta.Counter{Name: "InfraTenant", Count: 1},
 			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 		meta.NewMeta(
@@ -102,6 +103,7 @@ func TestInfraService_List(t *testing.T) {
 			},
 			now,
 			now,
+			meta.Counter{Name: "InfraTenant", Count: 0},
 			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 	}
@@ -123,6 +125,7 @@ func TestInfraService_List(t *testing.T) {
 	assert.Len(t, res.Items, 2)
 	assert.Equal(t, "core", res.Items[0].Name)
 	assert.Equal(t, 3, res.Items[0].DedupLength)
+	assert.Equal(t, 1, res.Items[0].TenantCount)
 	assert.Nil(t, res.Items[0].Executable)
 }
 
@@ -159,6 +162,7 @@ func TestInfraService_GetByID(t *testing.T) {
 		},
 		now,
 		now,
+		meta.Counter{Name: "InfraTenant", Count: 2},
 		meta.RelatedField{FieldName: "Team", ID: 10},
 	)
 
@@ -177,6 +181,7 @@ func TestInfraService_GetByID(t *testing.T) {
 	assert.Equal(t, "core", res.Name)
 	assert.Equal(t, "/usr/bin/terraform", *res.Executable)
 	assert.Equal(t, 3, res.DedupLength)
+	assert.Equal(t, 2, res.TenantCount)
 }
 
 func TestInfraService_Update(t *testing.T) {

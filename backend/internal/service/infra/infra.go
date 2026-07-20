@@ -212,6 +212,7 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
 		DedupLength:   item.Obj.DedupLength,
+		TenantCount:   item.GetRelatedCounter("InfraTenant"),
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 	}
@@ -220,18 +221,21 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
 	res := make([]Infra, 0, len(items))
 	for _, item := range items {
-		res = append(res, Infra{
-			ID:            item.Obj.ID,
-			Team:          item.GetLink("Team"),
-			Name:          item.Obj.Name,
-			Description:   nil,
-			Executable:    nil,
-			Type:          string(item.Obj.Type),
-			DedupIsSuffix: item.Obj.DedupIsSuffix,
-			DedupLength:   item.Obj.DedupLength,
-			CreatedAt:     item.CreatedAt,
-			UpdatedAt:     item.UpdatedAt,
-		})
+		res = append(res, mapInfraListItem(item))
 	}
 	return res
+}
+
+func mapInfraListItem(item meta.WithMeta[domaininfra.Infra]) Infra {
+	return Infra{
+		ID:            item.Obj.ID,
+		Team:          item.GetLink("Team"),
+		Name:          item.Obj.Name,
+		Type:          string(item.Obj.Type),
+		DedupIsSuffix: item.Obj.DedupIsSuffix,
+		DedupLength:   item.Obj.DedupLength,
+		TenantCount:   item.GetRelatedCounter("InfraTenant"),
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
+	}
 }

@@ -85,6 +85,31 @@ func (s *InfraRepositorySuite) TestGetByID() {
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Type)
 		s.Equal(3, got.Obj.DedupLength)
 		s.Equal(s.teamID, got.GetLink("Team").ID)
+		s.Equal(0, got.GetRelatedCounter("InfraTenant"))
+	})
+}
+
+func (s *InfraRepositorySuite) TestGetListAndGetByIDIncludeTenantCount() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		created, err := repo.Create(ctx, s.teamID, newInfra("core", "Core infra", true))
+		s.Require().NoError(err)
+		s.insertInfraTenantNamed(ctx, created.Obj.ID, "prod", "prd")
+		s.insertInfraTenantNamed(ctx, created.Obj.ID, "dev", "dev")
+
+		list, err := repo.GetList(
+			ctx,
+			repository.WithTeamID(s.teamID),
+			repository.WithPage(1),
+			repository.WithPageSize(10),
+		)
+		s.Require().NoError(err)
+		s.Require().Len(list.Items, 1)
+		s.Equal(2, list.Items[0].GetRelatedCounter("InfraTenant"))
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(2, got.GetRelatedCounter("InfraTenant"))
 	})
 }
 
@@ -230,14 +255,23 @@ func (s *InfraRepositorySuite) createTeam(shortName, fullName string) int64 {
 }
 
 func (s *InfraRepositorySuite) insertInfraTenant(ctx context.Context, infraID int64) int64 {
+	return s.insertInfraTenantNamed(ctx, infraID, "prod", "prd")
+}
+
+func (s *InfraRepositorySuite) insertInfraTenantNamed(
+	ctx context.Context,
+	infraID int64,
+	name string,
+	deduplicator string,
+) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
 		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		infraID,
-		"prod",
-		"prd",
+		name,
+		deduplicator,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

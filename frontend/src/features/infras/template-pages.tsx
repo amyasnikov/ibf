@@ -16,6 +16,7 @@ import {
   EntityPicker,
   toEntityPage,
 } from '../../components/entity-picker';
+import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
 import { EmptyState, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
@@ -42,6 +43,7 @@ import {
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
+import { TemplateIaCSourceLink } from './template-iac-source-link';
 import { TemplateFieldEditor } from './template-field-editor';
 import { BlockTemplateReadOnlyContent } from './template-summary';
 import { ValidatorFileSection } from './validator-file-section';
@@ -627,15 +629,9 @@ export function InfraBlockTemplatesPage() {
                 },
                 {
                   key: 'source',
-                  label: 'IaC data source',
-                  render: (template) =>
-                    displayName(template.iac?.data_source?.name),
-                },
-                {
-                  key: 'path',
-                  label: 'IaC path',
+                  label: 'Source',
                   render: (template) => (
-                    <code className="text-xs">{template.iac?.path ?? '—'}</code>
+                    <TemplateIaCSourceLink iac={template.iac} />
                   ),
                 },
                 {
@@ -831,7 +827,13 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
                     key: 'name',
                     label: 'Name',
                     sortKey: 'name',
-                    render: (block) => displayName(block.name),
+                    render: (block) => (
+                      <EntityRefLink
+                        entity="block"
+                        item={block}
+                        tenantId={block.tenant?.id}
+                      />
+                    ),
                   },
                   {
                     key: 'tenant',

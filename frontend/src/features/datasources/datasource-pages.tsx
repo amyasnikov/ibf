@@ -16,6 +16,7 @@ import {
 import type { DataFile, DataSource, EntityLink, Job } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { EntityRefLink } from '../../components/entity-link';
 import {
   ENTITY_PICKER_PAGE_SIZE,
   EntityPicker,
@@ -498,7 +499,7 @@ export function DataSourceListPage() {
     {
       key: 'team',
       label: 'Team',
-      render: (source) => source.team?.name ?? '—',
+      render: (source) => <EntityRefLink entity="team" item={source.team} />,
     },
     {
       key: 'files',

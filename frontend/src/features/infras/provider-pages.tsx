@@ -11,6 +11,7 @@ import {
   EntityPicker,
   toEntityPage,
 } from '../../components/entity-picker';
+import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
 import { DetailGrid, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
@@ -451,7 +452,10 @@ export function ProviderTypeDetailPage() {
         <Panel title="Summary">
           <DetailGrid
             items={[
-              { label: 'Infra', value: item.infra?.name },
+              {
+                label: 'Infra',
+                value: <EntityRefLink entity="infra" item={item.infra} />,
+              },
               { label: 'Source', value: item.link },
               { label: 'Version', value: item.version },
               {
@@ -854,7 +858,12 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
             <Panel title="Summary">
               <DetailGrid
                 items={[
-                  { label: 'Infra', value: provider.infra?.name },
+                  {
+                    label: 'Infra',
+                    value: (
+                      <EntityRefLink entity="infra" item={provider.infra} />
+                    ),
+                  },
                   {
                     label: 'Provider type',
                     value: provider.provider_type?.id ? (

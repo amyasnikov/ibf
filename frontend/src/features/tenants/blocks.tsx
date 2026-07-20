@@ -7,6 +7,7 @@ import { ApiRequestError } from '../../api/client';
 import type { Block, BlockCreate, BlockUpdate, Tenant } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { EntityRefLink } from '../../components/entity-link';
 import {
   ENTITY_PICKER_PAGE_SIZE,
   EntityPicker,
@@ -687,8 +688,9 @@ export function TenantBlocksPanel({
     {
       key: 'template',
       label: 'Resource Template',
-      render: (block) =>
-        block.block_template?.name ?? `#${block.block_template?.id ?? '—'}`,
+      render: (block) => (
+        <EntityRefLink entity="block_template" item={block.block_template} />
+      ),
     },
     {
       key: 'validation',

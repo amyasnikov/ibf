@@ -26,7 +26,6 @@
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
 
 
-* Blocks list under a tenant. Resource Template is not clickable, must be a link.
 * Caustomer should be able to see data files of a block template
 
 * Diff and apply UX is weeeeeird. When waiting for a new diff the old one should disappear, it looks confusing.
