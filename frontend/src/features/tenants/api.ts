@@ -1,5 +1,6 @@
 import { apiRequest, patchJson, postJson, withQuery } from '../../api/client';
 import type {
+  Block,
   BlockCreate,
   BlockList,
   BlockTemplate,
@@ -29,6 +30,7 @@ export const tenantKeys = {
   all: ['tenants'] as const,
   list: (params: QueryParams) => ['tenants', 'list', params] as const,
   detail: (id: number) => ['tenants', 'detail', id] as const,
+  block: (id: number) => ['blocks', 'detail', id] as const,
   blocks: (id: number, params?: QueryParams) =>
     ['tenants', id, 'blocks', params ?? 'all'] as const,
 };
@@ -134,6 +136,10 @@ export function updateBlock(
   body: BlockUpdate,
 ): Promise<unknown> {
   return patchJson(`/blocks/${blockId}`, body);
+}
+
+export function getBlock(id: number, signal?: AbortSignal): Promise<Block> {
+  return apiRequest<Block>(`/blocks/${id}`, { signal });
 }
 
 export function getTemplate(id: number): Promise<BlockTemplate> {

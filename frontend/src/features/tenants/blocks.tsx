@@ -23,6 +23,7 @@ import {
 import { StatusBadge } from '../../components/status-badge';
 import {
   createBlock,
+  getBlock,
   getTemplate,
   listBlocks,
   listProviderOptions,
@@ -258,16 +259,21 @@ function validationMessage(
 
 function BlockFormDialog({
   block,
+  canEdit = true,
   infraId,
+  initialReadOnly = false,
   onClose,
   tenantId,
 }: {
   block?: Block;
+  canEdit?: boolean;
   infraId: number;
+  initialReadOnly?: boolean;
   onClose: () => void;
   tenantId: number;
 }) {
   const queryClient = useQueryClient();
+  const [readOnly, setReadOnly] = useState(initialReadOnly);
   const [templateId, setTemplateId] = useState<number | undefined>(
     block?.block_template?.id,
   );
@@ -307,13 +313,19 @@ function BlockFormDialog({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      if (block?.id) {
+        await queryClient.invalidateQueries({
+          queryKey: tenantKeys.block(block.id),
+        });
+      }
       onClose();
     },
   });
+  const fieldsDisabled = readOnly || save.isPending;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!dirty) return;
+    if (readOnly || !dirty) return;
     save.mutate();
   }
 
@@ -322,7 +334,13 @@ function BlockFormDialog({
       description="Fields are generated from the selected Resource Template."
       onClose={onClose}
       open
-      title={block ? 'Edit Resource Block' : 'Add Resource Block'}
+      title={
+        readOnly
+          ? block?.name || 'Resource Block'
+          : block
+            ? 'Edit Resource Block'
+            : 'Add Resource Block'
+      }
     >
       <form onSubmit={submit}>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
@@ -332,7 +350,7 @@ function BlockFormDialog({
             <span className="icn-label">Name</span>
             <input
               className="icn-input"
-              disabled={save.isPending}
+              disabled={fieldsDisabled}
               onChange={(event) => setName(event.target.value)}
               required
               value={name}
@@ -346,7 +364,7 @@ function BlockFormDialog({
           <label htmlFor="block-template-picker">
             <span className="icn-label">Resource Template</span>
             <EntityPicker
-              disabled={block !== undefined || save.isPending}
+              disabled={block !== undefined || fieldsDisabled}
               id="block-template-picker"
               loadOptions={async (query, page, signal) =>
                 toEntityPage(
@@ -401,7 +419,7 @@ function BlockFormDialog({
                 <div>
                   <FieldControl
                     currentBlockId={block?.id}
-                    disabled={hidden || save.isPending}
+                    disabled={hidden || fieldsDisabled}
                     field={field}
                     id={fieldId}
                     infraId={infraId}
@@ -435,31 +453,124 @@ function BlockFormDialog({
           ) : null}
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
-          <button
-            className="icn-button-secondary"
-            disabled={save.isPending}
-            onClick={onClose}
-            type="button"
-          >
-            Cancel
-          </button>
-          <button
-            className="icn-button-primary"
-            disabled={
-              save.isPending ||
-              !effectiveTemplateId ||
-              template.isPending ||
-              !dirty
-            }
-            type="submit"
-          >
-            {save.isPending ? 'Saving…' : 'Save Resource Block'}
-          </button>
+          {readOnly ? (
+            <>
+              <button
+                className="icn-button-secondary"
+                onClick={onClose}
+                type="button"
+              >
+                Close
+              </button>
+              {canEdit && block ? (
+                <button
+                  className="icn-button-primary"
+                  onClick={() => setReadOnly(false)}
+                  type="button"
+                >
+                  <Pencil aria-hidden="true" className="size-4" />
+                  Edit
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <button
+                className="icn-button-secondary"
+                disabled={save.isPending}
+                onClick={() => {
+                  if (initialReadOnly && block) setReadOnly(true);
+                  else onClose();
+                }}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="icn-button-primary"
+                disabled={
+                  save.isPending ||
+                  !effectiveTemplateId ||
+                  template.isPending ||
+                  !dirty
+                }
+                type="submit"
+              >
+                {save.isPending ? 'Saving…' : 'Save Resource Block'}
+              </button>
+            </>
+          )}
         </footer>
       </form>
     </Modal>
   );
 }
+
+function BlockDetailDialog({
+  blockId,
+  canEdit,
+  infraId,
+  onClose,
+  tenantId,
+}: {
+  blockId: number;
+  canEdit: boolean;
+  infraId: number;
+  onClose: () => void;
+  tenantId: number;
+}) {
+  const block = useQuery({
+    queryKey: tenantKeys.block(blockId),
+    queryFn: () => getBlock(blockId),
+    retry: false,
+  });
+
+  if (block.isPending) {
+    return (
+      <Modal
+        description="Fields are generated from the selected Resource Template."
+        onClose={onClose}
+        open
+        title="Resource Block"
+      >
+        <p className="p-5 text-sm text-slate-600" role="status">
+          Loading Resource Block…
+        </p>
+      </Modal>
+    );
+  }
+
+  if (block.error) {
+    return (
+      <Modal
+        description="Fields are generated from the selected Resource Template."
+        onClose={onClose}
+        open
+        title="Resource Block"
+      >
+        <div className="p-5">
+          <ApiErrorBanner
+            error={block.error}
+            onRetry={() => void block.refetch()}
+          />
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <BlockFormDialog
+      block={block.data}
+      canEdit={canEdit}
+      infraId={infraId}
+      initialReadOnly
+      onClose={onClose}
+      tenantId={tenantId}
+    />
+  );
+}
+
+type LocalBlockDialog = { type: 'create' } | { type: 'edit'; block: Block };
 
 export function TenantBlocksPanel({
   infraId,
@@ -475,14 +586,14 @@ export function TenantBlocksPanel({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Block>();
+  const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<Block>();
   const tenantId = tenant.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
   const q = searchParams.get('q') ?? '';
   const sort = searchParams.get('sort') ?? 'name';
+  const detailBlockId = positiveInteger(searchParams.get('block'));
   const params = { page, size, q, sort };
   const blocks = useQuery({
     queryKey: tenantKeys.blocks(tenantId, params),
@@ -501,6 +612,21 @@ export function TenantBlocksPanel({
       }
       return next;
     });
+  }
+
+  function closeBlockDialog() {
+    setLocalDialog(null);
+    if (detailBlockId !== undefined) updateParams({ block: undefined });
+  }
+
+  function openBlockDetail(blockId: number) {
+    setLocalDialog(null);
+    updateParams({ block: blockId });
+  }
+
+  function openBlockEdit(block: Block) {
+    setLocalDialog({ type: 'edit', block });
+    if (detailBlockId !== undefined) updateParams({ block: undefined });
   }
 
   async function run(kind: TenantJobKind) {
@@ -540,7 +666,13 @@ export function TenantBlocksPanel({
       label: 'Name',
       sortKey: 'name',
       render: (block) => (
-        <span className="font-medium text-slate-950">{block.name}</span>
+        <button
+          className="icn-link text-left font-medium"
+          onClick={() => block.id && openBlockDetail(block.id)}
+          type="button"
+        >
+          {block.name}
+        </button>
       ),
     },
     {
@@ -578,10 +710,7 @@ export function TenantBlocksPanel({
             aria-label={`Edit ${block.name}`}
             className="icn-button-secondary"
             disabled={!permitted || job.isActive}
-            onClick={() => {
-              setEditing(block);
-              setFormOpen(true);
-            }}
+            onClick={() => openBlockEdit(block)}
             title={
               permitted
                 ? job.isActive
@@ -659,8 +788,9 @@ export function TenantBlocksPanel({
               className="icn-button-primary"
               disabled={!permitted || job.isActive}
               onClick={() => {
-                setEditing(undefined);
-                setFormOpen(true);
+                if (detailBlockId !== undefined)
+                  updateParams({ block: undefined });
+                setLocalDialog({ type: 'create' });
               }}
               title={
                 permitted
@@ -733,14 +863,28 @@ export function TenantBlocksPanel({
           </>
         ) : null}
       </Panel>
-      {formOpen ? (
+      {localDialog?.type === 'create' ? (
         <BlockFormDialog
-          block={editing}
           infraId={infraId}
-          onClose={() => {
-            setFormOpen(false);
-            setEditing(undefined);
-          }}
+          onClose={closeBlockDialog}
+          tenantId={tenantId}
+        />
+      ) : null}
+      {localDialog?.type === 'edit' ? (
+        <BlockFormDialog
+          block={localDialog.block}
+          canEdit={permitted && !job.isActive}
+          infraId={infraId}
+          onClose={closeBlockDialog}
+          tenantId={tenantId}
+        />
+      ) : null}
+      {detailBlockId !== undefined && localDialog === null ? (
+        <BlockDetailDialog
+          blockId={detailBlockId}
+          canEdit={permitted && !job.isActive}
+          infraId={infraId}
+          onClose={closeBlockDialog}
           tenantId={tenantId}
         />
       ) : null}

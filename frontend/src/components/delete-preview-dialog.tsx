@@ -3,30 +3,46 @@ import { Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { apiRequest, deleteJson } from '../api/client';
+import { entityLabel, entityPath } from '../api/entity-links';
 import type { DeletePreview } from '../api/types';
+import { getBlock, tenantKeys } from '../features/tenants/api';
 import { ApiErrorBanner } from './api-error-banner';
 import { Modal } from './modal';
 
-function entityPath(entity: string | undefined, id: number | undefined) {
-  if (!entity || !id) return undefined;
-  const roots: Record<string, string> = {
-    user: '/admin/users',
-    team: '/admin/teams',
-    data_source: '/datasources',
-    data_file: '/files',
-    infra: '/infras',
-    provider_type: '/provider-types',
-    provider: '/providers',
-    block_template: '/block-templates',
-    infra_tenant: '/tenants',
-    job: '/jobs',
-  };
-  const root = roots[entity];
-  if (!root) return undefined;
-  if (entity === 'data_source') return `${root}/${id}/files`;
-  if (entity === 'infra') return `${root}/${id}/overview`;
-  if (entity === 'infra_tenant') return `${root}/${id}/blocks`;
-  return `${root}/${id}`;
+function DeletePreviewItemLink({
+  entity,
+  id,
+  label,
+  onNavigate,
+}: {
+  entity: string | undefined;
+  id: number | undefined;
+  label: string;
+  onNavigate: () => void;
+}) {
+  const block = useQuery({
+    queryKey: tenantKeys.block(id ?? 0),
+    queryFn: ({ signal }) => getBlock(id!, signal),
+    enabled: entity === 'block' && id !== undefined,
+    staleTime: 60_000,
+  });
+  const tenantId = entity === 'block' ? block.data?.tenant?.id : undefined;
+  const path = entityPath(entity, id, { tenantId });
+  const isPending = entity === 'block' && block.isPending;
+
+  if (isPending) {
+    return <span className="text-slate-500">{label}</span>;
+  }
+
+  if (!path) {
+    return <span>{label}</span>;
+  }
+
+  return (
+    <Link className="icn-link" onClick={onNavigate} to={path}>
+      {label}
+    </Link>
+  );
 }
 
 function PreviewSection({
@@ -44,36 +60,69 @@ function PreviewSection({
       <h3 className="text-sm font-semibold text-slate-900">
         {title} ({section.total})
       </h3>
-      <ul className="mt-2 space-y-2 text-sm text-slate-700">
+      <div className="mt-3 space-y-3">
         {section.entities?.map((entity, index) => (
-          <li key={`${entity.entity ?? 'entity'}-${index}`}>
-            <span className="font-medium">{entity.entity ?? 'Entity'}:</span>{' '}
-            {entity.items?.length
-              ? entity.items.map((item, itemIndex) => {
-                  const path = entityPath(entity.entity, item.id);
-                  const label = item.name || `#${item.id}`;
-                  return (
-                    <span key={item.id ?? `${label}-${itemIndex}`}>
-                      {itemIndex > 0 ? ', ' : null}
-                      {path ? (
-                        <Link
-                          className="icn-link"
-                          onClick={onNavigate}
-                          to={path}
-                        >
-                          {label}
-                        </Link>
-                      ) : (
-                        label
-                      )}
-                    </span>
-                  );
-                })
-              : `${entity.total ?? 0} item(s)`}
-          </li>
+          <div key={`${entity.entity ?? 'entity'}-${index}`}>
+            <h4 className="text-sm font-semibold text-slate-900">
+              {entityLabel(entity.entity)}
+            </h4>
+            <p className="mt-1 text-sm text-slate-700">
+              {entity.items?.length
+                ? entity.items.map((item, itemIndex) => {
+                    const label = item.name || `#${item.id}`;
+                    return (
+                      <span key={item.id ?? `${label}-${itemIndex}`}>
+                        {itemIndex > 0 ? ', ' : null}
+                        <DeletePreviewItemLink
+                          entity={entity.entity}
+                          id={item.id}
+                          label={label}
+                          onNavigate={onNavigate}
+                        />
+                      </span>
+                    );
+                  })
+                : `${entity.total ?? 0} item(s)`}
+            </p>
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
+  );
+}
+
+function DeletePreviewTarget({
+  target,
+  onNavigate,
+}: {
+  target: DeletePreview['target'];
+  onNavigate: () => void;
+}) {
+  const label = target?.name || `${target?.entity ?? 'entity'} #${target?.id}`;
+  const block = useQuery({
+    queryKey: tenantKeys.block(target?.id ?? 0),
+    queryFn: ({ signal }) => getBlock(target!.id!, signal),
+    enabled: target?.entity === 'block' && target.id !== undefined,
+    staleTime: 60_000,
+  });
+  const tenantId =
+    target?.entity === 'block' ? block.data?.tenant?.id : undefined;
+  const path = entityPath(target?.entity, target?.id, { tenantId });
+  const isPending = target?.entity === 'block' && block.isPending;
+
+  return (
+    <p className="text-sm text-slate-700">
+      Target:{' '}
+      {isPending ? (
+        <strong>{label}</strong>
+      ) : path ? (
+        <Link className="icn-link font-semibold" onClick={onNavigate} to={path}>
+          {label}
+        </Link>
+      ) : (
+        <strong>{label}</strong>
+      )}
+    </p>
   );
 }
 
@@ -132,12 +181,7 @@ export function DeletePreviewDialog({
         ) : null}
         {preview.data ? (
           <>
-            <p className="text-sm text-slate-700">
-              Target:{' '}
-              <strong>
-                {target?.name || `${target?.entity ?? 'entity'} #${target?.id}`}
-              </strong>
-            </p>
+            <DeletePreviewTarget onNavigate={onClose} target={target} />
             <PreviewSection
               onNavigate={onClose}
               section={preview.data.preventing_deletion}
