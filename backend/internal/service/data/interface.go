@@ -26,6 +26,13 @@ type infraOwnerAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+	RequireAnyGrantee(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 }
 
 // DataFileUoW is the unit of work for data file operations.

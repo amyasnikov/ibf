@@ -114,8 +114,14 @@ func (s *BlockTemplateService) Create(
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
 		item, err := uow.BlockTemplateRepo().Create(ctx, infraID, t)
 		if err != nil {
+			return err
+		}
+		if err := syncInfraDataSourceRefs(ctx, uow, infraID, nil, templateDataSourceRefs(t)); err != nil {
 			return err
 		}
 		res = BlockTemplateCreateResponse{
@@ -148,6 +154,7 @@ func (s *BlockTemplateService) Update(
 		}
 
 		t := item.Obj
+		oldRefs := templateDataSourceRefs(t)
 		changes := []repository.BlockTemplateField{}
 		if request.Name != nil && *request.Name != t.Name {
 			t.Name = *request.Name
@@ -176,7 +183,13 @@ func (s *BlockTemplateService) Update(
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
-		return uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...)
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
+		if err := uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...); err != nil {
+			return err
+		}
+		return syncInfraDataSourceRefs(ctx, uow, infraID, oldRefs, templateDataSourceRefs(t))
 	})
 }
 
@@ -194,7 +207,18 @@ func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id 
 		); err != nil {
 			return err
 		}
-		return uow.BlockTemplateRepo().Delete(ctx, id)
+		infraID := item.GetLink("Infra").ID
+		if infraID == 0 {
+			return meta.NewEntityValErrorGeneral("BlockTemplate", "infra not found")
+		}
+		oldRefs := templateDataSourceRefs(item.Obj)
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
+		if err := uow.BlockTemplateRepo().Delete(ctx, id); err != nil {
+			return err
+		}
+		return syncInfraDataSourceRefs(ctx, uow, infraID, oldRefs, nil)
 	})
 }
 
@@ -589,4 +613,24 @@ func mapValidator(validator domblock.Validator) *Validator {
 		res.Error = warning.Error()
 	}
 	return res
+}
+
+func templateDataSourceRefs(t domblock.BlockTemplate) []int64 {
+	refs := []int64{t.Module.Source.ID}
+	if t.Validator != nil {
+		refs = append(refs, t.Validator.GetDataSource().ID)
+	}
+	return refs
+}
+
+func syncInfraDataSourceRefs(
+	ctx context.Context,
+	uow BlockTemplateUoW,
+	infraID int64,
+	oldRefs, newRefs []int64,
+) error {
+	if len(oldRefs) == 0 && len(newRefs) == 0 {
+		return nil
+	}
+	return uow.InfraDataSourceRepo().ApplyRefCountDelta(ctx, infraID, oldRefs, newRefs)
 }

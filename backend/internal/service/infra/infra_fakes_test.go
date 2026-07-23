@@ -23,6 +23,7 @@ type fakeInfraRepo struct {
 	updateFunc           func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
+	lockForUpdateFunc    func(ctx context.Context, id int64) error
 }
 
 func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -93,6 +94,13 @@ func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
 		return f.deleteFunc(ctx, id)
 	}
 	panic("Delete not implemented")
+}
+
+func (f fakeInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
+	if f.lockForUpdateFunc != nil {
+		return f.lockForUpdateFunc(ctx, id)
+	}
+	return nil
 }
 
 type fakeInfraUoW struct {

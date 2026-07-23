@@ -15,6 +15,7 @@ type InfraRepository interface {
 	Update(ctx context.Context, teamID int64, i infra.Infra, fields ...InfraField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
+	LockForUpdate(ctx context.Context, id int64) error
 }
 
 type InfraTenantRepository interface {

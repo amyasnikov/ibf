@@ -1158,3 +1158,100 @@ func TestBlockTemplateService_DeleteHappyPath(t *testing.T) {
 	assert.True(t, ownerCalled)
 	assert.Equal(t, int64(10), deletedID)
 }
+
+func TestBlockTemplateService_CreateSyncsInfraDataSources(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var lockedInfraID int64
+	var deltaOld, deltaNew []int64
+	repo := fakeBlockTemplateRepo{
+		createFunc: func(
+			ctx context.Context,
+			infraID int64,
+			tmpl domblock.BlockTemplate,
+		) (meta.WithMeta[domblock.BlockTemplate], error) {
+			tmpl.ID = 15
+			return metaBlockTemplate(tmpl, now), nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			dataSourceRepo: fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return meta.NewMeta(
+						datasource.GenericDataSource{ID: id, Name: "modules"},
+						now,
+						now,
+					), nil
+				},
+			},
+			infraRepo: fakeBlockTemplateInfraRepo{
+				lockForUpdateFunc: func(ctx context.Context, id int64) error {
+					lockedInfraID = id
+					return nil
+				},
+			},
+			infraDataSourceRepo: fakeInfraDataSourceRepo{
+				applyRefCountDeltaFunc: func(
+					ctx context.Context,
+					infraID int64,
+					oldRefs, newRefs []int64,
+				) error {
+					deltaOld = oldRefs
+					deltaNew = newRefs
+					assert.Equal(t, int64(3), infraID)
+					return nil
+				},
+			},
+		},
+		nil,
+	)
+
+	_, err := svc.Create(ctx, blockTemplateCaller, 3, validBlockTemplateCreateRequest())
+	assert.NoError(t, err)
+	assert.Equal(t, int64(3), lockedInfraID)
+	assert.Nil(t, deltaOld)
+	assert.Equal(t, []int64{2}, deltaNew)
+}
+
+func TestBlockTemplateService_DeleteSyncsInfraDataSources(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var deltaOld, deltaNew []int64
+	repo := fakeBlockTemplateRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
+			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		deleteFunc: func(ctx context.Context, id int64) error {
+			return nil
+		},
+	}
+	svc := newBlockTemplateService(
+		fakeBlockTemplateUoW{
+			blockTemplateRepo: repo,
+			infraRepo:         fakeBlockTemplateInfraRepo{},
+			infraDataSourceRepo: fakeInfraDataSourceRepo{
+				applyRefCountDeltaFunc: func(
+					ctx context.Context,
+					infraID int64,
+					oldRefs, newRefs []int64,
+				) error {
+					deltaOld = oldRefs
+					deltaNew = newRefs
+					return nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Delete(ctx, blockTemplateCaller, 10)
+	assert.NoError(t, err)
+	assert.Equal(t, []int64{2}, deltaOld)
+	assert.Nil(t, deltaNew)
+}

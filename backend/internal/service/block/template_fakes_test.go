@@ -7,6 +7,7 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -380,11 +381,13 @@ func (f fakePermissionRepo) IsUserInTeams(
 }
 
 type fakeBlockTemplateUoW struct {
-	blockTemplateRepo repository.BlockTemplateRepository
-	providerTypeRepo  repository.ProviderTypeRepository
-	permissionRepo    repository.PermissionRepository
-	dataSourceRepo    repository.DataSourceRepository
-	dataFileRepo      repository.DataFileRepository
+	blockTemplateRepo   repository.BlockTemplateRepository
+	providerTypeRepo    repository.ProviderTypeRepository
+	permissionRepo      repository.PermissionRepository
+	dataSourceRepo      repository.DataSourceRepository
+	dataFileRepo        repository.DataFileRepository
+	infraRepo           repository.InfraRepository
+	infraDataSourceRepo repository.InfraDataSourceRepository
 }
 
 func (u fakeBlockTemplateUoW) Begin(ctx context.Context) error    { return nil }
@@ -409,6 +412,96 @@ func (u fakeBlockTemplateUoW) DataSourceRepo() repository.DataSourceRepository {
 
 func (u fakeBlockTemplateUoW) DataFileRepo() repository.DataFileRepository {
 	return u.dataFileRepo
+}
+
+func (u fakeBlockTemplateUoW) InfraRepo() repository.InfraRepository {
+	if u.infraRepo != nil {
+		return u.infraRepo
+	}
+	return fakeBlockTemplateInfraRepo{}
+}
+
+func (u fakeBlockTemplateUoW) InfraDataSourceRepo() repository.InfraDataSourceRepository {
+	if u.infraDataSourceRepo != nil {
+		return u.infraDataSourceRepo
+	}
+	return fakeInfraDataSourceRepo{}
+}
+
+type fakeBlockTemplateInfraRepo struct {
+	lockForUpdateFunc func(ctx context.Context, id int64) error
+}
+
+func (f fakeBlockTemplateInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[domaininfra.Infra]], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[domaininfra.Infra], error) {
+	panic("GetByID not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) Create(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+) (meta.WithMeta[domaininfra.Infra], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) Update(
+	ctx context.Context,
+	teamID int64,
+	i domaininfra.Infra,
+	fields ...repository.InfraField,
+) error {
+	panic("Update not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) GetDeletePreview(
+	ctx context.Context,
+	id int64,
+) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
+func (f fakeBlockTemplateInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
+	if f.lockForUpdateFunc != nil {
+		return f.lockForUpdateFunc(ctx, id)
+	}
+	return nil
+}
+
+type fakeInfraDataSourceRepo struct {
+	applyRefCountDeltaFunc func(
+		ctx context.Context,
+		infraID int64,
+		oldRefs, newRefs []int64,
+	) error
+}
+
+func (f fakeInfraDataSourceRepo) ApplyRefCountDelta(
+	ctx context.Context,
+	infraID int64,
+	oldRefs, newRefs []int64,
+) error {
+	if f.applyRefCountDeltaFunc != nil {
+		return f.applyRefCountDeltaFunc(ctx, infraID, oldRefs, newRefs)
+	}
+	return nil
 }
 
 func fakeWithBlockTemplateUoW(uow BlockTemplateUoW, err error) withBlockTemplateUoW {

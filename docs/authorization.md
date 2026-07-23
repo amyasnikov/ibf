@@ -31,7 +31,7 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Data sources: list for a team and get-by-id require the caller to be a superuser or a member of the team that owns the data source. For list, the team is the `team_id` path parameter.
 
-- Data files: list for a data source and get-by-id require the caller to be a superuser or a member of the team that owns the parent data source.
+- Data files: list for a data source and get-by-id require the caller to be a superuser, a member of the team that owns the parent data source, or a member of any team granted access to any tenant in an infra that references the parent data source via `infra_data_sources`.
 
 - Provider types: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 

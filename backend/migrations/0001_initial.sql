@@ -138,6 +138,16 @@ CREATE TABLE data_files (
 CREATE INDEX data_files_data_source_id_created_at_idx
     ON data_files (data_source_id, created_at DESC);
 
+CREATE TABLE infra_data_sources (
+    infra_id       BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
+    data_source_id BIGINT NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
+    ref_count      INT NOT NULL CHECK (ref_count > 0),
+    PRIMARY KEY (infra_id, data_source_id)
+);
+
+CREATE INDEX infra_data_sources_data_source_id_idx
+    ON infra_data_sources (data_source_id);
+
 CREATE TABLE block_templates (
     id BIGSERIAL PRIMARY KEY,
     infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
@@ -214,6 +224,7 @@ CREATE INDEX dynamic_relations_dst_provider_type_id_idx
 DROP TABLE IF EXISTS dynamic_relations;
 DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
+DROP TABLE IF EXISTS infra_data_sources;
 DROP TABLE IF EXISTS data_files;
 DROP TABLE IF EXISTS infra_tenant_locks;
 DROP TABLE IF EXISTS infra_tenants;
