@@ -35,6 +35,7 @@ func (s *BlockTemplateAPISuite) SetupTest() {
 	s.TruncateTables(
 		"dynamic_relations",
 		"block_templates",
+		"infra_data_sources",
 		"data_files",
 		"data_sources",
 		"provider_types",
@@ -475,6 +476,13 @@ func (s *BlockTemplateAPISuite) createBlockTemplateWithValidatorViaRepo(
 		},
 	})
 	s.Require().NoError(err)
+
+	refs := []int64{s.dataSourceID}
+	if validator != nil {
+		refs = append(refs, validator.GetDataSource().ID)
+	}
+	s.Require().NoError(uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, s.infraID, nil, refs))
+
 	return created.Obj.ID
 }
 

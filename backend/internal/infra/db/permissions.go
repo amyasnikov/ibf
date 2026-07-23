@@ -47,6 +47,13 @@ var granteeMultiTeamQueries = map[meta.EntityType]string{
 		JOIN infra_tenants it ON it.infra_id = p.infra_id WHERE p.id = $1`,
 	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
 		JOIN infra_tenants it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
+	meta.EntityTypeDataSource: `SELECT it.granted_to FROM infra_data_sources ids
+		JOIN infra_tenants it ON it.infra_id = ids.infra_id
+		WHERE ids.data_source_id = $1 AND it.granted_to IS NOT NULL`,
+	meta.EntityTypeDataFile: `SELECT it.granted_to FROM data_files df
+		JOIN infra_data_sources ids ON ids.data_source_id = df.data_source_id
+		JOIN infra_tenants it ON it.infra_id = ids.infra_id
+		WHERE df.id = $1 AND it.granted_to IS NOT NULL`,
 }
 
 func (r *PermissionRepository) GetOwnerTeamID(

@@ -226,6 +226,21 @@ func (r *InfraRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (r *InfraRepository) LockForUpdate(ctx context.Context, id int64) error {
+	var lockedID int64
+	err := r.db.getExec().QueryRow(ctx,
+		"SELECT id FROM infras WHERE id = $1 FOR UPDATE",
+		id,
+	).Scan(&lockedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return repository.ErrNotFound
+		}
+		return err
+	}
+	return nil
+}
+
 func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 	var i infra.Infra
 	var teamID int64

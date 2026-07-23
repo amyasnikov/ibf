@@ -137,6 +137,14 @@ func (b BlockTemplate) GetRelationFields() iter.Seq[RelationField] {
 	}
 }
 
+func (b BlockTemplate) DataSourceRefs() []int64 {
+	refs := []int64{b.Module.Source.ID}
+	if b.Validator != nil {
+		refs = append(refs, b.Validator.GetDataSource().ID)
+	}
+	return refs
+}
+
 func (b *BlockTemplate) SetValidationAPIClient(client api.APIClient) {
 	if b.Validator == nil {
 		return

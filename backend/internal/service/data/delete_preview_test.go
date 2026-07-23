@@ -144,6 +144,13 @@ type fakeDataAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+	requireAnyGranteeFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 }
 
 func (f fakeDataAuthorizer) RequireOwner(
@@ -155,6 +162,19 @@ func (f fakeDataAuthorizer) RequireOwner(
 ) error {
 	if f.requireOwnerFunc != nil {
 		return f.requireOwnerFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}
+
+func (f fakeDataAuthorizer) RequireAnyGrantee(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireAnyGranteeFunc != nil {
+		return f.requireAnyGranteeFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
 }

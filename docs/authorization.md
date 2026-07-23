@@ -29,9 +29,9 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Infra tenants: list and get-by-id are available to any authenticated user. The list endpoint accepts an `infra_id` filter, but the service does not require infra ownership or tenant grant for reads.
 
-- Data sources: list for a team and get-by-id require the caller to be a superuser or a member of the team that owns the data source. For list, the team is the `team_id` path parameter.
+- Data sources: list for a team requires the caller to be a superuser or a member of the team that owns the data source. Get-by-id requires the caller to be a superuser, a member of the team that owns the data source, or a member of any team granted access to any tenant in an infra that references the data source via `infra_data_sources`.
 
-- Data files: list for a data source and get-by-id require the caller to be a superuser or a member of the team that owns the parent data source.
+- Data files: list for a data source and get-by-id require the caller to be a superuser, a member of the team that owns the parent data source, or a member of any team granted access to any tenant in an infra that references the parent data source via `infra_data_sources`.
 
 - Provider types: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any tenant in that infra.
 

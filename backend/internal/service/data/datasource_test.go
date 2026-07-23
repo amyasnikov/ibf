@@ -13,6 +13,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -134,7 +135,19 @@ func TestDataSourceService_GetByID(t *testing.T) {
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
 		fakeJobRunner{},
-		authz.NewAuthorizer(false),
+		fakeDataAuthorizer{
+			requireAnyGranteeFunc: func(
+				ctx context.Context,
+				repo repository.PermissionRepository,
+				caller user.User,
+				entity authz.Entity,
+				opts ...authz.AuthorizerOption,
+			) error {
+				assert.Equal(t, meta.EntityTypeDataSource, entity.GetType())
+				assert.Equal(t, int64(9), entity.GetID())
+				return nil
+			},
+		},
 	)
 
 	res, err := service.GetByID(ctx, superuserCaller, 9)

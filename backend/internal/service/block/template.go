@@ -114,8 +114,16 @@ func (s *BlockTemplateService) Create(
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
 		item, err := uow.BlockTemplateRepo().Create(ctx, infraID, t)
 		if err != nil {
+			return err
+		}
+		if err := uow.InfraRepo().ApplyDataSourceRefCountDelta(
+			ctx, infraID, nil, t.DataSourceRefs(),
+		); err != nil {
 			return err
 		}
 		res = BlockTemplateCreateResponse{
@@ -148,6 +156,7 @@ func (s *BlockTemplateService) Update(
 		}
 
 		t := item.Obj
+		oldRefs := t.DataSourceRefs()
 		changes := []repository.BlockTemplateField{}
 		if request.Name != nil && *request.Name != t.Name {
 			t.Name = *request.Name
@@ -176,7 +185,14 @@ func (s *BlockTemplateService) Update(
 		if err := s.validate(ctx, uow, infraID, t); err != nil {
 			return err
 		}
-		return uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...)
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
+		if err := uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...); err != nil {
+			return err
+		}
+		newRefs := t.DataSourceRefs()
+		return uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, infraID, oldRefs, newRefs)
 	})
 }
 
@@ -194,7 +210,15 @@ func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id 
 		); err != nil {
 			return err
 		}
-		return uow.BlockTemplateRepo().Delete(ctx, id)
+		infraID := item.GetLink("Infra").ID
+		oldRefs := item.Obj.DataSourceRefs()
+		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
+		if err := uow.BlockTemplateRepo().Delete(ctx, id); err != nil {
+			return err
+		}
+		return uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, infraID, oldRefs, nil)
 	})
 }
 

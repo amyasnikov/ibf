@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
@@ -120,6 +121,43 @@ func (v fakeTemplateValidator) SetAPIClient(api.APIClient) {}
 
 func newTemplateValidator(err error) Validator {
 	return fakeTemplateValidator{err: err}
+}
+
+func TestBlockTemplateDataSourceRefs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		tmpl BlockTemplate
+		want []int64
+	}{
+		{
+			name: "iac module only",
+			tmpl: BlockTemplate{
+				Module: IaCModule{
+					Source: datasource.GenericDataSource{ID: 5},
+				},
+			},
+			want: []int64{5},
+		},
+		{
+			name: "iac and validator",
+			tmpl: BlockTemplate{
+				Module: IaCModule{
+					Source: datasource.GenericDataSource{ID: 5},
+				},
+				Validator: fakeTemplateValidator{},
+			},
+			want: []int64{5, 2},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, test.want, test.tmpl.DataSourceRefs())
+		})
+	}
 }
 
 func TestBlockTemplateValidateName(t *testing.T) {
