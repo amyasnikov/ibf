@@ -381,13 +381,12 @@ func (f fakePermissionRepo) IsUserInTeams(
 }
 
 type fakeBlockTemplateUoW struct {
-	blockTemplateRepo   repository.BlockTemplateRepository
-	providerTypeRepo    repository.ProviderTypeRepository
-	permissionRepo      repository.PermissionRepository
-	dataSourceRepo      repository.DataSourceRepository
-	dataFileRepo        repository.DataFileRepository
-	infraRepo           repository.InfraRepository
-	infraDataSourceRepo repository.InfraDataSourceRepository
+	blockTemplateRepo repository.BlockTemplateRepository
+	providerTypeRepo  repository.ProviderTypeRepository
+	permissionRepo    repository.PermissionRepository
+	dataSourceRepo    repository.DataSourceRepository
+	dataFileRepo      repository.DataFileRepository
+	infraRepo         repository.InfraRepository
 }
 
 func (u fakeBlockTemplateUoW) Begin(ctx context.Context) error    { return nil }
@@ -421,15 +420,13 @@ func (u fakeBlockTemplateUoW) InfraRepo() repository.InfraRepository {
 	return fakeBlockTemplateInfraRepo{}
 }
 
-func (u fakeBlockTemplateUoW) InfraDataSourceRepo() repository.InfraDataSourceRepository {
-	if u.infraDataSourceRepo != nil {
-		return u.infraDataSourceRepo
-	}
-	return fakeInfraDataSourceRepo{}
-}
-
 type fakeBlockTemplateInfraRepo struct {
-	lockForUpdateFunc func(ctx context.Context, id int64) error
+	lockForUpdateFunc                func(ctx context.Context, id int64) error
+	applyDataSourceRefCountDeltaFunc func(
+		ctx context.Context,
+		infraID int64,
+		oldRefs, newRefs []int64,
+	) error
 }
 
 func (f fakeBlockTemplateInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -485,21 +482,13 @@ func (f fakeBlockTemplateInfraRepo) LockForUpdate(ctx context.Context, id int64)
 	return nil
 }
 
-type fakeInfraDataSourceRepo struct {
-	applyRefCountDeltaFunc func(
-		ctx context.Context,
-		infraID int64,
-		oldRefs, newRefs []int64,
-	) error
-}
-
-func (f fakeInfraDataSourceRepo) ApplyRefCountDelta(
+func (f fakeBlockTemplateInfraRepo) ApplyDataSourceRefCountDelta(
 	ctx context.Context,
 	infraID int64,
 	oldRefs, newRefs []int64,
 ) error {
-	if f.applyRefCountDeltaFunc != nil {
-		return f.applyRefCountDeltaFunc(ctx, infraID, oldRefs, newRefs)
+	if f.applyDataSourceRefCountDeltaFunc != nil {
+		return f.applyDataSourceRefCountDeltaFunc(ctx, infraID, oldRefs, newRefs)
 	}
 	return nil
 }

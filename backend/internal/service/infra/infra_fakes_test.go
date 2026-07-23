@@ -103,6 +103,14 @@ func (f fakeInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (f fakeInfraRepo) ApplyDataSourceRefCountDelta(
+	ctx context.Context,
+	infraID int64,
+	oldRefs, newRefs []int64,
+) error {
+	return nil
+}
+
 type fakeInfraUoW struct {
 	infraRepo      repository.InfraRepository
 	permissionRepo repository.PermissionRepository

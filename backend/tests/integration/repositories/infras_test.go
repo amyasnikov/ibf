@@ -26,6 +26,7 @@ func (s *InfraRepositorySuite) SetupTest() {
 		"dynamic_relations",
 		"blocks",
 		"block_templates",
+		"infra_data_sources",
 		"providers",
 		"provider_types",
 		"infra_tenants",
@@ -360,6 +361,77 @@ func (s *InfraRepositorySuite) insertBlock(ctx context.Context, tenantID int64, 
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *InfraRepositorySuite) TestApplyDataSourceRefCountDelta() {
+	ctx := context.Background()
+	infraID, err := s.createInfra(ctx, "core")
+	s.Require().NoError(err)
+	dataSourceID := s.insertDataSource(ctx)
+
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		err := repo.ApplyDataSourceRefCountDelta(ctx, infraID, nil, []int64{dataSourceID})
+		s.Require().NoError(err)
+	})
+	s.Equal(1, s.dataSourceRefCount(infraID, dataSourceID))
+
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		err := repo.ApplyDataSourceRefCountDelta(ctx, infraID, nil, []int64{dataSourceID})
+		s.Require().NoError(err)
+	})
+	s.Equal(2, s.dataSourceRefCount(infraID, dataSourceID))
+
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		err := repo.ApplyDataSourceRefCountDelta(ctx, infraID, []int64{dataSourceID}, nil)
+		s.Require().NoError(err)
+	})
+	s.Equal(1, s.dataSourceRefCount(infraID, dataSourceID))
+
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		err := repo.ApplyDataSourceRefCountDelta(ctx, infraID, []int64{dataSourceID}, nil)
+		s.Require().NoError(err)
+	})
+	s.Equal(0, s.dataSourceRefCount(infraID, dataSourceID))
+}
+
+func (s *InfraRepositorySuite) TestApplyDataSourceRefCountDelta_DecrementMissingRow() {
+	ctx := context.Background()
+	infraID, err := s.createInfra(ctx, "core")
+	s.Require().NoError(err)
+	dataSourceID := s.insertDataSource(ctx)
+
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		err := repo.ApplyDataSourceRefCountDelta(ctx, infraID, []int64{dataSourceID}, nil)
+		s.Require().Error(err)
+		s.True(errors.Is(err, repository.ErrNotFound))
+	})
+}
+
+func (s *InfraRepositorySuite) dataSourceRefCount(infraID, dataSourceID int64) int {
+	row := s.Pool.QueryRow(s.Ctx,
+		`SELECT ref_count FROM infra_data_sources
+		 WHERE infra_id = $1 AND data_source_id = $2`,
+		infraID, dataSourceID,
+	)
+	var count int
+	if err := row.Scan(&count); err != nil {
+		return 0
+	}
+	return count
+}
+
+func (s *InfraRepositorySuite) createInfra(ctx context.Context, name string) (int64, error) {
+	conn, err := s.Pool.Acquire(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Release()
+
+	created, err := db.NewPgUoW(conn).InfraRepo().Create(ctx, s.teamID, newInfra(name, name+" infra", false))
+	if err != nil {
+		return 0, err
+	}
+	return created.Obj.ID, nil
 }
 
 func newInfra(name, description string, dedupIsSuffix bool) domaininfra.Infra {

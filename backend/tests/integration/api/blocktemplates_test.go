@@ -481,7 +481,7 @@ func (s *BlockTemplateAPISuite) createBlockTemplateWithValidatorViaRepo(
 	if validator != nil {
 		refs = append(refs, validator.GetDataSource().ID)
 	}
-	s.Require().NoError(uow.InfraDataSourceRepo().ApplyRefCountDelta(ctx, s.infraID, nil, refs))
+	s.Require().NoError(uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, s.infraID, nil, refs))
 
 	return created.Obj.ID
 }

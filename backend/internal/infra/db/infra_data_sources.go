@@ -10,29 +10,25 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type InfraDataSourceRepository struct {
-	db *connProxy
-}
-
-func (r *InfraDataSourceRepository) ApplyRefCountDelta(
+func (r *InfraRepository) ApplyDataSourceRefCountDelta(
 	ctx context.Context,
 	infraID int64,
 	oldRefs, newRefs []int64,
 ) error {
 	for _, dataSourceID := range oldRefs {
-		if err := r.decrementRefCount(ctx, infraID, dataSourceID); err != nil {
+		if err := r.decrementDataSourceRefCount(ctx, infraID, dataSourceID); err != nil {
 			return err
 		}
 	}
 	for _, dataSourceID := range newRefs {
-		if err := r.incrementRefCount(ctx, infraID, dataSourceID); err != nil {
+		if err := r.incrementDataSourceRefCount(ctx, infraID, dataSourceID); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (r *InfraDataSourceRepository) incrementRefCount(
+func (r *InfraRepository) incrementDataSourceRefCount(
 	ctx context.Context,
 	infraID, dataSourceID int64,
 ) error {
@@ -46,7 +42,7 @@ func (r *InfraDataSourceRepository) incrementRefCount(
 	return err
 }
 
-func (r *InfraDataSourceRepository) decrementRefCount(
+func (r *InfraRepository) decrementDataSourceRefCount(
 	ctx context.Context,
 	infraID, dataSourceID int64,
 ) error {

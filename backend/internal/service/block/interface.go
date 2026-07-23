@@ -15,7 +15,6 @@ type BlockTemplateUoW interface {
 	DataFileRepo() repository.DataFileRepository
 	DataSourceRepo() repository.DataSourceRepository
 	InfraRepo() repository.InfraRepository
-	InfraDataSourceRepo() repository.InfraDataSourceRepository
 	PermissionRepo() repository.PermissionRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 }

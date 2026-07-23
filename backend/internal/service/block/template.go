@@ -632,5 +632,5 @@ func syncInfraDataSourceRefs(
 	if len(oldRefs) == 0 && len(newRefs) == 0 {
 		return nil
 	}
-	return uow.InfraDataSourceRepo().ApplyRefCountDelta(ctx, infraID, oldRefs, newRefs)
+	return uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, infraID, oldRefs, newRefs)
 }

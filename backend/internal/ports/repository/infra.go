@@ -16,6 +16,7 @@ type InfraRepository interface {
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	LockForUpdate(ctx context.Context, id int64) error
+	ApplyDataSourceRefCountDelta(ctx context.Context, infraID int64, oldRefs, newRefs []int64) error
 }
 
 type InfraTenantRepository interface {

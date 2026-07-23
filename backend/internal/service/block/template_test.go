@@ -1193,9 +1193,7 @@ func TestBlockTemplateService_CreateSyncsInfraDataSources(t *testing.T) {
 					lockedInfraID = id
 					return nil
 				},
-			},
-			infraDataSourceRepo: fakeInfraDataSourceRepo{
-				applyRefCountDeltaFunc: func(
+				applyDataSourceRefCountDeltaFunc: func(
 					ctx context.Context,
 					infraID int64,
 					oldRefs, newRefs []int64,
@@ -1234,9 +1232,8 @@ func TestBlockTemplateService_DeleteSyncsInfraDataSources(t *testing.T) {
 	svc := newBlockTemplateService(
 		fakeBlockTemplateUoW{
 			blockTemplateRepo: repo,
-			infraRepo:         fakeBlockTemplateInfraRepo{},
-			infraDataSourceRepo: fakeInfraDataSourceRepo{
-				applyRefCountDeltaFunc: func(
+			infraRepo: fakeBlockTemplateInfraRepo{
+				applyDataSourceRefCountDeltaFunc: func(
 					ctx context.Context,
 					infraID int64,
 					oldRefs, newRefs []int64,

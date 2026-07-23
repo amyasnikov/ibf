@@ -276,6 +276,14 @@ func (f fakeInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
 	panic("LockForUpdate not implemented")
 }
 
+func (f fakeInfraRepo) ApplyDataSourceRefCountDelta(
+	ctx context.Context,
+	infraID int64,
+	oldRefs, newRefs []int64,
+) error {
+	panic("ApplyDataSourceRefCountDelta not implemented")
+}
+
 type fakeTerraformProviderSchemaFiller struct {
 	fillProviderSchemaFunc func(ctx context.Context, providerType *domainprovider.ProviderType) error
 }
