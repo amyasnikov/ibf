@@ -21,7 +21,6 @@
 
 ## Frontend findings
 * Team short name constraints should be loosen to both case letters, numbers and underscores
-* provider type schema sync - only "providers" makes sense, resources take too much space and no sense in the app
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
 

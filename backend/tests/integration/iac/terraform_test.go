@@ -73,36 +73,6 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 			assert.Contains(t, proxyProps, attr)
 		}
 	})
-
-	t.Run("tls_private_key resource schema", func(t *testing.T) {
-		raw, ok := pt.Schema.Resources["tls_private_key"]
-		require.True(t, ok, "tls_private_key resource must be present")
-
-		var schema map[string]any
-		require.NoError(t, json.Unmarshal(raw, &schema))
-
-		assert.Equal(t, "object", schema["type"])
-		assert.Equal(t, false, schema["additionalProperties"])
-
-		props, ok := schema["properties"].(map[string]any)
-		require.True(t, ok)
-
-		algo, ok := props["algorithm"].(map[string]any)
-		require.True(t, ok, "algorithm property must exist")
-		assert.Equal(t, "string", algo["type"])
-
-		_, hasRSABits := props["rsa_bits"]
-		assert.True(t, hasRSABits, "rsa_bits property must exist")
-
-		_, hasPrivateKeyPEM := props["private_key_pem"]
-		assert.True(t, hasPrivateKeyPEM, "computed attribute private_key_pem must be present")
-
-		required, ok := schema["required"].([]any)
-		require.True(t, ok)
-		assert.Contains(t, required, "algorithm")
-		assert.NotContains(t, required, "rsa_bits", "optional attribute must not be required")
-		assert.NotContains(t, required, "private_key_pem", "computed-only attribute must not be required")
-	})
 }
 
 func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {

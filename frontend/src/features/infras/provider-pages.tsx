@@ -480,7 +480,7 @@ export function ProviderTypeDetailPage() {
           />
         </Panel>
         <Panel
-          description="Provider and resource configuration schemas returned by the IaC executable."
+          description="Provider configuration schema returned by the IaC executable."
           title="Schema inspector"
         >
           <div className="p-5">

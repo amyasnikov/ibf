@@ -8,30 +8,18 @@ import (
 )
 
 var EmptyProviderSchema = ProviderSchema{
-	Provider:  nil,
-	Resources: nil,
+	Provider: nil,
 }
 
 type ProviderSchema struct {
-	Provider  json.RawMessage            `json:"provider,omitempty"`
-	Resources map[string]json.RawMessage `json:"resources,omitempty"`
+	Provider json.RawMessage `json:"provider,omitempty"`
 }
 
-// IsEmpty reports whether both provider and resource schema payloads are unset.
+// IsEmpty reports whether the provider config schema payload is unset.
 func (s ProviderSchema) IsEmpty() bool {
-	if len(s.Provider) > 0 {
-		return false
-	}
-	if s.Resources == nil {
-		return true
-	}
-	return len(s.Resources) == 0
+	return len(s.Provider) == 0
 }
 
 func (s ProviderSchema) ValidateProvider(data json.RawMessage) ([]meta.SchemaError, error) {
 	return utils.ValidateAgainstSchema(s.Provider, data)
-}
-
-func (s ProviderSchema) ValidateResource(name string, data json.RawMessage) ([]meta.SchemaError, error) {
-	return utils.ValidateAgainstSchema(s.Resources[name], data)
 }

@@ -442,7 +442,7 @@ func TestConvertTFSchema(t *testing.T) {
 }
 
 func TestConvertProviderSchema(t *testing.T) {
-	t.Run("provider config and resources", func(t *testing.T) {
+	t.Run("provider config only when resource schemas present", func(t *testing.T) {
 		ps := &tfjson.ProviderSchema{
 			ConfigSchema: &tfjson.Schema{
 				Block: &tfjson.SchemaBlock{
@@ -467,19 +467,11 @@ func TestConvertProviderSchema(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.NotNil(t, result.Provider)
-		assert.Len(t, result.Resources, 1)
-		assert.Contains(t, result.Resources, "example_thing")
 
 		var provParsed map[string]any
 		require.NoError(t, json.Unmarshal(result.Provider, &provParsed))
 		provProps := provParsed["properties"].(map[string]any)
 		assert.Contains(t, provProps, "token")
-
-		var resParsed map[string]any
-		require.NoError(t, json.Unmarshal(result.Resources["example_thing"], &resParsed))
-		resProps := resParsed["properties"].(map[string]any)
-		assert.Contains(t, resProps, "name")
-		assert.Contains(t, resProps, "size")
 	})
 
 	t.Run("nil config schema", func(t *testing.T) {
@@ -498,10 +490,9 @@ func TestConvertProviderSchema(t *testing.T) {
 		result, err := convertProviderSchema(ps)
 		require.NoError(t, err)
 		assert.Nil(t, result.Provider)
-		assert.Len(t, result.Resources, 1)
 	})
 
-	t.Run("no resources", func(t *testing.T) {
+	t.Run("provider config without resources", func(t *testing.T) {
 		ps := &tfjson.ProviderSchema{
 			ConfigSchema: &tfjson.Schema{
 				Block: &tfjson.SchemaBlock{
@@ -515,6 +506,5 @@ func TestConvertProviderSchema(t *testing.T) {
 		result, err := convertProviderSchema(ps)
 		require.NoError(t, err)
 		assert.NotNil(t, result.Provider)
-		assert.Nil(t, result.Resources)
 	})
 }

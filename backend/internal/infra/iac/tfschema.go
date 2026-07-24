@@ -32,17 +32,6 @@ func convertProviderSchema(ps *tfjson.ProviderSchema) (provider.ProviderSchema, 
 		result.Provider = raw
 	}
 
-	if len(ps.ResourceSchemas) > 0 {
-		result.Resources = make(map[string]json.RawMessage, len(ps.ResourceSchemas))
-		for name, s := range ps.ResourceSchemas {
-			raw, err := ConvertTFSchema(s)
-			if err != nil {
-				return result, fmt.Errorf("convert resource %q schema: %w", name, err)
-			}
-			result.Resources[name] = raw
-		}
-	}
-
 	return result, nil
 }
 
