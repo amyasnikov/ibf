@@ -24,6 +24,7 @@ import {
   listTenants,
   tenantKeys,
 } from './api';
+import { ApplyConfirmDialog } from './apply-confirm-dialog';
 import { TenantJobNotice } from './job';
 import { useTenantJob } from './job-controller';
 import { canOperate, positiveInteger, roleTone, tenantRole } from './model';
@@ -56,10 +57,12 @@ function TenantName({ tenant }: { tenant: Tenant }) {
 function HomeActions({ tenant }: { tenant: Tenant }) {
   const navigate = useNavigate();
   const job = useTenantJob(tenant.id!);
+  const [confirmApply, setConfirmApply] = useState(false);
 
   async function run(kind: 'apply' | 'calcdiff') {
     try {
       await job.start(kind);
+      setConfirmApply(false);
       navigate(`/tenants/${tenant.id}/diff`);
     } catch {
       // The mutation error is rendered beside the actions.
@@ -87,7 +90,7 @@ function HomeActions({ tenant }: { tenant: Tenant }) {
         <button
           className="icn-button-primary"
           disabled={job.isActive}
-          onClick={() => void run('apply')}
+          onClick={() => setConfirmApply(true)}
           type="button"
         >
           <Play aria-hidden="true" className="size-4" />
@@ -95,6 +98,15 @@ function HomeActions({ tenant }: { tenant: Tenant }) {
         </button>
       </div>
       <TenantJobNotice compact controller={job} />
+      {confirmApply ? (
+        <ApplyConfirmDialog
+          onClose={() => setConfirmApply(false)}
+          onConfirm={() => void run('apply')}
+          open
+          pending={job.isActive}
+          tenantId={tenant.id!}
+        />
+      ) : null}
     </div>
   );
 }

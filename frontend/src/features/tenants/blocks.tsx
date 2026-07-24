@@ -33,6 +33,7 @@ import {
   tenantKeys,
   updateBlock,
 } from './api';
+import { ApplyConfirmDialog } from './apply-confirm-dialog';
 import type { TenantJobController, TenantJobKind } from './job-controller';
 import {
   blockStatusTone,
@@ -586,7 +587,8 @@ export function TenantBlocksPanel({
 }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Map<number, string>>(new Map());
+  const [confirmApply, setConfirmApply] = useState(false);
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<Block>();
   const tenantId = tenant.id!;
@@ -602,7 +604,11 @@ export function TenantBlocksPanel({
     retry: false,
   });
   const permitted = canOperate(role);
-  const selectedIds = [...selected];
+  const selectedBlocks = [...selected.entries()].map(([id, name]) => ({
+    id,
+    name,
+  }));
+  const selectedIds = selectedBlocks.map((block) => block.id);
 
   function updateParams(changes: Record<string, number | string | undefined>) {
     setSearchParams((current) => {
@@ -633,6 +639,7 @@ export function TenantBlocksPanel({
   async function run(kind: TenantJobKind) {
     try {
       await job.start(kind, selectedIds.length > 0 ? selectedIds : undefined);
+      setConfirmApply(false);
       navigate(`/tenants/${tenantId}/diff`);
     } catch {
       // TenantJobNotice renders the mutation error.
@@ -652,9 +659,15 @@ export function TenantBlocksPanel({
           onChange={(event) => {
             if (!block.id) return;
             setSelected((current) => {
-              const next = new Set(current);
-              if (event.target.checked) next.add(block.id!);
-              else next.delete(block.id!);
+              const next = new Map(current);
+              if (event.target.checked) {
+                next.set(
+                  block.id!,
+                  block.name || `Resource Block #${block.id}`,
+                );
+              } else {
+                next.delete(block.id!);
+              }
               return next;
             });
           }}
@@ -764,14 +777,16 @@ export function TenantBlocksPanel({
               type="button"
             >
               <RefreshCw aria-hidden="true" className="size-4" />
-              {selectedIds.length
-                ? `Diff selected (${selectedIds.length})`
-                : 'Calculate diff'}
+              {job.isActive && job.job?.workflow === 'calc_diff'
+                ? 'Calculating…'
+                : selectedIds.length
+                  ? `Diff selected (${selectedIds.length})`
+                  : 'Calculate diff'}
             </button>
             <button
-              className="icn-button-secondary"
+              className="icn-button-primary"
               disabled={!permitted || job.isActive}
-              onClick={() => void run('apply')}
+              onClick={() => setConfirmApply(true)}
               title={
                 permitted
                   ? selectedIds.length
@@ -782,9 +797,11 @@ export function TenantBlocksPanel({
               type="button"
             >
               <Play aria-hidden="true" className="size-4" />
-              {selectedIds.length
-                ? `Apply selected (${selectedIds.length})`
-                : 'Apply'}
+              {job.isActive && job.job?.workflow === 'apply'
+                ? 'Applying…'
+                : selectedIds.length
+                  ? `Apply selected (${selectedIds.length})`
+                  : 'Apply'}
             </button>
             <button
               className="icn-button-primary"
@@ -896,13 +913,24 @@ export function TenantBlocksPanel({
           onClose={() => setDeleting(undefined)}
           onDeleted={() => {
             setSelected((current) => {
-              const next = new Set(current);
+              const next = new Map(current);
               next.delete(deleting.id!);
               return next;
             });
           }}
           open
           path={`/blocks/${deleting.id}`}
+        />
+      ) : null}
+      {confirmApply ? (
+        <ApplyConfirmDialog
+          onClose={() => setConfirmApply(false)}
+          onConfirm={() => void run('apply')}
+          open
+          pending={job.isActive}
+          selectedBlocks={selectedBlocks}
+          tenantId={tenantId}
+          totalBlocks={blocks.data?.total}
         />
       ) : null}
     </>

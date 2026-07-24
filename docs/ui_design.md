@@ -82,11 +82,12 @@ Primary customer flow:
 5. Edit resource blocks if needed.
 6. Click Calculate diff or Apply from the tenant page.
 
-The tenant detail header must keep diff/apply actions visible on the main tenant
-workflow, not buried in setup/configuration screens. The Resource Blocks tab can
-provide selected-resource scope, but the no-selection default is all resource
-blocks. Customer-facing controls should use direct labels and obvious primary
-buttons, not setup terminology.
+The tenant detail header keeps diff/apply actions on Diff, State, and Settings
+tabs. On the Resource Blocks tab those header actions are omitted so only the
+panel actions remain: they apply to all blocks when nothing is selected, or to
+the checked selection when one or more blocks are selected. Customer-facing
+controls should use direct labels and obvious primary buttons, not setup
+terminology.
 
 ## Permissions and Role Display
 
@@ -316,8 +317,8 @@ Header:
 - Grant badge
 - Default provider
 - Last diff timestamp
-- Calculate diff action
-- Apply action
+- Calculate diff and Apply actions on Diff, State, and Settings tabs
+  (omitted on Resource Blocks, where the panel owns those actions)
 
 Read-only tenant behavior:
 
@@ -346,7 +347,8 @@ Actions:
 - Edit selected resource block through inline/detail panel or row expansion
 - Delete selected resource block through delete preview
 - Calculate diff for selected resource blocks
-- Apply selected resource blocks
+- Apply selected resource blocks (confirmation modal; lists names when ≤10
+  selected, otherwise selected/total counts)
 
 Selection behavior:
 
@@ -397,6 +399,12 @@ Actions:
 
 Behavior:
 
+- Apply always opens a confirmation modal before scheduling the job.
+- Full apply (no selection) states that all N Resource Blocks will be updated.
+- Partial apply with at most 10 selected blocks lists their names and shows
+  selected/total counts.
+- Partial apply with more than 10 selected blocks shows selected/total only
+  (for example `23/120`), without repeating the same count in prose.
 - After calculate diff, stay on the diff tab, show spinner, poll the created
   job, and reload tenant data when complete.
 - After apply, stay on tenant, show spinner and "Applying", poll the created

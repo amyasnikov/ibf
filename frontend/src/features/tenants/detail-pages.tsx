@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Play, RefreshCw } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/page-header';
 import { StructuredEditor } from '../../components/structured-editor';
 import { useCurrentUser } from '../auth/use-current-user';
 import { getInfra, getTenant, infraKeys, tenantKeys } from './api';
+import { ApplyConfirmDialog } from './apply-confirm-dialog';
 import { TenantBlocksPanel } from './blocks';
 import { TenantJobNotice } from './job';
 import {
@@ -68,13 +69,16 @@ function InvalidTenant() {
 
 function LoadedTenantDetail({
   children,
+  showHeaderJobs = true,
   tenantId,
 }: {
   children: (context: DetailContext) => ReactNode;
+  showHeaderJobs?: boolean;
   tenantId: number;
 }) {
   const navigate = useNavigate();
   const user = useCurrentUser();
+  const [confirmApply, setConfirmApply] = useState(false);
   const tenant = useQuery({
     queryKey: tenantKeys.detail(tenantId),
     queryFn: () => getTenant(tenantId),
@@ -117,7 +121,10 @@ function LoadedTenantDetail({
   async function run(kind: TenantJobKind) {
     try {
       await job.start(kind);
-      if (kind === 'calcdiff') navigate(`/tenants/${tenantId}/diff`);
+      setConfirmApply(false);
+      if (kind === 'calcdiff' || kind === 'apply') {
+        navigate(`/tenants/${tenantId}/diff`);
+      }
     } catch {
       // TenantJobNotice renders the mutation error.
     }
@@ -127,40 +134,42 @@ function LoadedTenantDetail({
     <>
       <PageHeader
         actions={
-          <>
-            <button
-              className="icn-button-secondary"
-              disabled={!permitted || job.isActive}
-              onClick={() => void run('calcdiff')}
-              title={
-                permitted
-                  ? 'Calculate diff for all Resource Blocks'
-                  : 'Your role cannot calculate diffs'
-              }
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              {job.isActive && job.job?.workflow === 'calc_diff'
-                ? 'Calculating…'
-                : 'Calculate diff'}
-            </button>
-            <button
-              className="icn-button-primary"
-              disabled={!permitted || job.isActive}
-              onClick={() => void run('apply')}
-              title={
-                permitted
-                  ? 'Apply all Resource Blocks'
-                  : 'Your role cannot apply changes'
-              }
-              type="button"
-            >
-              <Play aria-hidden="true" className="size-4" />
-              {job.isActive && job.job?.workflow === 'apply'
-                ? 'Applying…'
-                : 'Apply'}
-            </button>
-          </>
+          showHeaderJobs ? (
+            <>
+              <button
+                className="icn-button-secondary"
+                disabled={!permitted || job.isActive}
+                onClick={() => void run('calcdiff')}
+                title={
+                  permitted
+                    ? 'Calculate diff for all Resource Blocks'
+                    : 'Your role cannot calculate diffs'
+                }
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" className="size-4" />
+                {job.isActive && job.job?.workflow === 'calc_diff'
+                  ? 'Calculating…'
+                  : 'Calculate diff'}
+              </button>
+              <button
+                className="icn-button-primary"
+                disabled={!permitted || job.isActive}
+                onClick={() => setConfirmApply(true)}
+                title={
+                  permitted
+                    ? 'Apply all Resource Blocks'
+                    : 'Your role cannot apply changes'
+                }
+                type="button"
+              >
+                <Play aria-hidden="true" className="size-4" />
+                {job.isActive && job.job?.workflow === 'apply'
+                  ? 'Applying…'
+                  : 'Apply'}
+              </button>
+            </>
+          ) : undefined
         }
         badge={{ label: role, tone: roleTone(role) }}
         breadcrumbs={[
@@ -228,20 +237,35 @@ function LoadedTenantDetail({
         <TenantJobNotice controller={job} />
         {children({ infra: infra.data, job, role, tenant: tenant.data })}
       </PageContent>
+      {confirmApply ? (
+        <ApplyConfirmDialog
+          onClose={() => setConfirmApply(false)}
+          onConfirm={() => void run('apply')}
+          open
+          pending={job.isActive}
+          tenantId={tenantId}
+        />
+      ) : null}
     </>
   );
 }
 
 function TenantDetailRoute({
   children,
+  showHeaderJobs = true,
 }: {
   children: (context: DetailContext) => ReactNode;
+  showHeaderJobs?: boolean;
 }) {
   const { tenantId: rawTenantId } = useParams();
   const tenantId = positiveInteger(rawTenantId ?? null);
   if (!tenantId) return <InvalidTenant />;
   return (
-    <LoadedTenantDetail key={tenantId} tenantId={tenantId}>
+    <LoadedTenantDetail
+      key={tenantId}
+      showHeaderJobs={showHeaderJobs}
+      tenantId={tenantId}
+    >
       {children}
     </LoadedTenantDetail>
   );
@@ -249,7 +273,7 @@ function TenantDetailRoute({
 
 export function TenantBlocksPage() {
   return (
-    <TenantDetailRoute>
+    <TenantDetailRoute showHeaderJobs={false}>
       {({ infra, job, role, tenant }) => (
         <TenantBlocksPanel
           infraId={infra.id!}

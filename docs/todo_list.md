@@ -29,8 +29,5 @@
 * Diff and apply UX is weeeeeird. When waiting for a new diff the old one should disappear, it looks confusing.
 * Apply is super silent + does not update the diff. It should be something like a spinner and "APPLIED" inscription when the jobs gets completed. The diff must be updated as well.
 * when a Job is in progress a spinner should appear instead of diff
-* Diff and apply buttons are duplicated - there is no sense in it.
-
-
 ## Open questions
 * Is there an option to specify a list of allowed providers in a block template?
