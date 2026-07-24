@@ -154,6 +154,11 @@ function DataSourceForm({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: dataSourceKeys.all });
+      if (source?.id) {
+        await queryClient.invalidateQueries({
+          queryKey: dataSourceKeys.detail(source.id),
+        });
+      }
       onClose();
     },
   });
@@ -167,13 +172,15 @@ function DataSourceForm({
     const data = new FormData(event.currentTarget);
     const teamId = source?.team?.id ?? Number(data.get('team'));
     const nextType = source?.type ?? String(data.get('type'));
+    const password = String(data.get('password') ?? '');
     const typeValues =
       nextType === 'git'
         ? {
             url: String(data.get('url') ?? '').trim(),
             branch: String(data.get('branch') ?? '').trim(),
             username: String(data.get('username') ?? '').trim(),
-            password: String(data.get('password') ?? ''),
+            // On edit, omit an empty password so the existing secret is kept.
+            ...(source && password === '' ? {} : { password }),
             include_patterns: String(data.get('include_patterns') ?? '')
               .split('\n')
               .map((item) => item.trim())
@@ -278,8 +285,12 @@ function DataSourceForm({
                   <input
                     autoComplete="new-password"
                     className="icn-input"
-                    defaultValue={stringValue(values, 'password')}
                     name="password"
+                    placeholder={
+                      source
+                        ? 'Leave blank to keep current password'
+                        : undefined
+                    }
                     type="password"
                   />
                 </label>
@@ -827,7 +838,9 @@ export function DataSourceFilesPage() {
   const dataSourceId = positiveInt(useParams().dataSourceId, 0);
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number>();
+  const currentUser = useCurrentUser();
   const source = useQuery({
     queryKey: dataSourceKeys.detail(dataSourceId),
     queryFn: () => getDataSource(dataSourceId),
@@ -921,6 +934,22 @@ export function DataSourceFilesPage() {
       <PageHeader
         actions={
           <>
+            <button
+              className="icn-button-secondary"
+              disabled={!canManage || !source.data}
+              onClick={() => setEditOpen(true)}
+              title={
+                canManage
+                  ? source.data?.type === 'git'
+                    ? 'Edit repository settings'
+                    : 'Edit data source'
+                  : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+              }
+              type="button"
+            >
+              <Pencil aria-hidden="true" className="size-4" />
+              Edit
+            </button>
             {source.data?.type === 'git' ? (
               <SyncButton canManage={canManage} source={source.data} />
             ) : null}
@@ -961,7 +990,7 @@ export function DataSourceFilesPage() {
           granteeReadOnly
             ? 'Browse files in this local data source. Only the owning team can add or remove files.'
             : gitReadOnly
-              ? 'Browse Git-backed files. Run sync to refresh them from the repository.'
+              ? 'Browse Git-backed files. Use Edit to change repository settings, or Sync to refresh files.'
               : 'Browse and edit the files available to infrastructure modules and validators.'
         }
         metadata={
@@ -1035,6 +1064,18 @@ export function DataSourceFilesPage() {
           ) : null}
         </Panel>
       </PageContent>
+      <DataSourceForm
+        key={`edit-${source.data?.id ?? dataSourceId}-${editOpen ? 'open' : 'closed'}`}
+        onClose={() => setEditOpen(false)}
+        open={editOpen}
+        source={source.data}
+        teams={
+          source.data?.team?.id
+            ? [source.data.team]
+            : (currentUser.data?.teams ?? [])
+        }
+        useRemoteTeams={false}
+      />
       <CreateFileForm
         dataSourceId={dataSourceId}
         onClose={() => setCreateOpen(false)}
