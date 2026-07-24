@@ -4,7 +4,7 @@
 * Introduce secrets
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
-* Superuser creation via CLI must show error text is something goes wrong
+* Superuser creation via CLI must show error text if something goes wrong
 * Datafile validation should prevent creating a file with path which includes another file implying it's a folder
     E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
 * Destroy some or all blocks, add destroy button
@@ -25,8 +25,6 @@
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
 
-
-* Caustomer should be able to see data files of a block template
 
 * Diff and apply UX is weeeeeird. When waiting for a new diff the old one should disappear, it looks confusing.
 * Apply is super silent + does not update the diff. It should be something like a spinner and "APPLIED" inscription when the jobs gets completed. The diff must be updated as well.

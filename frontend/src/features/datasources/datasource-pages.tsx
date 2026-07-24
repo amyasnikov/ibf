@@ -35,6 +35,13 @@ import {
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
+import { useDataSourceAccess } from './hooks';
+import {
+  DATA_SOURCE_OWNER_ONLY_TOOLTIP,
+  canManageDataSource,
+  dataSourceRole,
+  dataSourceRoleTone,
+} from './model';
 import {
   createDataSource,
   createFile,
@@ -314,7 +321,13 @@ function DataSourceForm({
   );
 }
 
-function SyncButton({ source }: { source: DataSource }) {
+function SyncButton({
+  source,
+  canManage,
+}: {
+  source: DataSource;
+  canManage: boolean;
+}) {
   const queryClient = useQueryClient();
   const resumableJobId =
     source.type === 'git' && !source.syncable
@@ -366,14 +379,16 @@ function SyncButton({ source }: { source: DataSource }) {
     <div className="inline-flex items-center gap-2">
       <button
         className="icn-button-secondary"
-        disabled={!source.syncable || active}
+        disabled={!canManage || !source.syncable || active}
         onClick={() => mutation.mutate()}
         title={
-          source.type !== 'git'
-            ? 'Local sources do not sync.'
-            : !source.syncable
-              ? 'A sync is already running.'
-              : 'Fetch files from Git.'
+          !canManage
+            ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+            : source.type !== 'git'
+              ? 'Local sources do not sync.'
+              : !source.syncable
+                ? 'A sync is already running.'
+                : 'Fetch files from Git.'
         }
         type="button"
       >
@@ -480,9 +495,9 @@ export function DataSourceListPage() {
       key: 'name',
       label: 'Name',
       sortKey: 'name',
-      render: (source) => (
-        <Link className="icn-link" to={`/datasources/${source.id}/files`}>
-          {source.name || `Source #${source.id}`}
+      render: (sourceItem) => (
+        <Link className="icn-link" to={`/datasources/${sourceItem.id}/files`}>
+          {sourceItem.name || `Source #${sourceItem.id}`}
         </Link>
       ),
     },
@@ -527,36 +542,56 @@ export function DataSourceListPage() {
       key: 'sync',
       label: 'Sync action',
       render: (source) =>
-        source.type === 'git' ? <SyncButton source={source} /> : 'Not syncable',
+        source.type === 'git' ? (
+          <SyncButton
+            canManage={canManageDataSource(
+              dataSourceRole(currentUser.data, source),
+            )}
+            source={source}
+          />
+        ) : (
+          'Not syncable'
+        ),
     },
     {
       key: 'actions',
       label: 'Actions',
-      render: (source) => (
-        <div className="flex gap-1">
-          <button
-            aria-label={`Edit ${source.name}`}
-            className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-950"
-            onClick={() => {
-              setEditing(source);
-              setFormOpen(true);
-            }}
-            title="Edit data source"
-            type="button"
-          >
-            <Pencil aria-hidden="true" className="size-4" />
-          </button>
-          <button
-            aria-label={`Delete ${source.name}`}
-            className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-700"
-            onClick={() => setDeleting(source)}
-            title="Preview deletion"
-            type="button"
-          >
-            <Trash2 aria-hidden="true" className="size-4" />
-          </button>
-        </div>
-      ),
+      render: (source) => {
+        const canManage = canManageDataSource(
+          dataSourceRole(currentUser.data, source),
+        );
+        return (
+          <div className="flex gap-1">
+            <button
+              aria-label={`Edit ${source.name}`}
+              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-950 disabled:text-slate-300"
+              disabled={!canManage}
+              onClick={() => {
+                setEditing(source);
+                setFormOpen(true);
+              }}
+              title={
+                canManage ? 'Edit data source' : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+              }
+              type="button"
+            >
+              <Pencil aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              aria-label={`Delete ${source.name}`}
+              className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              disabled={!canManage}
+              onClick={() => setDeleting(source)}
+              title={
+                canManage ? 'Preview deletion' : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+              }
+              type="button"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -798,6 +833,7 @@ export function DataSourceFilesPage() {
     queryFn: () => getDataSource(dataSourceId),
     enabled: dataSourceId > 0,
   });
+  const { role, canManage, canEditFiles } = useDataSourceAccess(source.data);
   const page = positiveInt(params.get('page') ?? undefined);
   const size = positiveInt(params.get('size') ?? undefined, 50);
   const q = params.get('q') ?? '';
@@ -809,6 +845,8 @@ export function DataSourceFilesPage() {
     enabled: dataSourceId > 0,
   });
   const local = source.data?.type === 'local';
+  const gitReadOnly = source.data?.type === 'git';
+  const granteeReadOnly = local && !canEditFiles;
 
   function update(values: Record<string, string | number>) {
     const next = new URLSearchParams(params);
@@ -848,12 +886,20 @@ export function DataSourceFilesPage() {
       label: 'Actions',
       render: (file) => (
         <button
-          aria-describedby={!local ? 'git-files-readonly' : undefined}
+          aria-describedby={
+            !canEditFiles ? 'data-source-files-readonly' : undefined
+          }
           aria-label={`Delete ${file.path}`}
           className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
-          disabled={!local}
+          disabled={!canEditFiles}
           onClick={() => setDeletingId(file.id)}
-          title={local ? 'Preview deletion' : 'Git files change through sync.'}
+          title={
+            canEditFiles
+              ? 'Preview deletion'
+              : granteeReadOnly
+                ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                : 'Git files change through sync.'
+          }
           type="button"
         >
           <Trash2 aria-hidden="true" className="size-4" />
@@ -876,14 +922,22 @@ export function DataSourceFilesPage() {
         actions={
           <>
             {source.data?.type === 'git' ? (
-              <SyncButton source={source.data} />
+              <SyncButton canManage={canManage} source={source.data} />
             ) : null}
             <button
-              aria-describedby={!local ? 'git-files-readonly' : undefined}
+              aria-describedby={
+                !canEditFiles ? 'data-source-files-readonly' : undefined
+              }
               className="icn-button-primary"
-              disabled={!local}
+              disabled={!canEditFiles}
               onClick={() => setCreateOpen(true)}
-              title={local ? undefined : 'Git files change through sync.'}
+              title={
+                canEditFiles
+                  ? undefined
+                  : granteeReadOnly
+                    ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                    : 'Git files change through sync.'
+              }
               type="button"
             >
               <Plus aria-hidden="true" className="size-4" />
@@ -894,8 +948,8 @@ export function DataSourceFilesPage() {
         badge={
           source.data
             ? {
-                label: source.data.type ?? 'unknown',
-                tone: sourceTypeTone(source.data.type),
+                label: role,
+                tone: dataSourceRoleTone(role),
               }
             : undefined
         }
@@ -903,7 +957,26 @@ export function DataSourceFilesPage() {
           { label: 'Data Sources', to: '/datasources' },
           { label: source.data?.name ?? `#${dataSourceId}` },
         ]}
-        description="Browse and edit the files available to infrastructure modules and validators."
+        description={
+          granteeReadOnly
+            ? 'Browse files in this local data source. Only the owning team can add or remove files.'
+            : gitReadOnly
+              ? 'Browse Git-backed files. Run sync to refresh them from the repository.'
+              : 'Browse and edit the files available to infrastructure modules and validators.'
+        }
+        metadata={
+          source.data ? (
+            <span>
+              {source.data.type === 'git' ? 'Git' : 'Local'} data source
+              {source.data.team ? (
+                <>
+                  {' · Owning team '}
+                  <EntityRefLink entity="team" item={source.data.team} />
+                </>
+              ) : null}
+            </span>
+          ) : undefined
+        }
         title={source.data?.name ?? 'Data source files'}
       />
       <PageContent>
@@ -914,13 +987,21 @@ export function DataSourceFilesPage() {
             onRetry={() => void files.refetch()}
           />
         ) : null}
-        {source.data?.type === 'git' ? (
+        {gitReadOnly ? (
           <p
             className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800"
-            id="git-files-readonly"
+            id="data-source-files-readonly"
           >
             Git-backed files are read-only here. Run Sync to update them from
             the repository.
+          </p>
+        ) : granteeReadOnly ? (
+          <p
+            className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+            id="data-source-files-readonly"
+          >
+            Your team has read-only access to this data source. Only the owning
+            team can create, edit, or delete files.
           </p>
         ) : null}
         <Panel>

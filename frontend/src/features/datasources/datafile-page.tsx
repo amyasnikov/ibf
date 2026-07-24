@@ -10,6 +10,8 @@ import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import { CodeEditor } from '../../components/structured-editor';
 import { dataSourceKeys, getDataSource, getFile, updateFile } from './api';
+import { useDataSourceAccess } from './hooks';
+import { DATA_SOURCE_OWNER_ONLY_TOOLTIP, dataSourceRoleTone } from './model';
 
 function fileIdFrom(value: string | undefined): number {
   const parsed = Number(value);
@@ -36,6 +38,13 @@ export function DataFilePage() {
     queryFn: () => getDataSource(dataSourceId),
     enabled: dataSourceId > 0,
   });
+  const { role, canEditFiles } = useDataSourceAccess(source.data);
+  const granteeReadOnly = source.data?.type === 'local' && !canEditFiles;
+  const mutationDisabledReason = canEditFiles
+    ? undefined
+    : granteeReadOnly
+      ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+      : 'Git files change through sync.';
   const mutation = useMutation({
     mutationFn: () => updateFile(fileId, { path, data }),
     onSuccess: async () => {
@@ -64,8 +73,6 @@ export function DataFilePage() {
   }
 
   const local = source.data?.type === 'local';
-  const javascriptMode =
-    search.get('language') === 'javascript' || path.endsWith('.js');
 
   if (!fileId) {
     return (
@@ -75,6 +82,9 @@ export function DataFilePage() {
     );
   }
 
+  const javascriptMode =
+    search.get('language') === 'javascript' || path.endsWith('.js');
+
   return (
     <>
       <form onSubmit={submit}>
@@ -83,14 +93,12 @@ export function DataFilePage() {
             <>
               <button
                 className="icn-button-secondary text-red-700"
-                disabled={!local || mutation.isPending}
+                disabled={!canEditFiles || mutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title={
-                  !local
-                    ? 'Git files change through sync.'
-                    : mutation.isPending
-                      ? 'Wait for the save to finish.'
-                      : 'Preview deletion'
+                  mutation.isPending
+                    ? 'Wait for the save to finish.'
+                    : (mutationDisabledReason ?? 'Preview deletion')
                 }
                 type="button"
               >
@@ -99,8 +107,8 @@ export function DataFilePage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={!local || mutation.isPending}
-                title={local ? undefined : 'Git files change through sync.'}
+                disabled={!canEditFiles || mutation.isPending}
+                title={mutationDisabledReason}
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
@@ -118,10 +126,13 @@ export function DataFilePage() {
             },
             { label: file.data?.path ?? `File #${fileId}` },
           ]}
+          badge={{ label: role, tone: dataSourceRoleTone(role) }}
           description={
-            local
-              ? 'Edit the path and text contents stored in this local source.'
-              : 'This Git-backed file is read-only and changes through source sync.'
+            granteeReadOnly
+              ? 'View the path and contents of this local file. Only the owning team can edit it.'
+              : local
+                ? 'Edit the path and text contents stored in this local source.'
+                : 'This Git-backed file is read-only and changes through source sync.'
           }
           metadata={
             file.data ? (
@@ -162,7 +173,7 @@ export function DataFilePage() {
                   <span className="icn-label">Path</span>
                   <input
                     className="icn-input font-mono"
-                    disabled={!local || mutation.isPending}
+                    disabled={!canEditFiles || mutation.isPending}
                     onChange={(event) => {
                       setPath(event.target.value);
                       setDirty(true);
@@ -172,7 +183,7 @@ export function DataFilePage() {
                   />
                 </label>
                 <CodeEditor
-                  disabled={!local || mutation.isPending}
+                  disabled={!canEditFiles || mutation.isPending}
                   javascriptMode={javascriptMode}
                   label="File contents"
                   onChange={(value) => {
