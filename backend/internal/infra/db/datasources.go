@@ -57,8 +57,8 @@ func (r *DataSourceRepository) GetList(
 			psql.Raw("ds.type_values"),
 			psql.Raw("ds.created_at"),
 			psql.Raw("ds.updated_at"),
-			psql.Raw("ds.is_syncing"),
-			psql.Raw("ds.last_sync_job_id"),
+			psql.Raw("ds.locked_by_job_id"),
+			psql.Raw("lj.workflow AS locked_by_job_workflow"),
 			psql.Raw("COUNT(df.id) AS datafile_count"),
 		),
 		sm.From(psql.Raw("data_sources ds")),
@@ -68,9 +68,10 @@ func (r *DataSourceRepository) GetList(
 		sm.LeftJoin(psql.Raw("data_files df")).On(
 			psql.Raw("df.data_source_id = ds.id"),
 		),
+		sm.LeftJoin(psql.Raw("jobs lj")).On(psql.Raw("ds.locked_by_job_id = lj.id")),
 		sm.GroupBy(
 			psql.Raw(
-				"ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id",
+				"ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.locked_by_job_id, lj.workflow",
 			),
 		),
 	)
@@ -112,8 +113,8 @@ func (r *DataSourceRepository) scanDataSources(
 		var typeValuesJSON []byte
 		var createdAt time.Time
 		var updatedAt time.Time
-		var isSyncing bool
-		var lastSyncJobID *int64
+		var lockedByJobID *int64
+		var lockedByJobWorkflow *string
 		dfCount := meta.Counter{Name: "DataFile", Count: 0}
 		err := rows.Scan(
 			&ds.ID,
@@ -124,8 +125,8 @@ func (r *DataSourceRepository) scanDataSources(
 			&typeValuesJSON,
 			&createdAt,
 			&updatedAt,
-			&isSyncing,
-			&lastSyncJobID,
+			&lockedByJobID,
+			&lockedByJobWorkflow,
 			&dfCount.Count,
 		)
 		if err != nil {
@@ -136,7 +137,7 @@ func (r *DataSourceRepository) scanDataSources(
 			return nil, err
 		}
 		ds.Type = t
-		ds.SetIsSyncing(isSyncing)
+		ds.SetLocked(lockedByJobID != nil)
 		ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 		if err != nil {
 			return nil, err
@@ -148,9 +149,7 @@ func (r *DataSourceRepository) scanDataSources(
 			dfCount,
 			meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 		)
-		if lastSyncJobID != nil {
-			metaDS.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
-		}
+		setDataSourceLockedByLink(metaDS, lockedByJobID, lockedByJobWorkflow)
 		datasources = append(datasources, metaDS)
 	}
 	return datasources, nil
@@ -169,15 +168,16 @@ func (r *DataSourceRepository) GetByDataFileID(
 			ds.type_values,
 			ds.created_at,
 			ds.updated_at,
-			ds.is_syncing,
-			ds.last_sync_job_id,
+			ds.locked_by_job_id,
+			lj.workflow AS locked_by_job_workflow,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		INNER JOIN teams t ON ds.team_id = t.id
 		JOIN data_files df_target ON df_target.data_source_id = ds.id AND df_target.id = $1
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
+		LEFT JOIN jobs lj ON ds.locked_by_job_id = lj.id
 		GROUP BY
-			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
+			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.locked_by_job_id, lj.workflow`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -194,15 +194,16 @@ func (r *DataSourceRepository) GetByID(
 			ds.type_values,
 			ds.created_at,
 			ds.updated_at,
-			ds.is_syncing,
-			ds.last_sync_job_id,
+			ds.locked_by_job_id,
+			lj.workflow AS locked_by_job_workflow,
 			COUNT(df.id) AS datafile_count
 		FROM data_sources ds
 		INNER JOIN teams t ON ds.team_id = t.id
 		LEFT JOIN data_files df ON df.data_source_id = ds.id
+		LEFT JOIN jobs lj ON ds.locked_by_job_id = lj.id
 		WHERE ds.id = $1
 		GROUP BY
-			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.is_syncing, ds.last_sync_job_id`
+			ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.locked_by_job_id, lj.workflow`
 	return r.getOne(ctx, sql, id)
 }
 
@@ -213,16 +214,16 @@ func (r *DataSourceRepository) getOne(
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(ctx, sql, args...)
 	var (
-		ds             datasource.GenericDataSource
-		teamID         int64
-		teamShortName  string
-		typeStr        string
-		typeValuesJSON []byte
-		createdAt      time.Time
-		updatedAt      time.Time
-		isSyncing      bool
-		lastSyncJobID  *int64
-		datafileCount  int64
+		ds                  datasource.GenericDataSource
+		teamID              int64
+		teamShortName       string
+		typeStr             string
+		typeValuesJSON      []byte
+		createdAt           time.Time
+		updatedAt           time.Time
+		lockedByJobID       *int64
+		lockedByJobWorkflow *string
+		datafileCount       int64
 	)
 
 	if err := row.Scan(
@@ -234,8 +235,8 @@ func (r *DataSourceRepository) getOne(
 		&typeValuesJSON,
 		&createdAt,
 		&updatedAt,
-		&isSyncing,
-		&lastSyncJobID,
+		&lockedByJobID,
+		&lockedByJobWorkflow,
 		&datafileCount,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -249,7 +250,7 @@ func (r *DataSourceRepository) getOne(
 		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 	ds.Type = t
-	ds.SetIsSyncing(isSyncing)
+	ds.SetLocked(lockedByJobID != nil)
 
 	ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 	if err != nil {
@@ -263,10 +264,23 @@ func (r *DataSourceRepository) getOne(
 		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
 		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 	)
-	if lastSyncJobID != nil {
-		res.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
-	}
+	setDataSourceLockedByLink(res, lockedByJobID, lockedByJobWorkflow)
 	return res, nil
+}
+
+func setDataSourceLockedByLink(
+	item meta.WithMeta[datasource.GenericDataSource],
+	lockedByJobID *int64,
+	lockedByJobWorkflow *string,
+) {
+	if lockedByJobID == nil {
+		return
+	}
+	name := ""
+	if lockedByJobWorkflow != nil {
+		name = *lockedByJobWorkflow
+	}
+	item.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
 }
 
 func (r *DataSourceRepository) Create(

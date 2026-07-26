@@ -20,13 +20,11 @@ type InfraRepository interface {
 }
 
 type InfraTenantRepository interface {
+	EntityJobLocker
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.InfraTenant]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
 	GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error)
-	AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error
-	ReleaseTenantLock(ctx context.Context, tenantID int64) error
-	GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error)
 	Create(
 		ctx context.Context,
 		grantedToID *int64,

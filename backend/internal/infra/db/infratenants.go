@@ -85,11 +85,13 @@ func (r *InfraTenantRepository) GetByID(
 		ctx,
 		`SELECT it.id, it.infra_id, i.name, i.executable, i.type, i.dedup_length, i.dedup_is_suffix,
 		        it.name, it.deduplicator, it.state, it.last_diff, it.last_diff_at, it.granted_to, gt.short_name,
-		        it.default_provider_id, dp.name, it.created_at, it.updated_at
+		        it.default_provider_id, dp.name, it.locked_by_job_id, lj.workflow AS locked_by_job_workflow,
+		        it.created_at, it.updated_at
 		 FROM infra_tenants it
 		 INNER JOIN infras i ON it.infra_id = i.id
 		 LEFT JOIN teams gt ON it.granted_to = gt.id
 		 LEFT JOIN providers dp ON it.default_provider_id = dp.id
+		 LEFT JOIN jobs lj ON it.locked_by_job_id = lj.id
 		 WHERE it.id = $1`,
 		id,
 	)
@@ -123,67 +125,6 @@ func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infr
 		}
 	}
 	return infra.NewFullInfraTenant(tenant, blocks, providers), nil
-}
-
-func (r *InfraTenantRepository) AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error {
-	if err := lockInfraTenantRow(ctx, r.db, lock.TenantID); err != nil {
-		return err
-	}
-	if err := deleteStaleTenantLock(ctx, r.db, lock.TenantID); err != nil {
-		return err
-	}
-	cmdTag, err := r.db.getExec().Exec(
-		ctx,
-		`INSERT INTO infra_tenant_locks (
-			tenant_id,
-			locked_by_user_id,
-			job_id,
-			reason,
-			created_at,
-			expires_at
-		)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (tenant_id) DO NOTHING`,
-		lock.TenantID,
-		lock.LockedByUserID,
-		lock.JobID,
-		string(lock.Reason),
-		lock.CreatedAt,
-		lock.ExpiresAt,
-	)
-	if err != nil {
-		return err
-	}
-	if cmdTag.RowsAffected() == 0 {
-		activeLock, err := r.GetTenantLock(ctx, lock.TenantID)
-		if err != nil {
-			return err
-		}
-		return activeLock.EntityLockedError()
-	}
-	return nil
-}
-
-func (r *InfraTenantRepository) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
-	_, err := r.db.getExec().Exec(ctx, "DELETE FROM infra_tenant_locks WHERE tenant_id = $1", tenantID)
-	return err
-}
-
-func (r *InfraTenantRepository) GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error) {
-	if err := lockInfraTenantRow(ctx, r.db, tenantID); err != nil {
-		return infra.TenantLock{}, err
-	}
-	if err := deleteStaleTenantLock(ctx, r.db, tenantID); err != nil {
-		return infra.TenantLock{}, err
-	}
-	row := r.db.getExec().QueryRow(
-		ctx,
-		`SELECT tenant_id, locked_by_user_id, job_id, reason, created_at, expires_at
-		 FROM infra_tenant_locks
-		 WHERE tenant_id = $1`,
-		tenantID,
-	)
-	return scanTenantLock(row)
 }
 
 func (r *InfraTenantRepository) Create(
@@ -318,53 +259,6 @@ func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infra
 	return providers, nil
 }
 
-func lockInfraTenantRow(ctx context.Context, db *connProxy, tenantID int64) error {
-	var id int64
-	err := db.getExec().QueryRow(
-		ctx,
-		"SELECT id FROM infra_tenants WHERE id = $1 FOR UPDATE",
-		tenantID,
-	).Scan(&id)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return repository.ErrNotFound
-		}
-		return err
-	}
-	return nil
-}
-
-func deleteStaleTenantLock(ctx context.Context, db *connProxy, tenantID int64) error {
-	_, err := db.getExec().Exec(
-		ctx,
-		"DELETE FROM infra_tenant_locks WHERE tenant_id = $1 AND expires_at <= NOW()",
-		tenantID,
-	)
-	return err
-}
-
-func scanTenantLock(row scannable) (infra.TenantLock, error) {
-	var (
-		lock      infra.TenantLock
-		reasonStr string
-	)
-	if err := row.Scan(
-		&lock.TenantID,
-		&lock.LockedByUserID,
-		&lock.JobID,
-		&reasonStr,
-		&lock.CreatedAt,
-		&lock.ExpiresAt,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return infra.TenantLock{}, repository.ErrNotFound
-		}
-		return infra.TenantLock{}, err
-	}
-	lock.Reason = infra.TenantLockReason(reasonStr)
-	return lock, nil
-}
-
 func baseInfraTenantSelect() pgSelectQuery {
 	return psql.Select(
 		sm.Columns(
@@ -380,6 +274,8 @@ func baseInfraTenantSelect() pgSelectQuery {
 			"gt.short_name",
 			"it.default_provider_id",
 			"dp.name",
+			"it.locked_by_job_id",
+			"lj.workflow AS locked_by_job_workflow",
 			"it.created_at",
 			"it.updated_at",
 		),
@@ -387,18 +283,21 @@ func baseInfraTenantSelect() pgSelectQuery {
 		sm.InnerJoin("infras AS i").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.LeftJoin("teams AS gt").On(psql.Quote("it", "granted_to").EQ(psql.Quote("gt", "id"))),
 		sm.LeftJoin("providers AS dp").On(psql.Quote("it", "default_provider_id").EQ(psql.Quote("dp", "id"))),
+		sm.LeftJoin(psql.Raw("jobs lj")).On(psql.Raw("it.locked_by_job_id = lj.id")),
 	)
 }
 
 func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	var (
-		t             infra.InfraTenant
-		grantedToID   *int64
-		grantedToName *string
-		providerID    *int64
-		providerName  *string
-		createdAt     time.Time
-		updatedAt     time.Time
+		t                   infra.InfraTenant
+		grantedToID         *int64
+		grantedToName       *string
+		providerID          *int64
+		providerName        *string
+		lockedByJobID       *int64
+		lockedByJobWorkflow *string
+		createdAt           time.Time
+		updatedAt           time.Time
 	)
 	if err := row.Scan(
 		&t.ID,
@@ -413,6 +312,8 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		&grantedToName,
 		&providerID,
 		&providerName,
+		&lockedByJobID,
+		&lockedByJobWorkflow,
 		&createdAt,
 		&updatedAt,
 	); err != nil {
@@ -421,19 +322,31 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		}
 		return meta.WithMeta[infra.InfraTenant]{}, err
 	}
-	return infraTenantMeta(t, grantedToID, grantedToName, providerID, providerName, createdAt, updatedAt), nil
+	return infraTenantMeta(
+		t,
+		grantedToID,
+		grantedToName,
+		providerID,
+		providerName,
+		lockedByJobID,
+		lockedByJobWorkflow,
+		createdAt,
+		updatedAt,
+	), nil
 }
 
 func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	var (
-		t             infra.InfraTenant
-		infraType     string
-		grantedToID   *int64
-		grantedToName *string
-		providerID    *int64
-		providerName  *string
-		createdAt     time.Time
-		updatedAt     time.Time
+		t                   infra.InfraTenant
+		infraType           string
+		grantedToID         *int64
+		grantedToName       *string
+		providerID          *int64
+		providerName        *string
+		lockedByJobID       *int64
+		lockedByJobWorkflow *string
+		createdAt           time.Time
+		updatedAt           time.Time
 	)
 	if err := row.Scan(
 		&t.ID,
@@ -452,6 +365,8 @@ func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], err
 		&grantedToName,
 		&providerID,
 		&providerName,
+		&lockedByJobID,
+		&lockedByJobWorkflow,
 		&createdAt,
 		&updatedAt,
 	); err != nil {
@@ -461,7 +376,17 @@ func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], err
 		return meta.WithMeta[infra.InfraTenant]{}, err
 	}
 	t.Infra.Type = infra.InfraType(infraType)
-	return infraTenantMeta(t, grantedToID, grantedToName, providerID, providerName, createdAt, updatedAt), nil
+	return infraTenantMeta(
+		t,
+		grantedToID,
+		grantedToName,
+		providerID,
+		providerName,
+		lockedByJobID,
+		lockedByJobWorkflow,
+		createdAt,
+		updatedAt,
+	), nil
 }
 
 func infraTenantMeta(
@@ -470,6 +395,8 @@ func infraTenantMeta(
 	grantedToName *string,
 	providerID *int64,
 	providerName *string,
+	lockedByJobID *int64,
+	lockedByJobWorkflow *string,
 	createdAt time.Time,
 	updatedAt time.Time,
 ) meta.WithMeta[infra.InfraTenant] {
@@ -487,6 +414,13 @@ func infraTenantMeta(
 			name = *grantedToName
 		}
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID, Name: name})
+	}
+	if lockedByJobID != nil {
+		name := ""
+		if lockedByJobWorkflow != nil {
+			name = *lockedByJobWorkflow
+		}
+		result.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
 	}
 	return result
 }

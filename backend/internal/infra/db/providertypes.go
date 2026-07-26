@@ -58,13 +58,14 @@ func (r *ProviderTypeRepository) GetList(
 			"pt.link",
 			"pt.version",
 			"pt.schema",
-			"pt.schema_is_syncing",
+			"pt.locked_by_job_id",
+			"lj.workflow AS locked_by_job_workflow",
 			"pt.created_at",
 			"pt.updated_at",
-			"pt.last_sync_job_id",
 		),
 		sm.From("provider_types AS pt"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("pt", "infra_id").EQ(psql.Quote("i", "id"))),
+		sm.LeftJoin(psql.Raw("jobs lj")).On(psql.Raw("pt.locked_by_job_id = lj.id")),
 	)
 	applyFiltersAndSearch(q, spec, "pt")
 	applyOrder(q, spec.OrderBy, "-created_at", "pt")
@@ -100,9 +101,10 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.schema_is_syncing, pt.created_at, pt.updated_at, pt.last_sync_job_id
+		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.locked_by_job_id, lj.workflow AS locked_by_job_workflow, pt.created_at, pt.updated_at
 		 FROM provider_types pt
 		 INNER JOIN infras i ON pt.infra_id = i.id
+		 LEFT JOIN jobs lj ON pt.locked_by_job_id = lj.id
 		 WHERE pt.id = $1`,
 		id,
 	)
@@ -116,15 +118,14 @@ func (r *ProviderTypeRepository) Create(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO provider_types (infra_id, name, link, version, schema, schema_is_syncing)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO provider_types (infra_id, name, link, version, schema)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
 		infraID,
 		pt.Name,
 		pt.Link,
 		pt.Version,
 		schemaBytes(pt.Schema),
-		pt.SchemaIsSyncing,
 	)
 	var metaProviderType meta.WithMeta[provider.ProviderType]
 	if err := row.Scan(&pt.ID, &metaProviderType.CreatedAt, &metaProviderType.UpdatedAt); err != nil {
@@ -312,13 +313,14 @@ func (r *ProviderTypeRepository) Exist(
 
 func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
 	var (
-		pt            provider.ProviderType
-		infraID       int64
-		infraName     string
-		schemaJSON    []byte
-		createdAt     time.Time
-		updatedAt     time.Time
-		lastSyncJobID *int64
+		pt                  provider.ProviderType
+		infraID             int64
+		infraName           string
+		schemaJSON          []byte
+		createdAt           time.Time
+		updatedAt           time.Time
+		lockedByJobID       *int64
+		lockedByJobWorkflow *string
 	)
 	if err := row.Scan(
 		&pt.ID,
@@ -328,10 +330,10 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		&pt.Link,
 		&pt.Version,
 		&schemaJSON,
-		&pt.SchemaIsSyncing,
+		&lockedByJobID,
+		&lockedByJobWorkflow,
 		&createdAt,
 		&updatedAt,
-		&lastSyncJobID,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
@@ -349,8 +351,12 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 		updatedAt,
 		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
 	)
-	if lastSyncJobID != nil {
-		result.SetLink("LastSyncJob", meta.Link{ID: *lastSyncJobID})
+	if lockedByJobID != nil {
+		name := ""
+		if lockedByJobWorkflow != nil {
+			name = *lockedByJobWorkflow
+		}
+		result.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
 	}
 	return result, nil
 }

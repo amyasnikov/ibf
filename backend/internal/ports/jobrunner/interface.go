@@ -3,6 +3,8 @@ package jobrunner
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 )
 
@@ -12,5 +14,5 @@ type JobArgs interface {
 }
 
 type JobRunner interface {
-	RunJob(ctx context.Context, args JobArgs) (job.Job, error)
+	ScheduleInTx(ctx context.Context, tx pgx.Tx, startedByUserID int64, args JobArgs) (job.Job, error)
 }

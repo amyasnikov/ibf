@@ -26,6 +26,8 @@ type ProviderTypeRepositorySuite struct {
 	infraID      int64
 	tenantID     int64
 	dataSourceID int64
+	lockUserID   int64
+	lockJobID    int64
 }
 
 func (s *ProviderTypeRepositorySuite) SetupTest() {
@@ -36,11 +38,15 @@ func (s *ProviderTypeRepositorySuite) SetupTest() {
 		"providers",
 		"data_files",
 		"data_sources",
+		"jobs",
 		"provider_types",
 		"infra_tenants",
 		"infras",
 		"teams",
+		"users",
 	)
+	s.lockUserID = s.createUser("locker")
+	s.lockJobID = s.createLockJob()
 	s.teamID = s.createTeam("TST", "Test Team")
 	s.infraID = s.createInfra("core")
 	s.tenantID = s.createTenant("prod", "prd_")
@@ -90,7 +96,6 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 			Schema: provider.ProviderSchema{
 				Provider: json.RawMessage(`{"title":"AWS"}`),
 			},
-			SchemaIsSyncing: true,
 		})
 		s.Require().NoError(err)
 
@@ -107,7 +112,6 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		gotSchema, err := json.Marshal(got.Obj.Schema)
 		s.Require().NoError(err)
 		s.JSONEq(string(wantSchema), string(gotSchema))
-		s.True(got.Obj.SchemaIsSyncing)
 		s.Equal(s.infraID, got.GetLink("Infra").ID)
 	})
 }
@@ -164,7 +168,6 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 
 		updated := created.Obj
 		updated.Version = "1.2.4"
-		updated.SchemaIsSyncing = true
 		updated.Schema = provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		}
@@ -174,7 +177,6 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
-		s.True(got.Obj.SchemaIsSyncing)
 		wantUpd, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		})
@@ -198,14 +200,12 @@ func (s *ProviderTypeRepositorySuite) TestUpdateFields() {
 		err = repo.UpdateFields(
 			ctx,
 			created.Obj.ID,
-			repository.Field{Name: "schema_is_syncing", Value: true},
 			repository.Field{Name: "schema", Value: json.RawMessage(schemaPayload)},
 		)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.True(got.Obj.SchemaIsSyncing)
 		wantFld, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS Schema"}`),
 		})
@@ -213,6 +213,51 @@ func (s *ProviderTypeRepositorySuite) TestUpdateFields() {
 		gotFld, err := json.Marshal(got.Obj.Schema)
 		s.Require().NoError(err)
 		s.JSONEq(string(wantFld), string(gotFld))
+	})
+}
+
+func (s *ProviderTypeRepositorySuite) TestLockedByJobID() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+
+		err = repo.SetLockedByJobID(ctx, created.Obj.ID, s.lockJobID)
+		s.Require().NoError(err)
+
+		var lockedBy *int64
+		err = s.Pool.QueryRow(
+			ctx,
+			`SELECT locked_by_job_id FROM provider_types WHERE id = $1`,
+			created.Obj.ID,
+		).Scan(&lockedBy)
+		s.Require().NoError(err)
+		s.Require().NotNil(lockedBy)
+		s.Equal(s.lockJobID, *lockedBy)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(s.lockJobID, got.GetLink("LockedBy").ID)
+
+		err = repo.ClearLockedByJobIDIfMatches(ctx, created.Obj.ID, s.lockJobID+1)
+		s.Require().NoError(err)
+		err = s.Pool.QueryRow(
+			ctx,
+			`SELECT locked_by_job_id FROM provider_types WHERE id = $1`,
+			created.Obj.ID,
+		).Scan(&lockedBy)
+		s.Require().NoError(err)
+		s.Require().NotNil(lockedBy)
+
+		err = repo.ClearLockedByJobIDIfMatches(ctx, created.Obj.ID, s.lockJobID)
+		s.Require().NoError(err)
+		err = s.Pool.QueryRow(
+			ctx,
+			`SELECT locked_by_job_id FROM provider_types WHERE id = $1`,
+			created.Obj.ID,
+		).Scan(&lockedBy)
+		s.Require().NoError(err)
+		s.Nil(lockedBy)
 	})
 }
 
@@ -553,12 +598,41 @@ func (s *ProviderTypeRepositorySuite) blockExists(id int64) bool {
 
 func newProviderType(name, link, version string) provider.ProviderType {
 	return provider.ProviderType{
-		Name:            name,
-		Link:            link,
-		Version:         version,
-		Schema:          provider.EmptyProviderSchema,
-		SchemaIsSyncing: false,
+		Name:    name,
+		Link:    link,
+		Version: version,
+		Schema:  provider.EmptyProviderSchema,
 	}
+}
+
+func (s *ProviderTypeRepositorySuite) createUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
+}
+
+func (s *ProviderTypeRepositorySuite) createLockJob() int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
+		 VALUES ($1, $2, '{}'::jsonb, $3)
+		 RETURNING id`,
+		"provider_type_schema_sync",
+		"pending",
+		s.lockUserID,
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func TestProviderTypeRepositorySuite(t *testing.T) {

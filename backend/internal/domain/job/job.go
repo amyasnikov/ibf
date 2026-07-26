@@ -39,13 +39,15 @@ type LogMessage struct {
 }
 
 type Job struct {
-	ID         int64
-	Workflow   Workflow
-	Arguments  []byte
-	Logs       []LogMessage
-	Status     JobStatus
-	StartedAt  *time.Time
-	FinishedAt *time.Time
+	ID                int64
+	Workflow          Workflow
+	Arguments         []byte
+	Logs              []LogMessage
+	Status            JobStatus
+	StartedByUserID   int64
+	StartedByUsername string
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
 }
 
 func (j *Job) UnmarshalArgs(args any) error {

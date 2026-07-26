@@ -55,6 +55,7 @@ CREATE TABLE jobs (
     status VARCHAR NOT NULL,
     arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
     logs JSONB NOT NULL DEFAULT '[]'::jsonb,
+    started_by_user_id BIGINT NOT NULL REFERENCES users(id),
     started_at TIMESTAMPTZ NULL,
     finished_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -67,10 +68,9 @@ CREATE TABLE provider_types (
     link VARCHAR(255) NOT NULL,
     version VARCHAR(128) NOT NULL,
     schema JSONB NOT NULL DEFAULT '{}'::jsonb,
-    schema_is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
+    locked_by_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     CONSTRAINT provider_types_infra_name_uniq UNIQUE (infra_id, name),
     CONSTRAINT provider_types_infra_link_version_uniq UNIQUE (infra_id, link, version)
 );
@@ -98,17 +98,9 @@ CREATE TABLE infra_tenants (
     default_provider_id BIGINT NULL REFERENCES providers(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    locked_by_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
     CONSTRAINT infra_tenants_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
-);
-
-CREATE TABLE infra_tenant_locks (
-    tenant_id BIGINT PRIMARY KEY REFERENCES infra_tenants(id) ON DELETE CASCADE,
-    locked_by_user_id BIGINT NOT NULL REFERENCES users(id),
-    job_id BIGINT NULL REFERENCES jobs(id),
-    reason TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    expires_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE data_sources (
@@ -119,8 +111,7 @@ CREATE TABLE data_sources (
     type_values JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    is_syncing BOOLEAN NOT NULL DEFAULT FALSE,
-    last_sync_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
+    locked_by_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     CONSTRAINT data_sources_team_name_uniq UNIQUE (team_id, name)
 );
 
@@ -226,7 +217,6 @@ DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS infra_data_sources;
 DROP TABLE IF EXISTS data_files;
-DROP TABLE IF EXISTS infra_tenant_locks;
 DROP TABLE IF EXISTS infra_tenants;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;

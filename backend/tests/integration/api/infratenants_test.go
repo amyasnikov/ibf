@@ -29,6 +29,7 @@ type InfraTenantAPISuite struct {
 
 func (s *InfraTenantAPISuite) SetupTest() {
 	s.TruncateTables("infra_tenants", "providers", "jobs", "provider_types", "infras", "teams")
+	s.ensureMockAuthUser()
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -277,8 +278,8 @@ func (s *InfraTenantAPISuite) TestApplySchedulesJobWithEmptyBlockIDs() {
 	s.NotZero(got.ID)
 	s.Equal("apply", got.Workflow)
 	s.Equal("pending", got.Status)
+	s.Equal(int64(1), got.StartedBy.ID)
 	s.Equal(float64(id), got.Arguments["tenant_id"])
-	s.Equal(float64(1), got.Arguments["user_id"])
 	blockIDs, ok := got.Arguments["block_ids"].([]any)
 	s.Require().True(ok)
 	s.Empty(blockIDs)
@@ -425,6 +426,16 @@ func (s *InfraTenantAPISuite) createProviderType(infraID int64, name string) int
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *InfraTenantAPISuite) ensureMockAuthUser() {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		`INSERT INTO users (id, username, email, password_hash, is_superuser)
+		 VALUES (1, 'mock', 'mock@example.com', 'hash', true)
+		 ON CONFLICT (id) DO NOTHING`,
+	)
+	s.Require().NoError(err)
 }
 
 func TestInfraTenantAPISuite(t *testing.T) {

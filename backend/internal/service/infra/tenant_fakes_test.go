@@ -15,6 +15,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 
 	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/jackc/pgx/v5"
 )
 
 type fakeInfraTenantRepo struct {
@@ -23,12 +24,12 @@ type fakeInfraTenantRepo struct {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) ([]meta.WithMeta[domaininfra.InfraTenant], error)
-	getFullByIDFunc       func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error)
-	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
-	acquireTenantLockFunc func(ctx context.Context, lock domaininfra.TenantLock) error
-	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
-	getTenantLockFunc     func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error)
-	createFunc            func(
+	getFullByIDFunc                 func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error)
+	getByIDFunc                     func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
+	lockForUpdateFunc               func(ctx context.Context, entityID int64) (*int64, error)
+	setLockedByJobIDFunc            func(ctx context.Context, entityID, jobID int64) error
+	clearLockedByJobIDIfMatchesFunc func(ctx context.Context, entityID, jobID int64) error
+	createFunc                      func(
 		ctx context.Context,
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
@@ -84,28 +85,28 @@ func (f fakeInfraTenantRepo) GetFullByID(
 	panic("GetFullByID not implemented")
 }
 
-func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock domaininfra.TenantLock) error {
-	if f.acquireTenantLockFunc != nil {
-		return f.acquireTenantLockFunc(ctx, lock)
-	}
-	panic("AcquireTenantLock not implemented")
-}
-
-func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
-	if f.releaseTenantLockFunc != nil {
-		return f.releaseTenantLockFunc(ctx, tenantID)
-	}
-	panic("ReleaseTenantLock not implemented")
-}
-
-func (f fakeInfraTenantRepo) GetTenantLock(
+func (f fakeInfraTenantRepo) LockForUpdateAndGetLockedByJobID(
 	ctx context.Context,
-	tenantID int64,
-) (domaininfra.TenantLock, error) {
-	if f.getTenantLockFunc != nil {
-		return f.getTenantLockFunc(ctx, tenantID)
+	entityID int64,
+) (*int64, error) {
+	if f.lockForUpdateFunc != nil {
+		return f.lockForUpdateFunc(ctx, entityID)
 	}
-	return domaininfra.TenantLock{}, repository.ErrNotFound
+	return nil, nil
+}
+
+func (f fakeInfraTenantRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	if f.setLockedByJobIDFunc != nil {
+		return f.setLockedByJobIDFunc(ctx, entityID, jobID)
+	}
+	return nil
+}
+
+func (f fakeInfraTenantRepo) ClearLockedByJobIDIfMatches(ctx context.Context, entityID, jobID int64) error {
+	if f.clearLockedByJobIDIfMatchesFunc != nil {
+		return f.clearLockedByJobIDIfMatchesFunc(ctx, entityID, jobID)
+	}
+	return nil
 }
 
 func (f fakeInfraTenantRepo) Create(
@@ -152,11 +153,16 @@ type fakeInfraTenantUoW struct {
 	providerRepo   repository.ProviderRepository
 	teamRepo       repository.TeamRepository
 	permissionRepo repository.PermissionRepository
+	jobRepo        repository.JobRepository
 }
 
 func (u fakeInfraTenantUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeInfraTenantUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeInfraTenantUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeInfraTenantUoW) PgxTx() (pgx.Tx, error) {
+	return nil, nil
+}
 
 func (u fakeInfraTenantUoW) InfraTenantRepo() repository.InfraTenantRepository {
 	return u.tenantRepo
@@ -180,6 +186,10 @@ func (u fakeInfraTenantUoW) TeamRepo() repository.TeamRepository {
 
 func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
+}
+
+func (u fakeInfraTenantUoW) JobRepo() repository.JobRepository {
+	return u.jobRepo
 }
 
 func fakeWithInfraTenantUoW(uow InfraTenantUoW, err error) withInfraTenantUoW {
@@ -425,12 +435,65 @@ func (f fakeTenantAuthorizer) RequireTenantGrantee(
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	scheduleInTxFunc func(
+		ctx context.Context,
+		tx pgx.Tx,
+		startedByUserID int64,
+		args portsjobrunner.JobArgs,
+	) (domainjob.Job, error)
 }
 
-func (f fakeJobRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
-	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, args)
+func (f fakeJobRunner) ScheduleInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	startedByUserID int64,
+	args portsjobrunner.JobArgs,
+) (domainjob.Job, error) {
+	if f.scheduleInTxFunc != nil {
+		return f.scheduleInTxFunc(ctx, tx, startedByUserID, args)
 	}
-	panic("RunJob not implemented")
+	panic("ScheduleInTx not implemented")
+}
+
+type fakeInfraJobRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (domainjob.Job, error)
+}
+
+func (f fakeInfraJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeInfraJobRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[domainjob.Job], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeInfraJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+}
+
+func (f fakeInfraJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
+	panic("Update not implemented")
+}
+
+func (f fakeInfraJobRepo) StartNew(
+	ctx context.Context,
+	startedByUserID int64,
+	wf domainjob.Workflow,
+	arguments []byte,
+) (domainjob.Job, error) {
+	panic("StartNew not implemented")
+}
+
+func (f fakeInfraJobRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeInfraJobRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
 }

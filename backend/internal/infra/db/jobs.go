@@ -25,11 +25,22 @@ func (r *JobRepository) GetList(
 ) (repository.PaginatedList[job.Job], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "workflow", "status", "arguments", "logs", "started_at", "finished_at"),
-		sm.From("jobs"),
+		sm.Columns(
+			"j.id",
+			"j.workflow",
+			"j.status",
+			"j.arguments",
+			"j.logs",
+			"j.started_at",
+			"j.finished_at",
+			"j.started_by_user_id",
+			"u.username",
+		),
+		sm.From("jobs AS j"),
+		sm.InnerJoin("users AS u").On(psql.Quote("j", "started_by_user_id").EQ(psql.Quote("u", "id"))),
 	)
 	applyFiltersAndSearch(q, spec, "")
-	applyOrder(q, spec.OrderBy, "-created_at", "")
+	applyOrder(q, spec.OrderBy, "-created_at", "j")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -69,6 +80,8 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			&logsJSON,
 			&jb.StartedAt,
 			&jb.FinishedAt,
+			&jb.StartedByUserID,
+			&jb.StartedByUsername,
 		); err != nil {
 			return nil, err
 		}
@@ -88,7 +101,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"SELECT id, workflow, status, arguments, logs, started_at, finished_at FROM jobs WHERE id = $1",
+		`SELECT `+jobSelectColumns+` `+jobFromClause+` WHERE j.id = $1`,
 		id,
 	)
 	var (
@@ -106,6 +119,8 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&logsJSON,
 		&jb.StartedAt,
 		&jb.FinishedAt,
+		&jb.StartedByUserID,
+		&jb.StartedByUsername,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return job.Job{}, repository.ErrNotFound
@@ -168,12 +183,14 @@ func (r *JobRepository) Delete(ctx context.Context, id int64) error {
 
 func (r *JobRepository) StartNew(
 	ctx context.Context,
+	startedByUserID int64,
 	wf job.Workflow,
 	arguments []byte,
 ) (job.Job, error) {
 	jb := job.Job{
-		Workflow: wf,
-		Status:   job.JobStatusRunning,
+		Workflow:        wf,
+		Status:          job.JobStatusRunning,
+		StartedByUserID: startedByUserID,
 	}
 	jb.Start()
 	if err := r.newJob(ctx, &jb, arguments); err != nil {
@@ -207,12 +224,13 @@ func (r *JobRepository) newJob(ctx context.Context, jb *job.Job, arguments []byt
 	jb.Arguments = arguments
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_at, finished_at)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id, started_at, finished_at)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id`,
 		jb.Workflow,
 		jb.Status,
 		arguments,
+		jb.StartedByUserID,
 		jb.StartedAt,
 		jb.FinishedAt,
 	)

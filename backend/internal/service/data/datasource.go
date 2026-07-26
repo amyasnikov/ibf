@@ -13,6 +13,7 @@ import (
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
@@ -228,21 +229,23 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if !ds.Obj.Syncable {
 			return errors.New("data source sync is not available")
 		}
-		if err := uow.DataSourceRepo().UpdateFields(
-			ctx, id, repository.Field{Name: "is_syncing", Value: true},
-		); err != nil {
-			return fmt.Errorf("failed to set is_syncing: %w", err)
+		tx, err := joblock.PgxTxFromUoW(uow)
+		if err != nil {
+			return err
 		}
-		jb, err := s.jobRunner.RunJob(ctx, &worker.SyncArgs{
-			DataSourceID: id,
-		})
+		jb, err := joblock.AcquireForSchedule(
+			ctx,
+			tx,
+			meta.EntityTypeDataSource,
+			id,
+			caller.ID,
+			uow.DataSourceRepo(),
+			uow.JobRepo(),
+			s.jobRunner,
+			&worker.SyncArgs{DataSourceID: id},
+		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
-		}
-		if err := uow.DataSourceRepo().UpdateFields(
-			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
-		); err != nil {
-			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		res, err = jobs.MapJob(jb)
 		return err
@@ -261,6 +264,6 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
-		LastSyncJob:   item.GetLink("LastSyncJob"),
+		LockedBy:      item.GetLink("LockedBy"),
 	}
 }

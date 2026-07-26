@@ -33,21 +33,14 @@ func (s *GitSyncService) Sync(
 	logger portslogger.Logger,
 	datasourceId int64,
 ) error {
+	defer s.releaseDataSourceLock(ctx, datasourceId)
 	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
+		if err := s.assertDataSourceJobLock(ctx, db, datasourceId); err != nil {
+			return err
+		}
 		return s.sync(ctx, logger, datasourceId, db)
 	})
-	if err := s.completeSyncing(ctx, datasourceId, syncErr == nil); err != nil {
-		logger.Error("failed to complete syncing", "error", err)
-	}
 	return syncErr
-}
-
-func (s *GitSyncService) completeSyncing(ctx context.Context, datasourceId int64, _ bool) error {
-	return s.withUoWTX(ctx, func(db DataFileUoW) error {
-		return db.DataSourceRepo().UpdateFields(
-			ctx, datasourceId, repository.Field{Name: "is_syncing", Value: false},
-		)
-	})
 }
 
 func (s *GitSyncService) sync(

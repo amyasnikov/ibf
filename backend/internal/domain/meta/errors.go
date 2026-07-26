@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 )
 
 type ErrorKind string
@@ -159,13 +158,10 @@ type SimpleError struct {
 }
 
 type EntityLockedError struct {
-	Entity         EntityType `json:"entity"`
-	EntityID       int64      `json:"entity_id"`
-	LockedByUserID int64      `json:"locked_by_user_id"`
-	JobID          *int64     `json:"job_id,omitempty"`
-	Reason         string     `json:"reason"`
-	CreatedAt      time.Time  `json:"created_at"`
-	ExpiresAt      time.Time  `json:"expires_at"`
+	Entity   EntityType `json:"entity"`
+	EntityID int64      `json:"entity_id"`
+	JobID    int64      `json:"job_id"`
+	Reason   string     `json:"reason"`
 }
 
 func NewAuthenticationError(message string) SimpleError {

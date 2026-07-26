@@ -22,9 +22,9 @@ var gitTypeValueKeys = map[string]struct{}{
 	"include_patterns": {},
 }
 
-// SetIsSyncing derives the Syncable flag from the given is_syncing DB value.
-func (d *GenericDataSource) SetIsSyncing(isSyncing bool) {
-	d.Syncable = d.Type != DataSourceTypeLocal && !isSyncing
+// SetLocked derives the Syncable flag from whether the data source is locked by a job.
+func (d *GenericDataSource) SetLocked(locked bool) {
+	d.Syncable = d.Type != DataSourceTypeLocal && !locked
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }

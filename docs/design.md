@@ -80,7 +80,7 @@ ProviderType
 - link  # Terraform required_providers.source, immutable after create
 - version  # SemVer-like, mutable after create
 - schema (Json)  # read only, filled internally after provider install + schema extraction
-- schema_is_syncing (bool)  # internal flag, set automatically while schema extraction job is running
+- locked_by_job_id (fk -> Job, nullable)  # set while schema sync is scheduled or running
 - infra (fk -> Infra)
 
 
@@ -120,6 +120,7 @@ InfraTenant
 - granted_to (fk -> Team, nullable)  # null means tenant is granted to no one and is managed by the infra owner
 - default_provider (fk -> Provider, nullable)  # optional provider used by default for tenant blocks
 - state
+- locked_by_job_id (fk -> Job, nullable)  # active calc_diff / apply job
 
 Block
 - id
@@ -145,6 +146,7 @@ DataSource
 - type_values (Json)
 - include_patterns
 - team (fk -> Team)
+- locked_by_job_id (fk -> Job, nullable)  # active datasource_sync job
 
 DataFile
 - id
@@ -160,6 +162,8 @@ Job
 - arguments (Json)
 - logs
 - status
+- started_by_user_id (fk -> User)
+- started_at / finished_at
 
 ## architecture
 

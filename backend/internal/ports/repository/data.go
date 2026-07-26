@@ -31,6 +31,7 @@ type DataFileRepository interface {
 }
 
 type DataSourceRepository interface {
+	EntityJobLocker
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(
 		ctx context.Context,

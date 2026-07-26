@@ -3,6 +3,8 @@ package data
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -11,6 +13,7 @@ import (
 type fakeDataSourceUoW struct {
 	dataSourceRepo repository.DataSourceRepository
 	permissionRepo repository.PermissionRepository
+	jobRepo        repository.JobRepository
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
@@ -45,6 +48,17 @@ func (u fakeDataSourceUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
 }
 
+func (u fakeDataSourceUoW) JobRepo() repository.JobRepository {
+	if u.jobRepo != nil {
+		return u.jobRepo
+	}
+	return fakeJobRepo{}
+}
+
+func (u fakeDataSourceUoW) PgxTx() (pgx.Tx, error) {
+	return nil, nil
+}
+
 func fakeWithDataSourceUoW(uow DataSourceUoW, err error) withDataSourceUoW {
 	return func(ctx context.Context, fn func(DataSourceUoW) error) error {
 		if err != nil {
@@ -55,12 +69,17 @@ func fakeWithDataSourceUoW(uow DataSourceUoW, err error) withDataSourceUoW {
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error)
+	scheduleInTxFunc func(ctx context.Context, tx pgx.Tx, startedByUserID int64, args portsjobrunner.JobArgs) (job.Job, error)
 }
 
-func (f fakeJobRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
-	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, args)
+func (f fakeJobRunner) ScheduleInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	startedByUserID int64,
+	args portsjobrunner.JobArgs,
+) (job.Job, error) {
+	if f.scheduleInTxFunc != nil {
+		return f.scheduleInTxFunc(ctx, tx, startedByUserID, args)
 	}
-	panic("RunJob not implemented")
+	panic("ScheduleInTx not implemented")
 }

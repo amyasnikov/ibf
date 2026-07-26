@@ -38,6 +38,7 @@ func (s *DataSourceAPISuite) SetupTest() {
 		"infras",
 		"teams",
 	)
+	s.ensureMockAuthUser()
 	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
@@ -502,6 +503,16 @@ func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int
 
 func (s *DataSourceAPISuite) syncTmpDir() string {
 	return filepath.Join(os.TempDir(), "iacinator_sync_test")
+}
+
+func (s *DataSourceAPISuite) ensureMockAuthUser() {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		`INSERT INTO users (id, username, email, password_hash, is_superuser)
+		 VALUES (1, 'mock', 'mock@example.com', 'hash', true)
+		 ON CONFLICT (id) DO NOTHING`,
+	)
+	s.Require().NoError(err)
 }
 
 func TestDataSourceAPISuite(t *testing.T) {

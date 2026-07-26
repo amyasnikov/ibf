@@ -86,7 +86,11 @@ func (m *JobLogMiddleware) ensureJob(
 	encodedArgs []byte,
 ) (jobs.Job, error) {
 	if jobID == 0 {
-		return db.JobRepo().StartNew(ctx, workflow, encodedArgs)
+		startedByUserID := extractStartedByUserID(encodedArgs)
+		if startedByUserID == 0 {
+			return jobs.Job{}, fmt.Errorf("worker args must include job_id or started_by_user_id")
+		}
+		return db.JobRepo().StartNew(ctx, startedByUserID, workflow, encodedArgs)
 	}
 	job, err := db.JobRepo().GetByID(ctx, jobID)
 	if err != nil {
@@ -110,6 +114,19 @@ func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {
 		return 0
 	}
 	return args.JobID
+}
+
+func extractStartedByUserID(encodedArgs []byte) int64 {
+	if len(encodedArgs) == 0 {
+		return 0
+	}
+	var args struct {
+		StartedByUserID int64 `json:"started_by_user_id"`
+	}
+	if err := json.Unmarshal(encodedArgs, &args); err != nil {
+		return 0
+	}
+	return args.StartedByUserID
 }
 
 func (m *JobLogMiddleware) failJob(

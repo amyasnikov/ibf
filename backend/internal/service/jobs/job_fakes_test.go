@@ -58,7 +58,12 @@ func (f fakeJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
 	panic("Update not implemented")
 }
 
-func (f fakeJobRepo) StartNew(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error) {
+func (f fakeJobRepo) StartNew(
+	ctx context.Context,
+	startedByUserID int64,
+	wf domainjob.Workflow,
+	arguments []byte,
+) (domainjob.Job, error) {
 	if f.startNewFunc != nil {
 		return f.startNewFunc(ctx, wf, arguments)
 	}

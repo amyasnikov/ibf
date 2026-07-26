@@ -30,7 +30,11 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 	logger portslogger.Logger,
 	providerTypeID int64,
 ) error {
-	syncErr := s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+	defer s.releaseProviderTypeLock(ctx, providerTypeID)
+	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+		if err := s.assertProviderTypeJobLock(ctx, uow, providerTypeID); err != nil {
+			return err
+		}
 		item, err := uow.ProviderTypeRepo().GetByID(ctx, providerTypeID)
 		if err != nil {
 			return err
@@ -48,30 +52,10 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		}); err != nil {
 			return err
 		}
-		if err := uow.ProviderTypeRepo().Update(
+		return uow.ProviderTypeRepo().Update(
 			ctx,
 			item.Obj,
 			repository.ProviderTypeFieldSchema,
-		); err != nil {
-			return err
-		}
-		return nil
-	})
-	if err := s.completeSyncing(ctx, providerTypeID); err != nil {
-		logger.Error("failed to complete provider type schema sync", "error", err)
-	}
-	return syncErr
-}
-
-func (s *ProviderTypeSchemaSyncService) completeSyncing(
-	ctx context.Context,
-	providerTypeID int64,
-) error {
-	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
-		return uow.ProviderTypeRepo().UpdateFields(
-			ctx,
-			providerTypeID,
-			repository.Field{Name: "schema_is_syncing", Value: false},
 		)
 	})
 }

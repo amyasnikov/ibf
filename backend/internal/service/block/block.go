@@ -2,7 +2,6 @@ package block
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 )
 
 type BlockService struct {
@@ -134,7 +134,7 @@ func (s *BlockService) Create(
 		); err != nil {
 			return err
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), tenantID); err != nil {
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), tenantID); err != nil {
 			return err
 		}
 		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, request.BlockTemplateID)
@@ -202,7 +202,7 @@ func (s *BlockService) Update(
 			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
 		}
 
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), blk.Tenant.ID); err != nil {
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), blk.Tenant.ID); err != nil {
 			return err
 		}
 		tenant, err := uow.InfraTenantRepo().GetByID(ctx, blk.Tenant.ID)
@@ -238,7 +238,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		); err != nil {
 			return err
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), item.Obj.Tenant.ID); err != nil {
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), item.Obj.Tenant.ID); err != nil {
 			return err
 		}
 		return uow.BlockRepo().Delete(ctx, id)
@@ -283,16 +283,20 @@ func (s *BlockService) DeletePreview(
 func rejectLockedTenant(
 	ctx context.Context,
 	repo repository.InfraTenantRepository,
+	jobRepo repository.JobRepository,
 	tenantID int64,
 ) error {
-	lock, err := repo.GetTenantLock(ctx, tenantID)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil
-	}
+	item, err := repo.GetByID(ctx, tenantID)
 	if err != nil {
 		return err
 	}
-	return lock.EntityLockedError()
+	return joblock.RejectIfLocked(
+		ctx,
+		meta.EntityTypeInfraTenant,
+		tenantID,
+		joblock.LockedByJobIDPtr(item.GetLink("LockedBy")),
+		jobRepo,
+	)
 }
 
 func (s *BlockService) list(

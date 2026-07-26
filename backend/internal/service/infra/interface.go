@@ -25,6 +25,7 @@ type InfraTenantUoW interface {
 	ProviderRepo() repository.ProviderRepository
 	TeamRepo() repository.TeamRepository
 	PermissionRepo() repository.PermissionRepository
+	JobRepo() repository.JobRepository
 }
 
 type withInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error

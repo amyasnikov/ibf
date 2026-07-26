@@ -8,7 +8,7 @@
 * Datafile validation should prevent creating a file with path which includes another file implying it's a folder
     E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
 * Destroy some or all blocks, add destroy button
-
+* job link should have separate struct and a custom field - status
 
 ## Big features
 

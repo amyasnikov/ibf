@@ -14,6 +14,7 @@ type ProviderTypeUoW interface {
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
 	InfraRepo() repository.InfraRepository
+	JobRepo() repository.JobRepository
 }
 
 type withProviderTypeUoW func(context.Context, func(ProviderTypeUoW) error) error

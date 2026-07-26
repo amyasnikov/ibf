@@ -192,6 +192,18 @@ func (f fakeProviderTypeRepo) Exist(
 	panic("Exist not implemented")
 }
 
+func (f fakeProviderTypeRepo) LockForUpdateAndGetLockedByJobID(ctx context.Context, entityID int64) (*int64, error) {
+	return nil, nil
+}
+
+func (f fakeProviderTypeRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	return nil
+}
+
+func (f fakeProviderTypeRepo) ClearLockedByJobIDIfMatches(ctx context.Context, entityID, jobID int64) error {
+	return nil
+}
+
 type fakeDataSourceRepo struct {
 	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
 }
@@ -250,6 +262,18 @@ func (f fakeDataSourceRepo) GetDeletePreview(ctx context.Context, id int64) (met
 
 func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
+}
+
+func (f fakeDataSourceRepo) LockForUpdateAndGetLockedByJobID(ctx context.Context, entityID int64) (*int64, error) {
+	return nil, nil
+}
+
+func (f fakeDataSourceRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	return nil
+}
+
+func (f fakeDataSourceRepo) ClearLockedByJobIDIfMatches(ctx context.Context, entityID, jobID int64) error {
+	return nil
 }
 
 type fakeDataFileRepo struct {

@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -11,6 +12,7 @@ import (
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 )
 
 type ApplyService struct {
@@ -26,119 +28,104 @@ func NewApplyService(withUoWTX withInfraTenantUoW, withAdapter portsiac.WithIaCA
 }
 
 func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error {
-	return s.withLockedTenant(
-		ctx,
-		tenantID,
-		userID,
-		domaininfra.TenantLockReasonApply,
-		func(tenant domaininfra.FullInfraTenant) error {
-			err := s.withAdapter(
-				tenant.Infra,
-				func(adapter portsiac.IaCAdapter) error {
-					return adapter.Apply(ctx, &tenant, blockIDs)
-				},
-			)
-			if err != nil {
+	_ = userID
+	return s.withJobOwnedTenant(ctx, tenantID, func(tenant domaininfra.FullInfraTenant) error {
+		err := s.withAdapter(
+			tenant.Infra,
+			func(adapter portsiac.IaCAdapter) error {
+				return adapter.Apply(ctx, &tenant, blockIDs)
+			},
+		)
+		if err != nil {
+			return err
+		}
+
+		return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+			if err := uow.InfraTenantRepo().Update(
+				ctx,
+				nil,
+				tenant.InfraTenant,
+				repository.InfraTenantFieldState,
+			); err != nil {
 				return err
 			}
-
-			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-				if err := uow.InfraTenantRepo().Update(
-					ctx,
-					nil,
-					tenant.InfraTenant,
-					repository.InfraTenantFieldState,
-				); err != nil {
-					return err
-				}
-				return s.updateBlockStatusesFromApply(ctx, uow, tenant, blockIDs)
-			})
-		},
-	)
+			return s.updateBlockStatusesFromApply(ctx, uow, tenant, blockIDs)
+		})
+	})
 }
 
 func (s *ApplyService) CalcDiff(ctx context.Context, tenantID, userID int64, blockIDs []int64) (err error) {
-	return s.withLockedTenant(
-		ctx,
-		tenantID,
-		userID,
-		domaininfra.TenantLockReasonCalcDiff,
-		func(tenant domaininfra.FullInfraTenant) error {
-			var diff portsiac.Diff
-			err := s.withAdapter(
-				tenant.Infra,
-				func(adapter portsiac.IaCAdapter) error {
-					var err error
-					diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
-					return err
-				},
-			)
-			if err != nil {
+	_ = userID
+	return s.withJobOwnedTenant(ctx, tenantID, func(tenant domaininfra.FullInfraTenant) error {
+		var diff portsiac.Diff
+		err := s.withAdapter(
+			tenant.Infra,
+			func(adapter portsiac.IaCAdapter) error {
+				var err error
+				diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
 				return err
-			}
-
-			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-				now := time.Now().UTC()
-				tenant.LastDiff = diff.Text
-				tenant.LastDiffAt = &now
-				if err := uow.InfraTenantRepo().Update(
-					ctx,
-					nil,
-					tenant.InfraTenant,
-					repository.InfraTenantFieldState,
-					repository.InfraTenantFieldLastDiff,
-					repository.InfraTenantFieldLastDiffAt,
-				); err != nil {
-					return err
-				}
-				return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
-			})
-		},
-	)
-}
-
-func (s *ApplyService) withLockedTenant(
-	ctx context.Context,
-	tenantID int64,
-	userID int64,
-	reason domaininfra.TenantLockReason,
-	fn func(domaininfra.FullInfraTenant) error,
-) (err error) {
-	var (
-		tenant       domaininfra.FullInfraTenant
-		lockAcquired bool
-	)
-	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		jobID := domainjob.JobIDFromContext(ctx)
-		lock := domaininfra.NewTenantLock(tenantID, userID, jobID, reason)
-		if err := uow.InfraTenantRepo().AcquireTenantLock(ctx, lock); err != nil {
+			},
+		)
+		if err != nil {
 			return err
 		}
-		lockAcquired = true
 
-		var err error
+		return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+			now := time.Now().UTC()
+			tenant.LastDiff = diff.Text
+			tenant.LastDiffAt = &now
+			if err := uow.InfraTenantRepo().Update(
+				ctx,
+				nil,
+				tenant.InfraTenant,
+				repository.InfraTenantFieldState,
+				repository.InfraTenantFieldLastDiff,
+				repository.InfraTenantFieldLastDiffAt,
+			); err != nil {
+				return err
+			}
+			return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
+		})
+	})
+}
+
+func (s *ApplyService) withJobOwnedTenant(
+	ctx context.Context,
+	tenantID int64,
+	fn func(domaininfra.FullInfraTenant) error,
+) (err error) {
+	jobID := domainjob.JobIDFromContext(ctx)
+	if jobID == nil {
+		return errors.New("job id is required")
+	}
+	defer func() {
+		_ = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+			return joblock.Release(ctx, uow.InfraTenantRepo(), tenantID, *jobID)
+		})
+	}()
+
+	var tenant domaininfra.FullInfraTenant
+	err = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		item, err := uow.InfraTenantRepo().GetByID(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		lockedLink := item.GetLink("LockedBy")
+		var lockedBy *int64
+		if lockedLink.ID != 0 {
+			id := lockedLink.ID
+			lockedBy = &id
+		}
+		if err := joblock.AssertOwned(lockedBy, *jobID); err != nil {
+			return err
+		}
 		tenant, err = uow.InfraTenantRepo().GetFullByID(ctx, tenantID)
 		return err
 	})
-	if lockAcquired {
-		defer func() {
-			if err == nil {
-				err = s.releaseTenantLock(ctx, tenantID)
-				return
-			}
-			_ = s.releaseTenantLock(ctx, tenantID)
-		}()
-	}
 	if err != nil {
 		return err
 	}
 	return fn(tenant)
-}
-
-func (s *ApplyService) releaseTenantLock(ctx context.Context, tenantID int64) error {
-	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		return uow.InfraTenantRepo().ReleaseTenantLock(ctx, tenantID)
-	})
 }
 
 func (s *ApplyService) updateBlockStatusesFromDiff(

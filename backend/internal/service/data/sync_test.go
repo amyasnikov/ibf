@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
@@ -120,7 +121,7 @@ func TestGitSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
 }
 
 func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
-	ctx := context.Background()
+	ctx := domainjob.ContextWithJobID(context.Background(), 1)
 	expected := errors.New("get by id error")
 	syncBeginCalls := 0
 	syncCommitCalls := 0
@@ -155,7 +156,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 				}
 				return uow.Commit(ctx)
 			}
-			// Second call: the setSyncing cleanup
+			// Second call: release entity job lock
 			return fn(uow)
 		},
 		tmpDir:    "tmp",
@@ -169,7 +170,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	require.Equal(t, 1, syncBeginCalls)
 	require.Equal(t, 0, syncCommitCalls)
 	require.Equal(t, 1, syncRollbackCalls)
-	require.Equal(t, 2, callCount) // sync + setSyncing
+	require.Equal(t, 2, callCount) // sync + lock release
 }
 
 func TestGitSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
@@ -341,20 +342,21 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
-	ctx := context.Background()
+func TestGitSyncService_Sync_ClearsLockOnSuccess(t *testing.T) {
+	ctx := domainjob.ContextWithJobID(context.Background(), 1)
 	setTempWorkingDir(t)
 
 	ds := gitGenericDataSource(1, "", []string{"*.tf"})
-	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{})
+	dsMeta := meta.NewMeta(ds, time.Time{}, time.Time{}, meta.RelatedField{FieldName: "LockedBy", ID: 1})
 
-	var updatedFields []repository.Field
+	var clearedEntityID, clearedJobID int64
 	dataSourceRepo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			return dsMeta, nil
 		},
-		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
-			updatedFields = append(updatedFields, fields...)
+		clearLockedByJobIDIfMatchesFunc: func(ctx context.Context, entityID, jobID int64) error {
+			clearedEntityID = entityID
+			clearedJobID = jobID
 			return nil
 		},
 	}
@@ -375,22 +377,21 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
 	err := service.Sync(ctx, &fakeLogger{}, 1)
 
 	require.NoError(t, err)
-	require.Len(t, updatedFields, 1)
-	assert.Equal(t, "is_syncing", updatedFields[0].Name)
-	assert.Equal(t, false, updatedFields[0].Value)
+	assert.Equal(t, int64(1), clearedEntityID)
+	assert.Equal(t, int64(1), clearedJobID)
 }
 
-func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {
-	ctx := context.Background()
+func TestGitSyncService_Sync_ClearsLockOnFailure(t *testing.T) {
+	ctx := domainjob.ContextWithJobID(context.Background(), 1)
 	expected := errors.New("get by id error")
 
-	var updatedFields []repository.Field
+	var cleared bool
 	dataSourceRepo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			return meta.WithMeta[datasource.GenericDataSource]{}, expected
 		},
-		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
-			updatedFields = append(updatedFields, fields...)
+		clearLockedByJobIDIfMatchesFunc: func(ctx context.Context, entityID, jobID int64) error {
+			cleared = true
 			return nil
 		},
 	}
@@ -399,9 +400,7 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {
 	err := service.Sync(ctx, &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
-	require.Len(t, updatedFields, 1)
-	assert.Equal(t, "is_syncing", updatedFields[0].Name)
-	assert.Equal(t, false, updatedFields[0].Value)
+	assert.True(t, cleared)
 }
 
 func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {

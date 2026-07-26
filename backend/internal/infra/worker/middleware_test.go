@@ -73,6 +73,7 @@ func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) er
 
 func (f *fakeMiddlewareJobRepo) StartNew(
 	ctx context.Context,
+	startedByUserID int64,
 	wf domainjob.Workflow,
 	arguments []byte,
 ) (domainjob.Job, error) {

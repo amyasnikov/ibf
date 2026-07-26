@@ -10,6 +10,7 @@ import (
 )
 
 type ProviderTypeRepository interface {
+	EntityJobLocker
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[provider.ProviderType]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.ProviderType], error)

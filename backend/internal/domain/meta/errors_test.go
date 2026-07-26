@@ -3,7 +3,6 @@ package meta
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -72,28 +71,18 @@ func TestDuplicateFieldError(t *testing.T) {
 func TestEntityLockedError(t *testing.T) {
 	t.Parallel()
 
-	jobID := int64(7)
-	createdAt := time.Unix(10, 0).UTC()
-	expiresAt := time.Unix(20, 0).UTC()
 	err := EntityLockedError{
-		Entity:         EntityTypeInfraTenant,
-		EntityID:       42,
-		LockedByUserID: 3,
-		JobID:          &jobID,
-		Reason:         "apply",
-		CreatedAt:      createdAt,
-		ExpiresAt:      expiresAt,
+		Entity:   EntityTypeInfraTenant,
+		EntityID: 42,
+		JobID:    7,
+		Reason:   "apply",
 	}
 
 	assert.Equal(t, "infra tenant is locked", err.Error())
 	assert.Equal(t, ErrorKindEntityLocked, err.ErrorKind())
 	assert.Equal(t, EntityTypeInfraTenant, err.Entity)
 	assert.Equal(t, int64(42), err.EntityID)
-	assert.Equal(t, int64(3), err.LockedByUserID)
-	assert.NotNil(t, err.JobID)
-	assert.Equal(t, int64(7), *err.JobID)
+	assert.Equal(t, int64(7), err.JobID)
 	assert.Equal(t, "apply", err.Reason)
-	assert.Equal(t, createdAt, err.CreatedAt)
-	assert.Equal(t, expiresAt, err.ExpiresAt)
 	assert.Equal(t, err, err.ErrorExtra())
 }

@@ -8,6 +8,7 @@ import (
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -202,10 +203,10 @@ func (f fakeProviderRepo) Exist(
 }
 
 type fakeInfraTenantRepo struct {
-	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
-	acquireTenantLockFunc func(ctx context.Context, lock infra.TenantLock) error
-	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
-	getTenantLockFunc     func(ctx context.Context, tenantID int64) (infra.TenantLock, error)
+	getByIDFunc                     func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
+	lockForUpdateFunc               func(ctx context.Context, entityID int64) (*int64, error)
+	setLockedByJobIDFunc            func(ctx context.Context, entityID, jobID int64) error
+	clearLockedByJobIDIfMatchesFunc func(ctx context.Context, entityID, jobID int64) error
 }
 
 func (f fakeInfraTenantRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -236,28 +237,25 @@ func (f fakeInfraTenantRepo) GetFullByID(
 	panic("GetFullByID not implemented")
 }
 
-func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error {
-	if f.acquireTenantLockFunc != nil {
-		return f.acquireTenantLockFunc(ctx, lock)
+func (f fakeInfraTenantRepo) LockForUpdateAndGetLockedByJobID(ctx context.Context, entityID int64) (*int64, error) {
+	if f.lockForUpdateFunc != nil {
+		return f.lockForUpdateFunc(ctx, entityID)
 	}
-	panic("AcquireTenantLock not implemented")
+	return nil, nil
 }
 
-func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
-	if f.releaseTenantLockFunc != nil {
-		return f.releaseTenantLockFunc(ctx, tenantID)
+func (f fakeInfraTenantRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	if f.setLockedByJobIDFunc != nil {
+		return f.setLockedByJobIDFunc(ctx, entityID, jobID)
 	}
-	panic("ReleaseTenantLock not implemented")
+	return nil
 }
 
-func (f fakeInfraTenantRepo) GetTenantLock(
-	ctx context.Context,
-	tenantID int64,
-) (infra.TenantLock, error) {
-	if f.getTenantLockFunc != nil {
-		return f.getTenantLockFunc(ctx, tenantID)
+func (f fakeInfraTenantRepo) ClearLockedByJobIDIfMatches(ctx context.Context, entityID, jobID int64) error {
+	if f.clearLockedByJobIDIfMatchesFunc != nil {
+		return f.clearLockedByJobIDIfMatchesFunc(ctx, entityID, jobID)
 	}
-	return infra.TenantLock{}, repository.ErrNotFound
+	return nil
 }
 
 func (f fakeInfraTenantRepo) Create(
@@ -291,6 +289,7 @@ type fakeBlockUoW struct {
 	permissionRepo    repository.PermissionRepository
 	providerRepo      repository.ProviderRepository
 	infraTenantRepo   repository.InfraTenantRepository
+	jobRepo           repository.JobRepository
 }
 
 func (u fakeBlockUoW) Begin(ctx context.Context) error    { return nil }
@@ -318,6 +317,13 @@ func (u fakeBlockUoW) InfraTenantRepo() repository.InfraTenantRepository {
 		return fakeInfraTenantRepo{}
 	}
 	return u.infraTenantRepo
+}
+
+func (u fakeBlockUoW) JobRepo() repository.JobRepository {
+	if u.jobRepo == nil {
+		return fakeBlockJobRepo{}
+	}
+	return u.jobRepo
 }
 
 func fakeWithBlockUoW(uow BlockUoW, err error) withBlockUoW {
@@ -370,6 +376,49 @@ func (f fakeBlockAuthorizer) RequireTenantGrantee(
 		return f.requireTenantGranteeFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
+}
+
+type fakeBlockJobRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (domainjob.Job, error)
+}
+
+func (f fakeBlockJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeBlockJobRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[domainjob.Job], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeBlockJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeBlockJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
+	panic("Update not implemented")
+}
+
+func (f fakeBlockJobRepo) StartNew(
+	ctx context.Context,
+	startedByUserID int64,
+	wf domainjob.Workflow,
+	arguments []byte,
+) (domainjob.Job, error) {
+	panic("StartNew not implemented")
+}
+
+func (f fakeBlockJobRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeBlockJobRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
 }
 
 type fakeValidationAPIClient struct{}

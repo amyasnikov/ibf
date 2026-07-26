@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
@@ -136,15 +137,18 @@ func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeDataSourceRepo struct {
-	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
-	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
-	getByDataFileIDFunc  func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
-	createFunc           func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
-	updateFunc           func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error
-	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
-	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
-	deleteFunc           func(ctx context.Context, id int64) error
+	countFunc                       func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc                     func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error)
+	getByIDFunc                     func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+	getByDataFileIDFunc             func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error)
+	createFunc                      func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error)
+	updateFunc                      func(ctx context.Context, ds datasource.GenericDataSource, fields ...repository.DataSourceField) error
+	updateFieldsFunc                func(ctx context.Context, id int64, fields ...repository.Field) error
+	getDeletePreviewFunc            func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc                      func(ctx context.Context, id int64) error
+	lockForUpdateFunc               func(ctx context.Context, entityID int64) (*int64, error)
+	setLockedByJobIDFunc            func(ctx context.Context, entityID, jobID int64) error
+	clearLockedByJobIDIfMatchesFunc func(ctx context.Context, entityID, jobID int64) error
 }
 
 func (f fakeDataSourceRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -236,6 +240,70 @@ func (f fakeDataSourceRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
 }
 
+func (f fakeDataSourceRepo) LockForUpdateAndGetLockedByJobID(ctx context.Context, entityID int64) (*int64, error) {
+	if f.lockForUpdateFunc != nil {
+		return f.lockForUpdateFunc(ctx, entityID)
+	}
+	return nil, nil
+}
+
+func (f fakeDataSourceRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	if f.setLockedByJobIDFunc != nil {
+		return f.setLockedByJobIDFunc(ctx, entityID, jobID)
+	}
+	return nil
+}
+
+func (f fakeDataSourceRepo) ClearLockedByJobIDIfMatches(ctx context.Context, entityID, jobID int64) error {
+	if f.clearLockedByJobIDIfMatchesFunc != nil {
+		return f.clearLockedByJobIDIfMatchesFunc(ctx, entityID, jobID)
+	}
+	return nil
+}
+
+type fakeJobRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (job.Job, error)
+}
+
+func (fakeJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (fakeJobRepo) GetList(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[job.Job], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (job.Job, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (fakeJobRepo) Update(ctx context.Context, jb job.Job) error {
+	panic("Update not implemented")
+}
+
+func (fakeJobRepo) StartNew(
+	ctx context.Context,
+	startedByUserID int64,
+	wf job.Workflow,
+	arguments []byte,
+) (job.Job, error) {
+	panic("StartNew not implemented")
+}
+
+func (fakeJobRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (fakeJobRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
+}
+
 type fakeDataFileUoW struct {
 	dataFileRepo   repository.DataFileRepository
 	dataSourceRepo repository.DataSourceRepository
@@ -276,6 +344,10 @@ func (u fakeDataFileUoW) DataSourceRepo() repository.DataSourceRepository {
 
 func (u fakeDataFileUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
+}
+
+func (u fakeDataFileUoW) JobRepo() repository.JobRepository {
+	return fakeJobRepo{}
 }
 
 func fakeWithDataFileUoW(uow DataFileUoW, err error) withDataFileUoW {

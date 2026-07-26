@@ -14,6 +14,7 @@ type DataSourceUoW interface {
 	service.BaseUoW
 	DataSourceRepo() repository.DataSourceRepository
 	PermissionRepo() repository.PermissionRepository
+	JobRepo() repository.JobRepository
 }
 
 type withDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
@@ -42,6 +43,7 @@ type DataFileUoW interface {
 	DataFileRepo() repository.DataFileRepository
 	DataSourceRepo() repository.DataSourceRepository
 	PermissionRepo() repository.PermissionRepository
+	JobRepo() repository.JobRepository
 }
 
 type withDataFileUoW func(context.Context, func(DataFileUoW) error) error

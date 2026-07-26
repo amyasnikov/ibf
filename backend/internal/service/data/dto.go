@@ -33,7 +33,7 @@ type DataSource struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DataFileCount int            `json:"data_file_count"`
-	LastSyncJob   meta.Link      `json:"last_sync_job"`
+	LockedBy      meta.Link      `json:"locked_by"`
 }
 
 type DataFileBrief struct {

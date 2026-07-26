@@ -94,6 +94,7 @@ DELETE /api/v1/datasources/:id                    # delete data source
 POST   /api/v1/datasources/:id/sync              # trigger sync (git-type)
 ```
 
+Read payloads include read-only `locked_by` (link to job, null when unlocked) and `syncable` for git sources.
 
 ## Data Files
 
@@ -115,8 +116,9 @@ Dependent on Infra.
 
 Client can create a provider type with `name`, `link`, and `version`.
 Only `version` is patchable afterwards.
-`schema` and `schema_is_syncing` are read-only fields managed internally.
-Schema refresh is triggered implicitly after create and after a real version change; there is no separate sync route.
+`schema` and `locked_by` are read-only fields managed internally.
+`locked_by` is set while a schema sync job is scheduled or running.
+Schema refresh is triggered implicitly after create and after a real version change; `POST …/schemasync` is also available.
 Create responses include the parent infra as `infra`.
 
 ```
@@ -181,11 +183,10 @@ Create:
 Update can patch `name`, `deduplicator`, `granted_to`, and `default_provider`. Omitting
 nullable fields leaves them unchanged; setting them to `null` clears them.
 
-Tenant apply locks are persistent DB locks used while real infra changes are being applied.
+Read payloads include read-only `locked_by` (link to job) while calc diff or apply is in progress.
 An active lock blocks tenant update/delete and block create/update/delete under that tenant.
-Reads and delete previews are not blocked. There is no background cleanup job; expired locks
-are removed when a lock is acquired or checked. Blocked writes return `409 Conflict` with
-category `entity_locked` and lock details in `extra`.
+Reads and delete previews are not blocked. Blocked writes return `409 Conflict` with
+category `entity_locked` and lock details in `extra` (see `docs/locking.md`).
 
 Calc diff and apply are background jobs. The optional request body is
 `{"block_ids":[10,20]}`. Omitted or `null` `block_ids` means all blocks; `[]`
@@ -225,6 +226,8 @@ Block lists accept `block_template=<id>` alongside `q`, `page`, `size`, and
 related-block search cannot return blocks from another template.
 
 ## Jobs
+
+Job read payloads include `started_by` (link to the user who scheduled the job).
 
 ```
 GET    /api/v1/jobs                               # list jobs

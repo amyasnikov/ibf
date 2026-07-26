@@ -22,8 +22,9 @@ import (
 
 type WorkerIntegrationSuite struct {
 	helpers.DBSuite
-	workerCancel context.CancelFunc
-	tmpDir       string
+	workerCancel    context.CancelFunc
+	tmpDir          string
+	startedByUserID int64
 }
 
 func (s *WorkerIntegrationSuite) SetupSuite() {
@@ -60,7 +61,23 @@ func (s *WorkerIntegrationSuite) TearDownSuite() {
 }
 
 func (s *WorkerIntegrationSuite) SetupTest() {
-	s.TruncateTables("jobs")
+	s.TruncateTables("jobs", "users")
+	s.startedByUserID = s.createUser("worker-starter")
+}
+
+func (s *WorkerIntegrationSuite) createUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func (s *WorkerIntegrationSuite) TestSampleJobRunsAndCompletes() {
@@ -121,10 +138,23 @@ func (s *WorkerIntegrationSuite) enqueueSampleJob(
 	if err != nil {
 		return job.Job{}, err
 	}
-	return runner.RunJob(ctx, &infraworker.SampleArgs{
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return job.Job{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	created, err := runner.ScheduleInTx(ctx, tx, s.startedByUserID, &infraworker.SampleArgs{
 		Message: message,
 		Fail:    fail,
 	})
+	if err != nil {
+		return job.Job{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return job.Job{}, err
+	}
+	return created, nil
 }
 
 func (s *WorkerIntegrationSuite) waitForJobStatus(
