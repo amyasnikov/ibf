@@ -4,12 +4,13 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/riverqueue/river"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
@@ -110,21 +111,52 @@ func (s *WorkerIntegrationSuite) TestSampleJobFails() {
 	)
 }
 
+func (s *WorkerIntegrationSuite) TestScheduledJobRollsBackWithUnitOfWork() {
+	ctx := context.Background()
+	client, err := infraworker.NewRiverClient(s.Pool, nil)
+	s.Require().NoError(err)
+
+	withUoW := db.WithPgUoW(s.Pool, true, func(conn *pgxpool.Conn) *db.PgUoW {
+		return db.NewPgUoWWithJobRunner(conn, client)
+	})
+	rollbackErr := errors.New("rollback")
+	err = withUoW(ctx, func(uow *db.PgUoW) error {
+		_, scheduleErr := uow.JobRunner().RunJob(ctx, &infraworker.SampleArgs{Message: "rollback"})
+		s.Require().NoError(scheduleErr)
+		return rollbackErr
+	})
+	s.Require().ErrorIs(err, rollbackErr)
+
+	var count int
+	withReadUoW := db.WithPgUoW(s.Pool, false, db.NewPgUoW)
+	s.Require().NoError(withReadUoW(ctx, func(uow *db.PgUoW) error {
+		count, err = uow.JobRepo().Count(ctx)
+		return err
+	}))
+	s.Zero(count)
+}
+
 func (s *WorkerIntegrationSuite) enqueueSampleJob(
 	ctx context.Context,
 	message string,
 	fail bool,
 ) (job.Job, error) {
-	workers := river.NewWorkers()
-	river.AddWorker(workers, infraworker.NewSampleWorker())
-	runner, err := infraworker.NewRiverRunner(s.Pool, workers)
+	client, err := infraworker.NewRiverClient(s.Pool, nil)
 	if err != nil {
 		return job.Job{}, err
 	}
-	return runner.RunJob(ctx, &infraworker.SampleArgs{
-		Message: message,
-		Fail:    fail,
+	var created job.Job
+	withUoW := db.WithPgUoW(s.Pool, true, func(conn *pgxpool.Conn) *db.PgUoW {
+		return db.NewPgUoWWithJobRunner(conn, client)
 	})
+	err = withUoW(ctx, func(uow *db.PgUoW) error {
+		created, err = uow.JobRunner().RunJob(ctx, &infraworker.SampleArgs{
+			Message: message,
+			Fail:    fail,
+		})
+		return err
+	})
+	return created, err
 }
 
 func (s *WorkerIntegrationSuite) waitForJobStatus(

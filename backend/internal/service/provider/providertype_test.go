@@ -51,11 +51,10 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 			return domainjob.Job{ID: 99, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 
@@ -124,7 +123,6 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		authorizer,
 	)
 
@@ -177,7 +175,6 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		authorizer,
 	)
 
@@ -206,11 +203,10 @@ func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
 			return domainjob.Job{}, errors.New("runner failed")
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 
@@ -259,11 +255,10 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 			return domainjob.Job{ID: 100, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 
@@ -308,7 +303,6 @@ func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -336,7 +330,6 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -372,11 +365,10 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 			return domainjob.Job{ID: 42, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 
@@ -414,7 +406,6 @@ func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -446,11 +437,10 @@ func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testi
 			return domainjob.Job{}, errors.New("runner failed")
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 

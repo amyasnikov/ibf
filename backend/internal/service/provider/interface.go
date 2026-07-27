@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -14,6 +15,7 @@ type ProviderTypeUoW interface {
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
 	InfraRepo() repository.InfraRepository
+	JobRunner() jobrunner.JobRunner
 }
 
 type withProviderTypeUoW func(context.Context, func(ProviderTypeUoW) error) error

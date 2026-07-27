@@ -5,6 +5,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -14,6 +15,7 @@ type DataSourceUoW interface {
 	service.BaseUoW
 	DataSourceRepo() repository.DataSourceRepository
 	PermissionRepo() repository.PermissionRepository
+	JobRunner() jobrunner.JobRunner
 }
 
 type withDataSourceUoW func(context.Context, func(DataSourceUoW) error) error

@@ -50,7 +50,6 @@ func TestDataSourceService_DeletePreview(t *testing.T) {
 	svc := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		fakeDataAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,

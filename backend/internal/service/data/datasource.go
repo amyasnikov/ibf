@@ -10,7 +10,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -19,20 +18,17 @@ import (
 type DataSourceService struct {
 	withUoW    withDataSourceUoW
 	withUoWTX  withDataSourceUoW
-	jobRunner  portsjobrunner.JobRunner
 	authorizer infraOwnerAuthorizer
 }
 
 func NewDataSourceService(
 	withReadUoW withDataSourceUoW,
 	withWriteUoW withDataSourceUoW,
-	jobRunner portsjobrunner.JobRunner,
 	authorizer infraOwnerAuthorizer,
 ) *DataSourceService {
 	return &DataSourceService{
 		withUoW:    withReadUoW,
 		withUoWTX:  withWriteUoW,
-		jobRunner:  jobRunner,
 		authorizer: authorizer,
 	}
 }
@@ -233,7 +229,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		); err != nil {
 			return fmt.Errorf("failed to set is_syncing: %w", err)
 		}
-		jb, err := s.jobRunner.RunJob(ctx, &worker.SyncArgs{
+		jb, err := uow.JobRunner().RunJob(ctx, &worker.SyncArgs{
 			DataSourceID: id,
 		})
 		if err != nil {

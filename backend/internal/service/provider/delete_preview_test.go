@@ -92,7 +92,6 @@ func TestProviderTypeService_DeletePreview(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-		fakeJobRunner{},
 		fakeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,

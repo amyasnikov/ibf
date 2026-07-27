@@ -11,6 +11,7 @@ import (
 type fakeDataSourceUoW struct {
 	dataSourceRepo repository.DataSourceRepository
 	permissionRepo repository.PermissionRepository
+	jobRunner      portsjobrunner.JobRunner
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
@@ -43,6 +44,10 @@ func (u fakeDataSourceUoW) DataSourceRepo() repository.DataSourceRepository {
 
 func (u fakeDataSourceUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
+}
+
+func (u fakeDataSourceUoW) JobRunner() portsjobrunner.JobRunner {
+	return u.jobRunner
 }
 
 func fakeWithDataSourceUoW(uow DataSourceUoW, err error) withDataSourceUoW {

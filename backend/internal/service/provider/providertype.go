@@ -9,7 +9,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -18,19 +17,16 @@ import (
 type ProviderTypeService struct {
 	withUoW    withProviderTypeUoW
 	withUoWTX  withProviderTypeUoW
-	jobRunner  portsjobrunner.JobRunner
 	authorizer infraOwnerAuthorizer
 }
 
 func NewProviderTypeService(
 	withReadUoW, withWriteUoW withProviderTypeUoW,
-	jobRunner portsjobrunner.JobRunner,
 	authorizer infraOwnerAuthorizer,
 ) *ProviderTypeService {
 	return &ProviderTypeService{
 		withUoW:    withReadUoW,
 		withUoWTX:  withWriteUoW,
-		jobRunner:  jobRunner,
 		authorizer: authorizer,
 	}
 }
@@ -113,7 +109,7 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := uow.JobRunner().RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: item.Obj.ID,
 		})
 		if err != nil {
@@ -175,7 +171,7 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
-		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := uow.JobRunner().RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: id,
 		})
 		if err != nil {
@@ -214,7 +210,7 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 		); err != nil {
 			return fmt.Errorf("failed to set schema_is_syncing: %w", err)
 		}
-		jb, err := s.jobRunner.RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := uow.JobRunner().RunJob(ctx, &worker.ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: id,
 		})
 		if err != nil {

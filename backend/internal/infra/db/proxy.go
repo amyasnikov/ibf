@@ -37,6 +37,13 @@ func (u *connProxy) getExec() queryExecutor {
 	return u.conn
 }
 
+func (u *connProxy) currentTx() (pgx.Tx, error) {
+	if u.tx == nil {
+		return nil, errors.New("no active transaction")
+	}
+	return u.tx, nil
+}
+
 func (u *connProxy) Begin(ctx context.Context) error {
 	if u.tx != nil {
 		return errors.New("transaction already started")

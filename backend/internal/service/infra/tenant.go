@@ -21,19 +21,16 @@ import (
 type InfraTenantService struct {
 	withUoW    withInfraTenantUoW
 	withUoWTX  withInfraTenantUoW
-	jobRunner  portsjobrunner.JobRunner
 	authorizer ownerGranteeAuthorizer
 }
 
 func NewInfraTenantService(
 	withReadUoW, withWriteUoW withInfraTenantUoW,
-	jobRunner portsjobrunner.JobRunner,
 	authorizer ownerGranteeAuthorizer,
 ) *InfraTenantService {
 	return &InfraTenantService{
 		withUoW:    withReadUoW,
 		withUoWTX:  withWriteUoW,
-		jobRunner:  jobRunner,
 		authorizer: authorizer,
 	}
 }
@@ -262,9 +259,6 @@ func (s *InfraTenantService) scheduleTenantJob(
 	args portsjobrunner.JobArgs,
 	workflow domainjob.Workflow,
 ) (res jobs.Job, e error) {
-	if s.jobRunner == nil {
-		return jobs.Job{}, errors.New("job runner is not configured")
-	}
 	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
 		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
 		if err != nil {
@@ -281,7 +275,7 @@ func (s *InfraTenantService) scheduleTenantJob(
 		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
 			return err
 		}
-		jb, err := s.jobRunner.RunJob(ctx, args)
+		jb, err := uow.JobRunner().RunJob(ctx, args)
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", workflow, err)
 		}

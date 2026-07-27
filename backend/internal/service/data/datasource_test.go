@@ -67,7 +67,6 @@ func TestDataSourceService_List(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -101,7 +100,6 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -134,7 +132,6 @@ func TestDataSourceService_GetByID(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		fakeDataAuthorizer{
 			requireAnyGranteeFunc: func(
 				ctx context.Context,
@@ -180,7 +177,6 @@ func TestDataSourceService_Create(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -205,7 +201,6 @@ func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -224,7 +219,6 @@ func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -248,7 +242,6 @@ func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -291,7 +284,6 @@ func TestDataSourceService_UpdateLocalName(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -333,7 +325,6 @@ func TestDataSourceService_UpdateGitTypeValues(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -368,7 +359,6 @@ func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -407,7 +397,6 @@ func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -448,7 +437,6 @@ func TestDataSourceService_UpdateRejectsInvalidTypeValue(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -485,7 +473,6 @@ func TestDataSourceService_Delete(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -531,11 +518,10 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 			}, nil
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, jobRunner: jobRunner}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 
@@ -575,7 +561,6 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -604,7 +589,6 @@ func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
 		authz.NewAuthorizer(false),
 	)
 
@@ -637,11 +621,10 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 			return job.Job{}, errors.New("job runner failed")
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, jobRunner: jobRunner}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		jobRunner,
 		authz.NewAuthorizer(false),
 	)
 

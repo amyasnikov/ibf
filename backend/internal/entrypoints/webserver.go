@@ -6,7 +6,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
@@ -15,7 +17,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
-	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 	svcblock "github.com/amyasnikov/iacinator/internal/service/block"
@@ -44,9 +45,9 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	runner, err := worker.NewRiverRunner(pool, nil)
+	riverClient, err := worker.NewRiverClient(pool, nil)
 	if err != nil {
-		return fmt.Errorf("failed to create river runner: %w", err)
+		return fmt.Errorf("failed to create river client: %w", err)
 	}
 	mode := gin.ReleaseMode
 	if c.Debug {
@@ -79,14 +80,14 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 		protected.Use(rest.MockAuthMiddleware())
 	}
 
-	c.addDatasources(protected, pool, runner, authorizer)
+	c.addDatasources(protected, pool, riverClient, authorizer)
 	c.addJobs(protected, pool, authorizer)
 	c.addDatafiles(protected, pool, authorizer)
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
-	c.addInfraTenants(protected, pool, runner, authorizer)
-	c.addProviderTypes(protected, pool, runner, authorizer)
+	c.addInfraTenants(protected, pool, riverClient, authorizer)
+	c.addProviderTypes(protected, pool, riverClient, authorizer)
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
 	c.addBlocks(protected, pool, authorizer)
@@ -128,16 +129,16 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 func (c WebServerConfig) addDatasources(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
-	runner jobrunner.JobRunner,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataSourceUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataSourceUoW {
-		return db.NewPgUoW(conn)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
-	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, runner, authorizer)
+	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewDataSourceController(svc)
 	ctrl.Register(r)
 }
@@ -219,10 +220,10 @@ func (c WebServerConfig) addInfras(
 func (c WebServerConfig) addInfraTenants(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
-	runner jobrunner.JobRunner,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) {
-	svc := c.buildInfraTenantService(pool, runner, authorizer)
+	svc := c.buildInfraTenantService(pool, riverClient, authorizer)
 	ctrl := rest.NewInfraTenantController(svc)
 	ctrl.Register(r)
 }
@@ -240,10 +241,10 @@ func (c WebServerConfig) addProviders(
 func (c WebServerConfig) addProviderTypes(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
-	runner jobrunner.JobRunner,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) {
-	svc := c.buildProviderTypeService(pool, runner, authorizer)
+	svc := c.buildProviderTypeService(pool, riverClient, authorizer)
 	ctrl := rest.NewProviderTypeController(svc)
 	ctrl.Register(r)
 }
@@ -310,16 +311,16 @@ func (c WebServerConfig) buildInfraService(
 
 func (c WebServerConfig) buildInfraTenantService(
 	pool *pgxpool.Pool,
-	runner jobrunner.JobRunner,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) *svcinfra.InfraTenantService {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
-		return db.NewPgUoW(conn)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
-	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, runner, authorizer)
+	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
 }
 
 func (c WebServerConfig) buildProviderService(
@@ -337,16 +338,16 @@ func (c WebServerConfig) buildProviderService(
 
 func (c WebServerConfig) buildProviderTypeService(
 	pool *pgxpool.Pool,
-	runner jobrunner.JobRunner,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) *svcprovider.ProviderTypeService {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
-		return db.NewPgUoW(conn)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
-	return svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, runner, authorizer)
+	return svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, authorizer)
 }
 
 func (c WebServerConfig) buildBlockTemplateService(

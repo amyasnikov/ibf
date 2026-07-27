@@ -42,6 +42,7 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 
 ## Testing Policy
 
+- Do code review with a focus on code design after you're done coding. Act like a senior engineer, don't let code smells, style violations or non-SOLID approaches come through
 - Run focused tests for changed packages while iterating.
 - Run `cd backend && go test ./...` before handoff when Go code changes.
 - Run integration tests when touching migrations, repositories, REST API behavior, workers, authorization paths, or IaC integration.
