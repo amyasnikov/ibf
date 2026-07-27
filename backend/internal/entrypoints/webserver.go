@@ -136,7 +136,7 @@ func (c WebServerConfig) addDatasources(
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataSourceUoW {
-		return newPgUoWWithJobRunner(conn, riverClient)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
 	svc := data.NewDataSourceService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewDataSourceController(svc)
@@ -318,7 +318,7 @@ func (c WebServerConfig) buildInfraTenantService(
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
-		return newPgUoWWithJobRunner(conn, riverClient)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
 	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
 }
@@ -345,17 +345,9 @@ func (c WebServerConfig) buildProviderTypeService(
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.ProviderTypeUoW {
-		return newPgUoWWithJobRunner(conn, riverClient)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
 	return svcprovider.NewProviderTypeService(withReadUoW, withWriteUoW, authorizer)
-}
-
-func newPgUoWWithJobRunner(conn *pgxpool.Conn, riverClient *river.Client[pgx.Tx]) *db.PgUoW {
-	uow := db.NewPgUoW(conn)
-	if riverClient != nil {
-		uow.SetJobRunner(worker.NewRiverRunner(riverClient, uow))
-	}
-	return uow
 }
 
 func (c WebServerConfig) buildBlockTemplateService(

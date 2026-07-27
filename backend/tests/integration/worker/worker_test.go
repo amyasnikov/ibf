@@ -117,9 +117,7 @@ func (s *WorkerIntegrationSuite) TestScheduledJobRollsBackWithUnitOfWork() {
 	s.Require().NoError(err)
 
 	withUoW := db.WithPgUoW(s.Pool, true, func(conn *pgxpool.Conn) *db.PgUoW {
-		uow := db.NewPgUoW(conn)
-		uow.SetJobRunner(infraworker.NewRiverRunner(client, uow))
-		return uow
+		return db.NewPgUoWWithJobRunner(conn, client)
 	})
 	rollbackErr := errors.New("rollback")
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
@@ -149,9 +147,7 @@ func (s *WorkerIntegrationSuite) enqueueSampleJob(
 	}
 	var created job.Job
 	withUoW := db.WithPgUoW(s.Pool, true, func(conn *pgxpool.Conn) *db.PgUoW {
-		uow := db.NewPgUoW(conn)
-		uow.SetJobRunner(infraworker.NewRiverRunner(client, uow))
-		return uow
+		return db.NewPgUoWWithJobRunner(conn, client)
 	})
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
 		created, err = uow.JobRunner().RunJob(ctx, &infraworker.SampleArgs{

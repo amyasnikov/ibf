@@ -5,7 +5,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
+	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
@@ -23,8 +25,12 @@ func NewPgUoW(conn *pgxpool.Conn) *PgUoW {
 	}
 }
 
-func (u *PgUoW) SetJobRunner(runner jobrunner.JobRunner) {
-	u.jobRunner = runner
+func NewPgUoWWithJobRunner(conn *pgxpool.Conn, riverClient *river.Client[pgx.Tx]) *PgUoW {
+	uow := NewPgUoW(conn)
+	if riverClient != nil {
+		uow.jobRunner = worker.NewRiverRunner(riverClient, uow)
+	}
+	return uow
 }
 
 func (u *PgUoW) JobRunner() jobrunner.JobRunner {
