@@ -3,13 +3,16 @@ package db
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type PgUoW struct {
-	proxy *connProxy
+	proxy     *connProxy
+	jobRunner jobrunner.JobRunner
 }
 
 func NewPgUoW(conn *pgxpool.Conn) *PgUoW {
@@ -18,6 +21,18 @@ func NewPgUoW(conn *pgxpool.Conn) *PgUoW {
 			conn: conn,
 		},
 	}
+}
+
+func (u *PgUoW) SetJobRunner(runner jobrunner.JobRunner) {
+	u.jobRunner = runner
+}
+
+func (u *PgUoW) JobRunner() jobrunner.JobRunner {
+	return u.jobRunner
+}
+
+func (u *PgUoW) CurrentTx() (pgx.Tx, error) {
+	return u.proxy.currentTx()
 }
 
 func (u *PgUoW) Begin(ctx context.Context) error {

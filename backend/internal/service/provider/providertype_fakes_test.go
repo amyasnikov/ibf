@@ -123,6 +123,7 @@ type fakeProviderTypeUoW struct {
 	providerTypeRepo repository.ProviderTypeRepository
 	permissionRepo   repository.PermissionRepository
 	infraRepo        repository.InfraRepository
+	jobRunner        portsjobrunner.JobRunner
 }
 
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
@@ -139,6 +140,10 @@ func (u fakeProviderTypeUoW) PermissionRepo() repository.PermissionRepository {
 
 func (u fakeProviderTypeUoW) InfraRepo() repository.InfraRepository {
 	return u.infraRepo
+}
+
+func (u fakeProviderTypeUoW) JobRunner() portsjobrunner.JobRunner {
+	return u.jobRunner
 }
 
 func fakeWithProviderTypeUoW(uow ProviderTypeUoW, err error) withProviderTypeUoW {

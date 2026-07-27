@@ -50,7 +50,7 @@ func TestDataSourceService_DeletePreview(t *testing.T) {
 	svc := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
-		fakeJobRunner{},
+
 		fakeDataAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -64,8 +64,7 @@ func TestDataSourceService_DeletePreview(t *testing.T) {
 				assert.Equal(t, int64(10), entity.GetID())
 				return nil
 			},
-		},
-	)
+		})
 
 	res, err := svc.DeletePreview(ctx, superuserCaller, 10)
 	assert.NoError(t, err)

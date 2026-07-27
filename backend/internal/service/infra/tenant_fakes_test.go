@@ -152,6 +152,7 @@ type fakeInfraTenantUoW struct {
 	providerRepo   repository.ProviderRepository
 	teamRepo       repository.TeamRepository
 	permissionRepo repository.PermissionRepository
+	jobRunner      portsjobrunner.JobRunner
 }
 
 func (u fakeInfraTenantUoW) Begin(ctx context.Context) error    { return nil }
@@ -180,6 +181,10 @@ func (u fakeInfraTenantUoW) TeamRepo() repository.TeamRepository {
 
 func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
 	return u.permissionRepo
+}
+
+func (u fakeInfraTenantUoW) JobRunner() portsjobrunner.JobRunner {
+	return u.jobRunner
 }
 
 func fakeWithInfraTenantUoW(uow InfraTenantUoW, err error) withInfraTenantUoW {

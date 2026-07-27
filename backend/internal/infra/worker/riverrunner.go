@@ -14,29 +14,32 @@ import (
 )
 
 type RiverRunner struct {
-	pool   *pgxpool.Pool
-	client *river.Client[pgx.Tx]
+	client     *river.Client[pgx.Tx]
+	txProvider transactionProvider
 }
 
-func NewRiverRunner(pool *pgxpool.Pool, workers *river.Workers) (*RiverRunner, error) {
-	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+type transactionProvider interface {
+	CurrentTx() (pgx.Tx, error)
+}
+
+func NewRiverClient(pool *pgxpool.Pool, workers *river.Workers) (*river.Client[pgx.Tx], error) {
+	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Workers: workers,
 	})
-	if err != nil {
-		return nil, err
-	}
+}
+
+func NewRiverRunner(client *river.Client[pgx.Tx], txProvider transactionProvider) *RiverRunner {
 	return &RiverRunner{
-		client: client,
-		pool:   pool,
-	}, nil
+		client:     client,
+		txProvider: txProvider,
+	}
 }
 
 func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
-	tx, err := r.pool.Begin(ctx)
+	tx, err := r.txProvider.CurrentTx()
 	if err != nil {
 		return job.Job{}, err
 	}
-	defer tx.Rollback(ctx)
 	marshalledArgs, err := json.Marshal(args)
 	if err != nil {
 		return job.Job{}, err
@@ -55,9 +58,6 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 	args.SetJobID(id)
 	_, err = r.client.InsertTx(ctx, tx, args, nil)
 	if err != nil {
-		return job.Job{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return job.Job{}, err
 	}
 	return job.Job{
