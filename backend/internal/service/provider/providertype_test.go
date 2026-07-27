@@ -55,8 +55,8 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	res, err := svc.Create(ctx, providerSuperuserCaller, 3, ProviderTypeCreateRequest{
 		Name:    "aws",
@@ -123,8 +123,8 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authorizer)
+		authorizer,
+	)
 
 	res, err := svc.List(ctx, providerSuperuserCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
@@ -175,8 +175,8 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authorizer)
+		authorizer,
+	)
 
 	res, err := svc.GetByID(ctx, providerSuperuserCaller, 5)
 	assert.NoError(t, err)
@@ -207,8 +207,8 @@ func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := svc.Create(ctx, providerSuperuserCaller, 3, ProviderTypeCreateRequest{
 		Name:    "aws",
@@ -259,8 +259,8 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	version := "1.2.4"
 	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
@@ -303,8 +303,8 @@ func TestProviderTypeService_UpdateRejectsWhenSchemaIsSyncing(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	version := "1.2.4"
 	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
@@ -330,8 +330,8 @@ func TestProviderTypeService_UpdateRejectsNoChanges(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
@@ -369,8 +369,8 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	res, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
 	assert.NoError(t, err)
@@ -406,8 +406,8 @@ func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
 	meta.AssertValidationErrorContains(t, err, "schema sync is already in progress")
@@ -441,8 +441,8 @@ func TestProviderTypeService_ScheduleSchemaSyncPropagatesJobRunnerError(t *testi
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
-		authz.NewAuthorizer(false))
+		authz.NewAuthorizer(false),
+	)
 
 	_, err := svc.ScheduleSchemaSync(ctx, providerSuperuserCaller, 5)
 	assert.ErrorContains(t, err, "runner failed")

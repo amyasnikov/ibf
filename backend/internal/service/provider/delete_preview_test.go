@@ -92,7 +92,6 @@ func TestProviderTypeService_DeletePreview(t *testing.T) {
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
-
 		fakeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -106,7 +105,8 @@ func TestProviderTypeService_DeletePreview(t *testing.T) {
 				assert.Equal(t, int64(10), entity.GetID())
 				return nil
 			},
-		})
+		},
+	)
 
 	res, err := svc.DeletePreview(ctx, providerSuperuserCaller, 10)
 	assert.NoError(t, err)

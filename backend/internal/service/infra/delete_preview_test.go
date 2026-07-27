@@ -97,7 +97,6 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 	svc := NewInfraTenantService(
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeWithInfraTenantUoW(uow, nil),
-
 		fakeTenantAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
@@ -111,7 +110,8 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 				assert.Equal(t, int64(10), entity.GetID())
 				return nil
 			},
-		})
+		},
+	)
 
 	res, err := svc.DeletePreview(ctx, infraTenantCaller, 10)
 	assert.NoError(t, err)
