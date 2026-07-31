@@ -221,14 +221,8 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
-		if !ds.Obj.IsSyncable() {
-			return joblock.ConflictIfLocked(
-				ctx,
-				uow.JobRepo(),
-				meta.EntityTypeDataSource,
-				id,
-				ds.Obj.LockedByJob,
-			)
+		if err := ds.Obj.CheckIfSyncable(); err != nil {
+			return err
 		}
 		jb, err := joblock.Schedule(
 			ctx,

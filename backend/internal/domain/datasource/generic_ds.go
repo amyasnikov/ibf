@@ -15,7 +15,17 @@ type GenericDataSource struct {
 }
 
 func (d GenericDataSource) IsSyncable() bool {
-	return d.Type != DataSourceTypeLocal && d.LockedByJob.IsEmpty()
+	return d.CheckIfSyncable() == nil
+}
+
+func (d GenericDataSource) CheckIfSyncable() error {
+	if d.Type == DataSourceTypeLocal {
+		return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
+	}
+	if !d.LockedByJob.IsEmpty() {
+		return meta.NewEntityValErrorGeneral("Data Source", "data source is already being synced")
+	}
+	return nil
 }
 
 var gitTypeValueKeys = map[string]struct{}{

@@ -537,7 +537,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	assert.Equal(t, int64(99), lockedJobID)
 }
 
-func TestDataSourceService_ScheduleSyncRejectsNonSyncableWhenLocked(t *testing.T) {
+func TestDataSourceService_ScheduleSyncRejectsWhenAlreadySyncing(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -555,11 +555,13 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncableWhenLocked(t *testing.T
 			return meta.NewMeta(ds, now, now), nil
 		},
 	}
+	var scheduled bool
 	uow := fakeDataSourceUoW{
 		dataSourceRepo: repo,
-		jobRepo: fakeDataSourceJobRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
-				return job.Job{ID: id, Workflow: job.WorkflowDSSync}, nil
+		jobRunner: fakeJobRunner{
+			runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
+				scheduled = true
+				return job.Job{}, nil
 			},
 		},
 	}
@@ -570,37 +572,35 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncableWhenLocked(t *testing.T
 	)
 
 	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
-	var locked interface{ ErrorKind() meta.ErrorKind }
-	require.ErrorAs(t, err, &locked)
-	assert.Equal(t, meta.ErrorKindEntityLocked, locked.ErrorKind())
+	var validation meta.EntityValidationError
+	require.ErrorAs(t, err, &validation)
+	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
+	assert.Equal(t, []string{"data source is already being synced"}, validation.GeneralErrors)
+	assert.False(t, scheduled)
 }
 
-func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
+func TestDataSourceService_ScheduleSyncRejectsLocal(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now()
-	lockingJobID := int64(11)
+	var scheduled bool
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
-				ID:          id,
-				Name:        "git-syncing",
-				Type:        datasource.DataSourceTypeGit,
-				TypeValues:  map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				LockedByJob: meta.Link{ID: lockingJobID},
+				ID:   id,
+				Name: "local-one",
+				Type: datasource.DataSourceTypeLocal,
 			}
 			return meta.NewMeta(ds, now, now), nil
-		},
-		lockForScheduleFunc: func(ctx context.Context, id int64) (*int64, error) {
-			return &lockingJobID, nil
 		},
 	}
 	uow := fakeDataSourceUoW{
 		dataSourceRepo: repo,
-		jobRepo: fakeDataSourceJobRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (job.Job, error) {
-				return job.Job{ID: id, Workflow: job.WorkflowDSSync}, nil
+		jobRunner: fakeJobRunner{
+			runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
+				scheduled = true
+				return job.Job{}, nil
 			},
 		},
 	}
@@ -611,9 +611,11 @@ func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
 	)
 
 	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
-	var locked interface{ ErrorKind() meta.ErrorKind }
-	require.ErrorAs(t, err, &locked)
-	assert.Equal(t, meta.ErrorKindEntityLocked, locked.ErrorKind())
+	var validation meta.EntityValidationError
+	require.ErrorAs(t, err, &validation)
+	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
+	assert.Equal(t, []string{"local data sources cannot be synced"}, validation.GeneralErrors)
+	assert.False(t, scheduled)
 }
 
 func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {

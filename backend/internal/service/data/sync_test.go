@@ -181,6 +181,34 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	require.Equal(t, 2, callCount) // sync + setSyncing
 }
 
+func TestGitSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
+	ds := datasource.GenericDataSource{
+		ID:   1,
+		Name: "local-one",
+		Type: datasource.DataSourceTypeLocal,
+	}
+	dataSourceRepo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return lockedDataSourceMeta(ds), nil
+		},
+		clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
+			return true, nil
+		},
+	}
+	cloner := fakeGitCloner{
+		cloneFunc: func(ctx context.Context, ds *datasource.GitDataSource, dir string) error {
+			t.Fatal("clone should not be called for local data source")
+			return nil
+		},
+	}
+	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, cloner, 1, "tmp")
+	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
+
+	var validation interface{ ErrorKind() meta.ErrorKind }
+	require.ErrorAs(t, err, &validation)
+	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
+}
+
 func TestGitSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
 	expected := errors.New("get by id error")
 

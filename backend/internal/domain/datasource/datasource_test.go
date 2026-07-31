@@ -6,6 +6,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type localDataSourceOption func(*LocalDataSource)
@@ -231,6 +232,25 @@ func TestGenericDataSourceIsSyncable(t *testing.T) {
 
 	git.LockedByJob = meta.Link{ID: jobID}
 	assert.False(t, git.IsSyncable(), "git data source is not syncable when locked by a job")
+}
+
+func TestGenericDataSourceCheckIfSyncable(t *testing.T) {
+	t.Parallel()
+
+	local := newValidGenericLocalDataSource()
+	err := local.CheckIfSyncable()
+	var localErr meta.EntityValidationError
+	require.ErrorAs(t, err, &localErr)
+	assert.Equal(t, []string{"local data sources cannot be synced"}, localErr.GeneralErrors)
+
+	git := newValidGenericGitDataSource()
+	assert.NoError(t, git.CheckIfSyncable())
+
+	git.LockedByJob = meta.Link{ID: 1}
+	err = git.CheckIfSyncable()
+	var lockedErr meta.EntityValidationError
+	require.ErrorAs(t, err, &lockedErr)
+	assert.Equal(t, []string{"data source is already being synced"}, lockedErr.GeneralErrors)
 }
 
 func TestGenericDataSourceValidateLocal(t *testing.T) {
