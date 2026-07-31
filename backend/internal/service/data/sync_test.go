@@ -344,7 +344,7 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
+func TestGitSyncService_Sync_ClearsLockOnSuccess(t *testing.T) {
 	setTempWorkingDir(t)
 
 	var clearedEntityID, clearedJobID int64
@@ -379,7 +379,7 @@ func TestGitSyncService_Sync_ClearsIsSyncingOnSuccess(t *testing.T) {
 	assert.Equal(t, syncTestJobID, clearedJobID)
 }
 
-func TestGitSyncService_Sync_ClearsIsSyncingOnFailure(t *testing.T) {
+func TestGitSyncService_Sync_ClearsLockOnFailure(t *testing.T) {
 	expected := errors.New("get by id error")
 
 	var cleared bool

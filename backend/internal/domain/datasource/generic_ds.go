@@ -123,7 +123,6 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
-		IsSyncing:       !d.IsSyncable(),
 	}
 	return ds, nil
 }

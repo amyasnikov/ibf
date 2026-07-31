@@ -60,3 +60,10 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 - Keep `go.mod` and `go.sum` changes tied to actual dependency needs.
 - Prefer small, direct tests near the changed behavior over large unrelated test rewrites.
 - In the middle of the chat do not "fix" something that were changed in your code by human. It was done on purpose.
+
+
+## Code Design specifics
+* interfaces required by the code of the package are declared in `interface.go`
+* Domain objects: connections to other objects can be expressed with two different approaches:
+  - Domain object contains related object (or meta.Link) directly in the struct IF this related field IS IMPORTANT TO THE DOMAIN - it participates in business logic
+  - Domain object contains related object Link inside Meta.relatedFieldLinks IF this relation field is not important and required only for the API representation
