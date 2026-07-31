@@ -106,7 +106,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		gotSchema, err := json.Marshal(got.Obj.Schema)
 		s.Require().NoError(err)
 		s.JSONEq(string(wantSchema), string(gotSchema))
-		s.True(got.GetLink("LockedBy").IsEmpty())
+		s.True(got.Obj.LockedByJob.IsEmpty())
 		s.Equal(s.infraID, got.GetLink("Infra").ID)
 	})
 }

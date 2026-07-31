@@ -7,8 +7,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
+
+func lockedByLink(lockedByJobID *int64, lockedByWorkflow *string) meta.Link {
+	if lockedByJobID == nil {
+		return meta.EmptyLink
+	}
+	name := ""
+	if lockedByWorkflow != nil {
+		name = *lockedByWorkflow
+	}
+	return meta.Link{ID: *lockedByJobID, Name: name}
+}
 
 func lockedByJobIDForUpdate(ctx context.Context, proxy *connProxy, table string, id int64) (*int64, error) {
 	row := proxy.getExec().QueryRow(

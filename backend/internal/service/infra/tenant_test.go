@@ -463,7 +463,8 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
+					LockedByJob:  meta.Link{ID: lockingJobID},
+				}, now, now), nil
 			},
 			updateFunc: func(
 				ctx context.Context,
@@ -510,7 +511,8 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
+					LockedByJob:  meta.Link{ID: lockingJobID},
+				}, now, now), nil
 			},
 			deleteFunc: func(ctx context.Context, id int64) error {
 				deleted = true

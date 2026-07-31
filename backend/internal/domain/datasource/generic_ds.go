@@ -7,11 +7,15 @@ import (
 )
 
 type GenericDataSource struct {
-	ID         int64
-	Name       string
-	Type       DataSourceType
-	TypeValues map[string]any // snake case keys
-	Syncable   bool
+	ID          int64
+	Name        string
+	Type        DataSourceType
+	TypeValues  map[string]any // snake case keys
+	LockedByJob meta.Link
+}
+
+func (d GenericDataSource) IsSyncable() bool {
+	return d.Type != DataSourceTypeLocal && d.LockedByJob.IsEmpty()
 }
 
 var gitTypeValueKeys = map[string]struct{}{
@@ -20,11 +24,6 @@ var gitTypeValueKeys = map[string]struct{}{
 	"username":         {},
 	"password":         {},
 	"include_patterns": {},
-}
-
-// SetSyncable derives the Syncable flag from type and active job lock.
-func (d *GenericDataSource) SetSyncable(lockedByJobID *int64) {
-	d.Syncable = d.Type != DataSourceTypeLocal && lockedByJobID == nil
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }
@@ -124,7 +123,7 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
-		IsSyncing:       !d.Syncable,
+		IsSyncing:       !d.IsSyncable(),
 	}
 	return ds, nil
 }

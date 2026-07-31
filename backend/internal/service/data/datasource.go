@@ -221,13 +221,13 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
-		if !ds.Obj.Syncable {
+		if !ds.Obj.IsSyncable() {
 			return joblock.ConflictIfLocked(
 				ctx,
 				uow.JobRepo(),
 				meta.EntityTypeDataSource,
 				id,
-				ds.GetLink("LockedBy"),
+				ds.Obj.LockedByJob,
 			)
 		}
 		jb, err := joblock.Schedule(
@@ -255,10 +255,10 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		Name:          item.Obj.Name,
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
-		Syncable:      item.Obj.Syncable,
+		Syncable:      item.Obj.IsSyncable(),
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
-		LockedBy:      item.GetLink("LockedBy"),
+		LockedByJob:   item.Obj.LockedByJob,
 	}
 }

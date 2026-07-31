@@ -497,7 +497,6 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 				Name:       "git-one",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
@@ -547,13 +546,13 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncableWhenLocked(t *testing.T
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
-				ID:         id,
-				Name:       "git-syncing",
-				Type:       datasource.DataSourceTypeGit,
-				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   false,
+				ID:          id,
+				Name:        "git-syncing",
+				Type:        datasource.DataSourceTypeGit,
+				TypeValues:  map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				LockedByJob: meta.Link{ID: lockingJobID},
 			}
-			return meta.NewMeta(ds, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
+			return meta.NewMeta(ds, now, now), nil
 		},
 	}
 	uow := fakeDataSourceUoW{
@@ -585,13 +584,13 @@ func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
-				ID:         id,
-				Name:       "git-syncing",
-				Type:       datasource.DataSourceTypeGit,
-				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   false,
+				ID:          id,
+				Name:        "git-syncing",
+				Type:        datasource.DataSourceTypeGit,
+				TypeValues:  map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				LockedByJob: meta.Link{ID: lockingJobID},
 			}
-			return meta.NewMeta(ds, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
+			return meta.NewMeta(ds, now, now), nil
 		},
 		lockForScheduleFunc: func(ctx context.Context, id int64) (*int64, error) {
 			return &lockingJobID, nil
@@ -629,7 +628,6 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 				Name:       "git",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},

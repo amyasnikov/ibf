@@ -95,7 +95,7 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	gotSchema, err := json.Marshal(got.Schema)
 	s.Require().NoError(err)
 	s.JSONEq(string(wantSchema), string(gotSchema))
-	s.Nil(got.LockedBy)
+	s.Nil(got.LockedByJob)
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
@@ -240,15 +240,15 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID        int64                   `json:"id"`
-	Infra     jsonLink                `json:"infra"`
-	Name      string                  `json:"name"`
-	Link      string                  `json:"link"`
-	Version   string                  `json:"version"`
-	Schema    provider.ProviderSchema `json:"schema"`
-	LockedBy  *jsonLink               `json:"locked_by"`
-	CreatedAt time.Time               `json:"created_at"`
-	UpdatedAt time.Time               `json:"updated_at"`
+	ID          int64                   `json:"id"`
+	Infra       jsonLink                `json:"infra"`
+	Name        string                  `json:"name"`
+	Link        string                  `json:"link"`
+	Version     string                  `json:"version"`
+	Schema      provider.ProviderSchema `json:"schema"`
+	LockedByJob *jsonLink               `json:"locked_by_job"`
+	CreatedAt   time.Time               `json:"created_at"`
+	UpdatedAt   time.Time               `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {

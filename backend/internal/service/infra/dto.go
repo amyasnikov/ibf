@@ -82,7 +82,7 @@ type InfraTenant struct {
 	State           json.RawMessage `json:"state,omitempty" swaggertype:"object"`
 	LastDiff        string          `json:"last_diff"`
 	LastDiffAt      *time.Time      `json:"last_diff_at"`
-	LockedBy        meta.Link       `json:"locked_by"`
+	LockedByJob     meta.Link       `json:"locked_by_job"`
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
 }

@@ -139,7 +139,7 @@ func (r *DataSourceRepository) scanDataSources(
 			return nil, err
 		}
 		ds.Type = t
-		ds.SetSyncable(lockedByJobID)
+		ds.LockedByJob = lockedByLink(lockedByJobID, lockedByWorkflow)
 		ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 		if err != nil {
 			return nil, err
@@ -151,13 +151,6 @@ func (r *DataSourceRepository) scanDataSources(
 			dfCount,
 			meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 		)
-		if lockedByJobID != nil {
-			name := ""
-			if lockedByWorkflow != nil {
-				name = *lockedByWorkflow
-			}
-			metaDS.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
-		}
 		datasources = append(datasources, metaDS)
 	}
 	return datasources, nil
@@ -258,7 +251,7 @@ func (r *DataSourceRepository) getOne(
 		return meta.WithMeta[datasource.GenericDataSource]{}, err
 	}
 	ds.Type = t
-	ds.SetSyncable(lockedByJobID)
+	ds.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
 
 	ds.TypeValues, err = parseTypeValues(typeValuesJSON)
 	if err != nil {
@@ -272,13 +265,6 @@ func (r *DataSourceRepository) getOne(
 		meta.Counter{Name: "DataFile", Count: int(datafileCount)},
 		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 	)
-	if lockedByJobID != nil {
-		name := ""
-		if lockedWorkflow != nil {
-			name = *lockedWorkflow
-		}
-		res.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
-	}
 	return res, nil
 }
 

@@ -286,11 +286,12 @@ func TestProviderTypeService_UpdateRejectsWhenLocked(t *testing.T) {
 	repo := fakeProviderTypeRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 			return meta.NewMeta(domainprovider.ProviderType{
-				ID:      id,
-				Name:    "aws",
-				Link:    "hashicorp/aws",
-				Version: "1.2.3",
-			}, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
+				ID:          id,
+				Name:        "aws",
+				Link:        "hashicorp/aws",
+				Version:     "1.2.3",
+				LockedByJob: meta.Link{ID: lockingJobID},
+			}, now, now), nil
 		},
 	}
 	uow := fakeProviderTypeUoW{
@@ -476,13 +477,13 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
-					ID:      id,
-					Name:    "aws",
-					Link:    "hashicorp/aws",
-					Version: "1.2.3",
+					ID:          id,
+					Name:        "aws",
+					Link:        "hashicorp/aws",
+					Version:     "1.2.3",
+					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
-					meta.RelatedField{FieldName: "LockedBy", ID: providerSchemaSyncJobID},
 				), nil
 			},
 			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
@@ -534,9 +535,9 @@ func TestProviderTypeSchemaSyncService_RejectsNonTerraformInfra(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "custom", Link: "custom/provider", Version: "1.0.0",
+					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
-					meta.RelatedField{FieldName: "LockedBy", ID: providerSchemaSyncJobID},
 				), nil
 			},
 			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
@@ -596,9 +597,9 @@ func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
-					meta.RelatedField{FieldName: "LockedBy", ID: providerSchemaSyncJobID},
 				), nil
 			},
 			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
@@ -631,9 +632,9 @@ func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
-					meta.RelatedField{FieldName: "LockedBy", ID: providerSchemaSyncJobID},
 				), nil
 			},
 			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
@@ -671,9 +672,9 @@ func TestProviderTypeSchemaSyncService_LogsCompleteSyncingError(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
 					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
-					meta.RelatedField{FieldName: "LockedBy", ID: providerSchemaSyncJobID},
 				), nil
 			},
 			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {

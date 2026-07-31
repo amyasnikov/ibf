@@ -327,7 +327,7 @@ func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant
 		Deduplicator:    item.Obj.Deduplicator,
 		LastDiff:        item.Obj.LastDiff,
 		LastDiffAt:      item.Obj.LastDiffAt,
-		LockedBy:        item.GetLink("LockedBy"),
+		LockedByJob:     item.Obj.LockedByJob,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}

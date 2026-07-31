@@ -216,23 +216,21 @@ func TestGitDataSourceShouldInclude(t *testing.T) {
 	assert.False(t, ds.ShouldInclude("readme.txt"))
 }
 
-func TestGenericDataSourceSetSyncable(t *testing.T) {
+func TestGenericDataSourceIsSyncable(t *testing.T) {
 	t.Parallel()
 
 	local := newValidGenericLocalDataSource()
-	local.SetSyncable(nil)
-	assert.False(t, local.Syncable, "local data source is never syncable")
+	assert.False(t, local.IsSyncable(), "local data source is never syncable")
 
 	jobID := int64(1)
-	local.SetSyncable(&jobID)
-	assert.False(t, local.Syncable, "local data source is never syncable even when locked")
+	local.LockedByJob = meta.Link{ID: jobID}
+	assert.False(t, local.IsSyncable(), "local data source is never syncable even when locked")
 
 	git := newValidGenericGitDataSource()
-	git.SetSyncable(nil)
-	assert.True(t, git.Syncable, "git data source is syncable when not locked")
+	assert.True(t, git.IsSyncable(), "git data source is syncable when not locked")
 
-	git.SetSyncable(&jobID)
-	assert.False(t, git.Syncable, "git data source is not syncable when locked by a job")
+	git.LockedByJob = meta.Link{ID: jobID}
+	assert.False(t, git.IsSyncable(), "git data source is not syncable when locked by a job")
 }
 
 func TestGenericDataSourceValidateLocal(t *testing.T) {

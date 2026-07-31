@@ -52,13 +52,13 @@ type Provider struct {
 }
 
 type ProviderType struct {
-	ID        int64                         `json:"id"`
-	Infra     meta.Link                     `json:"infra"`
-	Name      string                        `json:"name"`
-	Link      string                        `json:"link"`
-	Version   string                        `json:"version"`
-	Schema    domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
-	CreatedAt time.Time                     `json:"created_at"`
-	UpdatedAt time.Time                     `json:"updated_at"`
-	LockedBy  meta.Link                     `json:"locked_by"`
+	ID          int64                         `json:"id"`
+	Infra       meta.Link                     `json:"infra"`
+	Name        string                        `json:"name"`
+	Link        string                        `json:"link"`
+	Version     string                        `json:"version"`
+	Schema      domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
+	CreatedAt   time.Time                     `json:"created_at"`
+	UpdatedAt   time.Time                     `json:"updated_at"`
+	LockedByJob meta.Link                     `json:"locked_by_job"`
 }

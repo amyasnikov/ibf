@@ -45,11 +45,11 @@ func (s *GitSyncService) Sync(
 		if err != nil {
 			return err
 		}
-		lockedBy := dsMeta.GetLink("LockedBy")
-		if lockedBy.IsEmpty() {
+		lockedByJob := dsMeta.Obj.LockedByJob
+		if lockedByJob.IsEmpty() {
 			return joblock.ErrLockNotOwned
 		}
-		if err := joblock.AssertOwned(&lockedBy.ID, jobID); err != nil {
+		if err := joblock.AssertOwned(&lockedByJob.ID, jobID); err != nil {
 			return err
 		}
 		return s.sync(ctx, logger, datasourceId, db)

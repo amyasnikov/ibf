@@ -29,12 +29,12 @@ func Schedule(
 	starterID int64,
 	args portsjobrunner.JobArgs,
 ) (job.Job, error) {
-	lockedBy, err := locker.LockForSchedule(ctx, entityID)
+	lockedByJob, err := locker.LockForSchedule(ctx, entityID)
 	if err != nil {
 		return job.Job{}, err
 	}
-	if lockedBy != nil {
-		lockingJob, err := jobs.GetByID(ctx, *lockedBy)
+	if lockedByJob != nil {
+		lockingJob, err := jobs.GetByID(ctx, *lockedByJob)
 		if err != nil {
 			return job.Job{}, err
 		}
@@ -80,12 +80,12 @@ func ConflictIfLocked(
 	jobs repository.JobRepository,
 	entity meta.EntityType,
 	entityID int64,
-	lockedBy meta.Link,
+	lockedByJob meta.Link,
 ) error {
-	if lockedBy.IsEmpty() {
+	if lockedByJob.IsEmpty() {
 		return nil
 	}
-	lockingJob, err := jobs.GetByID(ctx, lockedBy.ID)
+	lockingJob, err := jobs.GetByID(ctx, lockedByJob.ID)
 	if err != nil {
 		return err
 	}
@@ -107,6 +107,6 @@ func RejectInfraTenantLocked(
 		jobRepo,
 		meta.EntityTypeInfraTenant,
 		tenantID,
-		item.GetLink("LockedBy"),
+		item.Obj.LockedByJob,
 	)
 }

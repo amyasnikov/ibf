@@ -152,7 +152,7 @@ func (s *ProviderTypeService) Update(
 			uow.JobRepo(),
 			meta.EntityTypeProviderType,
 			id,
-			item.GetLink("LockedBy"),
+			item.Obj.LockedByJob,
 		); err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 			uow.JobRepo(),
 			meta.EntityTypeProviderType,
 			id,
-			item.GetLink("LockedBy"),
+			item.Obj.LockedByJob,
 		); err != nil {
 			return err
 		}
@@ -282,14 +282,14 @@ func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []Prov
 
 func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderType {
 	return ProviderType{
-		ID:        item.Obj.ID,
-		Infra:     item.GetLink("Infra"),
-		Name:      item.Obj.Name,
-		Link:      item.Obj.Link,
-		Version:   item.Obj.Version,
-		Schema:    item.Obj.Schema,
-		CreatedAt: item.CreatedAt,
-		UpdatedAt: item.UpdatedAt,
-		LockedBy:  item.GetLink("LockedBy"),
+		ID:          item.Obj.ID,
+		Infra:       item.GetLink("Infra"),
+		Name:        item.Obj.Name,
+		Link:        item.Obj.Link,
+		Version:     item.Obj.Version,
+		Schema:      item.Obj.Schema,
+		CreatedAt:   item.CreatedAt,
+		UpdatedAt:   item.UpdatedAt,
+		LockedByJob: item.Obj.LockedByJob,
 	}
 }

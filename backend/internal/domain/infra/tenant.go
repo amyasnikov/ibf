@@ -21,6 +21,7 @@ type InfraTenant struct {
 	DefaultProvider *provider.Provider
 	LastDiff        string
 	LastDiffAt      *time.Time
+	LockedByJob     meta.Link
 }
 
 func (t InfraTenant) GetID() int64             { return t.ID }

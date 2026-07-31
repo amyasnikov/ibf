@@ -489,11 +489,12 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 					checkedLock = true
 					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						metaInfraTenant(4, 3).Obj,
+						tenant,
 						time.Now().UTC(),
 						time.Now().UTC(),
-						meta.RelatedField{FieldName: "LockedBy", ID: 11},
 					), nil
 				},
 			},
@@ -569,11 +570,12 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 			infraTenantRepo: fakeInfraTenantRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						metaInfraTenant(4, 3).Obj,
+						tenant,
 						time.Now().UTC(),
 						time.Now().UTC(),
-						meta.RelatedField{FieldName: "LockedBy", ID: 11},
 					), nil
 				},
 			},
@@ -852,11 +854,12 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 			infraTenantRepo: fakeInfraTenantRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						metaInfraTenant(4, 3).Obj,
+						tenant,
 						time.Now().UTC(),
 						time.Now().UTC(),
-						meta.RelatedField{FieldName: "LockedBy", ID: 11},
 					), nil
 				},
 			},

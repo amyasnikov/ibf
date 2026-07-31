@@ -24,12 +24,8 @@ func syncTestContext() context.Context {
 }
 
 func lockedDataSourceMeta(ds datasource.GenericDataSource) meta.WithMeta[datasource.GenericDataSource] {
-	return meta.NewMeta(
-		ds,
-		time.Time{},
-		time.Time{},
-		meta.RelatedField{FieldName: "LockedBy", ID: syncTestJobID},
-	)
+	ds.LockedByJob = meta.Link{ID: syncTestJobID}
+	return meta.NewMeta(ds, time.Time{}, time.Time{})
 }
 
 func TestGitSyncService_Sync_HappyPath(t *testing.T) {
@@ -760,7 +756,6 @@ func gitGenericDataSource(id int64, name string, includePatterns []string) datas
 			"branch":           "main",
 			"include_patterns": includePatterns,
 		},
-		Syncable: true,
 	}
 }
 

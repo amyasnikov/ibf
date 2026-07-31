@@ -418,6 +418,7 @@ func infraTenantMeta(
 		}
 		t.DefaultProvider = &provider.Provider{ID: *providerID, Name: name}
 	}
+	t.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
 	result := meta.NewMeta(t, createdAt, updatedAt)
 	if grantedToID != nil {
 		name := ""
@@ -425,13 +426,6 @@ func infraTenantMeta(
 			name = *grantedToName
 		}
 		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID, Name: name})
-	}
-	if lockedByJobID != nil {
-		name := ""
-		if lockedWorkflow != nil {
-			name = *lockedWorkflow
-		}
-		result.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
 	}
 	return result
 }

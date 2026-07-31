@@ -345,19 +345,13 @@ func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], erro
 	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
+	pt.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
 	result := meta.NewMeta(
 		pt,
 		createdAt,
 		updatedAt,
 		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
 	)
-	if lockedByJobID != nil {
-		name := ""
-		if lockedWorkflow != nil {
-			name = *lockedWorkflow
-		}
-		result.SetLink("LockedBy", meta.Link{ID: *lockedByJobID, Name: name})
-	}
 	return result, nil
 }
 
