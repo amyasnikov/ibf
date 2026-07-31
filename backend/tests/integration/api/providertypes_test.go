@@ -29,6 +29,7 @@ type ProviderTypeAPISuite struct {
 
 func (s *ProviderTypeAPISuite) SetupTest() {
 	s.TruncateTables("jobs", "provider_types", "infras", "teams", "users")
+	s.EnsureMockAuthUser()
 	s.teamID = s.createTeam()
 	s.infraID = s.createInfra("core")
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)

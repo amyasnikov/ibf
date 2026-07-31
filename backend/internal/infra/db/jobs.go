@@ -39,8 +39,8 @@ func (r *JobRepository) GetList(
 		sm.From("jobs AS j"),
 		sm.InnerJoin("users AS u").On(psql.Quote("j", "started_by_user_id").EQ(psql.Quote("u", "id"))),
 	)
-	applyFiltersAndSearch(q, spec, "")
-	applyOrder(q, spec.OrderBy, "-created_at", "")
+	applyFiltersAndSearch(q, spec, "j")
+	applyOrder(q, spec.OrderBy, "-created_at", "j")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {

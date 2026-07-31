@@ -26,6 +26,7 @@ type JobAPISuite struct {
 
 func (s *JobAPISuite) SetupTest() {
 	s.TruncateTables("jobs", "users")
+	s.EnsureMockAuthUser()
 	s.starterUserID = s.createUser("job-starter")
 }
 

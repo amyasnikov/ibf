@@ -24,6 +24,7 @@ type APISuite struct {
 
 func (s *APISuite) SetupSuite() {
 	s.DBSuite.SetupSuite()
+	s.EnsureMockAuthUser()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
