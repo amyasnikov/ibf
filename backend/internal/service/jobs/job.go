@@ -109,8 +109,8 @@ func (s *JobService) DeletePreview(
 
 func mapJobs(items []domainjob.Job) ([]Job, error) {
 	res := make([]Job, len(items))
-	for i, item := range items {
-		mapped, err := MapJob(item)
+	for i := range items {
+		mapped, err := MapJob(items[i])
 		if err != nil {
 			return nil, err
 		}
@@ -146,6 +146,7 @@ func MapJob(item domainjob.Job) (Job, error) {
 		Status:     string(item.Status),
 		Arguments:  args,
 		Logs:       logs,
+		StartedBy:  item.StartedBy,
 		StartedAt:  item.StartedAt,
 		FinishedAt: item.FinishedAt,
 	}, nil

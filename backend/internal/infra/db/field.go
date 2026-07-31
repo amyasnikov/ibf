@@ -92,9 +92,6 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 		repository.ProviderTypeFieldSchema: withNilError(
 			func(pt domainprovider.ProviderType) any { return schemaBytes(pt.Schema) },
 		),
-		repository.ProviderTypeFieldSchemaIsSyncing: withNilError(func(pt domainprovider.ProviderType) any {
-			return pt.SchemaIsSyncing
-		}),
 	},
 }
 

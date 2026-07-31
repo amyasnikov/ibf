@@ -18,15 +18,18 @@ import (
 )
 
 type fakeProviderTypeRepo struct {
-	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
-	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error)
-	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error)
-	createFunc           func(ctx context.Context, infraID int64, pt domainprovider.ProviderType) (meta.WithMeta[domainprovider.ProviderType], error)
-	updateFunc           func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error
-	updateFieldsFunc     func(ctx context.Context, id int64, fields ...repository.Field) error
-	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
-	deleteFunc           func(ctx context.Context, id int64) error
-	existFunc            func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	countFunc              func(ctx context.Context, opts ...repository.QueryOption) (int, error)
+	getListFunc            func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.ProviderType], error)
+	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error)
+	createFunc             func(ctx context.Context, infraID int64, pt domainprovider.ProviderType) (meta.WithMeta[domainprovider.ProviderType], error)
+	updateFunc             func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error
+	updateFieldsFunc       func(ctx context.Context, id int64, fields ...repository.Field) error
+	getDeletePreviewFunc   func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	deleteFunc             func(ctx context.Context, id int64) error
+	existFunc              func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
+	setLockedByJobIDFunc   func(ctx context.Context, entityID, jobID int64) error
+	clearLockedByJobIDFunc func(ctx context.Context, id, jobID int64) (bool, error)
+	lockForScheduleFunc    func(ctx context.Context, id int64) (*int64, error)
 }
 
 func (f fakeProviderTypeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -119,11 +122,76 @@ func (f fakeProviderTypeRepo) Exist(
 	panic("Exist not implemented")
 }
 
+func (f fakeProviderTypeRepo) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+	if f.lockForScheduleFunc != nil {
+		return f.lockForScheduleFunc(ctx, id)
+	}
+	return nil, nil
+}
+
+func (f fakeProviderTypeRepo) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	if f.setLockedByJobIDFunc != nil {
+		return f.setLockedByJobIDFunc(ctx, entityID, jobID)
+	}
+	return nil
+}
+
+func (f fakeProviderTypeRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	if f.clearLockedByJobIDFunc != nil {
+		return f.clearLockedByJobIDFunc(ctx, id, jobID)
+	}
+	return true, nil
+}
+
+type fakeJobRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (domainjob.Job, error)
+}
+
+func (f fakeJobRepo) Count(context.Context, ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeJobRepo) GetList(
+	context.Context,
+	...repository.QueryOption,
+) (repository.PaginatedList[domainjob.Job], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeJobRepo) Update(context.Context, domainjob.Job) error {
+	panic("Update not implemented")
+}
+
+func (f fakeJobRepo) StartNew(
+	context.Context,
+	int64,
+	domainjob.Workflow,
+	[]byte,
+) (domainjob.Job, error) {
+	panic("StartNew not implemented")
+}
+
+func (f fakeJobRepo) GetDeletePreview(context.Context, int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeJobRepo) Delete(context.Context, int64) error {
+	panic("Delete not implemented")
+}
+
 type fakeProviderTypeUoW struct {
 	providerTypeRepo repository.ProviderTypeRepository
 	permissionRepo   repository.PermissionRepository
 	infraRepo        repository.InfraRepository
 	jobRunner        portsjobrunner.JobRunner
+	jobRepo          repository.JobRepository
 }
 
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
@@ -146,6 +214,10 @@ func (u fakeProviderTypeUoW) JobRunner() portsjobrunner.JobRunner {
 	return u.jobRunner
 }
 
+func (u fakeProviderTypeUoW) JobRepo() repository.JobRepository {
+	return u.jobRepo
+}
+
 func fakeWithProviderTypeUoW(uow ProviderTypeUoW, err error) withProviderTypeUoW {
 	return func(ctx context.Context, fn func(ProviderTypeUoW) error) error {
 		if err != nil {
@@ -156,12 +228,16 @@ func fakeWithProviderTypeUoW(uow ProviderTypeUoW, err error) withProviderTypeUoW
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobFunc func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
 }
 
-func (f fakeJobRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+func (f fakeJobRunner) RunJob(
+	ctx context.Context,
+	startedByUserID int64,
+	args portsjobrunner.JobArgs,
+) (domainjob.Job, error) {
 	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, args)
+		return f.runJobFunc(ctx, startedByUserID, args)
 	}
 	panic("RunJob not implemented")
 }

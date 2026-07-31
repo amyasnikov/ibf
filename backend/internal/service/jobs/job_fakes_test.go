@@ -13,7 +13,7 @@ type fakeJobRepo struct {
 	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]domainjob.Job, error)
 	getByIDFunc          func(ctx context.Context, id int64) (domainjob.Job, error)
 	updateFunc           func(ctx context.Context, jb domainjob.Job) error
-	startNewFunc         func(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
+	startNewFunc         func(ctx context.Context, startedByUserID int64, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -58,9 +58,14 @@ func (f fakeJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
 	panic("Update not implemented")
 }
 
-func (f fakeJobRepo) StartNew(ctx context.Context, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error) {
+func (f fakeJobRepo) StartNew(
+	ctx context.Context,
+	startedByUserID int64,
+	wf domainjob.Workflow,
+	arguments []byte,
+) (domainjob.Job, error) {
 	if f.startNewFunc != nil {
-		return f.startNewFunc(ctx, wf, arguments)
+		return f.startNewFunc(ctx, startedByUserID, wf, arguments)
 	}
 	panic("StartNew not implemented")
 }

@@ -80,7 +80,7 @@ ProviderType
 - link  # Terraform required_providers.source, immutable after create
 - version  # SemVer-like, mutable after create
 - schema (Json)  # read only, filled internally after provider install + schema extraction
-- schema_is_syncing (bool)  # internal flag, set automatically while schema extraction job is running
+- locked_by_job_id (fk -> Job, nullable)  # set while a schema sync job owns the provider type; see docs/locking.md
 - infra (fk -> Infra)
 
 

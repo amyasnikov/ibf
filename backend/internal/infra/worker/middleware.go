@@ -86,7 +86,7 @@ func (m *JobLogMiddleware) ensureJob(
 	encodedArgs []byte,
 ) (jobs.Job, error) {
 	if jobID == 0 {
-		return db.JobRepo().StartNew(ctx, workflow, encodedArgs)
+		return jobs.Job{}, fmt.Errorf("river job is missing application job_id")
 	}
 	job, err := db.JobRepo().GetByID(ctx, jobID)
 	if err != nil {

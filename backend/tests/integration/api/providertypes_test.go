@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -27,7 +28,7 @@ type ProviderTypeAPISuite struct {
 }
 
 func (s *ProviderTypeAPISuite) SetupTest() {
-	s.TruncateTables("jobs", "provider_types", "infras", "teams")
+	s.TruncateTables("jobs", "provider_types", "infras", "teams", "users")
 	s.teamID = s.createTeam()
 	s.infraID = s.createInfra("core")
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
@@ -66,7 +67,6 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	got := s.fetchProviderType(created.ID)
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
-	s.True(got.SchemaIsSyncing)
 	gotSchema, err := json.Marshal(got.Schema)
 	s.Require().NoError(err)
 	s.JSONEq("{}", string(gotSchema))
@@ -81,7 +81,6 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 		Schema: provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS"}`),
 		},
-		SchemaIsSyncing: false,
 	})
 
 	got := s.fetchProviderType(id)
@@ -95,7 +94,7 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	gotSchema, err := json.Marshal(got.Schema)
 	s.Require().NoError(err)
 	s.JSONEq(string(wantSchema), string(gotSchema))
-	s.False(got.SchemaIsSyncing)
+	s.Nil(got.LockedBy)
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
@@ -122,7 +121,6 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 		Schema: provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Old"}`),
 		},
-		SchemaIsSyncing: false,
 	})
 
 	version := "1.2.4"
@@ -136,7 +134,6 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 
 	got := s.fetchProviderType(id)
 	s.Equal("1.2.4", got.Version)
-	s.True(got.SchemaIsSyncing)
 	wantOld, err := json.Marshal(provider.ProviderSchema{
 		Provider: json.RawMessage(`{"title":"Old"}`),
 	})
@@ -146,14 +143,14 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 	s.JSONEq(string(wantOld), string(gotOld))
 }
 
-func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing() {
+func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileLocked() {
 	ctx := context.Background()
 	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
-		Name:            "aws",
-		Link:            "hashicorp/aws",
-		Version:         "1.2.3",
-		SchemaIsSyncing: true,
+		Name:    "aws",
+		Link:    "hashicorp/aws",
+		Version: "1.2.3",
 	})
+	s.setProviderTypeLocked(ctx, id)
 
 	version := "1.2.4"
 	resp := s.http.patchJSON(
@@ -162,8 +159,8 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileSchemaSyncing(
 	)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
-	s.assertError(resp, "validation")
+	s.Equal(http.StatusConflict, resp.StatusCode)
+	s.assertError(resp, "entity_locked")
 }
 
 func (s *ProviderTypeAPISuite) TestDeleteProviderTypeHappyPath() {
@@ -242,16 +239,15 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID              int64                   `json:"id"`
-	Infra           jsonLink                `json:"infra"`
-	Name            string                  `json:"name"`
-	Link            string                  `json:"link"`
-	Version         string                  `json:"version"`
-	Schema          provider.ProviderSchema `json:"schema"`
-	SchemaIsSyncing bool                    `json:"schema_is_syncing"`
-	CreatedAt       time.Time               `json:"created_at"`
-	UpdatedAt       time.Time               `json:"updated_at"`
-	LastSyncJob     *jsonLink               `json:"last_sync_job"`
+	ID        int64                   `json:"id"`
+	Infra     jsonLink                `json:"infra"`
+	Name      string                  `json:"name"`
+	Link      string                  `json:"link"`
+	Version   string                  `json:"version"`
+	Schema    provider.ProviderSchema `json:"schema"`
+	LockedBy  *jsonLink               `json:"locked_by"`
+	CreatedAt time.Time               `json:"created_at"`
+	UpdatedAt time.Time               `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {
@@ -303,6 +299,32 @@ func (s *ProviderTypeAPISuite) createProviderTypeViaRepo(
 	created, err := uow.ProviderTypeRepo().Create(ctx, s.infraID, pt)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *ProviderTypeAPISuite) setProviderTypeLocked(ctx context.Context, providerTypeID int64) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	job, err := uow.JobRepo().StartNew(ctx, s.insertUser("locker"), job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
+	s.Require().NoError(err)
+	s.Require().NoError(uow.ProviderTypeRepo().SetLockedByJobID(ctx, providerTypeID, job.ID))
+}
+
+func (s *ProviderTypeAPISuite) insertUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }
 
 func (s *ProviderTypeAPISuite) createTeam() int64 {

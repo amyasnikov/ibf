@@ -2,7 +2,6 @@ package infra
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -15,6 +14,7 @@ import (
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
@@ -170,7 +170,7 @@ func (s *InfraTenantService) Update(
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
 		if err := t.Validate(); err != nil {
@@ -189,7 +189,7 @@ func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id in
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
+		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
 		return uow.InfraTenantRepo().Delete(ctx, id)
@@ -272,10 +272,15 @@ func (s *InfraTenantService) scheduleTenantJob(
 		); err != nil {
 			return err
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), id); err != nil {
-			return err
-		}
-		jb, err := uow.JobRunner().RunJob(ctx, args)
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			id,
+			caller.ID,
+			args,
+		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", workflow, err)
 		}
@@ -288,16 +293,10 @@ func (s *InfraTenantService) scheduleTenantJob(
 func rejectLockedTenant(
 	ctx context.Context,
 	repo repository.InfraTenantRepository,
+	jobRepo repository.JobRepository,
 	tenantID int64,
 ) error {
-	lock, err := repo.GetTenantLock(ctx, tenantID)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return lock.EntityLockedError()
+	return joblock.RejectInfraTenantLocked(ctx, repo, jobRepo, tenantID)
 }
 
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {
@@ -328,6 +327,7 @@ func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant
 		Deduplicator:    item.Obj.Deduplicator,
 		LastDiff:        item.Obj.LastDiff,
 		LastDiffAt:      item.Obj.LastDiffAt,
+		LockedBy:        item.GetLink("LockedBy"),
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}

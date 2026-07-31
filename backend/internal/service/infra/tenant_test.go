@@ -454,6 +454,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	updated := false
+	lockingJobID := int64(11)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
@@ -462,17 +463,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now), nil
-			},
-			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
-				assert.Equal(t, int64(30), tenantID)
-				jobID := int64(11)
-				return domaininfra.NewTenantLock(
-					tenantID,
-					infraTenantCaller.ID,
-					&jobID,
-					domaininfra.TenantLockReasonApply,
-				), nil
+				}, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
 			},
 			updateFunc: func(
 				ctx context.Context,
@@ -482,6 +473,11 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 			) error {
 				updated = true
 				return nil
+			},
+		},
+		jobRepo: fakeInfraTenantJobRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
 			},
 		},
 	}
@@ -505,6 +501,7 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	deleted := false
+	lockingJobID := int64(11)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
@@ -513,21 +510,16 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now), nil
-			},
-			getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
-				assert.Equal(t, int64(30), tenantID)
-				jobID := int64(11)
-				return domaininfra.NewTenantLock(
-					tenantID,
-					infraTenantCaller.ID,
-					&jobID,
-					domaininfra.TenantLockReasonApply,
-				), nil
+				}, now, now, meta.RelatedField{FieldName: "LockedBy", ID: lockingJobID}), nil
 			},
 			deleteFunc: func(ctx context.Context, id int64) error {
 				deleted = true
 				return nil
+			},
+		},
+		jobRepo: fakeInfraTenantJobRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
 			},
 		},
 	}
@@ -566,7 +558,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			}
 			var captured portsjobrunner.JobArgs
 			runner := fakeJobRunner{
-				runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+				runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 					captured = args
 					return domainjob.Job{
 						ID:       42,
@@ -626,7 +618,7 @@ func TestInfraTenantService_ScheduleApply(t *testing.T) {
 	}
 	var captured portsjobrunner.JobArgs
 	runner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 			captured = args
 			return domainjob.Job{ID: 43, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending}, nil
 		},
@@ -662,7 +654,7 @@ func TestInfraTenantService_ScheduleApplyRejectsUnauthorized(t *testing.T) {
 	}
 	ranJob := false
 	runner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 			ranJob = true
 			return domainjob.Job{}, nil
 		},
@@ -695,28 +687,31 @@ func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now().UTC()
+	lockingJobID := int64(11)
 	repo := fakeInfraTenantRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
 			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
 		},
-		getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
-			jobID := int64(11)
-			return domaininfra.NewTenantLock(
-				tenantID,
-				infraTenantCaller.ID,
-				&jobID,
-				domaininfra.TenantLockReasonApply,
-			), nil
+		lockForScheduleFunc: func(ctx context.Context, tenantID int64) (*int64, error) {
+			return &lockingJobID, nil
 		},
 	}
 	ranJob := false
 	runner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 			ranJob = true
 			return domainjob.Job{}, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{tenantRepo: repo, jobRunner: runner}
+	uow := fakeInfraTenantUoW{
+		tenantRepo: repo,
+		jobRunner:  runner,
+		jobRepo: fakeInfraTenantJobRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+			},
+		},
+	}
 	svc := NewInfraTenantService(
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeWithInfraTenantUoW(uow, nil),
@@ -740,7 +735,7 @@ func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) 
 		},
 	}
 	runner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 			return domainjob.Job{}, errors.New("runner failed")
 		},
 	}

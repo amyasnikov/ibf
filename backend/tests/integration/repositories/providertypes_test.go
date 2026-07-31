@@ -90,7 +90,6 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 			Schema: provider.ProviderSchema{
 				Provider: json.RawMessage(`{"title":"AWS"}`),
 			},
-			SchemaIsSyncing: true,
 		})
 		s.Require().NoError(err)
 
@@ -107,7 +106,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		gotSchema, err := json.Marshal(got.Obj.Schema)
 		s.Require().NoError(err)
 		s.JSONEq(string(wantSchema), string(gotSchema))
-		s.True(got.Obj.SchemaIsSyncing)
+		s.False(got.GetLink("LockedBy").IsEmpty())
 		s.Equal(s.infraID, got.GetLink("Infra").ID)
 	})
 }
@@ -164,7 +163,6 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 
 		updated := created.Obj
 		updated.Version = "1.2.4"
-		updated.SchemaIsSyncing = true
 		updated.Schema = provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		}
@@ -174,7 +172,6 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
-		s.True(got.Obj.SchemaIsSyncing)
 		wantUpd, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		})
@@ -198,14 +195,12 @@ func (s *ProviderTypeRepositorySuite) TestUpdateFields() {
 		err = repo.UpdateFields(
 			ctx,
 			created.Obj.ID,
-			repository.Field{Name: "schema_is_syncing", Value: true},
 			repository.Field{Name: "schema", Value: json.RawMessage(schemaPayload)},
 		)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.True(got.Obj.SchemaIsSyncing)
 		wantFld, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS Schema"}`),
 		})
@@ -553,11 +548,10 @@ func (s *ProviderTypeRepositorySuite) blockExists(id int64) bool {
 
 func newProviderType(name, link, version string) provider.ProviderType {
 	return provider.ProviderType{
-		Name:            name,
-		Link:            link,
-		Version:         version,
-		Schema:          provider.EmptyProviderSchema,
-		SchemaIsSyncing: false,
+		Name:    name,
+		Link:    link,
+		Version: version,
+		Schema:  provider.EmptyProviderSchema,
 	}
 }
 

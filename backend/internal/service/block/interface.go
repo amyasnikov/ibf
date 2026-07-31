@@ -28,6 +28,7 @@ type BlockUoW interface {
 	PermissionRepo() repository.PermissionRepository
 	ProviderRepo() repository.ProviderRepository
 	InfraTenantRepo() repository.InfraTenantRepository
+	JobRepo() repository.JobRepository
 }
 
 type withBlockUoW func(context.Context, func(BlockUoW) error) error

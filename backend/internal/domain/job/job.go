@@ -3,6 +3,8 @@ package job
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type JobStatus string
@@ -44,6 +46,7 @@ type Job struct {
 	Arguments  []byte
 	Logs       []LogMessage
 	Status     JobStatus
+	StartedBy  meta.Link
 	StartedAt  *time.Time
 	FinishedAt *time.Time
 }

@@ -25,8 +25,19 @@ func (r *JobRepository) GetList(
 ) (repository.PaginatedList[job.Job], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "workflow", "status", "arguments", "logs", "started_at", "finished_at"),
-		sm.From("jobs"),
+		sm.Columns(
+			"j.id",
+			"j.workflow",
+			"j.status",
+			"j.arguments",
+			"j.logs",
+			"j.started_at",
+			"j.finished_at",
+			"j.started_by_user_id",
+			"u.username",
+		),
+		sm.From("jobs AS j"),
+		sm.InnerJoin("users AS u").On(psql.Quote("j", "started_by_user_id").EQ(psql.Quote("u", "id"))),
 	)
 	applyFiltersAndSearch(q, spec, "")
 	applyOrder(q, spec.OrderBy, "-created_at", "")
@@ -55,11 +66,13 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 	jobs := []job.Job{}
 	for rows.Next() {
 		var (
-			jb       job.Job
-			workflow string
-			status   string
-			argsJSON []byte
-			logsJSON []byte
+			jb            job.Job
+			workflow      string
+			status        string
+			argsJSON      []byte
+			logsJSON      []byte
+			startedByID   int64
+			startedByName string
 		)
 		if err := rows.Scan(
 			&jb.ID,
@@ -69,6 +82,8 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			&logsJSON,
 			&jb.StartedAt,
 			&jb.FinishedAt,
+			&startedByID,
+			&startedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -80,6 +95,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 		}
 		jb.Arguments = normalizeJobArguments(argsJSON)
 		jb.Logs = parsedLogs
+		jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 		jobs = append(jobs, jb)
 	}
 	return jobs, nil
@@ -88,15 +104,21 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"SELECT id, workflow, status, arguments, logs, started_at, finished_at FROM jobs WHERE id = $1",
+		`SELECT j.id, j.workflow, j.status, j.arguments, j.logs, j.started_at, j.finished_at,
+		        j.started_by_user_id, u.username
+		 FROM jobs j
+		 INNER JOIN users u ON j.started_by_user_id = u.id
+		 WHERE j.id = $1`,
 		id,
 	)
 	var (
-		jb       job.Job
-		workflow string
-		status   string
-		argsJSON []byte
-		logsJSON []byte
+		jb            job.Job
+		workflow      string
+		status        string
+		argsJSON      []byte
+		logsJSON      []byte
+		startedByID   int64
+		startedByName string
 	)
 	if err := row.Scan(
 		&jb.ID,
@@ -106,6 +128,8 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&logsJSON,
 		&jb.StartedAt,
 		&jb.FinishedAt,
+		&startedByID,
+		&startedByName,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return job.Job{}, repository.ErrNotFound
@@ -120,6 +144,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 	}
 	jb.Arguments = normalizeJobArguments(argsJSON)
 	jb.Logs = logs
+	jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 	return jb, nil
 }
 
@@ -168,15 +193,17 @@ func (r *JobRepository) Delete(ctx context.Context, id int64) error {
 
 func (r *JobRepository) StartNew(
 	ctx context.Context,
+	startedByUserID int64,
 	wf job.Workflow,
 	arguments []byte,
 ) (job.Job, error) {
 	jb := job.Job{
-		Workflow: wf,
-		Status:   job.JobStatusRunning,
+		Workflow:  wf,
+		Status:    job.JobStatusRunning,
+		StartedBy: meta.Link{ID: startedByUserID},
 	}
 	jb.Start()
-	if err := r.newJob(ctx, &jb, arguments); err != nil {
+	if err := r.newJob(ctx, &jb, startedByUserID, arguments); err != nil {
 		return job.Job{}, err
 	}
 	return jb, nil
@@ -201,20 +228,26 @@ func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOptio
 	return count, nil
 }
 
-func (r *JobRepository) newJob(ctx context.Context, jb *job.Job, arguments []byte) error {
+func (r *JobRepository) newJob(
+	ctx context.Context,
+	jb *job.Job,
+	startedByUserID int64,
+	arguments []byte,
+) error {
 	arguments = normalizeJobArguments(arguments)
 
 	jb.Arguments = arguments
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_at, finished_at)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO jobs (workflow, status, arguments, started_at, finished_at, started_by_user_id)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id`,
 		jb.Workflow,
 		jb.Status,
 		arguments,
 		jb.StartedAt,
 		jb.FinishedAt,
+		startedByUserID,
 	)
 	if err := row.Scan(&jb.ID); err != nil {
 		return err

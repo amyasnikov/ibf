@@ -21,10 +21,12 @@ import (
 
 type JobAPISuite struct {
 	helpers.APISuite
+	starterUserID int64
 }
 
 func (s *JobAPISuite) SetupTest() {
-	s.TruncateTables("jobs")
+	s.TruncateTables("jobs", "users")
+	s.starterUserID = s.createUser("job-starter")
 }
 
 func (s *JobAPISuite) TestGetJobByID() {
@@ -47,7 +49,7 @@ func (s *JobAPISuite) TestListJobsPagination() {
 	var jobIDs []int64
 	s.withRepo(ctx, func(repo repository.JobRepository) {
 		for range 4 {
-			created, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"seed":1}`))
+			created, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, []byte(`{"seed":1}`))
 			s.Require().NoError(err)
 			jobIDs = append(jobIDs, created.ID)
 			time.Sleep(10 * time.Millisecond)
@@ -72,9 +74,9 @@ func (s *JobAPISuite) TestListJobsPagination() {
 func (s *JobAPISuite) TestListJobsFilterByWorkflow() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		_, err := repo.StartNew(ctx, job.WorkflowDSSync, []byte(`{"a":1}`))
+		_, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, []byte(`{"a":1}`))
 		s.Require().NoError(err)
-		_, err = repo.StartNew(ctx, job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
+		_, err = repo.StartNew(ctx, s.starterUserID, job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
 		s.Require().NoError(err)
 	})
 
@@ -118,7 +120,7 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 		argsJSON, err := json.Marshal(args)
 		s.Require().NoError(err)
 
-		created, err := repo.StartNew(ctx, job.WorkflowDSSync, argsJSON)
+		created, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, argsJSON)
 		s.Require().NoError(err)
 		logTime := time.Now().UTC().Truncate(time.Millisecond)
 		completedAt := logTime.Add(time.Second)
@@ -236,4 +238,19 @@ func (s *JobAPISuite) withRepo(ctx context.Context, fn func(repo repository.JobR
 
 func TestJobAPISuite(t *testing.T) {
 	suite.Run(t, new(JobAPISuite))
+}
+
+func (s *JobAPISuite) createUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }

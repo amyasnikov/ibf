@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 )
 
 type GitSyncService struct {
@@ -33,20 +35,35 @@ func (s *GitSyncService) Sync(
 	logger portslogger.Logger,
 	datasourceId int64,
 ) error {
+	jobIDPtr := domainjob.JobIDFromContext(ctx)
+	if jobIDPtr == nil {
+		return joblock.ErrLockNotOwned
+	}
+	jobID := *jobIDPtr
 	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
+		dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
+		if err != nil {
+			return err
+		}
+		lockedBy := dsMeta.GetLink("LockedBy")
+		if lockedBy.IsEmpty() {
+			return joblock.ErrLockNotOwned
+		}
+		if err := joblock.AssertOwned(&lockedBy.ID, jobID); err != nil {
+			return err
+		}
 		return s.sync(ctx, logger, datasourceId, db)
 	})
-	if err := s.completeSyncing(ctx, datasourceId, syncErr == nil); err != nil {
-		logger.Error("failed to complete syncing", "error", err)
+	if err := s.releaseLock(ctx, datasourceId, jobID); err != nil {
+		logger.Error("failed to release data source lock", "error", err)
 	}
 	return syncErr
 }
 
-func (s *GitSyncService) completeSyncing(ctx context.Context, datasourceId int64, _ bool) error {
+func (s *GitSyncService) releaseLock(ctx context.Context, datasourceID, jobID int64) error {
 	return s.withUoWTX(ctx, func(db DataFileUoW) error {
-		return db.DataSourceRepo().UpdateFields(
-			ctx, datasourceId, repository.Field{Name: "is_syncing", Value: false},
-		)
+		_, err := db.DataSourceRepo().ClearLockedByJobID(ctx, datasourceID, jobID)
+		return err
 	})
 }
 

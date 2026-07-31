@@ -23,8 +23,9 @@ import (
 
 type WorkerIntegrationSuite struct {
 	helpers.DBSuite
-	workerCancel context.CancelFunc
-	tmpDir       string
+	workerCancel  context.CancelFunc
+	tmpDir        string
+	starterUserID int64
 }
 
 func (s *WorkerIntegrationSuite) SetupSuite() {
@@ -61,7 +62,8 @@ func (s *WorkerIntegrationSuite) TearDownSuite() {
 }
 
 func (s *WorkerIntegrationSuite) SetupTest() {
-	s.TruncateTables("jobs")
+	s.TruncateTables("jobs", "users")
+	s.starterUserID = s.createUser("worker-starter")
 }
 
 func (s *WorkerIntegrationSuite) TestSampleJobRunsAndCompletes() {
@@ -121,7 +123,7 @@ func (s *WorkerIntegrationSuite) TestScheduledJobRollsBackWithUnitOfWork() {
 	})
 	rollbackErr := errors.New("rollback")
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
-		_, scheduleErr := uow.JobRunner().RunJob(ctx, &infraworker.SampleArgs{Message: "rollback"})
+		_, scheduleErr := uow.JobRunner().RunJob(ctx, s.starterUserID, &infraworker.SampleArgs{Message: "rollback"})
 		s.Require().NoError(scheduleErr)
 		return rollbackErr
 	})
@@ -150,7 +152,7 @@ func (s *WorkerIntegrationSuite) enqueueSampleJob(
 		return db.NewPgUoWWithJobRunner(conn, client)
 	})
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
-		created, err = uow.JobRunner().RunJob(ctx, &infraworker.SampleArgs{
+		created, err = uow.JobRunner().RunJob(ctx, s.starterUserID, &infraworker.SampleArgs{
 			Message: message,
 			Fail:    fail,
 		})
@@ -210,4 +212,19 @@ func logContainsMessage(logs []job.LogMessage, message string) bool {
 
 func TestWorkerIntegrationSuite(t *testing.T) {
 	suite.Run(t, new(WorkerIntegrationSuite))
+}
+
+func (s *WorkerIntegrationSuite) createUser(username string) int64 {
+	row := s.Pool.QueryRow(
+		s.Ctx,
+		`INSERT INTO users (username, email, password_hash)
+		 VALUES ($1, $2, $3)
+		 RETURNING id`,
+		username,
+		username+"@example.com",
+		"hash",
+	)
+	var id int64
+	s.Require().NoError(row.Scan(&id))
+	return id
 }

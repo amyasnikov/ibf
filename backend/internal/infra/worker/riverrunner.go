@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 )
 
@@ -35,7 +36,11 @@ func NewRiverRunner(client *river.Client[pgx.Tx], txProvider transactionProvider
 	}
 }
 
-func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
+func (r *RiverRunner) RunJob(
+	ctx context.Context,
+	startedByUserID int64,
+	args portsjobrunner.JobArgs,
+) (job.Job, error) {
 	tx, err := r.txProvider.CurrentTx()
 	if err != nil {
 		return job.Job{}, err
@@ -46,10 +51,12 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 	}
 	row := tx.QueryRow(
 		ctx,
-		"INSERT INTO jobs (workflow, status, arguments) VALUES ($1, $2, $3) RETURNING id",
+		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
+		 VALUES ($1, $2, $3, $4) RETURNING id`,
 		args.Kind(),
 		job.JobStatusPending,
 		marshalledArgs,
+		startedByUserID,
 	)
 	var id int64
 	if err := row.Scan(&id); err != nil {
@@ -65,5 +72,6 @@ func (r *RiverRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (
 		Workflow:  job.Workflow(args.Kind()),
 		Status:    job.JobStatusPending,
 		Arguments: marshalledArgs,
+		StartedBy: meta.Link{ID: startedByUserID},
 	}, nil
 }
