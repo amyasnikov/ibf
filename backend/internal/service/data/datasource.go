@@ -2,7 +2,6 @@ package data
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
@@ -12,6 +11,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
@@ -221,24 +221,20 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
-		if !ds.Obj.Syncable {
-			return errors.New("data source sync is not available")
+		if err := ds.Obj.CheckIfSyncable(); err != nil {
+			return err
 		}
-		if err := uow.DataSourceRepo().UpdateFields(
-			ctx, id, repository.Field{Name: "is_syncing", Value: true},
-		); err != nil {
-			return fmt.Errorf("failed to set is_syncing: %w", err)
-		}
-		jb, err := uow.JobRunner().RunJob(ctx, &worker.SyncArgs{
-			DataSourceID: id,
-		})
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.DataSourceLocker(uow.DataSourceRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			id,
+			caller.ID,
+			&worker.SyncArgs{DataSourceID: id},
+		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
-		}
-		if err := uow.DataSourceRepo().UpdateFields(
-			ctx, id, repository.Field{Name: "last_sync_job_id", Value: jb.ID},
-		); err != nil {
-			return fmt.Errorf("failed to set last_sync_job_id: %w", err)
 		}
 		res, err = jobs.MapJob(jb)
 		return err
@@ -253,10 +249,10 @@ func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource 
 		Name:          item.Obj.Name,
 		Type:          item.Obj.Type.String(),
 		TypeValues:    item.Obj.TypeValues,
-		Syncable:      item.Obj.Syncable,
+		Syncable:      item.Obj.IsSyncable(),
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 		DataFileCount: item.GetRelatedCounter("DataFile"),
-		LastSyncJob:   item.GetLink("LastSyncJob"),
+		LockedByJob:   item.Obj.LockedByJob,
 	}
 }

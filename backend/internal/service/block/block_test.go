@@ -13,6 +13,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
@@ -486,17 +487,20 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
-				},
-				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
 					checkedLock = true
-					assert.Equal(t, int64(4), tenantID)
-					return domaininfra.NewTenantLock(
-						tenantID,
-						blockCaller.ID,
-						new(int64(11)),
-						domaininfra.TenantLockReasonApply,
+					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
+					return meta.NewMeta(
+						tenant,
+						time.Now().UTC(),
+						time.Now().UTC(),
 					), nil
+				},
+			},
+			jobRepo: fakeBlockJobRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
 				},
 			},
 		},
@@ -564,14 +568,20 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
-					assert.Equal(t, int64(4), tenantID)
-					return domaininfra.NewTenantLock(
-						tenantID,
-						blockCaller.ID,
-						new(int64(11)),
-						domaininfra.TenantLockReasonApply,
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
+					return meta.NewMeta(
+						tenant,
+						time.Now().UTC(),
+						time.Now().UTC(),
 					), nil
+				},
+			},
+			jobRepo: fakeBlockJobRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
 				},
 			},
 		},
@@ -805,7 +815,14 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 			return nil
 		},
 	}
-	svc := newBlockService(fakeBlockUoW{blockRepo: blockRepo}, authorizer)
+	svc := newBlockService(fakeBlockUoW{
+		blockRepo: blockRepo,
+		infraTenantRepo: fakeInfraTenantRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+				return metaInfraTenant(4, 3), nil
+			},
+		},
+	}, authorizer)
 
 	item, err := svc.GetByID(ctx, blockCaller, 20)
 	require.NoError(t, err)
@@ -835,14 +852,20 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 				},
 			},
 			infraTenantRepo: fakeInfraTenantRepo{
-				getTenantLockFunc: func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error) {
-					assert.Equal(t, int64(4), tenantID)
-					return domaininfra.NewTenantLock(
-						tenantID,
-						blockCaller.ID,
-						new(int64(11)),
-						domaininfra.TenantLockReasonApply,
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+					assert.Equal(t, int64(4), id)
+					tenant := metaInfraTenant(4, 3).Obj
+					tenant.LockedByJob = meta.Link{ID: 11}
+					return meta.NewMeta(
+						tenant,
+						time.Now().UTC(),
+						time.Now().UTC(),
 					), nil
+				},
+			},
+			jobRepo: fakeBlockJobRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
 				},
 			},
 		},

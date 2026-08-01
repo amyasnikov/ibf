@@ -278,7 +278,7 @@ func (s *InfraTenantAPISuite) TestApplySchedulesJobWithEmptyBlockIDs() {
 	s.Equal("apply", got.Workflow)
 	s.Equal("pending", got.Status)
 	s.Equal(float64(id), got.Arguments["tenant_id"])
-	s.Equal(float64(1), got.Arguments["user_id"])
+	s.Equal(int64(1), got.StartedBy.ID)
 	blockIDs, ok := got.Arguments["block_ids"].([]any)
 	s.Require().True(ok)
 	s.Empty(blockIDs)

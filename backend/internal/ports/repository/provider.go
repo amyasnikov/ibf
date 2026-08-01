@@ -20,6 +20,9 @@ type ProviderTypeRepository interface {
 	) (meta.WithMeta[provider.ProviderType], error)
 	Update(ctx context.Context, pt provider.ProviderType, fields ...ProviderTypeField) error
 	UpdateFields(ctx context.Context, id int64, fields ...Field) error
+	LockForSchedule(ctx context.Context, id int64) (lockedByJobID *int64, err error)
+	SetLockedByJobID(ctx context.Context, id, jobID int64) error
+	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	Exist(

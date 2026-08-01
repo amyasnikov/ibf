@@ -14,12 +14,12 @@ var (
 )
 
 type ProviderType struct {
-	ID              int64
-	Name            string
-	Link            string
-	Version         string
-	Schema          ProviderSchema
-	SchemaIsSyncing bool
+	ID          int64
+	Name        string
+	Link        string
+	Version     string
+	Schema      ProviderSchema
+	LockedByJob meta.Link
 }
 
 func (p ProviderType) GetID() int64             { return p.ID }

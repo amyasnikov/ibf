@@ -2,6 +2,8 @@ package jobs
 
 import (
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type LogMessage struct {
@@ -19,4 +21,5 @@ type Job struct {
 	Logs       []LogMessage   `json:"logs"`
 	StartedAt  *time.Time     `json:"started_at"`
 	FinishedAt *time.Time     `json:"finished_at"`
+	StartedBy  meta.Link      `json:"started_by"`
 }

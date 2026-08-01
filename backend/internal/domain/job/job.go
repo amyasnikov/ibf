@@ -3,6 +3,8 @@ package job
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type JobStatus string
@@ -44,6 +46,7 @@ type Job struct {
 	Arguments  []byte
 	Logs       []LogMessage
 	Status     JobStatus
+	StartedBy  meta.Link
 	StartedAt  *time.Time
 	FinishedAt *time.Time
 }
@@ -76,4 +79,11 @@ func (j *Job) Fail(errStr string) {
 		Message:   errStr,
 		Level:     LogLevelError,
 	})
+}
+
+func (j *Job) AsLink() meta.Link {
+	return meta.Link{
+		ID:   j.ID,
+		Name: string(j.Workflow),
+	}
 }

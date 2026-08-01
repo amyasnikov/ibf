@@ -80,3 +80,23 @@ func (s *DBSuite) TruncateTables(tables ...string) {
 	_, err := s.Pool.Exec(s.Ctx, sql)
 	s.Require().NoError(err)
 }
+
+// EnsureMockAuthUser creates the user referenced by rest.MockAuthMiddleware (id 1).
+func (s *DBSuite) EnsureMockAuthUser() {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		`INSERT INTO users (id, username, email, password_hash, is_superuser)
+		 VALUES (1, 'mock', 'mock@example.com', 'unused', true)
+		 ON CONFLICT (id) DO UPDATE
+		 SET username = EXCLUDED.username,
+		     email = EXCLUDED.email,
+		     password_hash = EXCLUDED.password_hash,
+		     is_superuser = EXCLUDED.is_superuser`,
+	)
+	s.Require().NoError(err)
+	_, err = s.Pool.Exec(
+		s.Ctx,
+		`SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT COALESCE(MAX(id), 1) FROM users))`,
+	)
+	s.Require().NoError(err)
+}

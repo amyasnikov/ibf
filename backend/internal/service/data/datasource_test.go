@@ -489,7 +489,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	argsJSON, err := json.Marshal(map[string]any{"data_source_id": 44})
 	assert.NoError(t, err)
 
-	var updatedFields []repository.Field
+	var lockedEntityID, lockedJobID int64
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
@@ -497,18 +497,18 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 				Name:       "git-one",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
-		updateFieldsFunc: func(ctx context.Context, id int64, fields ...repository.Field) error {
-			updatedFields = append(updatedFields, fields...)
+		setLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) error {
+			lockedEntityID = entityID
+			lockedJobID = jobID
 			return nil
 		},
 	}
 	var capturedArgs portsjobrunner.JobArgs
 	jobRunner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
 			capturedArgs = args
 			return job.Job{
 				ID:        99,
@@ -533,31 +533,38 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)
 	}
-	require.Len(t, updatedFields, 2)
-	assert.Equal(t, "is_syncing", updatedFields[0].Name)
-	assert.Equal(t, true, updatedFields[0].Value)
-	assert.Equal(t, "last_sync_job_id", updatedFields[1].Name)
-	assert.Equal(t, int64(99), updatedFields[1].Value)
+	assert.Equal(t, int64(44), lockedEntityID)
+	assert.Equal(t, int64(99), lockedJobID)
 }
 
-func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
+func TestDataSourceService_ScheduleSyncRejectsWhenAlreadySyncing(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now()
+	lockingJobID := int64(11)
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
-				ID:         id,
-				Name:       "local",
-				Type:       datasource.DataSourceTypeLocal,
-				TypeValues: map[string]any{},
-				Syncable:   false,
+				ID:          id,
+				Name:        "git-syncing",
+				Type:        datasource.DataSourceTypeGit,
+				TypeValues:  map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
+				LockedByJob: meta.Link{ID: lockingJobID},
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	var scheduled bool
+	uow := fakeDataSourceUoW{
+		dataSourceRepo: repo,
+		jobRunner: fakeJobRunner{
+			runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
+				scheduled = true
+				return job.Job{}, nil
+			},
+		},
+	}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
@@ -565,27 +572,40 @@ func TestDataSourceService_ScheduleSyncRejectsNonSyncable(t *testing.T) {
 	)
 
 	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
-	assert.ErrorContains(t, err, "data source sync is not available")
+	var locked meta.EntityLockedError
+	require.ErrorAs(t, err, &locked)
+	assert.Equal(t, meta.ErrorKindEntityLocked, locked.ErrorKind())
+	assert.Equal(t, meta.EntityTypeDataSource, locked.Entity)
+	assert.Equal(t, int64(1), locked.EntityID)
+	assert.Equal(t, lockingJobID, locked.JobID)
+	assert.False(t, scheduled)
 }
 
-func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
+func TestDataSourceService_ScheduleSyncRejectsLocal(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now()
+	var scheduled bool
 	repo := fakeDataSourceRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
 			ds := datasource.GenericDataSource{
-				ID:         id,
-				Name:       "git-syncing",
-				Type:       datasource.DataSourceTypeGit,
-				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   false, // is_syncing=true means Syncable=false
+				ID:   id,
+				Name: "local-one",
+				Type: datasource.DataSourceTypeLocal,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	uow := fakeDataSourceUoW{
+		dataSourceRepo: repo,
+		jobRunner: fakeJobRunner{
+			runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
+				scheduled = true
+				return job.Job{}, nil
+			},
+		},
+	}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
@@ -593,7 +613,11 @@ func TestDataSourceService_ScheduleSyncRejectsAlreadySyncing(t *testing.T) {
 	)
 
 	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
-	assert.ErrorContains(t, err, "data source sync is not available")
+	var validation meta.EntityValidationError
+	require.ErrorAs(t, err, &validation)
+	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
+	assert.Equal(t, []string{"local data sources cannot be synced"}, validation.GeneralErrors)
+	assert.False(t, scheduled)
 }
 
 func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
@@ -608,7 +632,6 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 				Name:       "git",
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
-				Syncable:   true,
 			}
 			return meta.NewMeta(ds, now, now), nil
 		},
@@ -617,7 +640,7 @@ func TestDataSourceService_ScheduleSyncPropagatesJobRunnerError(t *testing.T) {
 		},
 	}
 	jobRunner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, args portsjobrunner.JobArgs) (job.Job, error) {
+		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
 			return job.Job{}, errors.New("job runner failed")
 		},
 	}

@@ -7,11 +7,29 @@ import (
 )
 
 type GenericDataSource struct {
-	ID         int64
-	Name       string
-	Type       DataSourceType
-	TypeValues map[string]any // snake case keys
-	Syncable   bool
+	ID          int64
+	Name        string
+	Type        DataSourceType
+	TypeValues  map[string]any // snake case keys
+	LockedByJob meta.Link
+}
+
+func (d GenericDataSource) IsLocal() bool {
+	return d.Type == DataSourceTypeLocal
+}
+
+func (d GenericDataSource) IsSyncable() bool {
+	return d.CheckIfSyncable() == nil
+}
+
+func (d GenericDataSource) CheckIfSyncable() error {
+	if d.IsLocal() {
+		return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
+	}
+	if !d.LockedByJob.IsEmpty() {
+		return meta.LockedError(meta.EntityTypeDataSource, d.ID, d.LockedByJob)
+	}
+	return nil
 }
 
 var gitTypeValueKeys = map[string]struct{}{
@@ -20,11 +38,6 @@ var gitTypeValueKeys = map[string]struct{}{
 	"username":         {},
 	"password":         {},
 	"include_patterns": {},
-}
-
-// SetIsSyncing derives the Syncable flag from the given is_syncing DB value.
-func (d *GenericDataSource) SetIsSyncing(isSyncing bool) {
-	d.Syncable = d.Type != DataSourceTypeLocal && !isSyncing
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }
@@ -39,7 +52,7 @@ func (d GenericDataSource) AsLink() meta.Link {
 }
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
-	if d.Type != DataSourceTypeLocal {
+	if !d.IsLocal() {
 		return LocalDataSource{}, fmt.Errorf(
 			"data source type is %v, not %v",
 			d.Type,
@@ -124,7 +137,6 @@ func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {
 		Username:        username,
 		Password:        password,
 		IncludePatterns: includePatterns,
-		IsSyncing:       !d.Syncable,
 	}
 	return ds, nil
 }

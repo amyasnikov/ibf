@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,7 +18,6 @@ import (
 func TestHandleError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	entityLockedJobID := int64(12)
 	tests := []struct {
 		name         string
 		err          error
@@ -81,14 +80,24 @@ func TestHandleError(t *testing.T) {
 		{
 			name: "entity locked error",
 			err: meta.EntityLockedError{
-				Entity:         meta.EntityTypeInfraTenant,
-				EntityID:       7,
-				LockedByUserID: 2,
-				JobID:          &entityLockedJobID,
-				Reason:         "apply",
-				CreatedAt:      time.Unix(0, 0).UTC(),
-				ExpiresAt:      time.Unix(3600, 0).UTC(),
+				Entity:   meta.EntityTypeInfraTenant,
+				EntityID: 7,
+				JobID:    12,
+				Reason:   "apply",
 			},
+			wantStatus:   http.StatusConflict,
+			wantCategory: meta.ErrorKindEntityLocked,
+			wantDetail:   "infra tenant is locked",
+			wantExtra:    true,
+		},
+		{
+			name: "wrapped entity locked error",
+			err: fmt.Errorf("schedule apply: %w", meta.EntityLockedError{
+				Entity:   meta.EntityTypeInfraTenant,
+				EntityID: 7,
+				JobID:    12,
+				Reason:   "apply",
+			}),
 			wantStatus:   http.StatusConflict,
 			wantCategory: meta.ErrorKindEntityLocked,
 			wantDetail:   "infra tenant is locked",

@@ -26,9 +26,8 @@ var (
 	DataSourceFieldName       DataSourceField = "name"
 	DataSourceFieldTypeValues DataSourceField = "type_values"
 
-	ProviderTypeFieldVersion         ProviderTypeField = "version"
-	ProviderTypeFieldSchema          ProviderTypeField = "schema"
-	ProviderTypeFieldSchemaIsSyncing ProviderTypeField = "schema_is_syncing"
+	ProviderTypeFieldVersion ProviderTypeField = "version"
+	ProviderTypeFieldSchema  ProviderTypeField = "schema"
 
 	ProviderFieldName   ProviderField = "name"
 	ProviderFieldValues ProviderField = "values"
@@ -89,7 +88,6 @@ var AllDataSourceUpdateFields []DataSourceField = []DataSourceField{
 var AllProviderTypeUpdateFields []ProviderTypeField = []ProviderTypeField{
 	ProviderTypeFieldVersion,
 	ProviderTypeFieldSchema,
-	ProviderTypeFieldSchemaIsSyncing,
 }
 
 var AllProviderUpdateFields []ProviderField = []ProviderField{

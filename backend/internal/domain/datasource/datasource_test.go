@@ -6,6 +6,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type localDataSourceOption func(*LocalDataSource)
@@ -216,22 +217,41 @@ func TestGitDataSourceShouldInclude(t *testing.T) {
 	assert.False(t, ds.ShouldInclude("readme.txt"))
 }
 
-func TestGenericDataSourceSetIsSyncing(t *testing.T) {
+func TestGenericDataSourceIsSyncable(t *testing.T) {
 	t.Parallel()
 
 	local := newValidGenericLocalDataSource()
-	local.SetIsSyncing(false)
-	assert.False(t, local.Syncable, "local data source is never syncable")
+	assert.False(t, local.IsSyncable(), "local data source is never syncable")
 
-	local.SetIsSyncing(true)
-	assert.False(t, local.Syncable, "local data source is never syncable even when is_syncing is set")
+	jobID := int64(1)
+	local.LockedByJob = meta.Link{ID: jobID}
+	assert.False(t, local.IsSyncable(), "local data source is never syncable even when locked")
 
 	git := newValidGenericGitDataSource()
-	git.SetIsSyncing(false)
-	assert.True(t, git.Syncable, "git data source is syncable when not syncing")
+	assert.True(t, git.IsSyncable(), "git data source is syncable when not locked")
 
-	git.SetIsSyncing(true)
-	assert.False(t, git.Syncable, "git data source is not syncable when already syncing")
+	git.LockedByJob = meta.Link{ID: jobID}
+	assert.False(t, git.IsSyncable(), "git data source is not syncable when locked by a job")
+}
+
+func TestGenericDataSourceCheckIfSyncable(t *testing.T) {
+	t.Parallel()
+
+	local := newValidGenericLocalDataSource()
+	err := local.CheckIfSyncable()
+	var localErr meta.EntityValidationError
+	require.ErrorAs(t, err, &localErr)
+	assert.Equal(t, []string{"local data sources cannot be synced"}, localErr.GeneralErrors)
+
+	git := newValidGenericGitDataSource()
+	assert.NoError(t, git.CheckIfSyncable())
+
+	git.LockedByJob = meta.Link{ID: 1}
+	err = git.CheckIfSyncable()
+	var lockedErr meta.EntityLockedError
+	require.ErrorAs(t, err, &lockedErr)
+	assert.Equal(t, meta.EntityTypeDataSource, lockedErr.Entity)
+	assert.Equal(t, int64(1), lockedErr.JobID)
 }
 
 func TestGenericDataSourceValidateLocal(t *testing.T) {

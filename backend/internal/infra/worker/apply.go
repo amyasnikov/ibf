@@ -11,7 +11,6 @@ import (
 type CalcDiffArgs struct {
 	JobID    int64   `json:"job_id,omitempty"`
 	TenantID int64   `json:"tenant_id"`
-	UserID   int64   `json:"user_id"`
 	BlockIDs []int64 `json:"block_ids"`
 }
 
@@ -33,13 +32,12 @@ func NewCalcDiffWorker(applyService tenantApplyService) *CalcDiffWorker {
 }
 
 func (w *CalcDiffWorker) Work(ctx context.Context, jb *river.Job[CalcDiffArgs]) error {
-	return w.applyService.CalcDiff(ctx, jb.Args.TenantID, jb.Args.UserID, jb.Args.BlockIDs)
+	return w.applyService.CalcDiff(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
 }
 
 type ApplyArgs struct {
 	JobID    int64   `json:"job_id,omitempty"`
 	TenantID int64   `json:"tenant_id"`
-	UserID   int64   `json:"user_id"`
 	BlockIDs []int64 `json:"block_ids"`
 }
 
@@ -61,5 +59,5 @@ func NewApplyWorker(applyService tenantApplyService) *ApplyWorker {
 }
 
 func (w *ApplyWorker) Work(ctx context.Context, jb *river.Job[ApplyArgs]) error {
-	return w.applyService.Apply(ctx, jb.Args.TenantID, jb.Args.UserID, jb.Args.BlockIDs)
+	return w.applyService.Apply(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
 }

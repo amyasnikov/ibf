@@ -52,6 +52,7 @@ func (s *DeletePreviewAPISuite) SetupTest() {
 		"sessions",
 		"users",
 	)
+	s.EnsureMockAuthUser()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 	s.ids = s.createDeletePreviewFixture()
 }
@@ -263,11 +264,12 @@ func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
 
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status)
-		 VALUES ($1, $2)
+		`INSERT INTO jobs (workflow, status, started_by_user_id)
+		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		"datasource_sync",
 		"queued",
+		ids.userID,
 	).Scan(&ids.jobID))
 
 	s.Require().NoError(s.Pool.QueryRow(

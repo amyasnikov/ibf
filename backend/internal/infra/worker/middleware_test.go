@@ -21,7 +21,7 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
 	})
-	var gotJobID *int64
+	var gotJobID int64
 
 	err := m.Work(
 		context.Background(),
@@ -34,7 +34,7 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 
 	assert.NoError(t, err)
 	if assert.NotNil(t, gotJobID) {
-		assert.Equal(t, int64(55), *gotJobID)
+		assert.Equal(t, int64(55), gotJobID)
 	}
 }
 
@@ -73,6 +73,7 @@ func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) er
 
 func (f *fakeMiddlewareJobRepo) StartNew(
 	ctx context.Context,
+	_ int64,
 	wf domainjob.Workflow,
 	arguments []byte,
 ) (domainjob.Job, error) {

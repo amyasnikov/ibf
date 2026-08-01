@@ -23,12 +23,12 @@ type fakeInfraTenantRepo struct {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) ([]meta.WithMeta[domaininfra.InfraTenant], error)
-	getFullByIDFunc       func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error)
-	getByIDFunc           func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
-	acquireTenantLockFunc func(ctx context.Context, lock domaininfra.TenantLock) error
-	releaseTenantLockFunc func(ctx context.Context, tenantID int64) error
-	getTenantLockFunc     func(ctx context.Context, tenantID int64) (domaininfra.TenantLock, error)
-	createFunc            func(
+	getFullByIDFunc        func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error)
+	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error)
+	lockForScheduleFunc    func(ctx context.Context, id int64) (*int64, error)
+	setLockedByJobIDFunc   func(ctx context.Context, id, jobID int64) error
+	clearLockedByJobIDFunc func(ctx context.Context, id, jobID int64) (bool, error)
+	createFunc             func(
 		ctx context.Context,
 		grantedToID *int64,
 		t domaininfra.InfraTenant,
@@ -84,28 +84,25 @@ func (f fakeInfraTenantRepo) GetFullByID(
 	panic("GetFullByID not implemented")
 }
 
-func (f fakeInfraTenantRepo) AcquireTenantLock(ctx context.Context, lock domaininfra.TenantLock) error {
-	if f.acquireTenantLockFunc != nil {
-		return f.acquireTenantLockFunc(ctx, lock)
+func (f fakeInfraTenantRepo) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+	if f.lockForScheduleFunc != nil {
+		return f.lockForScheduleFunc(ctx, id)
 	}
-	panic("AcquireTenantLock not implemented")
+	return nil, nil
 }
 
-func (f fakeInfraTenantRepo) ReleaseTenantLock(ctx context.Context, tenantID int64) error {
-	if f.releaseTenantLockFunc != nil {
-		return f.releaseTenantLockFunc(ctx, tenantID)
+func (f fakeInfraTenantRepo) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
+	if f.setLockedByJobIDFunc != nil {
+		return f.setLockedByJobIDFunc(ctx, id, jobID)
 	}
-	panic("ReleaseTenantLock not implemented")
+	return nil
 }
 
-func (f fakeInfraTenantRepo) GetTenantLock(
-	ctx context.Context,
-	tenantID int64,
-) (domaininfra.TenantLock, error) {
-	if f.getTenantLockFunc != nil {
-		return f.getTenantLockFunc(ctx, tenantID)
+func (f fakeInfraTenantRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	if f.clearLockedByJobIDFunc != nil {
+		return f.clearLockedByJobIDFunc(ctx, id, jobID)
 	}
-	return domaininfra.TenantLock{}, repository.ErrNotFound
+	return true, nil
 }
 
 func (f fakeInfraTenantRepo) Create(
@@ -145,6 +142,49 @@ func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
 }
 
+type fakeInfraTenantJobRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (domainjob.Job, error)
+}
+
+func (f fakeInfraTenantJobRepo) Count(context.Context, ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) GetList(
+	context.Context,
+	...repository.QueryOption,
+) (repository.PaginatedList[domainjob.Job], error) {
+	panic("GetList not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) Update(context.Context, domainjob.Job) error {
+	panic("Update not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) StartNew(
+	context.Context,
+	int64,
+	domainjob.Workflow,
+	[]byte,
+) (domainjob.Job, error) {
+	panic("StartNew not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) GetDeletePreview(context.Context, int64) (meta.DeletePreviewImpact, error) {
+	panic("GetDeletePreview not implemented")
+}
+
+func (f fakeInfraTenantJobRepo) Delete(context.Context, int64) error {
+	panic("Delete not implemented")
+}
+
 type fakeInfraTenantUoW struct {
 	tenantRepo     repository.InfraTenantRepository
 	blockRepo      repository.BlockRepository
@@ -153,6 +193,7 @@ type fakeInfraTenantUoW struct {
 	teamRepo       repository.TeamRepository
 	permissionRepo repository.PermissionRepository
 	jobRunner      portsjobrunner.JobRunner
+	jobRepo        repository.JobRepository
 }
 
 func (u fakeInfraTenantUoW) Begin(ctx context.Context) error    { return nil }
@@ -185,6 +226,13 @@ func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
 
 func (u fakeInfraTenantUoW) JobRunner() portsjobrunner.JobRunner {
 	return u.jobRunner
+}
+
+func (u fakeInfraTenantUoW) JobRepo() repository.JobRepository {
+	if u.jobRepo == nil {
+		return fakeInfraTenantJobRepo{}
+	}
+	return u.jobRepo
 }
 
 func fakeWithInfraTenantUoW(uow InfraTenantUoW, err error) withInfraTenantUoW {
@@ -430,12 +478,16 @@ func (f fakeTenantAuthorizer) RequireTenantGrantee(
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobFunc func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
 }
 
-func (f fakeJobRunner) RunJob(ctx context.Context, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+func (f fakeJobRunner) RunJob(
+	ctx context.Context,
+	startedByUserID int64,
+	args portsjobrunner.JobArgs,
+) (domainjob.Job, error) {
 	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, args)
+		return f.runJobFunc(ctx, startedByUserID, args)
 	}
 	panic("RunJob not implemented")
 }

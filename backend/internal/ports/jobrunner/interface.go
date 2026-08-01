@@ -12,5 +12,5 @@ type JobArgs interface {
 }
 
 type JobRunner interface {
-	RunJob(ctx context.Context, args JobArgs) (job.Job, error)
+	RunJob(ctx context.Context, startedByUserID int64, args JobArgs) (job.Job, error)
 }

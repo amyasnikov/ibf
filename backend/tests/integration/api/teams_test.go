@@ -25,6 +25,7 @@ type TeamAPISuite struct {
 
 func (s *TeamAPISuite) SetupTest() {
 	s.TruncateTables("team_users", "teams", "users")
+	s.EnsureMockAuthUser()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 

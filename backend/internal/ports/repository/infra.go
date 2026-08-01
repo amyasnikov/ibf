@@ -24,9 +24,9 @@ type InfraTenantRepository interface {
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.InfraTenant]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
 	GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error)
-	AcquireTenantLock(ctx context.Context, lock infra.TenantLock) error
-	ReleaseTenantLock(ctx context.Context, tenantID int64) error
-	GetTenantLock(ctx context.Context, tenantID int64) (infra.TenantLock, error)
+	LockForSchedule(ctx context.Context, id int64) (lockedByJobID *int64, err error)
+	SetLockedByJobID(ctx context.Context, id, jobID int64) error
+	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
 	Create(
 		ctx context.Context,
 		grantedToID *int64,

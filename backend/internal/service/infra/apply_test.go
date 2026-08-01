@@ -12,16 +12,23 @@ import (
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
+const applyTestJobID int64 = 88
+
+func applyTestContext() context.Context {
+	return domainjob.ContextWithJobID(context.Background(), applyTestJobID)
+}
+
 func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	userID := int64(7)
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
@@ -35,20 +42,16 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		DirtyBlocks: mapset.NewSet[int64](1, 2, 3),
 	}
 	var (
-		gotLock        domaininfra.TenantLock
-		releasedTenant int64
-		savedTenant    domaininfra.InfraTenant
-		savedFields    []repository.InfraTenantField
-		updatedBlocks  []domainblock.Block
-		updatedFields  []repository.BlockField
-		gotInfraType   domaininfra.InfraType
+		clearedTenant int64
+		clearedJobID  int64
+		savedTenant   domaininfra.InfraTenant
+		savedFields   []repository.InfraTenantField
+		updatedBlocks []domainblock.Block
+		updatedFields []repository.BlockField
+		gotInfraType  domaininfra.InfraType
 	)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				gotLock = lock
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				assert.Equal(t, tenantID, id)
 				return fullTenant, nil
@@ -63,9 +66,10 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 				savedFields = fields
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				releasedTenant = id
-				return nil
+			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
+				clearedTenant = id
+				clearedJobID = jobID
+				return true, nil
 			},
 		},
 		blockRepo: fakeTenantBlockRepo{
@@ -77,6 +81,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
@@ -84,16 +89,11 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, userID, nil)
+	err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.NoError(t, err)
-	assert.Equal(t, userID, gotLock.LockedByUserID)
-	assert.Equal(t, tenantID, gotLock.TenantID)
-	assert.Equal(t, domaininfra.TenantLockReasonCalcDiff, gotLock.Reason)
-	assert.Nil(t, gotLock.JobID)
-	assert.False(t, gotLock.CreatedAt.IsZero())
-	assert.True(t, gotLock.ExpiresAt.After(gotLock.CreatedAt))
-	assert.Equal(t, tenantID, releasedTenant)
+	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
 	assert.Equal(t, diff.Text, savedTenant.LastDiff)
@@ -118,7 +118,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusChanged},
@@ -131,9 +131,6 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	var updatedBlocks []domainblock.Block
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				return fullTenant, nil
 			},
@@ -145,9 +142,6 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 			) error {
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				return nil
-			},
 		},
 		blockRepo: fakeTenantBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
@@ -157,13 +151,14 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{diff: diff})
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, 7, []int64{1})
+	err := svc.CalcDiff(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -174,15 +169,12 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	adapterErr := errors.New("plan failed")
-	var releasedTenant int64
+	var clearedTenant int64
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				return testFullInfraTenant(tenantID, nil), nil
 			},
@@ -195,30 +187,30 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 				t.Fatal("tenant update should not run after adapter error")
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				releasedTenant = id
-				return nil
+			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
+				clearedTenant = id
+				return true, nil
 			},
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, 7, nil)
+	err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, tenantID, releasedTenant)
+	assert.Equal(t, tenantID, clearedTenant)
 }
 
 func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	userID := int64(7)
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
@@ -226,20 +218,16 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		{ID: 3, Status: domainblock.BlockStatusChanged},
 	})
 	var (
-		gotLock        domaininfra.TenantLock
-		releasedTenant int64
-		savedTenant    domaininfra.InfraTenant
-		savedFields    []repository.InfraTenantField
-		updatedBlocks  []domainblock.Block
-		updatedFields  []repository.BlockField
-		gotInfraType   domaininfra.InfraType
+		clearedTenant int64
+		clearedJobID  int64
+		savedTenant   domaininfra.InfraTenant
+		savedFields   []repository.InfraTenantField
+		updatedBlocks []domainblock.Block
+		updatedFields []repository.BlockField
+		gotInfraType  domaininfra.InfraType
 	)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				gotLock = lock
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				assert.Equal(t, tenantID, id)
 				return fullTenant, nil
@@ -254,9 +242,10 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 				savedFields = fields
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				releasedTenant = id
-				return nil
+			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
+				clearedTenant = id
+				clearedJobID = jobID
+				return true, nil
 			},
 		},
 		blockRepo: fakeTenantBlockRepo{
@@ -268,6 +257,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
@@ -275,16 +265,11 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, userID, nil)
+	err := svc.Apply(ctx, tenantID, nil)
 
 	require.NoError(t, err)
-	assert.Equal(t, userID, gotLock.LockedByUserID)
-	assert.Equal(t, tenantID, gotLock.TenantID)
-	assert.Equal(t, domaininfra.TenantLockReasonApply, gotLock.Reason)
-	assert.Nil(t, gotLock.JobID)
-	assert.False(t, gotLock.CreatedAt.IsZero())
-	assert.True(t, gotLock.ExpiresAt.After(gotLock.CreatedAt))
-	assert.Equal(t, tenantID, releasedTenant)
+	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
 	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, savedFields)
@@ -303,7 +288,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusChanged},
@@ -312,9 +297,6 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	var updatedBlocks []domainblock.Block
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				return fullTenant, nil
 			},
@@ -326,9 +308,6 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 			) error {
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				return nil
-			},
 		},
 		blockRepo: fakeTenantBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
@@ -338,13 +317,14 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{})
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, 7, []int64{1})
+	err := svc.Apply(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -355,15 +335,12 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := applyTestContext()
 	tenantID := int64(30)
 	adapterErr := errors.New("apply failed")
-	var releasedTenant int64
+	var clearedTenant int64
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
-			acquireTenantLockFunc: func(ctx context.Context, lock domaininfra.TenantLock) error {
-				return nil
-			},
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
 				return testFullInfraTenant(tenantID, nil), nil
 			},
@@ -376,9 +353,9 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 				t.Fatal("tenant update should not run after adapter error")
 				return nil
 			},
-			releaseTenantLockFunc: func(ctx context.Context, id int64) error {
-				releasedTenant = id
-				return nil
+			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
+				clearedTenant = id
+				return true, nil
 			},
 		},
 		blockRepo: fakeTenantBlockRepo{
@@ -389,16 +366,17 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, 7, nil)
+	err := svc.Apply(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, tenantID, releasedTenant)
+	assert.Equal(t, tenantID, clearedTenant)
 }
 
 type fakeIaCAdapter struct {
@@ -443,6 +421,7 @@ func testFullInfraTenant(tenantID int64, blocks []domainblock.Block) domaininfra
 				ID:   10,
 				Type: domaininfra.InfraTypeTerraform,
 			},
+			LockedByJob: meta.Link{ID: applyTestJobID},
 		},
 		blocks,
 		[]domainprovider.Provider{},
