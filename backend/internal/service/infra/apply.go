@@ -129,10 +129,7 @@ func (s *ApplyService) withOwnedTenant(
 		if getErr != nil {
 			return getErr
 		}
-		if got.LockedByJob.IsEmpty() {
-			return joblock.ErrLockNotOwned
-		}
-		if assertErr := joblock.AssertOwned(&got.LockedByJob.ID, jobID); assertErr != nil {
+		if assertErr := joblock.AssertOwned(got.LockedByJob, jobID); assertErr != nil {
 			return assertErr
 		}
 		tenant = got

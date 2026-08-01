@@ -42,10 +42,7 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 			return err
 		}
 		lockedByJob := item.Obj.LockedByJob
-		if lockedByJob.IsEmpty() {
-			return joblock.ErrLockNotOwned
-		}
-		if err := joblock.AssertOwned(&lockedByJob.ID, jobID); err != nil {
+		if err := joblock.AssertOwned(lockedByJob, jobID); err != nil {
 			return err
 		}
 		infraId := item.GetLink("Infra").ID

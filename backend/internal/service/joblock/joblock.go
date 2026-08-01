@@ -53,8 +53,11 @@ func SetForNew(ctx context.Context, locker Locker, entityID, jobID int64) error 
 	return locker.SetLockedByJobID(ctx, entityID, jobID)
 }
 
-func AssertOwned(lockedByJobID *int64, jobID int64) error {
-	if lockedByJobID == nil || *lockedByJobID != jobID {
+func AssertOwned(lockedByJob meta.Link, jobID int64) error {
+	if lockedByJob.IsEmpty() {
+		return ErrLockNotOwned
+	}
+	if lockedByJob.ID != jobID {
 		return ErrLockNotOwned
 	}
 	return nil

@@ -45,13 +45,10 @@ func (s *GitSyncService) Sync(
 			return err
 		}
 		lockedByJob := dsMeta.Obj.LockedByJob
-		if lockedByJob.IsEmpty() {
-			return joblock.ErrLockNotOwned
-		}
 		if dsMeta.Obj.IsLocal() {
 			return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
 		}
-		if err := joblock.AssertOwned(&lockedByJob.ID, jobID); err != nil {
+		if err := joblock.AssertOwned(lockedByJob, jobID); err != nil {
 			return err
 		}
 		return s.sync(ctx, logger, datasourceId, db)
