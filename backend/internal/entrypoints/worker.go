@@ -88,10 +88,13 @@ func (c WorkerConfig) buildApplyService(
 	pool *pgxpool.Pool,
 	withAdapter portsiac.WithIaCAdapter,
 ) *svcinfra.ApplyService {
-	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
 		return db.NewPgUoW(conn)
 	})
-	return svcinfra.NewApplyService(withUoW, withAdapter)
+	withUoWTX := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+		return db.NewPgUoW(conn)
+	})
+	return svcinfra.NewApplyService(withUoW, withUoWTX, withAdapter)
 }
 
 func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) iac.FileMaterializer {

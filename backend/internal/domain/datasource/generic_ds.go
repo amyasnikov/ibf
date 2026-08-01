@@ -14,12 +14,16 @@ type GenericDataSource struct {
 	LockedByJob meta.Link
 }
 
+func (d GenericDataSource) IsLocal() bool {
+	return d.Type == DataSourceTypeLocal
+}
+
 func (d GenericDataSource) IsSyncable() bool {
 	return d.CheckIfSyncable() == nil
 }
 
 func (d GenericDataSource) CheckIfSyncable() error {
-	if d.Type == DataSourceTypeLocal {
+	if d.IsLocal() {
 		return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
 	}
 	if !d.LockedByJob.IsEmpty() {
@@ -48,7 +52,7 @@ func (d GenericDataSource) AsLink() meta.Link {
 }
 
 func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
-	if d.Type != DataSourceTypeLocal {
+	if !d.IsLocal() {
 		return LocalDataSource{}, fmt.Errorf(
 			"data source type is %v, not %v",
 			d.Type,

@@ -10,9 +10,9 @@ func ContextWithJobID(ctx context.Context, id int64) context.Context {
 	return context.WithValue(ctx, idContextKey, id)
 }
 
-func JobIDFromContext(ctx context.Context) (id *int64) {
+func JobIDFromContext(ctx context.Context) (id int64) {
 	if value, ok := ctx.Value(idContextKey).(int64); ok {
-		id = &value
+		id = value
 	}
 	return id
 }

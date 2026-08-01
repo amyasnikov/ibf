@@ -16,11 +16,17 @@ import (
 
 type ApplyService struct {
 	withUoWTX   withInfraTenantUoW
+	withUoW     withInfraTenantUoW
 	withAdapter portsiac.WithIaCAdapter
 }
 
-func NewApplyService(withUoWTX withInfraTenantUoW, withAdapter portsiac.WithIaCAdapter) *ApplyService {
+func NewApplyService(
+	withUoW withInfraTenantUoW,
+	withUoWTX withInfraTenantUoW,
+	withAdapter portsiac.WithIaCAdapter,
+) *ApplyService {
 	return &ApplyService{
+		withUoW:     withUoW,
 		withUoWTX:   withUoWTX,
 		withAdapter: withAdapter,
 	}
@@ -99,11 +105,10 @@ func (s *ApplyService) withOwnedTenant(
 	tenantID int64,
 	fn func(domaininfra.FullInfraTenant) error,
 ) (err error) {
-	jobIDPtr := domainjob.JobIDFromContext(ctx)
-	if jobIDPtr == nil {
+	jobID := domainjob.JobIDFromContext(ctx)
+	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	jobID := *jobIDPtr
 	defer func() {
 		releaseErr := s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
 			return joblock.Release(
@@ -119,17 +124,19 @@ func (s *ApplyService) withOwnedTenant(
 	}()
 
 	var tenant domaininfra.FullInfraTenant
-	loadErr := s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		lockedBy, lockErr := uow.InfraTenantRepo().LockForSchedule(ctx, tenantID)
-		if lockErr != nil {
-			return lockErr
+	loadErr := s.withUoW(ctx, func(uow InfraTenantUoW) error {
+		got, getErr := uow.InfraTenantRepo().GetFullByID(ctx, tenantID)
+		if getErr != nil {
+			return getErr
 		}
-		if assertErr := joblock.AssertOwned(lockedBy, jobID); assertErr != nil {
+		if got.LockedByJob.IsEmpty() {
+			return joblock.ErrLockNotOwned
+		}
+		if assertErr := joblock.AssertOwned(&got.LockedByJob.ID, jobID); assertErr != nil {
 			return assertErr
 		}
-		var getErr error
-		tenant, getErr = uow.InfraTenantRepo().GetFullByID(ctx, tenantID)
-		return getErr
+		tenant = got
+		return nil
 	})
 	if loadErr != nil {
 		return loadErr

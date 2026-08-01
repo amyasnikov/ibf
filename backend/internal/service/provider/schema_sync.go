@@ -32,11 +32,10 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 	logger portslogger.Logger,
 	providerTypeID int64,
 ) error {
-	jobIDPtr := domainjob.JobIDFromContext(ctx)
-	if jobIDPtr == nil {
+	jobID := domainjob.JobIDFromContext(ctx)
+	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	jobID := *jobIDPtr
 	syncErr := s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
 		item, err := uow.ProviderTypeRepo().GetByID(ctx, providerTypeID)
 		if err != nil {

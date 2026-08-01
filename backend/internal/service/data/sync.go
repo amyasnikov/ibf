@@ -35,11 +35,10 @@ func (s *GitSyncService) Sync(
 	logger portslogger.Logger,
 	datasourceId int64,
 ) error {
-	jobIDPtr := domainjob.JobIDFromContext(ctx)
-	if jobIDPtr == nil {
+	jobID := domainjob.JobIDFromContext(ctx)
+	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	jobID := *jobIDPtr
 	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
 		dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
 		if err != nil {
@@ -49,7 +48,7 @@ func (s *GitSyncService) Sync(
 		if lockedByJob.IsEmpty() {
 			return joblock.ErrLockNotOwned
 		}
-		if dsMeta.Obj.Type == datasource.DataSourceTypeLocal {
+		if dsMeta.Obj.IsLocal() {
 			return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
 		}
 		if err := joblock.AssertOwned(&lockedByJob.ID, jobID); err != nil {
