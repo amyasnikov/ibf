@@ -62,7 +62,7 @@ func (m *JobLogMiddleware) work(
 	db JobUoW,
 ) error {
 	dbJobID := m.extractJobID(job)
-	dbJob, err := m.ensureJob(ctx, db, dbJobID, jobs.Workflow(job.Kind), job.EncodedArgs)
+	dbJob, err := m.ensureJob(ctx, db, dbJobID)
 	if err != nil {
 		return err
 	}
@@ -78,13 +78,7 @@ func (m *JobLogMiddleware) work(
 	return m.completeJob(ctx, db, dbJob, logger)
 }
 
-func (m *JobLogMiddleware) ensureJob(
-	ctx context.Context,
-	db JobUoW,
-	jobID int64,
-	workflow jobs.Workflow,
-	encodedArgs []byte,
-) (jobs.Job, error) {
+func (m *JobLogMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64) (jobs.Job, error) {
 	if jobID == 0 {
 		return jobs.Job{}, fmt.Errorf("river job is missing application job_id")
 	}

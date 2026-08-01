@@ -20,8 +20,8 @@ type providerTypeSchemaSyncService interface {
 }
 
 type tenantApplyService interface {
-	CalcDiff(ctx context.Context, tenantID, userID int64, blockIDs []int64) error
-	Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error
+	CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) error
+	Apply(ctx context.Context, tenantID int64, blockIDs []int64) error
 }
 
 type baseUoW interface {

@@ -598,7 +598,6 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			args, ok := captured.(*worker.CalcDiffArgs)
 			require.True(t, ok)
 			assert.Equal(t, int64(30), args.TenantID)
-			assert.Equal(t, infraTenantCaller.ID, args.UserID)
 			if tc.wantNil {
 				assert.Nil(t, args.BlockIDs)
 			} else {
@@ -640,7 +639,6 @@ func TestInfraTenantService_ScheduleApply(t *testing.T) {
 	args, ok := captured.(*worker.ApplyArgs)
 	require.True(t, ok)
 	assert.Equal(t, int64(30), args.TenantID)
-	assert.Equal(t, infraTenantCaller.ID, args.UserID)
 	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
 }
 

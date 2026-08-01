@@ -95,6 +95,7 @@ type jobResponse struct {
 	Logs       []jobLogResponse `json:"logs"`
 	StartedAt  *time.Time       `json:"started_at"`
 	FinishedAt *time.Time       `json:"finished_at"`
+	StartedBy  jsonLink         `json:"started_by"`
 }
 
 type jobLogResponse struct {

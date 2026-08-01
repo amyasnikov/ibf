@@ -234,7 +234,6 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 ) (jobs.Job, error) {
 	return s.scheduleTenantJob(ctx, caller, id, &worker.CalcDiffArgs{
 		TenantID: id,
-		UserID:   caller.ID,
 		BlockIDs: blockIDs,
 	}, domainjob.WorkflowCalcDiff)
 }
@@ -247,7 +246,6 @@ func (s *InfraTenantService) ScheduleApply(
 ) (jobs.Job, error) {
 	return s.scheduleTenantJob(ctx, caller, id, &worker.ApplyArgs{
 		TenantID: id,
-		UserID:   caller.ID,
 		BlockIDs: blockIDs,
 	}, domainjob.WorkflowApply)
 }

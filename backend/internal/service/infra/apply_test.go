@@ -28,7 +28,6 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	userID := int64(7)
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
@@ -93,7 +92,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, userID, nil)
+	err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, tenantID, clearedTenant)
@@ -165,7 +164,7 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, 7, []int64{1})
+	err := svc.CalcDiff(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -211,7 +210,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, 7, nil)
+	err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
 	assert.Equal(t, tenantID, clearedTenant)
@@ -221,7 +220,6 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	userID := int64(7)
 	tenantID := int64(30)
 	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
@@ -280,7 +278,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, userID, nil)
+	err := svc.Apply(ctx, tenantID, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, tenantID, clearedTenant)
@@ -342,7 +340,7 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, 7, []int64{1})
+	err := svc.Apply(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -394,7 +392,7 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, 7, nil)
+	err := svc.Apply(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
 	assert.Equal(t, tenantID, clearedTenant)

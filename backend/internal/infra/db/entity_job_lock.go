@@ -41,7 +41,7 @@ func lockedByJobIDForUpdate(ctx context.Context, proxy *connProxy, table string,
 func setEntityLockedByJobID(ctx context.Context, proxy *connProxy, table string, id, jobID int64) error {
 	cmdTag, err := proxy.getExec().Exec(
 		ctx,
-		fmt.Sprintf("UPDATE %s SET locked_by_job_id = $2, updated_at = DEFAULT WHERE id = $1", table),
+		fmt.Sprintf("UPDATE %s SET locked_by_job_id = $2 WHERE id = $1", table),
 		id,
 		jobID,
 	)
@@ -63,7 +63,7 @@ func clearEntityLockedByJobID(
 	cmdTag, err := proxy.getExec().Exec(
 		ctx,
 		fmt.Sprintf(
-			"UPDATE %s SET locked_by_job_id = NULL, updated_at = DEFAULT WHERE id = $1 AND locked_by_job_id = $2",
+			"UPDATE %s SET locked_by_job_id = NULL WHERE id = $1 AND locked_by_job_id = $2",
 			table,
 		),
 		id,

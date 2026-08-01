@@ -26,7 +26,7 @@ func NewApplyService(withUoWTX withInfraTenantUoW, withAdapter portsiac.WithIaCA
 	}
 }
 
-func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockIDs []int64) error {
+func (s *ApplyService) Apply(ctx context.Context, tenantID int64, blockIDs []int64) error {
 	return s.withOwnedTenant(
 		ctx,
 		tenantID,
@@ -56,7 +56,7 @@ func (s *ApplyService) Apply(ctx context.Context, tenantID, userID int64, blockI
 	)
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, tenantID, userID int64, blockIDs []int64) (err error) {
+func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (err error) {
 	return s.withOwnedTenant(
 		ctx,
 		tenantID,
