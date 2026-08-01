@@ -80,3 +80,10 @@ func (j *Job) Fail(errStr string) {
 		Level:     LogLevelError,
 	})
 }
+
+func (j *Job) AsLink() meta.Link {
+	return meta.Link{
+		ID:   j.ID,
+		Name: string(j.Workflow),
+	}
+}

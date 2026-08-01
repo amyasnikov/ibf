@@ -164,6 +164,15 @@ type EntityLockedError struct {
 	Reason   string     `json:"reason"`
 }
 
+func LockedError(entity EntityType, entityID int64, lockingJob Link) EntityLockedError {
+	return EntityLockedError{
+		Entity:   entity,
+		EntityID: entityID,
+		JobID:    lockingJob.ID,
+		Reason:   lockingJob.Name,
+	}
+}
+
 func NewAuthenticationError(message string) SimpleError {
 	return SimpleError{
 		Message: message,

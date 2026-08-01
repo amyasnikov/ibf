@@ -248,9 +248,10 @@ func TestGenericDataSourceCheckIfSyncable(t *testing.T) {
 
 	git.LockedByJob = meta.Link{ID: 1}
 	err = git.CheckIfSyncable()
-	var lockedErr meta.EntityValidationError
+	var lockedErr meta.EntityLockedError
 	require.ErrorAs(t, err, &lockedErr)
-	assert.Equal(t, []string{"data source is already being synced"}, lockedErr.GeneralErrors)
+	assert.Equal(t, meta.EntityTypeDataSource, lockedErr.Entity)
+	assert.Equal(t, int64(1), lockedErr.JobID)
 }
 
 func TestGenericDataSourceValidateLocal(t *testing.T) {

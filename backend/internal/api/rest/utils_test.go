@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -84,6 +85,19 @@ func TestHandleError(t *testing.T) {
 				JobID:    12,
 				Reason:   "apply",
 			},
+			wantStatus:   http.StatusConflict,
+			wantCategory: meta.ErrorKindEntityLocked,
+			wantDetail:   "infra tenant is locked",
+			wantExtra:    true,
+		},
+		{
+			name: "wrapped entity locked error",
+			err: fmt.Errorf("schedule apply: %w", meta.EntityLockedError{
+				Entity:   meta.EntityTypeInfraTenant,
+				EntityID: 7,
+				JobID:    12,
+				Reason:   "apply",
+			}),
 			wantStatus:   http.StatusConflict,
 			wantCategory: meta.ErrorKindEntityLocked,
 			wantDetail:   "infra tenant is locked",

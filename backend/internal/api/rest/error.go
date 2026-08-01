@@ -74,8 +74,8 @@ func NewApiError(err error) ApiError {
 	if errors.Is(err, repository.ErrNotFound) {
 		return newError(ErrorKindNotFound, "not found", nil)
 	}
-	if e, ok := err.(expectedError); ok {
-		return newError(e.ErrorKind(), err.Error(), e.ErrorExtra())
+	if e, ok := errors.AsType[expectedError](err); ok {
+		return newError(e.ErrorKind(), e.Error(), e.ErrorExtra())
 	}
 	return newError(ErrorKindUnexpected, err.Error(), nil)
 }

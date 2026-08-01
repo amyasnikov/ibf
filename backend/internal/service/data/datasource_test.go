@@ -572,10 +572,12 @@ func TestDataSourceService_ScheduleSyncRejectsWhenAlreadySyncing(t *testing.T) {
 	)
 
 	_, err := service.ScheduleSync(ctx, superuserCaller, 1)
-	var validation meta.EntityValidationError
-	require.ErrorAs(t, err, &validation)
-	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
-	assert.Equal(t, []string{"data source is already being synced"}, validation.GeneralErrors)
+	var locked meta.EntityLockedError
+	require.ErrorAs(t, err, &locked)
+	assert.Equal(t, meta.ErrorKindEntityLocked, locked.ErrorKind())
+	assert.Equal(t, meta.EntityTypeDataSource, locked.Entity)
+	assert.Equal(t, int64(1), locked.EntityID)
+	assert.Equal(t, lockingJobID, locked.JobID)
 	assert.False(t, scheduled)
 }
 

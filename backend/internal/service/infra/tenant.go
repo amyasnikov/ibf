@@ -170,7 +170,7 @@ func (s *InfraTenantService) Update(
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
+		if err := joblock.RejectInfraTenantLocked(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
 		if err := t.Validate(); err != nil {
@@ -189,7 +189,7 @@ func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id in
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if err := rejectLockedTenant(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
+		if err := joblock.RejectInfraTenantLocked(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
 		return uow.InfraTenantRepo().Delete(ctx, id)
@@ -286,15 +286,6 @@ func (s *InfraTenantService) scheduleTenantJob(
 		return err
 	})
 	return res, e
-}
-
-func rejectLockedTenant(
-	ctx context.Context,
-	repo repository.InfraTenantRepository,
-	jobRepo repository.JobRepository,
-	tenantID int64,
-) error {
-	return joblock.RejectInfraTenantLocked(ctx, repo, jobRepo, tenantID)
 }
 
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {

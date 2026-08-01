@@ -3,7 +3,6 @@ package joblock
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -38,7 +37,7 @@ func Schedule(
 		if err != nil {
 			return job.Job{}, err
 		}
-		return job.Job{}, LockedError(locker.EntityType(), entityID, lockingJob)
+		return job.Job{}, meta.LockedError(locker.EntityType(), entityID, lockingJob.AsLink())
 	}
 	jb, err := runner.RunJob(ctx, starterID, args)
 	if err != nil {
@@ -56,7 +55,7 @@ func SetForNew(ctx context.Context, locker Locker, entityID, jobID int64) error 
 
 func AssertOwned(lockedByJobID *int64, jobID int64) error {
 	if lockedByJobID == nil || *lockedByJobID != jobID {
-		return fmt.Errorf("%w", ErrLockNotOwned)
+		return ErrLockNotOwned
 	}
 	return nil
 }
@@ -64,15 +63,6 @@ func AssertOwned(lockedByJobID *int64, jobID int64) error {
 func Release(ctx context.Context, locker Locker, entityID, jobID int64) error {
 	_, err := locker.ClearLockedByJobID(ctx, entityID, jobID)
 	return err
-}
-
-func LockedError(entity meta.EntityType, entityID int64, lockingJob job.Job) meta.EntityLockedError {
-	return meta.EntityLockedError{
-		Entity:   entity,
-		EntityID: entityID,
-		JobID:    lockingJob.ID,
-		Reason:   string(lockingJob.Workflow),
-	}
 }
 
 func ConflictIfLocked(
@@ -85,11 +75,7 @@ func ConflictIfLocked(
 	if lockedByJob.IsEmpty() {
 		return nil
 	}
-	lockingJob, err := jobs.GetByID(ctx, lockedByJob.ID)
-	if err != nil {
-		return err
-	}
-	return LockedError(entity, entityID, lockingJob)
+	return meta.LockedError(entity, entityID, lockedByJob)
 }
 
 func RejectInfraTenantLocked(

@@ -71,6 +71,7 @@ type controller interface {
 }
 
 type expectedError interface {
+	error
 	ErrorKind() meta.ErrorKind
 	ErrorExtra() any
 }

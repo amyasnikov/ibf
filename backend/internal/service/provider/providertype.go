@@ -147,15 +147,6 @@ func (s *ProviderTypeService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if err := joblock.ConflictIfLocked(
-			ctx,
-			uow.JobRepo(),
-			meta.EntityTypeProviderType,
-			id,
-			item.Obj.LockedByJob,
-		); err != nil {
-			return err
-		}
 
 		pt := item.Obj
 		changes := []repository.ProviderTypeField{}
@@ -172,7 +163,7 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
+		_, err = joblock.Schedule(
 			ctx,
 			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
 			uow.JobRepo(),
@@ -184,7 +175,6 @@ func (s *ProviderTypeService) Update(
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
 		}
-		_ = jb
 		return nil
 	})
 }
@@ -200,15 +190,6 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
-			return err
-		}
-		if err := joblock.ConflictIfLocked(
-			ctx,
-			uow.JobRepo(),
-			meta.EntityTypeProviderType,
-			id,
-			item.Obj.LockedByJob,
-		); err != nil {
 			return err
 		}
 		jb, err := joblock.Schedule(

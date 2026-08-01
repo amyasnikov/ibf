@@ -286,12 +286,17 @@ func TestProviderTypeService_UpdateRejectsWhenLocked(t *testing.T) {
 	repo := fakeProviderTypeRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 			return meta.NewMeta(domainprovider.ProviderType{
-				ID:          id,
-				Name:        "aws",
-				Link:        "hashicorp/aws",
-				Version:     "1.2.3",
-				LockedByJob: meta.Link{ID: lockingJobID},
+				ID:      id,
+				Name:    "aws",
+				Link:    "hashicorp/aws",
+				Version: "1.2.3",
 			}, now, now), nil
+		},
+		updateFunc: func(context.Context, domainprovider.ProviderType, ...repository.ProviderTypeField) error {
+			return nil
+		},
+		lockForScheduleFunc: func(ctx context.Context, id int64) (*int64, error) {
+			return &lockingJobID, nil
 		},
 	}
 	uow := fakeProviderTypeUoW{

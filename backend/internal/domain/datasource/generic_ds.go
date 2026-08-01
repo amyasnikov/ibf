@@ -27,7 +27,7 @@ func (d GenericDataSource) CheckIfSyncable() error {
 		return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
 	}
 	if !d.LockedByJob.IsEmpty() {
-		return meta.NewEntityValErrorGeneral("Data Source", "data source is already being synced")
+		return meta.LockedError(meta.EntityTypeDataSource, d.ID, d.LockedByJob)
 	}
 	return nil
 }

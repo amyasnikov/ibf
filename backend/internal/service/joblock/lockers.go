@@ -7,74 +7,41 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type dataSourceLocker struct {
-	repo repository.DataSourceRepository
+type repo interface {
+	LockForSchedule(ctx context.Context, entityID int64) (*int64, error)
+	SetLockedByJobID(ctx context.Context, entityID, jobID int64) error
+	ClearLockedByJobID(ctx context.Context, entityID, jobID int64) (bool, error)
+}
+
+type locker struct {
+	repo       repo
+	entityType meta.EntityType
+}
+
+func (l locker) LockForSchedule(ctx context.Context, entityID int64) (*int64, error) {
+	return l.repo.LockForSchedule(ctx, entityID)
+}
+
+func (l locker) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
+	return l.repo.SetLockedByJobID(ctx, entityID, jobID)
+}
+
+func (l locker) ClearLockedByJobID(ctx context.Context, entityID, jobID int64) (bool, error) {
+	return l.repo.ClearLockedByJobID(ctx, entityID, jobID)
+}
+
+func (l locker) EntityType() meta.EntityType {
+	return l.entityType
 }
 
 func DataSourceLocker(repo repository.DataSourceRepository) Locker {
-	return dataSourceLocker{repo: repo}
-}
-
-func (l dataSourceLocker) LockForSchedule(ctx context.Context, entityID int64) (*int64, error) {
-	return l.repo.LockForSchedule(ctx, entityID)
-}
-
-func (l dataSourceLocker) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
-	return l.repo.SetLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l dataSourceLocker) ClearLockedByJobID(ctx context.Context, entityID, jobID int64) (bool, error) {
-	return l.repo.ClearLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l dataSourceLocker) EntityType() meta.EntityType {
-	return meta.EntityTypeDataSource
-}
-
-type providerTypeLocker struct {
-	repo repository.ProviderTypeRepository
+	return locker{repo: repo, entityType: meta.EntityTypeDataSource}
 }
 
 func ProviderTypeLocker(repo repository.ProviderTypeRepository) Locker {
-	return providerTypeLocker{repo: repo}
-}
-
-func (l providerTypeLocker) LockForSchedule(ctx context.Context, entityID int64) (*int64, error) {
-	return l.repo.LockForSchedule(ctx, entityID)
-}
-
-func (l providerTypeLocker) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
-	return l.repo.SetLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l providerTypeLocker) ClearLockedByJobID(ctx context.Context, entityID, jobID int64) (bool, error) {
-	return l.repo.ClearLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l providerTypeLocker) EntityType() meta.EntityType {
-	return meta.EntityTypeProviderType
-}
-
-type infraTenantLocker struct {
-	repo repository.InfraTenantRepository
+	return locker{repo: repo, entityType: meta.EntityTypeProviderType}
 }
 
 func InfraTenantLocker(repo repository.InfraTenantRepository) Locker {
-	return infraTenantLocker{repo: repo}
-}
-
-func (l infraTenantLocker) LockForSchedule(ctx context.Context, entityID int64) (*int64, error) {
-	return l.repo.LockForSchedule(ctx, entityID)
-}
-
-func (l infraTenantLocker) SetLockedByJobID(ctx context.Context, entityID, jobID int64) error {
-	return l.repo.SetLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l infraTenantLocker) ClearLockedByJobID(ctx context.Context, entityID, jobID int64) (bool, error) {
-	return l.repo.ClearLockedByJobID(ctx, entityID, jobID)
-}
-
-func (l infraTenantLocker) EntityType() meta.EntityType {
-	return meta.EntityTypeInfraTenant
+	return locker{repo: repo, entityType: meta.EntityTypeInfraTenant}
 }
