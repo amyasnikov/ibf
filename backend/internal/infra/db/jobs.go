@@ -211,24 +211,6 @@ func (r *JobRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *JobRepository) StartNew(
-	ctx context.Context,
-	startedByUserID int64,
-	wf job.Workflow,
-	arguments []byte,
-) (job.Job, error) {
-	jb := job.Job{
-		Workflow:  wf,
-		Status:    job.JobStatusRunning,
-		StartedBy: meta.Link{ID: startedByUserID},
-	}
-	jb.Start()
-	if err := r.newJob(ctx, &jb, startedByUserID, arguments); err != nil {
-		return job.Job{}, err
-	}
-	return jb, nil
-}
-
 func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
@@ -246,33 +228,6 @@ func (r *JobRepository) Count(ctx context.Context, opts ...repository.QueryOptio
 		return 0, err
 	}
 	return count, nil
-}
-
-func (r *JobRepository) newJob(
-	ctx context.Context,
-	jb *job.Job,
-	startedByUserID int64,
-	arguments []byte,
-) error {
-	arguments = normalizeJobArguments(arguments)
-
-	jb.Arguments = arguments
-	row := r.db.getExec().QueryRow(
-		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_at, finished_at, started_by_user_id)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING id`,
-		jb.Workflow,
-		jb.Status,
-		arguments,
-		jb.StartedAt,
-		jb.FinishedAt,
-		startedByUserID,
-	)
-	if err := row.Scan(&jb.ID); err != nil {
-		return err
-	}
-	return nil
 }
 
 func normalizeJobArguments(argsJSON []byte) []byte {

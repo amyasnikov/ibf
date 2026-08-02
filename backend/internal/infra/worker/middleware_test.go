@@ -103,15 +103,6 @@ func (f *fakeMiddlewareJobRepo) Cancel(ctx context.Context, id int64) (bool, err
 	return true, nil
 }
 
-func (f *fakeMiddlewareJobRepo) StartNew(
-	ctx context.Context,
-	_ int64,
-	wf domainjob.Workflow,
-	arguments []byte,
-) (domainjob.Job, error) {
-	panic("StartNew not implemented")
-}
-
 func (f *fakeMiddlewareJobRepo) GetDeletePreview(
 	ctx context.Context,
 	id int64,

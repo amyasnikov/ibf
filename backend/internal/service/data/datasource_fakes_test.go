@@ -94,15 +94,6 @@ func (f fakeDataSourceJobRepo) Update(context.Context, domainjob.Job) error {
 	panic("Update not implemented")
 }
 
-func (f fakeDataSourceJobRepo) StartNew(
-	context.Context,
-	int64,
-	domainjob.Workflow,
-	[]byte,
-) (domainjob.Job, error) {
-	panic("StartNew not implemented")
-}
-
 func (f fakeDataSourceJobRepo) Cancel(context.Context, int64) (bool, error) {
 	panic("Cancel not implemented")
 }

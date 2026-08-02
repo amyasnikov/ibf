@@ -43,7 +43,7 @@ type LogMessage struct {
 
 type Job struct {
 	ID         int64
-	RiverJobID *int64
+	RiverJobID int64
 	Workflow   Workflow
 	Arguments  []byte
 	Logs       []LogMessage

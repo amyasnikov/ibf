@@ -307,10 +307,25 @@ func (s *ProviderTypeAPISuite) setProviderTypeLocked(ctx context.Context, provid
 	s.Require().NoError(err)
 	defer conn.Release()
 
+	var riverJobID int64
+	s.Require().NoError(conn.QueryRow(
+		ctx,
+		"INSERT INTO river_job (args, kind, max_attempts) VALUES ('{}'::jsonb, $1, 1) RETURNING id",
+		job.WorkflowProviderTypeSchemaSync,
+	).Scan(&riverJobID))
+	var jobID int64
+	s.Require().NoError(conn.QueryRow(
+		ctx,
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by_user_id)
+		 VALUES ($1, $2, $3, '{}'::jsonb, $4)
+		 RETURNING id`,
+		job.WorkflowProviderTypeSchemaSync,
+		job.JobStatusPending,
+		riverJobID,
+		s.insertUser("locker"),
+	).Scan(&jobID))
 	uow := db.NewPgUoW(conn)
-	job, err := uow.JobRepo().StartNew(ctx, s.insertUser("locker"), job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
-	s.Require().NoError(err)
-	s.Require().NoError(uow.ProviderTypeRepo().SetLockedByJobID(ctx, providerTypeID, job.ID))
+	s.Require().NoError(uow.ProviderTypeRepo().SetLockedByJobID(ctx, providerTypeID, jobID))
 }
 
 func (s *ProviderTypeAPISuite) insertUser(username string) int64 {

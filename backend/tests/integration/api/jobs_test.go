@@ -48,14 +48,11 @@ func (s *JobAPISuite) TestGetJobByID() {
 func (s *JobAPISuite) TestListJobsPagination() {
 	ctx := context.Background()
 	var jobIDs []int64
-	s.withRepo(ctx, func(repo repository.JobRepository) {
-		for range 4 {
-			created, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, []byte(`{"seed":1}`))
-			s.Require().NoError(err)
-			jobIDs = append(jobIDs, created.ID)
-			time.Sleep(10 * time.Millisecond)
-		}
-	})
+	for range 4 {
+		created := s.insertJobRow(ctx, job.WorkflowDSSync, job.JobStatusRunning, []byte(`{"seed":1}`))
+		jobIDs = append(jobIDs, created.ID)
+		time.Sleep(10 * time.Millisecond)
+	}
 
 	firstPage := s.fetchJobsPage(1, 2)
 	secondPage := s.fetchJobsPage(2, 2)
@@ -74,12 +71,8 @@ func (s *JobAPISuite) TestListJobsPagination() {
 
 func (s *JobAPISuite) TestListJobsFilterByWorkflow() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.JobRepository) {
-		_, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, []byte(`{"a":1}`))
-		s.Require().NoError(err)
-		_, err = repo.StartNew(ctx, s.starterUserID, job.WorkflowProviderTypeSchemaSync, []byte(`{}`))
-		s.Require().NoError(err)
-	})
+	s.insertJobRow(ctx, job.WorkflowDSSync, job.JobStatusRunning, []byte(`{"a":1}`))
+	s.insertJobRow(ctx, job.WorkflowProviderTypeSchemaSync, job.JobStatusRunning, []byte(`{}`))
 
 	got := s.fetchJobsQuery(url.Values{"workflow": {"datasource_sync"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
@@ -148,13 +141,11 @@ type expectedJob struct {
 
 func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 	var expected expectedJob
+	args := map[string]any{"flag": true, "note": "ok"}
+	argsJSON, err := json.Marshal(args)
+	s.Require().NoError(err)
+	created := s.insertJobRow(ctx, job.WorkflowDSSync, job.JobStatusRunning, argsJSON)
 	s.withRepo(ctx, func(repo repository.JobRepository) {
-		args := map[string]any{"flag": true, "note": "ok"}
-		argsJSON, err := json.Marshal(args)
-		s.Require().NoError(err)
-
-		created, err := repo.StartNew(ctx, s.starterUserID, job.WorkflowDSSync, argsJSON)
-		s.Require().NoError(err)
 		logTime := time.Now().UTC().Truncate(time.Millisecond)
 		completedAt := logTime.Add(time.Second)
 		created.Logs = []job.LogMessage{
@@ -171,7 +162,7 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 		created.FinishedAt = &completedAt
 		created.Arguments = argsJSON
 
-		err = repo.Update(ctx, created)
+		err := repo.Update(ctx, created)
 		s.Require().NoError(err)
 
 		expected = expectedJob{
@@ -188,32 +179,38 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 }
 
 func (s *JobAPISuite) insertCancellableJob(ctx context.Context, status job.JobStatus) int64 {
-	row := s.Pool.QueryRow(
-		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
-		 VALUES ($1, $2, $3, $4)
-		 RETURNING id`,
-		job.WorkflowDSSync,
-		status,
-		[]byte(`{"data_source_id":1}`),
-		s.starterUserID,
-	)
-	var jobID int64
-	s.Require().NoError(row.Scan(&jobID))
+	return s.insertJobRow(ctx, job.WorkflowDSSync, status, []byte(`{"data_source_id":1}`)).ID
+}
 
-	row = s.Pool.QueryRow(
-		ctx,
-		`INSERT INTO river_job (args, kind, max_attempts)
-		 VALUES (jsonb_build_object('job_id', $1::bigint), $2, 1)
-		 RETURNING id`,
-		jobID,
-		job.WorkflowDSSync,
-	)
+func (s *JobAPISuite) insertJobRow(
+	ctx context.Context,
+	workflow job.Workflow,
+	status job.JobStatus,
+	arguments []byte,
+) job.Job {
 	var riverJobID int64
-	s.Require().NoError(row.Scan(&riverJobID))
-	_, err := s.Pool.Exec(ctx, "UPDATE jobs SET river_job_id = $2 WHERE id = $1", jobID, riverJobID)
-	s.Require().NoError(err)
-	return jobID
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		"INSERT INTO river_job (args, kind, max_attempts) VALUES ('{}'::jsonb, $1, 1) RETURNING id",
+		workflow,
+	).Scan(&riverJobID))
+	var result job.Job
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_at, started_by_user_id)
+		 VALUES ($1, $2, $3, $4, NOW(), $5)
+		 RETURNING id, started_at`,
+		workflow,
+		status,
+		riverJobID,
+		arguments,
+		s.starterUserID,
+	).Scan(&result.ID, &result.StartedAt))
+	result.RiverJobID = riverJobID
+	result.Workflow = workflow
+	result.Status = status
+	result.Arguments = arguments
+	return result
 }
 
 func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {

@@ -15,7 +15,6 @@ type fakeJobRepo struct {
 	getByIDFunc          func(ctx context.Context, id int64) (domainjob.Job, error)
 	updateFunc           func(ctx context.Context, jb domainjob.Job) error
 	cancelFunc           func(ctx context.Context, id int64) (bool, error)
-	startNewFunc         func(ctx context.Context, startedByUserID int64, wf domainjob.Workflow, arguments []byte) (domainjob.Job, error)
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -65,18 +64,6 @@ func (f fakeJobRepo) Cancel(ctx context.Context, id int64) (bool, error) {
 		return f.cancelFunc(ctx, id)
 	}
 	panic("Cancel not implemented")
-}
-
-func (f fakeJobRepo) StartNew(
-	ctx context.Context,
-	startedByUserID int64,
-	wf domainjob.Workflow,
-	arguments []byte,
-) (domainjob.Job, error) {
-	if f.startNewFunc != nil {
-		return f.startNewFunc(ctx, startedByUserID, wf, arguments)
-	}
-	panic("StartNew not implemented")
 }
 
 func (f fakeJobRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
