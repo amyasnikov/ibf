@@ -2,8 +2,10 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/assert"
 
@@ -38,6 +40,31 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	}
 }
 
+func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
+	}
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
+	})
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(river.ErrJobCancelledRemotely)
+
+	err := m.Work(
+		ctx,
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(context.Context) error {
+			return context.Canceled
+		},
+	)
+
+	assert.Error(t, err)
+	assert.True(t, errors.Is(err, river.ErrJobCancelledRemotely))
+	assert.Equal(t, domainjob.JobStatusCancelled, repo.jb.Status)
+}
+
 type fakeMiddlewareJobUoW struct {
 	jobRepo repository.JobRepository
 }
@@ -69,6 +96,11 @@ func (f *fakeMiddlewareJobRepo) GetByID(ctx context.Context, id int64) (domainjo
 func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
 	f.jb = jb
 	return nil
+}
+
+func (f *fakeMiddlewareJobRepo) Cancel(ctx context.Context, id int64) (bool, error) {
+	f.jb.Cancel()
+	return true, nil
 }
 
 func (f *fakeMiddlewareJobRepo) StartNew(

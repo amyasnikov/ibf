@@ -87,6 +87,37 @@ func (s *JobAPISuite) TestListJobsFilterByWorkflow() {
 	s.Equal("datasource_sync", got.Items[0].Workflow)
 }
 
+func (s *JobAPISuite) TestCancelPendingJob() {
+	ctx := context.Background()
+	jobID := s.insertCancellableJob(ctx, job.JobStatusPending)
+
+	resp, err := http.Post(fmt.Sprintf("%s/api/v1/jobs/%d/cancel", s.BaseURL, jobID), "application/json", nil)
+	s.Require().NoError(err)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+	var body struct {
+		Message string `json:"message"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&body))
+	s.Equal(fmt.Sprintf("job %d cancelled", jobID), body.Message)
+
+	var status string
+	var finishedAt *time.Time
+	s.Require().
+		NoError(s.Pool.QueryRow(ctx, "SELECT status, finished_at FROM jobs WHERE id = $1", jobID).Scan(&status, &finishedAt))
+	s.Equal(string(job.JobStatusCancelled), status)
+	s.NotNil(finishedAt)
+
+	var riverStatus string
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		"SELECT state FROM river_job WHERE id = (SELECT river_job_id FROM jobs WHERE id = $1)",
+		jobID,
+	).Scan(&riverStatus))
+	s.Equal("cancelled", riverStatus)
+}
+
 type jobResponse struct {
 	ID         int64            `json:"id"`
 	Workflow   string           `json:"workflow"`
@@ -154,6 +185,35 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 		}
 	})
 	return expected
+}
+
+func (s *JobAPISuite) insertCancellableJob(ctx context.Context, status job.JobStatus) int64 {
+	row := s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		job.WorkflowDSSync,
+		status,
+		[]byte(`{"data_source_id":1}`),
+		s.starterUserID,
+	)
+	var jobID int64
+	s.Require().NoError(row.Scan(&jobID))
+
+	row = s.Pool.QueryRow(
+		ctx,
+		`INSERT INTO river_job (args, kind, max_attempts)
+		 VALUES (jsonb_build_object('job_id', $1::bigint), $2, 1)
+		 RETURNING id`,
+		jobID,
+		job.WorkflowDSSync,
+	)
+	var riverJobID int64
+	s.Require().NoError(row.Scan(&riverJobID))
+	_, err := s.Pool.Exec(ctx, "UPDATE jobs SET river_job_id = $2 WHERE id = $1", jobID, riverJobID)
+	s.Require().NoError(err)
+	return jobID
 }
 
 func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {

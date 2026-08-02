@@ -31,6 +31,7 @@ func (r *JobRepository) GetList(
 			"j.status",
 			"j.arguments",
 			"j.logs",
+			"j.river_job_id",
 			"j.started_at",
 			"j.finished_at",
 			"j.started_by_user_id",
@@ -80,6 +81,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			&status,
 			&argsJSON,
 			&logsJSON,
+			&jb.RiverJobID,
 			&jb.StartedAt,
 			&jb.FinishedAt,
 			&startedByID,
@@ -104,7 +106,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT j.id, j.workflow, j.status, j.arguments, j.logs, j.started_at, j.finished_at,
+		`SELECT j.id, j.workflow, j.status, j.arguments, j.logs, j.river_job_id, j.started_at, j.finished_at,
 		        j.started_by_user_id, u.username
 		 FROM jobs j
 		 INNER JOIN users u ON j.started_by_user_id = u.id
@@ -126,6 +128,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&status,
 		&argsJSON,
 		&logsJSON,
+		&jb.RiverJobID,
 		&jb.StartedAt,
 		&jb.FinishedAt,
 		&startedByID,
@@ -146,6 +149,23 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 	jb.Logs = logs
 	jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 	return jb, nil
+}
+
+func (r *JobRepository) Cancel(ctx context.Context, id int64) (bool, error) {
+	cmdTag, err := r.db.getExec().Exec(
+		ctx,
+		`UPDATE jobs
+		 SET status = $2, finished_at = NOW()
+		 WHERE id = $1 AND status IN ($3, $4)`,
+		id,
+		job.JobStatusCancelled,
+		job.JobStatusPending,
+		job.JobStatusRunning,
+	)
+	if err != nil {
+		return false, err
+	}
+	return cmdTag.RowsAffected() > 0, nil
 }
 
 func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {

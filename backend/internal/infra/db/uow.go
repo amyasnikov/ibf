@@ -13,7 +13,7 @@ import (
 )
 
 type PgUoW struct {
-	proxy     *connProxy
+	proxy       *connProxy
 	jobGovernor jobrunner.JobGovernor
 }
 

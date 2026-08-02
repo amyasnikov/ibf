@@ -39,14 +39,19 @@ func (m *JobLogMiddleware) Work(
 ) error {
 	slog.Info("Job started", "river_job_id", job.ID, "kind", job.Kind, "args", string(job.EncodedArgs))
 	var err error
-	m.withUoWTX(ctx, func(db JobUoW) error {
+	if txErr := m.withUoWTX(ctx, func(db JobUoW) error {
 		e := m.work(ctx, job, doInner, db)
 		if e != nil && errors.Is(e, ErrJob) {
 			err = e
 			return nil
 		}
 		return e
-	})
+	}); txErr != nil {
+		return txErr
+	}
+	if errors.Is(err, river.ErrJobCancelledRemotely) {
+		return river.JobCancel(err)
+	}
 	if err != nil {
 		slog.Error("Job failed", "river_job_id", job.ID, "error", err)
 	} else {
@@ -69,11 +74,20 @@ func (m *JobLogMiddleware) work(
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
 	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
+	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
+		return m.cancelJob(ctx, db, dbJob, logger)
+	}
 	if jobErr := doInner(ctx); jobErr != nil {
+		if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
+			return m.cancelJob(ctx, db, dbJob, logger)
+		}
 		if err := m.failJob(ctx, db, dbJob, logger, jobErr); err != nil {
 			return err
 		}
 		return fmt.Errorf("%w: %w", ErrJob, jobErr)
+	}
+	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
+		return m.cancelJob(ctx, db, dbJob, logger)
 	}
 	return m.completeJob(ctx, db, dbJob, logger)
 }
@@ -86,11 +100,30 @@ func (m *JobLogMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64
 	if err != nil {
 		return jobs.Job{}, err
 	}
+	if job.Status == jobs.JobStatusCancelled {
+		return jobs.Job{}, river.JobCancel(river.ErrJobCancelledRemotely)
+	}
 	job.Start()
 	if err := db.JobRepo().Update(ctx, job); err != nil {
 		return jobs.Job{}, err
 	}
 	return job, nil
+}
+
+func (m *JobLogMiddleware) cancelJob(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	logger *jobs.JobLogger,
+) error {
+	if logger != nil {
+		dbJob.Logs = append(dbJob.Logs, logger.Logs()...)
+	}
+	dbJob.Cancel()
+	if err := db.JobRepo().Update(ctx, dbJob); err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrJob, river.ErrJobCancelledRemotely)
 }
 
 func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {

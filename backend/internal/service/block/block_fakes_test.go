@@ -361,6 +361,10 @@ func (f fakeBlockJobRepo) StartNew(
 	panic("StartNew not implemented")
 }
 
+func (f fakeBlockJobRepo) Cancel(context.Context, int64) (bool, error) {
+	panic("Cancel not implemented")
+}
+
 func (f fakeBlockJobRepo) GetDeletePreview(context.Context, int64) (meta.DeletePreviewImpact, error) {
 	panic("GetDeletePreview not implemented")
 }

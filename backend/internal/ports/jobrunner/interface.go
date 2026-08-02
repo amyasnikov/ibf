@@ -19,7 +19,6 @@ type JobCanceller interface {
 	CancelJob(ctx context.Context, jobID int64) error
 }
 
-
 type JobGovernor interface {
 	JobRunner
 	JobCanceller

@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,20 +64,35 @@ func (r *RiverRunner) RunJob(
 		return job.Job{}, err
 	}
 	args.SetJobID(id)
-	_, err = r.client.InsertTx(ctx, tx, args, nil)
+	insertResult, err := r.client.InsertTx(ctx, tx, args, nil)
 	if err != nil {
 		return job.Job{}, err
 	}
+	if _, err := tx.Exec(ctx, "UPDATE jobs SET river_job_id = $2 WHERE id = $1", id, insertResult.Job.ID); err != nil {
+		return job.Job{}, err
+	}
 	return job.Job{
-		ID:        id,
-		Workflow:  job.Workflow(args.Kind()),
-		Status:    job.JobStatusPending,
-		Arguments: marshalledArgs,
-		StartedBy: meta.Link{ID: startedByUserID},
+		ID:         id,
+		RiverJobID: &insertResult.Job.ID,
+		Workflow:   job.Workflow(args.Kind()),
+		Status:     job.JobStatusPending,
+		Arguments:  marshalledArgs,
+		StartedBy:  meta.Link{ID: startedByUserID},
 	}, nil
 }
 
-
 func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
-	
+	tx, err := r.txProvider.CurrentTx()
+	if err != nil {
+		return err
+	}
+	var riverJobID *int64
+	if err := tx.QueryRow(ctx, "SELECT river_job_id FROM jobs WHERE id = $1", jobID).Scan(&riverJobID); err != nil {
+		return err
+	}
+	if riverJobID == nil {
+		return fmt.Errorf("job %d is not backed by a river job", jobID)
+	}
+	_, err = r.client.JobCancel(ctx, *riverJobID)
+	return err
 }

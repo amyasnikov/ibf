@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/service/joblock"
 )
 
 type JobService struct {
@@ -73,8 +75,96 @@ func (s *JobService) Delete(ctx context.Context, caller user.User, id int64) err
 		return err
 	}
 	return s.withUoWTX(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !item.Terminated() {
+			return meta.NewDeletionBlockedError("job cannot be deleted until it is terminated")
+		}
 		return uow.JobRepo().Delete(ctx, id)
 	})
+}
+
+func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) error {
+	return s.withUoWTX(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if caller.ID != item.StartedBy.ID && !caller.IsSuperuser {
+			return meta.NewAuthorizationError("only the job author or a superuser can cancel this job")
+		}
+		if item.Status != domainjob.JobStatusPending && item.Status != domainjob.JobStatusRunning {
+			return meta.NewConflictError("job is not pending or running")
+		}
+		target, err := jobLockTargetFor(item)
+		if err != nil {
+			return err
+		}
+		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
+			return err
+		}
+		cancelled, err := uow.JobRepo().Cancel(ctx, item.ID)
+		if err != nil {
+			return err
+		}
+		if !cancelled {
+			item, err = uow.JobRepo().GetByID(ctx, item.ID)
+			if err != nil {
+				return err
+			}
+			if item.Status != domainjob.JobStatusCancelled {
+				return meta.NewConflictError("job is no longer pending or running")
+			}
+		}
+		if err := target.release(ctx, uow, item.ID); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+type jobLockTarget struct {
+	workflow domainjob.Workflow
+	entityID int64
+}
+
+func jobLockTargetFor(item domainjob.Job) (jobLockTarget, error) {
+	var args struct {
+		DataSourceID   int64 `json:"data_source_id"`
+		ProviderTypeID int64 `json:"provider_type_id"`
+		TenantID       int64 `json:"tenant_id"`
+	}
+	if err := item.UnmarshalArgs(&args); err != nil {
+		return jobLockTarget{}, fmt.Errorf("unmarshal job arguments: %w", err)
+	}
+	switch item.Workflow {
+	case domainjob.WorkflowDSSync:
+		return jobLockTarget{workflow: item.Workflow, entityID: args.DataSourceID}, nil
+	case domainjob.WorkflowProviderTypeSchemaSync:
+		return jobLockTarget{workflow: item.Workflow, entityID: args.ProviderTypeID}, nil
+	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApply:
+		return jobLockTarget{workflow: item.Workflow, entityID: args.TenantID}, nil
+	default:
+		return jobLockTarget{}, nil
+	}
+}
+
+func (t jobLockTarget) release(ctx context.Context, uow JobUoW, jobID int64) error {
+	if t.entityID == 0 {
+		return nil
+	}
+	switch t.workflow {
+	case domainjob.WorkflowDSSync:
+		return joblock.Release(ctx, joblock.DataSourceLocker(uow.DataSourceRepo()), t.entityID, jobID)
+	case domainjob.WorkflowProviderTypeSchemaSync:
+		return joblock.Release(ctx, joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), t.entityID, jobID)
+	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApply:
+		return joblock.Release(ctx, joblock.InfraTenantLocker(uow.InfraTenantRepo()), t.entityID, jobID)
+	default:
+		return nil
+	}
 }
 
 func (s *JobService) DeletePreview(
@@ -93,6 +183,12 @@ func (s *JobService) DeletePreview(
 		impact, err := uow.JobRepo().GetDeletePreview(ctx, id)
 		if err != nil {
 			return err
+		}
+		if !item.Terminated() {
+			impact.PreventingDeletion.Entities = append(impact.PreventingDeletion.Entities, meta.DeletePreviewEntity{
+				Entity: meta.EntityTypeJob,
+				Items:  []meta.Link{item.AsLink()},
+			})
 		}
 		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{

@@ -71,6 +71,7 @@ func (s *WorkerIntegrationSuite) TestSampleJobRunsAndCompletes() {
 	created, err := s.enqueueSampleJob(ctx, "hello", false)
 	s.Require().NoError(err)
 	s.NotZero(created.ID)
+	s.Require().NotNil(created.RiverJobID)
 
 	s.True(
 		created.Status == job.JobStatusPending,

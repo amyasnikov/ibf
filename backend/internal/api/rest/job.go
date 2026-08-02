@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -100,6 +101,26 @@ func (ctrl *JobController) delete(r gin.IRouter) {
 	}))
 }
 
+// cancel cancels a pending or running job.
+//
+// @Summary Cancel job
+// @Tags jobs
+// @Produce json
+// @Param id path int true "Job ID"
+// @Success 200 {object} MessageResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /jobs/{id}/cancel [post]
+func (ctrl *JobController) cancel(r gin.IRouter) {
+	r.POST("/jobs/:id/cancel", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		if err := ctrl.svc.Cancel(c.Request.Context(), caller, id); err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, MessageResponse{Message: fmt.Sprintf("job %d cancelled", id)})
+		return nil
+	}))
+}
+
 // deletePreview previews job deletion.
 //
 // @Summary Preview job deletion
@@ -124,6 +145,7 @@ func (ctrl *JobController) deletePreview(r gin.IRouter) {
 func (ctrl *JobController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
+	ctrl.cancel(r)
 	ctrl.delete(r)
 	ctrl.deletePreview(r)
 }

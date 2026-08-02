@@ -14,8 +14,7 @@ const (
 	JobStatusRunning   JobStatus = "running"
 	JobStatusCompleted JobStatus = "completed"
 	JobStatusFailed    JobStatus = "failed"
-	JobStatusCancelled    JobStatus = "cancelled"
-
+	JobStatusCancelled JobStatus = "cancelled"
 )
 
 type Workflow string
@@ -44,6 +43,7 @@ type LogMessage struct {
 
 type Job struct {
 	ID         int64
+	RiverJobID *int64
 	Workflow   Workflow
 	Arguments  []byte
 	Logs       []LogMessage
@@ -81,6 +81,12 @@ func (j *Job) Fail(errStr string) {
 		Message:   errStr,
 		Level:     LogLevelError,
 	})
+}
+
+func (j *Job) Cancel() {
+	j.Status = JobStatusCancelled
+	now := time.Now().UTC()
+	j.FinishedAt = &now
 }
 
 func (j Job) AsLink() meta.Link {
