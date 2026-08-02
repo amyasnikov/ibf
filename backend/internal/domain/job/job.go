@@ -14,6 +14,8 @@ const (
 	JobStatusRunning   JobStatus = "running"
 	JobStatusCompleted JobStatus = "completed"
 	JobStatusFailed    JobStatus = "failed"
+	JobStatusCancelled    JobStatus = "cancelled"
+
 )
 
 type Workflow string
@@ -81,9 +83,13 @@ func (j *Job) Fail(errStr string) {
 	})
 }
 
-func (j *Job) AsLink() meta.Link {
+func (j Job) AsLink() meta.Link {
 	return meta.Link{
 		ID:   j.ID,
 		Name: string(j.Workflow),
 	}
+}
+
+func (j Job) Terminated() bool {
+	return j.Status == JobStatusCompleted || j.Status == JobStatusFailed || j.Status == JobStatusCancelled
 }

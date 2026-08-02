@@ -75,3 +75,8 @@ func (r *RiverRunner) RunJob(
 		StartedBy: meta.Link{ID: startedByUserID},
 	}, nil
 }
+
+
+func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
+	
+}

@@ -14,3 +14,13 @@ type JobArgs interface {
 type JobRunner interface {
 	RunJob(ctx context.Context, startedByUserID int64, args JobArgs) (job.Job, error)
 }
+
+type JobCanceller interface {
+	CancelJob(ctx context.Context, jobID int64) error
+}
+
+
+type JobGovernor interface {
+	JobRunner
+	JobCanceller
+}
