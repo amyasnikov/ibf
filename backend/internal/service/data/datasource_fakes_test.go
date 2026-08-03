@@ -94,10 +94,6 @@ func (f fakeDataSourceJobRepo) Update(context.Context, domainjob.Job) error {
 	panic("Update not implemented")
 }
 
-func (f fakeDataSourceJobRepo) Cancel(context.Context, int64) (bool, error) {
-	panic("Cancel not implemented")
-}
-
 func (f fakeDataSourceJobRepo) GetDeletePreview(context.Context, int64) (meta.DeletePreviewImpact, error) {
 	panic("GetDeletePreview not implemented")
 }

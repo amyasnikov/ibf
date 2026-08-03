@@ -105,19 +105,6 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
 			return err
 		}
-		cancelled, err := uow.JobRepo().Cancel(ctx, item.ID)
-		if err != nil {
-			return err
-		}
-		if !cancelled {
-			item, err = uow.JobRepo().GetByID(ctx, item.ID)
-			if err != nil {
-				return err
-			}
-			if item.Status != domainjob.JobStatusCancelled {
-				return meta.NewConflictError("job is no longer pending or running")
-			}
-		}
 		if err := target.release(ctx, uow, item.ID); err != nil {
 			return err
 		}

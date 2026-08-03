@@ -151,23 +151,6 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 	return jb, nil
 }
 
-func (r *JobRepository) Cancel(ctx context.Context, id int64) (bool, error) {
-	cmdTag, err := r.db.getExec().Exec(
-		ctx,
-		`UPDATE jobs
-		 SET status = $2, finished_at = NOW()
-		 WHERE id = $1 AND status IN ($3, $4)`,
-		id,
-		job.JobStatusCancelled,
-		job.JobStatusPending,
-		job.JobStatusRunning,
-	)
-	if err != nil {
-		return false, err
-	}
-	return cmdTag.RowsAffected() > 0, nil
-}
-
 func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,

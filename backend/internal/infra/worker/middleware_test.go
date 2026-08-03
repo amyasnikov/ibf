@@ -98,11 +98,6 @@ func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) er
 	return nil
 }
 
-func (f *fakeMiddlewareJobRepo) Cancel(ctx context.Context, id int64) (bool, error) {
-	f.jb.Cancel()
-	return true, nil
-}
-
 func (f *fakeMiddlewareJobRepo) GetDeletePreview(
 	ctx context.Context,
 	id int64,

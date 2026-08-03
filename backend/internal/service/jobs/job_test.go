@@ -291,7 +291,6 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 			}
 			repo := fakeJobRepo{
 				getByIDFunc: func(context.Context, int64) (domainjob.Job, error) { return item, nil },
-				cancelFunc:  func(context.Context, int64) (bool, error) { return true, nil },
 			}
 			uow := fakeJobUoW{
 				jobRepo: repo,

@@ -96,9 +96,26 @@ func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
 		return err
 	}
 	var riverJobID int64
-	if err := tx.QueryRow(ctx, "SELECT river_job_id FROM jobs WHERE id = $1", jobID).Scan(&riverJobID); err != nil {
+	var status job.JobStatus
+	if err := tx.QueryRow(
+		ctx,
+		"SELECT river_job_id, status FROM jobs WHERE id = $1 FOR UPDATE",
+		jobID,
+	).Scan(&riverJobID, &status); err != nil {
 		return err
 	}
+	if status != job.JobStatusPending && status != job.JobStatusRunning {
+		return meta.NewConflictError("job is no longer pending or running")
+	}
 	_, err = r.client.JobCancel(ctx, riverJobID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(
+		ctx,
+		"UPDATE jobs SET status = $2, finished_at = NOW() WHERE id = $1",
+		jobID,
+		job.JobStatusCancelled,
+	)
 	return err
 }
