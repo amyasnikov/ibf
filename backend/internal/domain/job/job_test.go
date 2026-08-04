@@ -91,3 +91,14 @@ func TestJobFail(t *testing.T) {
 		assert.False(t, last.Timestamp.IsZero())
 	}
 }
+
+func TestJobCancel(t *testing.T) {
+	t.Parallel()
+
+	j := newValidJob()
+	j.Cancel()
+
+	assert.Equal(t, JobStatusCancelled, j.Status)
+	assert.NotNil(t, j.FinishedAt)
+	assert.True(t, j.Terminated())
+}

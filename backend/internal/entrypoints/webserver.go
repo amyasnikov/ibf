@@ -81,7 +81,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	}
 
 	c.addDatasources(protected, pool, riverClient, authorizer)
-	c.addJobs(protected, pool, authorizer)
+	c.addJobs(protected, pool, riverClient, authorizer)
 	c.addDatafiles(protected, pool, authorizer)
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
@@ -146,13 +146,14 @@ func (c WebServerConfig) addDatasources(
 func (c WebServerConfig) addJobs(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
+	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) jobs.JobUoW {
 		return db.NewPgUoW(conn)
 	})
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) jobs.JobUoW {
-		return db.NewPgUoW(conn)
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
 	svc := jobs.NewJobService(withReadUoW, withWriteUoW, authorizer)
 	ctrl := rest.NewJobController(svc)

@@ -13,8 +13,8 @@ import (
 )
 
 type PgUoW struct {
-	proxy     *connProxy
-	jobRunner jobrunner.JobRunner
+	proxy       *connProxy
+	jobGovernor jobrunner.JobGovernor
 }
 
 func NewPgUoW(conn *pgxpool.Conn) *PgUoW {
@@ -28,13 +28,17 @@ func NewPgUoW(conn *pgxpool.Conn) *PgUoW {
 func NewPgUoWWithJobRunner(conn *pgxpool.Conn, riverClient *river.Client[pgx.Tx]) *PgUoW {
 	uow := NewPgUoW(conn)
 	if riverClient != nil {
-		uow.jobRunner = worker.NewRiverRunner(riverClient, uow)
+		uow.jobGovernor = worker.NewRiverRunner(riverClient, uow)
 	}
 	return uow
 }
 
 func (u *PgUoW) JobRunner() jobrunner.JobRunner {
-	return u.jobRunner
+	return u.jobGovernor
+}
+
+func (u *PgUoW) JobCanceller() jobrunner.JobCanceller {
+	return u.jobGovernor
 }
 
 func (u *PgUoW) CurrentTx() (pgx.Tx, error) {

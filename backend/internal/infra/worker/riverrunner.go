@@ -45,17 +45,22 @@ func (r *RiverRunner) RunJob(
 	if err != nil {
 		return job.Job{}, err
 	}
-	marshalledArgs, err := json.Marshal(args)
+	applicationArgs, err := json.Marshal(args)
+	if err != nil {
+		return job.Job{}, err
+	}
+	insertResult, err := r.client.InsertTx(ctx, tx, args, nil)
 	if err != nil {
 		return job.Job{}, err
 	}
 	row := tx.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
-		 VALUES ($1, $2, $3, $4) RETURNING id`,
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by_user_id)
+		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
 		args.Kind(),
 		job.JobStatusPending,
-		marshalledArgs,
+		insertResult.Job.ID,
+		applicationArgs,
 		startedByUserID,
 	)
 	var id int64
@@ -63,15 +68,54 @@ func (r *RiverRunner) RunJob(
 		return job.Job{}, err
 	}
 	args.SetJobID(id)
-	_, err = r.client.InsertTx(ctx, tx, args, nil)
+	riverArgs, err := json.Marshal(args)
 	if err != nil {
 		return job.Job{}, err
 	}
+	if _, err := tx.Exec(
+		ctx,
+		"UPDATE river_job SET args = $2 WHERE id = $1",
+		insertResult.Job.ID,
+		riverArgs,
+	); err != nil {
+		return job.Job{}, err
+	}
 	return job.Job{
-		ID:        id,
-		Workflow:  job.Workflow(args.Kind()),
-		Status:    job.JobStatusPending,
-		Arguments: marshalledArgs,
-		StartedBy: meta.Link{ID: startedByUserID},
+		ID:         id,
+		RiverJobID: insertResult.Job.ID,
+		Workflow:   job.Workflow(args.Kind()),
+		Status:     job.JobStatusPending,
+		Arguments:  applicationArgs,
+		StartedBy:  meta.Link{ID: startedByUserID},
 	}, nil
+}
+
+func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
+	tx, err := r.txProvider.CurrentTx()
+	if err != nil {
+		return err
+	}
+	var riverJobID int64
+	var status job.JobStatus
+	if err := tx.QueryRow(
+		ctx,
+		"SELECT river_job_id, status FROM jobs WHERE id = $1 FOR UPDATE",
+		jobID,
+	).Scan(&riverJobID, &status); err != nil {
+		return err
+	}
+	if status != job.JobStatusPending && status != job.JobStatusRunning {
+		return meta.NewConflictError("job is no longer pending or running")
+	}
+	_, err = r.client.JobCancel(ctx, riverJobID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(
+		ctx,
+		"UPDATE jobs SET status = $2, finished_at = NOW() WHERE id = $1",
+		jobID,
+		job.JobStatusCancelled,
+	)
+	return err
 }

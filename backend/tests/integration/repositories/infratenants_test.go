@@ -368,8 +368,8 @@ func (s *InfraTenantRepositorySuite) createUser(username string) int64 {
 func (s *InfraTenantRepositorySuite) createLockJob() int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO jobs (workflow, status, arguments, started_by_user_id)
-		 VALUES ($1, $2, '{}'::jsonb, $3)
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by_user_id)
+		 VALUES ($1, $2, 1, '{}'::jsonb, $3)
 		 RETURNING id`,
 		"apply",
 		"pending",

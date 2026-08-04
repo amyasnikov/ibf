@@ -53,6 +53,7 @@ CREATE TABLE jobs (
     id BIGSERIAL PRIMARY KEY,
     workflow VARCHAR NOT NULL,
     status VARCHAR NOT NULL,
+    river_job_id BIGINT NOT NULL UNIQUE,
     arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
     logs JSONB NOT NULL DEFAULT '[]'::jsonb,
     started_by_user_id BIGINT NOT NULL REFERENCES users(id),

@@ -2,8 +2,10 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/assert"
 
@@ -38,6 +40,29 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	}
 }
 
+func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCancelled},
+	}
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
+	})
+	err := m.Work(
+		context.Background(),
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(context.Context) error {
+			t.Fatal("cancelled application job must not execute")
+			return nil
+		},
+	)
+
+	assert.Error(t, err)
+	assert.True(t, errors.Is(err, river.ErrJobCancelledRemotely))
+	assert.Equal(t, domainjob.JobStatusCancelled, repo.jb.Status)
+}
+
 type fakeMiddlewareJobUoW struct {
 	jobRepo repository.JobRepository
 }
@@ -69,15 +94,6 @@ func (f *fakeMiddlewareJobRepo) GetByID(ctx context.Context, id int64) (domainjo
 func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
 	f.jb = jb
 	return nil
-}
-
-func (f *fakeMiddlewareJobRepo) StartNew(
-	ctx context.Context,
-	_ int64,
-	wf domainjob.Workflow,
-	arguments []byte,
-) (domainjob.Job, error) {
-	panic("StartNew not implemented")
 }
 
 func (f *fakeMiddlewareJobRepo) GetDeletePreview(

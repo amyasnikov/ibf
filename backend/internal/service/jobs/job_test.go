@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -177,6 +178,9 @@ func TestJobService_Delete(t *testing.T) {
 	ctx := context.Background()
 	deletedID := int64(0)
 	repo := fakeJobRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+			return domainjob.Job{ID: id, Status: domainjob.JobStatusCompleted}, nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
@@ -195,6 +199,9 @@ func TestJobService_DeletePropagatesError(t *testing.T) {
 
 	ctx := context.Background()
 	repo := fakeJobRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
+			return domainjob.Job{ID: id, Status: domainjob.JobStatusCompleted}, nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			return errors.New("delete failed")
 		},
@@ -204,4 +211,129 @@ func TestJobService_DeletePropagatesError(t *testing.T) {
 
 	err := service.Delete(ctx, jobSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "delete failed")
+}
+
+func TestJobService_DeleteRejectsActiveJob(t *testing.T) {
+	t.Parallel()
+
+	repo := fakeJobRepo{
+		getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+			return domainjob.Job{Status: domainjob.JobStatusRunning}, nil
+		},
+	}
+	svc := NewJobService(
+		fakeWithJobUoW(fakeJobUoW{jobRepo: repo}, nil),
+		fakeWithJobUoW(fakeJobUoW{jobRepo: repo}, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	err := svc.Delete(context.Background(), jobSuperuserCaller, 1)
+	assert.Error(t, err)
+}
+
+func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		workflow  domainjob.Workflow
+		arguments string
+		entityID  int64
+		setRepo   func(*fakeJobUoW, func(context.Context, int64, int64) (bool, error))
+	}{
+		{
+			name:      "data source",
+			workflow:  domainjob.WorkflowDSSync,
+			arguments: `{"data_source_id":11}`,
+			entityID:  11,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.dataSourceRepo = fakeDataSourceRepo{clearFunc: clear}
+			},
+		},
+		{
+			name:      "provider type",
+			workflow:  domainjob.WorkflowProviderTypeSchemaSync,
+			arguments: `{"provider_type_id":12}`,
+			entityID:  12,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.providerTypeRepo = fakeProviderTypeRepo{clearFunc: clear}
+			},
+		},
+		{
+			name:      "tenant calc diff",
+			workflow:  domainjob.WorkflowCalcDiff,
+			arguments: `{"tenant_id":13}`,
+			entityID:  13,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.infraTenantRepo = fakeInfraTenantRepo{clearFunc: clear}
+			},
+		},
+		{
+			name:      "tenant apply",
+			workflow:  domainjob.WorkflowApply,
+			arguments: `{"tenant_id":14}`,
+			entityID:  14,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.infraTenantRepo = fakeInfraTenantRepo{clearFunc: clear}
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			item := domainjob.Job{
+				ID:        10,
+				Workflow:  test.workflow,
+				Status:    domainjob.JobStatusRunning,
+				Arguments: []byte(test.arguments),
+				StartedBy: meta.Link{ID: 5},
+			}
+			repo := fakeJobRepo{
+				getByIDFunc: func(context.Context, int64) (domainjob.Job, error) { return item, nil },
+			}
+			uow := fakeJobUoW{
+				jobRepo: repo,
+				jobCanceller: fakeJobCanceller{cancelFunc: func(_ context.Context, id int64) error {
+					assert.Equal(t, item.ID, id)
+					return nil
+				}},
+			}
+			test.setRepo(&uow, func(_ context.Context, entityID, jobID int64) (bool, error) {
+				assert.Equal(t, test.entityID, entityID)
+				assert.Equal(t, item.ID, jobID)
+				return true, nil
+			})
+			svc := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
+
+			err := svc.Cancel(context.Background(), user.User{ID: item.StartedBy.ID}, item.ID)
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestJobService_CancelRejectsUnauthorizedAndTerminalJobs(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name   string
+		caller user.User
+		status domainjob.JobStatus
+	}{
+		{name: "other user", caller: user.User{ID: 6}, status: domainjob.JobStatusRunning},
+		{name: "completed", caller: user.User{ID: 5}, status: domainjob.JobStatusCompleted},
+		{name: "cancelled", caller: user.User{ID: 5}, status: domainjob.JobStatusCancelled},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			repo := fakeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+				return domainjob.Job{ID: 10, Status: test.status, StartedBy: meta.Link{ID: 5}}, nil
+			}}
+			uow := fakeJobUoW{jobRepo: repo}
+			svc := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
+
+			err := svc.Cancel(context.Background(), test.caller, 10)
+			assert.Error(t, err)
+		})
+	}
 }

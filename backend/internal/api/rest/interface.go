@@ -62,6 +62,7 @@ type jobService interface {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) (service.ListContainer[jobs.Job], error)
+	Cancel(ctx context.Context, caller user.User, id int64) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }

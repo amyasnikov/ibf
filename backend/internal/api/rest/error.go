@@ -36,6 +36,7 @@ var errorCodes = map[meta.ErrorKind]int{
 	meta.ErrorKindAuthorization:   http.StatusForbidden,
 	meta.ErrorKindDeletionBlocked: http.StatusConflict,
 	meta.ErrorKindEntityLocked:    http.StatusConflict,
+	meta.ErrorKindConflict:        http.StatusConflict,
 	ErrorKindMalformed:            http.StatusBadRequest,
 	ErrorKindUnspecified:          http.StatusBadRequest,
 	ErrorKindNotFound:             http.StatusNotFound,

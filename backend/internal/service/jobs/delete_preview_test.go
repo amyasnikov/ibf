@@ -26,7 +26,7 @@ func TestJobService_DeletePreview(t *testing.T) {
 	repo := fakeJobRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 			assert.Equal(t, int64(10), id)
-			return domainjob.Job{ID: id, Workflow: domainjob.WorkflowDSSync}, nil
+			return domainjob.Job{ID: id, Workflow: domainjob.WorkflowDSSync, Status: domainjob.JobStatusCompleted}, nil
 		},
 		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 			assert.Equal(t, int64(10), id)

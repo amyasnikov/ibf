@@ -226,9 +226,13 @@ related-block search cannot return blocks from another template.
 
 ## Jobs
 
+Only a job's author or a superuser may cancel it. Cancellation is available while the job is pending
+or running. Jobs can be deleted only after reaching a terminal status.
+
 ```
 GET    /api/v1/jobs                               # list jobs
 GET    /api/v1/jobs/:id                           # read job (status, logs)
+POST   /api/v1/jobs/:id/cancel                    # cancel a pending or running job
 GET    /api/v1/jobs/:id/delete-preview            # preview deletion impact
 DELETE /api/v1/jobs/:id
 ```

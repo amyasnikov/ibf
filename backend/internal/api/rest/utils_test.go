@@ -78,6 +78,13 @@ func TestHandleError(t *testing.T) {
 			wantDetail:   "data source is used",
 		},
 		{
+			name:         "conflict error",
+			err:          meta.NewConflictError("job is not pending or running"),
+			wantStatus:   http.StatusConflict,
+			wantCategory: meta.ErrorKindConflict,
+			wantDetail:   "job is not pending or running",
+		},
+		{
 			name: "entity locked error",
 			err: meta.EntityLockedError{
 				Entity:   meta.EntityTypeInfraTenant,

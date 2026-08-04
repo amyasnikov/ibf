@@ -14,6 +14,7 @@ const (
 	ErrorKindAuthorization   ErrorKind = "authorization"
 	ErrorKindDeletionBlocked ErrorKind = "deletion_blocked"
 	ErrorKindEntityLocked    ErrorKind = "entity_locked"
+	ErrorKindConflict        ErrorKind = "conflict"
 )
 
 // JSON schema validation error
@@ -192,6 +193,10 @@ func NewDeletionBlockedError(message string) SimpleError {
 		Message: message,
 		Kind:    ErrorKindDeletionBlocked,
 	}
+}
+
+func NewConflictError(message string) SimpleError {
+	return SimpleError{Message: message, Kind: ErrorKindConflict}
 }
 
 func (e EntityLockedError) Error() string {

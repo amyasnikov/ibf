@@ -73,7 +73,40 @@ func (s *JobService) Delete(ctx context.Context, caller user.User, id int64) err
 		return err
 	}
 	return s.withUoWTX(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !item.Terminated() {
+			return meta.NewDeletionBlockedError("job cannot be deleted until it is terminated")
+		}
 		return uow.JobRepo().Delete(ctx, id)
+	})
+}
+
+func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) error {
+	return s.withUoWTX(ctx, func(uow JobUoW) error {
+		item, err := uow.JobRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if caller.ID != item.StartedBy.ID && !caller.IsSuperuser {
+			return meta.NewAuthorizationError("only the job author or a superuser can cancel this job")
+		}
+		if item.Status != domainjob.JobStatusPending && item.Status != domainjob.JobStatusRunning {
+			return meta.NewConflictError("job is not pending or running")
+		}
+		releaseTarget, err := entityReleaser(item)
+		if err != nil {
+			return err
+		}
+		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
+			return err
+		}
+		if err := releaseTarget(ctx, uow); err != nil {
+			return err
+		}
+		return nil
 	})
 }
 
@@ -93,6 +126,12 @@ func (s *JobService) DeletePreview(
 		impact, err := uow.JobRepo().GetDeletePreview(ctx, id)
 		if err != nil {
 			return err
+		}
+		if !item.Terminated() {
+			impact.PreventingDeletion.Entities = append(impact.PreventingDeletion.Entities, meta.DeletePreviewEntity{
+				Entity: meta.EntityTypeJob,
+				Items:  []meta.Link{item.AsLink()},
+			})
 		}
 		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{

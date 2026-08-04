@@ -50,6 +50,7 @@ The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb` defaults 
 
 ## Working Rules
 
+- You're using go 1.26, don't hesitate to use all the new features it has
 - Don't ever try to do duct tape stuff or something similar. Always write production-quality code that is going to pass strict review.
 - Don't plumb the code with a lot of private helper functions. Most of them are trash that you tried to hide instead of doing proper code design. One line helper is ALWAYS trash. Helper that compares something to nil (3 LoC ususally) is likely trash as well. Although the helpers may exist and take place, think twice before using them.
 - Do not write long functions in production code. If a function does not fit the screen (50 LoC), you should refactor it. Tests are out of scope.
