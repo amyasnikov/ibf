@@ -18,7 +18,17 @@ type contextKey string
 
 const loggerContextKey contextKey = "logger"
 
-var ErrJob = errors.New("job error")
+type handledJobError struct {
+	cause error
+}
+
+func (e *handledJobError) Error() string {
+	return e.cause.Error()
+}
+
+func (e *handledJobError) Unwrap() error {
+	return e.cause
+}
 
 // Wraps job execution with Job DB object. Inserts logger into context.
 type JobLogMiddleware struct {
@@ -38,25 +48,28 @@ func (m *JobLogMiddleware) Work(
 	doInner func(ctx context.Context) error,
 ) error {
 	slog.Info("Job started", "river_job_id", job.ID, "kind", job.Kind, "args", string(job.EncodedArgs))
-	var err error
-	if txErr := m.withUoWTX(ctx, func(db JobUoW) error {
-		e := m.work(ctx, job, doInner, db)
-		if e != nil && errors.Is(e, ErrJob) {
-			err = e
+	var jobErr *handledJobError
+	if err := m.withUoWTX(ctx, func(db JobUoW) error {
+		workErr := m.work(ctx, job, doInner, db)
+		if errors.As(workErr, &jobErr) {
 			return nil
 		}
-		return e
-	}); txErr != nil {
-		return txErr
+		return workErr
+	}); err != nil {
+		slog.Error("Job middleware failed", "river_job_id", job.ID, "error", err)
+		if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
+			return river.JobCancel(river.ErrJobCancelledRemotely)
+		}
+		return nil
 	}
-	if errors.Is(err, river.ErrJobCancelledRemotely) {
-		return river.JobCancel(err)
-	}
-	if err != nil {
-		slog.Error("Job failed", "river_job_id", job.ID, "error", err)
-	} else {
+	if jobErr == nil {
 		slog.Info("Job completed", "river_job_id", job.ID)
+		return nil
 	}
+	if errors.Is(jobErr, river.ErrJobCancelledRemotely) {
+		return river.JobCancel(jobErr)
+	}
+	slog.Error("Job failed", "river_job_id", job.ID, "error", jobErr)
 	return nil // do not retry
 }
 
@@ -71,23 +84,21 @@ func (m *JobLogMiddleware) work(
 	if err != nil {
 		return err
 	}
+	if dbJob.Status == jobs.JobStatusCancelled || errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
+		return &handledJobError{cause: river.ErrJobCancelledRemotely}
+	}
 	logger := &jobs.JobLogger{}
 	ctx = context.WithValue(ctx, loggerContextKey, logger)
 	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
+	jobErr := doInner(ctx)
 	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return m.cancelJob(ctx, db, dbJob, logger)
+		return &handledJobError{cause: river.ErrJobCancelledRemotely}
 	}
-	if jobErr := doInner(ctx); jobErr != nil {
-		if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-			return m.cancelJob(ctx, db, dbJob, logger)
-		}
+	if jobErr != nil {
 		if err := m.failJob(ctx, db, dbJob, logger, jobErr); err != nil {
 			return err
 		}
-		return fmt.Errorf("%w: %w", ErrJob, jobErr)
-	}
-	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return m.cancelJob(ctx, db, dbJob, logger)
+		return &handledJobError{cause: jobErr}
 	}
 	return m.completeJob(ctx, db, dbJob, logger)
 }
@@ -101,29 +112,13 @@ func (m *JobLogMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64
 		return jobs.Job{}, err
 	}
 	if job.Status == jobs.JobStatusCancelled {
-		return jobs.Job{}, river.JobCancel(river.ErrJobCancelledRemotely)
+		return job, nil
 	}
 	job.Start()
 	if err := db.JobRepo().Update(ctx, job); err != nil {
 		return jobs.Job{}, err
 	}
 	return job, nil
-}
-
-func (m *JobLogMiddleware) cancelJob(
-	ctx context.Context,
-	db JobUoW,
-	dbJob jobs.Job,
-	logger *jobs.JobLogger,
-) error {
-	if logger != nil {
-		dbJob.Logs = append(dbJob.Logs, logger.Logs()...)
-	}
-	dbJob.Cancel()
-	if err := db.JobRepo().Update(ctx, dbJob); err != nil {
-		return err
-	}
-	return fmt.Errorf("%w: %w", ErrJob, river.ErrJobCancelledRemotely)
 }
 
 func (m *JobLogMiddleware) extractJobID(job *rivertype.JobRow) int64 {

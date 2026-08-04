@@ -44,19 +44,17 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCancelled},
 	}
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
 	})
-	ctx, cancel := context.WithCancelCause(context.Background())
-	cancel(river.ErrJobCancelledRemotely)
-
 	err := m.Work(
-		ctx,
+		context.Background(),
 		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(context.Context) error {
-			return context.Canceled
+			t.Fatal("cancelled application job must not execute")
+			return nil
 		},
 	)
 

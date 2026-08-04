@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/joblock"
 )
 
 type JobService struct {
@@ -98,60 +96,18 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 		if item.Status != domainjob.JobStatusPending && item.Status != domainjob.JobStatusRunning {
 			return meta.NewConflictError("job is not pending or running")
 		}
-		target, err := jobLockTargetFor(item)
+		releaseTarget, err := entityReleaser(item)
 		if err != nil {
 			return err
 		}
 		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
 			return err
 		}
-		if err := target.release(ctx, uow, item.ID); err != nil {
+		if err := releaseTarget(ctx, uow); err != nil {
 			return err
 		}
 		return nil
 	})
-}
-
-type jobLockTarget struct {
-	workflow domainjob.Workflow
-	entityID int64
-}
-
-func jobLockTargetFor(item domainjob.Job) (jobLockTarget, error) {
-	var args struct {
-		DataSourceID   int64 `json:"data_source_id"`
-		ProviderTypeID int64 `json:"provider_type_id"`
-		TenantID       int64 `json:"tenant_id"`
-	}
-	if err := item.UnmarshalArgs(&args); err != nil {
-		return jobLockTarget{}, fmt.Errorf("unmarshal job arguments: %w", err)
-	}
-	switch item.Workflow {
-	case domainjob.WorkflowDSSync:
-		return jobLockTarget{workflow: item.Workflow, entityID: args.DataSourceID}, nil
-	case domainjob.WorkflowProviderTypeSchemaSync:
-		return jobLockTarget{workflow: item.Workflow, entityID: args.ProviderTypeID}, nil
-	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApply:
-		return jobLockTarget{workflow: item.Workflow, entityID: args.TenantID}, nil
-	default:
-		return jobLockTarget{}, nil
-	}
-}
-
-func (t jobLockTarget) release(ctx context.Context, uow JobUoW, jobID int64) error {
-	if t.entityID == 0 {
-		return nil
-	}
-	switch t.workflow {
-	case domainjob.WorkflowDSSync:
-		return joblock.Release(ctx, joblock.DataSourceLocker(uow.DataSourceRepo()), t.entityID, jobID)
-	case domainjob.WorkflowProviderTypeSchemaSync:
-		return joblock.Release(ctx, joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), t.entityID, jobID)
-	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApply:
-		return joblock.Release(ctx, joblock.InfraTenantLocker(uow.InfraTenantRepo()), t.entityID, jobID)
-	default:
-		return nil
-	}
 }
 
 func (s *JobService) DeletePreview(
