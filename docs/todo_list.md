@@ -8,7 +8,7 @@
 * Datafile validation should prevent creating a file with path which includes another file implying it's a folder
     E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
 * Destroy some or all blocks, add destroy button
-
+* check for list api for all the entities. Perhaps there are excessive fields which should be excluded from the list api
 
 ## Big features
 

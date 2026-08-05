@@ -207,7 +207,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	assert.Equal(t, tenantID, clearedTenant)
 }
 
-func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
+func TestApplyServiceApplyRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -217,6 +217,10 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		{ID: 2, Status: domainblock.BlockStatusNew},
 		{ID: 3, Status: domainblock.BlockStatusChanged},
 	})
+	diff := portsiac.Diff{
+		Text:        "plan: 1 to change",
+		DirtyBlocks: mapset.NewSet[int64](1),
+	}
 	var (
 		clearedTenant int64
 		clearedJobID  int64
@@ -261,7 +265,7 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
 		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
-			return fn(fakeIaCAdapter{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
+			return fn(fakeIaCAdapter{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
 
@@ -272,14 +276,20 @@ func TestApplyServiceApplySavesStateAndMarksBlocksApplied(t *testing.T) {
 	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
-	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, savedFields)
+	assert.Equal(t, diff.Text, savedTenant.LastDiff)
+	require.NotNil(t, savedTenant.LastDiffAt)
+	assert.Equal(t, []repository.InfraTenantField{
+		repository.InfraTenantFieldState,
+		repository.InfraTenantFieldLastDiff,
+		repository.InfraTenantFieldLastDiffAt,
+	}, savedFields)
 	require.Len(t, updatedBlocks, 2)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
 	for _, block := range updatedBlocks {
 		gotStatuses[block.ID] = block.Status
 	}
 	assert.Equal(t, map[int64]domainblock.BlockStatus{
-		2: domainblock.BlockStatusApplied,
+		1: domainblock.BlockStatusChanged,
 		3: domainblock.BlockStatusApplied,
 	}, gotStatuses)
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)

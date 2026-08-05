@@ -46,18 +46,7 @@ func (s *ApplyService) Apply(ctx context.Context, tenantID int64, blockIDs []int
 			if err != nil {
 				return err
 			}
-
-			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-				if err := uow.InfraTenantRepo().Update(
-					ctx,
-					nil,
-					tenant.InfraTenant,
-					repository.InfraTenantFieldState,
-				); err != nil {
-					return err
-				}
-				return s.updateBlockStatusesFromApply(ctx, uow, tenant, blockIDs)
-			})
+			return s.refreshDiff(ctx, tenant, blockIDs)
 		},
 	)
 }
@@ -67,37 +56,41 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []
 		ctx,
 		tenantID,
 		func(tenant domaininfra.FullInfraTenant) error {
-			var diff portsiac.Diff
-			err := s.withAdapter(
-				tenant.Infra,
-				func(adapter portsiac.IaCAdapter) error {
-					var err error
-					diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
-					return err
-				},
-			)
-			if err != nil {
-				return err
-			}
-
-			return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-				now := time.Now().UTC()
-				tenant.LastDiff = diff.Text
-				tenant.LastDiffAt = &now
-				if err := uow.InfraTenantRepo().Update(
-					ctx,
-					nil,
-					tenant.InfraTenant,
-					repository.InfraTenantFieldState,
-					repository.InfraTenantFieldLastDiff,
-					repository.InfraTenantFieldLastDiffAt,
-				); err != nil {
-					return err
-				}
-				return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
-			})
+			return s.refreshDiff(ctx, tenant, blockIDs)
 		},
 	)
+}
+
+func (s *ApplyService) refreshDiff(
+	ctx context.Context,
+	tenant domaininfra.FullInfraTenant,
+	blockIDs []int64,
+) error {
+	var diff portsiac.Diff
+	if err := s.withAdapter(tenant.Infra, func(adapter portsiac.IaCAdapter) error {
+		var err error
+		diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
+		return err
+	}); err != nil {
+		return err
+	}
+
+	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		now := time.Now().UTC()
+		tenant.LastDiff = diff.Text
+		tenant.LastDiffAt = &now
+		if err := uow.InfraTenantRepo().Update(
+			ctx,
+			nil,
+			tenant.InfraTenant,
+			repository.InfraTenantFieldState,
+			repository.InfraTenantFieldLastDiff,
+			repository.InfraTenantFieldLastDiffAt,
+		); err != nil {
+			return err
+		}
+		return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
+	})
 }
 
 func (s *ApplyService) withOwnedTenant(
@@ -167,28 +160,6 @@ func (s *ApplyService) updateBlockStatusesFromDiff(
 		default:
 			continue
 		}
-		blocksToUpdate = append(blocksToUpdate, block)
-	}
-	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
-}
-
-func (s *ApplyService) updateBlockStatusesFromApply(
-	ctx context.Context,
-	uow InfraTenantUoW,
-	tenant domaininfra.FullInfraTenant,
-	blockIDs []int64,
-) error {
-	scopedBlocks, err := scopedTenantBlocks(tenant, blockIDs)
-	if err != nil {
-		return err
-	}
-	blocksToUpdate := []domainblock.Block{}
-	for i := range scopedBlocks {
-		block := scopedBlocks[i]
-		if block.Status == domainblock.BlockStatusApplied {
-			continue
-		}
-		block.Status = domainblock.BlockStatusApplied
 		blocksToUpdate = append(blocksToUpdate, block)
 	}
 	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
