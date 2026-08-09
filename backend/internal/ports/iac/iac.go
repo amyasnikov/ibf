@@ -11,12 +11,14 @@ import (
 
 type Diff struct {
 	Text        string
+	Digest      []byte
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
 }
 
 type IaCAdapter interface {
 	GetDiff(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) (Diff, error)
 	Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error
+	ApplyVerified(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64, expectedDigest []byte) error
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 

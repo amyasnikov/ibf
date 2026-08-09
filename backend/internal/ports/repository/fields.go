@@ -10,6 +10,7 @@ type InfraField string
 type InfraTenantField string
 type BlockTemplateField string
 type BlockField string
+type JobField string
 
 var (
 	UserFieldEmail       UserField = "email"
@@ -45,8 +46,12 @@ var (
 	InfraTenantFieldGrantedTo       InfraTenantField = "granted_to"
 	InfraTenantFieldDefaultProvider InfraTenantField = "default_provider_id"
 	InfraTenantFieldState           InfraTenantField = "state"
-	InfraTenantFieldLastDiff        InfraTenantField = "last_diff"
-	InfraTenantFieldLastDiffAt      InfraTenantField = "last_diff_at"
+
+	JobFieldStatus     JobField = "status"
+	JobFieldLogs       JobField = "logs"
+	JobFieldStartedAt  JobField = "started_at"
+	JobFieldFinishedAt JobField = "finished_at"
+	JobFieldOutput     JobField = "output"
 
 	BlockTemplateFieldName                BlockTemplateField = "name"
 	BlockTemplateFieldFormFields          BlockTemplateField = "form_fields"
@@ -111,8 +116,6 @@ var AllInfraTenantUpdateFields []InfraTenantField = []InfraTenantField{
 	InfraTenantFieldGrantedTo,
 	InfraTenantFieldDefaultProvider,
 	InfraTenantFieldState,
-	InfraTenantFieldLastDiff,
-	InfraTenantFieldLastDiffAt,
 }
 
 var AllBlockTemplateUpdateFields []BlockTemplateField = []BlockTemplateField{

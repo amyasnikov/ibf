@@ -36,9 +36,11 @@ func (w *CalcDiffWorker) Work(ctx context.Context, jb *river.Job[CalcDiffArgs]) 
 }
 
 type ApplyArgs struct {
-	JobID    int64   `json:"job_id,omitempty"`
-	TenantID int64   `json:"tenant_id"`
-	BlockIDs []int64 `json:"block_ids"`
+	JobID     int64   `json:"job_id,omitempty"`
+	TenantID  int64   `json:"tenant_id"`
+	BlockIDs  []int64 `json:"block_ids"`
+	PlanJobID int64   `json:"plan_job_id"`
+	Digest    []byte  `json:"digest"`
 }
 
 func (a ApplyArgs) Kind() string {
@@ -59,5 +61,5 @@ func NewApplyWorker(applyService tenantApplyService) *ApplyWorker {
 }
 
 func (w *ApplyWorker) Work(ctx context.Context, jb *river.Job[ApplyArgs]) error {
-	return w.applyService.Apply(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
+	return w.applyService.ApplyPlanned(ctx, jb.Args.TenantID, jb.Args.BlockIDs, jb.Args.Digest)
 }

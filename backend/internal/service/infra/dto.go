@@ -72,6 +72,10 @@ type InfraTenantApplyRequest struct {
 	BlockIDs []int64 `json:"block_ids" binding:"omitempty,dive,gt=0"`
 }
 
+type InfraTenantApplyPlannedRequest struct {
+	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
+}
+
 type InfraTenant struct {
 	ID              int64           `json:"id"`
 	Infra           meta.Link       `json:"infra"`
@@ -80,8 +84,6 @@ type InfraTenant struct {
 	Name            string          `json:"name"`
 	Deduplicator    string          `json:"deduplicator"`
 	State           json.RawMessage `json:"state,omitempty" swaggertype:"object"`
-	LastDiff        string          `json:"last_diff"`
-	LastDiffAt      *time.Time      `json:"last_diff_at"`
 	LockedByJob     meta.Link       `json:"locked_by_job"`
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`

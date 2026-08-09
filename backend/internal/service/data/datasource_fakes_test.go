@@ -90,7 +90,7 @@ func (f fakeDataSourceJobRepo) GetByID(ctx context.Context, id int64) (domainjob
 	panic("GetByID not implemented")
 }
 
-func (f fakeDataSourceJobRepo) Update(context.Context, domainjob.Job) error {
+func (f fakeDataSourceJobRepo) Update(context.Context, domainjob.Job, ...repository.JobField) error {
 	panic("Update not implemented")
 }
 

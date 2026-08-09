@@ -198,25 +198,25 @@ func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
 	}))
 }
 
-// apply schedules tenant apply.
+// applyPlanned schedules a verified tenant apply.
 //
-// @Summary Schedule tenant apply
+// @Summary Schedule planned tenant apply
 // @Tags tenants
 // @Accept json
 // @Produce json
 // @Param id path int true "Tenant ID"
-// @Param request body infra.InfraTenantApplyRequest false "Block filter"
+// @Param request body infra.InfraTenantApplyPlannedRequest true "Diff job"
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/apply [post]
-func (ctrl *InfraTenantController) apply(r gin.IRouter) {
-	r.POST("/tenants/:id/apply", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		var request infra.InfraTenantApplyRequest
-		if err := bindOptionalJSON(c, &request); err != nil {
+// @Router /tenants/{id}/applyplanned [post]
+func (ctrl *InfraTenantController) applyPlanned(r gin.IRouter) {
+	r.POST("/tenants/:id/applyplanned", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraTenantApplyPlannedRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		job, err := ctrl.svc.ScheduleApply(c.Request.Context(), caller, id, request.BlockIDs)
+		job, err := ctrl.svc.ScheduleApplyPlanned(c.Request.Context(), caller, id, request.PlanJobID)
 		if err != nil {
 			return err
 		}
@@ -233,5 +233,5 @@ func (ctrl *InfraTenantController) Register(r gin.IRouter) {
 	ctrl.delete(r)
 	ctrl.deletePreview(r)
 	ctrl.calcDiff(r)
-	ctrl.apply(r)
+	ctrl.applyPlanned(r)
 }

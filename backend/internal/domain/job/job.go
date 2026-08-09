@@ -46,6 +46,7 @@ type Job struct {
 	RiverJobID int64
 	Workflow   Workflow
 	Arguments  []byte
+	Output     []byte
 	Logs       []LogMessage
 	Status     JobStatus
 	StartedBy  meta.Link

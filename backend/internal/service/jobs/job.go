@@ -161,14 +161,13 @@ func mapJobs(items []domainjob.Job) ([]Job, error) {
 // MapJob converts a domain job to a Job DTO.
 // Exported for use by the data package (DataSourceService.ScheduleSync).
 func MapJob(item domainjob.Job) (Job, error) {
-	args := map[string]any{}
-	if len(item.Arguments) > 0 {
-		if err := json.Unmarshal(item.Arguments, &args); err != nil {
-			return Job{}, errors.New("failed to unmarshal job arguments")
-		}
+	args, err := unmarshalJobObject(item.Arguments, "arguments")
+	if err != nil {
+		return Job{}, err
 	}
-	if args == nil {
-		args = map[string]any{}
+	output, err := unmarshalJobObject(item.Output, "output")
+	if err != nil {
+		return Job{}, err
 	}
 	logs := make([]LogMessage, len(item.Logs))
 	for i, log := range item.Logs {
@@ -184,9 +183,23 @@ func MapJob(item domainjob.Job) (Job, error) {
 		Workflow:   string(item.Workflow),
 		Status:     string(item.Status),
 		Arguments:  args,
+		Output:     output,
 		Logs:       logs,
 		StartedBy:  item.StartedBy,
 		StartedAt:  item.StartedAt,
 		FinishedAt: item.FinishedAt,
 	}, nil
+}
+
+func unmarshalJobObject(raw []byte, field string) (map[string]any, error) {
+	value := map[string]any{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, errors.New("failed to unmarshal job " + field)
+		}
+	}
+	if value == nil {
+		value = map[string]any{}
+	}
+	return value, nil
 }

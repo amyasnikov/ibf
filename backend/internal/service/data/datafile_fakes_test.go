@@ -283,7 +283,7 @@ func (f fakeDataFileJobRepo) GetByID(ctx context.Context, id int64) (domainjob.J
 	panic("GetByID not implemented")
 }
 
-func (f fakeDataFileJobRepo) Update(context.Context, domainjob.Job) error {
+func (f fakeDataFileJobRepo) Update(context.Context, domainjob.Job, ...repository.JobField) error {
 	panic("Update not implemented")
 }
 

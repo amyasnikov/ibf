@@ -144,6 +144,7 @@ func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
 
 type fakeInfraTenantJobRepo struct {
 	getByIDFunc func(ctx context.Context, id int64) (domainjob.Job, error)
+	updateFunc  func(ctx context.Context, job domainjob.Job, fields ...repository.JobField) error
 }
 
 func (f fakeInfraTenantJobRepo) Count(context.Context, ...repository.QueryOption) (int, error) {
@@ -164,8 +165,11 @@ func (f fakeInfraTenantJobRepo) GetByID(ctx context.Context, id int64) (domainjo
 	panic("GetByID not implemented")
 }
 
-func (f fakeInfraTenantJobRepo) Update(context.Context, domainjob.Job) error {
-	panic("Update not implemented")
+func (f fakeInfraTenantJobRepo) Update(ctx context.Context, job domainjob.Job, fields ...repository.JobField) error {
+	if f.updateFunc != nil {
+		return f.updateFunc(ctx, job, fields...)
+	}
+	return nil
 }
 
 func (f fakeInfraTenantJobRepo) GetDeletePreview(context.Context, int64) (meta.DeletePreviewImpact, error) {

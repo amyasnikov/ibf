@@ -1,8 +1,11 @@
 package infra
 
 import (
+	"bytes"
 	"context"
-	"time"
+	"encoding/json"
+	"errors"
+	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
@@ -20,6 +23,12 @@ type ApplyService struct {
 	withAdapter portsiac.WithIaCAdapter
 }
 
+type DiffJobOutput struct {
+	Text          string  `json:"text"`
+	Digest        []byte  `json:"digest"`
+	DirtyBlockIDs []int64 `json:"dirty_block_ids"`
+}
+
 func NewApplyService(
 	withUoW withInfraTenantUoW,
 	withUoWTX withInfraTenantUoW,
@@ -32,21 +41,30 @@ func NewApplyService(
 	}
 }
 
-func (s *ApplyService) Apply(ctx context.Context, tenantID int64, blockIDs []int64) error {
+func (s *ApplyService) ApplyPlanned(
+	ctx context.Context,
+	tenantID int64,
+	blockIDs []int64,
+	digest []byte,
+) error {
 	return s.withOwnedTenant(
 		ctx,
 		tenantID,
 		func(tenant domaininfra.FullInfraTenant) error {
+			stateBefore := bytes.Clone(tenant.State)
 			err := s.withAdapter(
 				tenant.Infra,
 				func(adapter portsiac.IaCAdapter) error {
-					return adapter.Apply(ctx, &tenant, blockIDs)
+					return adapter.ApplyVerified(ctx, &tenant, blockIDs, digest)
 				},
 			)
 			if err != nil {
-				return err
+				if bytes.Equal(stateBefore, tenant.State) {
+					return err
+				}
+				return errors.Join(err, s.persistState(ctx, tenant))
 			}
-			return s.refreshDiff(ctx, tenant, blockIDs)
+			return s.refreshDiff(ctx, tenant, blockIDs, false)
 		},
 	)
 }
@@ -56,7 +74,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []
 		ctx,
 		tenantID,
 		func(tenant domaininfra.FullInfraTenant) error {
-			return s.refreshDiff(ctx, tenant, blockIDs)
+			return s.refreshDiff(ctx, tenant, blockIDs, true)
 		},
 	)
 }
@@ -65,6 +83,7 @@ func (s *ApplyService) refreshDiff(
 	ctx context.Context,
 	tenant domaininfra.FullInfraTenant,
 	blockIDs []int64,
+	saveOutput bool,
 ) error {
 	var diff portsiac.Diff
 	if err := s.withAdapter(tenant.Infra, func(adapter portsiac.IaCAdapter) error {
@@ -76,20 +95,47 @@ func (s *ApplyService) refreshDiff(
 	}
 
 	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		now := time.Now().UTC()
-		tenant.LastDiff = diff.Text
-		tenant.LastDiffAt = &now
 		if err := uow.InfraTenantRepo().Update(
 			ctx,
 			nil,
 			tenant.InfraTenant,
 			repository.InfraTenantFieldState,
-			repository.InfraTenantFieldLastDiff,
-			repository.InfraTenantFieldLastDiffAt,
 		); err != nil {
 			return err
 		}
-		return s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs)
+		if err := s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs); err != nil {
+			return err
+		}
+		if !saveOutput {
+			return nil
+		}
+		output, err := diffJobOutput(diff)
+		if err != nil {
+			return err
+		}
+		return uow.JobRepo().
+			Update(ctx, domainjob.Job{ID: domainjob.JobIDFromContext(ctx), Output: output}, repository.JobFieldOutput)
+	})
+}
+
+func (s *ApplyService) persistState(ctx context.Context, tenant domaininfra.FullInfraTenant) error {
+	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		return uow.InfraTenantRepo().Update(
+			ctx,
+			nil,
+			tenant.InfraTenant,
+			repository.InfraTenantFieldState,
+		)
+	})
+}
+
+func diffJobOutput(diff portsiac.Diff) ([]byte, error) {
+	dirtyBlockIDs := diff.DirtyBlocks.ToSlice()
+	slices.Sort(dirtyBlockIDs)
+	return json.Marshal(DiffJobOutput{
+		Text:          diff.Text,
+		Digest:        diff.Digest,
+		DirtyBlockIDs: dirtyBlockIDs,
 	})
 }
 

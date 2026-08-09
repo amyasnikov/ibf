@@ -168,8 +168,7 @@ DELETE /api/v1/blocktemplates/:id                 # delete block template
 Dependent on Infra. Granted to a Team. List is public.
 Create payloads use `infra` for the infra ID and optional `granted_to` for the grantee team ID.
 Read payloads expose `infra` and `granted_to` as relation links; `granted_to` is `null` when
-the tenant is not granted to a team. Tenant payloads do not include `state` or `blocks`.
-Read payloads include read-only `last_diff` and nullable `last_diff_at`.
+the tenant is not granted to a team. Tenant payloads do not include `state`, `blocks`, or diff output.
 Use `infra_id` to filter the top-level tenant list by infra.
 
 Create:
@@ -187,10 +186,11 @@ Reads and delete previews are not blocked. There is no background cleanup job; e
 are removed when a lock is acquired or checked. Blocked writes return `409 Conflict` with
 category `entity_locked` and lock details in `extra`.
 
-Calc diff and apply are background jobs. The optional request body is
-`{"block_ids":[10,20]}`. Omitted or `null` `block_ids` means all blocks; `[]`
-means no blocks. Triggering these jobs requires infra ownership or the team
-granted access to the tenant. The response is the created job; poll `/api/v1/jobs/:id`.
+Calc diff and planned apply are background jobs. Calc diff accepts an optional
+`{"block_ids":[10,20]}` body; omitted or `null` means all blocks and `[]` means no
+blocks. Planned apply requires `{"plan_job_id":123}` for a completed diff job of the
+same tenant. Triggering these jobs requires infra ownership or the team granted access
+to the tenant. The response is the created job; poll `/api/v1/jobs/:id` for diff output.
 
 ```
 GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
@@ -200,7 +200,7 @@ PATCH  /api/v1/tenants/:id                        # update tenant
 GET    /api/v1/tenants/:id/delete-preview         # preview deletion impact
 DELETE /api/v1/tenants/:id                        # delete tenant
 POST   /api/v1/tenants/:id/calcdiff               # schedule diff calculation
-POST   /api/v1/tenants/:id/apply                  # schedule apply
+POST   /api/v1/tenants/:id/applyplanned           # schedule verified apply
 ```
 
 
@@ -231,7 +231,7 @@ or running. Jobs can be deleted only after reaching a terminal status.
 
 ```
 GET    /api/v1/jobs                               # list jobs
-GET    /api/v1/jobs/:id                           # read job (status, logs)
+GET    /api/v1/jobs/:id                           # read job (status, output, logs)
 POST   /api/v1/jobs/:id/cancel                    # cancel a pending or running job
 GET    /api/v1/jobs/:id/delete-preview            # preview deletion impact
 DELETE /api/v1/jobs/:id
@@ -245,5 +245,5 @@ Non-CRUD operations that trigger background work.
 ```
 POST   /api/v1/datasources/:id/sync               # pull latest files for a git data source
 POST   /api/v1/tenants/:id/calcdiff               # calc the diff                    
-POST   /api/v1/tenants/:id/apply                  # apply all pending changes in a tenant
+POST   /api/v1/tenants/:id/applyplanned           # apply a verified diff job
 ```

@@ -91,7 +91,7 @@ func (f *fakeMiddlewareJobRepo) GetByID(ctx context.Context, id int64) (domainjo
 	return f.jb, nil
 }
 
-func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job) error {
+func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job, _ ...repository.JobField) error {
 	f.jb = jb
 	return nil
 }
