@@ -12,15 +12,15 @@ type fakeLogger struct {
 	errorCalls   int
 }
 
-func (l *fakeLogger) Info(message string, extra ...any) {
+func (l *fakeLogger) LogInfo(message string, extra ...any) {
 	l.infoCalls++
 }
 
-func (l *fakeLogger) Warning(message string, extra ...any) {
+func (l *fakeLogger) LogWarning(message string, extra ...any) {
 	l.warningCalls++
 }
 
-func (l *fakeLogger) Error(message string, extra ...any) {
+func (l *fakeLogger) LogError(message string, extra ...any) {
 	l.errorCalls++
 }
 

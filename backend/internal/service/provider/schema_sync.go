@@ -68,7 +68,7 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		return nil
 	})
 	if err := s.releaseLock(ctx, providerTypeID, jobID); err != nil {
-		logger.Error("failed to release provider type lock", "error", err)
+		logger.LogError("failed to release provider type lock", "error", err)
 	}
 	return syncErr
 }

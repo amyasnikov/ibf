@@ -32,7 +32,13 @@ func NewCalcDiffWorker(applyService tenantApplyService) *CalcDiffWorker {
 }
 
 func (w *CalcDiffWorker) Work(ctx context.Context, jb *river.Job[CalcDiffArgs]) error {
-	return w.applyService.CalcDiff(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
+	keeper := ctx.Value(keeperContextKey).(*domainjob.JobKeeper)
+	diff, err := w.applyService.CalcDiff(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
+	if err != nil {
+		return err
+	}
+	keeper.SetOutput(diff)
+	return nil
 }
 
 type ApplyArgs struct {

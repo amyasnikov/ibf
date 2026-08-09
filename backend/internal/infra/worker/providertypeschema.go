@@ -38,6 +38,6 @@ func (w *ProviderTypeSchemaSyncWorker) Work(
 	ctx context.Context,
 	jb *river.Job[ProviderTypeSchemaSyncArgs],
 ) error {
-	logger := ctx.Value(loggerContextKey).(*job.JobLogger)
-	return w.syncService.SyncProviderTypeSchema(ctx, logger, jb.Args.ProviderTypeID)
+	keeper := ctx.Value(keeperContextKey).(*job.JobKeeper)
+	return w.syncService.SyncProviderTypeSchema(ctx, keeper, jb.Args.ProviderTypeID)
 }

@@ -10,17 +10,17 @@ import (
 func TestJobLoggerLogsEmpty(t *testing.T) {
 	t.Parallel()
 
-	logger := &JobLogger{}
+	logger := &JobKeeper{}
 	assert.Nil(t, logger.Logs())
 }
 
 func TestJobLoggerInfoWarningError(t *testing.T) {
 	t.Parallel()
 
-	logger := &JobLogger{}
-	logger.Info("hello", "job", 1, "ok", true, 123)
-	logger.Warning("warn", "detail", "value")
-	logger.Error("fail")
+	logger := &JobKeeper{}
+	logger.LogInfo("hello", "job", 1, "ok", true, 123)
+	logger.LogWarning("warn", "detail", "value")
+	logger.LogError("fail")
 
 	logs := logger.Logs()
 	require.Len(t, logs, 3)
@@ -41,8 +41,8 @@ func TestJobLoggerInfoWarningError(t *testing.T) {
 func TestJobLoggerLogsReturnsCopy(t *testing.T) {
 	t.Parallel()
 
-	logger := &JobLogger{}
-	logger.Info("hello")
+	logger := &JobKeeper{}
+	logger.LogInfo("hello")
 
 	logs := logger.Logs()
 	logs[0].Message = "changed"

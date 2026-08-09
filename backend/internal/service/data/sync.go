@@ -54,7 +54,7 @@ func (s *GitSyncService) Sync(
 		return s.sync(ctx, logger, datasourceId, db)
 	})
 	if err := s.releaseLock(ctx, datasourceId, jobID); err != nil {
-		logger.Error("failed to release data source lock", "error", err)
+		logger.LogError("failed to release data source lock", "error", err)
 	}
 	return syncErr
 }
@@ -149,7 +149,7 @@ func (s *GitSyncService) sync(
 	); err != nil {
 		return err
 	}
-	logger.Info(
+	logger.LogInfo(
 		"Sync completed",
 		"new_files", len(newFiles),
 		"updated_files", len(filesToUpdate),

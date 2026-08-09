@@ -23,12 +23,6 @@ type ApplyService struct {
 	withAdapter portsiac.WithIaCAdapter
 }
 
-type DiffJobOutput struct {
-	Text          string  `json:"text"`
-	Digest        []byte  `json:"digest"`
-	DirtyBlockIDs []int64 `json:"dirty_block_ids"`
-}
-
 func NewApplyService(
 	withUoW withInfraTenantUoW,
 	withUoWTX withInfraTenantUoW,
@@ -64,37 +58,40 @@ func (s *ApplyService) ApplyPlanned(
 				}
 				return errors.Join(err, s.persistState(ctx, tenant))
 			}
-			return s.refreshDiff(ctx, tenant, blockIDs, false)
+			_, err = s.refreshDiff(ctx, tenant, blockIDs)
+			return err
 		},
 	)
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (err error) {
-	return s.withOwnedTenant(
+func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (portsiac.Diff, error) {
+	var diff portsiac.Diff
+	err := s.withOwnedTenant(
 		ctx,
 		tenantID,
-		func(tenant domaininfra.FullInfraTenant) error {
-			return s.refreshDiff(ctx, tenant, blockIDs, true)
+		func(tenant domaininfra.FullInfraTenant) (e error) {
+			diff, e = s.refreshDiff(ctx, tenant, blockIDs)
+			return e
 		},
 	)
+	return diff, err
 }
 
 func (s *ApplyService) refreshDiff(
 	ctx context.Context,
 	tenant domaininfra.FullInfraTenant,
 	blockIDs []int64,
-	saveOutput bool,
-) error {
+) (portsiac.Diff, error) {
 	var diff portsiac.Diff
 	if err := s.withAdapter(tenant.Infra, func(adapter portsiac.IaCAdapter) error {
 		var err error
 		diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
 		return err
 	}); err != nil {
-		return err
+		return portsiac.Diff{}, err
 	}
 
-	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+	err := s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
 		if err := uow.InfraTenantRepo().Update(
 			ctx,
 			nil,
@@ -106,16 +103,9 @@ func (s *ApplyService) refreshDiff(
 		if err := s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs); err != nil {
 			return err
 		}
-		if !saveOutput {
-			return nil
-		}
-		output, err := diffJobOutput(diff)
-		if err != nil {
-			return err
-		}
-		return uow.JobRepo().
-			Update(ctx, domainjob.Job{ID: domainjob.JobIDFromContext(ctx), Output: output}, repository.JobFieldOutput)
+		return nil
 	})
+	return diff, err
 }
 
 func (s *ApplyService) persistState(ctx context.Context, tenant domaininfra.FullInfraTenant) error {

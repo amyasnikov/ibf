@@ -239,15 +239,15 @@ type fakeLogger struct {
 	errors   []string
 }
 
-func (l *fakeLogger) Info(message string, extra ...any) {
+func (l *fakeLogger) LogInfo(message string, extra ...any) {
 	l.infos = append(l.infos, message)
 }
 
-func (l *fakeLogger) Warning(message string, extra ...any) {
+func (l *fakeLogger) LogWarning(message string, extra ...any) {
 	l.warnings = append(l.warnings, message)
 }
 
-func (l *fakeLogger) Error(message string, extra ...any) {
+func (l *fakeLogger) LogError(message string, extra ...any) {
 	l.errors = append(l.errors, message)
 }
 

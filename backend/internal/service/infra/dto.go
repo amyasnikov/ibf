@@ -88,3 +88,9 @@ type InfraTenant struct {
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
 }
+
+type DiffJobOutput struct {
+	Text          string  `json:"text"`
+	Digest        []byte  `json:"digest"`
+	DirtyBlockIDs []int64 `json:"dirty_block_ids"`
+}

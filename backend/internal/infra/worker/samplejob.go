@@ -32,8 +32,8 @@ func NewSampleWorker() *SampleWorker {
 }
 
 func (w *SampleWorker) Work(ctx context.Context, jb *river.Job[SampleArgs]) error {
-	logger := ctx.Value(loggerContextKey).(*job.JobLogger)
-	logger.Info("Sample job started", "message", jb.Args.Message)
+	keeper := ctx.Value(keeperContextKey).(*job.JobKeeper)
+	keeper.LogInfo("Sample job started", "message", jb.Args.Message)
 	if jb.Args.Fail {
 		return fmt.Errorf("sample job was supposed to fail")
 	}
