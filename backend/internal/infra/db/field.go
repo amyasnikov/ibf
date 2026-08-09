@@ -7,6 +7,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -140,6 +141,18 @@ var infraTenantFieldResolver fieldResolver[infraTenantUpdate, repository.InfraTe
 		}),
 		repository.InfraTenantFieldState: withNilError(func(t infraTenantUpdate) any {
 			return valuesBytes(t.State)
+		}),
+	},
+}
+
+var jobFieldResolver fieldResolver[domainjob.Job, repository.JobField] = fieldResolver[domainjob.Job, repository.JobField]{
+	extractMapping: map[repository.JobField]func(domainjob.Job) (any, error){
+		repository.JobFieldStatus:     withNilError(func(j domainjob.Job) any { return j.Status }),
+		repository.JobFieldLogs:       withNilError(func(j domainjob.Job) any { return j.Logs }),
+		repository.JobFieldStartedAt:  withNilError(func(j domainjob.Job) any { return j.StartedAt }),
+		repository.JobFieldFinishedAt: withNilError(func(j domainjob.Job) any { return j.FinishedAt }),
+		repository.JobFieldOutput: withNilError(func(j domainjob.Job) any {
+			return normalizeJobOutput(j.Output)
 		}),
 	},
 }

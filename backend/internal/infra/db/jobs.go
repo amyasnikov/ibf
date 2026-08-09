@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stephenafamo/bob"
@@ -161,23 +160,18 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 }
 
 func (r *JobRepository) Update(ctx context.Context, jb job.Job, fields ...repository.JobField) error {
-	assignments := make([]string, 0, len(fields))
-	args := []any{jb.ID}
-	for _, field := range fields {
-		value, ok := jobFieldValue(jb, field)
-		if !ok {
-			return fmt.Errorf("unsupported job field %q", field)
-		}
-		assignments = append(assignments, fmt.Sprintf("%s = $%d", field, len(args)+1))
-		args = append(args, value)
-	}
-	if len(assignments) == 0 {
+	if len(fields) == 0 {
 		return nil
 	}
+	setSQL, values, err := jobFieldResolver.getSQL(jb, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{jb.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		"UPDATE jobs SET "+strings.Join(assignments, ", ")+" WHERE id = $1",
-		args...,
+		fmt.Sprintf("UPDATE jobs SET %s WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		return err
@@ -186,23 +180,6 @@ func (r *JobRepository) Update(ctx context.Context, jb job.Job, fields ...reposi
 		return repository.ErrNotFound
 	}
 	return nil
-}
-
-func jobFieldValue(jb job.Job, field repository.JobField) (any, bool) {
-	switch field {
-	case repository.JobFieldStatus:
-		return jb.Status, true
-	case repository.JobFieldLogs:
-		return jb.Logs, true
-	case repository.JobFieldStartedAt:
-		return jb.StartedAt, true
-	case repository.JobFieldFinishedAt:
-		return jb.FinishedAt, true
-	case repository.JobFieldOutput:
-		return normalizeJobOutput(jb.Output), true
-	default:
-		return nil, false
-	}
 }
 
 func (r *JobRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
