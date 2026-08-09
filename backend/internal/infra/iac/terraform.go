@@ -3,15 +3,12 @@ package iac
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 
 	"github.com/hashicorp/terraform-exec/tfexec"
-	tfjson "github.com/hashicorp/terraform-json"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -237,22 +234,6 @@ func (a *TerraformAdapter) plan(
 	}, planPath, nil
 }
 
-func terraformPlanDigest(plan *tfjson.Plan) ([]byte, error) {
-	data, err := json.Marshal(plan)
-	if err != nil {
-		return nil, fmt.Errorf("marshal terraform plan: %w", err)
-	}
-	digest := sha256.Sum256(data)
-	return digest[:], nil
-}
-
-func applyTerraform(ctx context.Context, tf *tfexec.Terraform, opts ...tfexec.ApplyOption) error {
-	if err := tf.Apply(ctx, opts...); err != nil {
-		return fmt.Errorf("terraform apply: %w", err)
-	}
-	return nil
-}
-
 // FillProviderSchema downloads the provider (terraform init) and sets providerType.Schema
 // from `terraform providers schema -json` for that provider.
 func (a *TerraformAdapter) FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error {
@@ -310,29 +291,4 @@ func (a *TerraformAdapter) newTerraform(
 		return nil, fmt.Errorf("terraform init: %w", err)
 	}
 	return tf, nil
-}
-
-func writeMinimalTerraformModule(dir, localName, source, version string) error {
-	content := fmt.Sprintf(`terraform {
-  required_providers {
-    %[1]s = {
-      source  = %[2]q
-      version = %[3]q
-    }
-  }
-}
-`, localName, source, version)
-	return os.WriteFile(filepath.Join(dir, "providers.tf"), []byte(content), 0o600)
-}
-
-func selectProviderSchema(schemas *tfjson.ProviderSchemas) (*tfjson.ProviderSchema, error) {
-	if schemas == nil || len(schemas.Schemas) == 0 {
-		return nil, fmt.Errorf("empty provider schemas output")
-	}
-	var first *tfjson.ProviderSchema
-	for _, ps := range schemas.Schemas {
-		first = ps
-		break
-	}
-	return first, nil
 }

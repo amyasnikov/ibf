@@ -2,6 +2,8 @@ package iac
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"strings"
 
 	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
@@ -268,4 +271,45 @@ func rootModuleAddress(moduleAddress string) string {
 	}
 	name, _, _ := strings.Cut(module, ".")
 	return name
+}
+
+func terraformPlanDigest(plan *tfjson.Plan) ([]byte, error) {
+	data, err := json.Marshal(plan)
+	if err != nil {
+		return nil, fmt.Errorf("marshal terraform plan: %w", err)
+	}
+	digest := sha256.Sum256(data)
+	return digest[:], nil
+}
+
+func applyTerraform(ctx context.Context, tf *tfexec.Terraform, opts ...tfexec.ApplyOption) error {
+	if err := tf.Apply(ctx, opts...); err != nil {
+		return fmt.Errorf("terraform apply: %w", err)
+	}
+	return nil
+}
+
+func writeMinimalTerraformModule(dir, localName, source, version string) error {
+	content := fmt.Sprintf(`terraform {
+  required_providers {
+    %[1]s = {
+      source  = %[2]q
+      version = %[3]q
+    }
+  }
+}
+`, localName, source, version)
+	return os.WriteFile(filepath.Join(dir, "providers.tf"), []byte(content), 0o600)
+}
+
+func selectProviderSchema(schemas *tfjson.ProviderSchemas) (*tfjson.ProviderSchema, error) {
+	if schemas == nil || len(schemas.Schemas) == 0 {
+		return nil, fmt.Errorf("empty provider schemas output")
+	}
+	var first *tfjson.ProviderSchema
+	for _, ps := range schemas.Schemas {
+		first = ps
+		break
+	}
+	return first, nil
 }
