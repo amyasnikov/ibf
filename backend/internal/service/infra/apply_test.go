@@ -385,6 +385,35 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 	assert.Equal(t, tenantID, clearedTenant)
 }
 
+func TestApplyServiceApplyPlannedReturnsPlanDigestMismatch(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	tenantID := int64(30)
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
+				return testFullInfraTenant(tenantID, nil), nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
+		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{applyVerifiedErr: portsiac.ErrPlanDigestMismatch})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+
+	require.ErrorIs(t, err, portsiac.ErrPlanDigestMismatch)
+	var expected interface{ ErrorKind() meta.ErrorKind }
+	require.ErrorAs(t, err, &expected)
+	assert.Equal(t, meta.ErrorKindValidation, expected.ErrorKind())
+	assert.ErrorContains(t, err, "calculate a new diff")
+}
+
 func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) {
 	t.Parallel()
 

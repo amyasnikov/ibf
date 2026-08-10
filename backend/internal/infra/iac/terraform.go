@@ -195,7 +195,7 @@ func (a *TerraformAdapter) ApplyVerified(
 			return err
 		}
 		if !bytes.Equal(diff.Digest, expectedDigest) {
-			return fmt.Errorf("terraform plan digest mismatch")
+			return portsiac.ErrPlanDigestMismatch
 		}
 		return applyTerraform(ctx, tf, tfexec.DirOrPlan(planPath))
 	})

@@ -6,8 +6,14 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
+
+var ErrPlanDigestMismatch = meta.SimpleError{
+	Message: "infrastructure changed since this diff was calculated; calculate a new diff before applying",
+	Kind:    meta.ErrorKindValidation,
+}
 
 type Diff struct {
 	Text        string
