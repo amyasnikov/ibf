@@ -12,23 +12,12 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	jobs "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type contextKey string
 
 const keeperContextKey contextKey = "keeper"
-
-type handledJobError struct {
-	cause error
-}
-
-func (e *handledJobError) Error() string {
-	return e.cause.Error()
-}
-
-func (e *handledJobError) Unwrap() error {
-	return e.cause
-}
 
 // Wraps job execution with Job DB object. Inserts job keeper into context.
 type JobKeepMiddleware struct {
@@ -48,28 +37,15 @@ func (m *JobKeepMiddleware) Work(
 	doInner func(ctx context.Context) error,
 ) error {
 	slog.Info("Job started", "river_job_id", job.ID, "kind", job.Kind, "args", string(job.EncodedArgs))
-	var jobErr *handledJobError
-	if err := m.withUoWTX(ctx, func(db JobUoW) error {
-		workErr := m.work(ctx, job, doInner, db)
-		if errors.As(workErr, &jobErr) {
-			return nil
-		}
-		return workErr
-	}); err != nil {
-		slog.Error("Job middleware failed", "river_job_id", job.ID, "error", err)
-		if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-			return river.JobCancel(river.ErrJobCancelledRemotely)
-		}
-		return nil
-	}
-	if jobErr == nil {
+	err := m.work(ctx, job, doInner)
+	if err == nil {
 		slog.Info("Job completed", "river_job_id", job.ID)
 		return nil
 	}
-	if errors.Is(jobErr, river.ErrJobCancelledRemotely) {
-		return river.JobCancel(jobErr)
+	if errors.Is(err, river.ErrJobCancelledRemotely) {
+		return river.JobCancel(err)
 	}
-	slog.Error("Job failed", "river_job_id", job.ID, "error", jobErr)
+	slog.Error("Job failed", "river_job_id", job.ID, "error", err)
 	return nil // do not retry
 }
 
@@ -77,30 +53,50 @@ func (m *JobKeepMiddleware) work(
 	ctx context.Context,
 	job *rivertype.JobRow,
 	doInner func(ctx context.Context) error,
-	db JobUoW,
 ) error {
-	dbJobID := m.extractJobID(job)
-	dbJob, err := m.ensureJob(ctx, db, dbJobID)
+	dbJob, err := m.startJob(ctx, m.extractJobID(job))
 	if err != nil {
 		return err
-	}
-	if dbJob.Status == jobs.JobStatusCancelled || errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return &handledJobError{cause: river.ErrJobCancelledRemotely}
 	}
 	keeper := &jobs.JobKeeper{}
 	ctx = context.WithValue(ctx, keeperContextKey, keeper)
 	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
-	jobErr := doInner(ctx)
+	return m.finishJob(ctx, dbJob.ID, keeper, doInner(ctx))
+}
+
+func (m *JobKeepMiddleware) startJob(ctx context.Context, jobID int64) (dbJob jobs.Job, err error) {
+	err = m.withUoWTX(ctx, func(db JobUoW) error {
+		dbJob, err = m.ensureJob(ctx, db, jobID)
+		return err
+	})
+	return dbJob, err
+}
+
+func (m *JobKeepMiddleware) finishJob(
+	ctx context.Context,
+	jobID int64,
+	keeper *jobs.JobKeeper,
+	jobErr error,
+) error {
 	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return &handledJobError{cause: river.ErrJobCancelledRemotely}
+		return river.ErrJobCancelledRemotely
 	}
-	if jobErr != nil {
-		if err := m.failJob(ctx, db, dbJob, keeper, jobErr); err != nil {
+	if err := m.withUoWTX(ctx, func(db JobUoW) error {
+		dbJob, err := db.JobRepo().GetByID(ctx, jobID)
+		if err != nil {
 			return err
 		}
-		return &handledJobError{cause: jobErr}
+		if dbJob.Status == jobs.JobStatusCancelled {
+			return river.ErrJobCancelledRemotely
+		}
+		if jobErr != nil {
+			return m.failJob(ctx, db, dbJob, keeper, jobErr)
+		}
+		return m.completeJob(ctx, db, dbJob, keeper)
+	}); err != nil {
+		return err
 	}
-	return m.completeJob(ctx, db, dbJob, keeper)
+	return jobErr
 }
 
 func (m *JobKeepMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64) (jobs.Job, error) {
@@ -112,10 +108,10 @@ func (m *JobKeepMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int6
 		return jobs.Job{}, err
 	}
 	if job.Status == jobs.JobStatusCancelled {
-		return job, nil
+		return jobs.Job{}, river.ErrJobCancelledRemotely
 	}
 	job.Start()
-	if err := db.JobRepo().Update(ctx, job); err != nil {
+	if err := db.JobRepo().Update(ctx, job, repository.JobFieldStatus, repository.JobFieldStartedAt); err != nil {
 		return jobs.Job{}, err
 	}
 	return job, nil
@@ -141,11 +137,15 @@ func (m *JobKeepMiddleware) failJob(
 	keeper *jobs.JobKeeper,
 	cause error,
 ) error {
-	if keeper != nil {
-		dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
-	}
+	dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
 	dbJob.Fail(cause.Error())
-	if err := db.JobRepo().Update(ctx, dbJob); err != nil {
+	if err := db.JobRepo().Update(
+		ctx,
+		dbJob,
+		repository.JobFieldStatus,
+		repository.JobFieldLogs,
+		repository.JobFieldFinishedAt,
+	); err != nil {
 		return err
 	}
 	return nil
@@ -157,14 +157,19 @@ func (m *JobKeepMiddleware) completeJob(
 	dbJob jobs.Job,
 	keeper *jobs.JobKeeper,
 ) error {
-	if keeper != nil {
-		dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
-	}
+	dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
 	dbJob.Complete()
 	out, err := json.Marshal(keeper.Output())
 	if err != nil {
 		return fmt.Errorf("cannot marshal job output: %w", err)
 	}
 	dbJob.Output = out
-	return db.JobRepo().Update(ctx, dbJob)
+	return db.JobRepo().Update(
+		ctx,
+		dbJob,
+		repository.JobFieldStatus,
+		repository.JobFieldLogs,
+		repository.JobFieldFinishedAt,
+		repository.JobFieldOutput,
+	)
 }

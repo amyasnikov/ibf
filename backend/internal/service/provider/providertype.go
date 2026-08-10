@@ -8,7 +8,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/joblock"
@@ -109,7 +108,7 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		jb, err := uow.JobRunner().RunJob(ctx, caller.ID, &worker.ProviderTypeSchemaSyncArgs{
+		jb, err := uow.JobRunner().RunJob(ctx, caller.ID, &ProviderTypeSchemaSyncArgs{
 			ProviderTypeID: item.Obj.ID,
 		})
 		if err != nil {
@@ -170,7 +169,7 @@ func (s *ProviderTypeService) Update(
 			uow.JobRunner(),
 			id,
 			caller.ID,
-			&worker.ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
@@ -199,7 +198,7 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 			uow.JobRunner(),
 			id,
 			caller.ID,
-			&worker.ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)

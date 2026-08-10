@@ -3,8 +3,22 @@ package data
 import (
 	"time"
 
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
+
+type SyncArgs struct {
+	JobID        int64 `json:"job_id,omitempty"`
+	DataSourceID int64 `json:"data_source_id"`
+}
+
+func (a SyncArgs) Kind() string {
+	return string(job.WorkflowDSSync)
+}
+
+func (a *SyncArgs) SetJobID(id int64) {
+	a.JobID = id
+}
 
 type DataSourceCreateRequest struct {
 	Name       string         `json:"name"        binding:"required"`

@@ -3,7 +3,6 @@ package infra
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 
@@ -64,7 +63,7 @@ func (s *ApplyService) ApplyPlanned(
 	)
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (portsiac.Diff, error) {
+func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (DiffJobOutput, error) {
 	var diff portsiac.Diff
 	err := s.withOwnedTenant(
 		ctx,
@@ -74,7 +73,16 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []
 			return e
 		},
 	)
-	return diff, err
+	if err != nil {
+		return DiffJobOutput{}, err
+	}
+	dirtyBlocks := diff.DirtyBlocks.ToSlice()
+	slices.Sort(dirtyBlocks)
+	return DiffJobOutput{
+		Text:          diff.Text,
+		Digest:        diff.Digest,
+		DirtyBlockIDs: dirtyBlocks,
+	}, nil
 }
 
 func (s *ApplyService) refreshDiff(
@@ -116,16 +124,6 @@ func (s *ApplyService) persistState(ctx context.Context, tenant domaininfra.Full
 			tenant.InfraTenant,
 			repository.InfraTenantFieldState,
 		)
-	})
-}
-
-func diffJobOutput(diff portsiac.Diff) ([]byte, error) {
-	dirtyBlockIDs := diff.DirtyBlocks.ToSlice()
-	slices.Sort(dirtyBlockIDs)
-	return json.Marshal(DiffJobOutput{
-		Text:          diff.Text,
-		Digest:        diff.Digest,
-		DirtyBlockIDs: dirtyBlockIDs,
 	})
 }
 

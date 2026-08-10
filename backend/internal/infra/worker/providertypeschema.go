@@ -6,23 +6,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
-type ProviderTypeSchemaSyncArgs struct {
-	JobID          int64 `json:"job_id,omitempty"`
-	ProviderTypeID int64 `json:"provider_type_id"`
-}
-
-func (a ProviderTypeSchemaSyncArgs) Kind() string {
-	return string(job.WorkflowProviderTypeSchemaSync)
-}
-
-func (a *ProviderTypeSchemaSyncArgs) SetJobID(id int64) {
-	a.JobID = id
-}
-
 type ProviderTypeSchemaSyncWorker struct {
-	river.WorkerDefaults[ProviderTypeSchemaSyncArgs]
+	river.WorkerDefaults[svcprovider.ProviderTypeSchemaSyncArgs]
 	syncService providerTypeSchemaSyncService
 }
 
@@ -36,7 +24,7 @@ func NewProviderTypeSchemaSyncWorker(
 
 func (w *ProviderTypeSchemaSyncWorker) Work(
 	ctx context.Context,
-	jb *river.Job[ProviderTypeSchemaSyncArgs],
+	jb *river.Job[svcprovider.ProviderTypeSchemaSyncArgs],
 ) error {
 	keeper := ctx.Value(keeperContextKey).(*job.JobKeeper)
 	return w.syncService.SyncProviderTypeSchema(ctx, keeper, jb.Args.ProviderTypeID)

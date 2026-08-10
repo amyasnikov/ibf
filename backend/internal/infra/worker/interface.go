@@ -3,9 +3,9 @@ package worker
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/ports/iac"
 	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 )
 
 type syncService interface {
@@ -21,7 +21,7 @@ type providerTypeSchemaSyncService interface {
 }
 
 type tenantApplyService interface {
-	CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (iac.Diff, error)
+	CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (svcinfra.DiffJobOutput, error)
 	ApplyPlanned(ctx context.Context, tenantID int64, blockIDs []int64, digest []byte) error
 }
 

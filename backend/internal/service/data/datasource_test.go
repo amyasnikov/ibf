@@ -14,7 +14,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -530,7 +529,7 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	assert.Equal(t, int64(99), res.ID)
 	assert.Equal(t, "datasource_sync", res.Workflow)
 	assert.Equal(t, "pending", res.Status)
-	if syncArgs, ok := capturedArgs.(*worker.SyncArgs); assert.True(t, ok) {
+	if syncArgs, ok := capturedArgs.(*SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)
 	}
 	assert.Equal(t, int64(44), lockedEntityID)

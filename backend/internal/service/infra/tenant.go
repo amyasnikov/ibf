@@ -11,7 +11,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -233,7 +232,7 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 	id int64,
 	blockIDs []int64,
 ) (jobs.Job, error) {
-	return s.scheduleTenantJob(ctx, caller, id, &worker.CalcDiffArgs{
+	return s.scheduleTenantJob(ctx, caller, id, &CalcDiffArgs{
 		TenantID: id,
 		BlockIDs: blockIDs,
 	}, domainjob.WorkflowCalcDiff)
@@ -279,7 +278,7 @@ func plannedApplyArgs(
 	ctx context.Context,
 	jobsRepo repository.JobRepository,
 	tenantID, planJobID int64,
-) (*worker.ApplyArgs, error) {
+) (*ApplyArgs, error) {
 	planJob, err := jobsRepo.GetByID(ctx, planJobID)
 	if err != nil {
 		return nil, err
@@ -287,7 +286,7 @@ func plannedApplyArgs(
 	if planJob.Workflow != domainjob.WorkflowCalcDiff || planJob.Status != domainjob.JobStatusCompleted {
 		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "must reference a completed diff job")
 	}
-	var diffArgs worker.CalcDiffArgs
+	var diffArgs CalcDiffArgs
 	if err := planJob.UnmarshalArgs(&diffArgs); err != nil {
 		return nil, fmt.Errorf("unmarshal diff job arguments: %w", err)
 	}
@@ -301,7 +300,7 @@ func plannedApplyArgs(
 	if len(output.Digest) == 0 {
 		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "has no plan digest")
 	}
-	return &worker.ApplyArgs{
+	return &ApplyArgs{
 		TenantID:  tenantID,
 		BlockIDs:  diffArgs.BlockIDs,
 		PlanJobID: planJob.ID,

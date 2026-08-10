@@ -20,7 +20,9 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	repo := &fakeMiddlewareJobRepo{
 		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
 	}
+	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		transactions++
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
 	})
 	var gotJobID int64
@@ -30,6 +32,7 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(ctx context.Context) error {
 			gotJobID = domainjob.JobIDFromContext(ctx)
+			ctx.Value(keeperContextKey).(*domainjob.JobKeeper).SetOutput(map[string]string{"result": "ok"})
 			return nil
 		},
 	)
@@ -38,6 +41,18 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	if assert.NotNil(t, gotJobID) {
 		assert.Equal(t, int64(55), gotJobID)
 	}
+	assert.Equal(t, 2, transactions)
+	assert.Equal(t, domainjob.JobStatusCompleted, repo.jb.Status)
+	assert.JSONEq(t, `{"result":"ok"}`, string(repo.jb.Output))
+	assert.Equal(t, [][]repository.JobField{
+		{repository.JobFieldStatus, repository.JobFieldStartedAt},
+		{
+			repository.JobFieldStatus,
+			repository.JobFieldLogs,
+			repository.JobFieldFinishedAt,
+			repository.JobFieldOutput,
+		},
+	}, repo.updates)
 }
 
 func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
@@ -46,7 +61,9 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	repo := &fakeMiddlewareJobRepo{
 		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCancelled},
 	}
+	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		transactions++
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
 	})
 	err := m.Work(
@@ -61,6 +78,41 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	assert.Error(t, err)
 	assert.True(t, errors.Is(err, river.ErrJobCancelledRemotely))
 	assert.Equal(t, domainjob.JobStatusCancelled, repo.jb.Status)
+	assert.Equal(t, 1, transactions)
+}
+
+func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
+	}
+	transactions := 0
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		transactions++
+		err := fn(fakeMiddlewareJobUoW{jobRepo: repo})
+		if transactions == 1 {
+			repo.jb.Status = domainjob.JobStatusCancelled
+		}
+		return err
+	})
+	innerRan := false
+
+	err := m.Work(
+		context.Background(),
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(context.Context) error {
+			innerRan = true
+			return nil
+		},
+	)
+
+	assert.ErrorIs(t, err, river.ErrJobCancelledRemotely)
+	assert.True(t, innerRan)
+	assert.Equal(t, 2, transactions)
+	assert.Equal(t, [][]repository.JobField{
+		{repository.JobFieldStatus, repository.JobFieldStartedAt},
+	}, repo.updates)
 }
 
 type fakeMiddlewareJobUoW struct {
@@ -73,7 +125,8 @@ func (f fakeMiddlewareJobUoW) Rollback(ctx context.Context) error { return nil }
 func (f fakeMiddlewareJobUoW) JobRepo() repository.JobRepository  { return f.jobRepo }
 
 type fakeMiddlewareJobRepo struct {
-	jb domainjob.Job
+	jb      domainjob.Job
+	updates [][]repository.JobField
 }
 
 func (f *fakeMiddlewareJobRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -91,8 +144,26 @@ func (f *fakeMiddlewareJobRepo) GetByID(ctx context.Context, id int64) (domainjo
 	return f.jb, nil
 }
 
-func (f *fakeMiddlewareJobRepo) Update(ctx context.Context, jb domainjob.Job, _ ...repository.JobField) error {
-	f.jb = jb
+func (f *fakeMiddlewareJobRepo) Update(
+	ctx context.Context,
+	jb domainjob.Job,
+	fields ...repository.JobField,
+) error {
+	f.updates = append(f.updates, fields)
+	for _, field := range fields {
+		switch field {
+		case repository.JobFieldStatus:
+			f.jb.Status = jb.Status
+		case repository.JobFieldLogs:
+			f.jb.Logs = jb.Logs
+		case repository.JobFieldStartedAt:
+			f.jb.StartedAt = jb.StartedAt
+		case repository.JobFieldFinishedAt:
+			f.jb.FinishedAt = jb.FinishedAt
+		case repository.JobFieldOutput:
+			f.jb.Output = jb.Output
+		}
+	}
 	return nil
 }
 

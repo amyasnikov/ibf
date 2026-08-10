@@ -16,7 +16,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -590,7 +589,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			assert.True(t, authorized)
 			assert.Equal(t, int64(42), res.ID)
 			assert.Equal(t, string(domainjob.WorkflowCalcDiff), res.Workflow)
-			args, ok := captured.(*worker.CalcDiffArgs)
+			args, ok := captured.(*CalcDiffArgs)
 			require.True(t, ok)
 			assert.Equal(t, int64(30), args.TenantID)
 			if tc.wantNil {
@@ -637,7 +636,7 @@ func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(43), res.ID)
 	assert.Equal(t, string(domainjob.WorkflowApply), res.Workflow)
-	args, ok := captured.(*worker.ApplyArgs)
+	args, ok := captured.(*ApplyArgs)
 	require.True(t, ok)
 	assert.Equal(t, int64(30), args.TenantID)
 	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
@@ -803,7 +802,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 }
 
 func completedDiffJob(id, tenantID int64, blockIDs []int64) domainjob.Job {
-	args, _ := json.Marshal(worker.CalcDiffArgs{TenantID: tenantID, BlockIDs: blockIDs})
+	args, _ := json.Marshal(CalcDiffArgs{TenantID: tenantID, BlockIDs: blockIDs})
 	output, _ := json.Marshal(DiffJobOutput{Digest: []byte("digest")})
 	return domainjob.Job{
 		ID:        id,

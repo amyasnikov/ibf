@@ -8,7 +8,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/joblock"
@@ -231,7 +230,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 			uow.JobRunner(),
 			id,
 			caller.ID,
-			&worker.SyncArgs{DataSourceID: id},
+			&SyncArgs{DataSourceID: id},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)

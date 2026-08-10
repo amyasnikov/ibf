@@ -50,7 +50,6 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		updatedBlocks []domainblock.Block
 		updatedFields []repository.BlockField
 		gotInfraType  domaininfra.InfraType
-		savedOutput   []byte
 	)
 	uow := fakeInfraTenantUoW{
 		tenantRepo: fakeInfraTenantRepo{
@@ -81,15 +80,6 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 				return nil
 			},
 		},
-		jobRepo: fakeInfraTenantJobRepo{updateFunc: func(
-			ctx context.Context,
-			job domainjob.Job,
-			fields ...repository.JobField,
-		) error {
-			assert.Equal(t, []repository.JobField{repository.JobFieldOutput}, fields)
-			savedOutput = job.Output
-			return nil
-		}},
 	}
 	svc := ApplyService{
 		withUoW:   fakeWithInfraTenantUoW(uow, nil),
@@ -100,7 +90,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, nil)
+	output, err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, tenantID, clearedTenant)
@@ -120,8 +110,6 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		4: domainblock.BlockStatusApplied,
 	}, gotStatuses)
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
-	var output DiffJobOutput
-	require.NoError(t, json.Unmarshal(savedOutput, &output))
 	assert.Equal(t, diff.Text, output.Text)
 	assert.Equal(t, diff.Digest, output.Digest)
 	assert.Equal(t, []int64{1, 2, 3}, output.DirtyBlockIDs)
@@ -170,7 +158,7 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, []int64{1})
+	_, err := svc.CalcDiff(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -213,7 +201,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, nil)
+	_, err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
 	assert.Equal(t, tenantID, clearedTenant)
