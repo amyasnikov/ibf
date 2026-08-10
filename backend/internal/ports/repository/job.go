@@ -11,7 +11,7 @@ type JobRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[job.Job], error)
 	GetByID(ctx context.Context, id int64) (job.Job, error)
-	Update(ctx context.Context, jb job.Job) error
+	Update(ctx context.Context, jb job.Job, fields ...JobField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

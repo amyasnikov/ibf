@@ -18,6 +18,7 @@ type Job struct {
 	Workflow   string         `json:"workflow"`
 	Status     string         `json:"status"`
 	Arguments  map[string]any `json:"arguments"`
+	Output     map[string]any `json:"output"`
 	Logs       []LogMessage   `json:"logs"`
 	StartedAt  *time.Time     `json:"started_at"`
 	FinishedAt *time.Time     `json:"finished_at"`

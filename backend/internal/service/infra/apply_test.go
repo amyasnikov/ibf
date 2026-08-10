@@ -39,6 +39,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	})
 	diff := portsiac.Diff{
 		Text:        "plan: 1 to change",
+		Digest:      []byte("digest"),
 		DirtyBlocks: mapset.NewSet[int64](1, 2, 3),
 	}
 	var (
@@ -89,19 +90,15 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, nil)
+	output, err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, tenantID, clearedTenant)
 	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
-	assert.Equal(t, diff.Text, savedTenant.LastDiff)
-	require.NotNil(t, savedTenant.LastDiffAt)
 	assert.Equal(t, []repository.InfraTenantField{
 		repository.InfraTenantFieldState,
-		repository.InfraTenantFieldLastDiff,
-		repository.InfraTenantFieldLastDiffAt,
 	}, savedFields)
 	require.Len(t, updatedBlocks, 2)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
@@ -113,6 +110,9 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		4: domainblock.BlockStatusApplied,
 	}, gotStatuses)
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
+	assert.Equal(t, diff.Text, output.Text)
+	assert.Equal(t, diff.Digest, output.Digest)
+	assert.Equal(t, []int64{1, 2, 3}, output.DirtyBlockIDs)
 }
 
 func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
@@ -158,7 +158,7 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, []int64{1})
+	_, err := svc.CalcDiff(ctx, tenantID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -201,13 +201,13 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 
-	err := svc.CalcDiff(ctx, tenantID, nil)
+	_, err := svc.CalcDiff(ctx, tenantID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
 	assert.Equal(t, tenantID, clearedTenant)
 }
 
-func TestApplyServiceApplyRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
+func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -269,19 +269,15 @@ func TestApplyServiceApplyRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, nil)
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
 
 	require.NoError(t, err)
 	assert.Equal(t, tenantID, clearedTenant)
 	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
-	assert.Equal(t, diff.Text, savedTenant.LastDiff)
-	require.NotNil(t, savedTenant.LastDiffAt)
 	assert.Equal(t, []repository.InfraTenantField{
 		repository.InfraTenantFieldState,
-		repository.InfraTenantFieldLastDiff,
-		repository.InfraTenantFieldLastDiffAt,
 	}, savedFields)
 	require.Len(t, updatedBlocks, 2)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
@@ -295,7 +291,7 @@ func TestApplyServiceApplyRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
 }
 
-func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
+func TestApplyServiceApplyPlannedUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -334,7 +330,7 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, []int64{1})
+	err := svc.ApplyPlanned(ctx, tenantID, []int64{1}, []byte("digest"))
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -342,7 +338,7 @@ func TestApplyServiceApplyUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	assert.Equal(t, domainblock.BlockStatusApplied, updatedBlocks[0].Status)
 }
 
-func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
+func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -383,16 +379,98 @@ func TestApplyServiceApplyReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 
-	err := svc.Apply(ctx, tenantID, nil)
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, adapterErr)
 	assert.Equal(t, tenantID, clearedTenant)
 }
 
+func TestApplyServiceApplyPlannedReturnsPlanDigestMismatch(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	tenantID := int64(30)
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
+				return testFullInfraTenant(tenantID, nil), nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
+		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{applyVerifiedErr: portsiac.ErrPlanDigestMismatch})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+
+	require.ErrorIs(t, err, portsiac.ErrPlanDigestMismatch)
+	var expected interface{ ErrorKind() meta.ErrorKind }
+	require.ErrorAs(t, err, &expected)
+	assert.Equal(t, meta.ErrorKindValidation, expected.ErrorKind())
+	assert.ErrorContains(t, err, "calculate a new diff")
+}
+
+func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	tenantID := int64(30)
+	applyErr := errors.New("apply failed after changes")
+	var (
+		savedTenant   domaininfra.InfraTenant
+		updatedBlocks bool
+	)
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
+				return testFullInfraTenant(tenantID, nil), nil
+			},
+			updateFunc: func(
+				_ context.Context,
+				_ *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
+				assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, fields)
+				savedTenant = tenant
+				return nil
+			},
+		},
+		blockRepo: fakeTenantBlockRepo{
+			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
+				updatedBlocks = true
+				return nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
+		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{
+				applyVerifiedErr:   applyErr,
+				applyVerifiedState: json.RawMessage(`{"terraform_version":"1.0.0"}`),
+			})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+
+	require.ErrorIs(t, err, applyErr)
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
+	assert.False(t, updatedBlocks)
+}
+
 type fakeIaCAdapter struct {
-	diff  portsiac.Diff
-	state json.RawMessage
-	err   error
+	diff               portsiac.Diff
+	state              json.RawMessage
+	err                error
+	applyVerifiedErr   error
+	applyVerifiedState json.RawMessage
 }
 
 func (f fakeIaCAdapter) GetDiff(
@@ -417,6 +495,21 @@ func (f fakeIaCAdapter) Apply(
 	}
 	tenant.State = f.state
 	return nil
+}
+
+func (f fakeIaCAdapter) ApplyVerified(
+	ctx context.Context,
+	tenant *domaininfra.FullInfraTenant,
+	blockIDs []int64,
+	digest []byte,
+) error {
+	if f.applyVerifiedState != nil {
+		tenant.State = f.applyVerifiedState
+	}
+	if f.applyVerifiedErr != nil {
+		return f.applyVerifiedErr
+	}
+	return f.Apply(ctx, tenant, blockIDs)
 }
 
 func (f fakeIaCAdapter) FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error {

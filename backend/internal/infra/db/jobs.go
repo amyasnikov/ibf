@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stephenafamo/bob"
@@ -30,6 +31,7 @@ func (r *JobRepository) GetList(
 			"j.workflow",
 			"j.status",
 			"j.arguments",
+			"j.output",
 			"j.logs",
 			"j.river_job_id",
 			"j.started_at",
@@ -71,6 +73,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			workflow      string
 			status        string
 			argsJSON      []byte
+			outputJSON    []byte
 			logsJSON      []byte
 			startedByID   int64
 			startedByName string
@@ -80,6 +83,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			&workflow,
 			&status,
 			&argsJSON,
+			&outputJSON,
 			&logsJSON,
 			&jb.RiverJobID,
 			&jb.StartedAt,
@@ -96,6 +100,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			return nil, err
 		}
 		jb.Arguments = normalizeJobArguments(argsJSON)
+		jb.Output = normalizeJobOutput(outputJSON)
 		jb.Logs = parsedLogs
 		jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 		jobs = append(jobs, jb)
@@ -106,7 +111,7 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT j.id, j.workflow, j.status, j.arguments, j.logs, j.river_job_id, j.started_at, j.finished_at,
+		`SELECT j.id, j.workflow, j.status, j.arguments, j.output, j.logs, j.river_job_id, j.started_at, j.finished_at,
 		        j.started_by_user_id, u.username
 		 FROM jobs j
 		 INNER JOIN users u ON j.started_by_user_id = u.id
@@ -118,6 +123,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		workflow      string
 		status        string
 		argsJSON      []byte
+		outputJSON    []byte
 		logsJSON      []byte
 		startedByID   int64
 		startedByName string
@@ -127,6 +133,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&workflow,
 		&status,
 		&argsJSON,
+		&outputJSON,
 		&logsJSON,
 		&jb.RiverJobID,
 		&jb.StartedAt,
@@ -146,29 +153,25 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		return job.Job{}, err
 	}
 	jb.Arguments = normalizeJobArguments(argsJSON)
+	jb.Output = normalizeJobOutput(outputJSON)
 	jb.Logs = logs
 	jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 	return jb, nil
 }
 
-func (r *JobRepository) Update(ctx context.Context, jb job.Job) error {
+func (r *JobRepository) Update(ctx context.Context, jb job.Job, fields ...repository.JobField) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	setSQL, values, err := jobFieldResolver.getSQL(jb, fields)
+	if err != nil {
+		return err
+	}
+	values = append([]any{jb.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE jobs
-		SET workflow = $2,
-			status = $3,
-			arguments = $4,
-			logs = COALESCE($5, logs),
-			started_at = COALESCE($6, started_at),
-			finished_at = COALESCE($7, finished_at)
-		WHERE id = $1`,
-		jb.ID,
-		jb.Workflow,
-		jb.Status,
-		jb.Arguments,
-		jb.Logs,
-		jb.StartedAt,
-		jb.FinishedAt,
+		fmt.Sprintf("UPDATE jobs SET %s WHERE id = $1", setSQL),
+		values...,
 	)
 	if err != nil {
 		return err
@@ -218,6 +221,13 @@ func normalizeJobArguments(argsJSON []byte) []byte {
 		return []byte("{}")
 	}
 	return argsJSON
+}
+
+func normalizeJobOutput(outputJSON []byte) []byte {
+	if len(outputJSON) == 0 {
+		return []byte("{}")
+	}
+	return outputJSON
 }
 
 func parseJobLogs(logsJSON []byte) ([]job.LogMessage, error) {

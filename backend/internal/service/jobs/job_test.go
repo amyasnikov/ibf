@@ -25,6 +25,8 @@ func TestJobService_GetByID(t *testing.T) {
 	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
 	argsJSON, err := json.Marshal(map[string]any{"source_id": 10})
 	assert.NoError(t, err)
+	outputJSON, err := json.Marshal(map[string]any{"text": "planned"})
+	assert.NoError(t, err)
 
 	repo := fakeJobRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
@@ -33,6 +35,7 @@ func TestJobService_GetByID(t *testing.T) {
 				Workflow:  domainjob.WorkflowDSSync,
 				Status:    domainjob.JobStatusRunning,
 				Arguments: argsJSON,
+				Output:    outputJSON,
 				Logs: []domainjob.LogMessage{
 					{
 						Timestamp: now,
@@ -53,6 +56,7 @@ func TestJobService_GetByID(t *testing.T) {
 	assert.Equal(t, "datasource_sync", res.Workflow)
 	assert.Equal(t, "running", res.Status)
 	assert.Equal(t, map[string]any{"source_id": float64(10)}, res.Arguments)
+	assert.Equal(t, map[string]any{"text": "planned"}, res.Output)
 	if assert.Len(t, res.Logs, 1) {
 		assert.Equal(t, now, res.Logs[0].Timestamp)
 		assert.Equal(t, "started", res.Logs[0].Message)

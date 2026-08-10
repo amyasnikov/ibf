@@ -75,13 +75,22 @@ func (s *JobRepositorySuite) TestUpdate() {
 		finishedAt := time.Now().UTC()
 		created.Status = job.JobStatusCompleted
 		created.FinishedAt = &finishedAt
-		err := repo.Update(ctx, created)
+		created.Output = []byte(`{"text":"planned"}`)
+		err := repo.Update(
+			ctx,
+			created,
+			repository.JobFieldStatus,
+			repository.JobFieldFinishedAt,
+			repository.JobFieldOutput,
+		)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.ID)
 		s.Require().NoError(err)
 		s.Equal(job.JobStatusCompleted, got.Status)
 		s.NotNil(got.FinishedAt)
+		s.JSONEq(`{"a":1}`, string(got.Arguments))
+		s.JSONEq(`{"text":"planned"}`, string(got.Output))
 	})
 }
 

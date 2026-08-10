@@ -6,17 +6,25 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
+var ErrPlanDigestMismatch = meta.SimpleError{
+	Message: "infrastructure changed since this diff was calculated; calculate a new diff before applying",
+	Kind:    meta.ErrorKindValidation,
+}
+
 type Diff struct {
 	Text        string
+	Digest      []byte
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
 }
 
 type IaCAdapter interface {
 	GetDiff(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) (Diff, error)
 	Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error
+	ApplyVerified(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64, expectedDigest []byte) error
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 

@@ -16,7 +16,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -143,15 +142,12 @@ func TestInfraTenantService_List(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	diffAt := now.Add(-time.Minute)
 	item := meta.NewMeta(domaininfra.InfraTenant{
 		ID:           30,
 		Name:         "prod",
 		Deduplicator: "prd",
 		Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
 		State:        json.RawMessage(`{"serial":1}`),
-		LastDiff:     "plan: 1 to add",
-		LastDiffAt:   &diffAt,
 	}, now, now)
 	item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 	uow := fakeInfraTenantUoW{
@@ -179,8 +175,6 @@ func TestInfraTenantService_List(t *testing.T) {
 	assert.Len(t, res.Items, 1)
 	assert.Equal(t, int64(10), res.Items[0].Infra.ID)
 	assert.Equal(t, int64(20), res.Items[0].GrantedTo.ID)
-	assert.Equal(t, "plan: 1 to add", res.Items[0].LastDiff)
-	assert.Equal(t, &diffAt, res.Items[0].LastDiffAt)
 	assert.Empty(t, res.Items[0].State)
 	data, err := json.Marshal(res.Items[0])
 	assert.NoError(t, err)
@@ -595,7 +589,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			assert.True(t, authorized)
 			assert.Equal(t, int64(42), res.ID)
 			assert.Equal(t, string(domainjob.WorkflowCalcDiff), res.Workflow)
-			args, ok := captured.(*worker.CalcDiffArgs)
+			args, ok := captured.(*CalcDiffArgs)
 			require.True(t, ok)
 			assert.Equal(t, int64(30), args.TenantID)
 			if tc.wantNil {
@@ -607,7 +601,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	}
 }
 
-func TestInfraTenantService_ScheduleApply(t *testing.T) {
+func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -624,25 +618,33 @@ func TestInfraTenantService_ScheduleApply(t *testing.T) {
 			return domainjob.Job{ID: 43, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending}, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{tenantRepo: repo, jobRunner: runner}
+	uow := fakeInfraTenantUoW{
+		tenantRepo: repo,
+		jobRunner:  runner,
+		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+			return completedDiffJob(42, 30, []int64{10, 20}), nil
+		}},
+	}
 	svc := NewInfraTenantService(
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeTenantAuthorizer{},
 	)
 
-	res, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, []int64{10, 20})
+	res, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
 
 	assert.NoError(t, err)
 	assert.Equal(t, int64(43), res.ID)
 	assert.Equal(t, string(domainjob.WorkflowApply), res.Workflow)
-	args, ok := captured.(*worker.ApplyArgs)
+	args, ok := captured.(*ApplyArgs)
 	require.True(t, ok)
 	assert.Equal(t, int64(30), args.TenantID)
 	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
+	assert.Equal(t, int64(42), args.PlanJobID)
+	assert.Equal(t, []byte("digest"), args.Digest)
 }
 
-func TestInfraTenantService_ScheduleApplyRejectsUnauthorized(t *testing.T) {
+func TestInfraTenantService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -676,13 +678,13 @@ func TestInfraTenantService_ScheduleApplyRejectsUnauthorized(t *testing.T) {
 		},
 	)
 
-	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
 
 	assert.ErrorContains(t, err, "nope")
 	assert.False(t, ranJob)
 }
 
-func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
+func TestInfraTenantService_ScheduleApplyPlannedRejectsLockedTenant(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -706,11 +708,9 @@ func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
 	uow := fakeInfraTenantUoW{
 		tenantRepo: repo,
 		jobRunner:  runner,
-		jobRepo: fakeInfraTenantJobRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
-			},
-		},
+		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+			return completedDiffJob(42, 30, nil), nil
+		}},
 	}
 	svc := NewInfraTenantService(
 		fakeWithInfraTenantUoW(uow, nil),
@@ -718,13 +718,13 @@ func TestInfraTenantService_ScheduleApplyRejectsLockedTenant(t *testing.T) {
 		fakeTenantAuthorizer{},
 	)
 
-	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
 
 	assertEntityLockedError(t, err)
 	assert.False(t, ranJob)
 }
 
-func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) {
+func TestInfraTenantService_ScheduleApplyPlannedPropagatesJobRunnerError(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -739,16 +739,78 @@ func TestInfraTenantService_ScheduleApplyPropagatesJobRunnerError(t *testing.T) 
 			return domainjob.Job{}, errors.New("runner failed")
 		},
 	}
-	uow := fakeInfraTenantUoW{tenantRepo: repo, jobRunner: runner}
+	uow := fakeInfraTenantUoW{
+		tenantRepo: repo,
+		jobRunner:  runner,
+		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+			return completedDiffJob(42, 30, nil), nil
+		}},
+	}
 	svc := NewInfraTenantService(
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeWithInfraTenantUoW(uow, nil),
 		fakeTenantAuthorizer{},
 	)
 
-	_, err := svc.ScheduleApply(ctx, infraTenantCaller, 30, nil)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
 
 	assert.ErrorContains(t, err, "runner failed")
+}
+
+func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
+	t.Parallel()
+
+	valid := completedDiffJob(42, 30, nil)
+	tests := []struct {
+		name string
+		job  domainjob.Job
+		err  error
+	}{
+		{name: "missing", err: repository.ErrNotFound},
+		{
+			name: "failed",
+			job:  domainjob.Job{ID: 42, Workflow: domainjob.WorkflowCalcDiff, Status: domainjob.JobStatusFailed},
+		},
+		{
+			name: "not a diff",
+			job:  domainjob.Job{ID: 42, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCompleted},
+		},
+		{name: "wrong tenant", job: completedDiffJob(42, 31, nil)},
+		{name: "malformed output", job: func() domainjob.Job {
+			job := valid
+			job.Output = []byte(`{`)
+			return job
+		}()},
+		{name: "missing digest", job: func() domainjob.Job {
+			job := valid
+			job.Output = []byte(`{}`)
+			return job
+		}()},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := plannedApplyArgs(context.Background(), fakeInfraTenantJobRepo{
+				getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+					return tc.job, tc.err
+				},
+			}, 30, 42)
+			assert.Error(t, err)
+		})
+	}
+}
+
+func completedDiffJob(id, tenantID int64, blockIDs []int64) domainjob.Job {
+	args, _ := json.Marshal(CalcDiffArgs{TenantID: tenantID, BlockIDs: blockIDs})
+	output, _ := json.Marshal(DiffJobOutput{Digest: []byte("digest")})
+	return domainjob.Job{
+		ID:        id,
+		Workflow:  domainjob.WorkflowCalcDiff,
+		Status:    domainjob.JobStatusCompleted,
+		Arguments: args,
+		Output:    output,
+	}
 }
 
 type expectedError interface {

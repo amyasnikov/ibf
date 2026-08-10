@@ -129,7 +129,7 @@ type infraTenantService interface {
 	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ScheduleCalcDiff(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
-	ScheduleApply(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
+	ScheduleApplyPlanned(ctx context.Context, caller user.User, id int64, planJobID int64) (jobs.Job, error)
 }
 
 type providerService interface {

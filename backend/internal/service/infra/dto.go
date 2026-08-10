@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
@@ -72,6 +73,10 @@ type InfraTenantApplyRequest struct {
 	BlockIDs []int64 `json:"block_ids" binding:"omitempty,dive,gt=0"`
 }
 
+type InfraTenantApplyPlannedRequest struct {
+	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
+}
+
 type InfraTenant struct {
 	ID              int64           `json:"id"`
 	Infra           meta.Link       `json:"infra"`
@@ -80,9 +85,43 @@ type InfraTenant struct {
 	Name            string          `json:"name"`
 	Deduplicator    string          `json:"deduplicator"`
 	State           json.RawMessage `json:"state,omitempty" swaggertype:"object"`
-	LastDiff        string          `json:"last_diff"`
-	LastDiffAt      *time.Time      `json:"last_diff_at"`
 	LockedByJob     meta.Link       `json:"locked_by_job"`
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
+}
+
+type DiffJobOutput struct {
+	Text          string  `json:"text"`
+	Digest        []byte  `json:"digest"`
+	DirtyBlockIDs []int64 `json:"dirty_block_ids"`
+}
+
+type CalcDiffArgs struct {
+	JobID    int64   `json:"job_id,omitempty"`
+	TenantID int64   `json:"tenant_id"`
+	BlockIDs []int64 `json:"block_ids"`
+}
+
+func (a CalcDiffArgs) Kind() string {
+	return string(domainjob.WorkflowCalcDiff)
+}
+
+func (a *CalcDiffArgs) SetJobID(id int64) {
+	a.JobID = id
+}
+
+type ApplyArgs struct {
+	JobID     int64   `json:"job_id,omitempty"`
+	TenantID  int64   `json:"tenant_id"`
+	BlockIDs  []int64 `json:"block_ids"`
+	PlanJobID int64   `json:"plan_job_id"`
+	Digest    []byte  `json:"digest"`
+}
+
+func (a ApplyArgs) Kind() string {
+	return string(domainjob.WorkflowApply)
+}
+
+func (a *ApplyArgs) SetJobID(id int64) {
+	a.JobID = id
 }

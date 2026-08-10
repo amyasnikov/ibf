@@ -4,9 +4,23 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 )
+
+type ProviderTypeSchemaSyncArgs struct {
+	JobID          int64 `json:"job_id,omitempty"`
+	ProviderTypeID int64 `json:"provider_type_id"`
+}
+
+func (a ProviderTypeSchemaSyncArgs) Kind() string {
+	return string(job.WorkflowProviderTypeSchemaSync)
+}
+
+func (a *ProviderTypeSchemaSyncArgs) SetJobID(id int64) {
+	a.JobID = id
+}
 
 type ProviderTypeCreateRequest struct {
 	Name    string `json:"name"    binding:"required"`

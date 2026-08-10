@@ -1,6 +1,7 @@
 package iac
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -8,7 +9,6 @@ import (
 	"path/filepath"
 
 	"github.com/hashicorp/terraform-exec/tfexec"
-	tfjson "github.com/hashicorp/terraform-json"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -96,15 +96,16 @@ func (a *TerraformAdapter) withTenantProject(
 		return err
 	}
 
-	if err := fn(tf); err != nil {
-		return err
-	}
+	fnErr := fn(tf)
 	state, err := tf.StatePull(ctx)
 	if err != nil {
+		if fnErr != nil {
+			return fnErr
+		}
 		return fmt.Errorf("terraform state pull: %w", err)
 	}
 	tenant.State = []byte(state)
-	return nil
+	return fnErr
 }
 
 func (a *TerraformAdapter) materializeTerraformModules(
@@ -146,31 +147,15 @@ func (a *TerraformAdapter) GetDiff(
 		return portsiac.Diff{}, err
 	}
 
-	var text string
-	var plan *tfjson.Plan
+	var diff portsiac.Diff
 	if err := a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
-		planPath := filepath.Join(tf.WorkingDir(), "tfplan")
-		opts := []tfexec.PlanOption{tfexec.Out(planPath)}
-		for _, target := range targets {
-			opts = append(opts, tfexec.Target(target))
-		}
-		if _, err := tf.Plan(ctx, opts...); err != nil {
-			return fmt.Errorf("terraform plan: %w", err)
-		}
-		var err error
-		text, err = tf.ShowPlanFileRaw(ctx, planPath)
-		if err != nil {
-			return fmt.Errorf("terraform show plan: %w", err)
-		}
-		plan, err = tf.ShowPlanFile(ctx, planPath)
-		if err != nil {
-			return fmt.Errorf("terraform show plan json: %w", err)
-		}
-		return nil
+		var planErr error
+		diff, _, planErr = a.plan(ctx, tf, tenant, targets)
+		return planErr
 	}); err != nil {
 		return portsiac.Diff{}, err
 	}
-	return portsiac.Diff{Text: text, DirtyBlocks: dirtyBlockIDs(tenant, plan)}, nil
+	return diff, nil
 }
 
 func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error {
@@ -187,11 +172,66 @@ func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTen
 		for _, target := range targets {
 			opts = append(opts, tfexec.Target(target))
 		}
-		if err := tf.Apply(ctx, opts...); err != nil {
-			return fmt.Errorf("terraform apply: %w", err)
-		}
-		return nil
+		return applyTerraform(ctx, tf, opts...)
 	})
+}
+
+func (a *TerraformAdapter) ApplyVerified(
+	ctx context.Context,
+	tenant *infra.FullInfraTenant,
+	blockIDs []int64,
+	expectedDigest []byte,
+) error {
+	if blockIDs != nil && len(blockIDs) == 0 {
+		return nil
+	}
+	targets, err := terraformTargets(tenant, blockIDs)
+	if err != nil {
+		return err
+	}
+	return a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
+		diff, planPath, err := a.plan(ctx, tf, tenant, targets)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(diff.Digest, expectedDigest) {
+			return portsiac.ErrPlanDigestMismatch
+		}
+		return applyTerraform(ctx, tf, tfexec.DirOrPlan(planPath))
+	})
+}
+
+func (a *TerraformAdapter) plan(
+	ctx context.Context,
+	tf *tfexec.Terraform,
+	tenant *infra.FullInfraTenant,
+	targets []string,
+) (portsiac.Diff, string, error) {
+	planPath := filepath.Join(tf.WorkingDir(), "tfplan")
+	opts := []tfexec.PlanOption{tfexec.Out(planPath)}
+	for _, target := range targets {
+		opts = append(opts, tfexec.Target(target))
+	}
+	if _, err := tf.Plan(ctx, opts...); err != nil {
+		return portsiac.Diff{}, "", fmt.Errorf("terraform plan: %w", err)
+	}
+	text, err := tf.ShowPlanFileRaw(ctx, planPath)
+	if err != nil {
+		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan: %w", err)
+	}
+	plan, err := tf.ShowPlanFile(ctx, planPath)
+	if err != nil {
+		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan json: %w", err)
+	}
+	digest, err := terraformPlanDigest(plan)
+	if err != nil {
+		return portsiac.Diff{}, "", err
+	}
+	return portsiac.Diff{
+		Text:        text,
+		Digest:      digest,
+		DirtyBlocks: dirtyBlockIDs(tenant, plan),
+	}, planPath, nil
 }
 
 // FillProviderSchema downloads the provider (terraform init) and sets providerType.Schema
@@ -251,29 +291,4 @@ func (a *TerraformAdapter) newTerraform(
 		return nil, fmt.Errorf("terraform init: %w", err)
 	}
 	return tf, nil
-}
-
-func writeMinimalTerraformModule(dir, localName, source, version string) error {
-	content := fmt.Sprintf(`terraform {
-  required_providers {
-    %[1]s = {
-      source  = %[2]q
-      version = %[3]q
-    }
-  }
-}
-`, localName, source, version)
-	return os.WriteFile(filepath.Join(dir, "providers.tf"), []byte(content), 0o600)
-}
-
-func selectProviderSchema(schemas *tfjson.ProviderSchemas) (*tfjson.ProviderSchema, error) {
-	if schemas == nil || len(schemas.Schemas) == 0 {
-		return nil, fmt.Errorf("empty provider schemas output")
-	}
-	var first *tfjson.ProviderSchema
-	for _, ps := range schemas.Schemas {
-		first = ps
-		break
-	}
-	return first, nil
 }

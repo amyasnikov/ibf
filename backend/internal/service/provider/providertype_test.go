@@ -14,7 +14,6 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
@@ -76,7 +75,7 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	assert.Equal(t, "aws", created.Name)
 	assert.Equal(t, int64(11), lockedEntityID)
 	assert.Equal(t, int64(99), lockedJobID)
-	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)
 	}
 }
@@ -272,7 +271,7 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 		[]repository.ProviderTypeField{repository.ProviderTypeFieldVersion},
 		updatedPTFields,
 	)
-	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
 	}
 }
@@ -383,7 +382,7 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(42), res.ID)
 	assert.Equal(t, "provider_type_schema_sync", res.Workflow)
-	if syncArgs, ok := capturedArgs.(*worker.ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
+	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
 	}
 	assert.Equal(t, int64(5), lockedEntityID)

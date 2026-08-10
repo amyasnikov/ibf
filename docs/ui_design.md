@@ -249,13 +249,11 @@ Columns:
 - Name
 - Infra
 - Role: Owner, Customer, Superuser
-- Last diff time
 
 Actions:
 
 - Open tenant
 - Calculate diff
-- Apply
 
 ### Tenant List
 
@@ -277,7 +275,6 @@ Columns:
 - Role: Owner, Customer, Read-only, Superuser
 - Granted to
 - Default provider
-- Last diff time
 
 Filters:
 
@@ -300,7 +297,7 @@ API:
 - `GET /api/v1/tenants/:id`
 - `GET /api/v1/tenants/:id/blocks`
 - `POST /api/v1/tenants/:id/calcdiff`
-- `POST /api/v1/tenants/:id/apply`
+- `POST /api/v1/tenants/:id/applyplanned`
 
 Tabs:
 
@@ -316,15 +313,14 @@ Header:
 - Role badge
 - Grant badge
 - Default provider
-- Last diff timestamp
-- Calculate diff and Apply actions on Diff, State, and Settings tabs
+- Calculate diff action on Diff, State, and Settings tabs
   (omitted on Resource Blocks, where the panel owns those actions)
 
 Read-only tenant behavior:
 
 - Settings are read-only.
 - Resource Blocks tab is disabled if the API denies resource block list.
-- Diff tab can show `last_diff` from tenant detail but cannot calculate/apply.
+- Diff tab can show output from completed diff jobs but cannot calculate/apply.
 
 ### Tenant Resource Blocks Tab
 
@@ -347,13 +343,14 @@ Actions:
 - Edit selected resource block through inline/detail panel or row expansion
 - Delete selected resource block through delete preview
 - Calculate diff for selected resource blocks
-- Apply selected resource blocks (confirmation modal; lists names when ≤10
+- Apply a completed diff job (confirmation modal; lists names when ≤10
   selected, otherwise selected/total counts)
 
 Selection behavior:
 
-- If no resource blocks are selected, diff/apply means all resource blocks.
-- If one or more resource blocks are selected, request body uses `{"block_ids":[...]}`.
+- If no resource blocks are selected, diff means all resource blocks.
+- If one or more resource blocks are selected, the diff request body uses
+  `{"block_ids":[...]}`.
 - Empty explicit selection should not send `[]`; treat no selection as omitted
   or `null` because `[]` means no resource blocks.
 
@@ -383,7 +380,7 @@ backend filtering later.
 
 Purpose:
 
-- Show current/last diff and run diff/apply jobs.
+- Show a completed diff-job output and schedule a verified apply from it.
 
 UI:
 
@@ -395,18 +392,19 @@ UI:
 Actions:
 
 - Calculate diff
-- Apply
+- Apply completed diff
 
 Behavior:
 
-- Apply always opens a confirmation modal before scheduling the job.
+- Apply always opens a confirmation modal before scheduling the job with its
+  `plan_job_id`.
 - Full apply (no selection) states that all N Resource Blocks will be updated.
 - Partial apply with at most 10 selected blocks lists their names and shows
   selected/total counts.
 - Partial apply with more than 10 selected blocks shows selected/total only
   (for example `23/120`), without repeating the same count in prose.
 - After calculate diff, stay on the diff tab, show spinner, poll the created
-  job, and reload tenant data when complete.
+  job, and show its output when complete.
 - After apply, stay on tenant, show spinner and "Applying", poll the created
   job, and reload tenant data when complete.
 - Failed jobs show the error and link to job detail.
@@ -1044,8 +1042,8 @@ Current API constraints to respect:
 - Git data sources change via sync.
 - Tenant update/delete and resource block create/update/delete are blocked while
   tenant apply/diff lock is active.
-- Tenant calc diff/apply accepts omitted or null `block_ids` for all resource
-  blocks.
+- Tenant calc diff accepts omitted or null `block_ids` for all resource blocks.
+- Tenant planned apply accepts only a completed diff job ID.
 - Empty `block_ids: []` means no resource blocks and should not be used for
   ordinary "nothing selected" state.
 

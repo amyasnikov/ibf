@@ -165,7 +165,7 @@ func (f fakeJobRepo) GetByID(ctx context.Context, id int64) (domainjob.Job, erro
 	panic("GetByID not implemented")
 }
 
-func (f fakeJobRepo) Update(context.Context, domainjob.Job) error {
+func (f fakeJobRepo) Update(context.Context, domainjob.Job, ...repository.JobField) error {
 	panic("Update not implemented")
 }
 
@@ -239,15 +239,15 @@ type fakeLogger struct {
 	errors   []string
 }
 
-func (l *fakeLogger) Info(message string, extra ...any) {
+func (l *fakeLogger) LogInfo(message string, extra ...any) {
 	l.infos = append(l.infos, message)
 }
 
-func (l *fakeLogger) Warning(message string, extra ...any) {
+func (l *fakeLogger) LogWarning(message string, extra ...any) {
 	l.warnings = append(l.warnings, message)
 }
 
-func (l *fakeLogger) Error(message string, extra ...any) {
+func (l *fakeLogger) LogError(message string, extra ...any) {
 	l.errors = append(l.errors, message)
 }
 
@@ -380,6 +380,15 @@ func (f fakeTerraformProviderSchemaFiller) GetDiff(
 
 func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraTenant, []int64) error {
 	panic("Apply not implemented")
+}
+
+func (f fakeTerraformProviderSchemaFiller) ApplyVerified(
+	context.Context,
+	*domaininfra.FullInfraTenant,
+	[]int64,
+	[]byte,
+) error {
+	panic("ApplyVerified not implemented")
 }
 
 func fakeWithIaCAdapter(adapter portsiac.IaCAdapter) portsiac.WithIaCAdapter {

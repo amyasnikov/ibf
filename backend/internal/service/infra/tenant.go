@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -10,7 +11,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -232,22 +232,80 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 	id int64,
 	blockIDs []int64,
 ) (jobs.Job, error) {
-	return s.scheduleTenantJob(ctx, caller, id, &worker.CalcDiffArgs{
+	return s.scheduleTenantJob(ctx, caller, id, &CalcDiffArgs{
 		TenantID: id,
 		BlockIDs: blockIDs,
 	}, domainjob.WorkflowCalcDiff)
 }
 
-func (s *InfraTenantService) ScheduleApply(
+func (s *InfraTenantService) ScheduleApplyPlanned(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-	blockIDs []int64,
-) (jobs.Job, error) {
-	return s.scheduleTenantJob(ctx, caller, id, &worker.ApplyArgs{
-		TenantID: id,
-		BlockIDs: blockIDs,
-	}, domainjob.WorkflowApply)
+	planJobID int64,
+) (res jobs.Job, e error) {
+	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		args, err := plannedApplyArgs(ctx, uow.JobRepo(), id, planJobID)
+		if err != nil {
+			return err
+		}
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			id,
+			caller.ID,
+			args,
+		)
+		if err != nil {
+			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApply, err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
+	})
+	return res, e
+}
+
+func plannedApplyArgs(
+	ctx context.Context,
+	jobsRepo repository.JobRepository,
+	tenantID, planJobID int64,
+) (*ApplyArgs, error) {
+	planJob, err := jobsRepo.GetByID(ctx, planJobID)
+	if err != nil {
+		return nil, err
+	}
+	if planJob.Workflow != domainjob.WorkflowCalcDiff || planJob.Status != domainjob.JobStatusCompleted {
+		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "must reference a completed diff job")
+	}
+	var diffArgs CalcDiffArgs
+	if err := planJob.UnmarshalArgs(&diffArgs); err != nil {
+		return nil, fmt.Errorf("unmarshal diff job arguments: %w", err)
+	}
+	if diffArgs.TenantID != tenantID {
+		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "does not belong to tenant")
+	}
+	var output DiffJobOutput
+	if err := json.Unmarshal(planJob.Output, &output); err != nil {
+		return nil, fmt.Errorf("unmarshal diff job output: %w", err)
+	}
+	if len(output.Digest) == 0 {
+		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "has no plan digest")
+	}
+	return &ApplyArgs{
+		TenantID:  tenantID,
+		BlockIDs:  diffArgs.BlockIDs,
+		PlanJobID: planJob.ID,
+		Digest:    output.Digest,
+	}, nil
 }
 
 func (s *InfraTenantService) scheduleTenantJob(
@@ -314,8 +372,6 @@ func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant
 		DefaultProvider: providerLink(item.Obj.DefaultProvider),
 		Name:            item.Obj.Name,
 		Deduplicator:    item.Obj.Deduplicator,
-		LastDiff:        item.Obj.LastDiff,
-		LastDiffAt:      item.Obj.LastDiffAt,
 		LockedByJob:     item.Obj.LockedByJob,
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,

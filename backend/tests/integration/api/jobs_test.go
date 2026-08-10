@@ -116,6 +116,7 @@ type jobResponse struct {
 	Workflow   string           `json:"workflow"`
 	Status     string           `json:"status"`
 	Arguments  map[string]any   `json:"arguments"`
+	Output     map[string]any   `json:"output"`
 	Logs       []jobLogResponse `json:"logs"`
 	StartedAt  *time.Time       `json:"started_at"`
 	FinishedAt *time.Time       `json:"finished_at"`
@@ -134,6 +135,7 @@ type expectedJob struct {
 	Workflow   string
 	Status     string
 	Arguments  map[string]any
+	Output     map[string]any
 	Logs       []jobLogResponse
 	StartedAt  *time.Time
 	FinishedAt *time.Time
@@ -161,8 +163,16 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 		created.Status = job.JobStatusCompleted
 		created.FinishedAt = &completedAt
 		created.Arguments = argsJSON
+		created.Output = []byte(`{"text":"planned"}`)
 
-		err := repo.Update(ctx, created)
+		err := repo.Update(
+			ctx,
+			created,
+			repository.JobFieldStatus,
+			repository.JobFieldLogs,
+			repository.JobFieldFinishedAt,
+			repository.JobFieldOutput,
+		)
 		s.Require().NoError(err)
 
 		expected = expectedJob{
@@ -170,6 +180,7 @@ func (s *JobAPISuite) insertJob(ctx context.Context) expectedJob {
 			Workflow:   string(job.WorkflowDSSync),
 			Status:     string(job.JobStatusCompleted),
 			Arguments:  args,
+			Output:     map[string]any{"text": "planned"},
 			Logs:       s.mapLogs(created.Logs),
 			StartedAt:  created.StartedAt,
 			FinishedAt: created.FinishedAt,
@@ -264,6 +275,7 @@ func (s *JobAPISuite) assertJobEqual(expected expectedJob, got jobResponse) {
 	s.Equal(expected.Workflow, got.Workflow)
 	s.Equal(expected.Status, got.Status)
 	s.Equal(expected.Arguments, got.Arguments)
+	s.Equal(expected.Output, got.Output)
 	s.Equal(expected.Logs, got.Logs)
 	s.Require().NotNil(expected.StartedAt)
 	s.Require().NotNil(expected.FinishedAt)
