@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import type {
   Infra,
+  InfraBrief,
   Tenant,
   TenantCreate,
   TenantUpdate,
@@ -47,7 +48,7 @@ export function TenantCreateDialog({
   infras,
   onClose,
 }: {
-  infras: Infra[];
+  infras: InfraBrief[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();

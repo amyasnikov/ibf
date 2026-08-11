@@ -31,7 +31,7 @@ func assertSearch(t *testing.T, got *repository.SearchQuery, fields []string, va
 func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	c := New(Config{
 		InfraService: fakeInfraService{
-			listFunc: func(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.Infra], error) {
+			listFunc: func(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error) {
 				spec := repository.NewQuerySpec(opts...)
 				if spec.Page != 2 || spec.PageSize != 10 {
 					t.Fatalf("page/size: got %+v", spec)
@@ -40,7 +40,7 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 				if len(spec.Filters) != 0 {
 					t.Fatalf("expected no filters, got %#v", spec.Filters)
 				}
-				return service.NewListContainer(1, 2, 10, []infra.Infra{{ID: 1}}), nil
+				return service.NewListContainer(1, 2, 10, []infra.InfraBrief{{ID: 1}}), nil
 			},
 		},
 	})
@@ -413,9 +413,9 @@ func TestApiClient_InvalidPath(t *testing.T) {
 func TestApiClient_QueryValidationError(t *testing.T) {
 	c := New(Config{
 		InfraService: fakeInfraService{
-			listFunc: func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.Infra], error) {
+			listFunc: func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error) {
 				t.Fatal("service should not be called")
-				return service.ListContainer[infra.Infra]{}, nil
+				return service.ListContainer[infra.InfraBrief]{}, nil
 			},
 		},
 	})
@@ -447,8 +447,8 @@ func TestApiClient_QueryLimit(t *testing.T) {
 	c := New(Config{
 		QueryLimit: 1,
 		InfraService: fakeInfraService{
-			listFunc: func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.Infra], error) {
-				return service.NewListContainer(0, 1, 50, []infra.Infra{}), nil
+			listFunc: func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error) {
+				return service.NewListContainer(0, 1, 50, []infra.InfraBrief{}), nil
 			},
 		},
 	})
@@ -464,16 +464,16 @@ func TestApiClient_QueryLimit(t *testing.T) {
 }
 
 type fakeInfraService struct {
-	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.Infra], error)
+	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error)
 	getByIDFunc func(context.Context, int64) (infra.Infra, error)
 }
 
 func (f fakeInfraService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (service.ListContainer[infra.Infra], error) {
+) (service.ListContainer[infra.InfraBrief], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[infra.Infra]{}, errors.New("unexpected infra list call")
+		return service.ListContainer[infra.InfraBrief]{}, errors.New("unexpected infra list call")
 	}
 	return f.listFunc(ctx, opts...)
 }

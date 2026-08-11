@@ -20,8 +20,8 @@ Swagger UI: `/swagger/index.html`
   (for example, `"team": {"id": 10, "name": "TST"}`).
 - List responses are summaries. Use the entity detail route for job output and logs, data source
   type values, provider values, provider-type schemas, block values, template form fields and
-  validator context, and tenant state. Job arguments, infra fields, and user team memberships
-  remain available in list responses.
+  validator context, tenant state, and infra descriptions. Job arguments, infra executable and
+  configuration fields, and user team memberships remain available in list responses.
 
 
 ## Auth

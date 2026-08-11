@@ -6,6 +6,7 @@ import type {
   BlockTemplate,
   BlockUpdate,
   Infra,
+  InfraBrief,
   Job,
   ListResult,
   Provider,
@@ -98,8 +99,8 @@ export function updateTenant(id: number, body: TenantUpdate): Promise<unknown> {
   return patchJson(`/tenants/${id}`, body);
 }
 
-export function listAllInfras(): Promise<Infra[]> {
-  return allPages<Infra>('/infras', { sort: 'name' });
+export function listAllInfras(): Promise<InfraBrief[]> {
+  return allPages<InfraBrief>('/infras', { sort: 'name' });
 }
 
 export function getInfra(id: number): Promise<Infra> {
@@ -149,7 +150,7 @@ export function getTemplate(id: number): Promise<BlockTemplate> {
 export function listInfraOptions(
   params: PageParams,
   signal?: AbortSignal,
-): Promise<ListResult<Infra>> {
+): Promise<ListResult<InfraBrief>> {
   return apiRequest(withQuery('/infras', params), { signal });
 }
 

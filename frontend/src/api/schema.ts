@@ -3300,7 +3300,7 @@ export interface components {
             target?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.DeletePreviewTarget"];
         };
         "api_rest.InfraListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.Infra"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3634,6 +3634,18 @@ export interface components {
             dedup_is_suffix?: boolean;
             dedup_length?: number;
             description?: string;
+            executable?: string;
+            id?: number;
+            name?: string;
+            team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            tenant_count?: number;
+            type?: string;
+            updated_at?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief": {
+            created_at?: string;
+            dedup_is_suffix?: boolean;
+            dedup_length?: number;
             executable?: string;
             id?: number;
             name?: string;

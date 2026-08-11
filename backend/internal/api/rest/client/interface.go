@@ -12,7 +12,7 @@ import (
 )
 
 type infraService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.Infra], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error)
 	GetByID(ctx context.Context, id int64) (infra.Infra, error)
 }
 

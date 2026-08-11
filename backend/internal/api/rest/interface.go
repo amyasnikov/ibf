@@ -109,7 +109,7 @@ type teamService interface {
 }
 
 type infraService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.Infra], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraBrief], error)
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error

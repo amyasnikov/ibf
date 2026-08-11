@@ -275,7 +275,7 @@ func (s *InfraAPISuite) TestListAndDetailIncludeTenantCount() {
 	s.Equal(2, detail.TenantCount)
 }
 
-func (s *InfraAPISuite) TestListInfrasKeepsDescriptionAndExecutable() {
+func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
 	ctx := context.Background()
 	description := strings.Repeat("x", 5000)
 	_ = s.createInfraViaRepo(ctx, "core", description, true)
@@ -292,7 +292,8 @@ func (s *InfraAPISuite) TestListInfrasKeepsDescriptionAndExecutable() {
 
 	first, ok := items[0].(map[string]any)
 	s.Require().True(ok)
-	s.Equal(description, first["description"])
+	_, hasDescription := first["description"]
+	s.False(hasDescription)
 	s.Equal("/usr/bin/terraform", first["executable"])
 }
 

@@ -18,7 +18,7 @@ var OpenAPISpec []byte
 
 type UserListResponse = service.ListContainer[auth.UserDTO]
 type TeamListResponse = service.ListContainer[auth.TeamDTO]
-type InfraListResponse = service.ListContainer[infra.Infra]
+type InfraListResponse = service.ListContainer[infra.InfraBrief]
 type InfraTenantListResponse = service.ListContainer[infra.InfraTenantBrief]
 type JobListResponse = service.ListContainer[jobs.JobBrief]
 type DataSourceListResponse = service.ListContainer[data.DataSourceBrief]

@@ -24,7 +24,11 @@ export type TeamUpdate =
 
 export type Infra =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.Infra'>;
-export type InfraList = Schema<'api_rest.InfraListResponse'>;
+export type InfraBrief =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief'>;
+export type InfraList = Omit<Schema<'api_rest.InfraListResponse'>, 'items'> & {
+  items?: InfraBrief[];
+};
 export type InfraCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraCreateRequest'>;
 export type InfraUpdate =

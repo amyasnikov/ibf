@@ -34,18 +34,22 @@ type InfraUpdateRequest struct {
 	DedupLength   *int    `json:"dedup_length"`
 }
 
-type Infra struct {
+type InfraBrief struct {
 	ID            int64     `json:"id"`
 	Team          meta.Link `json:"team"`
 	Name          string    `json:"name"`
-	Description   *string   `json:"description,omitempty"`
-	Executable    *string   `json:"executable,omitempty"`
+	Executable    string    `json:"executable"`
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
 	TenantCount   int       `json:"tenant_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type Infra struct {
+	InfraBrief
+	Description string `json:"description"`
 }
 
 type InfraTenantCreateRequest struct {

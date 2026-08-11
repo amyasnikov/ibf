@@ -31,7 +31,7 @@ func NewInfraService(
 func (s *InfraService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[Infra], e error) {
+) (res service.ListContainer[InfraBrief], e error) {
 	e = s.withUoW(ctx, func(uow InfraUoW) error {
 		count, err := uow.InfraRepo().Count(ctx, opts...)
 		if err != nil {
@@ -201,14 +201,18 @@ func (s *InfraService) DeletePreview(
 }
 
 func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
-	description := item.Obj.Description
-	executable := item.Obj.Executable
 	return Infra{
+		InfraBrief:  mapInfraBrief(item),
+		Description: item.Obj.Description,
+	}
+}
+
+func mapInfraBrief(item meta.WithMeta[domaininfra.Infra]) InfraBrief {
+	return InfraBrief{
 		ID:            item.Obj.ID,
 		Team:          item.GetLink("Team"),
 		Name:          item.Obj.Name,
-		Description:   &description,
-		Executable:    &executable,
+		Executable:    item.Obj.Executable,
 		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
 		DedupLength:   item.Obj.DedupLength,
@@ -218,10 +222,10 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 	}
 }
 
-func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []Infra {
-	res := make([]Infra, 0, len(items))
+func mapInfras(items []meta.WithMeta[domaininfra.Infra]) []InfraBrief {
+	res := make([]InfraBrief, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapInfra(item))
+		res = append(res, mapInfraBrief(item))
 	}
 	return res
 }
