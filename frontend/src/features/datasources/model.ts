@@ -1,4 +1,4 @@
-import type { DataSource, User } from '../../api/types';
+import type { DataSource, DataSourceListItem, User } from '../../api/types';
 import type { StatusTone } from '../../components/status-badge';
 
 export type DataSourceRole = 'Superuser' | 'Owner' | 'Read-only';
@@ -8,7 +8,7 @@ export const DATA_SOURCE_OWNER_ONLY_TOOLTIP =
 
 export function dataSourceRole(
   user: User | undefined,
-  source: DataSource | undefined,
+  source: DataSource | DataSourceListItem | undefined,
 ): DataSourceRole {
   if (user?.is_superuser) return 'Superuser';
   const ownerTeamId = source?.team?.id;

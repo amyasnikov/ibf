@@ -38,7 +38,7 @@ func NewInfraTenantService(
 func (s *InfraTenantService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[InfraTenant], e error) {
+) (res service.ListContainer[InfraTenantListItem], e error) {
 	e = s.withUoW(ctx, func(uow InfraTenantUoW) error {
 		count, err := uow.InfraTenantRepo().Count(ctx, opts...)
 		if err != nil {
@@ -346,26 +346,25 @@ func (s *InfraTenantService) scheduleTenantJob(
 	return res, e
 }
 
-func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenant {
-	res := make([]InfraTenant, 0, len(items))
+func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenantListItem {
+	res := make([]InfraTenantListItem, 0, len(items))
 	for _, item := range items {
 		res = append(res, mapInfraTenantList(item))
 	}
 	return res
 }
 
-func mapInfraTenantList(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
+func mapInfraTenantList(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenantListItem {
 	return mapInfraTenantBase(item)
 }
 
 func mapInfraTenantDetail(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
 	res := mapInfraTenantBase(item)
-	res.State = tenantState(item.Obj.State)
-	return res
+	return InfraTenant{InfraTenantListItem: res, State: tenantState(item.Obj.State)}
 }
 
-func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
-	return InfraTenant{
+func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenantListItem {
+	return InfraTenantListItem{
 		ID:              item.Obj.ID,
 		Infra:           item.Obj.Infra.AsLink(),
 		GrantedTo:       item.GetLink("GrantedTo"),

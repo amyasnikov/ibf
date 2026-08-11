@@ -13,7 +13,13 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
-import type { DataFile, DataSource, EntityLink, Job } from '../../api/types';
+import type {
+  DataFile,
+  DataSource,
+  DataSourceListItem,
+  EntityLink,
+  Job,
+} from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { EntityRefLink } from '../../components/entity-link';
@@ -427,7 +433,14 @@ export function DataSourceListPage() {
   const [params, setParams] = useSearchParams();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DataSource>();
-  const [deleting, setDeleting] = useState<DataSource>();
+  const [deleting, setDeleting] = useState<DataSourceListItem>();
+  const fetchDetail = useMutation({
+    mutationFn: getDataSource,
+    onSuccess: (source) => {
+      setEditing(source);
+      setFormOpen(true);
+    },
+  });
   const allTeams = useQuery({
     queryKey: ['teams', 'data-source-access'],
     queryFn: listTeams,
@@ -471,7 +484,7 @@ export function DataSourceListPage() {
         queryFn: () =>
           listDataSources(team.id!, { page: queryPage, size, q, sort }),
         refetchInterval: (query: {
-          state: { data?: { items?: DataSource[] } };
+          state: { data?: { items?: DataSourceListItem[] } };
         }) =>
           query.state.data?.items?.some(
             (source) => source.type === 'git' && !source.syncable,
@@ -501,7 +514,7 @@ export function DataSourceListPage() {
     setParams(next);
   }
 
-  const columns: TableColumn<DataSource>[] = [
+  const columns: TableColumn<DataSourceListItem>[] = [
     {
       key: 'name',
       label: 'Name',
@@ -576,11 +589,8 @@ export function DataSourceListPage() {
             <button
               aria-label={`Edit ${source.name}`}
               className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-950 disabled:text-slate-300"
-              disabled={!canManage}
-              onClick={() => {
-                setEditing(source);
-                setFormOpen(true);
-              }}
+              disabled={!canManage || fetchDetail.isPending}
+              onClick={() => source.id && fetchDetail.mutate(source.id)}
               title={
                 canManage ? 'Edit data source' : DATA_SOURCE_OWNER_ONLY_TOOLTIP
               }
@@ -632,7 +642,9 @@ export function DataSourceListPage() {
         title="Data Sources"
       />
       <PageContent>
-        {firstError ? <ApiErrorBanner error={firstError} /> : null}
+        {(firstError ?? fetchDetail.error) ? (
+          <ApiErrorBanner error={firstError ?? fetchDetail.error} />
+        ) : null}
         <Panel>
           <SearchForm
             onSearch={(value) => updateParams({ q: value, page: 1 })}

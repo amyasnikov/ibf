@@ -1,4 +1,4 @@
-import type { Infra, Tenant, User } from '../../api/types';
+import type { Infra, Tenant, TenantListItem, User } from '../../api/types';
 import type { FormField } from '../../api/template-fields';
 import type { StatusTone } from '../../components/status-badge';
 
@@ -8,7 +8,7 @@ export type TenantRole = 'Superuser' | 'Owner' | 'Customer' | 'Read-only';
 
 export function tenantRole(
   user: User | undefined,
-  tenant: Tenant,
+  tenant: Tenant | TenantListItem,
   infra: Infra | undefined,
 ): TenantRole {
   if (user?.is_superuser) return 'Superuser';

@@ -31,12 +31,20 @@ export type InfraUpdate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraUpdateRequest'>;
 type GeneratedTenant =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant'>;
-export type Tenant = Omit<GeneratedTenant, 'state'> & { state?: unknown };
+export type Tenant = Omit<GeneratedTenant, 'state'> & {
+  state?: unknown;
+  last_diff?: string;
+  last_diff_at?: string;
+};
+export type TenantListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantListItem'> & {
+    last_diff_at?: string;
+  };
 export type TenantList = Omit<
   Schema<'api_rest.InfraTenantListResponse'>,
   'items'
 > & {
-  items?: Tenant[];
+  items?: TenantListItem[];
 };
 export type TenantCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateRequest'>;
@@ -50,14 +58,23 @@ export type TenantUpdate = Omit<
 
 export type Block =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.Block'>;
-export type BlockList = Schema<'api_rest.BlockListResponse'>;
+export type BlockListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockListItem'>;
+export type BlockList = Omit<Schema<'api_rest.BlockListResponse'>, 'items'> & {
+  items?: BlockListItem[];
+};
 export type BlockCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest'>;
 export type BlockUpdate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockUpdateRequest'>;
 export type BlockTemplate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplate'>;
-export type BlockTemplateList = Schema<'api_rest.BlockTemplateListResponse'>;
+export type BlockTemplateListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateListItem'>;
+export type BlockTemplateList = Omit<
+  Schema<'api_rest.BlockTemplateListResponse'>,
+  'items'
+> & { items?: BlockTemplateListItem[] };
 export type BlockTemplateCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateCreateRequest'>;
 type GeneratedBlockTemplateUpdate =
@@ -73,23 +90,32 @@ type GeneratedProviderType =
   Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderType'>;
 export type ProviderType = Omit<GeneratedProviderType, 'schema'> & {
   schema?: unknown;
+  last_sync_job?: EntityLink | null;
+  schema_is_syncing?: boolean;
 };
+export type ProviderTypeListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeListItem'> & {
+    last_sync_job?: EntityLink | null;
+    schema_is_syncing?: boolean;
+  };
 export type ProviderTypeList = Omit<
   Schema<'api_rest.ProviderTypeListResponse'>,
   'items'
 > & {
-  items?: ProviderType[];
+  items?: ProviderTypeListItem[];
 };
 export type ProviderTypeCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeCreateRequest'>;
 type GeneratedProvider =
   Schema<'github_com_amyasnikov_iacinator_internal_service_provider.Provider'>;
 export type Provider = Omit<GeneratedProvider, 'values'> & { values?: unknown };
+export type ProviderListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderListItem'>;
 export type ProviderList = Omit<
   Schema<'api_rest.ProviderListResponse'>,
   'items'
 > & {
-  items?: Provider[];
+  items?: ProviderListItem[];
 };
 export type ProviderCreate = Omit<
   Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateRequest'>,
@@ -105,10 +131,14 @@ type GeneratedDataSource =
 export type DataSource = Omit<GeneratedDataSource, 'last_sync_job'> & {
   last_sync_job?: EntityLink | null;
 };
+export type DataSourceListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceListItem'> & {
+    last_sync_job?: EntityLink | null;
+  };
 export type DataSourceList = Omit<
   Schema<'api_rest.DataSourceListResponse'>,
   'items'
-> & { items?: DataSource[] };
+> & { items?: DataSourceListItem[] };
 export type DataSourceCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceCreateRequest'>;
 export type DataSourceUpdate =
@@ -123,13 +153,14 @@ export type DataFileCreate =
 export type DataFileUpdate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataFileUpdateRequest'>;
 
-export type Job =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_jobs.Job'> & {
-    finished_at?: string | null;
-    started_at?: string | null;
-  };
+export type Job = Schema<'api_rest.JobResponse'> & {
+  finished_at?: string | null;
+  started_at?: string | null;
+};
+export type JobListItem =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_jobs.JobListItem'>;
 export type JobList = Omit<Schema<'api_rest.JobListResponse'>, 'items'> & {
-  items?: Job[];
+  items?: JobListItem[];
 };
 
 export type ListResult<Item> = {

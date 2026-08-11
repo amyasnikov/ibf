@@ -37,17 +37,21 @@ type DataSourceUpdateRequest struct {
 	TypeValues map[string]any `json:"type_values"`
 }
 
+type DataSourceListItem struct {
+	ID            int64     `json:"id"`
+	Team          meta.Link `json:"team"`
+	Name          string    `json:"name"`
+	Type          string    `json:"type"`
+	Syncable      bool      `json:"syncable"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	DataFileCount int       `json:"data_file_count"`
+	LockedByJob   meta.Link `json:"locked_by_job"`
+}
+
 type DataSource struct {
-	ID            int64          `json:"id"`
-	Team          meta.Link      `json:"team"`
-	Name          string         `json:"name"`
-	Type          string         `json:"type"`
-	TypeValues    map[string]any `json:"type_values"`
-	Syncable      bool           `json:"syncable"`
-	CreatedAt     time.Time      `json:"created_at"`
-	UpdatedAt     time.Time      `json:"updated_at"`
-	DataFileCount int            `json:"data_file_count"`
-	LockedByJob   meta.Link      `json:"locked_by_job"`
+	DataSourceListItem
+	TypeValues map[string]any `json:"type_values"`
 }
 
 type DataFileBrief struct {

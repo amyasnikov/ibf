@@ -57,7 +57,6 @@ func (r *ProviderTypeRepository) GetList(
 			"pt.name",
 			"pt.link",
 			"pt.version",
-			"pt.schema",
 			"pt.created_at",
 			"pt.updated_at",
 			"pt.locked_by_job_id",
@@ -82,7 +81,7 @@ func (r *ProviderTypeRepository) GetList(
 
 	items := []meta.WithMeta[provider.ProviderType]{}
 	for rows.Next() {
-		item, err := scanProviderType(rows)
+		item, err := scanProviderTypeListItem(rows)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 		}
@@ -93,6 +92,42 @@ func (r *ProviderTypeRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, nil
+}
+
+func scanProviderTypeListItem(row scannable) (meta.WithMeta[provider.ProviderType], error) {
+	var (
+		pt             provider.ProviderType
+		infraID        int64
+		infraName      string
+		createdAt      time.Time
+		updatedAt      time.Time
+		lockedByJobID  *int64
+		lockedWorkflow *string
+	)
+	if err := row.Scan(
+		&pt.ID,
+		&infraID,
+		&infraName,
+		&pt.Name,
+		&pt.Link,
+		&pt.Version,
+		&createdAt,
+		&updatedAt,
+		&lockedByJobID,
+		&lockedWorkflow,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
+		}
+		return meta.WithMeta[provider.ProviderType]{}, err
+	}
+	pt.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
+	return meta.NewMeta(
+		pt,
+		createdAt,
+		updatedAt,
+		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
+	), nil
 }
 
 func (r *ProviderTypeRepository) GetByID(

@@ -68,7 +68,6 @@ func (r *BlockRepository) GetList(
 		sm.Columns(
 			"b.id",
 			"b.name",
-			"b.values",
 			"b.status",
 			"b.requires_validation",
 			"b.created_at",
@@ -310,16 +309,14 @@ func (r *BlockRepository) Delete(ctx context.Context, id int64) error {
 
 func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
 	var (
-		b          domblock.Block
-		valuesJSON []byte
-		status     string
-		createdAt  time.Time
-		updatedAt  time.Time
+		b         domblock.Block
+		status    string
+		createdAt time.Time
+		updatedAt time.Time
 	)
 	if err := row.Scan(
 		&b.ID,
 		&b.Name,
-		&valuesJSON,
 		&status,
 		&b.RequiresValidation,
 		&createdAt,
@@ -334,11 +331,6 @@ func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
 		}
 		return meta.WithMeta[domblock.Block]{}, err
 	}
-	values, err := decodeBlockValues(valuesJSON)
-	if err != nil {
-		return meta.WithMeta[domblock.Block]{}, err
-	}
-	b.Values = values
 	b.Status = domblock.BlockStatus(status)
 	return meta.NewMeta(b, createdAt, updatedAt), nil
 }

@@ -60,7 +60,6 @@ func (r *ProviderRepository) GetList(
 			"p.infra_id",
 			"i.name",
 			"p.name",
-			"p.values",
 			"p.created_at",
 			"p.updated_at",
 			"pt.id",
@@ -220,19 +219,17 @@ func (r *ProviderRepository) Exist(
 
 func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], error) {
 	var (
-		p          provider.Provider
-		infraID    int64
-		infraName  string
-		valuesJSON []byte
-		createdAt  time.Time
-		updatedAt  time.Time
+		p         provider.Provider
+		infraID   int64
+		infraName string
+		createdAt time.Time
+		updatedAt time.Time
 	)
 	if err := row.Scan(
 		&p.ID,
 		&infraID,
 		&infraName,
 		&p.Name,
-		&valuesJSON,
 		&createdAt,
 		&updatedAt,
 		&p.Type.ID,
@@ -242,11 +239,6 @@ func scanProviderListItem(row scannable) (meta.WithMeta[provider.Provider], erro
 			return meta.WithMeta[provider.Provider]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.Provider]{}, err
-	}
-	if len(valuesJSON) == 0 {
-		p.Values = json.RawMessage("{}")
-	} else {
-		p.Values = valuesJSON
 	}
 	return meta.NewMeta(
 		p,

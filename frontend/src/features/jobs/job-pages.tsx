@@ -26,7 +26,7 @@ import {
 } from '../../components/server-table';
 import { StatusBadge, type StatusTone } from '../../components/status-badge';
 import { StructuredEditor } from '../../components/structured-editor';
-import type { Job } from '../../api/types';
+import type { Job, JobListItem } from '../../api/types';
 import { useCurrentUser } from '../auth/use-current-user';
 import { getJob, jobKeys, listJobs } from './api';
 
@@ -121,7 +121,7 @@ export function JobsPage() {
     });
   }
 
-  const columns: TableColumn<Job>[] = [
+  const columns: TableColumn<JobListItem>[] = [
     {
       key: 'id',
       label: 'ID',

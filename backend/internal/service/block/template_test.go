@@ -207,7 +207,6 @@ func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {
 	assert.NoError(t, err)
 	require.Len(t, res.Items, 1)
 	require.NotNil(t, res.Items[0].Validator)
-	assert.Contains(t, res.Items[0].Validator.Error, "does not have validator file")
 }
 
 func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testing.T) {

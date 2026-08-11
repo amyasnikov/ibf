@@ -77,7 +77,9 @@ func TestApiClient_PublicTenantDetail(t *testing.T) {
 				if id != 3 {
 					t.Fatalf("id: got %d", id)
 				}
-				return infra.InfraTenant{ID: id, Infra: meta.Link{ID: 7}}, nil
+				return infra.InfraTenant{
+					InfraTenantListItem: infra.InfraTenantListItem{ID: id, Infra: meta.Link{ID: 7}},
+				}, nil
 			},
 		},
 	})
@@ -99,7 +101,7 @@ func TestApiClient_InfraScopedProviderList(t *testing.T) {
 				caller user.User,
 				infraID int64,
 				opts ...repository.QueryOption,
-			) (service.ListContainer[provider.Provider], error) {
+			) (service.ListContainer[provider.ProviderListItem], error) {
 				called = true
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
@@ -115,7 +117,7 @@ func TestApiClient_InfraScopedProviderList(t *testing.T) {
 				if !reflect.DeepEqual(spec.Filters, want) {
 					t.Fatalf("filters\ngot  %#v\nwant %#v", spec.Filters, want)
 				}
-				return service.NewListContainer(1, 1, 50, []provider.Provider{{ID: 1}}), nil
+				return service.NewListContainer(1, 1, 50, []provider.ProviderListItem{{ID: 1}}), nil
 			},
 		},
 	})
@@ -143,9 +145,9 @@ func TestApiClient_InfraScopedProviderListWrongInfra(t *testing.T) {
 				user.User,
 				int64,
 				...repository.QueryOption,
-			) (service.ListContainer[provider.Provider], error) {
+			) (service.ListContainer[provider.ProviderListItem], error) {
 				called = true
-				return service.ListContainer[provider.Provider]{}, nil
+				return service.ListContainer[provider.ProviderListItem]{}, nil
 			},
 		},
 	})
@@ -171,7 +173,9 @@ func TestApiClient_ProviderDetailPostChecksInfra(t *testing.T) {
 				if id != 11 {
 					t.Fatalf("id: got %d", id)
 				}
-				return provider.Provider{ID: id, Infra: meta.Link{ID: 7}}, nil
+				return provider.Provider{
+					ProviderListItem: provider.ProviderListItem{ID: id, Infra: meta.Link{ID: 7}},
+				}, nil
 			},
 		},
 	})
@@ -188,7 +192,9 @@ func TestApiClient_ProviderDetailWrongInfra(t *testing.T) {
 		CurrentInfraID: 7,
 		ProviderService: fakeProviderService{
 			getByIDFunc: func(context.Context, user.User, int64) (provider.Provider, error) {
-				return provider.Provider{ID: 11, Infra: meta.Link{ID: 8}}, nil
+				return provider.Provider{
+					ProviderListItem: provider.ProviderListItem{ID: 11, Infra: meta.Link{ID: 8}},
+				}, nil
 			},
 		},
 	})
@@ -209,14 +215,14 @@ func TestApiClient_ProviderTypeListAndDetail(t *testing.T) {
 				caller user.User,
 				infraID int64,
 				opts ...repository.QueryOption,
-			) (service.ListContainer[provider.ProviderType], error) {
+			) (service.ListContainer[provider.ProviderTypeListItem], error) {
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
 				}
 				if infraID != 7 {
 					t.Fatalf("infraID: got %d", infraID)
 				}
-				return service.NewListContainer(1, 1, 50, []provider.ProviderType{{ID: 1}}), nil
+				return service.NewListContainer(1, 1, 50, []provider.ProviderTypeListItem{{ID: 1}}), nil
 			},
 			getByIDFunc: func(ctx context.Context, caller user.User, id int64) (provider.ProviderType, error) {
 				if !caller.IsSuperuser {
@@ -225,7 +231,9 @@ func TestApiClient_ProviderTypeListAndDetail(t *testing.T) {
 				if id != 4 {
 					t.Fatalf("id: got %d", id)
 				}
-				return provider.ProviderType{ID: id, Infra: meta.Link{ID: 7}}, nil
+				return provider.ProviderType{
+					ProviderTypeListItem: provider.ProviderTypeListItem{ID: id, Infra: meta.Link{ID: 7}},
+				}, nil
 			},
 		},
 	})
@@ -249,14 +257,14 @@ func TestApiClient_BlockTemplateListAndDetail(t *testing.T) {
 				caller user.User,
 				infraID int64,
 				opts ...repository.QueryOption,
-			) (service.ListContainer[block.BlockTemplate], error) {
+			) (service.ListContainer[block.BlockTemplateListItem], error) {
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
 				}
 				if infraID != 7 {
 					t.Fatalf("infraID: got %d", infraID)
 				}
-				return service.NewListContainer(1, 1, 50, []block.BlockTemplate{{ID: 1}}), nil
+				return service.NewListContainer(1, 1, 50, []block.BlockTemplateListItem{{ID: 1}}), nil
 			},
 			getByIDFunc: func(ctx context.Context, caller user.User, id int64) (block.BlockTemplate, error) {
 				if !caller.IsSuperuser {
@@ -289,7 +297,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				caller user.User,
 				tenantID int64,
 				opts ...repository.QueryOption,
-			) (service.ListContainer[block.Block], error) {
+			) (service.ListContainer[block.BlockListItem], error) {
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
 				}
@@ -304,14 +312,14 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				if len(spec.Filters) != 0 {
 					t.Fatalf("expected no filters, got %#v", spec.Filters)
 				}
-				return service.NewListContainer(1, 1, 50, []block.Block{{ID: 20}}), nil
+				return service.NewListContainer(1, 1, 50, []block.BlockListItem{{ID: 20}}), nil
 			},
 			listByTemplateFunc: func(
 				ctx context.Context,
 				caller user.User,
 				templateID int64,
 				opts ...repository.QueryOption,
-			) (service.ListContainer[block.Block], error) {
+			) (service.ListContainer[block.BlockListItem], error) {
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
 				}
@@ -323,7 +331,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				if !reflect.DeepEqual(spec.Filters, want) {
 					t.Fatalf("filters\ngot  %#v\nwant %#v", spec.Filters, want)
 				}
-				return service.NewListContainer(1, 1, 50, []block.Block{{ID: 21}}), nil
+				return service.NewListContainer(1, 1, 50, []block.BlockListItem{{ID: 21}}), nil
 			},
 			getByIDFunc: func(ctx context.Context, caller user.User, id int64) (block.Block, error) {
 				if !caller.IsSuperuser {
@@ -332,7 +340,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				if id != 20 {
 					t.Fatalf("id: got %d", id)
 				}
-				return block.Block{ID: id, Tenant: meta.Link{ID: 4}}, nil
+				return block.Block{BlockListItem: block.BlockListItem{ID: id, Tenant: meta.Link{ID: 4}}}, nil
 			},
 		},
 	})
@@ -358,14 +366,14 @@ func TestApiClient_BlockAccessDeniedOutsideTenant(t *testing.T) {
 		CurrentTenantID: 4,
 		BlockService: fakeBlockService{
 			listFunc: func(context.Context, user.User, int64, ...repository.QueryOption) (
-				service.ListContainer[block.Block],
+				service.ListContainer[block.BlockListItem],
 				error,
 			) {
 				t.Fatal("service should not be called for wrong tenant list")
-				return service.ListContainer[block.Block]{}, nil
+				return service.ListContainer[block.BlockListItem]{}, nil
 			},
 			getByIDFunc: func(context.Context, user.User, int64) (block.Block, error) {
-				return block.Block{ID: 20, Tenant: meta.Link{ID: 5}}, nil
+				return block.Block{BlockListItem: block.BlockListItem{ID: 20, Tenant: meta.Link{ID: 5}}}, nil
 			},
 		},
 	})
@@ -478,16 +486,16 @@ func (f fakeInfraService) GetByID(ctx context.Context, id int64) (infra.Infra, e
 }
 
 type fakeTenantService struct {
-	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraTenant], error)
+	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraTenantListItem], error)
 	getByIDFunc func(context.Context, int64) (infra.InfraTenant, error)
 }
 
 func (f fakeTenantService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (service.ListContainer[infra.InfraTenant], error) {
+) (service.ListContainer[infra.InfraTenantListItem], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[infra.InfraTenant]{}, errors.New("unexpected tenant list call")
+		return service.ListContainer[infra.InfraTenantListItem]{}, errors.New("unexpected tenant list call")
 	}
 	return f.listFunc(ctx, opts...)
 }
@@ -500,7 +508,7 @@ func (f fakeTenantService) GetByID(ctx context.Context, id int64) (infra.InfraTe
 }
 
 type fakeProviderService struct {
-	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[provider.Provider], error)
+	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[provider.ProviderListItem], error)
 	getByIDFunc func(context.Context, user.User, int64) (provider.Provider, error)
 }
 
@@ -509,9 +517,9 @@ func (f fakeProviderService) List(
 	caller user.User,
 	infraID int64,
 	opts ...repository.QueryOption,
-) (service.ListContainer[provider.Provider], error) {
+) (service.ListContainer[provider.ProviderListItem], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[provider.Provider]{}, errors.New("unexpected provider list call")
+		return service.ListContainer[provider.ProviderListItem]{}, errors.New("unexpected provider list call")
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -528,7 +536,7 @@ func (f fakeProviderService) GetByID(
 }
 
 type fakeProviderTypeService struct {
-	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[provider.ProviderType], error)
+	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[provider.ProviderTypeListItem], error)
 	getByIDFunc func(context.Context, user.User, int64) (provider.ProviderType, error)
 }
 
@@ -537,9 +545,9 @@ func (f fakeProviderTypeService) List(
 	caller user.User,
 	infraID int64,
 	opts ...repository.QueryOption,
-) (service.ListContainer[provider.ProviderType], error) {
+) (service.ListContainer[provider.ProviderTypeListItem], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[provider.ProviderType]{}, errors.New("unexpected provider type list call")
+		return service.ListContainer[provider.ProviderTypeListItem]{}, errors.New("unexpected provider type list call")
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -556,7 +564,7 @@ func (f fakeProviderTypeService) GetByID(
 }
 
 type fakeBlockTemplateService struct {
-	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.BlockTemplate], error)
+	listFunc    func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.BlockTemplateListItem], error)
 	getByIDFunc func(context.Context, user.User, int64) (block.BlockTemplate, error)
 }
 
@@ -565,9 +573,9 @@ func (f fakeBlockTemplateService) List(
 	caller user.User,
 	infraID int64,
 	opts ...repository.QueryOption,
-) (service.ListContainer[block.BlockTemplate], error) {
+) (service.ListContainer[block.BlockTemplateListItem], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[block.BlockTemplate]{}, errors.New("unexpected block template list call")
+		return service.ListContainer[block.BlockTemplateListItem]{}, errors.New("unexpected block template list call")
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -584,8 +592,8 @@ func (f fakeBlockTemplateService) GetByID(
 }
 
 type fakeBlockService struct {
-	listFunc           func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.Block], error)
-	listByTemplateFunc func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.Block], error)
+	listFunc           func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.BlockListItem], error)
+	listByTemplateFunc func(context.Context, user.User, int64, ...repository.QueryOption) (service.ListContainer[block.BlockListItem], error)
 	getByIDFunc        func(context.Context, user.User, int64) (block.Block, error)
 }
 
@@ -594,9 +602,9 @@ func (f fakeBlockService) List(
 	caller user.User,
 	tenantID int64,
 	opts ...repository.QueryOption,
-) (service.ListContainer[block.Block], error) {
+) (service.ListContainer[block.BlockListItem], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[block.Block]{}, errors.New("unexpected block list call")
+		return service.ListContainer[block.BlockListItem]{}, errors.New("unexpected block list call")
 	}
 	return f.listFunc(ctx, caller, tenantID, opts...)
 }
@@ -606,9 +614,9 @@ func (f fakeBlockService) ListByTemplate(
 	caller user.User,
 	templateID int64,
 	opts ...repository.QueryOption,
-) (service.ListContainer[block.Block], error) {
+) (service.ListContainer[block.BlockListItem], error) {
 	if f.listByTemplateFunc == nil {
-		return service.ListContainer[block.Block]{}, errors.New("unexpected block list by template call")
+		return service.ListContainer[block.BlockListItem]{}, errors.New("unexpected block list by template call")
 	}
 	return f.listByTemplateFunc(ctx, caller, templateID, opts...)
 }

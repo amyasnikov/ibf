@@ -175,7 +175,6 @@ func TestInfraTenantService_List(t *testing.T) {
 	assert.Len(t, res.Items, 1)
 	assert.Equal(t, int64(10), res.Items[0].Infra.ID)
 	assert.Equal(t, int64(20), res.Items[0].GrantedTo.ID)
-	assert.Empty(t, res.Items[0].State)
 	data, err := json.Marshal(res.Items[0])
 	assert.NoError(t, err)
 	assert.NotContains(t, string(data), `"state"`)

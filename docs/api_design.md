@@ -18,6 +18,10 @@ Swagger UI: `/swagger/index.html`
 - Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
   (for example, `"team": 10`), while read payloads and create responses expose relation links
   (for example, `"team": {"id": 10, "name": "TST"}`).
+- List responses are summaries. Use the entity detail route for job output and logs, data source
+  type values, provider values, provider-type schemas, block values, template form fields and
+  validator context, and tenant state. Job arguments, infra fields, and user team memberships
+  remain available in list responses.
 
 
 ## Auth

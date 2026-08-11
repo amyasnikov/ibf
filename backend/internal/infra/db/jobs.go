@@ -31,8 +31,6 @@ func (r *JobRepository) GetList(
 			"j.workflow",
 			"j.status",
 			"j.arguments",
-			"j.output",
-			"j.logs",
 			"j.river_job_id",
 			"j.started_at",
 			"j.finished_at",
@@ -49,7 +47,7 @@ func (r *JobRepository) GetList(
 	if err != nil {
 		return repository.PaginatedList[job.Job]{}, err
 	}
-	items, err := r.scanJobs(ctx, query, args...)
+	items, err := r.scanJobList(ctx, query, args...)
 	if err != nil {
 		return repository.PaginatedList[job.Job]{}, err
 	}
@@ -60,7 +58,7 @@ func (r *JobRepository) GetList(
 	}, nil
 }
 
-func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) ([]job.Job, error) {
+func (r *JobRepository) scanJobList(ctx context.Context, sql string, args ...any) ([]job.Job, error) {
 	rows, err := r.db.getExec().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
@@ -73,8 +71,6 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			workflow      string
 			status        string
 			argsJSON      []byte
-			outputJSON    []byte
-			logsJSON      []byte
 			startedByID   int64
 			startedByName string
 		)
@@ -83,8 +79,6 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 			&workflow,
 			&status,
 			&argsJSON,
-			&outputJSON,
-			&logsJSON,
 			&jb.RiverJobID,
 			&jb.StartedAt,
 			&jb.FinishedAt,
@@ -95,17 +89,11 @@ func (r *JobRepository) scanJobs(ctx context.Context, sql string, args ...any) (
 		}
 		jb.Workflow = job.Workflow(workflow)
 		jb.Status = job.JobStatus(status)
-		parsedLogs, err := parseJobLogs(logsJSON)
-		if err != nil {
-			return nil, err
-		}
 		jb.Arguments = normalizeJobArguments(argsJSON)
-		jb.Output = normalizeJobOutput(outputJSON)
-		jb.Logs = parsedLogs
 		jb.StartedBy = meta.Link{ID: startedByID, Name: startedByName}
 		jobs = append(jobs, jb)
 	}
-	return jobs, nil
+	return jobs, rows.Err()
 }
 
 func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) {

@@ -77,17 +77,21 @@ type InfraTenantApplyPlannedRequest struct {
 	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
 }
 
+type InfraTenantListItem struct {
+	ID              int64     `json:"id"`
+	Infra           meta.Link `json:"infra"`
+	GrantedTo       meta.Link `json:"granted_to"`
+	DefaultProvider meta.Link `json:"default_provider"`
+	Name            string    `json:"name"`
+	Deduplicator    string    `json:"deduplicator"`
+	LockedByJob     meta.Link `json:"locked_by_job"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
 type InfraTenant struct {
-	ID              int64           `json:"id"`
-	Infra           meta.Link       `json:"infra"`
-	GrantedTo       meta.Link       `json:"granted_to"`
-	DefaultProvider meta.Link       `json:"default_provider"`
-	Name            string          `json:"name"`
-	Deduplicator    string          `json:"deduplicator"`
-	State           json.RawMessage `json:"state,omitempty" swaggertype:"object"`
-	LockedByJob     meta.Link       `json:"locked_by_job"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	InfraTenantListItem
+	State json.RawMessage `json:"state" swaggertype:"object"`
 }
 
 type DiffJobOutput struct {

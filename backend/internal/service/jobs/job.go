@@ -48,7 +48,7 @@ func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 func (s *JobService) GetAllPage(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[Job], e error) {
+) (res service.ListContainer[JobListItem], e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		count, err := uow.JobRepo().Count(ctx, opts...)
 		if err != nil {
@@ -58,7 +58,7 @@ func (s *JobService) GetAllPage(
 		if err != nil {
 			return err
 		}
-		mapped, err := mapJobs(list.Items)
+		mapped, err := mapJobListItems(list.Items)
 		if err != nil {
 			return err
 		}
@@ -146,10 +146,10 @@ func (s *JobService) DeletePreview(
 	return res, e
 }
 
-func mapJobs(items []domainjob.Job) ([]Job, error) {
-	res := make([]Job, len(items))
+func mapJobListItems(items []domainjob.Job) ([]JobListItem, error) {
+	res := make([]JobListItem, len(items))
 	for i := range items {
-		mapped, err := MapJob(items[i])
+		mapped, err := MapJobListItem(items[i])
 		if err != nil {
 			return nil, err
 		}
@@ -158,10 +158,27 @@ func mapJobs(items []domainjob.Job) ([]Job, error) {
 	return res, nil
 }
 
+// MapJobListItem converts a domain job to its list DTO.
+func MapJobListItem(item domainjob.Job) (JobListItem, error) {
+	args, err := unmarshalJobObject(item.Arguments, "arguments")
+	if err != nil {
+		return JobListItem{}, err
+	}
+	return JobListItem{
+		ID:         item.ID,
+		Workflow:   string(item.Workflow),
+		Status:     string(item.Status),
+		Arguments:  args,
+		StartedBy:  item.StartedBy,
+		StartedAt:  item.StartedAt,
+		FinishedAt: item.FinishedAt,
+	}, nil
+}
+
 // MapJob converts a domain job to a Job DTO.
 // Exported for use by the data package (DataSourceService.ScheduleSync).
 func MapJob(item domainjob.Job) (Job, error) {
-	args, err := unmarshalJobObject(item.Arguments, "arguments")
+	listItem, err := MapJobListItem(item)
 	if err != nil {
 		return Job{}, err
 	}
@@ -179,15 +196,9 @@ func MapJob(item domainjob.Job) (Job, error) {
 		}
 	}
 	return Job{
-		ID:         item.ID,
-		Workflow:   string(item.Workflow),
-		Status:     string(item.Status),
-		Arguments:  args,
-		Output:     output,
-		Logs:       logs,
-		StartedBy:  item.StartedBy,
-		StartedAt:  item.StartedAt,
-		FinishedAt: item.FinishedAt,
+		JobListItem: listItem,
+		Output:      output,
+		Logs:        logs,
 	}, nil
 }
 

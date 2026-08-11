@@ -97,11 +97,28 @@ func (r BlockTemplateUpdateRequest) ValidatorIsSet() bool {
 	return r.validatorSet || r.Validator != nil
 }
 
+type ValidatorListItem struct {
+	Type       string    `json:"type"`
+	DataSource meta.Link `json:"data_source"`
+	Path       string    `json:"path"`
+}
+
+type BlockTemplateListItem struct {
+	ID             int64              `json:"id"`
+	Name           string             `json:"name"`
+	Infra          meta.Link          `json:"infra"`
+	FormFieldCount int                `json:"form_field_count"`
+	Validator      *ValidatorListItem `json:"validator"`
+	IaC            IaC                `json:"iac"`
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
 type BlockTemplate struct {
 	ID             int64               `json:"id"`
 	Name           string              `json:"name"`
 	Infra          meta.Link           `json:"infra"`
-	FormFields     []domainblock.Field `json:"form_fields,omitempty"`
+	FormFields     []domainblock.Field `json:"form_fields"`
 	FormFieldCount int                 `json:"form_field_count"`
 	Validator      *Validator          `json:"validator"`
 	IaC            IaC                 `json:"iac"`
@@ -168,16 +185,20 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-type Block struct {
+type BlockListItem struct {
 	ID                 int64                   `json:"id"`
 	Name               string                  `json:"name"`
 	Tenant             meta.Link               `json:"tenant"`
 	BlockTemplate      meta.Link               `json:"block_template"`
-	Values             map[string]any          `json:"values"`
 	Status             domainblock.BlockStatus `json:"status"`
 	RequiresValidation bool                    `json:"requires_validation"`
 	CreatedAt          time.Time               `json:"created_at"`
 	UpdatedAt          time.Time               `json:"updated_at"`
+}
+
+type Block struct {
+	BlockListItem
+	Values map[string]any `json:"values"`
 }
 
 func unmarshalBlockValues(data []byte) (map[string]any, error) {
