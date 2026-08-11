@@ -84,7 +84,7 @@ func (r *ProviderRepository) GetList(
 
 	items := []meta.WithMeta[provider.Provider]{}
 	for rows.Next() {
-		item, err := scanProviderBrief(rows)
+		item, err := scanProvider(rows, false)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[provider.Provider]]{}, err
 		}
@@ -106,7 +106,7 @@ func (r *ProviderRepository) GetByID(
 		providerDetailSelect+" WHERE p.id = $1",
 		id,
 	)
-	return scanProviderDetail(row)
+	return scanProvider(row, true)
 }
 
 func (r *ProviderRepository) Create(
@@ -217,38 +217,7 @@ func (r *ProviderRepository) Exist(
 	return existingIDs(ctx, r.db, "providers", "p", ids, opts...)
 }
 
-func scanProviderBrief(row scannable) (meta.WithMeta[provider.Provider], error) {
-	var (
-		p         provider.Provider
-		infraID   int64
-		infraName string
-		createdAt time.Time
-		updatedAt time.Time
-	)
-	if err := row.Scan(
-		&p.ID,
-		&infraID,
-		&infraName,
-		&p.Name,
-		&createdAt,
-		&updatedAt,
-		&p.Type.ID,
-		&p.Type.Name,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.Provider]{}, repository.ErrNotFound
-		}
-		return meta.WithMeta[provider.Provider]{}, err
-	}
-	return meta.NewMeta(
-		p,
-		createdAt,
-		updatedAt,
-		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
-	), nil
-}
-
-func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error) {
+func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Provider], error) {
 	var (
 		p          provider.Provider
 		infraID    int64
@@ -259,35 +228,41 @@ func scanProviderDetail(row scannable) (meta.WithMeta[provider.Provider], error)
 		createdAt  time.Time
 		updatedAt  time.Time
 	)
-	if err := row.Scan(
+	fields := []any{
 		&p.ID,
 		&infraID,
 		&infraName,
 		&p.Name,
-		&valuesJSON,
+	}
+	if includeDetails {
+		fields = append(fields, &valuesJSON)
+	}
+	fields = append(fields,
 		&createdAt,
 		&updatedAt,
 		&p.Type.ID,
 		&p.Type.Name,
-		&p.Type.Link,
-		&p.Type.Version,
-		&schemaJSON,
-		&lockedBy,
-	); err != nil {
+	)
+	if includeDetails {
+		fields = append(fields, &p.Type.Link, &p.Type.Version, &schemaJSON, &lockedBy)
+	}
+	if err := row.Scan(fields...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[provider.Provider]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.Provider]{}, err
 	}
-	if len(valuesJSON) == 0 {
-		p.Values = json.RawMessage("{}")
-	} else {
-		p.Values = valuesJSON
-	}
-	if len(schemaJSON) == 0 {
-		p.Type.Schema = provider.EmptyProviderSchema
-	} else if err := json.Unmarshal(schemaJSON, &p.Type.Schema); err != nil {
-		return meta.WithMeta[provider.Provider]{}, err
+	if includeDetails {
+		if len(valuesJSON) == 0 {
+			p.Values = json.RawMessage("{}")
+		} else {
+			p.Values = valuesJSON
+		}
+		if len(schemaJSON) == 0 {
+			p.Type.Schema = provider.EmptyProviderSchema
+		} else if err := json.Unmarshal(schemaJSON, &p.Type.Schema); err != nil {
+			return meta.WithMeta[provider.Provider]{}, err
+		}
 	}
 	return meta.NewMeta(
 		p,

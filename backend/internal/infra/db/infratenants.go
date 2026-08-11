@@ -258,7 +258,7 @@ func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infra
 
 	providers := []provider.Provider{}
 	for rows.Next() {
-		item, err := scanProviderDetail(rows)
+		item, err := scanProvider(rows, true)
 		if err != nil {
 			return nil, err
 		}

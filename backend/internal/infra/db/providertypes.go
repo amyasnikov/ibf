@@ -81,7 +81,7 @@ func (r *ProviderTypeRepository) GetList(
 
 	items := []meta.WithMeta[provider.ProviderType]{}
 	for rows.Next() {
-		item, err := scanProviderTypeBrief(rows)
+		item, err := scanProviderType(rows, false)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 		}
@@ -94,32 +94,46 @@ func (r *ProviderTypeRepository) GetList(
 	}, nil
 }
 
-func scanProviderTypeBrief(row scannable) (meta.WithMeta[provider.ProviderType], error) {
+func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider.ProviderType], error) {
 	var (
 		pt             provider.ProviderType
 		infraID        int64
 		infraName      string
+		schemaJSON     []byte
 		createdAt      time.Time
 		updatedAt      time.Time
 		lockedByJobID  *int64
 		lockedWorkflow *string
 	)
-	if err := row.Scan(
+	fields := []any{
 		&pt.ID,
 		&infraID,
 		&infraName,
 		&pt.Name,
 		&pt.Link,
 		&pt.Version,
+	}
+	if includeSchema {
+		fields = append(fields, &schemaJSON)
+	}
+	fields = append(fields,
 		&createdAt,
 		&updatedAt,
 		&lockedByJobID,
 		&lockedWorkflow,
-	); err != nil {
+	)
+	if err := row.Scan(fields...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[provider.ProviderType]{}, err
+	}
+	if includeSchema {
+		if len(schemaJSON) == 0 {
+			pt.Schema = provider.EmptyProviderSchema
+		} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
+			return meta.WithMeta[provider.ProviderType]{}, err
+		}
 	}
 	pt.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
 	return meta.NewMeta(
@@ -143,7 +157,7 @@ func (r *ProviderTypeRepository) GetByID(
 		 WHERE pt.id = $1`,
 		id,
 	)
-	return scanProviderType(row)
+	return scanProviderType(row, true)
 }
 
 func (r *ProviderTypeRepository) Create(
@@ -344,50 +358,6 @@ func (r *ProviderTypeRepository) Exist(
 	opts ...repository.QueryOption,
 ) (mapset.Set[int64], error) {
 	return existingIDs(ctx, r.db, "provider_types", "pt", ids, opts...)
-}
-
-func scanProviderType(row scannable) (meta.WithMeta[provider.ProviderType], error) {
-	var (
-		pt             provider.ProviderType
-		infraID        int64
-		infraName      string
-		schemaJSON     []byte
-		createdAt      time.Time
-		updatedAt      time.Time
-		lockedByJobID  *int64
-		lockedWorkflow *string
-	)
-	if err := row.Scan(
-		&pt.ID,
-		&infraID,
-		&infraName,
-		&pt.Name,
-		&pt.Link,
-		&pt.Version,
-		&schemaJSON,
-		&createdAt,
-		&updatedAt,
-		&lockedByJobID,
-		&lockedWorkflow,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[provider.ProviderType]{}, repository.ErrNotFound
-		}
-		return meta.WithMeta[provider.ProviderType]{}, err
-	}
-	if len(schemaJSON) == 0 {
-		pt.Schema = provider.EmptyProviderSchema
-	} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
-		return meta.WithMeta[provider.ProviderType]{}, err
-	}
-	pt.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
-	result := meta.NewMeta(
-		pt,
-		createdAt,
-		updatedAt,
-		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
-	)
-	return result, nil
 }
 
 func (r *ProviderTypeRepository) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
