@@ -55,24 +55,32 @@ type ProviderUpdateRequest struct {
 	Values *json.RawMessage `json:"values" swaggertype:"object"`
 }
 
+type ProviderBrief struct {
+	ID           int64     `json:"id"`
+	Infra        meta.Link `json:"infra"`
+	ProviderType meta.Link `json:"provider_type"`
+	Name         string    `json:"name"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 type Provider struct {
-	ID           int64           `json:"id"`
-	Infra        meta.Link       `json:"infra"`
-	ProviderType meta.Link       `json:"provider_type"`
-	Name         string          `json:"name"`
-	Values       json.RawMessage `json:"values" swaggertype:"object"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ProviderBrief
+	Values json.RawMessage `json:"values" swaggertype:"object"`
+}
+
+type ProviderTypeBrief struct {
+	ID          int64     `json:"id"`
+	Infra       meta.Link `json:"infra"`
+	Name        string    `json:"name"`
+	Link        string    `json:"link"`
+	Version     string    `json:"version"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	LockedByJob meta.Link `json:"locked_by_job"`
 }
 
 type ProviderType struct {
-	ID          int64                         `json:"id"`
-	Infra       meta.Link                     `json:"infra"`
-	Name        string                        `json:"name"`
-	Link        string                        `json:"link"`
-	Version     string                        `json:"version"`
-	Schema      domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
-	CreatedAt   time.Time                     `json:"created_at"`
-	UpdatedAt   time.Time                     `json:"updated_at"`
-	LockedByJob meta.Link                     `json:"locked_by_job"`
+	ProviderTypeBrief
+	Schema domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
 }

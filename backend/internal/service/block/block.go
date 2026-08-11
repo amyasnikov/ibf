@@ -46,7 +46,7 @@ func (s *BlockService) List(
 	caller user.User,
 	tenantID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[Block], e error) {
+) (res service.ListContainer[BlockBrief], e error) {
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
 		if err := s.authorizer.RequireTenantGrantee(
 			ctx,
@@ -68,7 +68,7 @@ func (s *BlockService) ListByTemplate(
 	caller user.User,
 	templateID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[Block], e error) {
+) (res service.ListContainer[BlockBrief], e error) {
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
 		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, templateID)
 		if err != nil {
@@ -294,14 +294,14 @@ func (s *BlockService) list(
 	ctx context.Context,
 	uow BlockUoW,
 	opts ...repository.QueryOption,
-) (service.ListContainer[Block], error) {
+) (service.ListContainer[BlockBrief], error) {
 	count, err := uow.BlockRepo().Count(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[Block]{}, err
+		return service.ListContainer[BlockBrief]{}, err
 	}
 	list, err := uow.BlockRepo().GetList(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[Block]{}, err
+		return service.ListContainer[BlockBrief]{}, err
 	}
 	return service.NewListContainer(count, list.Page, list.PageSize, mapBlocks(list.Items)), nil
 }
@@ -438,25 +438,31 @@ func (s *BlockService) checkCircularDependencies(
 	}).AsValidationError("Block")
 }
 
-func mapBlocks(items []meta.WithMeta[domainblock.Block]) []Block {
-	res := make([]Block, 0, len(items))
+func mapBlocks(items []meta.WithMeta[domainblock.Block]) []BlockBrief {
+	res := make([]BlockBrief, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapBlock(item))
+		res = append(res, mapBlockBrief(item))
 	}
 	return res
 }
 
-func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
-	return Block{
+func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
+	return BlockBrief{
 		ID:                 item.Obj.ID,
 		Name:               item.Obj.Name,
 		Tenant:             item.Obj.Tenant.AsLink(),
 		BlockTemplate:      item.Obj.Template.AsLink(),
-		Values:             item.Obj.Values,
 		Status:             item.Obj.Status,
 		RequiresValidation: item.Obj.RequiresValidation,
 		CreatedAt:          item.CreatedAt,
 		UpdatedAt:          item.UpdatedAt,
+	}
+}
+
+func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
+	return Block{
+		BlockBrief: mapBlockBrief(item),
+		Values:     item.Obj.Values,
 	}
 }
 

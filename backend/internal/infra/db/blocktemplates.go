@@ -96,7 +96,7 @@ func (r *BlockTemplateRepository) GetList(
 
 	items := []meta.WithMeta[domblock.BlockTemplate]{}
 	for rows.Next() {
-		item, err := scanBlockTemplateListItem(rows)
+		item, err := scanBlockTemplate(rows, false)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[domblock.BlockTemplate]]{}, err
 		}
@@ -129,7 +129,7 @@ func (r *BlockTemplateRepository) GetByID(
 		 WHERE bt.id = $1`,
 		id,
 	)
-	return scanBlockTemplateDetail(row)
+	return scanBlockTemplate(row, true)
 }
 
 func (r *BlockTemplateRepository) Exist(
@@ -330,60 +330,46 @@ type scannedBlockTemplate struct {
 	updatedAt               time.Time
 }
 
-func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
+func scanBlockTemplate(row scannable, includeDetails bool) (meta.WithMeta[domblock.BlockTemplate], error) {
 	var rec scannedBlockTemplate
-	if err := row.Scan(
+	fields := []any{
 		&rec.template.ID,
 		&rec.infraID,
 		&rec.infraName,
 		&rec.template.Name,
-		&rec.formFieldCount,
+	}
+	if includeDetails {
+		fields = append(fields, &rec.formFieldsJSON)
+	} else {
+		fields = append(fields, &rec.formFieldCount)
+	}
+	fields = append(fields,
 		&rec.validatorType,
 		&rec.validatorDataSourceID,
 		&rec.validatorDataSourceName,
 		&rec.validatorPath,
 		&rec.validatorFileID,
+	)
+	if includeDetails {
+		fields = append(fields, &rec.validatorFileData, &rec.validationContextJSON)
+	}
+	fields = append(fields,
 		&rec.dataSourceID,
 		&rec.dataSourceName,
 		&rec.template.Module.Path,
 		&rec.createdAt,
 		&rec.updatedAt,
-	); err != nil {
+	)
+	if err := row.Scan(fields...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[domblock.BlockTemplate]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[domblock.BlockTemplate]{}, err
+	}
+	if includeDetails {
+		return rec.toMeta()
 	}
 	return rec.toListMeta()
-}
-
-func scanBlockTemplateDetail(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
-	var rec scannedBlockTemplate
-	if err := row.Scan(
-		&rec.template.ID,
-		&rec.infraID,
-		&rec.infraName,
-		&rec.template.Name,
-		&rec.formFieldsJSON,
-		&rec.validatorType,
-		&rec.validatorDataSourceID,
-		&rec.validatorDataSourceName,
-		&rec.validatorPath,
-		&rec.validatorFileID,
-		&rec.validatorFileData,
-		&rec.validationContextJSON,
-		&rec.dataSourceID,
-		&rec.dataSourceName,
-		&rec.template.Module.Path,
-		&rec.createdAt,
-		&rec.updatedAt,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[domblock.BlockTemplate]{}, repository.ErrNotFound
-		}
-		return meta.WithMeta[domblock.BlockTemplate]{}, err
-	}
-	return rec.toMeta()
 }
 
 func (r scannedBlockTemplate) toMeta() (meta.WithMeta[domblock.BlockTemplate], error) {

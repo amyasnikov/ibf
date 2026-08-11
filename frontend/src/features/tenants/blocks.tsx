@@ -4,7 +4,13 @@ import { Pencil, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiRequestError } from '../../api/client';
-import type { Block, BlockCreate, BlockUpdate, Tenant } from '../../api/types';
+import type {
+  Block,
+  BlockCreate,
+  BlockBrief,
+  BlockUpdate,
+  Tenant,
+} from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { EntityRefLink } from '../../components/entity-link';
@@ -512,12 +518,14 @@ function BlockDetailDialog({
   blockId,
   canEdit,
   infraId,
+  initialReadOnly = true,
   onClose,
   tenantId,
 }: {
   blockId: number;
   canEdit: boolean;
   infraId: number;
+  initialReadOnly?: boolean;
   onClose: () => void;
   tenantId: number;
 }) {
@@ -565,14 +573,14 @@ function BlockDetailDialog({
       block={block.data}
       canEdit={canEdit}
       infraId={infraId}
-      initialReadOnly
+      initialReadOnly={initialReadOnly}
       onClose={onClose}
       tenantId={tenantId}
     />
   );
 }
 
-type LocalBlockDialog = { type: 'create' } | { type: 'edit'; block: Block };
+type LocalBlockDialog = { type: 'create' } | { type: 'edit'; blockId: number };
 
 export function TenantBlocksPanel({
   infraId,
@@ -590,7 +598,7 @@ export function TenantBlocksPanel({
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
   const [confirmApply, setConfirmApply] = useState(false);
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
-  const [deleting, setDeleting] = useState<Block>();
+  const [deleting, setDeleting] = useState<BlockBrief>();
   const tenantId = tenant.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
@@ -631,8 +639,9 @@ export function TenantBlocksPanel({
     updateParams({ block: blockId });
   }
 
-  function openBlockEdit(block: Block) {
-    setLocalDialog({ type: 'edit', block });
+  function openBlockEdit(block: BlockBrief) {
+    if (!block.id) return;
+    setLocalDialog({ type: 'edit', blockId: block.id });
     if (detailBlockId !== undefined) updateParams({ block: undefined });
   }
 
@@ -646,7 +655,7 @@ export function TenantBlocksPanel({
     }
   }
 
-  const columns: TableColumn<Block>[] = [
+  const columns: TableColumn<BlockBrief>[] = [
     {
       key: 'select',
       label: 'Select',
@@ -890,10 +899,11 @@ export function TenantBlocksPanel({
         />
       ) : null}
       {localDialog?.type === 'edit' ? (
-        <BlockFormDialog
-          block={localDialog.block}
+        <BlockDetailDialog
+          blockId={localDialog.blockId}
           canEdit={permitted && !job.isActive}
           infraId={infraId}
+          initialReadOnly={false}
           onClose={closeBlockDialog}
           tenantId={tenantId}
         />

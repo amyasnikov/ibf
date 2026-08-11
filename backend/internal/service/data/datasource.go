@@ -37,7 +37,7 @@ func (s *DataSourceService) List(
 	caller user.User,
 	teamID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[DataSource], e error) {
+) (res service.ListContainer[DataSourceBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		if err := s.authorizer.RequireOwner(
@@ -203,12 +203,26 @@ func (s *DataSourceService) DeletePreview(
 	return res, e
 }
 
-func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSource {
-	res := []DataSource{}
+func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSourceBrief {
+	res := []DataSourceBrief{}
 	for _, item := range items {
-		res = append(res, mapDataSource(item))
+		res = append(res, mapDataSourceBrief(item))
 	}
 	return res
+}
+
+func mapDataSourceBrief(item meta.WithMeta[datasource.GenericDataSource]) DataSourceBrief {
+	return DataSourceBrief{
+		ID:            item.Obj.ID,
+		Team:          item.GetLink("Team"),
+		Name:          item.Obj.Name,
+		Type:          item.Obj.Type.String(),
+		Syncable:      item.Obj.IsSyncable(),
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
+		DataFileCount: item.GetRelatedCounter("DataFile"),
+		LockedByJob:   item.Obj.LockedByJob,
+	}
 }
 
 func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, id int64) (res jobs.Job, e error) {
@@ -243,15 +257,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
 	return DataSource{
-		ID:            item.Obj.ID,
-		Team:          item.GetLink("Team"),
-		Name:          item.Obj.Name,
-		Type:          item.Obj.Type.String(),
-		TypeValues:    item.Obj.TypeValues,
-		Syncable:      item.Obj.IsSyncable(),
-		CreatedAt:     item.CreatedAt,
-		UpdatedAt:     item.UpdatedAt,
-		DataFileCount: item.GetRelatedCounter("DataFile"),
-		LockedByJob:   item.Obj.LockedByJob,
+		DataSourceBrief: mapDataSourceBrief(item),
+		TypeValues:      item.Obj.TypeValues,
 	}
 }

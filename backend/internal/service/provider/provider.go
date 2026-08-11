@@ -34,7 +34,7 @@ func (s *ProviderService) List(
 	caller user.User,
 	infraID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[Provider], e error) {
+) (res service.ListContainer[ProviderBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow ProviderUoW) error {
 		if err := s.authorizer.RequireAnyGrantee(
@@ -207,22 +207,28 @@ func (s *ProviderService) DeletePreview(
 	return res, e
 }
 
-func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []Provider {
-	res := make([]Provider, 0, len(items))
+func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []ProviderBrief {
+	res := make([]ProviderBrief, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapProvider(item))
+		res = append(res, mapProviderBrief(item))
 	}
 	return res
 }
 
-func mapProvider(item meta.WithMeta[domainprovider.Provider]) Provider {
-	return Provider{
+func mapProviderBrief(item meta.WithMeta[domainprovider.Provider]) ProviderBrief {
+	return ProviderBrief{
 		ID:           item.Obj.ID,
 		Infra:        item.GetLink("Infra"),
 		ProviderType: item.Obj.Type.AsLink(),
 		Name:         item.Obj.Name,
-		Values:       item.Obj.Values,
 		CreatedAt:    item.CreatedAt,
 		UpdatedAt:    item.UpdatedAt,
+	}
+}
+
+func mapProvider(item meta.WithMeta[domainprovider.Provider]) Provider {
+	return Provider{
+		ProviderBrief: mapProviderBrief(item),
+		Values:        item.Obj.Values,
 	}
 }

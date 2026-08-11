@@ -275,9 +275,10 @@ func (s *InfraAPISuite) TestListAndDetailIncludeTenantCount() {
 	s.Equal(2, detail.TenantCount)
 }
 
-func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
+func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
 	ctx := context.Background()
-	_ = s.createInfraViaRepo(ctx, "core", strings.Repeat("x", 5000), true)
+	description := strings.Repeat("x", 5000)
+	_ = s.createInfraViaRepo(ctx, "core", description, true)
 
 	resp := s.http.get("/api/v1/infras?page=1&size=10")
 	defer resp.Body.Close()
@@ -293,8 +294,7 @@ func (s *InfraAPISuite) TestListInfrasOmitsDescription() {
 	s.Require().True(ok)
 	_, hasDescription := first["description"]
 	s.False(hasDescription)
-	_, hasExecutable := first["executable"]
-	s.False(hasExecutable)
+	s.Equal("/usr/bin/terraform", first["executable"])
 }
 
 type infraCreateRequest struct {

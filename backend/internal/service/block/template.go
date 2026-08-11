@@ -40,7 +40,7 @@ func (s *BlockTemplateService) List(
 	caller user.User,
 	infraID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[BlockTemplate], e error) {
+) (res service.ListContainer[BlockTemplateBrief], e error) {
 	allopts := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow BlockTemplateUoW) error {
 		if err := s.authorizer.RequireAnyGrantee(
@@ -574,12 +574,28 @@ func validatorMatches(
 		reflect.DeepEqual(current.GetContext().UserContext, next.GetContext().UserContext)
 }
 
-func mapBlockTemplates(items []meta.WithMeta[domblock.BlockTemplate]) []BlockTemplate {
-	res := make([]BlockTemplate, 0, len(items))
+func mapBlockTemplates(items []meta.WithMeta[domblock.BlockTemplate]) []BlockTemplateBrief {
+	res := make([]BlockTemplateBrief, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapBlockTemplate(item))
+		res = append(res, mapBlockTemplateBrief(item))
 	}
 	return res
+}
+
+func mapBlockTemplateBrief(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplateBrief {
+	return BlockTemplateBrief{
+		ID:             item.Obj.ID,
+		Name:           item.Obj.Name,
+		Infra:          item.GetLink("Infra"),
+		FormFieldCount: item.GetRelatedCounter("FormFields"),
+		Validator:      mapValidatorBrief(item.Obj.Validator),
+		IaC: IaC{
+			DataSource: item.Obj.Module.Source.AsLink(),
+			Path:       item.Obj.Module.Path,
+		},
+		CreatedAt: item.CreatedAt,
+		UpdatedAt: item.UpdatedAt,
+	}
 }
 
 func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate {
@@ -596,6 +612,17 @@ func mapBlockTemplate(item meta.WithMeta[domblock.BlockTemplate]) BlockTemplate 
 		},
 		CreatedAt: item.CreatedAt,
 		UpdatedAt: item.UpdatedAt,
+	}
+}
+
+func mapValidatorBrief(validator domblock.Validator) *ValidatorBrief {
+	if validator == nil {
+		return nil
+	}
+	return &ValidatorBrief{
+		Type:       string(validator.GetType()),
+		DataSource: validator.GetDataSource(),
+		Path:       validator.GetPath(),
 	}
 }
 

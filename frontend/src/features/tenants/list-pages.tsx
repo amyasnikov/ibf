@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Play, Plus, RefreshCw } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import type { Infra, Tenant, User } from '../../api/types';
+import type { InfraBrief, Tenant, User } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { EntityRefLink } from '../../components/entity-link';
 import { formatDate } from '../../components/format';
@@ -30,7 +30,7 @@ import { useTenantJob } from './job-controller';
 import { canOperate, positiveInteger, roleTone, tenantRole } from './model';
 import { TenantCreateDialog } from './tenant-form';
 
-function infraMap(infras: Infra[]): Map<number, Infra> {
+function infraMap(infras: InfraBrief[]): Map<number, InfraBrief> {
   return new Map(
     infras.flatMap((infra) =>
       infra.id === undefined ? [] : [[infra.id, infra] as const],
@@ -38,7 +38,10 @@ function infraMap(infras: Infra[]): Map<number, Infra> {
   );
 }
 
-function ownedInfras(user: User | undefined, infras: Infra[]): Infra[] {
+function ownedInfras(
+  user: User | undefined,
+  infras: InfraBrief[],
+): InfraBrief[] {
   if (user?.is_superuser) return infras;
   const teams = new Set((user?.teams ?? []).map((team) => team.id));
   return infras.filter((infra) => infra.team?.id && teams.has(infra.team.id));

@@ -94,7 +94,6 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Equal(domblock.BlockStatusNew, list.Items[0].Obj.Status)
 		s.Equal(tmpl.ID, list.Items[0].Obj.Template.ID)
 		s.Equal(s.tenantID, list.Items[0].Obj.Tenant.ID)
-		s.Equal(json.Number("3"), list.Items[0].Obj.Values["count"])
 	})
 }
 

@@ -1,4 +1,10 @@
-import type { Infra, Tenant, User } from '../../api/types';
+import type {
+  Infra,
+  InfraBrief,
+  Tenant,
+  TenantBrief,
+  User,
+} from '../../api/types';
 import type { FormField } from '../../api/template-fields';
 import type { StatusTone } from '../../components/status-badge';
 
@@ -8,8 +14,8 @@ export type TenantRole = 'Superuser' | 'Owner' | 'Customer' | 'Read-only';
 
 export function tenantRole(
   user: User | undefined,
-  tenant: Tenant,
-  infra: Infra | undefined,
+  tenant: Tenant | TenantBrief,
+  infra: Infra | InfraBrief | undefined,
 ): TenantRole {
   if (user?.is_superuser) return 'Superuser';
   const teams = new Set((user?.teams ?? []).map((team) => team.id));

@@ -1507,6 +1507,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel job */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Job ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.MessageResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{id}/delete-preview": {
         parameters: {
             query?: never;
@@ -2674,7 +2721,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/tenants/{id}/apply": {
+    "/tenants/{id}/applyplanned": {
         parameters: {
             query?: never;
             header?: never;
@@ -2683,7 +2730,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Schedule tenant apply */
+        /** Schedule planned tenant apply */
         post: {
             parameters: {
                 query?: never;
@@ -2694,10 +2741,10 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Block filter */
-            requestBody?: {
+            /** @description Diff job */
+            requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyPlannedRequest"];
                 };
             };
             responses: {
@@ -3227,12 +3274,12 @@ export interface components {
             extra?: unknown;
         };
         "api_rest.BlockListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.Block"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.BlockTemplateListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockTemplate"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3242,7 +3289,7 @@ export interface components {
             total?: number;
         };
         "api_rest.DataSourceListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_data.DataSource"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_data.DataSourceBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3253,17 +3300,17 @@ export interface components {
             target?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.DeletePreviewTarget"];
         };
         "api_rest.InfraListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.Infra"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.InfraTenantListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.JobListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_jobs.Job"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_jobs.JobBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3274,7 +3321,11 @@ export interface components {
             finished_at?: string;
             id?: number;
             logs?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_jobs.LogMessage"][];
+            output?: {
+                [key: string]: unknown;
+            };
             started_at?: string;
+            started_by?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             status?: string;
             workflow?: string;
         };
@@ -3282,12 +3333,12 @@ export interface components {
             message?: string;
         };
         "api_rest.ProviderListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_provider.Provider"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_provider.ProviderBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.ProviderTypeListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_provider.ProviderType"][];
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3320,7 +3371,7 @@ export interface components {
         /** @enum {string} */
         "github_com_amyasnikov_iacinator_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_tenant" | "block" | "job";
         /** @enum {string} */
-        "github_com_amyasnikov_iacinator_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked";
+        "github_com_amyasnikov_iacinator_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked" | "conflict";
         "github_com_amyasnikov_iacinator_internal_domain_meta.Link": {
             id?: number;
             name?: string;
@@ -3397,6 +3448,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        "github_com_amyasnikov_iacinator_internal_service_block.BlockBrief": {
+            block_template?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            created_at?: string;
+            id?: number;
+            name?: string;
+            requires_validation?: boolean;
+            status?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_block.BlockStatus"];
+            tenant?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            updated_at?: string;
+        };
         "github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest": {
             block_template: number;
             name: string;
@@ -3418,6 +3479,16 @@ export interface components {
             name?: string;
             updated_at?: string;
             validator?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.Validator"];
+        };
+        "github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateBrief": {
+            created_at?: string;
+            form_field_count?: number;
+            iac?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.IaC"];
+            id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            name?: string;
+            updated_at?: string;
+            validator?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.ValidatorBrief"];
         };
         "github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateCreateRequest": {
             form_fields?: unknown[];
@@ -3461,6 +3532,11 @@ export interface components {
             user_context?: {
                 [key: string]: unknown;
             };
+        };
+        "github_com_amyasnikov_iacinator_internal_service_block.ValidatorBrief": {
+            data_source?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            path?: string;
+            type?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_block.ValidatorCreateRequest": {
             data_source: number;
@@ -3514,7 +3590,7 @@ export interface components {
             created_at?: string;
             data_file_count?: number;
             id?: number;
-            last_sync_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
             syncable?: boolean;
             team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
@@ -3522,6 +3598,17 @@ export interface components {
             type_values?: {
                 [key: string]: unknown;
             };
+            updated_at?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_data.DataSourceBrief": {
+            created_at?: string;
+            data_file_count?: number;
+            id?: number;
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            name?: string;
+            syncable?: boolean;
+            team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            type?: string;
             updated_at?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_data.DataSourceCreateRequest": {
@@ -3555,6 +3642,18 @@ export interface components {
             type?: string;
             updated_at?: string;
         };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief": {
+            created_at?: string;
+            dedup_is_suffix?: boolean;
+            dedup_length?: number;
+            executable?: string;
+            id?: number;
+            name?: string;
+            team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            tenant_count?: number;
+            type?: string;
+            updated_at?: string;
+        };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraCreateRequest": {
             dedup_is_suffix?: boolean;
             dedup_length: number;
@@ -3575,14 +3674,27 @@ export interface components {
             granted_to?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
-            last_diff?: string;
-            last_diff_at?: string;
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
             state?: Record<string, never>;
             updated_at?: string;
         };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyPlannedRequest": {
+            plan_job_id: number;
+        };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyRequest": {
             block_ids?: number[];
+        };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief": {
+            created_at?: string;
+            deduplicator?: string;
+            default_provider?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            granted_to?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            name?: string;
+            updated_at?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateRequest": {
             deduplicator: string;
@@ -3611,14 +3723,14 @@ export interface components {
             team?: number;
             type?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_jobs.Job": {
+        "github_com_amyasnikov_iacinator_internal_service_jobs.JobBrief": {
             arguments?: {
                 [key: string]: unknown;
             };
             finished_at?: string;
             id?: number;
-            logs?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_jobs.LogMessage"][];
             started_at?: string;
+            started_by?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             status?: string;
             workflow?: string;
         };
@@ -3639,6 +3751,14 @@ export interface components {
             updated_at?: string;
             values?: Record<string, never>;
         };
+        "github_com_amyasnikov_iacinator_internal_service_provider.ProviderBrief": {
+            created_at?: string;
+            id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            name?: string;
+            provider_type?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            updated_at?: string;
+        };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateRequest": {
             name: string;
             provider_type: number;
@@ -3653,11 +3773,20 @@ export interface components {
             created_at?: string;
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
-            last_sync_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             link?: string;
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
             schema?: Record<string, never>;
-            schema_is_syncing?: boolean;
+            updated_at?: string;
+            version?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeBrief": {
+            created_at?: string;
+            id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            link?: string;
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
+            name?: string;
             updated_at?: string;
             version?: string;
         };

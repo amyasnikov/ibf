@@ -12,12 +12,12 @@ import (
 )
 
 type infraService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.Infra], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraBrief], error)
 	GetByID(ctx context.Context, id int64) (infra.Infra, error)
 }
 
 type infraTenantService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraTenant], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraTenantBrief], error)
 	GetByID(ctx context.Context, id int64) (infra.InfraTenant, error)
 }
 
@@ -27,7 +27,7 @@ type providerTypeService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[provider.ProviderType], error)
+	) (service.ListContainer[provider.ProviderTypeBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (provider.ProviderType, error)
 }
 
@@ -37,7 +37,7 @@ type providerService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[provider.Provider], error)
+	) (service.ListContainer[provider.ProviderBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (provider.Provider, error)
 }
 
@@ -47,7 +47,7 @@ type blockTemplateService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[block.BlockTemplate], error)
+	) (service.ListContainer[block.BlockTemplateBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.BlockTemplate, error)
 }
 
@@ -57,6 +57,6 @@ type blockService interface {
 		caller user.User,
 		tenantID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[block.Block], error)
+	) (service.ListContainer[block.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)
 }

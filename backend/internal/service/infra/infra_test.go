@@ -126,7 +126,7 @@ func TestInfraService_List(t *testing.T) {
 	assert.Equal(t, "core", res.Items[0].Name)
 	assert.Equal(t, 3, res.Items[0].DedupLength)
 	assert.Equal(t, 1, res.Items[0].TenantCount)
-	assert.Nil(t, res.Items[0].Executable)
+	assert.Equal(t, "/usr/bin/terraform", res.Items[0].Executable)
 }
 
 func TestInfraService_ListPropagatesError(t *testing.T) {
@@ -179,7 +179,7 @@ func TestInfraService_GetByID(t *testing.T) {
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, int64(10), res.Team.ID)
 	assert.Equal(t, "core", res.Name)
-	assert.Equal(t, "/usr/bin/terraform", *res.Executable)
+	assert.Equal(t, "/usr/bin/terraform", res.Executable)
 	assert.Equal(t, 3, res.DedupLength)
 	assert.Equal(t, 2, res.TenantCount)
 }

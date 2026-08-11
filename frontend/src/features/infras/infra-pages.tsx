@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import type { Infra, InfraCreate, TenantCreate } from '../../api/types';
+import type { InfraBrief, InfraCreate, TenantCreate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import {
@@ -72,7 +72,7 @@ export function InfraListPage() {
   });
   const currentUser = useCurrentUser();
   const ownedTeams = ownerTeamIds(currentUser.data);
-  const columns: TableColumn<Infra>[] = [
+  const columns: TableColumn<InfraBrief>[] = [
     {
       key: 'name',
       label: 'Name',

@@ -13,14 +13,18 @@ type LogMessage struct {
 	Extra     map[string]any `json:"extra,omitempty"`
 }
 
-type Job struct {
+type JobBrief struct {
 	ID         int64          `json:"id"`
 	Workflow   string         `json:"workflow"`
 	Status     string         `json:"status"`
 	Arguments  map[string]any `json:"arguments"`
-	Output     map[string]any `json:"output"`
-	Logs       []LogMessage   `json:"logs"`
 	StartedAt  *time.Time     `json:"started_at"`
 	FinishedAt *time.Time     `json:"finished_at"`
 	StartedBy  meta.Link      `json:"started_by"`
+}
+
+type Job struct {
+	JobBrief
+	Output map[string]any `json:"output"`
+	Logs   []LogMessage   `json:"logs"`
 }

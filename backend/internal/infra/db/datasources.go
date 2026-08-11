@@ -54,7 +54,6 @@ func (r *DataSourceRepository) GetList(
 			psql.Raw("t.short_name"),
 			psql.Raw("ds.name"),
 			psql.Raw("ds.type"),
-			psql.Raw("ds.type_values"),
 			psql.Raw("ds.created_at"),
 			psql.Raw("ds.updated_at"),
 			psql.Raw("ds.locked_by_job_id"),
@@ -73,7 +72,7 @@ func (r *DataSourceRepository) GetList(
 		),
 		sm.GroupBy(
 			psql.Raw(
-				"ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.type_values, ds.created_at, ds.updated_at, ds.locked_by_job_id, lj.workflow",
+				"ds.id, ds.team_id, t.short_name, ds.name, ds.type, ds.created_at, ds.updated_at, ds.locked_by_job_id, lj.workflow",
 			),
 		),
 	)
@@ -84,7 +83,7 @@ func (r *DataSourceRepository) GetList(
 	if err != nil {
 		return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{}, err
 	}
-	items, err := r.scanDataSources(ctx, query, args...)
+	items, err := r.scanDataSourceList(ctx, query, args...)
 	if err != nil {
 		return repository.PaginatedList[meta.WithMeta[datasource.GenericDataSource]]{}, err
 	}
@@ -95,7 +94,7 @@ func (r *DataSourceRepository) GetList(
 	}, nil
 }
 
-func (r *DataSourceRepository) scanDataSources(
+func (r *DataSourceRepository) scanDataSourceList(
 	ctx context.Context,
 	sql string,
 	args ...any,
@@ -112,7 +111,6 @@ func (r *DataSourceRepository) scanDataSources(
 		var teamID int64
 		var teamShortName string
 		var typeStr string
-		var typeValuesJSON []byte
 		var createdAt time.Time
 		var updatedAt time.Time
 		var lockedByJobID *int64
@@ -124,7 +122,6 @@ func (r *DataSourceRepository) scanDataSources(
 			&teamShortName,
 			&ds.Name,
 			&typeStr,
-			&typeValuesJSON,
 			&createdAt,
 			&updatedAt,
 			&lockedByJobID,
@@ -140,10 +137,6 @@ func (r *DataSourceRepository) scanDataSources(
 		}
 		ds.Type = t
 		ds.LockedByJob = lockedByLink(lockedByJobID, lockedByWorkflow)
-		ds.TypeValues, err = parseTypeValues(typeValuesJSON)
-		if err != nil {
-			return nil, err
-		}
 		metaDS := meta.NewMeta(
 			ds,
 			createdAt,
