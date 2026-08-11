@@ -96,7 +96,7 @@ func (r *BlockRepository) GetList(
 
 	items := []meta.WithMeta[domblock.Block]{}
 	for rows.Next() {
-		item, err := scanBlockListItem(rows)
+		item, err := scanBlockBrief(rows)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[domblock.Block]]{}, err
 		}
@@ -307,7 +307,7 @@ func (r *BlockRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func scanBlockListItem(row scannable) (meta.WithMeta[domblock.Block], error) {
+func scanBlockBrief(row scannable) (meta.WithMeta[domblock.Block], error) {
 	var (
 		b         domblock.Block
 		status    string

@@ -55,7 +55,7 @@ type ProviderUpdateRequest struct {
 	Values *json.RawMessage `json:"values" swaggertype:"object"`
 }
 
-type ProviderListItem struct {
+type ProviderBrief struct {
 	ID           int64     `json:"id"`
 	Infra        meta.Link `json:"infra"`
 	ProviderType meta.Link `json:"provider_type"`
@@ -65,11 +65,11 @@ type ProviderListItem struct {
 }
 
 type Provider struct {
-	ProviderListItem
+	ProviderBrief
 	Values json.RawMessage `json:"values" swaggertype:"object"`
 }
 
-type ProviderTypeListItem struct {
+type ProviderTypeBrief struct {
 	ID          int64     `json:"id"`
 	Infra       meta.Link `json:"infra"`
 	Name        string    `json:"name"`
@@ -81,6 +81,6 @@ type ProviderTypeListItem struct {
 }
 
 type ProviderType struct {
-	ProviderTypeListItem
+	ProviderTypeBrief
 	Schema domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
 }

@@ -96,7 +96,7 @@ func (r *BlockTemplateRepository) GetList(
 
 	items := []meta.WithMeta[domblock.BlockTemplate]{}
 	for rows.Next() {
-		item, err := scanBlockTemplateListItem(rows)
+		item, err := scanBlockTemplateBrief(rows)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[domblock.BlockTemplate]]{}, err
 		}
@@ -330,7 +330,7 @@ type scannedBlockTemplate struct {
 	updatedAt               time.Time
 }
 
-func scanBlockTemplateListItem(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
+func scanBlockTemplateBrief(row scannable) (meta.WithMeta[domblock.BlockTemplate], error) {
 	var rec scannedBlockTemplate
 	if err := row.Scan(
 		&rec.template.ID,

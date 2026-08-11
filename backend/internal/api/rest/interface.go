@@ -23,7 +23,7 @@ type dataSourceService interface {
 		caller user.User,
 		teamID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[data.DataSourceListItem], error)
+	) (service.ListContainer[data.DataSourceBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataSource, error)
 	Create(
 		ctx context.Context,
@@ -61,7 +61,7 @@ type jobService interface {
 	GetAllPage(
 		ctx context.Context,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[jobs.JobListItem], error)
+	) (service.ListContainer[jobs.JobBrief], error)
 	Cancel(ctx context.Context, caller user.User, id int64) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
@@ -118,7 +118,7 @@ type infraService interface {
 }
 
 type infraTenantService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraTenantListItem], error)
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraTenantBrief], error)
 	GetByID(ctx context.Context, id int64) (infsvc.InfraTenant, error)
 	Create(
 		ctx context.Context,
@@ -138,7 +138,7 @@ type providerService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[providersvc.ProviderListItem], error)
+	) (service.ListContainer[providersvc.ProviderBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.Provider, error)
 	Create(
 		ctx context.Context,
@@ -162,7 +162,7 @@ type providerTypeService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[providersvc.ProviderTypeListItem], error)
+	) (service.ListContainer[providersvc.ProviderTypeBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.ProviderType, error)
 	Create(
 		ctx context.Context,
@@ -187,7 +187,7 @@ type blockTemplateService interface {
 		caller user.User,
 		infraID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[blocksvc.BlockTemplateListItem], error)
+	) (service.ListContainer[blocksvc.BlockTemplateBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.BlockTemplate, error)
 	Create(
 		ctx context.Context,
@@ -211,13 +211,13 @@ type blockService interface {
 		caller user.User,
 		tenantID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[blocksvc.BlockListItem], error)
+	) (service.ListContainer[blocksvc.BlockBrief], error)
 	ListByTemplate(
 		ctx context.Context,
 		caller user.User,
 		templateID int64,
 		opts ...repository.QueryOption,
-	) (service.ListContainer[blocksvc.BlockListItem], error)
+	) (service.ListContainer[blocksvc.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.Block, error)
 	Create(
 		ctx context.Context,

@@ -13,7 +13,7 @@ type LogMessage struct {
 	Extra     map[string]any `json:"extra,omitempty"`
 }
 
-type JobListItem struct {
+type JobBrief struct {
 	ID         int64          `json:"id"`
 	Workflow   string         `json:"workflow"`
 	Status     string         `json:"status"`
@@ -24,7 +24,7 @@ type JobListItem struct {
 }
 
 type Job struct {
-	JobListItem
+	JobBrief
 	Output map[string]any `json:"output"`
 	Logs   []LogMessage   `json:"logs"`
 }

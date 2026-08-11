@@ -77,7 +77,7 @@ type InfraTenantApplyPlannedRequest struct {
 	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
 }
 
-type InfraTenantListItem struct {
+type InfraTenantBrief struct {
 	ID              int64     `json:"id"`
 	Infra           meta.Link `json:"infra"`
 	GrantedTo       meta.Link `json:"granted_to"`
@@ -90,7 +90,7 @@ type InfraTenantListItem struct {
 }
 
 type InfraTenant struct {
-	InfraTenantListItem
+	InfraTenantBrief
 	State json.RawMessage `json:"state" swaggertype:"object"`
 }
 

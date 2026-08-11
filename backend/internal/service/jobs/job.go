@@ -48,7 +48,7 @@ func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
 func (s *JobService) GetAllPage(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[JobListItem], e error) {
+) (res service.ListContainer[JobBrief], e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		count, err := uow.JobRepo().Count(ctx, opts...)
 		if err != nil {
@@ -58,7 +58,7 @@ func (s *JobService) GetAllPage(
 		if err != nil {
 			return err
 		}
-		mapped, err := mapJobListItems(list.Items)
+		mapped, err := mapJobBriefs(list.Items)
 		if err != nil {
 			return err
 		}
@@ -146,10 +146,10 @@ func (s *JobService) DeletePreview(
 	return res, e
 }
 
-func mapJobListItems(items []domainjob.Job) ([]JobListItem, error) {
-	res := make([]JobListItem, len(items))
+func mapJobBriefs(items []domainjob.Job) ([]JobBrief, error) {
+	res := make([]JobBrief, len(items))
 	for i := range items {
-		mapped, err := MapJobListItem(items[i])
+		mapped, err := MapJobBrief(items[i])
 		if err != nil {
 			return nil, err
 		}
@@ -158,13 +158,13 @@ func mapJobListItems(items []domainjob.Job) ([]JobListItem, error) {
 	return res, nil
 }
 
-// MapJobListItem converts a domain job to its list DTO.
-func MapJobListItem(item domainjob.Job) (JobListItem, error) {
+// MapJobBrief converts a domain job to its list DTO.
+func MapJobBrief(item domainjob.Job) (JobBrief, error) {
 	args, err := unmarshalJobObject(item.Arguments, "arguments")
 	if err != nil {
-		return JobListItem{}, err
+		return JobBrief{}, err
 	}
-	return JobListItem{
+	return JobBrief{
 		ID:         item.ID,
 		Workflow:   string(item.Workflow),
 		Status:     string(item.Status),
@@ -178,7 +178,7 @@ func MapJobListItem(item domainjob.Job) (JobListItem, error) {
 // MapJob converts a domain job to a Job DTO.
 // Exported for use by the data package (DataSourceService.ScheduleSync).
 func MapJob(item domainjob.Job) (Job, error) {
-	listItem, err := MapJobListItem(item)
+	listItem, err := MapJobBrief(item)
 	if err != nil {
 		return Job{}, err
 	}
@@ -196,9 +196,9 @@ func MapJob(item domainjob.Job) (Job, error) {
 		}
 	}
 	return Job{
-		JobListItem: listItem,
-		Output:      output,
-		Logs:        logs,
+		JobBrief: listItem,
+		Output:   output,
+		Logs:     logs,
 	}, nil
 }
 

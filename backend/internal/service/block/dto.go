@@ -97,21 +97,21 @@ func (r BlockTemplateUpdateRequest) ValidatorIsSet() bool {
 	return r.validatorSet || r.Validator != nil
 }
 
-type ValidatorListItem struct {
+type ValidatorBrief struct {
 	Type       string    `json:"type"`
 	DataSource meta.Link `json:"data_source"`
 	Path       string    `json:"path"`
 }
 
-type BlockTemplateListItem struct {
-	ID             int64              `json:"id"`
-	Name           string             `json:"name"`
-	Infra          meta.Link          `json:"infra"`
-	FormFieldCount int                `json:"form_field_count"`
-	Validator      *ValidatorListItem `json:"validator"`
-	IaC            IaC                `json:"iac"`
-	CreatedAt      time.Time          `json:"created_at"`
-	UpdatedAt      time.Time          `json:"updated_at"`
+type BlockTemplateBrief struct {
+	ID             int64           `json:"id"`
+	Name           string          `json:"name"`
+	Infra          meta.Link       `json:"infra"`
+	FormFieldCount int             `json:"form_field_count"`
+	Validator      *ValidatorBrief `json:"validator"`
+	IaC            IaC             `json:"iac"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
 }
 
 type BlockTemplate struct {
@@ -185,7 +185,7 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-type BlockListItem struct {
+type BlockBrief struct {
 	ID                 int64                   `json:"id"`
 	Name               string                  `json:"name"`
 	Tenant             meta.Link               `json:"tenant"`
@@ -197,7 +197,7 @@ type BlockListItem struct {
 }
 
 type Block struct {
-	BlockListItem
+	BlockBrief
 	Values map[string]any `json:"values"`
 }
 

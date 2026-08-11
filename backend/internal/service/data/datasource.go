@@ -37,7 +37,7 @@ func (s *DataSourceService) List(
 	caller user.User,
 	teamID int64,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[DataSourceListItem], e error) {
+) (res service.ListContainer[DataSourceBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		if err := s.authorizer.RequireOwner(
@@ -203,16 +203,16 @@ func (s *DataSourceService) DeletePreview(
 	return res, e
 }
 
-func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSourceListItem {
-	res := []DataSourceListItem{}
+func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSourceBrief {
+	res := []DataSourceBrief{}
 	for _, item := range items {
-		res = append(res, mapDataSourceListItem(item))
+		res = append(res, mapDataSourceBrief(item))
 	}
 	return res
 }
 
-func mapDataSourceListItem(item meta.WithMeta[datasource.GenericDataSource]) DataSourceListItem {
-	return DataSourceListItem{
+func mapDataSourceBrief(item meta.WithMeta[datasource.GenericDataSource]) DataSourceBrief {
+	return DataSourceBrief{
 		ID:            item.Obj.ID,
 		Team:          item.GetLink("Team"),
 		Name:          item.Obj.Name,
@@ -257,7 +257,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
 	return DataSource{
-		DataSourceListItem: mapDataSourceListItem(item),
-		TypeValues:         item.Obj.TypeValues,
+		DataSourceBrief: mapDataSourceBrief(item),
+		TypeValues:      item.Obj.TypeValues,
 	}
 }

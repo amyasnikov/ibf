@@ -81,7 +81,7 @@ func (r *ProviderTypeRepository) GetList(
 
 	items := []meta.WithMeta[provider.ProviderType]{}
 	for rows.Next() {
-		item, err := scanProviderTypeListItem(rows)
+		item, err := scanProviderTypeBrief(rows)
 		if err != nil {
 			return repository.PaginatedList[meta.WithMeta[provider.ProviderType]]{}, err
 		}
@@ -94,7 +94,7 @@ func (r *ProviderTypeRepository) GetList(
 	}, nil
 }
 
-func scanProviderTypeListItem(row scannable) (meta.WithMeta[provider.ProviderType], error) {
+func scanProviderTypeBrief(row scannable) (meta.WithMeta[provider.ProviderType], error) {
 	var (
 		pt             provider.ProviderType
 		infraID        int64

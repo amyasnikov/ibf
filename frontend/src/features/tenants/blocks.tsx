@@ -7,7 +7,7 @@ import { ApiRequestError } from '../../api/client';
 import type {
   Block,
   BlockCreate,
-  BlockListItem,
+  BlockBrief,
   BlockUpdate,
   Tenant,
 } from '../../api/types';
@@ -598,7 +598,7 @@ export function TenantBlocksPanel({
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
   const [confirmApply, setConfirmApply] = useState(false);
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
-  const [deleting, setDeleting] = useState<BlockListItem>();
+  const [deleting, setDeleting] = useState<BlockBrief>();
   const tenantId = tenant.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
@@ -639,7 +639,7 @@ export function TenantBlocksPanel({
     updateParams({ block: blockId });
   }
 
-  function openBlockEdit(block: BlockListItem) {
+  function openBlockEdit(block: BlockBrief) {
     if (!block.id) return;
     setLocalDialog({ type: 'edit', blockId: block.id });
     if (detailBlockId !== undefined) updateParams({ block: undefined });
@@ -655,7 +655,7 @@ export function TenantBlocksPanel({
     }
   }
 
-  const columns: TableColumn<BlockListItem>[] = [
+  const columns: TableColumn<BlockBrief>[] = [
     {
       key: 'select',
       label: 'Select',

@@ -126,7 +126,8 @@ func TestInfraService_List(t *testing.T) {
 	assert.Equal(t, "core", res.Items[0].Name)
 	assert.Equal(t, 3, res.Items[0].DedupLength)
 	assert.Equal(t, 1, res.Items[0].TenantCount)
-	assert.Nil(t, res.Items[0].Executable)
+	assert.Equal(t, "Core infra", *res.Items[0].Description)
+	assert.Equal(t, "/usr/bin/terraform", *res.Items[0].Executable)
 }
 
 func TestInfraService_ListPropagatesError(t *testing.T) {

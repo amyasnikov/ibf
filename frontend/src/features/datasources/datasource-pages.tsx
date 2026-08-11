@@ -16,7 +16,7 @@ import {
 import type {
   DataFile,
   DataSource,
-  DataSourceListItem,
+  DataSourceBrief,
   EntityLink,
   Job,
 } from '../../api/types';
@@ -433,7 +433,7 @@ export function DataSourceListPage() {
   const [params, setParams] = useSearchParams();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DataSource>();
-  const [deleting, setDeleting] = useState<DataSourceListItem>();
+  const [deleting, setDeleting] = useState<DataSourceBrief>();
   const fetchDetail = useMutation({
     mutationFn: getDataSource,
     onSuccess: (source) => {
@@ -484,7 +484,7 @@ export function DataSourceListPage() {
         queryFn: () =>
           listDataSources(team.id!, { page: queryPage, size, q, sort }),
         refetchInterval: (query: {
-          state: { data?: { items?: DataSourceListItem[] } };
+          state: { data?: { items?: DataSourceBrief[] } };
         }) =>
           query.state.data?.items?.some(
             (source) => source.type === 'git' && !source.syncable,
@@ -514,7 +514,7 @@ export function DataSourceListPage() {
     setParams(next);
   }
 
-  const columns: TableColumn<DataSourceListItem>[] = [
+  const columns: TableColumn<DataSourceBrief>[] = [
     {
       key: 'name',
       label: 'Name',

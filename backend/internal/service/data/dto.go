@@ -37,7 +37,7 @@ type DataSourceUpdateRequest struct {
 	TypeValues map[string]any `json:"type_values"`
 }
 
-type DataSourceListItem struct {
+type DataSourceBrief struct {
 	ID            int64     `json:"id"`
 	Team          meta.Link `json:"team"`
 	Name          string    `json:"name"`
@@ -50,7 +50,7 @@ type DataSourceListItem struct {
 }
 
 type DataSource struct {
-	DataSourceListItem
+	DataSourceBrief
 	TypeValues map[string]any `json:"type_values"`
 }
 
