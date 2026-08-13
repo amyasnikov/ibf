@@ -316,8 +316,8 @@ func (s *ProviderTypeAPISuite) setProviderTypeLocked(ctx context.Context, provid
 	var jobID int64
 	s.Require().NoError(conn.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by_user_id)
-		 VALUES ($1, $2, $3, '{}'::jsonb, $4)
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by, owner_teams)
+		 VALUES ($1, $2, $3, '{}'::jsonb, (SELECT username FROM users WHERE id = $4), '{}')
 		 RETURNING id`,
 		job.WorkflowProviderTypeSchemaSync,
 		job.JobStatusPending,

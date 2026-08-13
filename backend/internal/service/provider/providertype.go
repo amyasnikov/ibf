@@ -108,9 +108,17 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		jb, err := uow.JobRunner().RunJob(ctx, caller.ID, &ProviderTypeSchemaSyncArgs{
-			ProviderTypeID: item.Obj.ID,
-		})
+		ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, item.Obj.ID)
+		if err != nil {
+			return err
+		}
+		jb, err := uow.JobRunner().RunJob(
+			ctx,
+			meta.Link{ID: caller.ID, Name: caller.Username},
+			[]int64{ownerTeamID},
+			&ProviderTypeSchemaSyncArgs{
+				ProviderTypeID: item.Obj.ID,
+			})
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
 		}
@@ -162,13 +170,18 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
+		ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, id)
+		if err != nil {
+			return err
+		}
 		_, err = joblock.Schedule(
 			ctx,
 			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			caller.ID,
+			meta.Link{ID: caller.ID, Name: caller.Username},
+			[]int64{ownerTeamID},
 			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
 		if err != nil {
@@ -191,13 +204,18 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
+		ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, id)
+		if err != nil {
+			return err
+		}
 		jb, err := joblock.Schedule(
 			ctx,
 			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			caller.ID,
+			meta.Link{ID: caller.ID, Name: caller.Username},
+			[]int64{ownerTeamID},
 			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
 		if err != nil {

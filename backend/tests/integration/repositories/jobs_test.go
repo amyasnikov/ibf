@@ -38,6 +38,26 @@ func (s *JobRepositorySuite) TestGetByID() {
 		s.Equal(job.WorkflowDSSync, got.Workflow)
 		s.Equal(job.JobStatusRunning, got.Status)
 		s.Equal(created.RiverJobID, got.RiverJobID)
+		s.Equal([]int64{10, 20}, got.OwnerTeams)
+		s.Equal(s.starterUserID, got.StartedBy.ID)
+		s.Equal("job-starter", got.StartedBy.Name)
+	})
+}
+
+func (s *JobRepositorySuite) TestStartedBySurvivesUserDeletion() {
+	ctx := context.Background()
+	created := s.insertJob(ctx, job.WorkflowDSSync, nil)
+	s.Require().NoError(s.Pool.QueryRow(
+		ctx,
+		"DELETE FROM users WHERE id = $1 RETURNING id",
+		s.starterUserID,
+	).Scan(new(int64)))
+
+	s.withRepo(ctx, func(repo repository.JobRepository) {
+		got, err := repo.GetByID(ctx, created.ID)
+		s.Require().NoError(err)
+		s.Zero(got.StartedBy.ID)
+		s.Equal("job-starter", got.StartedBy.Name)
 	})
 }
 
@@ -132,8 +152,8 @@ func (s *JobRepositorySuite) insertJob(ctx context.Context, workflow job.Workflo
 	var result job.Job
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_at, started_by_user_id)
-		 VALUES ($1, $2, $3, $4, NOW(), $5)
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_at, started_by, owner_teams)
+		 VALUES ($1, $2, $3, $4, NOW(), (SELECT username FROM users WHERE id = $5), '{10,20}')
 		 RETURNING id, started_at`,
 		workflow,
 		job.JobStatusRunning,

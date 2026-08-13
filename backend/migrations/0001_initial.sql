@@ -57,7 +57,8 @@ CREATE TABLE jobs (
     arguments JSONB NOT NULL DEFAULT '{}'::jsonb,
     output JSONB NOT NULL DEFAULT '{}'::jsonb,
     logs JSONB NOT NULL DEFAULT '[]'::jsonb,
-    started_by_user_id BIGINT NOT NULL REFERENCES users(id),
+    started_by VARCHAR(255) NOT NULL,
+    owner_teams BIGINT[] NOT NULL,
     started_at TIMESTAMPTZ NULL,
     finished_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

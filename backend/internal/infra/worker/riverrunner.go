@@ -38,7 +38,8 @@ func NewRiverRunner(client *river.Client[pgx.Tx], txProvider transactionProvider
 
 func (r *RiverRunner) RunJob(
 	ctx context.Context,
-	startedByUserID int64,
+	startedBy meta.Link,
+	ownerTeams []int64,
 	args portsjobrunner.JobArgs,
 ) (job.Job, error) {
 	tx, err := r.txProvider.CurrentTx()
@@ -55,13 +56,14 @@ func (r *RiverRunner) RunJob(
 	}
 	row := tx.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by_user_id)
-		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by, owner_teams)
+		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 		args.Kind(),
 		job.JobStatusPending,
 		insertResult.Job.ID,
 		applicationArgs,
-		startedByUserID,
+		startedBy.Name,
+		ownerTeams,
 	)
 	var id int64
 	if err := row.Scan(&id); err != nil {
@@ -86,7 +88,8 @@ func (r *RiverRunner) RunJob(
 		Workflow:   job.Workflow(args.Kind()),
 		Status:     job.JobStatusPending,
 		Arguments:  applicationArgs,
-		StartedBy:  meta.Link{ID: startedByUserID},
+		StartedBy:  startedBy,
+		OwnerTeams: ownerTeams,
 	}, nil
 }
 

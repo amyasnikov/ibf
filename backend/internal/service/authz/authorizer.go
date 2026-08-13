@@ -27,6 +27,25 @@ func (a *Authorizer) RequireSuperuser(ctx context.Context, caller user.User) err
 	return nil
 }
 
+func (a *Authorizer) RequireAnyTeam(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	teamIDs ...int64,
+) error {
+	if a.disabled || caller.IsSuperuser {
+		return nil
+	}
+	member, err := repo.IsUserInTeams(ctx, caller.ID, teamIDs...)
+	if err != nil {
+		return err
+	}
+	if !member {
+		return meta.NewAuthorizationError("user is not in a team that owns the job")
+	}
+	return nil
+}
+
 // user must be in a team that owns the entity
 func (a *Authorizer) RequireOwner(
 	ctx context.Context,

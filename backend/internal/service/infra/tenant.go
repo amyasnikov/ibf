@@ -256,13 +256,18 @@ func (s *InfraTenantService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
+		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
 		jb, err := joblock.Schedule(
 			ctx,
 			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			caller.ID,
+			meta.Link{ID: caller.ID, Name: caller.Username},
+			ownerTeams,
 			args,
 		)
 		if err != nil {
@@ -328,13 +333,18 @@ func (s *InfraTenantService) scheduleTenantJob(
 		); err != nil {
 			return err
 		}
+		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
 		jb, err := joblock.Schedule(
 			ctx,
 			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			caller.ID,
+			meta.Link{ID: caller.ID, Name: caller.Username},
+			ownerTeams,
 			args,
 		)
 		if err != nil {
@@ -344,6 +354,25 @@ func (s *InfraTenantService) scheduleTenantJob(
 		return err
 	})
 	return res, e
+}
+
+func tenantJobOwnerTeams(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	tenantID int64,
+) ([]int64, error) {
+	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	granteeTeamID, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if granteeTeamID == 0 || granteeTeamID == ownerTeamID {
+		return []int64{ownerTeamID}, nil
+	}
+	return []int64{ownerTeamID, granteeTeamID}, nil
 }
 
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenantBrief {

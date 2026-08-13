@@ -497,7 +497,10 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 				Type:       datasource.DataSourceTypeGit,
 				TypeValues: map[string]any{"url": "https://example.com/repo.git", "branch": "main"},
 			}
-			return meta.NewMeta(ds, now, now), nil
+			return meta.NewMeta(
+				ds, now, now,
+				meta.RelatedField{FieldName: "Team", ID: 7, DisplayName: "owners"},
+			), nil
 		},
 		setLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) error {
 			lockedEntityID = entityID
@@ -506,8 +509,14 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 		},
 	}
 	var capturedArgs portsjobrunner.JobArgs
+	var capturedStarter meta.Link
+	var capturedOwnerTeams []int64
 	jobRunner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (job.Job, error) {
+		runJobWithMetaFunc: func(
+			ctx context.Context, starter meta.Link, ownerTeams []int64, args portsjobrunner.JobArgs,
+		) (job.Job, error) {
+			capturedStarter = starter
+			capturedOwnerTeams = ownerTeams
 			capturedArgs = args
 			return job.Job{
 				ID:        99,
@@ -529,6 +538,8 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	assert.Equal(t, int64(99), res.ID)
 	assert.Equal(t, "datasource_sync", res.Workflow)
 	assert.Equal(t, "pending", res.Status)
+	assert.Equal(t, meta.Link{ID: 1, Name: "admin"}, capturedStarter)
+	assert.Equal(t, []int64{7}, capturedOwnerTeams)
 	if syncArgs, ok := capturedArgs.(*SyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(44), syncArgs.DataSourceID)
 	}

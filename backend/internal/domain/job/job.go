@@ -50,6 +50,7 @@ type Job struct {
 	Logs       []LogMessage
 	Status     JobStatus
 	StartedBy  meta.Link
+	OwnerTeams []int64
 	StartedAt  *time.Time
 	FinishedAt *time.Time
 }

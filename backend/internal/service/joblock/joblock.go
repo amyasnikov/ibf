@@ -25,7 +25,8 @@ func Schedule(
 	jobs repository.JobRepository,
 	runner portsjobrunner.JobRunner,
 	entityID int64,
-	starterID int64,
+	startedBy meta.Link,
+	ownerTeams []int64,
 	args portsjobrunner.JobArgs,
 ) (job.Job, error) {
 	lockedByJob, err := locker.LockForSchedule(ctx, entityID)
@@ -39,7 +40,7 @@ func Schedule(
 		}
 		return job.Job{}, meta.LockedError(locker.EntityType(), entityID, lockingJob.AsLink())
 	}
-	jb, err := runner.RunJob(ctx, starterID, args)
+	jb, err := runner.RunJob(ctx, startedBy, ownerTeams, args)
 	if err != nil {
 		return job.Job{}, err
 	}

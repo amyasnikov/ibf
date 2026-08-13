@@ -34,11 +34,12 @@ func (r *JobRepository) GetList(
 			"j.river_job_id",
 			"j.started_at",
 			"j.finished_at",
-			"j.started_by_user_id",
-			"u.username",
+			"COALESCE(u.id, 0)",
+			"j.started_by",
+			"j.owner_teams",
 		),
 		sm.From("jobs AS j"),
-		sm.InnerJoin("users AS u").On(psql.Quote("j", "started_by_user_id").EQ(psql.Quote("u", "id"))),
+		sm.LeftJoin("users AS u").On(psql.Quote("j", "started_by").EQ(psql.Quote("u", "username"))),
 	)
 	applyFiltersAndSearch(q, spec, "j")
 	applyOrder(q, spec.OrderBy, "-created_at", "j")
@@ -84,6 +85,7 @@ func (r *JobRepository) scanJobList(ctx context.Context, sql string, args ...any
 			&jb.FinishedAt,
 			&startedByID,
 			&startedByName,
+			&jb.OwnerTeams,
 		); err != nil {
 			return nil, err
 		}
@@ -100,9 +102,9 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT j.id, j.workflow, j.status, j.arguments, j.output, j.logs, j.river_job_id, j.started_at, j.finished_at,
-		        j.started_by_user_id, u.username
+		        COALESCE(u.id, 0), j.started_by, j.owner_teams
 		 FROM jobs j
-		 INNER JOIN users u ON j.started_by_user_id = u.id
+		 LEFT JOIN users u ON j.started_by = u.username
 		 WHERE j.id = $1`,
 		id,
 	)
@@ -128,6 +130,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id int64) (job.Job, error) 
 		&jb.FinishedAt,
 		&startedByID,
 		&startedByName,
+		&jb.OwnerTeams,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return job.Job{}, repository.ErrNotFound

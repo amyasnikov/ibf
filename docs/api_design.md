@@ -230,8 +230,11 @@ related-block search cannot return blocks from another template.
 
 ## Jobs
 
-Only a job's author or a superuser may cancel it. Cancellation is available while the job is pending
-or running. Jobs can be deleted only after reaching a terminal status.
+Job ownership is captured as a set of teams when the job is scheduled. A current member of any owner
+team, or a superuser, may read job detail, preview deletion, cancel, or delete the job. Cancellation is
+available while the job is pending or running. Jobs can be deleted only after reaching a terminal status.
+The job list remains available without ownership filtering. `started_by` is informational and remains in
+responses even if the user is deleted; authorization does not depend on it.
 
 ```
 GET    /api/v1/jobs                               # list jobs

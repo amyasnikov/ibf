@@ -51,6 +51,29 @@ func TestRequireSuperuser_DisabledBypasses(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestRequireAnyTeam(t *testing.T) {
+	t.Parallel()
+
+	repo := fakePermissionRepo{isUserInTeamsFunc: func(
+		_ context.Context, userID int64, teamIDs ...int64,
+	) (bool, error) {
+		assert.Equal(t, []int64{10, 20}, teamIDs)
+		return userID == 5, nil
+	}}
+	assert.NoError(t, enabledAuthorizer().RequireAnyTeam(
+		context.Background(), repo, regularUser(5), 10, 20,
+	))
+	assert.ErrorContains(t, enabledAuthorizer().RequireAnyTeam(
+		context.Background(), repo, regularUser(6), 10, 20,
+	), "owns the job")
+	assert.NoError(t, enabledAuthorizer().RequireAnyTeam(
+		context.Background(), fakePermissionRepo{}, superuser(), 10,
+	))
+	assert.NoError(t, disabledAuthorizer().RequireAnyTeam(
+		context.Background(), fakePermissionRepo{}, regularUser(6), 10,
+	))
+}
+
 // --- RequireOwner ---
 
 func TestRequireOwner_SuperuserBypasses(t *testing.T) {

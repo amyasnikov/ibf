@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/entrypoints"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	infraworker "github.com/amyasnikov/iacinator/internal/infra/worker"
@@ -124,7 +125,12 @@ func (s *WorkerIntegrationSuite) TestScheduledJobRollsBackWithUnitOfWork() {
 	})
 	rollbackErr := errors.New("rollback")
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
-		_, scheduleErr := uow.JobRunner().RunJob(ctx, s.starterUserID, &infraworker.SampleArgs{Message: "rollback"})
+		_, scheduleErr := uow.JobRunner().RunJob(
+			ctx,
+			meta.Link{ID: s.starterUserID, Name: "worker-starter"},
+			[]int64{1},
+			&infraworker.SampleArgs{Message: "rollback"},
+		)
 		s.Require().NoError(scheduleErr)
 		return rollbackErr
 	})
@@ -153,10 +159,12 @@ func (s *WorkerIntegrationSuite) enqueueSampleJob(
 		return db.NewPgUoWWithJobRunner(conn, client)
 	})
 	err = withUoW(ctx, func(uow *db.PgUoW) error {
-		created, err = uow.JobRunner().RunJob(ctx, s.starterUserID, &infraworker.SampleArgs{
-			Message: message,
-			Fail:    fail,
-		})
+		created, err = uow.JobRunner().RunJob(
+			ctx,
+			meta.Link{ID: s.starterUserID, Name: "worker-starter"},
+			[]int64{1},
+			&infraworker.SampleArgs{Message: message, Fail: fail},
+		)
 		return err
 	})
 	return created, err

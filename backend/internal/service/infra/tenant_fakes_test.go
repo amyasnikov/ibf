@@ -216,7 +216,24 @@ func (u fakeInfraTenantUoW) TeamRepo() repository.TeamRepository {
 }
 
 func (u fakeInfraTenantUoW) PermissionRepo() repository.PermissionRepository {
+	if u.permissionRepo == nil {
+		return fakeTenantOwnerTeamRepo{ownerTeamID: 1}
+	}
 	return u.permissionRepo
+}
+
+type fakeTenantOwnerTeamRepo struct {
+	repository.PermissionRepository
+	ownerTeamID   int64
+	granteeTeamID int64
+}
+
+func (f fakeTenantOwnerTeamRepo) GetOwnerTeamID(context.Context, meta.EntityType, int64) (int64, error) {
+	return f.ownerTeamID, nil
+}
+
+func (f fakeTenantOwnerTeamRepo) GetGranteeTeamID(context.Context, meta.EntityType, int64) (int64, error) {
+	return f.granteeTeamID, nil
 }
 
 func (u fakeInfraTenantUoW) JobRunner() portsjobrunner.JobRunner {
@@ -473,16 +490,21 @@ func (f fakeTenantAuthorizer) RequireTenantGrantee(
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobFunc         func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobWithMetaFunc func(context.Context, meta.Link, []int64, portsjobrunner.JobArgs) (domainjob.Job, error)
 }
 
 func (f fakeJobRunner) RunJob(
 	ctx context.Context,
-	startedByUserID int64,
+	startedBy meta.Link,
+	ownerTeams []int64,
 	args portsjobrunner.JobArgs,
 ) (domainjob.Job, error) {
+	if f.runJobWithMetaFunc != nil {
+		return f.runJobWithMetaFunc(ctx, startedBy, ownerTeams, args)
+	}
 	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, startedByUserID, args)
+		return f.runJobFunc(ctx, startedBy.ID, args)
 	}
 	panic("RunJob not implemented")
 }
