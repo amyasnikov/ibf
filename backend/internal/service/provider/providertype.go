@@ -179,10 +179,12 @@ func (s *ProviderTypeService) Update(
 			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.AsLink(),
-			[]int64{ownerTeamID},
-			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: []int64{ownerTeamID},
+				Args:       &ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
@@ -213,10 +215,12 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.AsLink(),
-			[]int64{ownerTeamID},
-			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: []int64{ownerTeamID},
+				Args:       &ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)

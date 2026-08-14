@@ -253,12 +253,14 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.AsLink(),
-			ownerTeams,
-			&CalcDiffArgs{
-				TenantID: id,
-				BlockIDs: blockIDs,
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args: &CalcDiffArgs{
+					TenantID: id,
+					BlockIDs: blockIDs,
+				},
 			},
 		)
 		if err != nil {
@@ -297,10 +299,12 @@ func (s *InfraTenantService) ScheduleApplyPlanned(
 			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.AsLink(),
-			ownerTeams,
-			args,
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args:       args,
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApply, err)
