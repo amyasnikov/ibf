@@ -38,6 +38,7 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		{ID: 5, Status: domainblock.BlockStatusApplied},
 	})
 	diff := portsiac.Diff{
+		HasDiff:     true,
 		Text:        "plan: 1 to change",
 		Digest:      []byte("digest"),
 		DirtyBlocks: mapset.NewSet[int64](1, 2, 3),
@@ -110,9 +111,13 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		4: domainblock.BlockStatusApplied,
 	}, gotStatuses)
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
+	assert.True(t, output.HasDiff)
 	assert.Equal(t, diff.Text, output.Text)
 	assert.Equal(t, diff.Digest, output.Digest)
 	assert.Equal(t, []int64{1, 2, 3}, output.DirtyBlockIDs)
+	outputJSON, err := json.Marshal(output)
+	require.NoError(t, err)
+	assert.Contains(t, string(outputJSON), `"has_diff":true`)
 }
 
 func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {

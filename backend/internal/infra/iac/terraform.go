@@ -212,7 +212,8 @@ func (a *TerraformAdapter) plan(
 	for _, target := range targets {
 		opts = append(opts, tfexec.Target(target))
 	}
-	if _, err := tf.Plan(ctx, opts...); err != nil {
+	hasDiff, err := tf.Plan(ctx, opts...)
+	if err != nil {
 		return portsiac.Diff{}, "", fmt.Errorf("terraform plan: %w", err)
 	}
 	text, err := tf.ShowPlanFileRaw(ctx, planPath)
@@ -228,6 +229,7 @@ func (a *TerraformAdapter) plan(
 		return portsiac.Diff{}, "", err
 	}
 	return portsiac.Diff{
+		HasDiff:     hasDiff,
 		Text:        text,
 		Digest:      digest,
 		DirtyBlocks: dirtyBlockIDs(tenant, plan),

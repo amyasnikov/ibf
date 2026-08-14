@@ -4,6 +4,10 @@ export function jobDiffText(job: Job | undefined): string | undefined {
   return typeof job?.output?.text === 'string' ? job.output.text : undefined;
 }
 
+export function jobHasDiff(job: Job | undefined): boolean {
+  return job?.output?.has_diff === true;
+}
+
 export function canApply(confirmation: string): boolean {
   return confirmation === 'apply';
 }

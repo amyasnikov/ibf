@@ -8,7 +8,13 @@ import { Modal } from '../../components/modal';
 import { StatusBadge } from '../../components/status-badge';
 import { JobProgress } from '../jobs';
 import { getJob, jobKeys } from '../jobs/api';
-import { canApply, diffScope, isAppliedPlan, jobDiffText } from './diff-apply';
+import {
+  canApply,
+  diffScope,
+  isAppliedPlan,
+  jobDiffText,
+  jobHasDiff,
+} from './diff-apply';
 import type { TenantJobController } from './job-controller';
 
 function argumentId(job: Job | undefined, name: string): number | undefined {
@@ -64,6 +70,7 @@ function DiffApplyDialog({
   const displayedPlan =
     plan ?? resumedPlan.data ?? (!applying ? job : undefined);
   const diff = jobDiffText(displayedPlan);
+  const hasDiff = jobHasDiff(displayedPlan);
   const failed = job?.status === 'failed' || job?.status === 'cancelled';
   const applied = isAppliedPlan(job);
   const calculating = !applyingFlow;
@@ -140,7 +147,7 @@ function DiffApplyDialog({
           </p>
         ) : null}
 
-        {planReady && diff !== undefined ? (
+        {planReady && diff !== undefined && hasDiff ? (
           <label className="block">
             <span className="icn-label">
               Type <code>apply</code> to confirm these changes
@@ -185,20 +192,27 @@ function DiffApplyDialog({
           Close
         </button>
         {planReady && diff !== undefined ? (
-          <button
-            className="icn-button-danger"
-            disabled={!canApply(confirmation) || !job.id}
-            onClick={() => {
-              if (!job.id) return;
-              setPlan(job);
-              setConfirmation('');
-              void controller.startApply(job.id).catch(() => undefined);
-            }}
-            type="button"
-          >
-            <Play aria-hidden="true" className="size-4" />
-            Apply plan
-          </button>
+          <span title={hasDiff ? undefined : 'There are no changes to apply.'}>
+            <button
+              aria-label={
+                hasDiff
+                  ? undefined
+                  : 'Apply plan: There are no changes to apply.'
+              }
+              className="icn-button-danger"
+              disabled={!hasDiff || !canApply(confirmation) || !job.id}
+              onClick={() => {
+                if (!hasDiff || !job.id) return;
+                setPlan(job);
+                setConfirmation('');
+                void controller.startApply(job.id).catch(() => undefined);
+              }}
+              type="button"
+            >
+              <Play aria-hidden="true" className="size-4" />
+              Apply plan
+            </button>
+          </span>
         ) : null}
       </footer>
     </Modal>

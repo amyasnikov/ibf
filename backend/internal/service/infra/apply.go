@@ -79,6 +79,7 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []
 	dirtyBlocks := diff.DirtyBlocks.ToSlice()
 	slices.Sort(dirtyBlocks)
 	return DiffJobOutput{
+		HasDiff:       diff.HasDiff,
 		Text:          diff.Text,
 		Digest:        diff.Digest,
 		DirtyBlockIDs: dirtyBlocks,

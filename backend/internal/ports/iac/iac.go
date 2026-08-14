@@ -16,6 +16,7 @@ var ErrPlanDigestMismatch = meta.SimpleError{
 }
 
 type Diff struct {
+	HasDiff     bool
 	Text        string
 	Digest      []byte
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff

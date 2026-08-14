@@ -205,6 +205,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	ctx := context.Background()
 	diff, err := adapter.GetDiff(ctx, &tenant, nil)
 	require.NoError(t, err)
+	assert.True(t, diff.HasDiff)
 	assert.Equal(t, map[string]int{"aliased": 1, "simple": 1}, materialized)
 	assert.Contains(t, diff.Text, "Plan: 4 to add")
 	assert.Contains(t, diff.Text, "module.aliased_block.terraform_data.east")
@@ -218,6 +219,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 
 	diff, err = adapter.GetDiff(ctx, &tenant, nil)
 	require.NoError(t, err)
+	assert.False(t, diff.HasDiff)
 	assert.Contains(t, diff.Text, "No changes")
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 }
@@ -250,6 +252,7 @@ func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	diff, err := adapter.GetDiff(context.Background(), &tenant, nil)
 	require.NoError(t, err)
 
+	assert.False(t, diff.HasDiff)
 	assert.Contains(t, diff.Text, "No changes")
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 	assert.NotEqual(t, string(initialState), string(tenant.State))

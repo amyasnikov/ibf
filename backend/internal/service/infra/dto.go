@@ -99,6 +99,7 @@ type InfraTenant struct {
 }
 
 type DiffJobOutput struct {
+	HasDiff       bool    `json:"has_diff"`
 	Text          string  `json:"text"`
 	Digest        []byte  `json:"digest"`
 	DirtyBlockIDs []int64 `json:"dirty_block_ids"`

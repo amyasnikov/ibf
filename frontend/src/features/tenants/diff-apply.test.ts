@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { canApply, diffScope, isAppliedPlan, jobDiffText } from './diff-apply';
+import {
+  canApply,
+  diffScope,
+  isAppliedPlan,
+  jobDiffText,
+  jobHasDiff,
+} from './diff-apply';
 
 describe('diff and apply workflow', () => {
   it('reads diff output without accepting another output shape', () => {
     expect(jobDiffText({ output: { text: 'plan' } })).toBe('plan');
     expect(jobDiffText({ output: { text: 42 } })).toBeUndefined();
+    expect(jobHasDiff({ output: { has_diff: true } })).toBe(true);
+    expect(jobHasDiff({ output: { has_diff: false } })).toBe(false);
+    expect(jobHasDiff({ output: { has_diff: 'true' } })).toBe(false);
   });
 
   it('requires the exact confirmation and describes its scope', () => {
