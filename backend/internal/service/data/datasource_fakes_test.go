@@ -103,16 +103,21 @@ func (f fakeDataSourceJobRepo) Delete(context.Context, int64) error {
 }
 
 type fakeJobRunner struct {
-	runJobFunc func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobFunc         func(ctx context.Context, startedByUserID int64, args portsjobrunner.JobArgs) (domainjob.Job, error)
+	runJobWithMetaFunc func(context.Context, meta.Link, []int64, portsjobrunner.JobArgs) (domainjob.Job, error)
 }
 
 func (f fakeJobRunner) RunJob(
 	ctx context.Context,
-	startedByUserID int64,
+	startedBy meta.Link,
+	ownerTeams []int64,
 	args portsjobrunner.JobArgs,
 ) (domainjob.Job, error) {
+	if f.runJobWithMetaFunc != nil {
+		return f.runJobWithMetaFunc(ctx, startedBy, ownerTeams, args)
+	}
 	if f.runJobFunc != nil {
-		return f.runJobFunc(ctx, startedByUserID, args)
+		return f.runJobFunc(ctx, startedBy.ID, args)
 	}
 	panic("RunJob not implemented")
 }

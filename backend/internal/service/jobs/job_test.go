@@ -50,7 +50,7 @@ func TestJobService_GetByID(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := service.GetByID(ctx, 5)
+	res, err := service.GetByID(ctx, jobSuperuserCaller, 5)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, "datasource_sync", res.Workflow)
@@ -65,6 +65,32 @@ func TestJobService_GetByID(t *testing.T) {
 	}
 }
 
+func TestJobService_GetByIDRequiresOwnerTeam(t *testing.T) {
+	t.Parallel()
+
+	jobRepo := fakeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+		return domainjob.Job{
+			ID: 5, Workflow: domainjob.WorkflowDSSync, Status: domainjob.JobStatusRunning,
+			OwnerTeams: []int64{10, 20},
+		}, nil
+	}}
+	permissionRepo := fakeJobPermissionRepo{isUserInTeamsFunc: func(
+		_ context.Context, userID int64, teamIDs ...int64,
+	) (bool, error) {
+		assert.Equal(t, []int64{10, 20}, teamIDs)
+		return userID == 7, nil
+	}}
+	uow := fakeJobUoW{jobRepo: jobRepo, permissionRepo: permissionRepo}
+	svc := NewJobService(
+		fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false),
+	)
+
+	_, err := svc.GetByID(context.Background(), user.User{ID: 7}, 5)
+	assert.NoError(t, err)
+	_, err = svc.GetByID(context.Background(), user.User{ID: 8}, 5)
+	assert.ErrorContains(t, err, "owns the job")
+}
+
 func TestJobService_GetByIDPropagatesRepoError(t *testing.T) {
 	t.Parallel()
 
@@ -77,7 +103,7 @@ func TestJobService_GetByIDPropagatesRepoError(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetByID(ctx, 1)
+	_, err := service.GetByID(ctx, jobSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "get failed")
 }
 
@@ -98,7 +124,7 @@ func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetByID(ctx, 1)
+	_, err := service.GetByID(ctx, jobSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
 }
 
@@ -183,17 +209,24 @@ func TestJobService_Delete(t *testing.T) {
 	deletedID := int64(0)
 	repo := fakeJobRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-			return domainjob.Job{ID: id, Status: domainjob.JobStatusCompleted}, nil
+			return domainjob.Job{ID: id, Status: domainjob.JobStatusCompleted, OwnerTeams: []int64{9}}, nil
 		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
 		},
 	}
-	uow := fakeJobUoW{jobRepo: repo}
+	uow := fakeJobUoW{
+		jobRepo: repo,
+		permissionRepo: fakeJobPermissionRepo{isUserInTeamsFunc: func(
+			_ context.Context, userID int64, teamIDs ...int64,
+		) (bool, error) {
+			return userID == 3 && len(teamIDs) == 1 && teamIDs[0] == 9, nil
+		}},
+	}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	err := service.Delete(ctx, jobSuperuserCaller, 44)
+	err := service.Delete(ctx, user.User{ID: 3}, 44)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(44), deletedID)
 }
@@ -287,17 +320,23 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			item := domainjob.Job{
-				ID:        10,
-				Workflow:  test.workflow,
-				Status:    domainjob.JobStatusRunning,
-				Arguments: []byte(test.arguments),
-				StartedBy: meta.Link{ID: 5},
+				ID:         10,
+				Workflow:   test.workflow,
+				Status:     domainjob.JobStatusRunning,
+				Arguments:  []byte(test.arguments),
+				StartedBy:  meta.Link{ID: 5},
+				OwnerTeams: []int64{7},
 			}
 			repo := fakeJobRepo{
 				getByIDFunc: func(context.Context, int64) (domainjob.Job, error) { return item, nil },
 			}
 			uow := fakeJobUoW{
 				jobRepo: repo,
+				permissionRepo: fakeJobPermissionRepo{isUserInTeamsFunc: func(
+					context.Context, int64, ...int64,
+				) (bool, error) {
+					return true, nil
+				}},
 				jobCanceller: fakeJobCanceller{cancelFunc: func(_ context.Context, id int64) error {
 					assert.Equal(t, item.ID, id)
 					return nil
@@ -331,9 +370,19 @@ func TestJobService_CancelRejectsUnauthorizedAndTerminalJobs(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			repo := fakeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
-				return domainjob.Job{ID: 10, Status: test.status, StartedBy: meta.Link{ID: 5}}, nil
+				return domainjob.Job{
+					ID: 10, Status: test.status, StartedBy: meta.Link{ID: 5}, OwnerTeams: []int64{7},
+				}, nil
 			}}
-			uow := fakeJobUoW{jobRepo: repo}
+			uow := fakeJobUoW{
+				jobRepo: repo,
+				permissionRepo: fakeJobPermissionRepo{isUserInTeamsFunc: func(
+					_ context.Context, userID int64, teamIDs ...int64,
+				) (bool, error) {
+					assert.Equal(t, []int64{7}, teamIDs)
+					return userID == 5, nil
+				}},
+			}
 			svc := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
 			err := svc.Cancel(context.Background(), test.caller, 10)

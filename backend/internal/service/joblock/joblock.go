@@ -19,16 +19,21 @@ type Locker interface {
 	EntityType() meta.EntityType
 }
 
+type ScheduleInput struct {
+	EntityID   int64
+	StartedBy  meta.Link
+	OwnerTeams []int64
+	Args       portsjobrunner.JobArgs
+}
+
 func Schedule(
 	ctx context.Context,
 	locker Locker,
 	jobs repository.JobRepository,
 	runner portsjobrunner.JobRunner,
-	entityID int64,
-	starterID int64,
-	args portsjobrunner.JobArgs,
+	input ScheduleInput,
 ) (job.Job, error) {
-	lockedByJob, err := locker.LockForSchedule(ctx, entityID)
+	lockedByJob, err := locker.LockForSchedule(ctx, input.EntityID)
 	if err != nil {
 		return job.Job{}, err
 	}
@@ -37,13 +42,13 @@ func Schedule(
 		if err != nil {
 			return job.Job{}, err
 		}
-		return job.Job{}, meta.LockedError(locker.EntityType(), entityID, lockingJob.AsLink())
+		return job.Job{}, meta.LockedError(locker.EntityType(), input.EntityID, lockingJob.AsLink())
 	}
-	jb, err := runner.RunJob(ctx, starterID, args)
+	jb, err := runner.RunJob(ctx, input.StartedBy, input.OwnerTeams, input.Args)
 	if err != nil {
 		return job.Job{}, err
 	}
-	if err := locker.SetLockedByJobID(ctx, entityID, jb.ID); err != nil {
+	if err := locker.SetLockedByJobID(ctx, input.EntityID, jb.ID); err != nil {
 		return job.Job{}, err
 	}
 	return jb, nil

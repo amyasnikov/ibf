@@ -11,7 +11,6 @@ import (
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	domainteam "github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/joblock"
@@ -231,11 +230,46 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 	caller user.User,
 	id int64,
 	blockIDs []int64,
-) (jobs.Job, error) {
-	return s.scheduleTenantJob(ctx, caller, id, &CalcDiffArgs{
-		TenantID: id,
-		BlockIDs: blockIDs,
-	}, domainjob.WorkflowCalcDiff)
+) (res jobs.Job, e error) {
+	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireTenantGrantee(
+			ctx,
+			uow.PermissionRepo(),
+			caller,
+			item.Obj,
+		); err != nil {
+			return err
+		}
+		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args: &CalcDiffArgs{
+					TenantID: id,
+					BlockIDs: blockIDs,
+				},
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowCalcDiff, err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
+	})
+	return res, e
 }
 
 func (s *InfraTenantService) ScheduleApplyPlanned(
@@ -256,14 +290,21 @@ func (s *InfraTenantService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
+		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
 		jb, err := joblock.Schedule(
 			ctx,
 			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.ID,
-			args,
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args:       args,
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApply, err)
@@ -308,42 +349,23 @@ func plannedApplyArgs(
 	}, nil
 }
 
-func (s *InfraTenantService) scheduleTenantJob(
+func tenantJobOwnerTeams(
 	ctx context.Context,
-	caller user.User,
-	id int64,
-	args portsjobrunner.JobArgs,
-	workflow domainjob.Workflow,
-) (res jobs.Job, e error) {
-	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.authorizer.RequireTenantGrantee(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			item.Obj,
-		); err != nil {
-			return err
-		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
-			id,
-			caller.ID,
-			args,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to schedule %s job: %w", workflow, err)
-		}
-		res, err = jobs.MapJob(jb)
-		return err
-	})
-	return res, e
+	repo repository.PermissionRepository,
+	tenantID int64,
+) ([]int64, error) {
+	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	granteeTeamID, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if granteeTeamID == 0 || granteeTeamID == ownerTeamID {
+		return []int64{ownerTeamID}, nil
+	}
+	return []int64{ownerTeamID, granteeTeamID}, nil
 }
 
 func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenantBrief {

@@ -74,6 +74,7 @@ func (f fakeJobRepo) Delete(ctx context.Context, id int64) error {
 
 type fakeJobUoW struct {
 	jobRepo          repository.JobRepository
+	permissionRepo   repository.PermissionRepository
 	dataSourceRepo   repository.DataSourceRepository
 	providerTypeRepo repository.ProviderTypeRepository
 	infraTenantRepo  repository.InfraTenantRepository
@@ -108,6 +109,10 @@ func (u fakeJobUoW) JobRepo() repository.JobRepository {
 	return u.jobRepo
 }
 
+func (u fakeJobUoW) PermissionRepo() repository.PermissionRepository {
+	return u.permissionRepo
+}
+
 func (u fakeJobUoW) DataSourceRepo() repository.DataSourceRepository {
 	return u.dataSourceRepo
 }
@@ -126,6 +131,19 @@ func (u fakeJobUoW) JobCanceller() jobrunner.JobCanceller {
 
 type fakeJobCanceller struct {
 	cancelFunc func(ctx context.Context, id int64) error
+}
+
+type fakeJobPermissionRepo struct {
+	repository.PermissionRepository
+	isUserInTeamsFunc func(context.Context, int64, ...int64) (bool, error)
+}
+
+func (f fakeJobPermissionRepo) IsUserInTeams(
+	ctx context.Context,
+	userID int64,
+	teamIDs ...int64,
+) (bool, error) {
+	return f.isUserInTeamsFunc(ctx, userID, teamIDs...)
 }
 
 type fakeDataSourceRepo struct {

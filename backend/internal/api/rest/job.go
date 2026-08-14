@@ -67,18 +67,14 @@ func (ctrl *JobController) list(r gin.IRouter) {
 // @Security CookieAuth
 // @Router /jobs/{id} [get]
 func (ctrl *JobController) getByID(r gin.IRouter) {
-	r.GET("/jobs/:id", func(c *gin.Context) {
-		id := extractID(c)
-		if id <= 0 {
-			return
-		}
-		item, err := ctrl.svc.GetByID(c.Request.Context(), id)
+	r.GET("/jobs/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, item)
-	})
+		return nil
+	}))
 }
 
 // delete deletes a job.

@@ -19,7 +19,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
-var providerSuperuserCaller = user.User{ID: 1, IsSuperuser: true}
+var providerSuperuserCaller = user.User{ID: 1, Username: "admin", IsSuperuser: true}
 
 const providerSchemaSyncJobID int64 = 5
 
@@ -51,8 +51,14 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 		},
 	}
 	var capturedArgs portsjobrunner.JobArgs
+	var capturedStarter meta.Link
+	var capturedOwnerTeams []int64
 	jobRunner := fakeJobRunner{
-		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+		runJobWithMetaFunc: func(
+			ctx context.Context, starter meta.Link, ownerTeams []int64, args portsjobrunner.JobArgs,
+		) (domainjob.Job, error) {
+			capturedStarter = starter
+			capturedOwnerTeams = ownerTeams
 			capturedArgs = args
 			return domainjob.Job{ID: 99, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
@@ -75,6 +81,8 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	assert.Equal(t, "aws", created.Name)
 	assert.Equal(t, int64(11), lockedEntityID)
 	assert.Equal(t, int64(99), lockedJobID)
+	assert.Equal(t, meta.Link{ID: 1, Name: "admin"}, capturedStarter)
+	assert.Equal(t, []int64{1}, capturedOwnerTeams)
 	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)
 	}

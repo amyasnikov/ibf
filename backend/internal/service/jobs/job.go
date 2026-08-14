@@ -15,12 +15,12 @@ import (
 type JobService struct {
 	withUoW    withJobUoW
 	withUoWTX  withJobUoW
-	authorizer superuserAuthorizer
+	authorizer jobAuthorizer
 }
 
 func NewJobService(
 	withReadUoW, withWriteUoW withJobUoW,
-	authorizer superuserAuthorizer,
+	authorizer jobAuthorizer,
 ) *JobService {
 	return &JobService{
 		withUoW:    withReadUoW,
@@ -29,10 +29,13 @@ func NewJobService(
 	}
 }
 
-func (s *JobService) GetByID(ctx context.Context, id int64) (res Job, e error) {
+func (s *JobService) GetByID(ctx context.Context, caller user.User, id int64) (res Job, e error) {
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		item, err := uow.JobRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, item.OwnerTeams...); err != nil {
 			return err
 		}
 		mapped, err := MapJob(item)
@@ -69,12 +72,12 @@ func (s *JobService) GetAllPage(
 }
 
 func (s *JobService) Delete(ctx context.Context, caller user.User, id int64) error {
-	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
-		return err
-	}
 	return s.withUoWTX(ctx, func(uow JobUoW) error {
 		item, err := uow.JobRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, item.OwnerTeams...); err != nil {
 			return err
 		}
 		if !item.Terminated() {
@@ -90,8 +93,8 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 		if err != nil {
 			return err
 		}
-		if caller.ID != item.StartedBy.ID && !caller.IsSuperuser {
-			return meta.NewAuthorizationError("only the job author or a superuser can cancel this job")
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, item.OwnerTeams...); err != nil {
+			return err
 		}
 		if item.Status != domainjob.JobStatusPending && item.Status != domainjob.JobStatusRunning {
 			return meta.NewConflictError("job is not pending or running")
@@ -115,12 +118,12 @@ func (s *JobService) DeletePreview(
 	caller user.User,
 	id int64,
 ) (res meta.DeletePreview, e error) {
-	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
-		return res, err
-	}
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		item, err := uow.JobRepo().GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, item.OwnerTeams...); err != nil {
 			return err
 		}
 		impact, err := uow.JobRepo().GetDeletePreview(ctx, id)

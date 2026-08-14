@@ -23,7 +23,10 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Teams: list, get-by-id, and list team members are available to any authenticated user.
 
-- Jobs: list and get-by-id are available to any authenticated user.
+- Jobs: list is available to any authenticated user. Detail, deletion preview, cancellation, and deletion
+  require membership in one of the owner teams captured when the job was scheduled. Superusers bypass
+  this check. Data-source and provider-schema jobs belong to the source entity's owner team; diff/apply
+  jobs belong to the infra owner and tenant grantee teams.
 
 - Infras: list and get-by-id are available to any authenticated user. The list endpoint accepts filters, including `team_id`, but the service does not scope results to the caller's teams.
 

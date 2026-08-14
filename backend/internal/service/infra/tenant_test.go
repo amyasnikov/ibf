@@ -21,7 +21,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
-var infraTenantCaller = user.User{ID: 1, IsSuperuser: true}
+var infraTenantCaller = user.User{ID: 1, Username: "admin", IsSuperuser: true}
 
 func TestInfraTenantService_Create(t *testing.T) {
 	t.Parallel()
@@ -552,8 +552,14 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 				},
 			}
 			var captured portsjobrunner.JobArgs
+			var capturedStarter meta.Link
+			var capturedOwnerTeams []int64
 			runner := fakeJobRunner{
-				runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+				runJobWithMetaFunc: func(
+					ctx context.Context, starter meta.Link, ownerTeams []int64, args portsjobrunner.JobArgs,
+				) (domainjob.Job, error) {
+					capturedStarter = starter
+					capturedOwnerTeams = ownerTeams
 					captured = args
 					return domainjob.Job{
 						ID:       42,
@@ -563,7 +569,13 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 				},
 			}
 			authorized := false
-			uow := fakeInfraTenantUoW{tenantRepo: repo, jobRunner: runner}
+			uow := fakeInfraTenantUoW{
+				tenantRepo: repo,
+				jobRunner:  runner,
+				permissionRepo: fakeTenantOwnerTeamRepo{
+					ownerTeamID: 10, granteeTeamID: 20,
+				},
+			}
 			svc := NewInfraTenantService(
 				fakeWithInfraTenantUoW(uow, nil),
 				fakeWithInfraTenantUoW(uow, nil),
@@ -588,6 +600,8 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			assert.True(t, authorized)
 			assert.Equal(t, int64(42), res.ID)
 			assert.Equal(t, string(domainjob.WorkflowCalcDiff), res.Workflow)
+			assert.Equal(t, meta.Link{ID: 1, Name: "admin"}, capturedStarter)
+			assert.Equal(t, []int64{10, 20}, capturedOwnerTeams)
 			args, ok := captured.(*CalcDiffArgs)
 			require.True(t, ok)
 			assert.Equal(t, int64(30), args.TenantID)
@@ -596,6 +610,29 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			} else {
 				assert.Equal(t, tc.blockIDs, args.BlockIDs)
 			}
+		})
+	}
+}
+
+func TestTenantJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name      string
+		granteeID int64
+	}{
+		{name: "missing"},
+		{name: "same as owner", granteeID: 10},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			teams, err := tenantJobOwnerTeams(
+				context.Background(),
+				fakeTenantOwnerTeamRepo{ownerTeamID: 10, granteeTeamID: test.granteeID},
+				30,
+			)
+			assert.NoError(t, err)
+			assert.Equal(t, []int64{10}, teams)
 		})
 	}
 }

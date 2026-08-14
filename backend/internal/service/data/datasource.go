@@ -242,9 +242,12 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 			joblock.DataSourceLocker(uow.DataSourceRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
-			id,
-			caller.ID,
-			&SyncArgs{DataSourceID: id},
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: []int64{ds.GetLink("Team").ID},
+				Args:       &SyncArgs{DataSourceID: id},
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)

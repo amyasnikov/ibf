@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
+	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -108,9 +109,17 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		jb, err := uow.JobRunner().RunJob(ctx, caller.ID, &ProviderTypeSchemaSyncArgs{
-			ProviderTypeID: item.Obj.ID,
-		})
+		ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, item.Obj.ID)
+		if err != nil {
+			return err
+		}
+		jb, err := uow.JobRunner().RunJob(
+			ctx,
+			caller.AsLink(),
+			[]int64{ownerTeamID},
+			&ProviderTypeSchemaSyncArgs{
+				ProviderTypeID: item.Obj.ID,
+			})
 		if err != nil {
 			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
 		}
@@ -162,19 +171,8 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
-		_, err = joblock.Schedule(
-			ctx,
-			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
-			id,
-			caller.ID,
-			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
-		)
-		if err != nil {
-			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
-		}
-		return nil
+		_, err = scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
+		return err
 	})
 }
 
@@ -191,22 +189,42 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
-			id,
-			caller.ID,
-			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
-		)
+		jb, err := scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
 		if err != nil {
-			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+			return err
 		}
 		res, err = jobs.MapJob(jb)
 		return err
 	})
 	return res, e
+}
+
+func scheduleProviderTypeSchemaSync(
+	ctx context.Context,
+	uow ProviderTypeUoW,
+	caller user.User,
+	providerTypeID int64,
+) (domainjob.Job, error) {
+	ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, providerTypeID)
+	if err != nil {
+		return domainjob.Job{}, err
+	}
+	jb, err := joblock.Schedule(
+		ctx,
+		joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
+		uow.JobRepo(),
+		uow.JobRunner(),
+		joblock.ScheduleInput{
+			EntityID:   providerTypeID,
+			StartedBy:  caller.AsLink(),
+			OwnerTeams: []int64{ownerTeamID},
+			Args:       &ProviderTypeSchemaSyncArgs{ProviderTypeID: providerTypeID},
+		},
+	)
+	if err != nil {
+		return domainjob.Job{}, fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+	}
+	return jb, nil
 }
 
 func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id int64) error {

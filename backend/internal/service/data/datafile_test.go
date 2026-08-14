@@ -16,7 +16,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
-var superuserCaller = user.User{ID: 1, IsSuperuser: true}
+var superuserCaller = user.User{ID: 1, Username: "admin", IsSuperuser: true}
 
 func TestDataFileService_List(t *testing.T) {
 	t.Parallel()

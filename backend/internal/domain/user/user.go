@@ -22,6 +22,13 @@ type User struct {
 
 func (u User) GetName() string { return u.Username }
 
+func (u User) AsLink() meta.Link {
+	if u.ID == 0 {
+		return meta.EmptyLink
+	}
+	return meta.Link{ID: u.ID, Name: u.Username}
+}
+
 func (u *User) Validate() error {
 	errs := meta.NewEntityValidationError("User")
 	errs.AddError(meta.ValidateFieldLength("username", u.Username, 1, 255))

@@ -12,6 +12,7 @@ import (
 type JobUoW interface {
 	service.BaseUoW
 	JobRepo() repository.JobRepository
+	PermissionRepo() repository.PermissionRepository
 	DataSourceRepo() repository.DataSourceRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	InfraTenantRepo() repository.InfraTenantRepository
@@ -20,6 +21,11 @@ type JobUoW interface {
 
 type withJobUoW func(context.Context, func(JobUoW) error) error
 
-type superuserAuthorizer interface {
-	RequireSuperuser(ctx context.Context, caller user.User) error
+type jobAuthorizer interface {
+	RequireAnyTeam(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		teamIDs ...int64,
+	) error
 }

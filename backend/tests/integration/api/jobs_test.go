@@ -45,6 +45,22 @@ func (s *JobAPISuite) TestGetJobByID() {
 	s.assertJobEqual(expected, got)
 }
 
+func (s *JobAPISuite) TestGetJobByIDAfterStarterDeleted() {
+	ctx := context.Background()
+	created := s.insertJobRow(ctx, job.WorkflowDSSync, job.JobStatusRunning, []byte(`{}`))
+	_, err := s.Pool.Exec(ctx, "DELETE FROM users WHERE id = $1", s.starterUserID)
+	s.Require().NoError(err)
+
+	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs/%d", s.BaseURL, created.ID))
+	s.Require().NoError(err)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	var got jobResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.Equal(jsonLink{ID: 0, Name: "job-starter"}, got.StartedBy)
+}
+
 func (s *JobAPISuite) TestListJobsPagination() {
 	ctx := context.Background()
 	var jobIDs []int64
@@ -208,8 +224,8 @@ func (s *JobAPISuite) insertJobRow(
 	var result job.Job
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_at, started_by_user_id)
-		 VALUES ($1, $2, $3, $4, NOW(), $5)
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_at, started_by, owner_teams)
+		 VALUES ($1, $2, $3, $4, NOW(), (SELECT username FROM users WHERE id = $5), '{}')
 		 RETURNING id, started_at`,
 		workflow,
 		status,
