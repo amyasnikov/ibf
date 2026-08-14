@@ -55,6 +55,7 @@ button:disabled {
   }
 
   .icn-button-primary,
+  .icn-button-job,
   .icn-button-secondary,
   .icn-button-danger {
     @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55;
@@ -62,6 +63,10 @@ button:disabled {
 
   .icn-button-primary {
     @apply bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-700;
+  }
+
+  .icn-button-job {
+    @apply bg-violet-600 text-white hover:bg-violet-700 focus-visible:outline-violet-700;
   }
 
   .icn-button-secondary {

@@ -226,7 +226,7 @@ export function DiffApplyButton({
   return (
     <>
       <button
-        className="icn-button-primary"
+        className="icn-button-job"
         disabled={disabled}
         onClick={() => {
           if (controller.isActive) setOpen(true);

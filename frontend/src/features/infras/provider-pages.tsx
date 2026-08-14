@@ -371,7 +371,7 @@ export function ProviderTypeDetailPage() {
               {editing ? 'Cancel edit' : 'Edit version'}
             </button>
             <button
-              className="icn-button-primary"
+              className="icn-button-job"
               disabled={!owner || editing || syncing || sync.isPending}
               onClick={() => sync.mutate()}
               title={

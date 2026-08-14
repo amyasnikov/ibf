@@ -672,7 +672,6 @@ Git validation expectations:
 Actions:
 
 - Open files
-- Sync, enabled for syncable git data sources
 - Delete through delete preview
 
 ### Data Source Files
@@ -698,7 +697,8 @@ Local data source:
 Git data source:
 
 - File creation/edit/delete disabled with tooltip.
-- Sync is the way files change.
+- Sync is the way files change. The detail header owns the violet sync action,
+  and active job progress appears as a separate content row.
 
 ### Data File Editor
 
