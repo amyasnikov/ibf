@@ -52,7 +52,6 @@ export const providerKeys = {
 };
 
 export const teamKeys = { all: ['teams'] as const };
-export const jobKey = (id: number) => ['jobs', id] as const;
 
 async function allPages<Item>(
   path: string,
@@ -185,15 +184,19 @@ export function listProviderOptions(
   );
 }
 
-export async function scheduleTenantJob(
+export function calculateTenantDiff(
   tenantId: number,
-  kind: 'apply' | 'calcdiff',
   blockIds?: number[],
 ): Promise<Job> {
   const body = blockIds?.length ? { block_ids: blockIds } : undefined;
-  return postJson<Job>(`/tenants/${tenantId}/${kind}`, body);
+  return postJson<Job>(`/tenants/${tenantId}/calcdiff`, body);
 }
 
-export function getJob(id: number): Promise<Job> {
-  return apiRequest<Job>(`/jobs/${id}`);
+export function applyTenantPlan(
+  tenantId: number,
+  planJobId: number,
+): Promise<Job> {
+  return postJson<Job>(`/tenants/${tenantId}/applyplanned`, {
+    plan_job_id: planJobId,
+  });
 }

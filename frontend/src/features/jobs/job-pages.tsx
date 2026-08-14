@@ -27,8 +27,10 @@ import {
 import { StatusBadge, type StatusTone } from '../../components/status-badge';
 import { StructuredEditor } from '../../components/structured-editor';
 import type { Job, JobBrief } from '../../api/types';
-import { useCurrentUser } from '../auth/use-current-user';
-import { getJob, jobKeys, listJobs } from './api';
+import { jobKeys, listJobs } from './api';
+import { JobProgress } from './job-progress';
+import { jobLabel, jobStatusTone } from './model';
+import { useTrackedJob } from './use-tracked-job';
 
 const workflows = [
   'datasource_sync',
@@ -37,7 +39,13 @@ const workflows = [
   'apply',
 ] as const;
 
-const statuses = ['pending', 'running', 'completed', 'failed'] as const;
+const statuses = [
+  'pending',
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+] as const;
 
 function positiveInt(value: string | null, fallback: number): number {
   const parsed = Number(value);
@@ -51,6 +59,8 @@ function statusTone(status: string | undefined): StatusTone {
     case 'error':
     case 'failed':
       return 'danger';
+    case 'cancelled':
+      return 'neutral';
     case 'info':
     case 'pending':
     case 'running':
@@ -62,13 +72,9 @@ function statusTone(status: string | undefined): StatusTone {
   }
 }
 
-function jobLabel(value: string | undefined): string {
-  return value?.replaceAll('_', ' ') ?? 'Unknown';
-}
-
 function JobStatus({ status }: { status: string | undefined }) {
   return (
-    <StatusBadge tone={statusTone(status)}>{jobLabel(status)}</StatusBadge>
+    <StatusBadge tone={jobStatusTone(status)}>{jobLabel(status)}</StatusBadge>
   );
 }
 
@@ -309,22 +315,13 @@ function JobLogs({ job }: { job: Job }) {
 export function JobDetailPage() {
   const params = useParams();
   const navigate = useNavigate();
-  const currentUser = useCurrentUser();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const id = positiveInt(params.jobId ?? null, 0);
-  const job = useQuery({
-    queryKey: jobKeys.detail(id),
-    queryFn: () => getJob(id),
-    enabled: id > 0,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'pending' || status === 'running' ? 2_000 : false;
-    },
-  });
+  const tracked = useTrackedJob(id > 0 ? { id } : undefined, [jobKeys.all]);
 
   if (id <= 0) return <InvalidJob />;
 
-  if (job.isPending) {
+  if (!tracked.job && tracked.isActive) {
     return (
       <>
         <PageHeader
@@ -340,7 +337,7 @@ export function JobDetailPage() {
     );
   }
 
-  if (job.error || !job.data) {
+  if (tracked.error || !tracked.job) {
     return (
       <>
         <PageHeader
@@ -349,16 +346,15 @@ export function JobDetailPage() {
         />
         <PageContent>
           <ApiErrorBanner
-            error={job.error ?? new Error('Job data is unavailable.')}
-            onRetry={() => void job.refetch()}
+            error={tracked.error ?? new Error('Job data is unavailable.')}
+            onRetry={() => void tracked.refetch()}
           />
         </PageContent>
       </>
     );
   }
 
-  const item = job.data;
-  const superuser = currentUser.data?.is_superuser === true;
+  const item = tracked.job;
 
   return (
     <>
@@ -366,9 +362,13 @@ export function JobDetailPage() {
         actions={
           <button
             className="icn-button-danger"
-            disabled={!superuser}
+            disabled={tracked.isActive}
             onClick={() => setDeleteOpen(true)}
-            title={superuser ? 'Delete job' : 'Only superusers can delete jobs'}
+            title={
+              tracked.isActive
+                ? 'Cancel the job before deleting it'
+                : 'Delete job'
+            }
             type="button"
           >
             <Trash2 aria-hidden="true" className="size-4" />
@@ -381,6 +381,11 @@ export function JobDetailPage() {
         title={jobLabel(item.workflow)}
       />
       <PageContent>
+        <JobProgress
+          cancelPending={tracked.cancelPending}
+          job={item}
+          onCancel={() => void tracked.cancel()}
+        />
         <Panel title="Summary">
           <DetailGrid
             items={[
@@ -402,6 +407,18 @@ export function JobDetailPage() {
             />
           </div>
         </Panel>
+        {Object.keys(item.output ?? {}).length ? (
+          <Panel title="Output">
+            <div className="p-5">
+              <StructuredEditor
+                disabled
+                label="Job output"
+                onChange={() => undefined}
+                value={item.output ?? {}}
+              />
+            </div>
+          </Panel>
+        ) : null}
         <Panel
           description="Messages are shown in execution order."
           title="Logs"

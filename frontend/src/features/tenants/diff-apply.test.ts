@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+
+import { canApply, diffScope, isAppliedPlan, jobDiffText } from './diff-apply';
+
+describe('diff and apply workflow', () => {
+  it('reads diff output without accepting another output shape', () => {
+    expect(jobDiffText({ output: { text: 'plan' } })).toBe('plan');
+    expect(jobDiffText({ output: { text: 42 } })).toBeUndefined();
+  });
+
+  it('requires the exact confirmation and describes its scope', () => {
+    expect(canApply('apply')).toBe(true);
+    expect(canApply('Apply')).toBe(false);
+    expect(diffScope({ arguments: { block_ids: [3, 7] } })).toBe(
+      '2 selected Resource Blocks',
+    );
+    expect(diffScope({ arguments: {} })).toBe('all Resource Blocks');
+  });
+
+  it('marks only a completed apply as applied', () => {
+    expect(isAppliedPlan({ workflow: 'apply', status: 'completed' })).toBe(
+      true,
+    );
+    expect(isAppliedPlan({ workflow: 'apply', status: 'failed' })).toBe(false);
+  });
+});

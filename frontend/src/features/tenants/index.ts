@@ -1,7 +1,7 @@
 export { AvailableTenantsPage, TenantListPage } from './list-pages';
 export {
   TenantBlocksPage,
-  TenantDiffPage,
+  TenantDiffRedirect,
   TenantSettingsPage,
   TenantStatePage,
 } from './detail-pages';

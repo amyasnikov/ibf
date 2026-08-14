@@ -22,6 +22,7 @@ import {
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
 import { StructuredEditor } from '../../components/structured-editor';
+import { JobProgress, useTrackedJob } from '../jobs';
 import {
   createProvider,
   createProviderType,
@@ -63,7 +64,7 @@ export function InfraProviderTypesPage() {
     enabled: infraId > 0,
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.items?.some((item) => item.schema_is_syncing)
+      query.state.data?.items?.some((item) => item.locked_by_job?.id)
         ? 2000
         : false,
   });
@@ -235,22 +236,22 @@ export function InfraProviderTypesPage() {
                   label: 'Schema sync',
                   render: (type) => (
                     <StatusBadge
-                      tone={type.schema_is_syncing ? 'info' : 'success'}
+                      tone={type.locked_by_job?.id ? 'info' : 'success'}
                     >
-                      {type.schema_is_syncing ? 'Syncing' : 'Ready'}
+                      {type.locked_by_job?.id ? 'Syncing' : 'Ready'}
                     </StatusBadge>
                   ),
                 },
                 {
                   key: 'job',
-                  label: 'Last job',
+                  label: 'Active job',
                   render: (type) =>
-                    type.last_sync_job?.id ? (
+                    type.locked_by_job?.id ? (
                       <Link
                         className="icn-link"
-                        to={`/jobs/${type.last_sync_job.id}`}
+                        to={`/jobs/${type.locked_by_job.id}`}
                       >
-                        Job #{type.last_sync_job.id}
+                        Job #{type.locked_by_job.id}
                       </Link>
                     ) : (
                       '—'
@@ -288,7 +289,7 @@ export function ProviderTypeDetailPage() {
     queryFn: () => getProviderType(providerTypeId),
     enabled: providerTypeId > 0,
     refetchInterval: (query) =>
-      query.state.data?.schema_is_syncing ? 2000 : false,
+      query.state.data?.locked_by_job?.id ? 2000 : false,
   });
   const infraId = providerType.data?.infra?.id ?? 0;
   const infra = useQuery({
@@ -297,6 +298,10 @@ export function ProviderTypeDetailPage() {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
+  const tracked = useTrackedJob(providerType.data?.locked_by_job, [
+    infraKeys.providerType(providerTypeId),
+    ['infras', infraId, 'provider-types'],
+  ]);
   const update = useMutation({
     mutationFn: (version: string) =>
       updateProviderType(providerTypeId, { version }),
@@ -312,7 +317,8 @@ export function ProviderTypeDetailPage() {
   });
   const sync = useMutation({
     mutationFn: () => syncProviderType(providerTypeId),
-    onSuccess: async () => {
+    onSuccess: async (job) => {
+      tracked.track(job);
       await queryClient.invalidateQueries({
         queryKey: infraKeys.providerType(providerTypeId),
       });
@@ -335,7 +341,7 @@ export function ProviderTypeDetailPage() {
     );
   if (!providerType.data) return null;
   const item = providerType.data;
-  const syncing = Boolean(item.schema_is_syncing);
+  const syncing = sync.isPending || tracked.isActive;
 
   return (
     <>
@@ -385,7 +391,7 @@ export function ProviderTypeDetailPage() {
             </button>
             <button
               className="icn-button-danger"
-              disabled={!owner}
+              disabled={!owner || syncing}
               onClick={() => setDeleteOpen(true)}
               type="button"
             >
@@ -411,7 +417,16 @@ export function ProviderTypeDetailPage() {
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
-        {sync.error ? <ApiErrorBanner error={sync.error} /> : null}
+        {sync.error || tracked.error ? (
+          <ApiErrorBanner error={sync.error ?? tracked.error} />
+        ) : null}
+        {tracked.job ? (
+          <JobProgress
+            cancelPending={tracked.cancelPending}
+            job={tracked.job}
+            onCancel={() => void tracked.cancel()}
+          />
+        ) : null}
         {editing ? (
           <Panel title="Edit version">
             <form
@@ -463,13 +478,13 @@ export function ProviderTypeDetailPage() {
                 value: syncing ? 'Syncing' : 'Ready',
               },
               {
-                label: 'Last sync job',
-                value: item.last_sync_job?.id ? (
+                label: 'Active sync job',
+                value: item.locked_by_job?.id ? (
                   <Link
                     className="icn-link"
-                    to={`/jobs/${item.last_sync_job.id}`}
+                    to={`/jobs/${item.locked_by_job.id}`}
                   >
-                    Job #{item.last_sync_job.id}
+                    Job #{item.locked_by_job.id}
                   </Link>
                 ) : (
                   '—'

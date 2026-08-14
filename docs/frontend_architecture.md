@@ -123,7 +123,9 @@ endpoints and invalidate that user query.
 - Mutations invalidate only the affected detail/list queries after success.
 - A job poller fetches `GET /api/v1/jobs/:id` while a job is `pending` or
   `running`, stops on a terminal state, and invalidates the affected tenant or
-  provider/data-source data.
+  provider/data-source data. It resumes active work from each entity's
+  `locked_by_job` link and exposes confirmed cancellation through
+  `POST /api/v1/jobs/:id/cancel`.
 - Do not cache authorization decisions separately from API responses. The API
   is authoritative; client role inference only controls initial affordances.
 

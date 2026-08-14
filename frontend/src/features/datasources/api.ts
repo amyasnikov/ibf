@@ -79,10 +79,6 @@ export function syncDataSource(id: number): Promise<Job> {
   return postJson<Job>(`/datasources/${id}/sync`);
 }
 
-export function getJob(id: number): Promise<Job> {
-  return apiRequest<Job>(`/jobs/${id}`);
-}
-
 export function listFiles(
   dataSourceId: number,
   values: Record<string, string | number | undefined>,

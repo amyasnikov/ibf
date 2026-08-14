@@ -80,14 +80,11 @@ Primary customer flow:
 3. Scan infra tenants available for action.
 4. Open a tenant.
 5. Edit resource blocks if needed.
-6. Click Calculate diff or Apply from the tenant page.
+6. Click Diff & apply from the tenant page.
 
-The tenant detail header keeps diff/apply actions on Diff, State, and Settings
-tabs. On the Resource Blocks tab those header actions are omitted so only the
-panel actions remain: they apply to all blocks when nothing is selected, or to
-the checked selection when one or more blocks are selected. Customer-facing
-controls should use direct labels and obvious primary buttons, not setup
-terminology.
+The tenant detail header keeps the Diff & apply action on State and Settings.
+The Resource Blocks tab owns the same action so it can use checked blocks as
+scope; no selection means all blocks.
 
 ## Permissions and Role Display
 
@@ -105,9 +102,9 @@ Role badges:
 
 Tenant rows must make read/write state obvious:
 
-- Owner or customer tenants show enabled resource block, diff, and apply actions.
-- Read-only tenants show metadata and last diff when available, but resource
-  block, apply, and mutation actions are disabled with a tooltip.
+- Owner or customer tenants show enabled resource block and Diff & apply actions.
+- Read-only tenants show metadata, but resource block, Diff & apply, and
+  mutation actions are disabled with a tooltip.
 - Forbidden actions are shown disabled, not hidden, when the user can reasonably
   see the object.
 
@@ -133,7 +130,6 @@ stable and implementation-ready.
 | `/profile` | Current user profile |
 | `/tenants` | All visible tenant list |
 | `/tenants/:tenantId/blocks` | Tenant resource blocks |
-| `/tenants/:tenantId/diff` | Tenant diff and apply |
 | `/tenants/:tenantId/state` | Tenant state YAML/JSON |
 | `/tenants/:tenantId/settings` | Tenant metadata and grant settings |
 | `/infras` | Infra list |
@@ -253,7 +249,7 @@ Columns:
 Actions:
 
 - Open tenant
-- Calculate diff
+- Diff & apply
 
 ### Tenant List
 
@@ -302,7 +298,6 @@ API:
 Tabs:
 
 - Resource Blocks
-- Diff and Apply
 - State
 - Settings
 
@@ -313,14 +308,13 @@ Header:
 - Role badge
 - Grant badge
 - Default provider
-- Calculate diff action on Diff, State, and Settings tabs
+- Diff & apply action on State and Settings tabs
   (omitted on Resource Blocks, where the panel owns those actions)
 
 Read-only tenant behavior:
 
 - Settings are read-only.
 - Resource Blocks tab is disabled if the API denies resource block list.
-- Diff tab can show output from completed diff jobs but cannot calculate/apply.
 
 ### Tenant Resource Blocks Tab
 
@@ -342,9 +336,7 @@ Actions:
 - Add Resource Block
 - Edit selected resource block through inline/detail panel or row expansion
 - Delete selected resource block through delete preview
-- Calculate diff for selected resource blocks
-- Apply a completed diff job (confirmation modal; lists names when ≤10
-  selected, otherwise selected/total counts)
+- Diff & apply selected resource blocks
 
 Selection behavior:
 
@@ -376,11 +368,12 @@ For resource block relation selects, first use available tenant resource block
 list data and client-filter by `block_template`. If this becomes slow, add
 backend filtering later.
 
-### Tenant Diff and Apply Tab
+### Tenant Diff and Apply Modal
 
 Purpose:
 
-- Show a completed diff-job output and schedule a verified apply from it.
+- Calculate and show a job-backed diff, then schedule a verified apply of that
+  exact job.
 
 UI:
 
@@ -391,23 +384,20 @@ UI:
 
 Actions:
 
-- Calculate diff
-- Apply completed diff
+- Cancel an active job
+- Apply the displayed completed diff
+- Close or start over
 
 Behavior:
 
-- Apply always opens a confirmation modal before scheduling the job with its
+- Opening starts the scoped diff immediately and removes any older output.
+- Applying requires typing `apply` exactly and sends the displayed diff job as
   `plan_job_id`.
-- Full apply (no selection) states that all N Resource Blocks will be updated.
-- Partial apply with at most 10 selected blocks lists their names and shows
-  selected/total counts.
-- Partial apply with more than 10 selected blocks shows selected/total only
-  (for example `23/120`), without repeating the same count in prose.
-- After calculate diff, stay on the diff tab, show spinner, poll the created
-  job, and show its output when complete.
-- After apply, stay on tenant, show spinner and "Applying", poll the created
-  job, and reload tenant data when complete.
-- Failed jobs show the error and link to job detail.
+- While applying, retain but visually mute the reviewed plan. On success retain
+  it as the historical artifact, show `APPLIED`, and refresh tenant/block data.
+- Closing during active work warns that the job continues. Reopening resumes
+  through the tenant's `locked_by_job`; completed unapplied plans are discarded.
+- Failed and cancelled jobs show status, a job-detail link, and a restart action.
 
 ### Tenant State Tab
 
@@ -658,7 +648,7 @@ Columns:
 - Team
 - File count
 - Syncable
-- Last sync job
+- Active sync job (`locked_by_job`)
 
 Types:
 
@@ -746,7 +736,7 @@ Columns:
 - Link
 - Version
 - Schema sync state
-- Last sync job
+- Active sync job (`locked_by_job`)
 
 Create fields:
 
@@ -766,15 +756,15 @@ Detail sections:
 
 - Summary
 - Schema inspector
-- Sync history link to last job
+- Active job link and cancellation while schema sync is running
 
 Schema inspector:
 
 - Show provider schema as expandable YAML/JSON or structured tree, YAML by
   default.
-- Show `schema_is_syncing` badge and spinner.
+- Show a badge and spinner while `locked_by_job` is present.
 - Allow schema sync action when permitted.
-- Disable version edit and manual schema sync while `schema_is_syncing=true`.
+- Disable version edit and manual schema sync while `locked_by_job` is present.
 
 ### Providers
 
@@ -841,6 +831,7 @@ Statuses:
 - `running`
 - `completed`
 - `failed`
+- `cancelled`
 
 Workflows:
 
@@ -856,11 +847,13 @@ Route: `/jobs/:jobId`
 API:
 
 - `GET /api/v1/jobs/:id`
+- `POST /api/v1/jobs/:id/cancel`
 
 Sections:
 
 - Summary
 - Arguments YAML/JSON
+- Output YAML/JSON when present
 - Logs
 
 Logs:

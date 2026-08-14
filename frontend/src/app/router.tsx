@@ -31,7 +31,7 @@ import { ProfilePage } from '../features/profile';
 import {
   AvailableTenantsPage,
   TenantBlocksPage,
-  TenantDiffPage,
+  TenantDiffRedirect,
   TenantListPage,
   TenantSettingsPage,
   TenantStatePage,
@@ -54,7 +54,10 @@ export const router = createBrowserRouter([
         element: <Navigate replace to="blocks" />,
       },
       { path: 'tenants/:tenantId/blocks', element: <TenantBlocksPage /> },
-      { path: 'tenants/:tenantId/diff', element: <TenantDiffPage /> },
+      {
+        path: 'tenants/:tenantId/diff',
+        element: <TenantDiffRedirect />,
+      },
       { path: 'tenants/:tenantId/state', element: <TenantStatePage /> },
       { path: 'tenants/:tenantId/settings', element: <TenantSettingsPage /> },
       { path: 'jobs', element: <JobsPage /> },

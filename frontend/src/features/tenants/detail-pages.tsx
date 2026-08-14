@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Play, RefreshCw } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 
 import type { Infra, Tenant } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -12,14 +11,9 @@ import { PageHeader } from '../../components/page-header';
 import { StructuredEditor } from '../../components/structured-editor';
 import { useCurrentUser } from '../auth/use-current-user';
 import { getInfra, getTenant, infraKeys, tenantKeys } from './api';
-import { ApplyConfirmDialog } from './apply-confirm-dialog';
 import { TenantBlocksPanel } from './blocks';
-import { TenantJobNotice } from './job';
-import {
-  useTenantJob,
-  type TenantJobController,
-  type TenantJobKind,
-} from './job-controller';
+import { DiffApplyButton } from './diff-apply-dialog';
+import { useTenantJob, type TenantJobController } from './job-controller';
 import {
   canOperate,
   positiveInteger,
@@ -76,9 +70,7 @@ function LoadedTenantDetail({
   showHeaderJobs?: boolean;
   tenantId: number;
 }) {
-  const navigate = useNavigate();
   const user = useCurrentUser();
-  const [confirmApply, setConfirmApply] = useState(false);
   const tenant = useQuery({
     queryKey: tenantKeys.detail(tenantId),
     queryFn: () => getTenant(tenantId),
@@ -91,7 +83,7 @@ function LoadedTenantDetail({
     enabled: infraId !== undefined,
     retry: false,
   });
-  const job = useTenantJob(tenantId);
+  const job = useTenantJob(tenantId, tenant.data?.locked_by_job);
 
   if (tenant.isPending || user.isPending || (infraId && infra.isPending)) {
     return <DetailLoading />;
@@ -118,57 +110,12 @@ function LoadedTenantDetail({
   const role = tenantRole(user.data, tenant.data, infra.data);
   const permitted = canOperate(role);
 
-  async function run(kind: TenantJobKind) {
-    try {
-      await job.start(kind);
-      setConfirmApply(false);
-      if (kind === 'calcdiff' || kind === 'apply') {
-        navigate(`/tenants/${tenantId}/diff`);
-      }
-    } catch {
-      // TenantJobNotice renders the mutation error.
-    }
-  }
-
   return (
     <>
       <PageHeader
         actions={
           showHeaderJobs ? (
-            <>
-              <button
-                className="icn-button-secondary"
-                disabled={!permitted || job.isActive}
-                onClick={() => void run('calcdiff')}
-                title={
-                  permitted
-                    ? 'Calculate diff for all Resource Blocks'
-                    : 'Your role cannot calculate diffs'
-                }
-                type="button"
-              >
-                <RefreshCw aria-hidden="true" className="size-4" />
-                {job.isActive && job.job?.workflow === 'calc_diff'
-                  ? 'Calculating…'
-                  : 'Calculate diff'}
-              </button>
-              <button
-                className="icn-button-primary"
-                disabled={!permitted || job.isActive}
-                onClick={() => setConfirmApply(true)}
-                title={
-                  permitted
-                    ? 'Apply all Resource Blocks'
-                    : 'Your role cannot apply changes'
-                }
-                type="button"
-              >
-                <Play aria-hidden="true" className="size-4" />
-                {job.isActive && job.job?.workflow === 'apply'
-                  ? 'Applying…'
-                  : 'Apply'}
-              </button>
-            </>
+            <DiffApplyButton controller={job} disabled={!permitted} />
           ) : undefined
         }
         badge={{ label: role, tone: roleTone(role) }}
@@ -211,8 +158,7 @@ function LoadedTenantDetail({
         metadata={
           <span>
             Created {formatDate(tenant.data.created_at)} · Last updated{' '}
-            {formatDate(tenant.data.updated_at)} · Last diff{' '}
-            {formatDate(tenant.data.last_diff_at)}
+            {formatDate(tenant.data.updated_at)}
           </span>
         }
         title={tenant.data.name ?? `Tenant #${tenantId}`}
@@ -228,24 +174,13 @@ function LoadedTenantDetail({
               ? undefined
               : 'Your role cannot read this tenant’s Resource Blocks',
           },
-          { label: 'Diff and Apply', to: `/tenants/${tenantId}/diff` },
           { label: 'State', to: `/tenants/${tenantId}/state` },
           { label: 'Settings', to: `/tenants/${tenantId}/settings` },
         ]}
       />
       <PageContent>
-        <TenantJobNotice controller={job} />
         {children({ infra: infra.data, job, role, tenant: tenant.data })}
       </PageContent>
-      {confirmApply ? (
-        <ApplyConfirmDialog
-          onClose={() => setConfirmApply(false)}
-          onConfirm={() => void run('apply')}
-          open
-          pending={job.isActive}
-          tenantId={tenantId}
-        />
-      ) : null}
     </>
   );
 }
@@ -286,34 +221,13 @@ export function TenantBlocksPage() {
   );
 }
 
-export function TenantDiffPage() {
+export function TenantDiffRedirect() {
+  const tenantId = positiveInteger(useParams().tenantId ?? null);
   return (
-    <TenantDetailRoute>
-      {({ tenant }) => (
-        <Panel
-          description="The latest raw Terraform/OpenTofu plan output."
-          title="Current diff"
-        >
-          {tenant.last_diff ? (
-            <div className="m-5 overflow-hidden rounded-lg border border-slate-700 bg-slate-950 shadow-inner">
-              <div className="flex gap-1.5 border-b border-slate-700 px-4 py-3">
-                <span className="size-3 rounded-full bg-red-500" />
-                <span className="size-3 rounded-full bg-amber-400" />
-                <span className="size-3 rounded-full bg-emerald-500" />
-              </div>
-              <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-5 text-slate-100">
-                {tenant.last_diff}
-              </pre>
-            </div>
-          ) : (
-            <EmptyState
-              description="Use Calculate diff to create the first plan for this tenant."
-              title="No diff has been calculated"
-            />
-          )}
-        </Panel>
-      )}
-    </TenantDetailRoute>
+    <Navigate
+      replace
+      to={tenantId ? `/tenants/${tenantId}/blocks` : '/tenants'}
+    />
   );
 }
 

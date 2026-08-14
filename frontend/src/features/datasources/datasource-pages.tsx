@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   useMutation,
   useQueries,
@@ -18,7 +18,6 @@ import type {
   DataSource,
   DataSourceBrief,
   EntityLink,
-  Job,
 } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
@@ -41,6 +40,7 @@ import {
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
+import { JobProgress, useTrackedJob } from '../jobs';
 import { useDataSourceAccess } from './hooks';
 import {
   DATA_SOURCE_OWNER_ONLY_TOOLTIP,
@@ -53,7 +53,6 @@ import {
   createFile,
   dataSourceKeys,
   getDataSource,
-  getJob,
   listDataSources,
   listFiles,
   listTeamOptions,
@@ -346,51 +345,21 @@ function SyncButton({
   canManage: boolean;
 }) {
   const queryClient = useQueryClient();
-  const resumableJobId =
-    source.type === 'git' && !source.syncable
-      ? source.last_sync_job?.id
-      : undefined;
-  const [jobId, setJobId] = useState<number | undefined>(resumableJobId);
-  const invalidatedJob = useRef<number>();
+  const tracked = useTrackedJob(source.locked_by_job, [
+    dataSourceKeys.all,
+    dataSourceKeys.detail(source.id!),
+  ]);
   const mutation = useMutation({
     mutationFn: () => syncDataSource(source.id!),
     onSuccess: (scheduledJob) => {
-      setJobId(scheduledJob.id);
+      tracked.track(scheduledJob);
       void queryClient.invalidateQueries({ queryKey: dataSourceKeys.all });
       void queryClient.invalidateQueries({
         queryKey: dataSourceKeys.detail(source.id!),
       });
     },
   });
-  const job = useQuery({
-    queryKey: ['jobs', jobId],
-    queryFn: () => getJob(jobId!),
-    enabled: Boolean(jobId),
-    refetchInterval: (query) => {
-      const status = (query.state.data as Job | undefined)?.status;
-      return status === 'pending' || status === 'running' ? 1500 : false;
-    },
-  });
-  const running =
-    job.data?.status === 'pending' || job.data?.status === 'running';
-  const active =
-    mutation.isPending || (Boolean(jobId) && job.isPending) || running;
-
-  useEffect(() => {
-    if (resumableJobId && resumableJobId !== jobId) {
-      setJobId(resumableJobId);
-    }
-  }, [jobId, resumableJobId]);
-
-  useEffect(() => {
-    if (jobId && job.data && !running && invalidatedJob.current !== jobId) {
-      invalidatedJob.current = jobId;
-      void queryClient.invalidateQueries({ queryKey: dataSourceKeys.all });
-      void queryClient.invalidateQueries({
-        queryKey: dataSourceKeys.detail(source.id!),
-      });
-    }
-  }, [job.data, jobId, queryClient, running, source.id]);
+  const active = mutation.isPending || tracked.isActive;
 
   return (
     <div className="inline-flex items-center gap-2">
@@ -412,17 +381,18 @@ function SyncButton({
         <Play aria-hidden="true" className="size-4" />
         {active ? 'Syncing…' : 'Sync'}
       </button>
-      {jobId ? (
-        <Link className="icn-link text-xs" to={`/jobs/${jobId}`}>
-          Job #{jobId}
-        </Link>
+      {tracked.job ? (
+        <JobProgress
+          cancelPending={tracked.cancelPending}
+          compact
+          job={tracked.job}
+          onCancel={() => void tracked.cancel()}
+        />
       ) : null}
-      {mutation.error || job.error || job.data?.status === 'failed' ? (
+      {mutation.error || tracked.error ? (
         <span className="text-xs text-red-700" title="Sync failed">
           Failed
         </span>
-      ) : job.data?.status === 'completed' ? (
-        <span className="text-xs text-emerald-700">Completed</span>
       ) : null}
     </div>
   );
@@ -486,8 +456,8 @@ export function DataSourceListPage() {
         refetchInterval: (query: {
           state: { data?: { items?: DataSourceBrief[] } };
         }) =>
-          query.state.data?.items?.some(
-            (source) => source.type === 'git' && !source.syncable,
+          query.state.data?.items?.some((source) =>
+            Boolean(source.locked_by_job?.id),
           )
             ? 2000
             : false,
@@ -551,12 +521,12 @@ export function DataSourceListPage() {
       render: (source) => (source.syncable ? 'Yes' : 'No'),
     },
     {
-      key: 'last-job',
-      label: 'Last sync job',
+      key: 'active-job',
+      label: 'Active job',
       render: (source) =>
-        source.last_sync_job?.id ? (
-          <Link className="icn-link" to={`/jobs/${source.last_sync_job.id}`}>
-            #{source.last_sync_job.id}
+        source.locked_by_job?.id ? (
+          <Link className="icn-link" to={`/jobs/${source.locked_by_job.id}`}>
+            #{source.locked_by_job.id}
           </Link>
         ) : (
           '—'
@@ -589,10 +559,18 @@ export function DataSourceListPage() {
             <button
               aria-label={`Edit ${source.name}`}
               className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-950 disabled:text-slate-300"
-              disabled={!canManage || fetchDetail.isPending}
+              disabled={
+                !canManage ||
+                Boolean(source.locked_by_job?.id) ||
+                fetchDetail.isPending
+              }
               onClick={() => source.id && fetchDetail.mutate(source.id)}
               title={
-                canManage ? 'Edit data source' : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                !canManage
+                  ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                  : source.locked_by_job?.id
+                    ? 'A sync job is running.'
+                    : 'Edit data source'
               }
               type="button"
             >
@@ -601,10 +579,14 @@ export function DataSourceListPage() {
             <button
               aria-label={`Delete ${source.name}`}
               className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
-              disabled={!canManage}
+              disabled={!canManage || Boolean(source.locked_by_job?.id)}
               onClick={() => setDeleting(source)}
               title={
-                canManage ? 'Preview deletion' : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                !canManage
+                  ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                  : source.locked_by_job?.id
+                    ? 'A sync job is running.'
+                    : 'Preview deletion'
               }
               type="button"
             >
@@ -872,6 +854,8 @@ export function DataSourceFilesPage() {
   const local = source.data?.type === 'local';
   const gitReadOnly = source.data?.type === 'git';
   const granteeReadOnly = local && !canEditFiles;
+  const locked = Boolean(source.data?.locked_by_job?.id);
+  const filesEditable = canEditFiles && !locked;
 
   function update(values: Record<string, string | number>) {
     const next = new URLSearchParams(params);
@@ -912,18 +896,20 @@ export function DataSourceFilesPage() {
       render: (file) => (
         <button
           aria-describedby={
-            !canEditFiles ? 'data-source-files-readonly' : undefined
+            !filesEditable ? 'data-source-files-readonly' : undefined
           }
           aria-label={`Delete ${file.path}`}
           className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
-          disabled={!canEditFiles}
+          disabled={!filesEditable}
           onClick={() => setDeletingId(file.id)}
           title={
-            canEditFiles
+            filesEditable
               ? 'Preview deletion'
-              : granteeReadOnly
-                ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-                : 'Git files change through sync.'
+              : locked
+                ? 'A sync job is running.'
+                : granteeReadOnly
+                  ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                  : 'Git files change through sync.'
           }
           type="button"
         >
@@ -948,14 +934,16 @@ export function DataSourceFilesPage() {
           <>
             <button
               className="icn-button-secondary"
-              disabled={!canManage || !source.data}
+              disabled={!canManage || !source.data || locked}
               onClick={() => setEditOpen(true)}
               title={
-                canManage
-                  ? source.data?.type === 'git'
-                    ? 'Edit repository settings'
-                    : 'Edit data source'
-                  : DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                !canManage
+                  ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                  : locked
+                    ? 'A sync job is running.'
+                    : source.data?.type === 'git'
+                      ? 'Edit repository settings'
+                      : 'Edit data source'
               }
               type="button"
             >
@@ -967,17 +955,19 @@ export function DataSourceFilesPage() {
             ) : null}
             <button
               aria-describedby={
-                !canEditFiles ? 'data-source-files-readonly' : undefined
+                !filesEditable ? 'data-source-files-readonly' : undefined
               }
               className="icn-button-primary"
-              disabled={!canEditFiles}
+              disabled={!filesEditable}
               onClick={() => setCreateOpen(true)}
               title={
-                canEditFiles
+                filesEditable
                   ? undefined
-                  : granteeReadOnly
-                    ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-                    : 'Git files change through sync.'
+                  : locked
+                    ? 'A sync job is running.'
+                    : granteeReadOnly
+                      ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
+                      : 'Git files change through sync.'
               }
               type="button"
             >

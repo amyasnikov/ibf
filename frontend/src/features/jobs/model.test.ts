@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  isActiveJob,
+  isTerminalJob,
+  jobActivityLabel,
+  jobCancellationMessage,
+} from './model';
+
+describe('job model', () => {
+  it('handles cancelled as terminal and running as active', () => {
+    expect(isActiveJob({ status: 'running' })).toBe(true);
+    expect(isTerminalJob({ status: 'cancelled' })).toBe(true);
+  });
+
+  it('warns that cancelling apply does not roll back changes', () => {
+    expect(jobCancellationMessage({ workflow: 'apply' })).toContain(
+      'will not be rolled back',
+    );
+  });
+
+  it('uses workflow-specific active labels', () => {
+    expect(jobActivityLabel({ status: 'running', workflow: 'apply' })).toBe(
+      'Applying…',
+    );
+    expect(
+      jobActivityLabel({
+        status: 'running',
+        workflow: 'provider_type_schema_sync',
+      }),
+    ).toBe('Syncing schema…');
+  });
+});

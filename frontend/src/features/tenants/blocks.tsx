@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 
 import { ApiRequestError } from '../../api/client';
 import type {
@@ -39,8 +39,8 @@ import {
   tenantKeys,
   updateBlock,
 } from './api';
-import { ApplyConfirmDialog } from './apply-confirm-dialog';
-import type { TenantJobController, TenantJobKind } from './job-controller';
+import { DiffApplyButton } from './diff-apply-dialog';
+import type { TenantJobController } from './job-controller';
 import {
   blockStatusTone,
   blockFieldValue,
@@ -593,10 +593,8 @@ export function TenantBlocksPanel({
   role: TenantRole;
   tenant: Tenant;
 }) {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
-  const [confirmApply, setConfirmApply] = useState(false);
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<BlockBrief>();
   const tenantId = tenant.id!;
@@ -616,7 +614,6 @@ export function TenantBlocksPanel({
     id,
     name,
   }));
-  const selectedIds = selectedBlocks.map((block) => block.id);
 
   function updateParams(changes: Record<string, number | string | undefined>) {
     setSearchParams((current) => {
@@ -643,16 +640,6 @@ export function TenantBlocksPanel({
     if (!block.id) return;
     setLocalDialog({ type: 'edit', blockId: block.id });
     if (detailBlockId !== undefined) updateParams({ block: undefined });
-  }
-
-  async function run(kind: TenantJobKind) {
-    try {
-      await job.start(kind, selectedIds.length > 0 ? selectedIds : undefined);
-      setConfirmApply(false);
-      navigate(`/tenants/${tenantId}/diff`);
-    } catch {
-      // TenantJobNotice renders the mutation error.
-    }
   }
 
   const columns: TableColumn<BlockBrief>[] = [
@@ -772,46 +759,11 @@ export function TenantBlocksPanel({
       <Panel
         actions={
           <div className="flex flex-wrap gap-2">
-            <button
-              className="icn-button-secondary"
-              disabled={!permitted || job.isActive}
-              onClick={() => void run('calcdiff')}
-              title={
-                permitted
-                  ? selectedIds.length
-                    ? 'Calculate diff for selected Resource Blocks'
-                    : 'Calculate diff for all Resource Blocks'
-                  : 'Your role cannot calculate diffs'
-              }
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              {job.isActive && job.job?.workflow === 'calc_diff'
-                ? 'Calculating…'
-                : selectedIds.length
-                  ? `Diff selected (${selectedIds.length})`
-                  : 'Calculate diff'}
-            </button>
-            <button
-              className="icn-button-primary"
-              disabled={!permitted || job.isActive}
-              onClick={() => setConfirmApply(true)}
-              title={
-                permitted
-                  ? selectedIds.length
-                    ? 'Apply selected Resource Blocks'
-                    : 'Apply all Resource Blocks'
-                  : 'Your role cannot apply changes'
-              }
-              type="button"
-            >
-              <Play aria-hidden="true" className="size-4" />
-              {job.isActive && job.job?.workflow === 'apply'
-                ? 'Applying…'
-                : selectedIds.length
-                  ? `Apply selected (${selectedIds.length})`
-                  : 'Apply'}
-            </button>
+            <DiffApplyButton
+              controller={job}
+              disabled={!permitted}
+              selectedBlocks={selectedBlocks}
+            />
             <button
               className="icn-button-primary"
               disabled={!permitted || job.isActive}
@@ -832,7 +784,7 @@ export function TenantBlocksPanel({
             </button>
           </div>
         }
-        description="With no selection, Calculate diff and Apply target every Resource Block."
+        description="With no selection, Diff & apply targets every Resource Block."
         title="Resource Blocks"
       >
         <SearchForm
@@ -930,17 +882,6 @@ export function TenantBlocksPanel({
           }}
           open
           path={`/blocks/${deleting.id}`}
-        />
-      ) : null}
-      {confirmApply ? (
-        <ApplyConfirmDialog
-          onClose={() => setConfirmApply(false)}
-          onConfirm={() => void run('apply')}
-          open
-          pending={job.isActive}
-          selectedBlocks={selectedBlocks}
-          tenantId={tenantId}
-          totalBlocks={blocks.data?.total}
         />
       ) : null}
     </>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Play, Plus, RefreshCw } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import type { InfraBrief, Tenant, User } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -24,8 +24,7 @@ import {
   listTenants,
   tenantKeys,
 } from './api';
-import { ApplyConfirmDialog } from './apply-confirm-dialog';
-import { TenantJobNotice } from './job';
+import { DiffApplyButton } from './diff-apply-dialog';
 import { useTenantJob } from './job-controller';
 import { canOperate, positiveInteger, roleTone, tenantRole } from './model';
 import { TenantCreateDialog } from './tenant-form';
@@ -58,19 +57,7 @@ function TenantName({ tenant }: { tenant: Tenant }) {
 }
 
 function HomeActions({ tenant }: { tenant: Tenant }) {
-  const navigate = useNavigate();
-  const job = useTenantJob(tenant.id!);
-  const [confirmApply, setConfirmApply] = useState(false);
-
-  async function run(kind: 'apply' | 'calcdiff') {
-    try {
-      await job.start(kind);
-      setConfirmApply(false);
-      navigate(`/tenants/${tenant.id}/diff`);
-    } catch {
-      // The mutation error is rendered beside the actions.
-    }
-  }
+  const job = useTenantJob(tenant.id!, tenant.locked_by_job);
 
   return (
     <div>
@@ -81,35 +68,8 @@ function HomeActions({ tenant }: { tenant: Tenant }) {
         >
           Open
         </Link>
-        <button
-          className="icn-button-secondary"
-          disabled={job.isActive}
-          onClick={() => void run('calcdiff')}
-          type="button"
-        >
-          <RefreshCw aria-hidden="true" className="size-4" />
-          Diff
-        </button>
-        <button
-          className="icn-button-primary"
-          disabled={job.isActive}
-          onClick={() => setConfirmApply(true)}
-          type="button"
-        >
-          <Play aria-hidden="true" className="size-4" />
-          Apply
-        </button>
+        <DiffApplyButton controller={job} />
       </div>
-      <TenantJobNotice compact controller={job} />
-      {confirmApply ? (
-        <ApplyConfirmDialog
-          onClose={() => setConfirmApply(false)}
-          onConfirm={() => void run('apply')}
-          open
-          pending={job.isActive}
-          tenantId={tenant.id!}
-        />
-      ) : null}
     </div>
   );
 }
@@ -165,9 +125,9 @@ export function AvailableTenantsPage() {
       },
     },
     {
-      key: 'last-diff',
-      label: 'Last diff',
-      render: (tenant) => formatDate(tenant.last_diff_at),
+      key: 'updated',
+      label: 'Updated',
+      render: (tenant) => formatDate(tenant.updated_at),
     },
     {
       key: 'actions',
@@ -290,9 +250,9 @@ export function TenantListPage() {
       ),
     },
     {
-      key: 'last-diff',
-      label: 'Last diff',
-      render: (tenant) => formatDate(tenant.last_diff_at),
+      key: 'updated',
+      label: 'Updated',
+      render: (tenant) => formatDate(tenant.updated_at),
     },
   ];
 

@@ -385,7 +385,6 @@ export function InfraOverviewPage() {
     );
   if (!infra.data) return null;
 
-  const firstDiffTenant = tenants.data?.find((item) => item.last_diff_at);
   const checklist = [
     {
       label: 'Create provider type',
@@ -406,13 +405,6 @@ export function InfraOverviewPage() {
       label: 'Create tenant',
       complete: Boolean(tenants.data?.length),
       to: `/infras/${infraId}/tenants`,
-    },
-    {
-      label: 'Calculate first diff',
-      complete: Boolean(tenants.data?.some((item) => item.last_diff_at)),
-      to: firstDiffTenant?.id
-        ? `/tenants/${firstDiffTenant.id}/diff`
-        : `/infras/${infraId}/tenants`,
     },
   ];
   const childError =
@@ -693,9 +685,9 @@ export function InfraTenantsPage() {
                   ),
                 },
                 {
-                  key: 'last-diff',
-                  label: 'Last diff',
-                  render: (tenant) => formatDate(tenant.last_diff_at),
+                  key: 'updated',
+                  label: 'Updated',
+                  render: (tenant) => formatDate(tenant.updated_at),
                 },
               ]}
               emptyDescription="Create a tenant to expose this infra to an owner or customer workflow."

@@ -35,15 +35,9 @@ export type InfraUpdate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraUpdateRequest'>;
 type GeneratedTenant =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant'>;
-export type Tenant = Omit<GeneratedTenant, 'state'> & {
-  state?: unknown;
-  last_diff?: string;
-  last_diff_at?: string;
-};
+export type Tenant = Omit<GeneratedTenant, 'state'> & { state?: unknown };
 export type TenantBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief'> & {
-    last_diff_at?: string;
-  };
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief'>;
 export type TenantList = Omit<
   Schema<'api_rest.InfraTenantListResponse'>,
   'items'
@@ -94,14 +88,9 @@ type GeneratedProviderType =
   Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderType'>;
 export type ProviderType = Omit<GeneratedProviderType, 'schema'> & {
   schema?: unknown;
-  last_sync_job?: EntityLink | null;
-  schema_is_syncing?: boolean;
 };
 export type ProviderTypeBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeBrief'> & {
-    last_sync_job?: EntityLink | null;
-    schema_is_syncing?: boolean;
-  };
+  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeBrief'>;
 export type ProviderTypeList = Omit<
   Schema<'api_rest.ProviderTypeListResponse'>,
   'items'
@@ -130,15 +119,10 @@ export type ProviderUpdate = Omit<
   'values'
 > & { values?: unknown };
 
-type GeneratedDataSource =
+export type DataSource =
   Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSource'>;
-export type DataSource = Omit<GeneratedDataSource, 'last_sync_job'> & {
-  last_sync_job?: EntityLink | null;
-};
 export type DataSourceBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceBrief'> & {
-    last_sync_job?: EntityLink | null;
-  };
+  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceBrief'>;
 export type DataSourceList = Omit<
   Schema<'api_rest.DataSourceListResponse'>,
   'items'

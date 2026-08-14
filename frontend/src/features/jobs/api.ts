@@ -1,4 +1,4 @@
-import { apiRequest, withQuery } from '../../api/client';
+import { apiRequest, postJson, withQuery } from '../../api/client';
 import type { DeletePreview, Job, JobList } from '../../api/types';
 
 export type JobListParams = {
@@ -22,6 +22,10 @@ export function listJobs(params: JobListParams): Promise<JobList> {
 
 export function getJob(id: number): Promise<Job> {
   return apiRequest<Job>(`/jobs/${id}`);
+}
+
+export function cancelJob(id: number): Promise<void> {
+  return postJson(`/jobs/${id}/cancel`);
 }
 
 export function getJobDeletePreview(id: number): Promise<DeletePreview> {
