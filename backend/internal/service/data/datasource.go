@@ -243,7 +243,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			meta.Link{ID: caller.ID, Name: caller.Username},
+			caller.AsLink(),
 			[]int64{ds.GetLink("Team").ID},
 			&SyncArgs{DataSourceID: id},
 		)

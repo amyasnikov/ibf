@@ -114,7 +114,7 @@ func (s *ProviderTypeService) Create(
 		}
 		jb, err := uow.JobRunner().RunJob(
 			ctx,
-			meta.Link{ID: caller.ID, Name: caller.Username},
+			caller.AsLink(),
 			[]int64{ownerTeamID},
 			&ProviderTypeSchemaSyncArgs{
 				ProviderTypeID: item.Obj.ID,
@@ -180,7 +180,7 @@ func (s *ProviderTypeService) Update(
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			meta.Link{ID: caller.ID, Name: caller.Username},
+			caller.AsLink(),
 			[]int64{ownerTeamID},
 			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
@@ -214,7 +214,7 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 			uow.JobRepo(),
 			uow.JobRunner(),
 			id,
-			meta.Link{ID: caller.ID, Name: caller.Username},
+			caller.AsLink(),
 			[]int64{ownerTeamID},
 			&ProviderTypeSchemaSyncArgs{ProviderTypeID: id},
 		)
