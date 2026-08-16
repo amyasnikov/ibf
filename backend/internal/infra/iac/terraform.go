@@ -220,7 +220,7 @@ func (a *TerraformAdapter) plan(
 	if err != nil {
 		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan: %w", err)
 	}
-	plan, err := tf.ShowPlanFile(ctx, planPath)
+	plan, err := tf.ShowPlanFile(ctx, planPath, tfexec.JSONNumber(true))
 	if err != nil {
 		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan json: %w", err)
 	}

@@ -3,7 +3,6 @@ package iac
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -271,15 +270,6 @@ func rootModuleAddress(moduleAddress string) string {
 	}
 	name, _, _ := strings.Cut(module, ".")
 	return name
-}
-
-func terraformPlanDigest(plan *tfjson.Plan) ([]byte, error) {
-	data, err := json.Marshal(plan)
-	if err != nil {
-		return nil, fmt.Errorf("marshal terraform plan: %w", err)
-	}
-	digest := sha256.Sum256(data)
-	return digest[:], nil
 }
 
 func applyTerraform(ctx context.Context, tf *tfexec.Terraform, opts ...tfexec.ApplyOption) error {
