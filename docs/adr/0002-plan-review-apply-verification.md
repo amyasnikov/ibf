@@ -1,0 +1,58 @@
+# ADR 0002: Verify reviewed infrastructure plans by digest
+
+- Status: Accepted
+- Date: 2026-08-16
+
+## Context
+
+Users must be able to review an infrastructure plan and later apply only an equivalent plan. Review and apply are
+separate River jobs and may run on different workers. IaCinator aims to keep workers stateless and avoid infrastructure
+required only for coordinating plan artifacts.
+
+## Decision
+
+The review job stores the human-readable plan and a digest of a canonical, tool-specific approval representation. The
+apply job creates a fresh plan, builds the same representation, and compares its digest with the reviewed digest. A
+mismatch aborts the apply; a match applies the freshly created plan.
+
+Canonicalization removes execution metadata and other values that do not represent an approved action, while retaining
+meaningful configuration and resource changes. Each IaC adapter owns this conversion, so jobs remain tool-neutral and
+can support Terraform, Pulumi, or other tools without storing their native plan formats.
+
+### Terraform canonicalization
+
+The Terraform adapter builds its approval representation from `terraform show -json` with these optimizations:
+
+1. Exclude the plan timestamp, prior and planned state snapshots, drift, checks, and relevant-attribute diagnostics.
+2. Normalize absolute local module sources while preserving logical module addresses and remote or relative sources.
+3. Exclude all data resources and managed-resource changes whose only action is `no-op` or `read`.
+4. Reduce managed-resource, deferred-resource, and output changes to recursive `before`/`after` deltas, removing equal
+   map fields.
+5. Keep actions, unknown and sensitive markers, replacement and import metadata, identities, configuration, variables,
+   deferred changes, completeness, Terraform versions, and action invocations.
+6. Sort resources by stable identity, preserve list order, marshal canonical JSON, and calculate its SHA-256 digest.
+
+## Consequences
+
+- Workers remain stateless; only a small, portable digest is persisted.
+- Apply performs another plan operation and may be rejected when a meaningful value changes after review.
+- Canonicalization is intentionally heuristic. Ignored provider runtime data can produce false negatives, and changes to
+  the algorithm invalidate outstanding review digests. The risk of false negative is deliberately considered low.
+- Native binary plans are temporary and exist only for the job that creates and applies them.
+
+## Alternatives considered
+
+### Store the native plan in the job
+
+Rejected because plan files are large, non-portable, and tool-specific. Job storage and schema would become coupled to
+each supported IaC tool.
+
+### Persist plans in shared worker storage
+
+Rejected because shared storage adds deployment, access-control, lifecycle, and cleanup complexity contrary to the
+project's operational goals.
+
+### Route apply to the worker that produced the plan
+
+Rejected because River cannot target a particular worker. Simulating affinity with worker-specific queues couples
+routing to worker lifecycle, complicates queue management, and can leave jobs or plans stranded.

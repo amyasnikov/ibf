@@ -119,7 +119,8 @@ Dependent on Infra.
 
 Client can create a provider type with `name`, `link`, and `version`.
 Only `version` is patchable afterwards.
-`schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see [locking.md](locking.md)).
+`schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
+[ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version change; there is no separate sync route.
 Create responses include the parent infra as `infra`.
 
