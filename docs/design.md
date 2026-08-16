@@ -9,7 +9,7 @@ Customer is able to:
 2. List blocks (resources) and their properties in an infra tenant.
 3. Add/edit/delete blocks via web forms.
 4. View diff between the intended state (the blocks provisioned by the user) and the real state of the infra
-6. View status per each block (new/changed/applied/deleted)
+6. View status per each block (new/changed/applied)
 7. Apply the changes (all at once or individually)
 
 

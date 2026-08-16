@@ -284,19 +284,20 @@ func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing
 	assert.Equal(t, []repository.InfraTenantField{
 		repository.InfraTenantFieldState,
 	}, savedFields)
-	require.Len(t, updatedBlocks, 2)
+	require.Len(t, updatedBlocks, 3)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
 	for _, block := range updatedBlocks {
 		gotStatuses[block.ID] = block.Status
 	}
 	assert.Equal(t, map[int64]domainblock.BlockStatus{
 		1: domainblock.BlockStatusChanged,
+		2: domainblock.BlockStatusApplied,
 		3: domainblock.BlockStatusApplied,
 	}, gotStatuses)
 	assert.Equal(t, []repository.BlockField{repository.BlockFieldStatus}, updatedFields)
 }
 
-func TestApplyServiceApplyPlannedUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
+func TestApplyServiceApplyPlannedReconcilesAllBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -338,9 +339,10 @@ func TestApplyServiceApplyPlannedUpdatesOnlyTargetedBlockStatuses(t *testing.T) 
 	err := svc.ApplyPlanned(ctx, tenantID, []int64{1}, []byte("digest"))
 
 	require.NoError(t, err)
-	require.Len(t, updatedBlocks, 1)
-	assert.Equal(t, int64(1), updatedBlocks[0].ID)
-	assert.Equal(t, domainblock.BlockStatusApplied, updatedBlocks[0].Status)
+	require.Len(t, updatedBlocks, 2)
+	for _, block := range updatedBlocks {
+		assert.Equal(t, domainblock.BlockStatusApplied, block.Status)
+	}
 }
 
 func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
@@ -466,6 +468,59 @@ func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) 
 	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, applyErr)
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
+	assert.False(t, updatedBlocks)
+}
+
+func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	tenantID := int64(30)
+	refreshErr := errors.New("refresh failed")
+	var (
+		savedTenant   domaininfra.InfraTenant
+		updatedBlocks bool
+		adapterCalls  int
+	)
+	uow := fakeInfraTenantUoW{
+		tenantRepo: fakeInfraTenantRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
+				return testFullInfraTenant(tenantID, nil), nil
+			},
+			updateFunc: func(
+				_ context.Context,
+				_ *int64,
+				tenant domaininfra.InfraTenant,
+				fields ...repository.InfraTenantField,
+			) error {
+				assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, fields)
+				savedTenant = tenant
+				return nil
+			},
+		},
+		blockRepo: fakeTenantBlockRepo{
+			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
+				updatedBlocks = true
+				return nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraTenantUoW(uow, nil),
+		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			adapterCalls++
+			if adapterCalls == 1 {
+				return fn(fakeIaCAdapter{state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
+			}
+			return fn(fakeIaCAdapter{err: refreshErr})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+
+	require.ErrorIs(t, err, refreshErr)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
 	assert.False(t, updatedBlocks)
 }

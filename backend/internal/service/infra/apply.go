@@ -57,8 +57,12 @@ func (s *ApplyService) ApplyPlanned(
 				}
 				return errors.Join(err, s.persistState(ctx, tenant))
 			}
-			_, err = s.refreshDiff(ctx, tenant, blockIDs)
-			return err
+			_, err = s.refreshDiff(ctx, tenant, nil)
+			if err != nil {
+				// if refreshDiff fails (e.g. due to iac error), we at least try to save the state
+				return errors.Join(err, s.persistState(ctx, tenant))
+			}
+			return nil
 		},
 	)
 }
@@ -190,7 +194,7 @@ func (s *ApplyService) updateBlockStatusesFromDiff(
 		switch {
 		case block.Status == domainblock.BlockStatusApplied && dirty:
 			block.Status = domainblock.BlockStatusChanged
-		case block.Status == domainblock.BlockStatusChanged && !dirty:
+		case (block.Status == domainblock.BlockStatusNew || block.Status == domainblock.BlockStatusChanged) && !dirty:
 			block.Status = domainblock.BlockStatusApplied
 		default:
 			continue
