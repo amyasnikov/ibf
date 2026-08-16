@@ -6,6 +6,7 @@ import {
   isAppliedPlan,
   jobDiffText,
   jobHasDiff,
+  jobLastLog,
 } from './diff-apply';
 
 describe('diff and apply workflow', () => {
@@ -31,5 +32,12 @@ describe('diff and apply workflow', () => {
       true,
     );
     expect(isAppliedPlan({ workflow: 'apply', status: 'failed' })).toBe(false);
+  });
+
+  it('returns the last job log entry when one exists', () => {
+    expect(
+      jobLastLog({ logs: [{ message: 'first' }, { message: 'failure' }] }),
+    ).toEqual({ message: 'failure' });
+    expect(jobLastLog({})).toBeUndefined();
   });
 });

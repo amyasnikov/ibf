@@ -14,6 +14,7 @@ import {
   isAppliedPlan,
   jobDiffText,
   jobHasDiff,
+  jobLastLog,
 } from './diff-apply';
 import type { TenantJobController } from './job-controller';
 
@@ -72,6 +73,7 @@ function DiffApplyDialog({
   const diff = jobDiffText(displayedPlan);
   const hasDiff = jobHasDiff(displayedPlan);
   const failed = job?.status === 'failed' || job?.status === 'cancelled';
+  const lastLog = jobLastLog(job);
   const applied = isAppliedPlan(job);
   const calculating = !applyingFlow;
   const planReady =
@@ -172,6 +174,19 @@ function DiffApplyDialog({
         {failed && job ? (
           <div className="space-y-3">
             <JobProgress job={job} />
+            {job.status === 'failed' && lastLog ? (
+              <div
+                className="rounded-md border border-red-200 bg-red-50 p-4"
+                role="alert"
+              >
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-red-700">
+                  Last log entry
+                </p>
+                <p className="whitespace-pre-wrap font-mono text-sm text-red-900">
+                  {lastLog.message ?? '—'}
+                </p>
+              </div>
+            ) : null}
             <button
               className="icn-button-secondary"
               onClick={() => {

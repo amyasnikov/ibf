@@ -16,6 +16,10 @@ export function isAppliedPlan(job: Job | undefined): boolean {
   return job?.workflow === 'apply' && job.status === 'completed';
 }
 
+export function jobLastLog(job: Job | undefined) {
+  return job?.logs?.at(-1);
+}
+
 export function diffScope(job: Job | undefined): string {
   const blockIds = job?.arguments?.block_ids;
   return Array.isArray(blockIds) && blockIds.length
