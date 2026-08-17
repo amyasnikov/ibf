@@ -6,6 +6,7 @@ import (
 
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
@@ -99,10 +100,11 @@ type InfraTenant struct {
 }
 
 type DiffJobOutput struct {
-	HasDiff       bool    `json:"has_diff"`
-	Text          string  `json:"text"`
-	Digest        []byte  `json:"digest"`
-	DirtyBlockIDs []int64 `json:"dirty_block_ids"`
+	Format        portsiac.DiffFormat `json:"format"`
+	HasDiff       bool                `json:"has_diff"`
+	Text          string              `json:"text"`
+	Digest        []byte              `json:"digest"`
+	DirtyBlockIDs []int64             `json:"dirty_block_ids"`
 }
 
 type CalcDiffArgs struct {

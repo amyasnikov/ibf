@@ -379,7 +379,9 @@ UI:
 
 - Terminal-like diff viewer: black background, monospace font, framed window,
   three small Mac-style circles in the frame.
-- Raw diff text only for MVP.
+- Highlight `tf-plan` additions, removals, and changes using Terraform-style
+  colors, including the add/change/destroy plan summary. Preserve the raw text
+  and render missing or unsupported formats without highlighting.
 - Spinner and label while diff/apply job is pending or running.
 
 Actions:

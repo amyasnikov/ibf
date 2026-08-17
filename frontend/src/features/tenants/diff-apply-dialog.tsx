@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, GitCompareArrows, LoaderCircle, Play } from 'lucide-react';
 
@@ -10,9 +10,11 @@ import { JobProgress } from '../jobs';
 import { getJob, jobKeys } from '../jobs/api';
 import {
   canApply,
+  diffTokens,
   diffScope,
   isAppliedPlan,
   jobDiffText,
+  jobDiffFormat,
   jobHasDiff,
   jobLastLog,
 } from './diff-apply';
@@ -24,12 +26,21 @@ function argumentId(job: Job | undefined, name: string): number | undefined {
 }
 
 function DiffViewer({
+  format,
   muted = false,
   text,
 }: {
+  format?: string;
   muted?: boolean;
   text: string;
 }) {
+  const tokens = useMemo(() => diffTokens(format, text), [format, text]);
+  const toneClasses = {
+    create: 'text-emerald-400',
+    delete: 'text-red-400',
+    update: 'text-amber-300',
+  } as const;
+
   return (
     <div
       className={`overflow-hidden rounded-lg border border-slate-700 bg-slate-950 shadow-inner ${muted ? 'opacity-60' : ''}`}
@@ -40,7 +51,14 @@ function DiffViewer({
         <span className="size-3 rounded-full bg-emerald-500" />
       </div>
       <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-5 text-slate-100">
-        {text}
+        {tokens.map((token, index) => (
+          <span
+            className={token.tone ? toneClasses[token.tone] : undefined}
+            key={index}
+          >
+            {token.text}
+          </span>
+        ))}
       </pre>
     </div>
   );
@@ -71,6 +89,7 @@ function DiffApplyDialog({
   const displayedPlan =
     plan ?? resumedPlan.data ?? (!applying ? job : undefined);
   const diff = jobDiffText(displayedPlan);
+  const diffFormat = jobDiffFormat(displayedPlan);
   const hasDiff = jobHasDiff(displayedPlan);
   const failed = job?.status === 'failed' || job?.status === 'cancelled';
   const lastLog = jobLastLog(job);
@@ -137,6 +156,7 @@ function DiffApplyDialog({
               Scope: {diffScope(displayedPlan)}
             </p>
             <DiffViewer
+              format={diffFormat}
               muted={applyingFlow && controller.isActive}
               text={diff}
             />

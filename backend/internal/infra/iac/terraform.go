@@ -140,7 +140,7 @@ func (a *TerraformAdapter) GetDiff(
 	blockIDs []int64,
 ) (portsiac.Diff, error) {
 	if blockIDs != nil && len(blockIDs) == 0 {
-		return portsiac.Diff{}, nil
+		return portsiac.Diff{Format: portsiac.DiffFormatTFPlan}, nil
 	}
 	targets, err := terraformTargets(tenant, blockIDs)
 	if err != nil {
@@ -229,6 +229,7 @@ func (a *TerraformAdapter) plan(
 		return portsiac.Diff{}, "", err
 	}
 	return portsiac.Diff{
+		Format:      portsiac.DiffFormatTFPlan,
 		HasDiff:     hasDiff,
 		Text:        text,
 		Digest:      digest,

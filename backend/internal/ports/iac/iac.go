@@ -15,7 +15,12 @@ var ErrPlanDigestMismatch = meta.SimpleError{
 	Kind:    meta.ErrorKindValidation,
 }
 
+type DiffFormat string
+
+const DiffFormatTFPlan DiffFormat = "tf-plan"
+
 type Diff struct {
+	Format      DiffFormat
 	HasDiff     bool
 	Text        string
 	Digest      []byte

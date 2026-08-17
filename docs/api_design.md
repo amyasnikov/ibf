@@ -196,6 +196,8 @@ Calc diff and planned apply are background jobs. Calc diff accepts an optional
 blocks. Planned apply requires `{"plan_job_id":123}` for a completed diff job of the
 same tenant. Triggering these jobs requires infra ownership or the team granted access
 to the tenant. The response is the created job; poll `/api/v1/jobs/:id` for diff output.
+Completed diff output includes `format`, `text`, and `has_diff`. The current `format` is
+`tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
 ```
 GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
