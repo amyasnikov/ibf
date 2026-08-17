@@ -36,7 +36,7 @@ const workflows = [
   'datasource_sync',
   'provider_type_schema_sync',
   'calc_diff',
-  'apply',
+  'apply_planned',
 ] as const;
 
 const statuses = [

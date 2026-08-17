@@ -23,7 +23,7 @@ const (
 	WorkflowDSSync                 Workflow = "datasource_sync"
 	WorkflowProviderTypeSchemaSync Workflow = "provider_type_schema_sync"
 	WorkflowCalcDiff               Workflow = "calc_diff"
-	WorkflowApply                  Workflow = "apply"
+	WorkflowApplyPlanned           Workflow = "apply_planned"
 )
 
 type LogLevel string

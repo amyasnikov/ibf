@@ -371,7 +371,7 @@ func (s *InfraTenantRepositorySuite) createLockJob() int64 {
 		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by, owner_teams)
 		 VALUES ($1, $2, 1, '{}'::jsonb, (SELECT username FROM users WHERE id = $3), '{}')
 		 RETURNING id`,
-		"apply",
+		"apply_planned",
 		"pending",
 		s.lockUserID,
 	)

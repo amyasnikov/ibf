@@ -307,7 +307,7 @@ func (s *InfraTenantService) ScheduleApplyPlanned(
 			},
 		)
 		if err != nil {
-			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApply, err)
+			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApplyPlanned, err)
 		}
 		res, err = jobs.MapJob(jb)
 		return err

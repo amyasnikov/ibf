@@ -28,10 +28,12 @@ describe('diff and apply workflow', () => {
   });
 
   it('marks only a completed apply as applied', () => {
-    expect(isAppliedPlan({ workflow: 'apply', status: 'completed' })).toBe(
-      true,
+    expect(
+      isAppliedPlan({ workflow: 'apply_planned', status: 'completed' }),
+    ).toBe(true);
+    expect(isAppliedPlan({ workflow: 'apply_planned', status: 'failed' })).toBe(
+      false,
     );
-    expect(isAppliedPlan({ workflow: 'apply', status: 'failed' })).toBe(false);
   });
 
   it('returns the last job log entry when one exists', () => {

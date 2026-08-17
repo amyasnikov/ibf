@@ -128,7 +128,7 @@ type ApplyArgs struct {
 }
 
 func (a ApplyArgs) Kind() string {
-	return string(domainjob.WorkflowApply)
+	return string(domainjob.WorkflowApplyPlanned)
 }
 
 func (a *ApplyArgs) SetJobID(id int64) {

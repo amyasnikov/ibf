@@ -471,7 +471,7 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 		},
 		jobRepo: fakeInfraTenantJobRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 			},
 		},
 	}
@@ -514,7 +514,7 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 		},
 		jobRepo: fakeInfraTenantJobRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 			},
 		},
 	}
@@ -651,7 +651,11 @@ func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
 	runner := fakeJobRunner{
 		runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
 			captured = args
-			return domainjob.Job{ID: 43, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending}, nil
+			return domainjob.Job{
+				ID:       43,
+				Workflow: domainjob.WorkflowApplyPlanned,
+				Status:   domainjob.JobStatusPending,
+			}, nil
 		},
 	}
 	uow := fakeInfraTenantUoW{
@@ -671,7 +675,7 @@ func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, int64(43), res.ID)
-	assert.Equal(t, string(domainjob.WorkflowApply), res.Workflow)
+	assert.Equal(t, string(domainjob.WorkflowApplyPlanned), res.Workflow)
 	args, ok := captured.(*ApplyArgs)
 	require.True(t, ok)
 	assert.Equal(t, int64(30), args.TenantID)
@@ -809,7 +813,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 		},
 		{
 			name: "not a diff",
-			job:  domainjob.Job{ID: 42, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCompleted},
+			job:  domainjob.Job{ID: 42, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusCompleted},
 		},
 		{name: "wrong tenant", job: completedDiffJob(42, 31, nil)},
 		{name: "malformed output", job: func() domainjob.Job {

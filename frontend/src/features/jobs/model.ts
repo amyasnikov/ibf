@@ -26,7 +26,7 @@ export function jobLabel(value: string | undefined): string {
 
 export function jobActivityLabel(job: Job): string {
   if (job.status === 'pending') return 'Waiting for a worker…';
-  if (job.workflow === 'apply') return 'Applying…';
+  if (job.workflow === 'apply_planned') return 'Applying…';
   if (job.workflow === 'calc_diff') return 'Calculating diff…';
   if (job.workflow === 'datasource_sync') return 'Syncing data source…';
   if (job.workflow === 'provider_type_schema_sync') return 'Syncing schema…';
@@ -34,7 +34,7 @@ export function jobActivityLabel(job: Job): string {
 }
 
 export function jobCancellationMessage(job: Job): string {
-  return job.workflow === 'apply'
+  return job.workflow === 'apply_planned'
     ? 'Cancel this apply job? Infrastructure changes already made will not be rolled back.'
     : 'Cancel this job?';
 }

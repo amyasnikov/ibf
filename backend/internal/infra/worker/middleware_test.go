@@ -18,7 +18,7 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusPending},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -29,7 +29,7 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 
 	err := m.Work(
 		context.Background(),
-		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApplyPlanned), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(ctx context.Context) error {
 			gotJobID = domainjob.JobIDFromContext(ctx)
 			ctx.Value(keeperContextKey).(*domainjob.JobKeeper).SetOutput(map[string]string{"result": "ok"})
@@ -59,7 +59,7 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusCancelled},
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusCancelled},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -68,7 +68,7 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	})
 	err := m.Work(
 		context.Background(),
-		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApplyPlanned), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(context.Context) error {
 			t.Fatal("cancelled application job must not execute")
 			return nil
@@ -85,7 +85,7 @@ func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApply, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusPending},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -100,7 +100,7 @@ func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
 
 	err := m.Work(
 		context.Background(),
-		&rivertype.JobRow{Kind: string(domainjob.WorkflowApply), EncodedArgs: []byte(`{"job_id":55}`)},
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowApplyPlanned), EncodedArgs: []byte(`{"job_id":55}`)},
 		func(context.Context) error {
 			innerRan = true
 			return nil

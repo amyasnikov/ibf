@@ -307,7 +307,7 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 		},
 		{
 			name:      "tenant apply",
-			workflow:  domainjob.WorkflowApply,
+			workflow:  domainjob.WorkflowApplyPlanned,
 			arguments: `{"tenant_id":14}`,
 			entityID:  14,
 			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {

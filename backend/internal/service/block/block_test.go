@@ -500,7 +500,7 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 			},
 			jobRepo: fakeBlockJobRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 				},
 			},
 		},
@@ -581,7 +581,7 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 			},
 			jobRepo: fakeBlockJobRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 				},
 			},
 		},
@@ -865,7 +865,7 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 			},
 			jobRepo: fakeBlockJobRepo{
 				getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
-					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApply}, nil
+					return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 				},
 			},
 		},

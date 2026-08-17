@@ -13,7 +13,7 @@ export function canApply(confirmation: string): boolean {
 }
 
 export function isAppliedPlan(job: Job | undefined): boolean {
-  return job?.workflow === 'apply' && job.status === 'completed';
+  return job?.workflow === 'apply_planned' && job.status === 'completed';
 }
 
 export function jobLastLog(job: Job | undefined) {

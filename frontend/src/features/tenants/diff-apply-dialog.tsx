@@ -60,7 +60,7 @@ function DiffApplyDialog({
   const [confirmation, setConfirmation] = useState('');
   const [plan, setPlan] = useState<Job>();
   const job = controller.job;
-  const applying = job?.workflow === 'apply';
+  const applying = job?.workflow === 'apply_planned';
   const applyingFlow = applying || plan !== undefined;
   const resumedPlanId = applying ? argumentId(job, 'plan_job_id') : undefined;
   const resumedPlan = useQuery({

@@ -14,15 +14,15 @@ describe('job model', () => {
   });
 
   it('warns that cancelling apply does not roll back changes', () => {
-    expect(jobCancellationMessage({ workflow: 'apply' })).toContain(
+    expect(jobCancellationMessage({ workflow: 'apply_planned' })).toContain(
       'will not be rolled back',
     );
   });
 
   it('uses workflow-specific active labels', () => {
-    expect(jobActivityLabel({ status: 'running', workflow: 'apply' })).toBe(
-      'Applying…',
-    );
+    expect(
+      jobActivityLabel({ status: 'running', workflow: 'apply_planned' }),
+    ).toBe('Applying…');
     expect(
       jobActivityLabel({
         status: 'running',

@@ -13,7 +13,7 @@ export function useTenantJob(
     mutationFn: (
       request:
         | { kind: 'diff'; blockIds?: number[] }
-        | { kind: 'apply'; planJobId: number },
+        | { kind: 'apply_planned'; planJobId: number },
     ) =>
       request.kind === 'diff'
         ? calculateTenantDiff(tenantId, request.blockIds)
@@ -26,7 +26,7 @@ export function useTenantJob(
     error: mutation.error ?? tracked.error,
     isActive: mutation.isPending || tracked.isActive,
     startApply: (planJobId: number) =>
-      mutation.mutateAsync({ kind: 'apply', planJobId }),
+      mutation.mutateAsync({ kind: 'apply_planned', planJobId }),
     startDiff: (blockIds?: number[]) =>
       mutation.mutateAsync({
         kind: 'diff',
