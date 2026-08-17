@@ -6,7 +6,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
-var shortNameRegexp = regexp.MustCompile(`^[A-Z]+$`)
+var shortNameRegexp = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 
 type Team struct {
 	ID        int64
@@ -27,9 +27,14 @@ func (t Team) AsLink() meta.Link {
 
 func (t *Team) Validate() error {
 	errs := meta.NewEntityValidationError("Team")
-	errs.AddError(meta.ValidateFieldLength("short_name", t.ShortName, 1, 8))
+	errs.AddError(meta.ValidateFieldLength("short_name", t.ShortName, 1, 50))
 	if t.ShortName != "" && !shortNameRegexp.MatchString(t.ShortName) {
-		errs.AddError(meta.NewFieldError("short_name", "must contain only uppercase English letters"))
+		errs.AddError(
+			meta.NewFieldError(
+				"short_name",
+				"must start with a letter and contain only ASCII letters, digits, underscores and dashes",
+			),
+		)
 	}
 	errs.AddError(meta.ValidateFieldLength("full_name", t.FullName, 1, 255))
 	return errs.Err()

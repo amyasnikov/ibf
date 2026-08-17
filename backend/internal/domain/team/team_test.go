@@ -62,23 +62,28 @@ func TestTeamValidate(t *testing.T) {
 		},
 		{
 			name:        "short_name too long",
-			opts:        []teamOption{withShortName("ABCDEFGHI")},
-			wantErrText: "field must be less than 8 characters",
+			opts:        []teamOption{withShortName(strings.Repeat("a", 51))},
+			wantErrText: "field must be less than 50 characters",
 		},
 		{
-			name:        "short_name lowercase rejected",
+			name:        "short_name lowercase valid",
 			opts:        []teamOption{withShortName("plat")},
-			wantErrText: "must contain only uppercase English letters",
+			wantErrText: "",
 		},
 		{
-			name:        "short_name with digits rejected",
-			opts:        []teamOption{withShortName("PLAT1")},
-			wantErrText: "must contain only uppercase English letters",
+			name:        "short_name with digits underscores and dashes valid",
+			opts:        []teamOption{withShortName("Platform_1-dev")},
+			wantErrText: "",
+		},
+		{
+			name:        "short_name starting with digit rejected",
+			opts:        []teamOption{withShortName("1PLAT")},
+			wantErrText: "must start with a letter and contain only ASCII letters, digits, underscores and dashes",
 		},
 		{
 			name:        "short_name with spaces rejected",
 			opts:        []teamOption{withShortName("PL AT")},
-			wantErrText: "must contain only uppercase English letters",
+			wantErrText: "must start with a letter and contain only ASCII letters, digits, underscores and dashes",
 		},
 		{
 			name:        "short_name single char valid",
@@ -87,7 +92,7 @@ func TestTeamValidate(t *testing.T) {
 		},
 		{
 			name:        "short_name max length valid",
-			opts:        []teamOption{withShortName("ABCDEFGH")},
+			opts:        []teamOption{withShortName(strings.Repeat("a", 50))},
 			wantErrText: "",
 		},
 		{

@@ -31,7 +31,7 @@ func (s *TeamAPISuite) SetupTest() {
 
 func (s *TeamAPISuite) TestCreateTeamValidationFailed() {
 	body := teamCreateRequest{
-		ShortName: "lowercase",
+		ShortName: "1invalid",
 		FullName:  "Some Team",
 	}
 	resp := s.http.postJSON("/api/v1/teams", body)

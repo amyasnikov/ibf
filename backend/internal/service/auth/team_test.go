@@ -49,10 +49,10 @@ func TestTeamService_CreateValidationError(t *testing.T) {
 	svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.Create(ctx, teamSuperuserCaller, TeamCreateRequest{
-		ShortName: "lowercase",
+		ShortName: "1invalid",
 		FullName:  "Some team",
 	})
-	meta.AssertValidationErrorContains(t, err, "must contain only uppercase English letters")
+	meta.AssertValidationErrorContains(t, err, "must start with a letter")
 }
 
 func TestTeamService_List(t *testing.T) {

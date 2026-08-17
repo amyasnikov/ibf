@@ -22,7 +22,7 @@ CREATE INDEX sessions_user_id_idx ON sessions (user_id);
 
 CREATE TABLE teams (
     id BIGSERIAL PRIMARY KEY,
-    short_name VARCHAR(8) NOT NULL,
+    short_name VARCHAR(50) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
