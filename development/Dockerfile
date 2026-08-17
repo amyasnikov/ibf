@@ -12,4 +12,7 @@ RUN apt-get update \
 
 RUN go install github.com/air-verse/air@latest
 
-WORKDIR /dist
+WORKDIR /app
+
+ENTRYPOINT ["air", "--tmp_dir", "/tmp/air", "--build.cmd", "go build -o /tmp/iacinator ./cmd", \
+    "--build.entrypoint", "/tmp/iacinator", "--"]
