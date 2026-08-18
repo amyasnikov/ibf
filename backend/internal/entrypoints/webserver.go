@@ -2,8 +2,10 @@ package entrypoints
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -93,9 +95,27 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addBlockTemplates(protected, pool, authorizer)
 	c.addBlocks(protected, pool, authorizer)
 	webui.Register(r)
+	return c.run(ctx, r)
+}
 
+func (c WebServerConfig) run(ctx context.Context, r *gin.Engine) error {
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
-	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
+	srv := &http.Server{
+		Addr:    fmt.Sprintf("%s:%d", c.Host, c.Port),
+		Handler: r,
+	}
+	go func() {
+		<-ctx.Done()
+		slog.Warn("shutting down the server")
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		srv.Shutdown(ctx)
+	}()
+	err := srv.ListenAndServe()
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
