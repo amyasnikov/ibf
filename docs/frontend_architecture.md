@@ -76,21 +76,23 @@ The Vite development server proxies `/api` to `http://127.0.0.1:8009`.
 This makes local requests same-origin from the browser's perspective and keeps
 the existing session-cookie authentication working without CORS configuration.
 
-### Production packaging (deferred)
+### Production packaging
 
-Production serving is outside the frontend MVP. `npm run build` produces a
-normal static build in `frontend/dist`; it is not embedded, served, or deployed
-as part of the initial frontend work.
+`make build-prod` installs the locked frontend dependencies, builds the SPA,
+and embeds the generated files in the Go executable at `dist/iacinator`. The
+`runweb` command serves the API and frontend from the same address. Local
+development continues to use the Vite server and its API proxy.
 
-The final deployment task will embed the compiled SPA in the Go binary. That
-task must define the release build order, Go static-file and SPA-fallback
-routes, and cache headers together. Do not make Go server or Docker changes for
-this until then.
+The Go server returns `index.html` for client-side application routes so that
+direct navigation and browser refreshes work with React Router. Missing static
+files and unknown API, Swagger, or health routes return 404. Vite's hashed
+files under `/assets/` are cached for one year as immutable; `index.html` and
+other non-hashed files use `Cache-Control: no-cache`.
 
 ## API integration
 
 The source of truth is `backend/internal/api/rest/swagger.json`, exposed by the
-running application as `/swagger/openapi.json`.
+running application as `/api/v1/swagger/openapi.json`.
 
 - `npm run generate:api` generates TypeScript schema types from that file into
   `frontend/src/api/schema.ts`.

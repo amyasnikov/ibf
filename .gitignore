@@ -18,6 +18,7 @@ backend/internal/api/rest/swagger.json
 /vendor/
 /bin/
 /dist/
+/backend/internal/webui/assets/dist/
 
 ### Coverage and profiling
 *.test

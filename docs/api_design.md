@@ -2,8 +2,8 @@
 
 Base path: `/api/v1`
 
-OpenAPI spec: `/swagger/openapi.json`
-Swagger UI: `/swagger/index.html`
+OpenAPI spec: `/api/v1/swagger/openapi.json`
+Swagger UI: `/api/v1/swagger/index.html`
 
 ## Conventions
 

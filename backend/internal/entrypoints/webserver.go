@@ -24,6 +24,7 @@ import (
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/iacinator/internal/webui"
 
 	"log/slog"
 )
@@ -91,29 +92,30 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
 	c.addBlocks(protected, pool, authorizer)
+	webui.Register(r)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
 }
 
 func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
-	r.GET("/health", func(c *gin.Context) {
+	r.GET("/api/v1/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"healthy": true})
 	})
-	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/swagger/openapi.json"))
+	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/api/v1/swagger/openapi.json"))
 	serveSwagger := func(c *gin.Context) {
 		switch c.Param("any") {
 		case "", "/":
-			c.Request.URL.Path = "/swagger/index.html"
-			c.Request.RequestURI = "/swagger/index.html"
+			c.Request.URL.Path = "/api/v1/swagger/index.html"
+			c.Request.RequestURI = "/api/v1/swagger/index.html"
 		case "/openapi.json":
 			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
 			return
 		}
 		swaggerHandler(c)
 	}
-	r.GET("/swagger", serveSwagger)
-	r.GET("/swagger/*any", serveSwagger)
+	r.GET("/api/v1/swagger", serveSwagger)
+	r.GET("/api/v1/swagger/*any", serveSwagger)
 }
 
 func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {
