@@ -75,8 +75,6 @@ func TestHandler(t *testing.T) {
 		{name: "asset directory", method: http.MethodGet, path: "/assets/", status: http.StatusNotFound},
 		{name: "unknown api", method: http.MethodGet, path: "/api/v1/missing", status: http.StatusNotFound},
 		{name: "normalized api", method: http.MethodGet, path: "/app/../api/v1/missing", status: http.StatusNotFound},
-		{name: "unknown swagger", method: http.MethodGet, path: "/swagger/missing", status: http.StatusNotFound},
-		{name: "unknown health", method: http.MethodGet, path: "/health/missing", status: http.StatusNotFound},
 		{name: "post deep link", method: http.MethodPost, path: "/tenants/12/blocks", status: http.StatusNotFound},
 	}
 

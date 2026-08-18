@@ -42,7 +42,7 @@ func (s *APISuite) SetupSuite() {
 	go func() {
 		_ = cfg.StartServer(context.Background())
 	}()
-	s.Require().NoError(waitForHealthy(s.BaseURL+"/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/v1/health", 5*time.Second))
 }
 
 func (s *APISuite) TearDownSuite() {
@@ -74,7 +74,7 @@ func (s *AuthAPISuite) SetupSuite() {
 	go func() {
 		_ = cfg.StartServer(context.Background())
 	}()
-	s.Require().NoError(waitForHealthy(s.BaseURL+"/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/v1/health", 5*time.Second))
 }
 
 func (s *AuthAPISuite) TearDownSuite() {

@@ -31,7 +31,7 @@ func handler(assets fs.FS) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestPath := path.Clean(c.Request.URL.Path)
 		if (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) ||
-			isBackendPath(requestPath) {
+			requestPath == "/api" || strings.HasPrefix(requestPath, "/api/") {
 			c.Status(http.StatusNotFound)
 			return
 		}
@@ -70,13 +70,4 @@ func serveFile(c *gin.Context, files http.Handler, name string) {
 		c.Request.URL.Path = "/" + name
 	}
 	files.ServeHTTP(c.Writer, c.Request)
-}
-
-func isBackendPath(requestPath string) bool {
-	for _, prefix := range []string{"/api", "/swagger", "/health"} {
-		if requestPath == prefix || strings.HasPrefix(requestPath, prefix+"/") {
-			return true
-		}
-	}
-	return false
 }

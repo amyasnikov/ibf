@@ -92,7 +92,7 @@ other non-hashed files use `Cache-Control: no-cache`.
 ## API integration
 
 The source of truth is `backend/internal/api/rest/swagger.json`, exposed by the
-running application as `/swagger/openapi.json`.
+running application as `/api/v1/swagger/openapi.json`.
 
 - `npm run generate:api` generates TypeScript schema types from that file into
   `frontend/src/api/schema.ts`.

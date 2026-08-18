@@ -107,7 +107,7 @@ func (s *AuthAPISuite) TestProtectedRouteWithValidSession() {
 }
 
 func (s *AuthAPISuite) TestHealthCheckNoAuthRequired() {
-	resp := s.GetNoAuth("/health")
+	resp := s.GetNoAuth("/api/v1/health")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)

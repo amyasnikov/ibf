@@ -21,7 +21,7 @@ type WebServerSuite struct {
 	helpers.DBSuite
 }
 
-func (s *WebServerSuite) TestStartServerAndHealthCheck() {
+func (s *WebServerSuite) TestStartServerAndPublicRoutes() {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
 	port := listener.Addr().(*net.TCPAddr).Port
@@ -39,9 +39,9 @@ func (s *WebServerSuite) TestStartServerAndHealthCheck() {
 	}()
 
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	s.Require().NoError(waitForHealthy(baseURL+"/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(baseURL+"/api/v1/health", 5*time.Second))
 
-	resp, err := http.Get(baseURL + "/health")
+	resp, err := http.Get(baseURL + "/api/v1/health")
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -50,6 +50,11 @@ func (s *WebServerSuite) TestStartServerAndHealthCheck() {
 	var body map[string]any
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&body))
 	s.Equal(true, body["healthy"])
+
+	swaggerResp, err := http.Get(baseURL + "/api/v1/swagger/openapi.json")
+	s.Require().NoError(err)
+	defer swaggerResp.Body.Close()
+	s.Equal(http.StatusOK, swaggerResp.StatusCode)
 }
 
 func waitForHealthy(url string, timeout time.Duration) error {
