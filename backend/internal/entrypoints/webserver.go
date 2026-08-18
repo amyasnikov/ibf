@@ -24,6 +24,7 @@ import (
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/iacinator/internal/webui"
 
 	"log/slog"
 )
@@ -91,6 +92,7 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
 	c.addBlocks(protected, pool, authorizer)
+	webui.Register(r)
 
 	slog.Info("Web server started", "host", c.Host, "port", c.Port)
 	return r.Run(fmt.Sprintf("%s:%d", c.Host, c.Port))
