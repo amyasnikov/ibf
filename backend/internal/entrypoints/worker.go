@@ -38,6 +38,10 @@ func (c WorkerConfig) Run(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
+	return c.run(ctx, pool)
+}
+
+func (c WorkerConfig) run(ctx context.Context, pool *pgxpool.Pool) error {
 	workers := c.buildWorkers(pool)
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) worker.JobUoW {
 		return db.NewPgUoW(conn)

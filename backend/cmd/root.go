@@ -21,6 +21,7 @@ func newRootCommand() (*cobra.Command, error) {
 	viper.BindEnv("mode", "ICN_DEBUG")
 
 	root.AddCommand(
+		newRunCommand(),
 		newMigrateCommand(),
 		newWorkerCommand(),
 		newWebCommand(),

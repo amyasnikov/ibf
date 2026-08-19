@@ -12,7 +12,7 @@ patterns over new abstractions.
 
 ## Repository Map
 
-- `cmd`: Cobra CLI commands for `runweb`, `runworker`, `migrate`, and `addsuperuser`.
+- `cmd`: Cobra CLI commands for `run`, `runweb`, `runworker`, `migrate`, and `addsuperuser`.
 - `internal/domain`: domain entities, validation, and domain/meta errors.
 - `internal/service`: use cases, DTOs, authorization checks, and UoW-facing orchestration.
 - `internal/api/rest`: Gin controllers, request parsing, route registration, and HTTP error mapping.

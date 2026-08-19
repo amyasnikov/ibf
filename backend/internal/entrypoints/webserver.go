@@ -48,6 +48,10 @@ func (c WebServerConfig) StartServer(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
+	return c.startServer(ctx, pool)
+}
+
+func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) error {
 	riverClient, err := worker.NewRiverClient(pool, nil)
 	if err != nil {
 		return fmt.Errorf("failed to create river client: %w", err)
