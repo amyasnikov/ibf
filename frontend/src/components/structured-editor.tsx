@@ -18,6 +18,7 @@ export function StructuredEditor({
   onChange,
   onValidityChange,
   label,
+  hideLabel = false,
   disabled = false,
   defaultFormat = 'yaml',
   minHeight = '240px',
@@ -26,6 +27,7 @@ export function StructuredEditor({
   onChange: (value: unknown) => void;
   onValidityChange?: (valid: boolean) => void;
   label: string;
+  hideLabel?: boolean;
   disabled?: boolean;
   defaultFormat?: Format;
   minHeight?: string;
@@ -63,7 +65,13 @@ export function StructuredEditor({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-slate-800">{label}</span>
+        <span
+          className={
+            hideLabel ? 'sr-only' : 'text-sm font-medium text-slate-800'
+          }
+        >
+          {label}
+        </span>
         <div className="inline-flex rounded-md border border-slate-300 p-0.5">
           {(['yaml', 'json'] as const).map((option) => (
             <button

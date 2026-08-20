@@ -147,7 +147,7 @@ stable and implementation-ready.
 | `/datasources/:dataSourceId/files` | Data source files |
 | `/files/:fileId` | Data file editor |
 | `/jobs` | Job audit list |
-| `/jobs/:jobId` | Job detail and logs |
+| `/jobs/:jobId` | Job detail with separate output and logs tabs |
 | `/admin/users` | User list |
 | `/admin/users/:userId` | User detail |
 | `/admin/teams` | Team list |

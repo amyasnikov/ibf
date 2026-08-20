@@ -28,8 +28,12 @@ import { StatusBadge, type StatusTone } from '../../components/status-badge';
 import { StructuredEditor } from '../../components/structured-editor';
 import type { Job, JobBrief } from '../../api/types';
 import { jobKeys, listJobs } from './api';
-import { JobProgress } from './job-progress';
-import { jobLabel, jobStatusTone } from './model';
+import {
+  isActiveJob,
+  jobCancellationMessage,
+  jobLabel,
+  jobStatusTone,
+} from './model';
 import { useTrackedJob } from './use-tracked-job';
 
 const workflows = [
@@ -312,6 +316,67 @@ function JobLogs({ job }: { job: Job }) {
   );
 }
 
+export function JobResultTabs({ job }: { job: Job }) {
+  const hasOutput = Object.keys(job.output ?? {}).length > 0;
+  const [tab, setTab] = useState<'output' | 'logs'>(
+    hasOutput ? 'output' : 'logs',
+  );
+
+  return (
+    <Panel>
+      <div
+        aria-label="Job result"
+        className="flex gap-1 border-b border-slate-200 px-5"
+        role="tablist"
+      >
+        {(['output', 'logs'] as const).map((item) => (
+          <button
+            aria-controls={`job-${item}-panel`}
+            aria-selected={tab === item}
+            className={`border-b-2 px-3 py-4 text-sm font-medium capitalize transition ${
+              tab === item
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
+            }`}
+            id={`job-${item}-tab`}
+            key={item}
+            onClick={() => setTab(item)}
+            role="tab"
+            type="button"
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <div
+        aria-labelledby={`job-${tab}-tab`}
+        id={`job-${tab}-panel`}
+        role="tabpanel"
+      >
+        {tab === 'output' ? (
+          hasOutput ? (
+            <div className="p-5">
+              <StructuredEditor
+                disabled
+                label="Job output"
+                onChange={() => undefined}
+                value={job.output ?? {}}
+              />
+            </div>
+          ) : (
+            <EmptyState
+              description="This job did not return any output."
+              title="No output"
+            />
+          )
+        ) : (
+          <JobLogs job={job} />
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 export function JobDetailPage() {
   const params = useParams();
   const navigate = useNavigate();
@@ -355,25 +420,35 @@ export function JobDetailPage() {
   }
 
   const item = tracked.job;
+  const active = isActiveJob(item);
 
   return (
     <>
       <PageHeader
         actions={
-          <button
-            className="icn-button-danger"
-            disabled={tracked.isActive}
-            onClick={() => setDeleteOpen(true)}
-            title={
-              tracked.isActive
-                ? 'Cancel the job before deleting it'
-                : 'Delete job'
-            }
-            type="button"
-          >
-            <Trash2 aria-hidden="true" className="size-4" />
-            Delete
-          </button>
+          active ? (
+            <button
+              className="icn-button-secondary"
+              disabled={tracked.cancelPending}
+              onClick={() => {
+                if (window.confirm(jobCancellationMessage(item))) {
+                  void tracked.cancel();
+                }
+              }}
+              type="button"
+            >
+              {tracked.cancelPending ? 'Cancelling…' : 'Cancel job'}
+            </button>
+          ) : (
+            <button
+              className="icn-button-danger"
+              onClick={() => setDeleteOpen(true)}
+              type="button"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              Delete
+            </button>
+          )
         }
         badge={{ label: jobLabel(item.status), tone: statusTone(item.status) }}
         breadcrumbs={[{ label: 'Jobs', to: '/jobs' }, { label: `#${id}` }]}
@@ -381,50 +456,43 @@ export function JobDetailPage() {
         title={jobLabel(item.workflow)}
       />
       <PageContent>
-        <JobProgress
-          cancelPending={tracked.cancelPending}
-          job={item}
-          onCancel={() => void tracked.cancel()}
-        />
-        <Panel title="Summary">
-          <DetailGrid
-            items={[
-              { label: 'Job ID', value: `#${item.id ?? id}` },
-              { label: 'Workflow', value: jobLabel(item.workflow) },
-              { label: 'Status', value: <JobStatus status={item.status} /> },
-              { label: 'Started', value: formatDate(item.started_at) },
-              { label: 'Finished', value: formatDate(item.finished_at) },
-            ]}
-          />
-        </Panel>
-        <Panel title="Arguments">
-          <div className="p-5">
-            <StructuredEditor
-              disabled
-              label="Job arguments"
-              onChange={() => undefined}
-              value={item.arguments ?? {}}
-            />
-          </div>
-        </Panel>
-        {Object.keys(item.output ?? {}).length ? (
-          <Panel title="Output">
-            <div className="p-5">
-              <StructuredEditor
-                disabled
-                label="Job output"
-                onChange={() => undefined}
-                value={item.output ?? {}}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Panel title="Summary">
+            <div className="grid sm:grid-cols-2">
+              <DetailGrid
+                className="!grid-cols-1"
+                items={[
+                  { label: 'Job ID', value: `#${item.id ?? id}` },
+                  {
+                    label: 'Status',
+                    value: <JobStatus status={item.status} />,
+                  },
+                  { label: 'Finished', value: formatDate(item.finished_at) },
+                ]}
+              />
+              <DetailGrid
+                className="!grid-cols-1"
+                items={[
+                  { label: 'Workflow', value: jobLabel(item.workflow) },
+                  { label: 'Started', value: formatDate(item.started_at) },
+                ]}
               />
             </div>
           </Panel>
-        ) : null}
-        <Panel
-          description="Messages are shown in execution order."
-          title="Logs"
-        >
-          <JobLogs job={item} />
-        </Panel>
+          <Panel title="Arguments">
+            <div className="p-5">
+              <StructuredEditor
+                disabled
+                hideLabel
+                label="Arguments"
+                minHeight="120px"
+                onChange={() => undefined}
+                value={item.arguments ?? {}}
+              />
+            </div>
+          </Panel>
+        </div>
+        <JobResultTabs job={item} />
       </PageContent>
       <DeletePreviewDialog
         invalidate={[jobKeys.all]}
