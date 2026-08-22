@@ -115,7 +115,11 @@ func TestDataSourceService_GetByID(t *testing.T) {
 		datasource.GenericDataSource{
 			ID:   9,
 			Name: "source",
-			Type: datasource.DataSourceTypeLocal,
+			Type: datasource.DataSourceTypeGit,
+			TypeValues: map[string]any{
+				"url":      "https://example.com/repo.git",
+				"password": "secret",
+			},
 		},
 		now,
 		now,
@@ -150,7 +154,9 @@ func TestDataSourceService_GetByID(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(9), res.ID)
 	assert.Equal(t, "source", res.Name)
-	assert.Equal(t, "local", res.Type)
+	assert.Equal(t, "git", res.Type)
+	assert.Equal(t, "https://example.com/repo.git", res.TypeValues["url"])
+	assert.NotContains(t, res.TypeValues, "password")
 	assert.Equal(t, 4, res.DataFileCount)
 	assert.Equal(t, now, res.CreatedAt)
 	assert.Equal(t, now, res.UpdatedAt)

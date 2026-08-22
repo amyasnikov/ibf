@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -259,8 +260,10 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 }
 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
+	typeValues := maps.Clone(item.Obj.TypeValues)
+	delete(typeValues, "password")
 	return DataSource{
 		DataSourceBrief: mapDataSourceBrief(item),
-		TypeValues:      item.Obj.TypeValues,
+		TypeValues:      typeValues,
 	}
 }

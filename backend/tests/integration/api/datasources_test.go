@@ -106,8 +106,10 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
 		Name: "ds-git",
 		Type: "git",
 		TypeValues: map[string]any{
-			"url":    "https://example.com/repo.git",
-			"branch": "main",
+			"url":      "https://example.com/repo.git",
+			"branch":   "main",
+			"username": "alice",
+			"password": "secret",
 		},
 	}
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
@@ -124,6 +126,8 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
 	s.Equal("git", got.Type)
 	s.Equal("https://example.com/repo.git", got.TypeValues["url"])
 	s.Equal("main", got.TypeValues["branch"])
+	s.Equal("alice", got.TypeValues["username"])
+	s.NotContains(got.TypeValues, "password")
 }
 
 func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
