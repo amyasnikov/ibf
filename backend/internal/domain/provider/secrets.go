@@ -12,10 +12,7 @@ import (
 // GetSafeValues returns provider values with schema-marked secrets omitted.
 func (p Provider) GetSafeValues() (json.RawMessage, error) {
 	if p.Type.Schema.IsEmpty() {
-		if _, err := decodeJSONDocument(p.Values); err != nil {
-			return nil, fmt.Errorf("decode provider values: %w", err)
-		}
-		return bytes.Clone(p.Values), nil
+		return p.Values, nil
 	}
 	schema, values, err := decodeSecretDocuments(p.Type.Schema.Provider, p.Values)
 	if err != nil {
@@ -31,7 +28,7 @@ func (p *Provider) UpdateValues(newValues json.RawMessage) error {
 		if _, err := decodeJSONDocument(newValues); err != nil {
 			return fmt.Errorf("decode new provider values: %w", err)
 		}
-		p.Values = bytes.Clone(newValues)
+		p.Values = newValues
 		return nil
 	}
 	schema, current, err := decodeSecretDocuments(p.Type.Schema.Provider, p.Values)
@@ -97,7 +94,7 @@ func removeSecrets(schema map[string]any, value any) (any, bool) {
 func removeObjectSecrets(schema, value map[string]any) map[string]any {
 	result := make(map[string]any, len(value))
 	for key, item := range value {
-		childSchema := objectValueSchema(schema, key)
+		childSchema := schemaForObjectKey(schema, key)
 		if childSchema == nil {
 			result[key] = item
 			continue
@@ -216,10 +213,11 @@ func schemaProperties(schema map[string]any) map[string]map[string]any {
 	return result
 }
 
-func objectValueSchema(schema map[string]any, key string) map[string]any {
+func schemaForObjectKey(schema map[string]any, key string) map[string]any {
 	if property := schemaProperties(schema)[key]; property != nil {
 		return property
 	}
+	// all not explicitly listed properties fall under "additionalProperties"
 	additional, _ := schema["additionalProperties"].(map[string]any)
 	return additional
 }
