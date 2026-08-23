@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zclconf/go-cty/cty"
+
+	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
 func mustJSON(t *testing.T, v any) string {
@@ -359,6 +361,7 @@ func TestConvertTFSchema(t *testing.T) {
 					"region": {
 						AttributeType: cty.String,
 						Required:      true,
+						Sensitive:     true,
 					},
 					"tags": {
 						AttributeType: cty.Map(cty.String),
@@ -377,6 +380,7 @@ func TestConvertTFSchema(t *testing.T) {
 								"vpc_id": {
 									AttributeType: cty.String,
 									Required:      true,
+									Sensitive:     true,
 								},
 								"subnet_ids": {
 									AttributeType: cty.List(cty.String),
@@ -418,15 +422,19 @@ func TestConvertTFSchema(t *testing.T) {
 
 		regionProp := props["region"].(map[string]any)
 		assert.Equal(t, "string", regionProp["type"])
+		assert.Equal(t, true, regionProp[provider.SecretSchemaAttribute])
 
 		tagsProp := props["tags"].(map[string]any)
 		assert.Equal(t, "object", tagsProp["type"])
+		assert.NotContains(t, tagsProp, provider.SecretSchemaAttribute)
 
 		networkConfig := props["network_config"].(map[string]any)
 		assert.Equal(t, "object", networkConfig["type"])
 		ncProps := networkConfig["properties"].(map[string]any)
 		assert.Contains(t, ncProps, "vpc_id")
 		assert.Contains(t, ncProps, "subnet_ids")
+		vpcID := ncProps["vpc_id"].(map[string]any)
+		assert.Equal(t, true, vpcID[provider.SecretSchemaAttribute])
 
 		ingress := props["ingress"].(map[string]any)
 		assert.Equal(t, "array", ingress["type"])

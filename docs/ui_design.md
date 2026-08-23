@@ -787,8 +787,8 @@ Create/edit fields:
 - Name
 - Provider type select
 - Values as raw YAML/JSON editor for MVP, YAML by default
-
-No special secret treatment in MVP.
+- Provider attributes marked as secrets by the synced schema are omitted from read responses. On update, omitted
+  secrets are preserved, supplied secrets are replaced, and `null` clears an optional secret.
 
 ## Jobs
 

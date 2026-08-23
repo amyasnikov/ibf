@@ -76,10 +76,16 @@ func attributeToJSONSchema(a *tfjson.SchemaAttribute) map[string]any {
 	if a == nil {
 		return map[string]any{}
 	}
+	var result map[string]any
 	if a.AttributeNestedType != nil {
-		return nestedAttributeToJSONSchema(a.AttributeNestedType)
+		result = nestedAttributeToJSONSchema(a.AttributeNestedType)
+	} else {
+		result = ctyTypeToJSONSchema(a.AttributeType)
 	}
-	return ctyTypeToJSONSchema(a.AttributeType)
+	if a.Sensitive {
+		result[provider.SecretSchemaAttribute] = true
+	}
+	return result
 }
 
 func ctyTypeToJSONSchema(t cty.Type) map[string]any {

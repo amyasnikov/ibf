@@ -73,8 +73,8 @@ func (s *ProviderService) GetByID(
 		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res = mapProvider(item)
-		return nil
+		res, err = mapProvider(item)
+		return err
 	})
 	return res, e
 }
@@ -150,9 +150,13 @@ func (s *ProviderService) Update(
 			p.Name = *request.Name
 			changes = append(changes, repository.ProviderFieldName)
 		}
-		if request.Values != nil && !utils.JSONEqual(*request.Values, item.Obj.Values) {
-			p.Values = *request.Values
-			changes = append(changes, repository.ProviderFieldValues)
+		if request.Values != nil {
+			if err := p.UpdateValues(*request.Values); err != nil {
+				return err
+			}
+			if !utils.JSONEqual(p.Values, item.Obj.Values) {
+				changes = append(changes, repository.ProviderFieldValues)
+			}
 		}
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Provider", "no changes to update")
@@ -226,9 +230,13 @@ func mapProviderBrief(item meta.WithMeta[domainprovider.Provider]) ProviderBrief
 	}
 }
 
-func mapProvider(item meta.WithMeta[domainprovider.Provider]) Provider {
+func mapProvider(item meta.WithMeta[domainprovider.Provider]) (Provider, error) {
+	values, err := item.Obj.GetSafeValues()
+	if err != nil {
+		return Provider{}, err
+	}
 	return Provider{
 		ProviderBrief: mapProviderBrief(item),
-		Values:        item.Obj.Values,
-	}
+		Values:        values,
+	}, nil
 }
