@@ -12,9 +12,8 @@ interaction rules, and component inventory.
   tool: clear, restrained, dense enough for daily work, but not bare admin CRUD.
 - All current roles and workflows are in scope: infra owner, infra customer, and
   superuser/admin.
-- User-facing domain terms stay aligned with the backend except for one clarity
-  label: API/domain `Block` is shown as "Resource Block" in the UI.
-- API/domain `Block Template` is shown as "Resource Template" in the UI.
+- User-facing domain terms stay aligned with the backend. API/domain `Block`
+  and `Block Template` are shown with the same names in the UI.
 - Other user-facing terms are Infra, Infra Scope, Provider Type, Provider,
   Data Source, Data File, and Job.
 
@@ -79,11 +78,11 @@ Primary customer flow:
 2. Land on `/`.
 3. Scan infra scopes available for action.
 4. Open a scope.
-5. Edit resource blocks if needed.
+5. Edit blocks if needed.
 6. Click Diff & apply from the scope page.
 
 The scope detail header keeps the Diff & apply action on State and Settings.
-The Resource Blocks tab owns the same action so it can use checked blocks as
+The Blocks tab owns the same action so it can use checked blocks as
 scope; no selection means all blocks.
 
 ## Permissions and Role Display
@@ -102,8 +101,8 @@ Role badges:
 
 Scope rows must make read/write state obvious:
 
-- Owner or customer scopes show enabled resource block and Diff & apply actions.
-- Read-only scopes show metadata, but resource block, Diff & apply, and
+- Owner or customer scopes show enabled block and Diff & apply actions.
+- Read-only scopes show metadata, but block, Diff & apply, and
   mutation actions are disabled with a tooltip.
 - Forbidden actions are shown disabled, not hidden, when the user can reasonably
   see the object.
@@ -129,18 +128,18 @@ stable and implementation-ready.
 | `/` | Available scope home |
 | `/profile` | Current user profile |
 | `/scopes` | All visible scope list |
-| `/scopes/:scopeId/blocks` | Scope resource blocks |
+| `/scopes/:scopeId/blocks` | Scope blocks |
 | `/scopes/:scopeId/state` | Scope state YAML/JSON |
 | `/scopes/:scopeId/settings` | Scope metadata and grant settings |
 | `/infras` | Infra list |
 | `/infras/new` | Create infra |
 | `/infras/:infraId/overview` | Infra overview and setup checklist |
 | `/infras/:infraId/scopes` | Infra scopes |
-| `/infras/:infraId/block-templates` | Infra resource templates |
+| `/infras/:infraId/block-templates` | Infra block templates |
 | `/infras/:infraId/provider-types` | Infra provider types |
 | `/infras/:infraId/providers` | Infra providers |
 | `/infras/:infraId/settings` | Infra settings |
-| `/block-templates/:blockTemplateId` | Resource template detail |
+| `/block-templates/:blockTemplateId` | Block template detail |
 | `/provider-types/:providerTypeId` | Provider type detail |
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
@@ -297,7 +296,7 @@ API:
 
 Tabs:
 
-- Resource Blocks
+- Blocks
 - State
 - Settings
 
@@ -309,18 +308,18 @@ Header:
 - Grant badge
 - Default provider
 - Diff & apply action on State and Settings tabs
-  (omitted on Resource Blocks, where the panel owns those actions)
+  (omitted on Blocks, where the panel owns those actions)
 
 Read-only scope behavior:
 
 - Settings are read-only.
-- Resource Blocks tab is disabled if the API denies resource block list.
+- Blocks tab is disabled if the API denies block list.
 
-### Scope Resource Blocks Tab
+### Scope Blocks Tab
 
 Purpose:
 
-- List, select, create, edit, and delete resource blocks under a scope with as
+- List, select, create, edit, and delete blocks under a scope with as
   few steps as possible.
 
 Columns:
@@ -328,30 +327,30 @@ Columns:
 - Selection checkbox
 - Name
 - Status: `new`, `applied`, `changed`
-- Resource Template
+- Block Template
 - Requires validation
 
 Actions:
 
-- Add Resource Block
-- Edit selected resource block through inline/detail panel or row expansion
-- Delete selected resource block through delete preview
-- Diff & apply selected resource blocks
+- Add Block
+- Edit selected block through inline/detail panel or row expansion
+- Delete selected block through delete preview
+- Diff & apply selected blocks
 
 Selection behavior:
 
-- If no resource blocks are selected, diff means all resource blocks.
-- If one or more resource blocks are selected, the diff request body uses
+- If no blocks are selected, diff means all blocks.
+- If one or more blocks are selected, the diff request body uses
   `{"block_ids":[...]}`.
 - Empty explicit selection should not send `[]`; treat no selection as omitted
-  or `null` because `[]` means no resource blocks.
+  or `null` because `[]` means no blocks.
 
-Resource block create/edit:
+Block create/edit:
 
-- Use generated form fields from the selected resource template.
+- Use generated form fields from the selected block template.
 - Name is always editable unless locked by permissions.
 - Values are generated from `form_fields`.
-- Save relies on backend validation and then reloads the resource block/scope data.
+- Save relies on backend validation and then reloads the block/scope data.
 
 Generated field controls:
 
@@ -360,11 +359,11 @@ Generated field controls:
 - `boolean`: checkbox/toggle.
 - `provider`: searchable provider select scoped to the same infra and filtered
   by `provider_type`.
-- `block`: searchable resource block select scoped to the same scope and
+- `block`: searchable block select scoped to the same scope and
   filtered by `block_template`.
 - `hidden`: visible but UI-locked for MVP.
 
-For resource block relation selects, first use available scope resource block
+For block relation selects, first use available scope block
 list data and client-filter by `block_template`. If this becomes slow, add
 backend filtering later.
 
@@ -482,7 +481,7 @@ Setup checklist:
 
 - Create provider type
 - Create provider
-- Create resource template
+- Create block template
 - Create scope
 - Calculate first diff
 
@@ -493,7 +492,7 @@ Each checklist item links to the relevant tab/screen.
 Infra detail uses tabs:
 
 - Scopes
-- Resource Templates
+- Block Templates
 - Provider Types
 - Providers
 - Settings
@@ -516,9 +515,9 @@ Scopes tab:
 - Supports opening a scope, creating a scope, and seeing which team each
   scope is granted to.
 
-## Resource Templates
+## Block Templates
 
-### Resource Template List
+### Block Template List
 
 Route: `/infras/:infraId/block-templates`
 
@@ -537,12 +536,12 @@ Columns:
 
 Creation note:
 
-- Resource templates require IaC and optional validator data sources.
+- Block templates require IaC and optional validator data sources.
 - Data sources are owned by teams, not infra. If the needed data source does
-  not exist, create it from the Data Sources section or from the resource
-  template data source picker.
+  not exist, create it from the Data Sources section or from the block template
+  data source picker.
 
-### Resource Template Detail
+### Block Template Detail
 
 Route: `/block-templates/:blockTemplateId`
 
@@ -557,7 +556,7 @@ Sections:
 - Form fields
 - IaC module
 - Validator
-- Resource blocks using this template
+- Blocks using this template
 
 Visual form editing:
 
@@ -570,11 +569,11 @@ Visual form editing:
 - `number` fields support optional default, minimum, and maximum values.
 - `boolean` fields support an optional true/false default.
 - `provider` fields select a provider type and optionally set a provider alias.
-- `block` fields select another resource template and require a block accessor.
-- Relation options use provider types and resource templates from the same
+- `block` fields select another block template and require a block accessor.
+- Relation options use provider types and block templates from the same
   infra. A template cannot select itself as a block relation.
 - Hidden fields remain visible in this editor and read-only template details,
-  but are locked in generated resource block forms.
+  but are locked in generated block forms.
 - Nested and array fields are not currently supported. They require a future
   backend domain and API design before being added to the visual editor.
 
@@ -1005,9 +1004,9 @@ Core components:
 Domain components:
 
 - Scope role badge
-- Resource block status badge
-- Resource block generated form
-- Resource block selection toolbar
+- Block status badge
+- Block generated form
+- Block selection toolbar
 - Infra setup checklist
 - Provider schema inspector
 - Job log timeline
@@ -1035,11 +1034,11 @@ Current API constraints to respect:
 
 - Data file create/update/delete only works for local data sources.
 - Git data sources change via sync.
-- Scope update/delete and resource block create/update/delete are blocked while
+- Scope update/delete and block create/update/delete are blocked while
   scope apply/diff lock is active.
-- Scope calc diff accepts omitted or null `block_ids` for all resource blocks.
+- Scope calc diff accepts omitted or null `block_ids` for all blocks.
 - Scope planned apply accepts only a completed diff job ID.
-- Empty `block_ids: []` means no resource blocks and should not be used for
+- Empty `block_ids: []` means no blocks and should not be used for
   ordinary "nothing selected" state.
 
 ## Open Questions and API Gaps
@@ -1049,9 +1048,9 @@ Current API constraints to respect:
 - Data sources are listed per team. The UI can aggregate across the current
   user's teams, but a top-level data source list endpoint would simplify this
   later.
-- Resource block relation selects may need better backend filtering for large
-  scopes. Current MVP can fetch scope resource blocks and client-filter by
-  resource template.
+- Block relation selects may need better backend filtering for large
+  scopes. Current MVP can fetch scope blocks and client-filter by
+  block template.
 - Data file path typeahead can start with `q`; if prefix matching is required
   exactly, backend filtering can be tightened later.
 

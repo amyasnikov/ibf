@@ -140,7 +140,7 @@ export function AvailableScopesPage() {
   return (
     <>
       <PageHeader
-        description="Scopes where you can edit resource blocks and run infrastructure changes."
+        description="Scopes where you can edit blocks and run infrastructure changes."
         title="Available scopes"
       />
       <PageContent>
@@ -162,7 +162,7 @@ export function AvailableScopesPage() {
         !scopes.error &&
         !infras.error ? (
           <Panel
-            description="Open a scope to manage its Resource Blocks, calculate a diff, or apply changes."
+            description="Open a scope to manage its Blocks, calculate a diff, or apply changes."
             title="Customer work queue"
           >
             <ServerTable

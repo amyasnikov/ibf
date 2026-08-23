@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import type { BlockTemplate } from '../../api/types';
-import type { ResourceTemplateField } from '../../api/template-fields';
+import type { BlockTemplateField } from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DetailGrid, Panel } from '../../components/page';
 import { CodeEditor } from '../../components/structured-editor';
@@ -167,7 +167,7 @@ function ValidatorPanel({ template }: { template: BlockTemplate }) {
 function FormFieldsPanel({
   displayFields,
 }: {
-  displayFields: ResourceTemplateField[] | null;
+  displayFields: BlockTemplateField[] | null;
 }) {
   return (
     <Panel title="Form fields">
@@ -187,7 +187,7 @@ export function BlockTemplateReadOnlyContent({
   displayFields,
 }: {
   template: BlockTemplate;
-  displayFields: ResourceTemplateField[] | null;
+  displayFields: BlockTemplateField[] | null;
 }) {
   return (
     <div className="grid gap-6 xl:grid-cols-2">

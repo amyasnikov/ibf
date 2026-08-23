@@ -1,5 +1,5 @@
 export const DEDUPLICATOR_PREFIX_SUFFIX_HINT =
-  'Scope deduplicator will be added to the beginning (prefix) or the end (suffix) of the name of a resource block.';
+  'Scope deduplicator will be added to the beginning (prefix) or the end (suffix) of the name of a block.';
 
 export type InfraDeduplicationSettings = {
   dedup_is_suffix?: boolean;
@@ -14,7 +14,7 @@ export function scopeDeduplicatorHint(
   }
 
   const position = infra.dedup_is_suffix ? 'suffix' : 'prefix';
-  return `Added as a ${position} to resource block names. Must be exactly ${infra.dedup_length} characters.`;
+  return `Added as a ${position} to block names. Must be exactly ${infra.dedup_length} characters.`;
 }
 
 export function scopeDeduplicatorInputProps(

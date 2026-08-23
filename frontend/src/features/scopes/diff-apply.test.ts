@@ -71,9 +71,9 @@ describe('diff and apply workflow', () => {
     expect(canApply('apply')).toBe(true);
     expect(canApply('Apply')).toBe(false);
     expect(diffScope({ arguments: { block_ids: [3, 7] } })).toBe(
-      '2 selected Resource Blocks',
+      '2 selected Blocks',
     );
-    expect(diffScope({ arguments: {} })).toBe('all Resource Blocks');
+    expect(diffScope({ arguments: {} })).toBe('all Blocks');
   });
 
   it('marks only a completed apply as applied', () => {

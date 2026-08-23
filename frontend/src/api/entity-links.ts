@@ -21,7 +21,7 @@ const ENTITY_LABELS: Record<string, string> = {
   provider: 'Providers',
   block_template: 'Block templates',
   infra_scope: 'Scopes',
-  block: 'Resource blocks',
+  block: 'Blocks',
   job: 'Jobs',
 };
 

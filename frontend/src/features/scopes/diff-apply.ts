@@ -120,6 +120,6 @@ export function jobLastLog(job: Job | undefined) {
 export function diffScope(job: Job | undefined): string {
   const blockIds = job?.arguments?.block_ids;
   return Array.isArray(blockIds) && blockIds.length
-    ? `${blockIds.length} selected Resource Blocks`
-    : 'all Resource Blocks';
+    ? `${blockIds.length} selected Blocks`
+    : 'all Blocks';
 }

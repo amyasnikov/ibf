@@ -108,7 +108,7 @@ function RelationPicker(props: RelationPickerProps) {
     field.type === 'provider' ? field.provider_type : undefined;
   const blockTemplate =
     field.type === 'block' ? field.block_template : undefined;
-  const label = field.type === 'provider' ? 'Provider' : 'Resource Block';
+  const label = field.type === 'provider' ? 'Provider' : 'Block';
 
   return (
     <EntityPicker
@@ -303,7 +303,7 @@ function BlockFormDialog({
     !sameBlockValues(nextValues, block.values ?? {});
   const save = useMutation({
     mutationFn: () => {
-      if (!effectiveTemplateId) throw new Error('Select a Resource Template.');
+      if (!effectiveTemplateId) throw new Error('Select a Block Template.');
       if (block?.id) {
         const body: BlockUpdate = {};
         if (name !== (block.name ?? '')) body.name = name;
@@ -339,15 +339,11 @@ function BlockFormDialog({
 
   return (
     <Modal
-      description="Fields are generated from the selected Resource Template."
+      description="Fields are generated from the selected Block Template."
       onClose={onClose}
       open
       title={
-        readOnly
-          ? block?.name || 'Resource Block'
-          : block
-            ? 'Edit Resource Block'
-            : 'Add Resource Block'
+        readOnly ? block?.name || 'Block' : block ? 'Edit Block' : 'Add Block'
       }
     >
       <form onSubmit={submit}>
@@ -370,7 +366,7 @@ function BlockFormDialog({
             ) : null}
           </label>
           <label htmlFor="block-template-picker">
-            <span className="icn-label">Resource Template</span>
+            <span className="icn-label">Block Template</span>
             <EntityPicker
               disabled={block !== undefined || fieldsDisabled}
               id="block-template-picker"
@@ -504,7 +500,7 @@ function BlockFormDialog({
                 }
                 type="submit"
               >
-                {save.isPending ? 'Saving…' : 'Save Resource Block'}
+                {save.isPending ? 'Saving…' : 'Save Block'}
               </button>
             </>
           )}
@@ -538,13 +534,13 @@ function BlockDetailDialog({
   if (block.isPending) {
     return (
       <Modal
-        description="Fields are generated from the selected Resource Template."
+        description="Fields are generated from the selected Block Template."
         onClose={onClose}
         open
-        title="Resource Block"
+        title="Block"
       >
         <p className="p-5 text-sm text-slate-600" role="status">
-          Loading Resource Block…
+          Loading Block…
         </p>
       </Modal>
     );
@@ -553,10 +549,10 @@ function BlockDetailDialog({
   if (block.error) {
     return (
       <Modal
-        description="Fields are generated from the selected Resource Template."
+        description="Fields are generated from the selected Block Template."
         onClose={onClose}
         open
-        title="Resource Block"
+        title="Block"
       >
         <div className="p-5">
           <ApiErrorBanner
@@ -648,7 +644,7 @@ export function ScopeBlocksPanel({
       label: 'Select',
       render: (block) => (
         <input
-          aria-label={`Select ${block.name ?? `Resource Block #${block.id}`}`}
+          aria-label={`Select ${block.name ?? `Block #${block.id}`}`}
           checked={block.id !== undefined && selected.has(block.id)}
           className="size-4 rounded border-slate-300"
           disabled={!permitted || block.id === undefined}
@@ -657,10 +653,7 @@ export function ScopeBlocksPanel({
             setSelected((current) => {
               const next = new Map(current);
               if (event.target.checked) {
-                next.set(
-                  block.id!,
-                  block.name || `Resource Block #${block.id}`,
-                );
+                next.set(block.id!, block.name || `Block #${block.id}`);
               } else {
                 next.delete(block.id!);
               }
@@ -696,7 +689,7 @@ export function ScopeBlocksPanel({
     },
     {
       key: 'template',
-      label: 'Resource Template',
+      label: 'Block Template',
       render: (block) => (
         <EntityRefLink entity="block_template" item={block.block_template} />
       ),
@@ -726,8 +719,8 @@ export function ScopeBlocksPanel({
               permitted
                 ? job.isActive
                   ? 'A scope job is running'
-                  : 'Edit Resource Block'
-                : 'Your role cannot edit Resource Blocks'
+                  : 'Edit Block'
+                : 'Your role cannot edit Blocks'
             }
             type="button"
           >
@@ -742,8 +735,8 @@ export function ScopeBlocksPanel({
               permitted
                 ? job.isActive
                   ? 'A scope job is running'
-                  : 'Delete Resource Block'
-                : 'Your role cannot delete Resource Blocks'
+                  : 'Delete Block'
+                : 'Your role cannot delete Blocks'
             }
             type="button"
           >
@@ -772,24 +765,20 @@ export function ScopeBlocksPanel({
                   updateParams({ block: undefined });
                 setLocalDialog({ type: 'create' });
               }}
-              title={
-                permitted
-                  ? 'Add Resource Block'
-                  : 'Your role cannot add Resource Blocks'
-              }
+              title={permitted ? 'Add Block' : 'Your role cannot add Blocks'}
               type="button"
             >
               <Plus aria-hidden="true" className="size-4" />
-              Add Resource Block
+              Add Block
             </button>
           </div>
         }
-        description="With no selection, Diff & apply targets every Resource Block."
-        title="Resource Blocks"
+        description="With no selection, Diff & apply targets every Block."
+        title="Blocks"
       >
         <SearchForm
           onSearch={(value) => updateParams({ q: value, page: 1 })}
-          placeholder="Search Resource Blocks"
+          placeholder="Search Blocks"
           value={q}
         >
           <label>
@@ -812,7 +801,7 @@ export function ScopeBlocksPanel({
         </SearchForm>
         {blocks.isPending ? (
           <p className="p-5 text-sm text-slate-600" role="status">
-            Loading Resource Blocks…
+            Loading Blocks…
           </p>
         ) : null}
         {blocks.error ? (
@@ -827,8 +816,8 @@ export function ScopeBlocksPanel({
           <>
             <ServerTable
               columns={columns}
-              emptyDescription="Add a Resource Block to begin configuring this scope."
-              emptyTitle="No Resource Blocks"
+              emptyDescription="Add a Block to begin configuring this scope."
+              emptyTitle="No Blocks"
               items={blocks.data.items ?? []}
               onSort={(value) => updateParams({ sort: value, page: 1 })}
               rowKey={(block) => block.id ?? block.name ?? 'block'}

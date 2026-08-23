@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  changeResourceTemplateFieldMode,
-  changeResourceTemplateFieldType,
+  changeBlockTemplateFieldMode,
+  changeBlockTemplateFieldType,
   duplicateFieldNames,
-  newResourceTemplateField,
-  resourceTemplateFields,
+  newBlockTemplateField,
+  blockTemplateFields,
 } from './template-fields';
 
-describe('resourceTemplateFields', () => {
+describe('blockTemplateFields', () => {
   it('preserves common properties and all supported modes', () => {
     expect(
-      resourceTemplateFields([
+      blockTemplateFields([
         {
           name: 'region',
           verbose_name: 'Region',
@@ -66,19 +66,17 @@ describe('resourceTemplateFields', () => {
   });
 
   it('normalizes legacy missing modes and rejects unsupported fields', () => {
-    expect(
-      resourceTemplateFields([{ name: 'region', type: 'string' }]),
-    ).toEqual([{ name: 'region', type: 'string', mode: 'optional' }]);
-    expect(
-      resourceTemplateFields([{ name: 'future', type: 'array' }]),
-    ).toBeNull();
+    expect(blockTemplateFields([{ name: 'region', type: 'string' }])).toEqual([
+      { name: 'region', type: 'string', mode: 'optional' },
+    ]);
+    expect(blockTemplateFields([{ name: 'future', type: 'array' }])).toBeNull();
   });
 });
 
-describe('resource template field changes', () => {
+describe('block template field changes', () => {
   it('preserves only common properties when changing type', () => {
     expect(
-      changeResourceTemplateFieldType(
+      changeBlockTemplateFieldType(
         {
           name: 'region',
           verbose_name: 'Region',
@@ -101,7 +99,7 @@ describe('resource template field changes', () => {
 
   it('removes controls forbidden for hidden fields', () => {
     expect(
-      changeResourceTemplateFieldMode(
+      changeBlockTemplateFieldMode(
         {
           name: 'region',
           type: 'string',
@@ -119,7 +117,7 @@ describe('resource template field changes', () => {
       default: 'eu-west',
     });
     expect(
-      changeResourceTemplateFieldMode(
+      changeBlockTemplateFieldMode(
         {
           name: 'count',
           type: 'number',
@@ -139,16 +137,16 @@ describe('resource template field changes', () => {
   });
 
   it('creates required strings and finds duplicate non-empty names', () => {
-    expect(newResourceTemplateField()).toEqual({
+    expect(newBlockTemplateField()).toEqual({
       name: '',
       type: 'string',
       mode: 'required',
     });
     expect([
       ...duplicateFieldNames([
-        newResourceTemplateField('string', { name: '' }),
-        newResourceTemplateField('string', { name: 'region' }),
-        newResourceTemplateField('number', { name: 'region' }),
+        newBlockTemplateField('string', { name: '' }),
+        newBlockTemplateField('string', { name: 'region' }),
+        newBlockTemplateField('number', { name: 'region' }),
       ]),
     ]).toEqual(['region']);
   });

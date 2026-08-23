@@ -66,7 +66,7 @@ describe('blockValuesFor', () => {
 });
 
 describe('blockStatusTone', () => {
-  it('uses the neutral status tone for new Resource Blocks', () => {
+  it('uses the neutral status tone for new Blocks', () => {
     expect(blockStatusTone('new')).toBe('neutral');
   });
 });

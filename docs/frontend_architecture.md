@@ -55,11 +55,11 @@ requirement implicitly.
 - Do not add Redux, Zustand, or another global client-state store. Auth and UI
   state fit React context; API state belongs in TanStack Query.
 - Do not add a form framework initially. Native controls plus server-side
-  validation are enough for the visual resource-template editor and generated
-  Resource Block forms. Reconsider React Hook Form only if repetition becomes
+  validation are enough for the visual block-template editor and generated
+  Block forms. Reconsider React Hook Form only if repetition becomes
   a measured maintenance problem.
 - Keep CodeMirror and YAML parsing limited to data files and structured raw
-  values such as validator context. Resource-template fields use native visual
+  values such as validator context. Block-template fields use native visual
   controls.
 - Do not add a component merely because a library can provide it. Add only the
   shadcn/ui primitives used by an implemented screen.
@@ -214,7 +214,7 @@ disabled-state defects before moving to the next slice.
 2. Implement authentication bootstrap, login/logout, protected routing, app
    shell, sidebar, and reusable status/error primitives. - implemented
 3. Implement the customer vertical slice: available scopes, scope detail,
-   Resource Blocks, diff/apply actions, and job polling.
+   Blocks, diff/apply actions, and job polling.
 4. Implement infra configuration and templates, then data sources/files.
 5. Implement jobs and administration screens.
 6. As a final, separately designed deployment task, embed the compiled SPA in

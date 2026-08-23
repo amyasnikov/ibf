@@ -5,13 +5,13 @@ import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import type {
   FieldMode,
   FieldType,
-  ResourceTemplateField,
+  BlockTemplateField,
 } from '../../api/template-fields';
 import {
-  changeResourceTemplateFieldMode,
-  changeResourceTemplateFieldType,
+  changeBlockTemplateFieldMode,
+  changeBlockTemplateFieldType,
   duplicateFieldNames,
-  newResourceTemplateField,
+  newBlockTemplateField,
 } from '../../api/template-fields';
 import {
   ENTITY_PICKER_PAGE_SIZE,
@@ -26,7 +26,7 @@ const fieldTypes: { label: string; value: FieldType }[] = [
   { label: 'Number', value: 'number' },
   { label: 'Boolean', value: 'boolean' },
   { label: 'Provider', value: 'provider' },
-  { label: 'Resource block', value: 'block' },
+  { label: 'Block', value: 'block' },
 ];
 
 const fieldModes: { label: string; value: FieldMode }[] = [
@@ -37,9 +37,9 @@ const fieldModes: { label: string; value: FieldMode }[] = [
 
 type EditorProps = {
   currentTemplateId?: number;
-  fields: ResourceTemplateField[];
+  fields: BlockTemplateField[];
   infraId: number;
-  onChange: (fields: ResourceTemplateField[]) => void;
+  onChange: (fields: BlockTemplateField[]) => void;
 };
 
 function optionalText(value: string): string | undefined {
@@ -54,7 +54,7 @@ export function TemplateFieldEditor(props: EditorProps) {
   const [addedIndex, setAddedIndex] = useState<number>();
   const duplicates = duplicateFieldNames(props.fields);
 
-  function replace(index: number, field: ResourceTemplateField) {
+  function replace(index: number, field: BlockTemplateField) {
     props.onChange(props.fields.map((item, i) => (i === index ? field : item)));
   }
 
@@ -66,7 +66,7 @@ export function TemplateFieldEditor(props: EditorProps) {
 
   function add() {
     setAddedIndex(props.fields.length);
-    props.onChange([...props.fields, newResourceTemplateField()]);
+    props.onChange([...props.fields, newBlockTemplateField()]);
   }
 
   return (
@@ -121,7 +121,7 @@ function EditorHeader() {
         Form fields
       </h3>
       <p className="mt-1 text-sm text-slate-600">
-        Fields appear in this order when users configure a resource block.
+        Fields appear in this order when users configure a block.
       </p>
     </div>
   );
@@ -130,11 +130,11 @@ function EditorHeader() {
 type FieldCardProps = {
   currentTemplateId?: number;
   duplicateName: boolean;
-  field: ResourceTemplateField;
+  field: BlockTemplateField;
   focusOnMount: boolean;
   index: number;
   infraId: number;
-  onChange: (field: ResourceTemplateField) => void;
+  onChange: (field: BlockTemplateField) => void;
   onDelete: () => void;
   onMove: (offset: -1 | 1) => void;
   total: number;
@@ -143,7 +143,7 @@ type FieldCardProps = {
 function FieldCard(props: FieldCardProps) {
   const cardRef = useRef<HTMLDetailsElement>(null);
   const { focusOnMount } = props;
-  const patch = (value: Partial<ResourceTemplateField>) =>
+  const patch = (value: Partial<BlockTemplateField>) =>
     props.onChange({ ...props.field, ...value });
 
   useEffect(() => {
@@ -250,9 +250,9 @@ function FieldActions(props: FieldCardProps) {
 
 type CommonControlsProps = {
   duplicateName: boolean;
-  field: ResourceTemplateField;
-  onChange: (field: ResourceTemplateField) => void;
-  onPatch: (value: Partial<ResourceTemplateField>) => void;
+  field: BlockTemplateField;
+  onChange: (field: BlockTemplateField) => void;
+  onPatch: (value: Partial<BlockTemplateField>) => void;
 };
 
 function CommonFieldControls(props: CommonControlsProps) {
@@ -299,7 +299,7 @@ function TypeControl(props: CommonControlsProps) {
         className="icn-input"
         onChange={(event) =>
           props.onChange(
-            changeResourceTemplateFieldType(
+            changeBlockTemplateFieldType(
               props.field,
               event.target.value as FieldType,
             ),
@@ -328,7 +328,7 @@ function ModeControl(props: CommonControlsProps) {
         className="icn-input"
         onChange={(event) =>
           props.onChange(
-            changeResourceTemplateFieldMode(
+            changeBlockTemplateFieldMode(
               props.field,
               event.target.value as FieldMode,
             ),
@@ -384,9 +384,9 @@ function MetadataControls(props: CommonControlsProps) {
 
 type TypeOptionsProps = {
   currentTemplateId?: number;
-  field: ResourceTemplateField;
+  field: BlockTemplateField;
   infraId: number;
-  onPatch: (value: Partial<ResourceTemplateField>) => void;
+  onPatch: (value: Partial<BlockTemplateField>) => void;
 };
 
 function TypeOptions(props: TypeOptionsProps) {
@@ -615,9 +615,9 @@ function BlockOptions({
       <RelationSelect
         currentTemplateId={currentTemplateId}
         infraId={infraId}
-        label="Resource template"
+        label="Block template"
         onChange={(value) => onPatch({ block_template: value })}
-        placeholder="Select a resource template"
+        placeholder="Select a block template"
         type="block-template"
         value={field.block_template}
       />
@@ -699,7 +699,7 @@ function RelationSelect(props: RelationSelectProps) {
   );
 }
 
-function fieldDetails(field: ResourceTemplateField): [string, string][] {
+function fieldDetails(field: BlockTemplateField): [string, string][] {
   const details: [string, string][] = [];
   if (field.type === 'string') {
     if (typeof field.default === 'string')
@@ -719,7 +719,7 @@ function fieldDetails(field: ResourceTemplateField): [string, string][] {
     if (field.provider_alias)
       details.push(['Provider alias', field.provider_alias]);
   } else if (field.type === 'block') {
-    details.push(['Resource template', `#${field.block_template}`]);
+    details.push(['Block template', `#${field.block_template}`]);
     details.push(['Block accessor', field.block_accessor ?? '—']);
   }
   return details;
@@ -728,7 +728,7 @@ function fieldDetails(field: ResourceTemplateField): [string, string][] {
 export function TemplateFieldsView({
   fields,
 }: {
-  fields: ResourceTemplateField[];
+  fields: BlockTemplateField[];
 }) {
   if (fields.length === 0) {
     return (
@@ -754,7 +754,7 @@ function FieldSummary({
   field,
   index,
 }: {
-  field: ResourceTemplateField;
+  field: BlockTemplateField;
   index: number;
 }) {
   const details = fieldDetails(field);

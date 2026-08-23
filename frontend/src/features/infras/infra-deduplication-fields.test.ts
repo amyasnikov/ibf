@@ -15,17 +15,13 @@ describe('scopeDeduplicatorHint', () => {
   it('describes prefix rules from infra settings', () => {
     expect(
       scopeDeduplicatorHint({ dedup_is_suffix: false, dedup_length: 3 }),
-    ).toBe(
-      'Added as a prefix to resource block names. Must be exactly 3 characters.',
-    );
+    ).toBe('Added as a prefix to block names. Must be exactly 3 characters.');
   });
 
   it('describes suffix rules from infra settings', () => {
     expect(
       scopeDeduplicatorHint({ dedup_is_suffix: true, dedup_length: 4 }),
-    ).toBe(
-      'Added as a suffix to resource block names. Must be exactly 4 characters.',
-    );
+    ).toBe('Added as a suffix to block names. Must be exactly 4 characters.');
   });
 });
 

@@ -167,12 +167,12 @@ function LoadedScopeDetail({
         label="Scope sections"
         tabs={[
           {
-            label: 'Resource Blocks',
+            label: 'Blocks',
             to: `/scopes/${scopeId}/blocks`,
             disabled: !permitted,
             title: permitted
               ? undefined
-              : 'Your role cannot read this scope’s Resource Blocks',
+              : 'Your role cannot read this scope’s Blocks',
           },
           { label: 'State', to: `/scopes/${scopeId}/state` },
           { label: 'Settings', to: `/scopes/${scopeId}/settings` },

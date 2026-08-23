@@ -762,7 +762,7 @@ export function InfraProvidersPage() {
                   render: (provider) => formatDate(provider.updated_at),
                 },
               ]}
-              emptyDescription="Create a provider to supply values to resource templates and scopes."
+              emptyDescription="Create a provider to supply values to block templates and scopes."
               emptyTitle="No providers found"
               items={providers.data.items ?? []}
               onSort={listState.setSort}

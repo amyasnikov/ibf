@@ -19,7 +19,7 @@ export type FormField = {
   verbose_name?: string;
 };
 
-export type ResourceTemplateField = Omit<FormField, 'mode'> & {
+export type BlockTemplateField = Omit<FormField, 'mode'> & {
   mode: FieldMode;
 };
 
@@ -50,9 +50,9 @@ export function formFields(value: unknown): FormField[] {
   });
 }
 
-export function resourceTemplateFields(
+export function blockTemplateFields(
   value: unknown,
-): ResourceTemplateField[] | null {
+): BlockTemplateField[] | null {
   if (!Array.isArray(value)) return null;
   const fields = formFields(value);
   if (fields.length !== value.length) return null;
@@ -65,11 +65,8 @@ export function resourceTemplateFields(
 }
 
 function commonField(
-  field?: Partial<ResourceTemplateField>,
-): Pick<
-  ResourceTemplateField,
-  'description' | 'mode' | 'name' | 'verbose_name'
-> {
+  field?: Partial<BlockTemplateField>,
+): Pick<BlockTemplateField, 'description' | 'mode' | 'name' | 'verbose_name'> {
   return {
     description: field?.description,
     mode: field?.mode ?? 'required',
@@ -78,27 +75,27 @@ function commonField(
   };
 }
 
-export function newResourceTemplateField(
+export function newBlockTemplateField(
   type: FieldType = 'string',
-  common?: Partial<ResourceTemplateField>,
-): ResourceTemplateField {
+  common?: Partial<BlockTemplateField>,
+): BlockTemplateField {
   const base = { ...commonField(common), type };
   if (type === 'provider') return { ...base, provider_alias: '' };
   if (type === 'block') return { ...base, block_accessor: '' };
   return base;
 }
 
-export function changeResourceTemplateFieldType(
-  field: ResourceTemplateField,
+export function changeBlockTemplateFieldType(
+  field: BlockTemplateField,
   type: FieldType,
-): ResourceTemplateField {
-  return newResourceTemplateField(type, field);
+): BlockTemplateField {
+  return newBlockTemplateField(type, field);
 }
 
-export function changeResourceTemplateFieldMode(
-  field: ResourceTemplateField,
+export function changeBlockTemplateFieldMode(
+  field: BlockTemplateField,
   mode: FieldMode,
-): ResourceTemplateField {
+): BlockTemplateField {
   const next = { ...field, mode };
   if (mode === 'hidden' && field.type === 'string') {
     delete next.choices;
@@ -111,9 +108,7 @@ export function changeResourceTemplateFieldMode(
   return next;
 }
 
-export function duplicateFieldNames(
-  fields: ResourceTemplateField[],
-): Set<string> {
+export function duplicateFieldNames(fields: BlockTemplateField[]): Set<string> {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const field of fields) {

@@ -47,7 +47,7 @@ export function InfraChrome({
         tabs={[
           { label: 'Overview', to: `${base}/overview` },
           { label: 'Scopes', to: `${base}/scopes` },
-          { label: 'Resource Templates', to: `${base}/block-templates` },
+          { label: 'Block Templates', to: `${base}/block-templates` },
           { label: 'Provider Types', to: `${base}/provider-types` },
           { label: 'Providers', to: `${base}/providers` },
           { label: 'Settings', to: `${base}/settings` },

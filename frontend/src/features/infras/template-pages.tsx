@@ -6,8 +6,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BlockTemplate, BlockTemplateCreate } from '../../api/types';
 import {
   duplicateFieldNames,
-  resourceTemplateFields,
-  type ResourceTemplateField,
+  blockTemplateFields,
+  type BlockTemplateField,
 } from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
@@ -68,7 +68,7 @@ function blockTemplateHasChanges(
   if (payload.name !== initial.name) {
     return true;
   }
-  const initialFields = resourceTemplateFields(initial.form_fields ?? []);
+  const initialFields = blockTemplateFields(initial.form_fields ?? []);
   if (!stableEqual(payload.form_fields ?? [], initialFields ?? [])) {
     return true;
   }
@@ -120,8 +120,8 @@ function TemplateForm({
   onCancel: () => void;
   onSubmit: (payload: BlockTemplateCreate | BlockTemplateUpdate) => void;
 }) {
-  const parsedFields = resourceTemplateFields(initial?.form_fields ?? []);
-  const [formFields, setFormFields] = useState<ResourceTemplateField[]>(
+  const parsedFields = blockTemplateFields(initial?.form_fields ?? []);
+  const [formFields, setFormFields] = useState<BlockTemplateField[]>(
     parsedFields ?? [],
   );
   const [validatorEnabled, setValidatorEnabled] = useState(
@@ -549,8 +549,7 @@ export function InfraBlockTemplatesPage() {
   });
 
   if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
-  if (infra.isPending)
-    return <RouteLoading label="Loading resource templates…" />;
+  if (infra.isPending) return <RouteLoading label="Loading block templates…" />;
   if (infra.error)
     return (
       <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
@@ -570,14 +569,14 @@ export function InfraBlockTemplatesPage() {
           type="button"
         >
           <Plus aria-hidden="true" className="size-4" />
-          Create Resource Template
+          Create Block Template
         </button>
       }
       infra={infra.data}
-      section="Resource Templates"
+      section="Block Templates"
     >
       {creating ? (
-        <Panel title="Create resource template">
+        <Panel title="Create block template">
           <TemplateForm
             error={create.error}
             infraId={infraId}
@@ -594,7 +593,7 @@ export function InfraBlockTemplatesPage() {
       <Panel>
         <SearchForm
           onSearch={listState.setSearch}
-          placeholder="Search resource templates"
+          placeholder="Search block templates"
           value={listState.params.q}
         />
         {templates.isPending ? (
@@ -646,7 +645,7 @@ export function InfraBlockTemplatesPage() {
                 },
               ]}
               emptyDescription="Templates define the resource forms available to scopes."
-              emptyTitle="No resource templates found"
+              emptyTitle="No block templates found"
               items={templates.data.items ?? []}
               onSort={listState.setSort}
               rowKey={(template) => template.id ?? template.name ?? ''}
@@ -667,7 +666,7 @@ export function InfraBlockTemplatesPage() {
 
 function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   const infraId = template.infra?.id ?? 0;
-  const displayFields = resourceTemplateFields(template.form_fields ?? []);
+  const displayFields = blockTemplateFields(template.form_fields ?? []);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -755,15 +754,15 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             label: template.infra?.name ?? `Infra #${infraId}`,
             to: `/infras/${infraId}/block-templates`,
           },
-          { label: 'Resource Templates' },
+          { label: 'Block Templates' },
         ]}
         metadata={`Created ${formatDate(template.created_at)} · Updated ${formatDate(template.updated_at)}`}
-        title={template.name ?? `Resource Template #${template.id}`}
+        title={template.name ?? `Block Template #${template.id}`}
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
         {editing ? (
-          <Panel title="Edit resource template">
+          <Panel title="Edit block template">
             <TemplateForm
               error={update.error}
               infraId={infraId}
@@ -794,7 +793,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             template={template}
           />
         )}
-        <Panel title="Resource blocks using this template">
+        <Panel title="Blocks using this template">
           {!owner ? (
             <EmptyState
               description="This relationship list is available only to the infra owner."
@@ -803,7 +802,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
           ) : null}
           {owner && blocks.isPending ? (
             <p className="p-5 text-sm text-slate-600" role="status">
-              Loading resource blocks…
+              Loading blocks…
             </p>
           ) : null}
           {owner && blocks.error ? (
@@ -818,7 +817,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             <>
               <SearchForm
                 onSearch={listState.setSearch}
-                placeholder="Search resource blocks"
+                placeholder="Search blocks"
                 value={listState.params.q}
               />
               <ServerTable
@@ -856,7 +855,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
                     render: (block) => block.status ?? '—',
                   },
                 ]}
-                emptyTitle="No resource blocks use this template"
+                emptyTitle="No blocks use this template"
                 items={blocks.data.items ?? []}
                 onSort={listState.setSort}
                 rowKey={(block) => block.id ?? block.name ?? ''}
@@ -891,9 +890,9 @@ export function BlockTemplateDetailPage() {
     enabled: templateId > 0,
   });
   if (!templateId)
-    return <RouteError error={new Error('Invalid resource template ID.')} />;
+    return <RouteError error={new Error('Invalid block template ID.')} />;
   if (template.isPending)
-    return <RouteLoading label="Loading resource template…" />;
+    return <RouteLoading label="Loading block template…" />;
   if (template.error)
     return (
       <RouteError

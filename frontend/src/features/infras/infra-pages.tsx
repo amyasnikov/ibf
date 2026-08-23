@@ -397,7 +397,7 @@ export function InfraOverviewPage() {
       to: `/infras/${infraId}/providers`,
     },
     {
-      label: 'Create resource template',
+      label: 'Create block template',
       complete: Boolean(templates.data?.total),
       to: `/infras/${infraId}/block-templates`,
     },
