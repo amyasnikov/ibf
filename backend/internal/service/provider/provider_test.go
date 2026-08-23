@@ -218,11 +218,18 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	now := time.Now().UTC()
 	var anyGranteeCalled bool
 	pt := testProviderType()
+	pt.Schema = domainprovider.ProviderSchema{Provider: json.RawMessage(`{
+		"type":"object",
+		"properties":{
+			"region":{"type":"string"},
+			"token":{"type":"string","x-secret":true}
+		}
+	}`)}
 	providerRepo := fakeProviderRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 			return meta.NewMeta(domainprovider.Provider{
 				ID: id, Name: "aws-main",
-				Values: json.RawMessage(`{}`), Type: pt,
+				Values: json.RawMessage(`{"region":"eu-central-1","token":"secret"}`), Type: pt,
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
@@ -252,6 +259,41 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	assert.Equal(t, int64(10), res.ID)
 	assert.Equal(t, int64(5), res.ProviderType.ID)
 	assert.Equal(t, "aws", res.ProviderType.Name)
+	assert.JSONEq(t, `{"region":"eu-central-1"}`, string(res.Values))
+}
+
+func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	pt := testProviderType()
+	pt.Schema = domainprovider.ProviderSchema{Provider: json.RawMessage(`{
+		"type":"object",
+		"properties":{
+			"region":{"type":"string"},
+			"token":{"type":"string","x-secret":true}
+		}
+	}`)}
+	var updated domainprovider.Provider
+	svc := newProviderService(
+		fakeProviderRepo{
+			getByIDFunc: func(context.Context, int64) (meta.WithMeta[domainprovider.Provider], error) {
+				return meta.NewMeta(domainprovider.Provider{
+					ID: 10, Name: "aws-main", Type: pt,
+					Values: json.RawMessage(`{"region":"old","token":"secret"}`),
+				}, time.Now(), time.Now(), meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+			},
+			updateFunc: func(_ context.Context, p domainprovider.Provider, _ ...repository.ProviderField) error {
+				updated = p
+				return nil
+			},
+		},
+		fakeProviderTypeRepo{},
+	)
+
+	values := json.RawMessage(`{"region":"new"}`)
+	assert.NoError(t, svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values}))
+	assert.JSONEq(t, `{"region":"new","token":"secret"}`, string(updated.Values))
 }
 
 func TestProviderService_UpdateNameAndValues(t *testing.T) {

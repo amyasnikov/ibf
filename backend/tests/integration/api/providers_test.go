@@ -35,6 +35,13 @@ func (s *ProviderAPISuite) SetupTest() {
 		Name:    "aws",
 		Link:    "hashicorp/aws",
 		Version: "1.2.3",
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{
+				"region":{"type":"string"},
+				"token":{"type":"string","x-secret":true}
+			}
+		}`)},
 	})
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
@@ -78,7 +85,11 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 
 func (s *ProviderAPISuite) TestGetProviderByID() {
 	ctx := context.Background()
-	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{"region":"us-east-1"}`))
+	id := s.createProviderViaRepo(
+		ctx,
+		"my-provider",
+		json.RawMessage(`{"region":"us-east-1","token":"secret"}`),
+	)
 
 	got := s.fetchProvider(id)
 	s.Equal("my-provider", got.Name)
@@ -86,6 +97,28 @@ func (s *ProviderAPISuite) TestGetProviderByID() {
 	s.Equal(s.providerTypeID, got.ProviderType.ID)
 	s.Equal("aws", got.ProviderType.Name)
 	s.Equal(s.infraID, got.Infra.ID)
+}
+
+func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(
+		ctx,
+		"my-provider",
+		json.RawMessage(`{"region":"old","token":"secret"}`),
+	)
+	values := json.RawMessage(`{"region":"new"}`)
+
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/providers/%d", id),
+		providerUpdateRequest{Values: &values},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchProvider(id)
+	s.JSONEq(`{"region":"new"}`, string(got.Values))
+	stored := s.fetchStoredProvider(ctx, id)
+	s.JSONEq(`{"region":"new","token":"secret"}`, string(stored.Values))
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
@@ -240,6 +273,17 @@ func (s *ProviderAPISuite) createProviderViaRepo(ctx context.Context, name strin
 	created, err := uow.ProviderRepo().Create(ctx, s.infraID, p)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *ProviderAPISuite) fetchStoredProvider(ctx context.Context, id int64) provider.Provider {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	stored, err := uow.ProviderRepo().GetByID(ctx, id)
+	s.Require().NoError(err)
+	return stored.Obj
 }
 
 func (s *ProviderAPISuite) createTeam() int64 {

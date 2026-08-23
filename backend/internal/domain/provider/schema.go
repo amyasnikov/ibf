@@ -11,6 +11,8 @@ var EmptyProviderSchema = ProviderSchema{
 	Provider: nil,
 }
 
+const SecretSchemaAttribute = "x-secret"
+
 type ProviderSchema struct {
 	Provider json.RawMessage `json:"provider,omitempty"`
 }

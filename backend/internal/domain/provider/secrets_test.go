@@ -1,0 +1,189 @@
+package provider
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func secretProvider(values string) Provider {
+	return Provider{
+		Values: json.RawMessage(values),
+		Type: ProviderType{Schema: ProviderSchema{Provider: json.RawMessage(`{
+			"type": "object",
+			"properties": {
+				"region": {"type": "string"},
+				"token": {"type": "string", "x-secret": true},
+				"credentials": {
+					"type": "object",
+					"properties": {
+						"username": {"type": "string"},
+						"password": {"type": "string", "x-secret": true}
+					}
+				},
+				"endpoints": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {"type": "string"},
+							"key": {"type": "string", "x-secret": true}
+						}
+					}
+				},
+				"accounts": {
+					"type": "object",
+					"additionalProperties": {
+						"type": "object",
+						"properties": {
+							"name": {"type": "string"},
+							"token": {"type": "string", "x-secret": true}
+						}
+					}
+				},
+				"secret_object": {"type": "object", "x-secret": true},
+				"secret_map": {
+					"type": "object",
+					"additionalProperties": {"type": "string"},
+					"x-secret": true
+				},
+				"secret_list": {"type": "array", "x-secret": true}
+			}
+		}`)}},
+	}
+}
+
+func TestProviderGetSafeValues(t *testing.T) {
+	t.Parallel()
+
+	original := `{
+		"region":"eu-central-1",
+		"token":"root-secret",
+		"credentials":{"username":"alice","password":"password"},
+		"endpoints":[{"name":"first","key":"one"},{"name":"second","key":"two"}],
+		"accounts":{"prod":{"name":"production","token":"prod-secret"}},
+		"secret_object":{"value":"hidden"},
+		"secret_map":{"first":"hidden"},
+		"secret_list":["one","two"]
+	}`
+	p := secretProvider(original)
+
+	safe, err := p.GetSafeValues()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{
+		"region":"eu-central-1",
+		"credentials":{"username":"alice"},
+		"endpoints":[{"name":"first"},{"name":"second"}],
+		"accounts":{"prod":{"name":"production"}}
+	}`, string(safe))
+	assert.JSONEq(t, original, string(p.Values))
+}
+
+func TestProviderUpdateValuesPreservesOmittedSecrets(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(`{
+		"region":"old",
+		"token":"root-secret",
+		"credentials":{"username":"alice","password":"password"},
+		"endpoints":[{"name":"first","key":"one"},{"name":"second","key":"two"}],
+		"accounts":{"prod":{"name":"production","token":"prod-secret"}},
+		"secret_object":{"value":"hidden"},
+		"secret_map":{"first":"hidden"},
+		"secret_list":["one","two"]
+	}`)
+
+	err := p.UpdateValues(json.RawMessage(`{
+		"region":"new",
+		"credentials":{"username":"bob"},
+		"endpoints":[{"name":"updated-first"},{"name":"updated-second"}],
+		"accounts":{"prod":{"name":"updated-production"},"dev":{"name":"development"}}
+	}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{
+		"region":"new",
+		"token":"root-secret",
+		"credentials":{"username":"bob","password":"password"},
+		"endpoints":[
+			{"name":"updated-first","key":"one"},
+			{"name":"updated-second","key":"two"}
+		],
+		"accounts":{
+			"prod":{"name":"updated-production","token":"prod-secret"},
+			"dev":{"name":"development"}
+		},
+		"secret_object":{"value":"hidden"},
+		"secret_map":{"first":"hidden"},
+		"secret_list":["one","two"]
+	}`, string(p.Values))
+}
+
+func TestProviderUpdateValuesReplacesAndClearsSecrets(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(`{
+		"token":"old",
+		"credentials":{"username":"alice","password":"old-password"},
+		"secret_list":["old"]
+	}`)
+
+	err := p.UpdateValues(json.RawMessage(`{
+		"token":"new",
+		"credentials":{"username":"alice","password":null},
+		"secret_list":null
+	}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"token":"new","credentials":{"username":"alice"}}`, string(p.Values))
+}
+
+func TestProviderUpdateValuesReplacesListWhenLengthChanges(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(`{"endpoints":[{"name":"first","key":"one"},{"name":"second","key":"two"}]}`)
+
+	err := p.UpdateValues(json.RawMessage(`{"endpoints":[{"name":"only"}]}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"endpoints":[{"name":"only"}]}`, string(p.Values))
+}
+
+func TestProviderUpdateValuesClearingRequiredSecretFailsValidation(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(`{"token":"old"}`)
+	p.Name = "provider"
+	p.Type.ID = 1
+	p.Type.Schema.Provider = json.RawMessage(`{
+		"type":"object",
+		"properties":{"token":{"type":"string","x-secret":true}},
+		"required":["token"]
+	}`)
+
+	require.NoError(t, p.UpdateValues(json.RawMessage(`{"token":null}`)))
+	assert.Error(t, p.Validate())
+}
+
+func TestProviderSecretMethodsRejectMalformedDocuments(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(`not-json`)
+	_, err := p.GetSafeValues()
+	assert.ErrorContains(t, err, "decode provider values")
+
+	p = secretProvider(`{}`)
+	err = p.UpdateValues(json.RawMessage(`not-json`))
+	assert.ErrorContains(t, err, "decode new provider values")
+
+	p.Type.Schema.Provider = json.RawMessage(`[]`)
+	_, err = p.GetSafeValues()
+	assert.ErrorContains(t, err, "expected object")
+}
+
+func TestProviderUpdateValuesWithoutSchemaReplacesDocument(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{Values: json.RawMessage(`{"old":true}`)}
+	require.NoError(t, p.UpdateValues(json.RawMessage(`{"new":true}`)))
+	assert.JSONEq(t, `{"new":true}`, string(p.Values))
+}
