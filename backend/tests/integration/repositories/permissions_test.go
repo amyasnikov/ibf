@@ -25,7 +25,7 @@ func (s *PermissionRepositorySuite) SetupTest() {
 		"infra_data_sources",
 		"providers",
 		"provider_types",
-		"infra_tenants",
+		"infra_scopes",
 		"data_files",
 		"data_sources",
 		"infras",
@@ -100,12 +100,12 @@ func (s *PermissionRepositorySuite) createInfra(teamID int64, name string) int64
 	return id
 }
 
-func (s *PermissionRepositorySuite) createInfraTenant(infraID, grantedToTeamID int64) int64 {
-	name := fmt.Sprintf("tenant-%d", grantedToTeamID)
+func (s *PermissionRepositorySuite) createInfraScope(infraID, grantedToTeamID int64) int64 {
+	name := fmt.Sprintf("scope-%d", grantedToTeamID)
 	deduplicator := fmt.Sprintf("%03d", grantedToTeamID)
 
 	row := s.Pool.QueryRow(s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)
 		 VALUES ($1, $2, $3, $4) RETURNING id`,
 		infraID, name, deduplicator, grantedToTeamID,
 	)
@@ -324,14 +324,14 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_Empty() {
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleTenants() {
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
 	granteeA := s.createTeam("BETA", "Beta Team")
 	granteeB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraTenant(infraID, granteeA)
-	s.createInfraTenant(infraID, granteeB)
+	s.createInfraScope(infraID, granteeA)
+	s.createInfraScope(infraID, granteeB)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
@@ -340,14 +340,14 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleTenan
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_ProviderType_MultipleTenants() {
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_ProviderType_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
 	granteeA := s.createTeam("BETA", "Beta Team")
 	granteeB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraTenant(infraID, granteeA)
-	s.createInfraTenant(infraID, granteeB)
+	s.createInfraScope(infraID, granteeA)
+	s.createInfraScope(infraID, granteeB)
 	providerTypeID := s.createProviderType(infraID, "aws")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
@@ -357,14 +357,14 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_ProviderType_Multip
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Provider_MultipleTenants() {
+func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Provider_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
 	granteeA := s.createTeam("BETA", "Beta Team")
 	granteeB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraTenant(infraID, granteeA)
-	s.createInfraTenant(infraID, granteeB)
+	s.createInfraScope(infraID, granteeA)
+	s.createInfraScope(infraID, granteeB)
 	providerTypeID := s.createProviderType(infraID, "aws")
 	providerID := s.createProvider(infraID, providerTypeID, "aws-main")
 
@@ -391,8 +391,8 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataSource_LinkedIn
 	granteeB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
-	s.createInfraTenant(infraID, granteeA)
-	s.createInfraTenant(infraID, granteeB)
+	s.createInfraScope(infraID, granteeA)
+	s.createInfraScope(infraID, granteeB)
 	s.linkInfraDataSource(infraID, dsID, 1)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
@@ -409,7 +409,7 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataFile_LinkedInfr
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
 	fileID := s.createDataFile(dsID, "main.tf")
-	s.createInfraTenant(infraID, granteeTeamID)
+	s.createInfraScope(infraID, granteeTeamID)
 	s.linkInfraDataSource(infraID, dsID, 1)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
@@ -425,7 +425,7 @@ func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataSource_NotLinke
 	granteeTeamID := s.createTeam("BETA", "Beta Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
-	s.createInfraTenant(infraID, granteeTeamID)
+	s.createInfraScope(infraID, granteeTeamID)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
 		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeDataSource, dsID)

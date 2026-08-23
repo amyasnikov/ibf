@@ -33,21 +33,21 @@ export type InfraCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraCreateRequest'>;
 export type InfraUpdate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraUpdateRequest'>;
-type GeneratedTenant =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant'>;
-export type Tenant = Omit<GeneratedTenant, 'state'> & { state?: unknown };
-export type TenantBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief'>;
-export type TenantList = Omit<
-  Schema<'api_rest.InfraTenantListResponse'>,
+type GeneratedScope =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScope'>;
+export type Scope = Omit<GeneratedScope, 'state'> & { state?: unknown };
+export type ScopeBrief =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeBrief'>;
+export type ScopeList = Omit<
+  Schema<'api_rest.InfraScopeListResponse'>,
   'items'
 > & {
-  items?: TenantBrief[];
+  items?: ScopeBrief[];
 };
-export type TenantCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateRequest'>;
-export type TenantUpdate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantUpdateRequest'>,
+export type ScopeCreate =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateRequest'>;
+export type ScopeUpdate = Omit<
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeUpdateRequest'>,
   'default_provider' | 'granted_to'
 > & {
   default_provider?: number | null;

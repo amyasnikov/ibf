@@ -27,7 +27,7 @@ const navigation: { label: string; items: NavigationItem[] }[] = [
     label: 'Operate',
     items: [
       { label: 'Home', to: '/', icon: Home },
-      { label: 'Tenants', to: '/tenants', icon: Layers3 },
+      { label: 'Scopes', to: '/scopes', icon: Layers3 },
       { label: 'Jobs', to: '/jobs', icon: FileClock },
     ],
   },

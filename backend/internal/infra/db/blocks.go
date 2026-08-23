@@ -32,7 +32,7 @@ const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.requires_v
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
         bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
  FROM blocks b
- INNER JOIN infra_tenants it ON b.tenant_id = it.id
+ INNER JOIN infra_scopes it ON b.scope_id = it.id
  INNER JOIN infras i ON it.infra_id = i.id
  INNER JOIN block_templates bt ON b.block_template_id = bt.id
  INNER JOIN infras bi ON bt.infra_id = bi.id
@@ -78,7 +78,7 @@ func (r *BlockRepository) GetList(
 			"bt.name",
 		),
 		sm.From("blocks AS b"),
-		sm.InnerJoin("infra_tenants AS it").On(psql.Quote("b", "tenant_id").EQ(psql.Quote("it", "id"))),
+		sm.InnerJoin("infra_scopes AS it").On(psql.Quote("b", "scope_id").EQ(psql.Quote("it", "id"))),
 		sm.InnerJoin("block_templates AS bt").On(psql.Quote("b", "block_template_id").EQ(psql.Quote("bt", "id"))),
 	)
 	applyFiltersAndSearch(q, spec, "b")
@@ -131,7 +131,7 @@ func (r *BlockRepository) Exist(
 
 func (r *BlockRepository) FindCircularDependencies(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	sourceID int64,
 	targetIDs mapset.Set[int64],
 ) (mapset.Set[int64], error) {
@@ -139,7 +139,7 @@ func (r *BlockRepository) FindCircularDependencies(
 		ctx,
 		r.db,
 		dynamicRelationGraphBlock,
-		tenantID,
+		scopeID,
 		sourceID,
 		targetIDs,
 		dynamicRelationBlockBlock,
@@ -150,7 +150,7 @@ func (r *BlockRepository) FindCircularDependencies(
 
 func (r *BlockRepository) Create(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	b domblock.Block,
 ) (meta.WithMeta[domblock.Block], error) {
 	values, err := blockValuesBytes(b.Values)
@@ -162,10 +162,10 @@ func (r *BlockRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO blocks (tenant_id, block_template_id, name, values, status, requires_validation)
+		`INSERT INTO blocks (scope_id, block_template_id, name, values, status, requires_validation)
 		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, created_at, updated_at`,
-		tenantID,
+		scopeID,
 		b.Template.ID,
 		b.Name,
 		values,
@@ -174,7 +174,7 @@ func (r *BlockRepository) Create(
 	)
 	var result meta.WithMeta[domblock.Block]
 	if err := row.Scan(&b.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
-		if dupErr := mapBlockDuplicate(err, b, tenantID); dupErr != nil {
+		if dupErr := mapBlockDuplicate(err, b, scopeID); dupErr != nil {
 			return result, dupErr
 		}
 		return result, err
@@ -187,7 +187,7 @@ func (r *BlockRepository) Create(
 
 func (r *BlockRepository) Update(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	b domblock.Block,
 	fields ...repository.BlockField,
 ) error {
@@ -205,7 +205,7 @@ func (r *BlockRepository) Update(
 		args...,
 	)
 	if err != nil {
-		if dupErr := mapBlockDuplicate(err, b, tenantID); dupErr != nil {
+		if dupErr := mapBlockDuplicate(err, b, scopeID); dupErr != nil {
 			return dupErr
 		}
 		return err
@@ -321,8 +321,8 @@ func scanBlockBrief(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.RequiresValidation,
 		&createdAt,
 		&updatedAt,
-		&b.Tenant.ID,
-		&b.Tenant.Name,
+		&b.Scope.ID,
+		&b.Scope.Name,
 		&b.Template.ID,
 		&b.Template.Name,
 	); err != nil {
@@ -352,10 +352,10 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.RequiresValidation,
 		&createdAt,
 		&updatedAt,
-		&b.Tenant.ID,
-		&b.Tenant.Name,
-		&b.Tenant.Deduplicator,
-		&b.Tenant.DedupIsSuffix,
+		&b.Scope.ID,
+		&b.Scope.Name,
+		&b.Scope.Deduplicator,
+		&b.Scope.DedupIsSuffix,
 		&tmpl.template.ID,
 		&tmpl.infraID,
 		&tmpl.infraName,
@@ -500,15 +500,15 @@ func relationValueID(value any) (int64, error) {
 	return 0, fmt.Errorf("value must be a positive integer")
 }
 
-func mapBlockDuplicate(err error, b domblock.Block, tenantID int64) error {
+func mapBlockDuplicate(err error, b domblock.Block, scopeID int64) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
 		return nil
 	}
-	if pgErr.ConstraintName == "blocks_tenant_name_uniq" {
+	if pgErr.ConstraintName == "blocks_scope_name_uniq" {
 		return meta.NewDuplicateFieldError("Block", map[string]string{
-			"TenantID": strconv.FormatInt(tenantID, 10),
-			"Name":     b.Name,
+			"ScopeID": strconv.FormatInt(scopeID, 10),
+			"Name":    b.Name,
 		})
 	}
 	return nil

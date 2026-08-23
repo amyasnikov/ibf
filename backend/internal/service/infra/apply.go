@@ -17,14 +17,14 @@ import (
 )
 
 type ApplyService struct {
-	withUoWTX   withInfraTenantUoW
-	withUoW     withInfraTenantUoW
+	withUoWTX   withInfraScopeUoW
+	withUoW     withInfraScopeUoW
 	withAdapter portsiac.WithIaCAdapter
 }
 
 func NewApplyService(
-	withUoW withInfraTenantUoW,
-	withUoWTX withInfraTenantUoW,
+	withUoW withInfraScopeUoW,
+	withUoWTX withInfraScopeUoW,
 	withAdapter portsiac.WithIaCAdapter,
 ) *ApplyService {
 	return &ApplyService{
@@ -36,44 +36,44 @@ func NewApplyService(
 
 func (s *ApplyService) ApplyPlanned(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	blockIDs []int64,
 	digest []byte,
 ) error {
-	return s.withOwnedTenant(
+	return s.withOwnedScope(
 		ctx,
-		tenantID,
-		func(tenant domaininfra.FullInfraTenant) error {
-			stateBefore := bytes.Clone(tenant.State)
+		scopeID,
+		func(scope domaininfra.FullInfraScope) error {
+			stateBefore := bytes.Clone(scope.State)
 			err := s.withAdapter(
-				tenant.Infra,
+				scope.Infra,
 				func(adapter portsiac.IaCAdapter) error {
-					return adapter.ApplyVerified(ctx, &tenant, blockIDs, digest)
+					return adapter.ApplyVerified(ctx, &scope, blockIDs, digest)
 				},
 			)
 			if err != nil {
-				if bytes.Equal(stateBefore, tenant.State) {
+				if bytes.Equal(stateBefore, scope.State) {
 					return err
 				}
-				return errors.Join(err, s.persistState(ctx, tenant))
+				return errors.Join(err, s.persistState(ctx, scope))
 			}
-			_, err = s.refreshDiff(ctx, tenant, nil)
+			_, err = s.refreshDiff(ctx, scope, nil)
 			if err != nil {
 				// if refreshDiff fails (e.g. due to iac error), we at least try to save the state
-				return errors.Join(err, s.persistState(ctx, tenant))
+				return errors.Join(err, s.persistState(ctx, scope))
 			}
 			return nil
 		},
 	)
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (DiffJobOutput, error) {
+func (s *ApplyService) CalcDiff(ctx context.Context, scopeID int64, blockIDs []int64) (DiffJobOutput, error) {
 	var diff portsiac.Diff
-	err := s.withOwnedTenant(
+	err := s.withOwnedScope(
 		ctx,
-		tenantID,
-		func(tenant domaininfra.FullInfraTenant) (e error) {
-			diff, e = s.refreshDiff(ctx, tenant, blockIDs)
+		scopeID,
+		func(scope domaininfra.FullInfraScope) (e error) {
+			diff, e = s.refreshDiff(ctx, scope, blockIDs)
 			return e
 		},
 	)
@@ -93,28 +93,28 @@ func (s *ApplyService) CalcDiff(ctx context.Context, tenantID int64, blockIDs []
 
 func (s *ApplyService) refreshDiff(
 	ctx context.Context,
-	tenant domaininfra.FullInfraTenant,
+	scope domaininfra.FullInfraScope,
 	blockIDs []int64,
 ) (portsiac.Diff, error) {
 	var diff portsiac.Diff
-	if err := s.withAdapter(tenant.Infra, func(adapter portsiac.IaCAdapter) error {
+	if err := s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
 		var err error
-		diff, err = adapter.GetDiff(ctx, &tenant, blockIDs)
+		diff, err = adapter.GetDiff(ctx, &scope, blockIDs)
 		return err
 	}); err != nil {
 		return portsiac.Diff{}, err
 	}
 
-	err := s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		if err := uow.InfraTenantRepo().Update(
+	err := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		if err := uow.InfraScopeRepo().Update(
 			ctx,
 			nil,
-			tenant.InfraTenant,
-			repository.InfraTenantFieldState,
+			scope.InfraScope,
+			repository.InfraScopeFieldState,
 		); err != nil {
 			return err
 		}
-		if err := s.updateBlockStatusesFromDiff(ctx, uow, tenant, diff.DirtyBlocks, blockIDs); err != nil {
+		if err := s.updateBlockStatusesFromDiff(ctx, uow, scope, diff.DirtyBlocks, blockIDs); err != nil {
 			return err
 		}
 		return nil
@@ -122,32 +122,32 @@ func (s *ApplyService) refreshDiff(
 	return diff, err
 }
 
-func (s *ApplyService) persistState(ctx context.Context, tenant domaininfra.FullInfraTenant) error {
-	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		return uow.InfraTenantRepo().Update(
+func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullInfraScope) error {
+	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		return uow.InfraScopeRepo().Update(
 			ctx,
 			nil,
-			tenant.InfraTenant,
-			repository.InfraTenantFieldState,
+			scope.InfraScope,
+			repository.InfraScopeFieldState,
 		)
 	})
 }
 
-func (s *ApplyService) withOwnedTenant(
+func (s *ApplyService) withOwnedScope(
 	ctx context.Context,
-	tenantID int64,
-	fn func(domaininfra.FullInfraTenant) error,
+	scopeID int64,
+	fn func(domaininfra.FullInfraScope) error,
 ) (err error) {
 	jobID := domainjob.JobIDFromContext(ctx)
 	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
 	defer func() {
-		releaseErr := s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+		releaseErr := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
 			return joblock.Release(
 				ctx,
-				joblock.InfraTenantLocker(uow.InfraTenantRepo()),
-				tenantID,
+				joblock.InfraScopeLocker(uow.InfraScopeRepo()),
+				scopeID,
 				jobID,
 			)
 		})
@@ -156,35 +156,35 @@ func (s *ApplyService) withOwnedTenant(
 		}
 	}()
 
-	var tenant domaininfra.FullInfraTenant
-	loadErr := s.withUoW(ctx, func(uow InfraTenantUoW) error {
-		got, getErr := uow.InfraTenantRepo().GetFullByID(ctx, tenantID)
+	var scope domaininfra.FullInfraScope
+	loadErr := s.withUoW(ctx, func(uow InfraScopeUoW) error {
+		got, getErr := uow.InfraScopeRepo().GetFullByID(ctx, scopeID)
 		if getErr != nil {
 			return getErr
 		}
 		if assertErr := joblock.AssertOwned(got.LockedByJob, jobID); assertErr != nil {
 			return assertErr
 		}
-		tenant = got
+		scope = got
 		return nil
 	})
 	if loadErr != nil {
 		return loadErr
 	}
-	return fn(tenant)
+	return fn(scope)
 }
 
 func (s *ApplyService) updateBlockStatusesFromDiff(
 	ctx context.Context,
-	uow InfraTenantUoW,
-	tenant domaininfra.FullInfraTenant,
+	uow InfraScopeUoW,
+	scope domaininfra.FullInfraScope,
 	dirtyBlocks mapset.Set[int64],
 	blockIDs []int64,
 ) error {
 	if dirtyBlocks == nil {
 		dirtyBlocks = mapset.NewSet[int64]()
 	}
-	scopedBlocks, err := scopedTenantBlocks(tenant, blockIDs)
+	scopedBlocks, err := scopedScopeBlocks(scope, blockIDs)
 	if err != nil {
 		return err
 	}
@@ -205,10 +205,10 @@ func (s *ApplyService) updateBlockStatusesFromDiff(
 	return uow.BlockRepo().BulkUpdate(ctx, blocksToUpdate, repository.BlockFieldStatus)
 }
 
-func scopedTenantBlocks(tenant domaininfra.FullInfraTenant, blockIDs []int64) ([]domainblock.Block, error) {
+func scopedScopeBlocks(scope domaininfra.FullInfraScope, blockIDs []int64) ([]domainblock.Block, error) {
 	if blockIDs == nil {
 		blocks := []domainblock.Block{}
-		for block := range tenant.GetBlocks() {
+		for block := range scope.GetBlocks() {
 			blocks = append(blocks, block)
 		}
 		return blocks, nil
@@ -219,7 +219,7 @@ func scopedTenantBlocks(tenant domaininfra.FullInfraTenant, blockIDs []int64) ([
 		if !seen.Add(blockID) {
 			continue
 		}
-		block, err := tenant.ResolveBlock(blockID)
+		block, err := scope.ResolveBlock(blockID)
 		if err != nil {
 			return nil, err
 		}

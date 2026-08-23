@@ -19,20 +19,20 @@ type InfraRepository interface {
 	ApplyDataSourceRefCountDelta(ctx context.Context, infraID int64, oldRefs, newRefs []int64) error
 }
 
-type InfraTenantRepository interface {
+type InfraScopeRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
-	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.InfraTenant]], error)
-	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
-	GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.InfraScope]], error)
+	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.InfraScope], error)
+	GetFullByID(ctx context.Context, id int64) (infra.FullInfraScope, error)
 	LockForSchedule(ctx context.Context, id int64) (lockedByJobID *int64, err error)
 	SetLockedByJobID(ctx context.Context, id, jobID int64) error
 	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
 	Create(
 		ctx context.Context,
 		grantedToID *int64,
-		t infra.InfraTenant,
-	) (meta.WithMeta[infra.InfraTenant], error)
-	Update(ctx context.Context, grantedToID *int64, t infra.InfraTenant, fields ...InfraTenantField) error
+		t infra.InfraScope,
+	) (meta.WithMeta[infra.InfraScope], error)
+	Update(ctx context.Context, grantedToID *int64, t infra.InfraScope, fields ...InfraScopeField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

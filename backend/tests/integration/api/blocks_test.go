@@ -26,7 +26,7 @@ type BlockAPISuite struct {
 	http           httpHelpers
 	teamID         int64
 	infraID        int64
-	tenantID       int64
+	scopeID        int64
 	dataSourceID   int64
 	providerTypeID int64
 	providerID     int64
@@ -41,13 +41,13 @@ func (s *BlockAPISuite) SetupTest() {
 		"data_files",
 		"data_sources",
 		"provider_types",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"teams",
 	)
 	s.teamID = s.createTeam()
 	s.infraID = s.createInfra("core")
-	s.tenantID = s.createTenant("prod", "prd_")
+	s.scopeID = s.createScope("prod", "prd_")
 	s.dataSourceID = s.createDataSource("modules")
 	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
 	s.providerID = s.createProvider("aws-main", s.providerTypeID)
@@ -72,7 +72,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 		},
 	})
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/blocks", s.tenantID), map[string]any{
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID), map[string]any{
 		"name":           "database",
 		"block_template": sourceTemplate.ID,
 		"status":         "applied",
@@ -93,7 +93,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 	got := s.fetchBlock(created.ID)
 	s.Equal("prd_database", got.Name)
 	s.Equal(domblock.BlockStatusNew, got.Status)
-	s.Equal(s.tenantID, got.Tenant.ID)
+	s.Equal(s.scopeID, got.Scope.ID)
 	s.Equal(sourceTemplate.ID, got.BlockTemplate.ID)
 	s.JSONEq(
 		fmt.Sprintf(`{"region":"eu-central-1","provider":%d,"parent":%d}`, s.providerID, targetBlockID),
@@ -107,7 +107,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/blocks", s.tenantID), blockCreateRequest{
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID), blockCreateRequest{
 		Name:            "invalid name",
 		BlockTemplateID: tmpl.ID,
 		Values:          map[string]any{},
@@ -126,7 +126,7 @@ func (s *BlockAPISuite) TestGetBlockByID() {
 	got := s.fetchBlock(id)
 	s.Equal("network", got.Name)
 	s.Equal(domblock.BlockStatusNew, got.Status)
-	s.Equal(s.tenantID, got.Tenant.ID)
+	s.Equal(s.scopeID, got.Scope.ID)
 	s.Equal(tmpl.ID, got.BlockTemplate.ID)
 	s.JSONEq(`{"region":"eu"}`, string(got.Values))
 }
@@ -194,7 +194,7 @@ func (s *BlockAPISuite) TestDeleteBlockHappyPath() {
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
 
-func (s *BlockAPISuite) TestListBlocksByTenantPaginationAndSearch() {
+func (s *BlockAPISuite) TestListBlocksByScopePaginationAndSearch() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 	otherTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{})
@@ -264,7 +264,7 @@ type blockCreateResponse struct {
 type blockResponse struct {
 	ID                 int64                `json:"id"`
 	Name               string               `json:"name"`
-	Tenant             jsonLink             `json:"tenant"`
+	Scope              jsonLink             `json:"scope"`
 	BlockTemplate      jsonLink             `json:"block_template"`
 	Values             json.RawMessage      `json:"values"`
 	Status             domblock.BlockStatus `json:"status"`
@@ -284,7 +284,7 @@ func (s *BlockAPISuite) fetchBlock(id int64) blockResponse {
 }
 
 func (s *BlockAPISuite) fetchBlocksPage(page, size int) listResponse[blockResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/tenants/%d/blocks?page=%d&size=%d", s.tenantID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d/blocks?page=%d&size=%d", s.scopeID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -294,7 +294,7 @@ func (s *BlockAPISuite) fetchBlocksPage(page, size int) listResponse[blockRespon
 }
 
 func (s *BlockAPISuite) fetchBlocksQuery(q url.Values) listResponse[blockResponse] {
-	path := fmt.Sprintf("/api/v1/tenants/%d/blocks?%s", s.tenantID, q.Encode())
+	path := fmt.Sprintf("/api/v1/scopes/%d/blocks?%s", s.scopeID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -346,11 +346,11 @@ func (s *BlockAPISuite) createBlockViaRepo(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.BlockRepo().Create(ctx, s.tenantID, domblock.Block{
+	created, err := uow.BlockRepo().Create(ctx, s.scopeID, domblock.Block{
 		Name:     name,
 		Template: tmpl,
-		Tenant: domblock.TenantLink{
-			ID:           s.tenantID,
+		Scope: domblock.ScopeLink{
+			ID:           s.scopeID,
 			Name:         "prod",
 			Deduplicator: "prd_",
 		},
@@ -394,10 +394,10 @@ func (s *BlockAPISuite) createInfra(name string) int64 {
 	return id
 }
 
-func (s *BlockAPISuite) createTenant(name, deduplicator string) int64 {
+func (s *BlockAPISuite) createScope(name, deduplicator string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		s.infraID,

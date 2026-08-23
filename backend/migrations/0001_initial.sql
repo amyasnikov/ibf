@@ -89,7 +89,7 @@ CREATE TABLE providers (
     CONSTRAINT providers_infra_name_uniq UNIQUE (infra_id, name)
 );
 
-CREATE TABLE infra_tenants (
+CREATE TABLE infra_scopes (
     id BIGSERIAL PRIMARY KEY,
     infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -100,8 +100,8 @@ CREATE TABLE infra_tenants (
     locked_by_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT infra_tenants_infra_name_uniq UNIQUE (infra_id, name),
-    CONSTRAINT infra_tenants_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
+    CONSTRAINT infra_scopes_infra_name_uniq UNIQUE (infra_id, name),
+    CONSTRAINT infra_scopes_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
 );
 
 CREATE TABLE data_sources (
@@ -159,14 +159,14 @@ CREATE TABLE block_templates (
 CREATE TABLE blocks (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
-    tenant_id BIGINT NOT NULL REFERENCES infra_tenants(id) ON DELETE CASCADE,
+    scope_id BIGINT NOT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
     block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(32) NOT NULL DEFAULT 'new',
     requires_validation BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT blocks_tenant_name_uniq UNIQUE (tenant_id, name)
+    CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name)
 );
 
 CREATE TABLE dynamic_relations (
@@ -218,7 +218,7 @@ DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS infra_data_sources;
 DROP TABLE IF EXISTS data_files;
-DROP TABLE IF EXISTS infra_tenants;
+DROP TABLE IF EXISTS infra_scopes;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;
 DROP TABLE IF EXISTS data_sources;

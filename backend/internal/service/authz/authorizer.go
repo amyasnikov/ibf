@@ -80,8 +80,8 @@ func (a *Authorizer) RequireOwner(
 	return nil
 }
 
-// user must be in a team that is granted access to the tenant the entity belongs to
-func (a *Authorizer) RequireTenantGrantee(
+// user must be in a team that is granted access to the scope the entity belongs to
+func (a *Authorizer) RequireScopeGrantee(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
@@ -116,12 +116,12 @@ func (a *Authorizer) RequireTenantGrantee(
 		return err
 	}
 	if !isUserInTeam {
-		return meta.NewAuthorizationError("user is not in the team that is granted access to the tenant")
+		return meta.NewAuthorizationError("user is not in the team that is granted access to the scope")
 	}
 	return nil
 }
 
-// user must be in a team that is granted access to any of the tenants within the infra the entity belongs to
+// user must be in a team that is granted access to any of the scopes within the infra the entity belongs to
 func (a *Authorizer) RequireAnyGrantee(
 	ctx context.Context,
 	repo repository.PermissionRepository,
@@ -152,7 +152,7 @@ func (a *Authorizer) RequireAnyGrantee(
 	}
 	if !isUserInTeams {
 		return meta.NewAuthorizationError(
-			"user is not in any of the teams that are granted access to the tenants within the infra",
+			"user is not in any of the teams that are granted access to the scopes within the infra",
 		)
 	}
 	return nil

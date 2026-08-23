@@ -77,7 +77,7 @@ type fakeJobUoW struct {
 	permissionRepo   repository.PermissionRepository
 	dataSourceRepo   repository.DataSourceRepository
 	providerTypeRepo repository.ProviderTypeRepository
-	infraTenantRepo  repository.InfraTenantRepository
+	infraScopeRepo   repository.InfraScopeRepository
 	jobCanceller     jobrunner.JobCanceller
 	beginFunc        func(ctx context.Context) error
 	commitFunc       func(ctx context.Context) error
@@ -121,8 +121,8 @@ func (u fakeJobUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
 	return u.providerTypeRepo
 }
 
-func (u fakeJobUoW) InfraTenantRepo() repository.InfraTenantRepository {
-	return u.infraTenantRepo
+func (u fakeJobUoW) InfraScopeRepo() repository.InfraScopeRepository {
+	return u.infraScopeRepo
 }
 
 func (u fakeJobUoW) JobCanceller() jobrunner.JobCanceller {
@@ -164,12 +164,12 @@ func (f fakeProviderTypeRepo) ClearLockedByJobID(ctx context.Context, id, jobID 
 	return f.clearFunc(ctx, id, jobID)
 }
 
-type fakeInfraTenantRepo struct {
-	repository.InfraTenantRepository
+type fakeInfraScopeRepo struct {
+	repository.InfraScopeRepository
 	clearFunc func(ctx context.Context, id, jobID int64) (bool, error)
 }
 
-func (f fakeInfraTenantRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
 	return f.clearFunc(ctx, id, jobID)
 }
 

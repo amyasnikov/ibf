@@ -14,27 +14,27 @@ import (
 )
 
 type ApiClient struct {
-	currentInfraID  int64
-	currentTenantID int64
-	queryCount      uint
-	queryLimit      uint
+	currentInfraID int64
+	currentScopeID int64
+	queryCount     uint
+	queryLimit     uint
 
 	blockTemplateService blockTemplateService
 	blockService         blockService
-	tenantService        infraTenantService
+	scopeService         infraScopeService
 	infraService         infraService
 	providerService      providerService
 	providerTypeService  providerTypeService
 }
 
 type Config struct {
-	CurrentInfraID  int64
-	CurrentTenantID int64
-	QueryLimit      uint
+	CurrentInfraID int64
+	CurrentScopeID int64
+	QueryLimit     uint
 
 	BlockTemplateService blockTemplateService
 	BlockService         blockService
-	TenantService        infraTenantService
+	ScopeService         infraScopeService
 	InfraService         infraService
 	ProviderService      providerService
 	ProviderTypeService  providerTypeService
@@ -43,11 +43,11 @@ type Config struct {
 func New(config Config) *ApiClient {
 	return &ApiClient{
 		currentInfraID:       config.CurrentInfraID,
-		currentTenantID:      config.CurrentTenantID,
+		currentScopeID:       config.CurrentScopeID,
 		queryLimit:           config.QueryLimit,
 		blockTemplateService: config.BlockTemplateService,
 		blockService:         config.BlockService,
-		tenantService:        config.TenantService,
+		scopeService:         config.ScopeService,
 		infraService:         config.InfraService,
 		providerService:      config.ProviderService,
 		providerTypeService:  config.ProviderTypeService,
@@ -90,17 +90,17 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return callService(func() (any, error) {
 			return c.infraService.GetByID(ctx, entityPath.id)
 		})
-	case entityPath.isSameType(tenantListPath):
+	case entityPath.isSameType(scopeListPath):
 		return c.callListService(
 			queryOptions,
-			&queryparams.InfraTenantQuery{},
+			&queryparams.InfraScopeQuery{},
 			func(opts ...repository.QueryOption) (any, error) {
-				return c.tenantService.List(ctx, opts...)
+				return c.scopeService.List(ctx, opts...)
 			},
 		)
-	case entityPath.isSameType(tenantDetailPath):
+	case entityPath.isSameType(scopeDetailPath):
 		return callService(func() (any, error) {
-			return c.tenantService.GetByID(ctx, entityPath.id)
+			return c.scopeService.GetByID(ctx, entityPath.id)
 		})
 	case entityPath.isSameType(providerTypeListPath):
 		return c.callInfraListService(
@@ -163,7 +163,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 			return item, nil
 		})
 	case entityPath.isSameType(blockListPath):
-		return c.callTenantListService(
+		return c.callScopeListService(
 			entityPath.id,
 			queryOptions,
 			&queryparams.BlockQuery{},
@@ -177,7 +177,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 			if err != nil {
 				return nil, err
 			}
-			if item.Tenant.ID != c.currentTenantID {
+			if item.Scope.ID != c.currentScopeID {
 				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
@@ -219,13 +219,13 @@ func (c *ApiClient) callInfraListService(
 	})
 }
 
-func (c *ApiClient) callTenantListService(
-	tenantID int64,
+func (c *ApiClient) callScopeListService(
+	scopeID int64,
 	queryOptions map[string]any,
 	query queryparams.Query,
 	callable func(opts ...repository.QueryOption) (any, error),
 ) api.APIAnswer {
-	if tenantID != c.currentTenantID {
+	if scopeID != c.currentScopeID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)

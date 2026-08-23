@@ -92,10 +92,10 @@ func (c WorkerConfig) buildApplyService(
 	pool *pgxpool.Pool,
 	withAdapter portsiac.WithIaCAdapter,
 ) *svcinfra.ApplyService {
-	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraScopeUoW {
 		return db.NewPgUoW(conn)
 	})
-	withUoWTX := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+	withUoWTX := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraScopeUoW {
 		return db.NewPgUoW(conn)
 	})
 	return svcinfra.NewApplyService(withUoW, withUoWTX, withAdapter)

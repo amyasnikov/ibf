@@ -7,7 +7,7 @@ const ENTITY_ROOTS: Record<string, string> = {
   provider_type: '/provider-types',
   provider: '/providers',
   block_template: '/block-templates',
-  infra_tenant: '/tenants',
+  infra_scope: '/scopes',
   job: '/jobs',
 };
 
@@ -20,7 +20,7 @@ const ENTITY_LABELS: Record<string, string> = {
   provider_type: 'Provider types',
   provider: 'Providers',
   block_template: 'Block templates',
-  infra_tenant: 'Tenants',
+  infra_scope: 'Scopes',
   block: 'Resource blocks',
   job: 'Jobs',
 };
@@ -34,11 +34,11 @@ export function entityLabel(entity: string | undefined): string {
 }
 
 type EntityPathContext = {
-  tenantId?: number;
+  scopeId?: number;
 };
 
-export function blockDetailPath(tenantId: number, blockId: number): string {
-  return `/tenants/${tenantId}/blocks?block=${blockId}`;
+export function blockDetailPath(scopeId: number, blockId: number): string {
+  return `/scopes/${scopeId}/blocks?block=${blockId}`;
 }
 
 export function entityPath(
@@ -49,8 +49,8 @@ export function entityPath(
   if (!entity || !id) return undefined;
 
   if (entity === 'block') {
-    if (!context.tenantId) return undefined;
-    return blockDetailPath(context.tenantId, id);
+    if (!context.scopeId) return undefined;
+    return blockDetailPath(context.scopeId, id);
   }
 
   const root = ENTITY_ROOTS[entity];
@@ -58,6 +58,6 @@ export function entityPath(
 
   if (entity === 'data_source') return `${root}/${id}/files`;
   if (entity === 'infra') return `${root}/${id}/overview`;
-  if (entity === 'infra_tenant') return `${root}/${id}/blocks`;
+  if (entity === 'infra_scope') return `${root}/${id}/blocks`;
   return `${root}/${id}`;
 }

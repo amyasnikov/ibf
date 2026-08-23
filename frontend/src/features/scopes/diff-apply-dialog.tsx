@@ -18,7 +18,7 @@ import {
   jobHasDiff,
   jobLastLog,
 } from './diff-apply';
-import type { TenantJobController } from './job-controller';
+import type { ScopeJobController } from './job-controller';
 
 function argumentId(job: Job | undefined, name: string): number | undefined {
   const value = job?.arguments?.[name];
@@ -70,7 +70,7 @@ function DiffApplyDialog({
   onRestart,
   open,
 }: {
-  controller: TenantJobController;
+  controller: ScopeJobController;
   onClose: () => void;
   onRestart: () => void;
   open: boolean;
@@ -259,7 +259,7 @@ export function DiffApplyButton({
   disabled = false,
   selectedBlocks = [],
 }: {
-  controller: TenantJobController;
+  controller: ScopeJobController;
   disabled?: boolean;
   selectedBlocks?: { id: number; name: string }[];
 }) {

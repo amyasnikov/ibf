@@ -21,18 +21,18 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 )
 
-var infraTenantCaller = user.User{ID: 1, Username: "admin", IsSuperuser: true}
+var infraScopeCaller = user.User{ID: 1, Username: "admin", IsSuperuser: true}
 
-func TestInfraTenantService_Create(t *testing.T) {
+func TestInfraScopeService_Create(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	grantedToID := int64(20)
 	defaultProviderID := int64(40)
-	var created domaininfra.InfraTenant
+	var created domaininfra.InfraScope
 	var ownerChecked bool
-	uow := fakeInfraTenantUoW{
+	uow := fakeInfraScopeUoW{
 		infraRepo: fakeInfraRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 				return meta.NewMeta(domaininfra.Infra{
@@ -40,13 +40,13 @@ func TestInfraTenantService_Create(t *testing.T) {
 				}, now, now), nil
 			},
 		},
-		teamRepo: fakeTenantTeamRepo{
+		teamRepo: fakeScopeTeamRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 				assert.Equal(t, grantedToID, id)
 				return meta.NewMeta(team.Team{ID: id, ShortName: "APP"}, now, now), nil
 			},
 		},
-		providerRepo: fakeTenantProviderRepo{
+		providerRepo: fakeScopeProviderRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				assert.Equal(t, defaultProviderID, id)
 				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
@@ -54,29 +54,29 @@ func TestInfraTenantService_Create(t *testing.T) {
 				return item, nil
 			},
 		},
-		tenantRepo: fakeInfraTenantRepo{
+		scopeRepo: fakeInfraScopeRepo{
 			createFunc: func(
 				ctx context.Context,
 				gotGrantedToID *int64,
-				tenant domaininfra.InfraTenant,
-			) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				assert.Equal(t, int64(10), tenant.Infra.ID)
+				scope domaininfra.InfraScope,
+			) (meta.WithMeta[domaininfra.InfraScope], error) {
+				assert.Equal(t, int64(10), scope.Infra.ID)
 				assert.NotNil(t, gotGrantedToID)
 				assert.Equal(t, grantedToID, *gotGrantedToID)
-				assert.NotNil(t, tenant.DefaultProvider)
-				assert.Equal(t, defaultProviderID, tenant.DefaultProvider.ID)
-				tenant.ID = 30
-				created = tenant
-				result := meta.NewMeta(tenant, now, now)
+				assert.NotNil(t, scope.DefaultProvider)
+				assert.Equal(t, defaultProviderID, scope.DefaultProvider.ID)
+				scope.ID = 30
+				created = scope
+				result := meta.NewMeta(scope, now, now)
 				result.SetLink("GrantedTo", meta.Link{ID: grantedToID, Name: "APP"})
 				return result, nil
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
@@ -91,7 +91,7 @@ func TestInfraTenantService_Create(t *testing.T) {
 		},
 	)
 
-	res, err := svc.Create(ctx, infraTenantCaller, InfraTenantCreateRequest{
+	res, err := svc.Create(ctx, infraScopeCaller, InfraScopeCreateRequest{
 		InfraID:           10,
 		Name:              "prod",
 		Deduplicator:      "prd",
@@ -108,12 +108,12 @@ func TestInfraTenantService_Create(t *testing.T) {
 	assert.Equal(t, defaultProviderID, created.DefaultProvider.ID)
 }
 
-func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T) {
+func TestInfraScopeService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	uow := fakeInfraTenantUoW{
+	uow := fakeInfraScopeUoW{
 		infraRepo: fakeInfraRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 				return meta.NewMeta(domaininfra.Infra{
@@ -121,15 +121,15 @@ func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T
 				}, now, now), nil
 			},
 		},
-		tenantRepo: fakeInfraTenantRepo{},
+		scopeRepo: fakeInfraScopeRepo{},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	_, err := svc.Create(ctx, infraTenantCaller, InfraTenantCreateRequest{
+	_, err := svc.Create(ctx, infraScopeCaller, InfraScopeCreateRequest{
 		InfraID:      10,
 		Name:         "prod",
 		Deduplicator: "prd",
@@ -137,12 +137,12 @@ func TestInfraTenantService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T
 	meta.AssertValidationErrorContains(t, err, "must be 4 characters")
 }
 
-func TestInfraTenantService_List(t *testing.T) {
+func TestInfraScopeService_List(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	item := meta.NewMeta(domaininfra.InfraTenant{
+	item := meta.NewMeta(domaininfra.InfraScope{
 		ID:           30,
 		Name:         "prod",
 		Deduplicator: "prd",
@@ -150,23 +150,23 @@ func TestInfraTenantService_List(t *testing.T) {
 		State:        json.RawMessage(`{"serial":1}`),
 	}, now, now)
 	item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
 			countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 				return 1, nil
 			},
 			getListFunc: func(
 				ctx context.Context,
 				opts ...repository.QueryOption,
-			) ([]meta.WithMeta[domaininfra.InfraTenant], error) {
-				return []meta.WithMeta[domaininfra.InfraTenant]{item}, nil
+			) ([]meta.WithMeta[domaininfra.InfraScope], error) {
+				return []meta.WithMeta[domaininfra.InfraScope]{item}, nil
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
 	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(20))
@@ -180,7 +180,7 @@ func TestInfraTenantService_List(t *testing.T) {
 	assert.NotContains(t, string(data), `"state"`)
 }
 
-func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
+func TestInfraScopeService_GetByIDIncludesState(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -195,10 +195,10 @@ func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			uow := fakeInfraTenantUoW{
-				tenantRepo: fakeInfraTenantRepo{
-					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-						return meta.NewMeta(domaininfra.InfraTenant{
+			uow := fakeInfraScopeUoW{
+				scopeRepo: fakeInfraScopeRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+						return meta.NewMeta(domaininfra.InfraScope{
 							ID:           id,
 							Name:         "prod",
 							Deduplicator: "prd",
@@ -208,10 +208,10 @@ func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
 					},
 				},
 			}
-			svc := NewInfraTenantService(
-				fakeWithInfraTenantUoW(uow, nil),
-				fakeWithInfraTenantUoW(uow, nil),
-				fakeTenantAuthorizer{},
+			svc := NewInfraScopeService(
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeScopeAuthorizer{},
 			)
 
 			res, err := svc.GetByID(ctx, 30)
@@ -224,17 +224,17 @@ func TestInfraTenantService_GetByIDIncludesState(t *testing.T) {
 	}
 }
 
-func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
+func TestInfraScopeService_UpdateClearsGrant(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var gotGrantedToID *int64
-	var updatedFields []repository.InfraTenantField
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				item := meta.NewMeta(domaininfra.InfraTenant{
+	var updatedFields []repository.InfraScopeField
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				item := meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -246,8 +246,8 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
 				gotGrantedToID = grantedToID
 				updatedFields = fields
@@ -255,32 +255,32 @@ func TestInfraTenantService_UpdateClearsGrant(t *testing.T) {
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	var request InfraTenantUpdateRequest
+	var request InfraScopeUpdateRequest
 	assert.NoError(t, json.Unmarshal([]byte(`{"granted_to":null}`), &request))
 
-	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	err := svc.Update(ctx, infraScopeCaller, 30, request)
 	assert.NoError(t, err)
 	assert.Nil(t, gotGrantedToID)
-	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldGrantedTo}, updatedFields)
+	assert.Equal(t, []repository.InfraScopeField{repository.InfraScopeFieldGrantedTo}, updatedFields)
 }
 
-func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
+func TestInfraScopeService_UpdateSetsDefaultProvider(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	var gotDefaultProviderID int64
-	var updatedFields []repository.InfraTenantField
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	var updatedFields []repository.InfraScopeField
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -290,15 +290,15 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				gotDefaultProviderID = tenant.DefaultProvider.ID
+				gotDefaultProviderID = scope.DefaultProvider.ID
 				updatedFields = fields
 				return nil
 			},
 		},
-		providerRepo: fakeTenantProviderRepo{
+		providerRepo: fakeScopeProviderRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
 				item.SetLink("Infra", meta.Link{ID: 10, Name: "core"})
@@ -306,32 +306,32 @@ func TestInfraTenantService_UpdateSetsDefaultProvider(t *testing.T) {
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	var request InfraTenantUpdateRequest
+	var request InfraScopeUpdateRequest
 	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":40}`), &request))
 
-	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	err := svc.Update(ctx, infraScopeCaller, 30, request)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(40), gotDefaultProviderID)
-	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldDefaultProvider}, updatedFields)
+	assert.Equal(t, []repository.InfraScopeField{repository.InfraScopeFieldDefaultProvider}, updatedFields)
 }
 
-func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
+func TestInfraScopeService_UpdateClearsDefaultProvider(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	cleared := false
-	var updatedFields []repository.InfraTenantField
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	var updatedFields []repository.InfraScopeField
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:              id,
 					Name:            "prod",
 					Deduplicator:    "prd",
@@ -342,40 +342,40 @@ func TestInfraTenantService_UpdateClearsDefaultProvider(t *testing.T) {
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				cleared = tenant.DefaultProvider == nil
+				cleared = scope.DefaultProvider == nil
 				updatedFields = fields
 				return nil
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	var request InfraTenantUpdateRequest
+	var request InfraScopeUpdateRequest
 	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":null}`), &request))
 
-	err := svc.Update(ctx, infraTenantCaller, 30, request)
+	err := svc.Update(ctx, infraScopeCaller, 30, request)
 	assert.NoError(t, err)
 	assert.True(t, cleared)
-	assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldDefaultProvider}, updatedFields)
+	assert.Equal(t, []repository.InfraScopeField{repository.InfraScopeFieldDefaultProvider}, updatedFields)
 }
 
-func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *testing.T) {
+func TestInfraScopeService_UpdateRejectsDefaultProviderFromAnotherInfra(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	updated := false
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -385,14 +385,14 @@ func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *test
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
 				updated = true
 				return nil
 			},
 		},
-		providerRepo: fakeTenantProviderRepo{
+		providerRepo: fakeScopeProviderRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				item := meta.NewMeta(domainprovider.Provider{ID: id, Name: "aws-main"}, now, now)
 				item.SetLink("Infra", meta.Link{ID: 99, Name: "edge"})
@@ -400,29 +400,29 @@ func TestInfraTenantService_UpdateRejectsDefaultProviderFromAnotherInfra(t *test
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	var request InfraTenantUpdateRequest
+	var request InfraScopeUpdateRequest
 	assert.NoError(t, json.Unmarshal([]byte(`{"default_provider":40}`), &request))
 
-	err := svc.Update(ctx, infraTenantCaller, 30, request)
-	meta.AssertValidationErrorContains(t, err, "provider does not belong to tenant infra")
+	err := svc.Update(ctx, infraScopeCaller, 30, request)
+	meta.AssertValidationErrorContains(t, err, "provider does not belong to scope infra")
 	assert.False(t, updated)
 }
 
-func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
+func TestInfraScopeService_UpdateRejectsNoChanges(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -431,27 +431,27 @@ func TestInfraTenantService_UpdateRejectsNoChanges(t *testing.T) {
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{})
+	err := svc.Update(ctx, infraScopeCaller, 30, InfraScopeUpdateRequest{})
 	meta.AssertValidationErrorContains(t, err, "no changes")
 }
 
-func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
+func TestInfraScopeService_UpdateRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	updated := false
 	lockingJobID := int64(11)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -462,44 +462,44 @@ func TestInfraTenantService_UpdateRejectsLockedTenant(t *testing.T) {
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
 				updated = true
 				return nil
 			},
 		},
-		jobRepo: fakeInfraTenantJobRepo{
+		jobRepo: fakeInfraScopeJobRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
 	name := "dev"
 
-	err := svc.Update(ctx, infraTenantCaller, 30, InfraTenantUpdateRequest{Name: &name})
+	err := svc.Update(ctx, infraScopeCaller, 30, InfraScopeUpdateRequest{Name: &name})
 
 	assertEntityLockedError(t, err)
 	assert.False(t, updated)
 }
 
-func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
+func TestInfraScopeService_DeleteRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	deleted := false
 	lockingJobID := int64(11)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return meta.NewMeta(domaininfra.InfraTenant{
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
@@ -512,25 +512,25 @@ func TestInfraTenantService_DeleteRejectsLockedTenant(t *testing.T) {
 				return nil
 			},
 		},
-		jobRepo: fakeInfraTenantJobRepo{
+		jobRepo: fakeInfraScopeJobRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (domainjob.Job, error) {
 				return domainjob.Job{ID: id, Workflow: domainjob.WorkflowApplyPlanned}, nil
 			},
 		},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	err := svc.Delete(ctx, infraTenantCaller, 30)
+	err := svc.Delete(ctx, infraScopeCaller, 30)
 
 	assertEntityLockedError(t, err)
 	assert.False(t, deleted)
 }
 
-func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
+func TestInfraScopeService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -546,9 +546,9 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			repo := fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+			repo := fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 				},
 			}
 			var captured portsjobrunner.JobArgs
@@ -569,18 +569,18 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 				},
 			}
 			authorized := false
-			uow := fakeInfraTenantUoW{
-				tenantRepo: repo,
-				jobRunner:  runner,
-				permissionRepo: fakeTenantOwnerTeamRepo{
+			uow := fakeInfraScopeUoW{
+				scopeRepo: repo,
+				jobRunner: runner,
+				permissionRepo: fakeScopeOwnerTeamRepo{
 					ownerTeamID: 10, granteeTeamID: 20,
 				},
 			}
-			svc := NewInfraTenantService(
-				fakeWithInfraTenantUoW(uow, nil),
-				fakeWithInfraTenantUoW(uow, nil),
-				fakeTenantAuthorizer{
-					requireTenantGranteeFunc: func(
+			svc := NewInfraScopeService(
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeScopeAuthorizer{
+					requireScopeGranteeFunc: func(
 						ctx context.Context,
 						repo repository.PermissionRepository,
 						caller user.User,
@@ -594,7 +594,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 				},
 			)
 
-			res, err := svc.ScheduleCalcDiff(ctx, infraTenantCaller, 30, tc.blockIDs)
+			res, err := svc.ScheduleCalcDiff(ctx, infraScopeCaller, 30, tc.blockIDs)
 
 			assert.NoError(t, err)
 			assert.True(t, authorized)
@@ -604,7 +604,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 			assert.Equal(t, []int64{10, 20}, capturedOwnerTeams)
 			args, ok := captured.(*CalcDiffArgs)
 			require.True(t, ok)
-			assert.Equal(t, int64(30), args.TenantID)
+			assert.Equal(t, int64(30), args.ScopeID)
 			if tc.wantNil {
 				assert.Nil(t, args.BlockIDs)
 			} else {
@@ -614,7 +614,7 @@ func TestInfraTenantService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	}
 }
 
-func TestTenantJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
+func TestScopeJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
@@ -626,9 +626,9 @@ func TestTenantJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			teams, err := tenantJobOwnerTeams(
+			teams, err := scopeJobOwnerTeams(
 				context.Background(),
-				fakeTenantOwnerTeamRepo{ownerTeamID: 10, granteeTeamID: test.granteeID},
+				fakeScopeOwnerTeamRepo{ownerTeamID: 10, granteeTeamID: test.granteeID},
 				30,
 			)
 			assert.NoError(t, err)
@@ -637,14 +637,14 @@ func TestTenantJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
 	}
 }
 
-func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
+func TestInfraScopeService_ScheduleApplyPlanned(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	repo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+	repo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+			return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 		},
 	}
 	var captured portsjobrunner.JobArgs
@@ -658,40 +658,40 @@ func TestInfraTenantService_ScheduleApplyPlanned(t *testing.T) {
 			}, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{
-		tenantRepo: repo,
-		jobRunner:  runner,
-		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+	uow := fakeInfraScopeUoW{
+		scopeRepo: repo,
+		jobRunner: runner,
+		jobRepo: fakeInfraScopeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
 			return completedDiffJob(42, 30, []int64{10, 20}), nil
 		}},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	res, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
+	res, err := svc.ScheduleApplyPlanned(ctx, infraScopeCaller, 30, 42)
 
 	assert.NoError(t, err)
 	assert.Equal(t, int64(43), res.ID)
 	assert.Equal(t, string(domainjob.WorkflowApplyPlanned), res.Workflow)
 	args, ok := captured.(*ApplyArgs)
 	require.True(t, ok)
-	assert.Equal(t, int64(30), args.TenantID)
+	assert.Equal(t, int64(30), args.ScopeID)
 	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
 	assert.Equal(t, int64(42), args.PlanJobID)
 	assert.Equal(t, []byte("digest"), args.Digest)
 }
 
-func TestInfraTenantService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T) {
+func TestInfraScopeService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	repo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+	repo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+			return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 		},
 	}
 	ranJob := false
@@ -701,12 +701,12 @@ func TestInfraTenantService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T
 			return domainjob.Job{}, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{tenantRepo: repo, jobRunner: runner}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{
-			requireTenantGranteeFunc: func(
+	uow := fakeInfraScopeUoW{scopeRepo: repo, jobRunner: runner}
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{
+			requireScopeGranteeFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
 				caller user.User,
@@ -718,23 +718,23 @@ func TestInfraTenantService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T
 		},
 	)
 
-	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraScopeCaller, 30, 42)
 
 	assert.ErrorContains(t, err, "nope")
 	assert.False(t, ranJob)
 }
 
-func TestInfraTenantService_ScheduleApplyPlannedRejectsLockedTenant(t *testing.T) {
+func TestInfraScopeService_ScheduleApplyPlannedRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
 	lockingJobID := int64(11)
-	repo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+	repo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+			return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 		},
-		lockForScheduleFunc: func(ctx context.Context, tenantID int64) (*int64, error) {
+		lockForScheduleFunc: func(ctx context.Context, scopeID int64) (*int64, error) {
 			return &lockingJobID, nil
 		},
 	}
@@ -745,33 +745,33 @@ func TestInfraTenantService_ScheduleApplyPlannedRejectsLockedTenant(t *testing.T
 			return domainjob.Job{}, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{
-		tenantRepo: repo,
-		jobRunner:  runner,
-		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+	uow := fakeInfraScopeUoW{
+		scopeRepo: repo,
+		jobRunner: runner,
+		jobRepo: fakeInfraScopeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
 			return completedDiffJob(42, 30, nil), nil
 		}},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraScopeCaller, 30, 42)
 
 	assertEntityLockedError(t, err)
 	assert.False(t, ranJob)
 }
 
-func TestInfraTenantService_ScheduleApplyPlannedPropagatesJobRunnerError(t *testing.T) {
+func TestInfraScopeService_ScheduleApplyPlannedPropagatesJobRunnerError(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	repo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+	repo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+			return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 		},
 	}
 	runner := fakeJobRunner{
@@ -779,20 +779,20 @@ func TestInfraTenantService_ScheduleApplyPlannedPropagatesJobRunnerError(t *test
 			return domainjob.Job{}, errors.New("runner failed")
 		},
 	}
-	uow := fakeInfraTenantUoW{
-		tenantRepo: repo,
-		jobRunner:  runner,
-		jobRepo: fakeInfraTenantJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+	uow := fakeInfraScopeUoW{
+		scopeRepo: repo,
+		jobRunner: runner,
+		jobRepo: fakeInfraScopeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
 			return completedDiffJob(42, 30, nil), nil
 		}},
 	}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{},
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
 	)
 
-	_, err := svc.ScheduleApplyPlanned(ctx, infraTenantCaller, 30, 42)
+	_, err := svc.ScheduleApplyPlanned(ctx, infraScopeCaller, 30, 42)
 
 	assert.ErrorContains(t, err, "runner failed")
 }
@@ -815,7 +815,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 			name: "not a diff",
 			job:  domainjob.Job{ID: 42, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusCompleted},
 		},
-		{name: "wrong tenant", job: completedDiffJob(42, 31, nil)},
+		{name: "wrong scope", job: completedDiffJob(42, 31, nil)},
 		{name: "malformed output", job: func() domainjob.Job {
 			job := valid
 			job.Output = []byte(`{`)
@@ -831,7 +831,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := plannedApplyArgs(context.Background(), fakeInfraTenantJobRepo{
+			_, err := plannedApplyArgs(context.Background(), fakeInfraScopeJobRepo{
 				getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
 					return tc.job, tc.err
 				},
@@ -841,8 +841,8 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 	}
 }
 
-func completedDiffJob(id, tenantID int64, blockIDs []int64) domainjob.Job {
-	args, _ := json.Marshal(CalcDiffArgs{TenantID: tenantID, BlockIDs: blockIDs})
+func completedDiffJob(id, scopeID int64, blockIDs []int64) domainjob.Job {
+	args, _ := json.Marshal(CalcDiffArgs{ScopeID: scopeID, BlockIDs: blockIDs})
 	output, _ := json.Marshal(DiffJobOutput{Digest: []byte("digest")})
 	return domainjob.Job{
 		ID:        id,

@@ -11,7 +11,7 @@ const (
 	EntityTypeProviderType  EntityType = "provider_type"
 	EntityTypeProvider      EntityType = "provider"
 	EntityTypeBlockTemplate EntityType = "block_template"
-	EntityTypeInfraTenant   EntityType = "infra_tenant"
+	EntityTypeInfraScope    EntityType = "infra_scope"
 	EntityTypeBlock         EntityType = "block"
 	EntityTypeJob           EntityType = "job"
 )

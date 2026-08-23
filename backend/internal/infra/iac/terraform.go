@@ -71,12 +71,12 @@ func NewTerraformAdapter(
 	}, nil
 }
 
-func (a *TerraformAdapter) withTenantProject(
+func (a *TerraformAdapter) withScopeProject(
 	ctx context.Context,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	fn func(tf *tfexec.Terraform) error,
 ) error {
-	moduleSources, err := a.materializeTerraformModules(ctx, tenant)
+	moduleSources, err := a.materializeTerraformModules(ctx, scope)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (a *TerraformAdapter) withTenantProject(
 	}
 	defer os.RemoveAll(tmpDir)
 
-	if err := writeTerraformWorkspace(tmpDir, tenant, moduleSources); err != nil {
+	if err := writeTerraformWorkspace(tmpDir, scope, moduleSources); err != nil {
 		return err
 	}
 
@@ -104,16 +104,16 @@ func (a *TerraformAdapter) withTenantProject(
 		}
 		return fmt.Errorf("terraform state pull: %w", err)
 	}
-	tenant.State = []byte(state)
+	scope.State = []byte(state)
 	return fnErr
 }
 
 func (a *TerraformAdapter) materializeTerraformModules(
 	ctx context.Context,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 ) (map[terraformModuleKey]string, error) {
 	moduleSources := map[terraformModuleKey]string{}
-	for blk := range tenant.GetBlocks() {
+	for blk := range scope.GetBlocks() {
 		module := blk.Template.Module
 		key := newTerraformModuleKey(module)
 		if _, ok := moduleSources[key]; ok {
@@ -136,21 +136,21 @@ func (a *TerraformAdapter) materializeTerraformModules(
 
 func (a *TerraformAdapter) GetDiff(
 	ctx context.Context,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	blockIDs []int64,
 ) (portsiac.Diff, error) {
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return portsiac.Diff{Format: portsiac.DiffFormatTFPlan}, nil
 	}
-	targets, err := terraformTargets(tenant, blockIDs)
+	targets, err := terraformTargets(scope, blockIDs)
 	if err != nil {
 		return portsiac.Diff{}, err
 	}
 
 	var diff portsiac.Diff
-	if err := a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
+	if err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
 		var planErr error
-		diff, _, planErr = a.plan(ctx, tf, tenant, targets)
+		diff, _, planErr = a.plan(ctx, tf, scope, targets)
 		return planErr
 	}); err != nil {
 		return portsiac.Diff{}, err
@@ -158,16 +158,16 @@ func (a *TerraformAdapter) GetDiff(
 	return diff, nil
 }
 
-func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error {
+func (a *TerraformAdapter) Apply(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) error {
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return nil
 	}
-	targets, err := terraformTargets(tenant, blockIDs)
+	targets, err := terraformTargets(scope, blockIDs)
 	if err != nil {
 		return err
 	}
 
-	return a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
+	return a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
 		opts := make([]tfexec.ApplyOption, 0, len(targets))
 		for _, target := range targets {
 			opts = append(opts, tfexec.Target(target))
@@ -178,19 +178,19 @@ func (a *TerraformAdapter) Apply(ctx context.Context, tenant *infra.FullInfraTen
 
 func (a *TerraformAdapter) ApplyVerified(
 	ctx context.Context,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	blockIDs []int64,
 	expectedDigest []byte,
 ) error {
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return nil
 	}
-	targets, err := terraformTargets(tenant, blockIDs)
+	targets, err := terraformTargets(scope, blockIDs)
 	if err != nil {
 		return err
 	}
-	return a.withTenantProject(ctx, tenant, func(tf *tfexec.Terraform) error {
-		diff, planPath, err := a.plan(ctx, tf, tenant, targets)
+	return a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
+		diff, planPath, err := a.plan(ctx, tf, scope, targets)
 		if err != nil {
 			return err
 		}
@@ -204,7 +204,7 @@ func (a *TerraformAdapter) ApplyVerified(
 func (a *TerraformAdapter) plan(
 	ctx context.Context,
 	tf *tfexec.Terraform,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	targets []string,
 ) (portsiac.Diff, string, error) {
 	planPath := filepath.Join(tf.WorkingDir(), "tfplan")
@@ -233,7 +233,7 @@ func (a *TerraformAdapter) plan(
 		HasDiff:     hasDiff,
 		Text:        text,
 		Digest:      digest,
-		DirtyBlocks: dirtyBlockIDs(tenant, plan),
+		DirtyBlocks: dirtyBlockIDs(scope, plan),
 	}, planPath, nil
 }
 

@@ -86,21 +86,21 @@ func ConflictIfLocked(
 	return meta.LockedError(entity, entityID, lockedByJob)
 }
 
-func RejectInfraTenantLocked(
+func RejectInfraScopeLocked(
 	ctx context.Context,
-	tenantRepo repository.InfraTenantRepository,
+	scopeRepo repository.InfraScopeRepository,
 	jobRepo repository.JobRepository,
-	tenantID int64,
+	scopeID int64,
 ) error {
-	item, err := tenantRepo.GetByID(ctx, tenantID)
+	item, err := scopeRepo.GetByID(ctx, scopeID)
 	if err != nil {
 		return err
 	}
 	return ConflictIfLocked(
 		ctx,
 		jobRepo,
-		meta.EntityTypeInfraTenant,
-		tenantID,
+		meta.EntityTypeInfraScope,
+		scopeID,
 		item.Obj.LockedByJob,
 	)
 }

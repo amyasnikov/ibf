@@ -14,6 +14,6 @@ type BlockRepr struct {
 	ID       int64          `json:"id"`
 	Name     string         `json:"name"`
 	Template meta.Link      `json:"template"`
-	Tenant   meta.Link      `json:"tenant"`
+	Scope    meta.Link      `json:"scope"`
 	Values   map[string]any `json:"values"`
 }

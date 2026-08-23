@@ -35,7 +35,7 @@ func (s *DataFileAuthAPISuite) SetupTest() {
 		"infra_data_sources",
 		"data_files",
 		"data_sources",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"team_users",
 		"teams",
@@ -56,7 +56,7 @@ func (s *DataFileAuthAPISuite) SetupTest() {
 	s.otherDataSrcID = s.createDataSource(s.ownerTeamID, "other")
 	s.fileID = s.createDataFile(s.dataSourceID, "main.tf", []byte("resource {}"))
 
-	s.createInfraTenant(s.infraID, s.granteeTeamID)
+	s.createInfraScope(s.infraID, s.granteeTeamID)
 	s.createBlockTemplateViaAPI(s.infraID, s.dataSourceID)
 }
 
@@ -152,9 +152,9 @@ func (s *DataFileAuthAPISuite) createDataFile(dataSourceID int64, path string, d
 	return id
 }
 
-func (s *DataFileAuthAPISuite) createInfraTenant(infraID, granteeTeamID int64) {
+func (s *DataFileAuthAPISuite) createInfraScope(infraID, granteeTeamID int64) {
 	_, err := s.Pool.Exec(s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)
 		 VALUES ($1, $2, $3, $4)`,
 		infraID, "prod", "prd", granteeTeamID,
 	)

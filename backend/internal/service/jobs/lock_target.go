@@ -14,7 +14,7 @@ func entityReleaser(job domainjob.Job) (lockReleaser, error) {
 	var args struct {
 		DataSourceID   int64 `json:"data_source_id"`
 		ProviderTypeID int64 `json:"provider_type_id"`
-		TenantID       int64 `json:"tenant_id"`
+		ScopeID        int64 `json:"scope_id"`
 	}
 	if err := job.UnmarshalArgs(&args); err != nil {
 		return nil, fmt.Errorf("unmarshal job arguments: %w", err)
@@ -30,7 +30,7 @@ func entityReleaser(job domainjob.Job) (lockReleaser, error) {
 		}, nil
 	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApplyPlanned:
 		return func(ctx context.Context, uow JobUoW) error {
-			return joblock.Release(ctx, joblock.InfraTenantLocker(uow.InfraTenantRepo()), args.TenantID, job.ID)
+			return joblock.Release(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), args.ScopeID, job.ID)
 		}, nil
 	default:
 		return nil, fmt.Errorf("cannot cancel unknown job workflow: %s", job.Workflow)

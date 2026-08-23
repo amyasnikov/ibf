@@ -7,7 +7,7 @@ type DataSourceField string
 type ProviderTypeField string
 type ProviderField string
 type InfraField string
-type InfraTenantField string
+type InfraScopeField string
 type BlockTemplateField string
 type BlockField string
 type JobField string
@@ -41,11 +41,11 @@ var (
 	InfraFieldDedupIsSuffix InfraField = "dedup_is_suffix"
 	InfraFieldDedupLength   InfraField = "dedup_length"
 
-	InfraTenantFieldName            InfraTenantField = "name"
-	InfraTenantFieldDeduplicator    InfraTenantField = "deduplicator"
-	InfraTenantFieldGrantedTo       InfraTenantField = "granted_to"
-	InfraTenantFieldDefaultProvider InfraTenantField = "default_provider_id"
-	InfraTenantFieldState           InfraTenantField = "state"
+	InfraScopeFieldName            InfraScopeField = "name"
+	InfraScopeFieldDeduplicator    InfraScopeField = "deduplicator"
+	InfraScopeFieldGrantedTo       InfraScopeField = "granted_to"
+	InfraScopeFieldDefaultProvider InfraScopeField = "default_provider_id"
+	InfraScopeFieldState           InfraScopeField = "state"
 
 	JobFieldStatus     JobField = "status"
 	JobFieldLogs       JobField = "logs"
@@ -110,12 +110,12 @@ var AllInfraUpdateFields []InfraField = []InfraField{
 	InfraFieldDedupLength,
 }
 
-var AllInfraTenantUpdateFields []InfraTenantField = []InfraTenantField{
-	InfraTenantFieldName,
-	InfraTenantFieldDeduplicator,
-	InfraTenantFieldGrantedTo,
-	InfraTenantFieldDefaultProvider,
-	InfraTenantFieldState,
+var AllInfraScopeUpdateFields []InfraScopeField = []InfraScopeField{
+	InfraScopeFieldName,
+	InfraScopeFieldDeduplicator,
+	InfraScopeFieldGrantedTo,
+	InfraScopeFieldDefaultProvider,
+	InfraScopeFieldState,
 }
 
 var AllBlockTemplateUpdateFields []BlockTemplateField = []BlockTemplateField{

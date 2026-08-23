@@ -93,7 +93,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
-	c.addInfraTenants(protected, pool, riverClient, authorizer)
+	c.addInfraScopes(protected, pool, riverClient, authorizer)
 	c.addProviderTypes(protected, pool, riverClient, authorizer)
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
@@ -244,14 +244,14 @@ func (c WebServerConfig) addInfras(
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addInfraTenants(
+func (c WebServerConfig) addInfraScopes(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) {
-	svc := c.buildInfraTenantService(pool, riverClient, authorizer)
-	ctrl := rest.NewInfraTenantController(svc)
+	svc := c.buildInfraScopeService(pool, riverClient, authorizer)
+	ctrl := rest.NewInfraScopeController(svc)
 	ctrl.Register(r)
 }
 
@@ -299,14 +299,14 @@ func (c WebServerConfig) addBlocks(
 	})
 
 	var blockSvc *svcblock.BlockService
-	clientFactory := func(infraID, tenantID int64, queryLimit int) api.APIClient {
+	clientFactory := func(infraID, scopeID int64, queryLimit int) api.APIClient {
 		return restclient.New(restclient.Config{
 			CurrentInfraID:       infraID,
-			CurrentTenantID:      tenantID,
+			CurrentScopeID:       scopeID,
 			QueryLimit:           uint(queryLimit),
 			BlockService:         blockSvc,
 			BlockTemplateService: c.buildBlockTemplateService(pool, authorizer),
-			TenantService:        c.buildInfraTenantService(pool, nil, authorizer),
+			ScopeService:         c.buildInfraScopeService(pool, nil, authorizer),
 			InfraService:         c.buildInfraService(pool, authorizer),
 			ProviderService:      c.buildProviderService(pool, authorizer),
 			ProviderTypeService:  c.buildProviderTypeService(pool, nil, authorizer),
@@ -336,18 +336,18 @@ func (c WebServerConfig) buildInfraService(
 	return svcinfra.NewInfraService(withReadUoW, withWriteUoW, authorizer)
 }
 
-func (c WebServerConfig) buildInfraTenantService(
+func (c WebServerConfig) buildInfraScopeService(
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
-) *svcinfra.InfraTenantService {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+) *svcinfra.InfraScopeService {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcinfra.InfraScopeUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraTenantUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcinfra.InfraScopeUoW {
 		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
-	return svcinfra.NewInfraTenantService(withReadUoW, withWriteUoW, authorizer)
+	return svcinfra.NewInfraScopeService(withReadUoW, withWriteUoW, authorizer)
 }
 
 func (c WebServerConfig) buildProviderService(

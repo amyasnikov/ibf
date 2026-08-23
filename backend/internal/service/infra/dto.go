@@ -43,7 +43,7 @@ type InfraBrief struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
-	TenantCount   int       `json:"tenant_count"`
+	ScopeCount    int       `json:"scope_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -53,7 +53,7 @@ type Infra struct {
 	Description string `json:"description"`
 }
 
-type InfraTenantCreateRequest struct {
+type InfraScopeCreateRequest struct {
 	InfraID           int64  `json:"infra"            binding:"required,gt=0"`
 	Name              string `json:"name"             binding:"required"`
 	Deduplicator      string `json:"deduplicator"     binding:"required"`
@@ -61,28 +61,28 @@ type InfraTenantCreateRequest struct {
 	DefaultProviderID *int64 `json:"default_provider" binding:"omitempty,gt=0"`
 }
 
-type InfraTenantCreateResponse struct {
+type InfraScopeCreateResponse struct {
 	ID    int64     `json:"id"`
 	Infra meta.Link `json:"infra"`
 	Name  string    `json:"name"`
 }
 
-type InfraTenantUpdateRequest struct {
+type InfraScopeUpdateRequest struct {
 	Name            *string               `json:"name"`
 	Deduplicator    *string               `json:"deduplicator"`
 	GrantedTo       service.OptionalInt64 `json:"granted_to"`
 	DefaultProvider service.OptionalInt64 `json:"default_provider"`
 }
 
-type InfraTenantApplyRequest struct {
+type InfraScopeApplyRequest struct {
 	BlockIDs []int64 `json:"block_ids" binding:"omitempty,dive,gt=0"`
 }
 
-type InfraTenantApplyPlannedRequest struct {
+type InfraScopeApplyPlannedRequest struct {
 	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
 }
 
-type InfraTenantBrief struct {
+type InfraScopeBrief struct {
 	ID              int64     `json:"id"`
 	Infra           meta.Link `json:"infra"`
 	GrantedTo       meta.Link `json:"granted_to"`
@@ -94,8 +94,8 @@ type InfraTenantBrief struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-type InfraTenant struct {
-	InfraTenantBrief
+type InfraScope struct {
+	InfraScopeBrief
 	State json.RawMessage `json:"state" swaggertype:"object"`
 }
 
@@ -109,7 +109,7 @@ type DiffJobOutput struct {
 
 type CalcDiffArgs struct {
 	JobID    int64   `json:"job_id,omitempty"`
-	TenantID int64   `json:"tenant_id"`
+	ScopeID  int64   `json:"scope_id"`
 	BlockIDs []int64 `json:"block_ids"`
 }
 
@@ -123,7 +123,7 @@ func (a *CalcDiffArgs) SetJobID(id int64) {
 
 type ApplyArgs struct {
 	JobID     int64   `json:"job_id,omitempty"`
-	TenantID  int64   `json:"tenant_id"`
+	ScopeID   int64   `json:"scope_id"`
 	BlockIDs  []int64 `json:"block_ids"`
 	PlanJobID int64   `json:"plan_job_id"`
 	Digest    []byte  `json:"digest"`

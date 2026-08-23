@@ -9,7 +9,7 @@ import type {
   BlockCreate,
   BlockBrief,
   BlockUpdate,
-  Tenant,
+  Scope,
 } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
@@ -36,11 +36,11 @@ import {
   listProviderOptions,
   listTemplateOptions,
   templateKeys,
-  tenantKeys,
+  scopeKeys,
   updateBlock,
 } from './api';
 import { DiffApplyButton } from './diff-apply-dialog';
-import type { TenantJobController } from './job-controller';
+import type { ScopeJobController } from './job-controller';
 import {
   blockStatusTone,
   blockFieldValue,
@@ -50,7 +50,7 @@ import {
   positiveInteger,
   sameBlockValues,
   type FormField,
-  type TenantRole,
+  type ScopeRole,
 } from './model';
 
 type RelationPickerProps = {
@@ -60,7 +60,7 @@ type RelationPickerProps = {
   id: string;
   infraId: number;
   onChange: (value: unknown) => void;
-  tenantId: number;
+  scopeId: number;
   value: unknown;
 };
 
@@ -88,7 +88,7 @@ async function loadRelationOptions(
     }));
   }
   const result = await listBlocks(
-    props.tenantId,
+    props.scopeId,
     { ...params, blockTemplate: props.field.block_template },
     signal,
   );
@@ -101,7 +101,7 @@ async function loadRelationOptions(
 }
 
 function RelationPicker(props: RelationPickerProps) {
-  const { disabled, field, id, infraId, onChange, tenantId, value } = props;
+  const { disabled, field, id, infraId, onChange, scopeId, value } = props;
   const selected =
     typeof value === 'number' ? value : Number(value) || undefined;
   const providerType =
@@ -122,7 +122,7 @@ function RelationPicker(props: RelationPickerProps) {
       placeholder={`Select ${label.toLowerCase()}`}
       queryKey={[
         field.type === 'provider' ? 'providers' : 'blocks',
-        field.type === 'provider' ? infraId : tenantId,
+        field.type === 'provider' ? infraId : scopeId,
         providerType ?? blockTemplate ?? 0,
       ]}
       required={field.mode === 'required'}
@@ -143,7 +143,7 @@ function FieldControl({
   id,
   infraId,
   onChange,
-  tenantId,
+  scopeId,
   value,
 }: {
   currentBlockId?: number;
@@ -152,7 +152,7 @@ function FieldControl({
   id: string;
   infraId: number;
   onChange: (value: unknown) => void;
-  tenantId: number;
+  scopeId: number;
   value: unknown;
 }) {
   const required = field.mode === 'required';
@@ -229,7 +229,7 @@ function FieldControl({
       id={id}
       infraId={infraId}
       onChange={onChange}
-      tenantId={tenantId}
+      scopeId={scopeId}
       value={value}
     />
   );
@@ -271,14 +271,14 @@ function BlockFormDialog({
   infraId,
   initialReadOnly = false,
   onClose,
-  tenantId,
+  scopeId,
 }: {
   block?: Block;
   canEdit?: boolean;
   infraId: number;
   initialReadOnly?: boolean;
   onClose: () => void;
-  tenantId: number;
+  scopeId: number;
 }) {
   const queryClient = useQueryClient();
   const [readOnly, setReadOnly] = useState(initialReadOnly);
@@ -317,13 +317,13 @@ function BlockFormDialog({
         block_template: effectiveTemplateId,
         values: nextValues,
       };
-      return createBlock(tenantId, body);
+      return createBlock(scopeId, body);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      await queryClient.invalidateQueries({ queryKey: scopeKeys.all });
       if (block?.id) {
         await queryClient.invalidateQueries({
-          queryKey: tenantKeys.block(block.id),
+          queryKey: scopeKeys.block(block.id),
         });
       }
       onClose();
@@ -437,7 +437,7 @@ function BlockFormDialog({
                         [field.name]: next,
                       }))
                     }
-                    tenantId={tenantId}
+                    scopeId={scopeId}
                     value={value}
                   />
                 </div>
@@ -520,17 +520,17 @@ function BlockDetailDialog({
   infraId,
   initialReadOnly = true,
   onClose,
-  tenantId,
+  scopeId,
 }: {
   blockId: number;
   canEdit: boolean;
   infraId: number;
   initialReadOnly?: boolean;
   onClose: () => void;
-  tenantId: number;
+  scopeId: number;
 }) {
   const block = useQuery({
-    queryKey: tenantKeys.block(blockId),
+    queryKey: scopeKeys.block(blockId),
     queryFn: () => getBlock(blockId),
     retry: false,
   });
@@ -575,29 +575,29 @@ function BlockDetailDialog({
       infraId={infraId}
       initialReadOnly={initialReadOnly}
       onClose={onClose}
-      tenantId={tenantId}
+      scopeId={scopeId}
     />
   );
 }
 
 type LocalBlockDialog = { type: 'create' } | { type: 'edit'; blockId: number };
 
-export function TenantBlocksPanel({
+export function ScopeBlocksPanel({
   infraId,
   job,
   role,
-  tenant,
+  scope,
 }: {
   infraId: number;
-  job: TenantJobController;
-  role: TenantRole;
-  tenant: Tenant;
+  job: ScopeJobController;
+  role: ScopeRole;
+  scope: Scope;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<BlockBrief>();
-  const tenantId = tenant.id!;
+  const scopeId = scope.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
   const q = searchParams.get('q') ?? '';
@@ -605,8 +605,8 @@ export function TenantBlocksPanel({
   const detailBlockId = positiveInteger(searchParams.get('block'));
   const params = { page, size, q, sort };
   const blocks = useQuery({
-    queryKey: tenantKeys.blocks(tenantId, params),
-    queryFn: () => listBlocks(tenantId, params),
+    queryKey: scopeKeys.blocks(scopeId, params),
+    queryFn: () => listBlocks(scopeId, params),
     retry: false,
   });
   const permitted = canOperate(role);
@@ -725,7 +725,7 @@ export function TenantBlocksPanel({
             title={
               permitted
                 ? job.isActive
-                  ? 'A tenant job is running'
+                  ? 'A scope job is running'
                   : 'Edit Resource Block'
                 : 'Your role cannot edit Resource Blocks'
             }
@@ -741,7 +741,7 @@ export function TenantBlocksPanel({
             title={
               permitted
                 ? job.isActive
-                  ? 'A tenant job is running'
+                  ? 'A scope job is running'
                   : 'Delete Resource Block'
                 : 'Your role cannot delete Resource Blocks'
             }
@@ -827,7 +827,7 @@ export function TenantBlocksPanel({
           <>
             <ServerTable
               columns={columns}
-              emptyDescription="Add a Resource Block to begin configuring this tenant."
+              emptyDescription="Add a Resource Block to begin configuring this scope."
               emptyTitle="No Resource Blocks"
               items={blocks.data.items ?? []}
               onSort={(value) => updateParams({ sort: value, page: 1 })}
@@ -847,7 +847,7 @@ export function TenantBlocksPanel({
         <BlockFormDialog
           infraId={infraId}
           onClose={closeBlockDialog}
-          tenantId={tenantId}
+          scopeId={scopeId}
         />
       ) : null}
       {localDialog?.type === 'edit' ? (
@@ -857,7 +857,7 @@ export function TenantBlocksPanel({
           infraId={infraId}
           initialReadOnly={false}
           onClose={closeBlockDialog}
-          tenantId={tenantId}
+          scopeId={scopeId}
         />
       ) : null}
       {detailBlockId !== undefined && localDialog === null ? (
@@ -866,12 +866,12 @@ export function TenantBlocksPanel({
           canEdit={permitted && !job.isActive}
           infraId={infraId}
           onClose={closeBlockDialog}
-          tenantId={tenantId}
+          scopeId={scopeId}
         />
       ) : null}
       {deleting?.id ? (
         <DeletePreviewDialog
-          invalidate={[tenantKeys.all]}
+          invalidate={[scopeKeys.all]}
           onClose={() => setDeleting(undefined)}
           onDeleted={() => {
             setSelected((current) => {

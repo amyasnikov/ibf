@@ -22,20 +22,20 @@ import {
   InfraProvidersPage,
   InfraProviderTypesPage,
   InfraSettingsPage,
-  InfraTenantsPage,
+  InfraScopesPage,
   ProviderDetailPage,
   ProviderTypeDetailPage,
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
 import { ProfilePage } from '../features/profile';
 import {
-  AvailableTenantsPage,
-  TenantBlocksPage,
-  TenantDiffRedirect,
-  TenantListPage,
-  TenantSettingsPage,
-  TenantStatePage,
-} from '../features/tenants';
+  AvailableScopesPage,
+  ScopeBlocksPage,
+  ScopeDiffRedirect,
+  ScopeListPage,
+  ScopeSettingsPage,
+  ScopeStatePage,
+} from '../features/scopes';
 import { PlaceholderPage } from '../pages/placeholder-page';
 
 export const router = createBrowserRouter([
@@ -46,20 +46,20 @@ export const router = createBrowserRouter([
   {
     element: <AuthenticatedLayout />,
     children: [
-      { index: true, element: <AvailableTenantsPage /> },
+      { index: true, element: <AvailableScopesPage /> },
       { path: 'profile', element: <ProfilePage /> },
-      { path: 'tenants', element: <TenantListPage /> },
+      { path: 'scopes', element: <ScopeListPage /> },
       {
-        path: 'tenants/:tenantId',
+        path: 'scopes/:scopeId',
         element: <Navigate replace to="blocks" />,
       },
-      { path: 'tenants/:tenantId/blocks', element: <TenantBlocksPage /> },
+      { path: 'scopes/:scopeId/blocks', element: <ScopeBlocksPage /> },
       {
-        path: 'tenants/:tenantId/diff',
-        element: <TenantDiffRedirect />,
+        path: 'scopes/:scopeId/diff',
+        element: <ScopeDiffRedirect />,
       },
-      { path: 'tenants/:tenantId/state', element: <TenantStatePage /> },
-      { path: 'tenants/:tenantId/settings', element: <TenantSettingsPage /> },
+      { path: 'scopes/:scopeId/state', element: <ScopeStatePage /> },
+      { path: 'scopes/:scopeId/settings', element: <ScopeSettingsPage /> },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:jobId', element: <JobDetailPage /> },
       { path: 'infras', element: <InfraListPage /> },
@@ -69,7 +69,7 @@ export const router = createBrowserRouter([
         element: <Navigate replace to="overview" />,
       },
       { path: 'infras/:infraId/overview', element: <InfraOverviewPage /> },
-      { path: 'infras/:infraId/tenants', element: <InfraTenantsPage /> },
+      { path: 'infras/:infraId/scopes', element: <InfraScopesPage /> },
       {
         path: 'infras/:infraId/block-templates',
         element: <InfraBlockTemplatesPage />,

@@ -23,9 +23,9 @@ type fakeBlockRepo struct {
 	getByIDFunc                  func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error)
 	existFunc                    func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 	existWithOptsFunc            func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
-	findCircularDependenciesFunc func(ctx context.Context, tenantID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
-	createFunc                   func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
-	updateFunc                   func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error
+	findCircularDependenciesFunc func(ctx context.Context, scopeID int64, sourceID int64, targetIDs mapset.Set[int64]) (mapset.Set[int64], error)
+	createFunc                   func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error)
+	updateFunc                   func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error
 	bulkUpdateFunc               func(ctx context.Context, blocks []domblock.Block, fields ...repository.BlockField) error
 	getDeletePreviewFunc         func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                   func(ctx context.Context, id int64) error
@@ -83,35 +83,35 @@ func (f fakeBlockRepo) Exist(
 
 func (f fakeBlockRepo) FindCircularDependencies(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	sourceID int64,
 	targetIDs mapset.Set[int64],
 ) (mapset.Set[int64], error) {
 	if f.findCircularDependenciesFunc != nil {
-		return f.findCircularDependenciesFunc(ctx, tenantID, sourceID, targetIDs)
+		return f.findCircularDependenciesFunc(ctx, scopeID, sourceID, targetIDs)
 	}
 	panic("FindCircularDependencies not implemented")
 }
 
 func (f fakeBlockRepo) Create(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	b domblock.Block,
 ) (meta.WithMeta[domblock.Block], error) {
 	if f.createFunc != nil {
-		return f.createFunc(ctx, tenantID, b)
+		return f.createFunc(ctx, scopeID, b)
 	}
 	panic("Create not implemented")
 }
 
 func (f fakeBlockRepo) Update(
 	ctx context.Context,
-	tenantID int64,
+	scopeID int64,
 	b domblock.Block,
 	fields ...repository.BlockField,
 ) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, tenantID, b, fields...)
+		return f.updateFunc(ctx, scopeID, b, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -202,84 +202,84 @@ func (f fakeProviderRepo) Exist(
 	panic("Exist not implemented")
 }
 
-type fakeInfraTenantRepo struct {
-	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraTenant], error)
+type fakeInfraScopeRepo struct {
+	getByIDFunc            func(ctx context.Context, id int64) (meta.WithMeta[infra.InfraScope], error)
 	lockForScheduleFunc    func(ctx context.Context, id int64) (*int64, error)
 	setLockedByJobIDFunc   func(ctx context.Context, id, jobID int64) error
 	clearLockedByJobIDFunc func(ctx context.Context, id, jobID int64) (bool, error)
 }
 
-func (f fakeInfraTenantRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+func (f fakeInfraScopeRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	panic("Count not implemented")
 }
 
-func (f fakeInfraTenantRepo) GetList(
+func (f fakeInfraScopeRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (repository.PaginatedList[meta.WithMeta[infra.InfraTenant]], error) {
+) (repository.PaginatedList[meta.WithMeta[infra.InfraScope]], error) {
 	panic("GetList not implemented")
 }
 
-func (f fakeInfraTenantRepo) GetByID(
+func (f fakeInfraScopeRepo) GetByID(
 	ctx context.Context,
 	id int64,
-) (meta.WithMeta[infra.InfraTenant], error) {
+) (meta.WithMeta[infra.InfraScope], error) {
 	if f.getByIDFunc != nil {
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
 }
 
-func (f fakeInfraTenantRepo) GetFullByID(
+func (f fakeInfraScopeRepo) GetFullByID(
 	ctx context.Context,
 	id int64,
-) (infra.FullInfraTenant, error) {
+) (infra.FullInfraScope, error) {
 	panic("GetFullByID not implemented")
 }
 
-func (f fakeInfraTenantRepo) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+func (f fakeInfraScopeRepo) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
 	if f.lockForScheduleFunc != nil {
 		return f.lockForScheduleFunc(ctx, id)
 	}
 	return nil, nil
 }
 
-func (f fakeInfraTenantRepo) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
+func (f fakeInfraScopeRepo) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
 	if f.setLockedByJobIDFunc != nil {
 		return f.setLockedByJobIDFunc(ctx, id, jobID)
 	}
 	return nil
 }
 
-func (f fakeInfraTenantRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
 	if f.clearLockedByJobIDFunc != nil {
 		return f.clearLockedByJobIDFunc(ctx, id, jobID)
 	}
 	return true, nil
 }
 
-func (f fakeInfraTenantRepo) Create(
+func (f fakeInfraScopeRepo) Create(
 	ctx context.Context,
 	grantedToID *int64,
-	t infra.InfraTenant,
-) (meta.WithMeta[infra.InfraTenant], error) {
+	t infra.InfraScope,
+) (meta.WithMeta[infra.InfraScope], error) {
 	panic("Create not implemented")
 }
 
-func (f fakeInfraTenantRepo) Update(
+func (f fakeInfraScopeRepo) Update(
 	ctx context.Context,
 	grantedToID *int64,
-	t infra.InfraTenant,
-	fields ...repository.InfraTenantField,
+	t infra.InfraScope,
+	fields ...repository.InfraScopeField,
 ) error {
 	panic("Update not implemented")
 }
 
-func (f fakeInfraTenantRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+func (f fakeInfraScopeRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	panic("GetDeletePreview not implemented")
 }
 
-func (f fakeInfraTenantRepo) Delete(ctx context.Context, id int64) error {
+func (f fakeInfraScopeRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
 }
 
@@ -288,7 +288,7 @@ type fakeBlockUoW struct {
 	blockTemplateRepo repository.BlockTemplateRepository
 	permissionRepo    repository.PermissionRepository
 	providerRepo      repository.ProviderRepository
-	infraTenantRepo   repository.InfraTenantRepository
+	infraScopeRepo    repository.InfraScopeRepository
 	jobRepo           repository.JobRepository
 }
 
@@ -312,11 +312,11 @@ func (u fakeBlockUoW) ProviderRepo() repository.ProviderRepository {
 	return u.providerRepo
 }
 
-func (u fakeBlockUoW) InfraTenantRepo() repository.InfraTenantRepository {
-	if u.infraTenantRepo == nil {
-		return fakeInfraTenantRepo{}
+func (u fakeBlockUoW) InfraScopeRepo() repository.InfraScopeRepository {
+	if u.infraScopeRepo == nil {
+		return fakeInfraScopeRepo{}
 	}
-	return u.infraTenantRepo
+	return u.infraScopeRepo
 }
 
 func (u fakeBlockUoW) JobRepo() repository.JobRepository {
@@ -377,7 +377,7 @@ type fakeBlockAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	requireTenantGranteeFunc func(
+	requireScopeGranteeFunc func(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -399,15 +399,15 @@ func (f fakeBlockAuthorizer) RequireOwner(
 	return nil
 }
 
-func (f fakeBlockAuthorizer) RequireTenantGrantee(
+func (f fakeBlockAuthorizer) RequireScopeGrantee(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
 	entity authz.Entity,
 	opts ...authz.AuthorizerOption,
 ) error {
-	if f.requireTenantGranteeFunc != nil {
-		return f.requireTenantGranteeFunc(ctx, repo, caller, entity, opts...)
+	if f.requireScopeGranteeFunc != nil {
+		return f.requireScopeGranteeFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
 }

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyTenantPlan, calculateTenantDiff, listBlocks } from './api';
+import { applyScopePlan, calculateScopeDiff, listBlocks } from './api';
 
-describe('tenant API', () => {
+describe('scope API', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('combines tenant, template, search, and ten-item pagination for block pickers', async () => {
+  it('combines scope, template, search, and ten-item pagination for block pickers', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('{"items":[],"total":0,"last_page":true}', {
         status: 200,
@@ -28,7 +28,7 @@ describe('tenant API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/tenants/12/blocks?page=2&size=10&q=network&sort=name&block_template=34',
+      '/api/v1/scopes/12/blocks?page=2&size=10&q=network&sort=name&block_template=34',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,
@@ -47,17 +47,17 @@ describe('tenant API', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await calculateTenantDiff(12, [3, 7]);
-    await applyTenantPlan(12, 42);
+    await calculateScopeDiff(12, [3, 7]);
+    await applyScopePlan(12, 42);
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      '/api/v1/tenants/12/calcdiff',
+      '/api/v1/scopes/12/calcdiff',
       expect.objectContaining({ body: '{"block_ids":[3,7]}', method: 'POST' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/tenants/12/applyplanned',
+      '/api/v1/scopes/12/applyplanned',
       expect.objectContaining({ body: '{"plan_job_id":42}', method: 'POST' }),
     );
   });
@@ -71,10 +71,10 @@ describe('tenant API', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await calculateTenantDiff(12);
+    await calculateScopeDiff(12);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/tenants/12/calcdiff',
+      '/api/v1/scopes/12/calcdiff',
       expect.objectContaining({ body: undefined, method: 'POST' }),
     );
   });

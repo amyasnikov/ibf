@@ -9,7 +9,7 @@ func newBlockRepr(blk Block) filevalidation.BlockRepr {
 		ID:       blk.ID,
 		Name:     blk.Name,
 		Template: blk.Template.AsLink(),
-		Tenant:   blk.Tenant.AsLink(),
+		Scope:    blk.Scope.AsLink(),
 		Values:   blk.Values,
 	}
 }

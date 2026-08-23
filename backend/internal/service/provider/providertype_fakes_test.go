@@ -389,19 +389,19 @@ func (f fakeTerraformProviderSchemaFiller) FillProviderSchema(
 
 func (f fakeTerraformProviderSchemaFiller) GetDiff(
 	context.Context,
-	*domaininfra.FullInfraTenant,
+	*domaininfra.FullInfraScope,
 	[]int64,
 ) (portsiac.Diff, error) {
 	panic("GetDiff not implemented")
 }
 
-func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraTenant, []int64) error {
+func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraScope, []int64) error {
 	panic("Apply not implemented")
 }
 
 func (f fakeTerraformProviderSchemaFiller) ApplyVerified(
 	context.Context,
-	*domaininfra.FullInfraTenant,
+	*domaininfra.FullInfraScope,
 	[]int64,
 	[]byte,
 ) error {

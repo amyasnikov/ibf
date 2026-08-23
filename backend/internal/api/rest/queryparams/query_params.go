@@ -62,15 +62,15 @@ type InfraQuery struct {
 
 func (q InfraQuery) GetSearchFields() []string { return []string{"name"} }
 
-// InfraTenantQuery binds GET /tenants list query params.
-type InfraTenantQuery struct {
+// InfraScopeQuery binds GET /scopes list query params.
+type InfraScopeQuery struct {
 	PageQuery
 	Sort    string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at infra_id -infra_id id -id"`
 	InfraID int64  `form:"infra_id" field:"infra_id"`
 	Name    string `form:"name"`
 }
 
-func (q InfraTenantQuery) GetSearchFields() []string { return []string{"name"} }
+func (q InfraScopeQuery) GetSearchFields() []string { return []string{"name"} }
 
 // JobQuery binds GET /jobs list query params.
 type JobQuery struct {
@@ -136,7 +136,7 @@ type BlockTemplateQuery struct {
 
 func (q BlockTemplateQuery) GetSearchFields() []string { return []string{"name"} }
 
-// BlockQuery binds GET /tenants/:id/blocks and GET /blocktemplates/:id/blocks list query params.
+// BlockQuery binds GET /scopes/:id/blocks and GET /blocktemplates/:id/blocks list query params.
 type BlockQuery struct {
 	PageQuery
 	Sort            string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`

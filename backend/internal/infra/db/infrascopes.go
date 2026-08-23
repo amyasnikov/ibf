@@ -20,15 +20,15 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type InfraTenantRepository struct {
+type InfraScopeRepository struct {
 	db *connProxy
 }
 
-func (r *InfraTenantRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+func (r *InfraScopeRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("infra_tenants AS it"),
+		sm.From("infra_scopes AS it"),
 	)
 	applyFiltersAndSearch(q, spec, "it")
 	query, args, err := bob.Build(ctx, q)
@@ -43,50 +43,50 @@ func (r *InfraTenantRepository) Count(ctx context.Context, opts ...repository.Qu
 	return count, nil
 }
 
-func (r *InfraTenantRepository) GetList(
+func (r *InfraScopeRepository) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (repository.PaginatedList[meta.WithMeta[infra.InfraTenant]], error) {
+) (repository.PaginatedList[meta.WithMeta[infra.InfraScope]], error) {
 	spec := repository.NewQuerySpec(opts...)
-	q := baseInfraTenantSelect()
+	q := baseInfraScopeSelect()
 	applyFiltersAndSearch(q, spec, "it")
 	applyOrder(q, spec.OrderBy, "name", "it")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return repository.PaginatedList[meta.WithMeta[infra.InfraTenant]]{}, err
+		return repository.PaginatedList[meta.WithMeta[infra.InfraScope]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return repository.PaginatedList[meta.WithMeta[infra.InfraTenant]]{}, err
+		return repository.PaginatedList[meta.WithMeta[infra.InfraScope]]{}, err
 	}
 	defer rows.Close()
 
-	items := []meta.WithMeta[infra.InfraTenant]{}
+	items := []meta.WithMeta[infra.InfraScope]{}
 	for rows.Next() {
-		item, err := scanInfraTenant(rows)
+		item, err := scanInfraScope(rows)
 		if err != nil {
-			return repository.PaginatedList[meta.WithMeta[infra.InfraTenant]]{}, err
+			return repository.PaginatedList[meta.WithMeta[infra.InfraScope]]{}, err
 		}
 		items = append(items, item)
 	}
-	return repository.PaginatedList[meta.WithMeta[infra.InfraTenant]]{
+	return repository.PaginatedList[meta.WithMeta[infra.InfraScope]]{
 		Page:     spec.Page,
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, nil
 }
 
-func (r *InfraTenantRepository) GetByID(
+func (r *InfraScopeRepository) GetByID(
 	ctx context.Context,
 	id int64,
-) (meta.WithMeta[infra.InfraTenant], error) {
+) (meta.WithMeta[infra.InfraScope], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT it.id, it.infra_id, i.name, i.executable, i.type, i.dedup_length, i.dedup_is_suffix,
 		        it.name, it.deduplicator, it.state, it.granted_to, gt.short_name,
 		        it.default_provider_id, dp.name, it.created_at, it.updated_at, it.locked_by_job_id, lj.workflow
-		 FROM infra_tenants it
+		 FROM infra_scopes it
 		 INNER JOIN infras i ON it.infra_id = i.id
 		 LEFT JOIN teams gt ON it.granted_to = gt.id
 		 LEFT JOIN providers dp ON it.default_provider_id = dp.id
@@ -94,58 +94,58 @@ func (r *InfraTenantRepository) GetByID(
 		 WHERE it.id = $1`,
 		id,
 	)
-	return scanInfraTenantDetail(row)
+	return scanInfraScopeDetail(row)
 }
 
-func (r *InfraTenantRepository) GetFullByID(ctx context.Context, id int64) (infra.FullInfraTenant, error) {
+func (r *InfraScopeRepository) GetFullByID(ctx context.Context, id int64) (infra.FullInfraScope, error) {
 	// TODO: The amount of data may be huge. Consider pagination
 	item, err := r.GetByID(ctx, id)
 	if err != nil {
-		return infra.FullInfraTenant{}, err
+		return infra.FullInfraScope{}, err
 	}
-	tenant := item.Obj
-	blocks, err := r.getTenantFullBlocks(ctx, id)
+	scope := item.Obj
+	blocks, err := r.getScopeFullBlocks(ctx, id)
 	if err != nil {
-		return infra.FullInfraTenant{}, err
+		return infra.FullInfraScope{}, err
 	}
-	providers, err := r.getInfraFullProviders(ctx, tenant.Infra.ID)
+	providers, err := r.getInfraFullProviders(ctx, scope.Infra.ID)
 	if err != nil {
-		return infra.FullInfraTenant{}, err
+		return infra.FullInfraScope{}, err
 	}
-	if tenant.DefaultProvider != nil {
-		defaultProviderID := tenant.DefaultProvider.ID
-		tenant.DefaultProvider = nil
+	if scope.DefaultProvider != nil {
+		defaultProviderID := scope.DefaultProvider.ID
+		scope.DefaultProvider = nil
 		for i := range providers {
 			if providers[i].ID == defaultProviderID {
 				p := providers[i]
-				tenant.DefaultProvider = &p
+				scope.DefaultProvider = &p
 				break
 			}
 		}
 	}
-	return infra.NewFullInfraTenant(tenant, blocks, providers), nil
+	return infra.NewFullInfraScope(scope, blocks, providers), nil
 }
 
-func (r *InfraTenantRepository) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
-	return lockedByJobIDForUpdate(ctx, r.db, "infra_tenants", id)
+func (r *InfraScopeRepository) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+	return lockedByJobIDForUpdate(ctx, r.db, "infra_scopes", id)
 }
 
-func (r *InfraTenantRepository) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
-	return setEntityLockedByJobID(ctx, r.db, "infra_tenants", id, jobID)
+func (r *InfraScopeRepository) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
+	return setEntityLockedByJobID(ctx, r.db, "infra_scopes", id, jobID)
 }
 
-func (r *InfraTenantRepository) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
-	return clearEntityLockedByJobID(ctx, r.db, "infra_tenants", id, jobID)
+func (r *InfraScopeRepository) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	return clearEntityLockedByJobID(ctx, r.db, "infra_scopes", id, jobID)
 }
 
-func (r *InfraTenantRepository) Create(
+func (r *InfraScopeRepository) Create(
 	ctx context.Context,
 	grantedToID *int64,
-	t infra.InfraTenant,
-) (meta.WithMeta[infra.InfraTenant], error) {
+	t infra.InfraScope,
+) (meta.WithMeta[infra.InfraScope], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator, granted_to, default_provider_id)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to, default_provider_id)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
 		t.Infra.ID,
@@ -154,9 +154,9 @@ func (r *InfraTenantRepository) Create(
 		grantedToID,
 		defaultProviderID(t.DefaultProvider),
 	)
-	var result meta.WithMeta[infra.InfraTenant]
+	var result meta.WithMeta[infra.InfraScope]
 	if err := row.Scan(&t.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
-		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {
+		if dupErr := mapInfraScopeDuplicate(err, t); dupErr != nil {
 			return result, dupErr
 		}
 		return result, err
@@ -167,28 +167,28 @@ func (r *InfraTenantRepository) Create(
 	return result.WithObj(t), nil
 }
 
-func (r *InfraTenantRepository) Update(
+func (r *InfraScopeRepository) Update(
 	ctx context.Context,
 	grantedToID *int64,
-	t infra.InfraTenant,
-	fields ...repository.InfraTenantField,
+	t infra.InfraScope,
+	fields ...repository.InfraScopeField,
 ) error {
 	if len(fields) == 0 {
-		fields = repository.AllInfraTenantUpdateFields
+		fields = repository.AllInfraScopeUpdateFields
 	}
-	update := infraTenantUpdate{InfraTenant: t, GrantedToID: grantedToID}
-	setSQL, values, err := infraTenantFieldResolver.getSQL(update, fields)
+	update := infraScopeUpdate{InfraScope: t, GrantedToID: grantedToID}
+	setSQL, values, err := infraScopeFieldResolver.getSQL(update, fields)
 	if err != nil {
 		return err
 	}
 	values = append([]any{t.ID}, values...)
 	cmdTag, err := r.db.getExec().Exec(
 		ctx,
-		fmt.Sprintf("UPDATE infra_tenants SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
+		fmt.Sprintf("UPDATE infra_scopes SET %s, updated_at = DEFAULT WHERE id = $1", setSQL),
 		values...,
 	)
 	if err != nil {
-		if dupErr := mapInfraTenantDuplicate(err, t); dupErr != nil {
+		if dupErr := mapInfraScopeDuplicate(err, t); dupErr != nil {
 			return dupErr
 		}
 		return err
@@ -199,7 +199,7 @@ func (r *InfraTenantRepository) Update(
 	return nil
 }
 
-func (r *InfraTenantRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+func (r *InfraScopeRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
@@ -208,7 +208,7 @@ func (r *InfraTenantRepository) GetDeletePreview(ctx context.Context, id int64) 
 		meta.EntityTypeBlock,
 		`SELECT id, name
 		 FROM blocks
-		 WHERE tenant_id = $1
+		 WHERE scope_id = $1
 		 ORDER BY name, id`,
 		id,
 	); err != nil {
@@ -217,8 +217,8 @@ func (r *InfraTenantRepository) GetDeletePreview(ctx context.Context, id int64) 
 	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
 }
 
-func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
-	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infra_tenants WHERE id = $1", id)
+func (r *InfraScopeRepository) Delete(ctx context.Context, id int64) error {
+	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM infra_scopes WHERE id = $1", id)
 	if err != nil {
 		return err
 	}
@@ -228,8 +228,8 @@ func (r *InfraTenantRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *InfraTenantRepository) getTenantFullBlocks(ctx context.Context, tenantID int64) ([]domblock.Block, error) {
-	rows, err := r.db.getExec().Query(ctx, blockDetailSelect+" WHERE b.tenant_id = $1 ORDER BY b.id", tenantID)
+func (r *InfraScopeRepository) getScopeFullBlocks(ctx context.Context, scopeID int64) ([]domblock.Block, error) {
+	rows, err := r.db.getExec().Query(ctx, blockDetailSelect+" WHERE b.scope_id = $1 ORDER BY b.id", scopeID)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (r *InfraTenantRepository) getTenantFullBlocks(ctx context.Context, tenantI
 	return blocks, nil
 }
 
-func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infraID int64) ([]provider.Provider, error) {
+func (r *InfraScopeRepository) getInfraFullProviders(ctx context.Context, infraID int64) ([]provider.Provider, error) {
 	rows, err := r.db.getExec().Query(ctx, providerDetailSelect+" WHERE p.infra_id = $1 ORDER BY p.id", infraID)
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (r *InfraTenantRepository) getInfraFullProviders(ctx context.Context, infra
 	return providers, nil
 }
 
-func baseInfraTenantSelect() pgSelectQuery {
+func baseInfraScopeSelect() pgSelectQuery {
 	return psql.Select(
 		sm.Columns(
 			"it.id",
@@ -288,7 +288,7 @@ func baseInfraTenantSelect() pgSelectQuery {
 			"it.locked_by_job_id",
 			"lj.workflow",
 		),
-		sm.From("infra_tenants AS it"),
+		sm.From("infra_scopes AS it"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.LeftJoin("teams AS gt").On(psql.Quote("it", "granted_to").EQ(psql.Quote("gt", "id"))),
 		sm.LeftJoin("providers AS dp").On(psql.Quote("it", "default_provider_id").EQ(psql.Quote("dp", "id"))),
@@ -296,9 +296,9 @@ func baseInfraTenantSelect() pgSelectQuery {
 	)
 }
 
-func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
+func scanInfraScope(row scannable) (meta.WithMeta[infra.InfraScope], error) {
 	var (
-		t              infra.InfraTenant
+		t              infra.InfraScope
 		grantedToID    *int64
 		grantedToName  *string
 		providerID     *int64
@@ -325,11 +325,11 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 		&lockedWorkflow,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[infra.InfraTenant]{}, repository.ErrNotFound
+			return meta.WithMeta[infra.InfraScope]{}, repository.ErrNotFound
 		}
-		return meta.WithMeta[infra.InfraTenant]{}, err
+		return meta.WithMeta[infra.InfraScope]{}, err
 	}
-	return infraTenantMeta(
+	return infraScopeMeta(
 		t,
 		grantedToID,
 		grantedToName,
@@ -342,9 +342,9 @@ func scanInfraTenant(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
 	), nil
 }
 
-func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], error) {
+func scanInfraScopeDetail(row scannable) (meta.WithMeta[infra.InfraScope], error) {
 	var (
-		t              infra.InfraTenant
+		t              infra.InfraScope
 		infraType      string
 		grantedToID    *int64
 		grantedToName  *string
@@ -376,12 +376,12 @@ func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], err
 		&lockedWorkflow,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[infra.InfraTenant]{}, repository.ErrNotFound
+			return meta.WithMeta[infra.InfraScope]{}, repository.ErrNotFound
 		}
-		return meta.WithMeta[infra.InfraTenant]{}, err
+		return meta.WithMeta[infra.InfraScope]{}, err
 	}
 	t.Infra.Type = infra.InfraType(infraType)
-	return infraTenantMeta(
+	return infraScopeMeta(
 		t,
 		grantedToID,
 		grantedToName,
@@ -394,8 +394,8 @@ func scanInfraTenantDetail(row scannable) (meta.WithMeta[infra.InfraTenant], err
 	), nil
 }
 
-func infraTenantMeta(
-	t infra.InfraTenant,
+func infraScopeMeta(
+	t infra.InfraScope,
 	grantedToID *int64,
 	grantedToName *string,
 	providerID *int64,
@@ -404,7 +404,7 @@ func infraTenantMeta(
 	lockedWorkflow *string,
 	createdAt time.Time,
 	updatedAt time.Time,
-) meta.WithMeta[infra.InfraTenant] {
+) meta.WithMeta[infra.InfraScope] {
 	if providerID != nil {
 		name := ""
 		if providerName != nil {
@@ -432,19 +432,19 @@ func defaultProviderID(p *provider.Provider) *int64 {
 	return &id
 }
 
-func mapInfraTenantDuplicate(err error, t infra.InfraTenant) error {
+func mapInfraScopeDuplicate(err error, t infra.InfraScope) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
 		return nil
 	}
 	switch pgErr.ConstraintName {
-	case "infra_tenants_infra_name_uniq":
-		return meta.NewDuplicateFieldError("InfraTenant", map[string]string{
+	case "infra_scopes_infra_name_uniq":
+		return meta.NewDuplicateFieldError("InfraScope", map[string]string{
 			"Infra": strconv.FormatInt(t.Infra.ID, 10),
 			"Name":  t.Name,
 		})
-	case "infra_tenants_infra_deduplicator_uniq":
-		return meta.NewDuplicateFieldError("InfraTenant", map[string]string{
+	case "infra_scopes_infra_deduplicator_uniq":
+		return meta.NewDuplicateFieldError("InfraScope", map[string]string{
 			"Infra":        strconv.FormatInt(t.Infra.ID, 10),
 			"Deduplicator": t.Deduplicator,
 		})

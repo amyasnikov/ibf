@@ -15,11 +15,11 @@ var (
 		entity: "infras",
 		id:     1,
 	}
-	tenantListPath = path{
-		entity: "tenants",
+	scopeListPath = path{
+		entity: "scopes",
 	}
-	tenantDetailPath = path{
-		entity: "tenants",
+	scopeDetailPath = path{
+		entity: "scopes",
 		id:     1,
 	}
 	providerTypeListPath = path{
@@ -51,7 +51,7 @@ var (
 	}
 	blockListPath = path{
 		entity: "blocks",
-		parent: "tenants",
+		parent: "scopes",
 		id:     1,
 	}
 	blockDetailPath = path{

@@ -17,60 +17,60 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 )
 
-type InfraTenantService struct {
-	withUoW    withInfraTenantUoW
-	withUoWTX  withInfraTenantUoW
+type InfraScopeService struct {
+	withUoW    withInfraScopeUoW
+	withUoWTX  withInfraScopeUoW
 	authorizer ownerGranteeAuthorizer
 }
 
-func NewInfraTenantService(
-	withReadUoW, withWriteUoW withInfraTenantUoW,
+func NewInfraScopeService(
+	withReadUoW, withWriteUoW withInfraScopeUoW,
 	authorizer ownerGranteeAuthorizer,
-) *InfraTenantService {
-	return &InfraTenantService{
+) *InfraScopeService {
+	return &InfraScopeService{
 		withUoW:    withReadUoW,
 		withUoWTX:  withWriteUoW,
 		authorizer: authorizer,
 	}
 }
 
-func (s *InfraTenantService) List(
+func (s *InfraScopeService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (res service.ListContainer[InfraTenantBrief], e error) {
-	e = s.withUoW(ctx, func(uow InfraTenantUoW) error {
-		count, err := uow.InfraTenantRepo().Count(ctx, opts...)
+) (res service.ListContainer[InfraScopeBrief], e error) {
+	e = s.withUoW(ctx, func(uow InfraScopeUoW) error {
+		count, err := uow.InfraScopeRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.InfraTenantRepo().GetList(ctx, opts...)
+		list, err := uow.InfraScopeRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		res = service.NewListContainer(count, list.Page, list.PageSize, mapInfraTenants(list.Items))
+		res = service.NewListContainer(count, list.Page, list.PageSize, mapInfraScopes(list.Items))
 		return nil
 	})
 	return res, e
 }
 
-func (s *InfraTenantService) GetByID(ctx context.Context, id int64) (res InfraTenant, e error) {
-	e = s.withUoW(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+func (s *InfraScopeService) GetByID(ctx context.Context, id int64) (res InfraScope, e error) {
+	e = s.withUoW(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		res = mapInfraTenantDetail(item)
+		res = mapInfraScopeDetail(item)
 		return nil
 	})
 	return res, e
 }
 
-func (s *InfraTenantService) Create(
+func (s *InfraScopeService) Create(
 	ctx context.Context,
 	caller user.User,
-	request InfraTenantCreateRequest,
-) (res InfraTenantCreateResponse, e error) {
-	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
+	request InfraScopeCreateRequest,
+) (res InfraScopeCreateResponse, e error) {
+	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
 		infraItem, err := uow.InfraRepo().GetByID(ctx, request.InfraID)
 		if err != nil {
 			return err
@@ -87,7 +87,7 @@ func (s *InfraTenantService) Create(
 			return err
 		}
 
-		t := domaininfra.InfraTenant{
+		t := domaininfra.InfraScope{
 			Infra:           infraItem.Obj,
 			Name:            request.Name,
 			Deduplicator:    request.Deduplicator,
@@ -96,14 +96,14 @@ func (s *InfraTenantService) Create(
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		item, err := uow.InfraTenantRepo().Create(ctx, request.GrantedToID, t)
+		item, err := uow.InfraScopeRepo().Create(ctx, request.GrantedToID, t)
 		if err != nil {
 			return err
 		}
 		if grantedToLink := grantedTo.AsLink(); !grantedToLink.IsEmpty() {
 			item.SetLink("GrantedTo", grantedToLink)
 		}
-		res = InfraTenantCreateResponse{
+		res = InfraScopeCreateResponse{
 			ID:    item.Obj.ID,
 			Infra: item.Obj.Infra.AsLink(),
 			Name:  item.Obj.Name,
@@ -113,14 +113,14 @@ func (s *InfraTenantService) Create(
 	return res, e
 }
 
-func (s *InfraTenantService) Update(
+func (s *InfraScopeService) Update(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-	request InfraTenantUpdateRequest,
+	request InfraScopeUpdateRequest,
 ) error {
-	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -129,31 +129,31 @@ func (s *InfraTenantService) Update(
 		}
 
 		t := item.Obj
-		changes := []repository.InfraTenantField{}
+		changes := []repository.InfraScopeField{}
 		if request.Name != nil && *request.Name != t.Name {
 			t.Name = *request.Name
-			changes = append(changes, repository.InfraTenantFieldName)
+			changes = append(changes, repository.InfraScopeFieldName)
 		}
 		if request.Deduplicator != nil && *request.Deduplicator != t.Deduplicator {
 			t.Deduplicator = *request.Deduplicator
-			changes = append(changes, repository.InfraTenantFieldDeduplicator)
+			changes = append(changes, repository.InfraScopeFieldDeduplicator)
 		}
 
 		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
 		if request.GrantedTo.IsSet() {
 			grantedToID = request.GrantedTo.ValuePtr()
 			if grantedToID != nil && *grantedToID <= 0 {
-				return meta.NewEntityValErrorField("InfraTenant", "granted_to", "must be greater than 0")
+				return meta.NewEntityValErrorField("InfraScope", "granted_to", "must be greater than 0")
 			}
 			if _, err := getGrantedToTeam(ctx, uow, grantedToID); err != nil {
 				return err
 			}
 			if !equalInt64Ptr(grantedToID, linkIDPtr(item.GetLink("GrantedTo"))) {
-				changes = append(changes, repository.InfraTenantFieldGrantedTo)
+				changes = append(changes, repository.InfraScopeFieldGrantedTo)
 			}
 		}
 		if request.DefaultProvider.IsSet() {
-			defaultProviderChanged, err := updateTenantDefaultProvider(
+			defaultProviderChanged, err := updateScopeDefaultProvider(
 				ctx,
 				uow,
 				&t,
@@ -163,58 +163,58 @@ func (s *InfraTenantService) Update(
 				return err
 			}
 			if defaultProviderChanged {
-				changes = append(changes, repository.InfraTenantFieldDefaultProvider)
+				changes = append(changes, repository.InfraScopeFieldDefaultProvider)
 			}
 		}
 		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("InfraTenant", "no changes to update")
+			return meta.NewEntityValErrorGeneral("InfraScope", "no changes to update")
 		}
-		if err := joblock.RejectInfraTenantLocked(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
+		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		return uow.InfraTenantRepo().Update(ctx, grantedToID, t, changes...)
+		return uow.InfraScopeRepo().Update(ctx, grantedToID, t, changes...)
 	})
 }
 
-func (s *InfraTenantService) Delete(ctx context.Context, caller user.User, id int64) error {
-	return s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int64) error {
+	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if err := joblock.RejectInfraTenantLocked(ctx, uow.InfraTenantRepo(), uow.JobRepo(), id); err != nil {
+		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
-		return uow.InfraTenantRepo().Delete(ctx, id)
+		return uow.InfraScopeRepo().Delete(ctx, id)
 	})
 }
 
-func (s *InfraTenantService) DeletePreview(
+func (s *InfraScopeService) DeletePreview(
 	ctx context.Context,
 	caller user.User,
 	id int64,
 ) (res meta.DeletePreview, e error) {
-	e = s.withUoW(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+	e = s.withUoW(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.InfraTenantRepo().GetDeletePreview(ctx, id)
+		impact, err := uow.InfraScopeRepo().GetDeletePreview(ctx, id)
 		if err != nil {
 			return err
 		}
 		res = meta.NewDeletePreview(
 			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeInfraTenant,
+				Entity: meta.EntityTypeInfraScope,
 				ID:     item.Obj.ID,
 				Name:   item.Obj.Name,
 			},
@@ -225,18 +225,18 @@ func (s *InfraTenantService) DeletePreview(
 	return res, e
 }
 
-func (s *InfraTenantService) ScheduleCalcDiff(
+func (s *InfraScopeService) ScheduleCalcDiff(
 	ctx context.Context,
 	caller user.User,
 	id int64,
 	blockIDs []int64,
 ) (res jobs.Job, e error) {
-	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireTenantGrantee(
+		if err := s.authorizer.RequireScopeGrantee(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -244,13 +244,13 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 		); err != nil {
 			return err
 		}
-		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
 		jb, err := joblock.Schedule(
 			ctx,
-			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
+			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			joblock.ScheduleInput{
@@ -258,7 +258,7 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 				StartedBy:  caller.AsLink(),
 				OwnerTeams: ownerTeams,
 				Args: &CalcDiffArgs{
-					TenantID: id,
+					ScopeID:  id,
 					BlockIDs: blockIDs,
 				},
 			},
@@ -272,31 +272,31 @@ func (s *InfraTenantService) ScheduleCalcDiff(
 	return res, e
 }
 
-func (s *InfraTenantService) ScheduleApplyPlanned(
+func (s *InfraScopeService) ScheduleApplyPlanned(
 	ctx context.Context,
 	caller user.User,
 	id int64,
 	planJobID int64,
 ) (res jobs.Job, e error) {
-	e = s.withUoWTX(ctx, func(uow InfraTenantUoW) error {
-		item, err := uow.InfraTenantRepo().GetByID(ctx, id)
+	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireTenantGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireScopeGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		args, err := plannedApplyArgs(ctx, uow.JobRepo(), id, planJobID)
 		if err != nil {
 			return err
 		}
-		ownerTeams, err := tenantJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
 		jb, err := joblock.Schedule(
 			ctx,
-			joblock.InfraTenantLocker(uow.InfraTenantRepo()),
+			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
 			uow.JobRepo(),
 			uow.JobRunner(),
 			joblock.ScheduleInput{
@@ -318,47 +318,47 @@ func (s *InfraTenantService) ScheduleApplyPlanned(
 func plannedApplyArgs(
 	ctx context.Context,
 	jobsRepo repository.JobRepository,
-	tenantID, planJobID int64,
+	scopeID, planJobID int64,
 ) (*ApplyArgs, error) {
 	planJob, err := jobsRepo.GetByID(ctx, planJobID)
 	if err != nil {
 		return nil, err
 	}
 	if planJob.Workflow != domainjob.WorkflowCalcDiff || planJob.Status != domainjob.JobStatusCompleted {
-		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "must reference a completed diff job")
+		return nil, meta.NewEntityValErrorField("InfraScope", "plan_job_id", "must reference a completed diff job")
 	}
 	var diffArgs CalcDiffArgs
 	if err := planJob.UnmarshalArgs(&diffArgs); err != nil {
 		return nil, fmt.Errorf("unmarshal diff job arguments: %w", err)
 	}
-	if diffArgs.TenantID != tenantID {
-		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "does not belong to tenant")
+	if diffArgs.ScopeID != scopeID {
+		return nil, meta.NewEntityValErrorField("InfraScope", "plan_job_id", "does not belong to scope")
 	}
 	var output DiffJobOutput
 	if err := json.Unmarshal(planJob.Output, &output); err != nil {
 		return nil, fmt.Errorf("unmarshal diff job output: %w", err)
 	}
 	if len(output.Digest) == 0 {
-		return nil, meta.NewEntityValErrorField("InfraTenant", "plan_job_id", "has no plan digest")
+		return nil, meta.NewEntityValErrorField("InfraScope", "plan_job_id", "has no plan digest")
 	}
 	return &ApplyArgs{
-		TenantID:  tenantID,
+		ScopeID:   scopeID,
 		BlockIDs:  diffArgs.BlockIDs,
 		PlanJobID: planJob.ID,
 		Digest:    output.Digest,
 	}, nil
 }
 
-func tenantJobOwnerTeams(
+func scopeJobOwnerTeams(
 	ctx context.Context,
 	repo repository.PermissionRepository,
-	tenantID int64,
+	scopeID int64,
 ) ([]int64, error) {
-	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
 	if err != nil {
 		return nil, err
 	}
-	granteeTeamID, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeInfraTenant, tenantID)
+	granteeTeamID, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
 	if err != nil {
 		return nil, err
 	}
@@ -368,25 +368,25 @@ func tenantJobOwnerTeams(
 	return []int64{ownerTeamID, granteeTeamID}, nil
 }
 
-func mapInfraTenants(items []meta.WithMeta[domaininfra.InfraTenant]) []InfraTenantBrief {
-	res := make([]InfraTenantBrief, 0, len(items))
+func mapInfraScopes(items []meta.WithMeta[domaininfra.InfraScope]) []InfraScopeBrief {
+	res := make([]InfraScopeBrief, 0, len(items))
 	for _, item := range items {
-		res = append(res, mapInfraTenantList(item))
+		res = append(res, mapInfraScopeList(item))
 	}
 	return res
 }
 
-func mapInfraTenantList(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenantBrief {
-	return mapInfraTenantBase(item)
+func mapInfraScopeList(item meta.WithMeta[domaininfra.InfraScope]) InfraScopeBrief {
+	return mapInfraScopeBase(item)
 }
 
-func mapInfraTenantDetail(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant {
-	res := mapInfraTenantBase(item)
-	return InfraTenant{InfraTenantBrief: res, State: tenantState(item.Obj.State)}
+func mapInfraScopeDetail(item meta.WithMeta[domaininfra.InfraScope]) InfraScope {
+	res := mapInfraScopeBase(item)
+	return InfraScope{InfraScopeBrief: res, State: scopeState(item.Obj.State)}
 }
 
-func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenantBrief {
-	return InfraTenantBrief{
+func mapInfraScopeBase(item meta.WithMeta[domaininfra.InfraScope]) InfraScopeBrief {
+	return InfraScopeBrief{
 		ID:              item.Obj.ID,
 		Infra:           item.Obj.Infra.AsLink(),
 		GrantedTo:       item.GetLink("GrantedTo"),
@@ -399,7 +399,7 @@ func mapInfraTenantBase(item meta.WithMeta[domaininfra.InfraTenant]) InfraTenant
 	}
 }
 
-func tenantState(state []byte) []byte {
+func scopeState(state []byte) []byte {
 	if len(state) == 0 {
 		return []byte("{}")
 	}
@@ -408,7 +408,7 @@ func tenantState(state []byte) []byte {
 
 func getGrantedToTeam(
 	ctx context.Context,
-	uow InfraTenantUoW,
+	uow InfraScopeUoW,
 	grantedToID *int64,
 ) (domainteam.Team, error) {
 	if grantedToID == nil {
@@ -423,8 +423,8 @@ func getGrantedToTeam(
 
 func getDefaultProvider(
 	ctx context.Context,
-	uow InfraTenantUoW,
-	tenantInfraID int64,
+	uow InfraScopeUoW,
+	scopeInfraID int64,
 	defaultProviderID *int64,
 ) (*domainprovider.Provider, error) {
 	if defaultProviderID == nil {
@@ -434,35 +434,35 @@ func getDefaultProvider(
 	if err != nil {
 		return nil, err
 	}
-	if item.GetLink("Infra").ID != tenantInfraID {
+	if item.GetLink("Infra").ID != scopeInfraID {
 		return nil, meta.NewEntityValErrorField(
-			"InfraTenant",
+			"InfraScope",
 			"default_provider",
-			"provider does not belong to tenant infra",
+			"provider does not belong to scope infra",
 		)
 	}
 	return &item.Obj, nil
 }
 
-func updateTenantDefaultProvider(
+func updateScopeDefaultProvider(
 	ctx context.Context,
-	uow InfraTenantUoW,
-	tenant *domaininfra.InfraTenant,
+	uow InfraScopeUoW,
+	scope *domaininfra.InfraScope,
 	defaultProviderID *int64,
 ) (bool, error) {
 	if defaultProviderID != nil && *defaultProviderID <= 0 {
 		return false, meta.NewEntityValErrorField(
-			"InfraTenant",
+			"InfraScope",
 			"default_provider",
 			"must be greater than 0",
 		)
 	}
-	defaultProvider, err := getDefaultProvider(ctx, uow, tenant.Infra.ID, defaultProviderID)
+	defaultProvider, err := getDefaultProvider(ctx, uow, scope.Infra.ID, defaultProviderID)
 	if err != nil {
 		return false, err
 	}
-	changed := !equalInt64Ptr(defaultProviderID, providerIDPtr(tenant.DefaultProvider))
-	tenant.DefaultProvider = defaultProvider
+	changed := !equalInt64Ptr(defaultProviderID, providerIDPtr(scope.DefaultProvider))
+	scope.DefaultProvider = defaultProvider
 	return changed, nil
 }
 

@@ -26,33 +26,33 @@ var ownerTeamQueries = map[meta.EntityType]string{
 		JOIN infras i ON p.infra_id = i.id WHERE p.id = $1`,
 	meta.EntityTypeBlockTemplate: `SELECT i.team_id FROM block_templates bt
 		JOIN infras i ON bt.infra_id = i.id WHERE bt.id = $1`,
-	meta.EntityTypeInfraTenant: `SELECT i.team_id FROM infra_tenants it
+	meta.EntityTypeInfraScope: `SELECT i.team_id FROM infra_scopes it
 		JOIN infras i ON it.infra_id = i.id WHERE it.id = $1`,
 	meta.EntityTypeBlock: `SELECT i.team_id FROM blocks b
-		JOIN infra_tenants it ON b.tenant_id = it.id
+		JOIN infra_scopes it ON b.scope_id = it.id
 		JOIN infras i ON it.infra_id = i.id WHERE b.id = $1`,
 }
 
 var granteeTeamQueries = map[meta.EntityType]string{
-	meta.EntityTypeInfraTenant: `SELECT granted_to FROM infra_tenants WHERE id = $1`,
+	meta.EntityTypeInfraScope: `SELECT granted_to FROM infra_scopes WHERE id = $1`,
 	meta.EntityTypeBlock: `SELECT it.granted_to FROM blocks b
-		JOIN infra_tenants it ON b.tenant_id = it.id WHERE b.id = $1`,
+		JOIN infra_scopes it ON b.scope_id = it.id WHERE b.id = $1`,
 }
 
 var granteeMultiTeamQueries = map[meta.EntityType]string{
-	meta.EntityTypeInfra: `SELECT granted_to FROM infra_tenants WHERE infra_id = $1`,
+	meta.EntityTypeInfra: `SELECT granted_to FROM infra_scopes WHERE infra_id = $1`,
 	meta.EntityTypeProviderType: `SELECT it.granted_to FROM provider_types pt
-		JOIN infra_tenants it ON it.infra_id = pt.infra_id WHERE pt.id = $1`,
+		JOIN infra_scopes it ON it.infra_id = pt.infra_id WHERE pt.id = $1`,
 	meta.EntityTypeProvider: `SELECT it.granted_to FROM providers p
-		JOIN infra_tenants it ON it.infra_id = p.infra_id WHERE p.id = $1`,
+		JOIN infra_scopes it ON it.infra_id = p.infra_id WHERE p.id = $1`,
 	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
-		JOIN infra_tenants it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
+		JOIN infra_scopes it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
 	meta.EntityTypeDataSource: `SELECT it.granted_to FROM infra_data_sources ids
-		JOIN infra_tenants it ON it.infra_id = ids.infra_id
+		JOIN infra_scopes it ON it.infra_id = ids.infra_id
 		WHERE ids.data_source_id = $1 AND it.granted_to IS NOT NULL`,
 	meta.EntityTypeDataFile: `SELECT it.granted_to FROM data_files df
 		JOIN infra_data_sources ids ON ids.data_source_id = df.data_source_id
-		JOIN infra_tenants it ON it.infra_id = ids.infra_id
+		JOIN infra_scopes it ON it.infra_id = ids.infra_id
 		WHERE df.id = $1 AND it.granted_to IS NOT NULL`,
 }
 

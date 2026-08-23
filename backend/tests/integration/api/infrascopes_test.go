@@ -18,7 +18,7 @@ import (
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
-type InfraTenantAPISuite struct {
+type InfraScopeAPISuite struct {
 	helpers.APISuite
 	http          httpHelpers
 	ownerTeamID   int64
@@ -27,8 +27,8 @@ type InfraTenantAPISuite struct {
 	otherInfraID  int64
 }
 
-func (s *InfraTenantAPISuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "providers", "jobs", "provider_types", "infras", "teams")
+func (s *InfraScopeAPISuite) SetupTest() {
+	s.TruncateTables("infra_scopes", "providers", "jobs", "provider_types", "infras", "teams")
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
 	s.granteeTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
@@ -36,25 +36,25 @@ func (s *InfraTenantAPISuite) SetupTest() {
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
-func (s *InfraTenantAPISuite) TestCreateTenantHappyPath() {
-	body := tenantCreateRequest{
+func (s *InfraScopeAPISuite) TestCreateScopeHappyPath() {
+	body := scopeCreateRequest{
 		InfraID:      s.infraID,
 		Name:         "prod",
 		Deduplicator: "prd",
 		GrantedToID:  &s.granteeTeamID,
 	}
-	resp := s.http.postJSON("/api/v1/tenants", body)
+	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
-	var created tenantCreateResponse
+	var created scopeCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	s.NotZero(created.ID)
 	s.Equal(s.infraID, created.Infra.ID)
 	s.Equal("prod", created.Name)
 
-	got := s.fetchTenant(created.ID)
+	got := s.fetchScope(created.ID)
 	s.Equal("prod", got.Name)
 	s.Equal("prd", got.Deduplicator)
 	s.Equal(s.infraID, got.Infra.ID)
@@ -63,119 +63,119 @@ func (s *InfraTenantAPISuite) TestCreateTenantHappyPath() {
 	s.Equal("APP", got.GrantedTo.Name)
 }
 
-func (s *InfraTenantAPISuite) TestCreateTenantWithoutGrant() {
+func (s *InfraScopeAPISuite) TestCreateScopeWithoutGrant() {
 	body := map[string]any{
 		"infra":        s.infraID,
 		"name":         "prod",
 		"deduplicator": "prd",
 	}
-	resp := s.http.postJSON("/api/v1/tenants", body)
+	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
-	var created tenantCreateResponse
+	var created scopeCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 
-	got := s.fetchTenant(created.ID)
+	got := s.fetchScope(created.ID)
 	s.Zero(got.GrantedTo.ID)
 	s.Empty(got.GrantedTo.Name)
 }
 
-func (s *InfraTenantAPISuite) TestCreateTenantWithDefaultProvider() {
+func (s *InfraScopeAPISuite) TestCreateScopeWithDefaultProvider() {
 	providerID := s.createProvider(s.infraID, "aws-main")
-	body := tenantCreateRequest{
+	body := scopeCreateRequest{
 		InfraID:           s.infraID,
 		Name:              "prod",
 		Deduplicator:      "prd",
 		DefaultProviderID: &providerID,
 	}
-	resp := s.http.postJSON("/api/v1/tenants", body)
+	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
-	var created tenantCreateResponse
+	var created scopeCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 
-	got := s.fetchTenant(created.ID)
+	got := s.fetchScope(created.ID)
 	s.Equal(providerID, got.DefaultProvider.ID)
 	s.Equal("aws-main", got.DefaultProvider.Name)
 }
 
-func (s *InfraTenantAPISuite) TestCreateTenantValidationFailed() {
-	body := tenantCreateRequest{
+func (s *InfraScopeAPISuite) TestCreateScopeValidationFailed() {
+	body := scopeCreateRequest{
 		InfraID:      s.infraID,
 		Name:         "prod",
 		Deduplicator: "toolong",
 	}
-	resp := s.http.postJSON("/api/v1/tenants", body)
+	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
-	s.assertTenantError(resp, "validation")
+	s.assertScopeError(resp, "validation")
 }
 
-func (s *InfraTenantAPISuite) TestCreateTenantRejectsInvalidGrant() {
+func (s *InfraScopeAPISuite) TestCreateScopeRejectsInvalidGrant() {
 	body := map[string]any{
 		"infra":        s.infraID,
 		"name":         "prod",
 		"deduplicator": "prd",
 		"granted_to":   0,
 	}
-	resp := s.http.postJSON("/api/v1/tenants", body)
+	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 }
 
-func (s *InfraTenantAPISuite) TestPatchTenantClearsGrant() {
+func (s *InfraScopeAPISuite) TestPatchScopeClearsGrant() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
 		"granted_to": nil,
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	got := s.fetchTenant(id)
+	got := s.fetchScope(id)
 	s.Zero(got.GrantedTo.ID)
 	s.Empty(got.GrantedTo.Name)
 }
 
-func (s *InfraTenantAPISuite) TestPatchTenantDefaultProvider() {
+func (s *InfraScopeAPISuite) TestPatchScopeDefaultProvider() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 	providerID := s.createProvider(s.infraID, "aws-main")
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
 		"default_provider": providerID,
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	got := s.fetchTenant(id)
+	got := s.fetchScope(id)
 	s.Equal(providerID, got.DefaultProvider.ID)
 	s.Equal("aws-main", got.DefaultProvider.Name)
 }
 
-func (s *InfraTenantAPISuite) TestPatchTenantRejectsInvalidGrant() {
+func (s *InfraScopeAPISuite) TestPatchScopeRejectsInvalidGrant() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
 		"granted_to": 0,
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 }
 
-func (s *InfraTenantAPISuite) TestPatchTenantHappyPath() {
+func (s *InfraScopeAPISuite) TestPatchScopeHappyPath() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
 	name := "dev"
 	deduplicator := "dev"
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/tenants/%d", id), tenantUpdateRequest{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), scopeUpdateRequest{
 		Name:         &name,
 		Deduplicator: &deduplicator,
 		GrantedToID:  &s.granteeTeamID,
@@ -183,19 +183,19 @@ func (s *InfraTenantAPISuite) TestPatchTenantHappyPath() {
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	got := s.fetchTenant(id)
+	got := s.fetchScope(id)
 	s.Equal("dev", got.Name)
 	s.Equal("dev", got.Deduplicator)
 	s.Equal(s.granteeTeamID, got.GrantedTo.ID)
 }
 
-func (s *InfraTenantAPISuite) TestListTenantsFilterByInfraID() {
+func (s *InfraScopeAPISuite) TestListScopesFilterByInfraID() {
 	ctx := context.Background()
-	_ = s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
-	_ = s.createTenantViaRepo(ctx, s.infraID, "dev", "dev", nil)
-	_ = s.createTenantViaRepo(ctx, s.otherInfraID, "other", "oth", nil)
+	_ = s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
+	_ = s.createScopeViaRepo(ctx, s.infraID, "dev", "dev", nil)
+	_ = s.createScopeViaRepo(ctx, s.otherInfraID, "other", "oth", nil)
 
-	got := s.fetchTenantsQuery(url.Values{
+	got := s.fetchScopesQuery(url.Values{
 		"infra_id": {fmt.Sprintf("%d", s.infraID)},
 		"page":     {"1"},
 		"size":     {"10"},
@@ -207,44 +207,44 @@ func (s *InfraTenantAPISuite) TestListTenantsFilterByInfraID() {
 	}
 }
 
-func (s *InfraTenantAPISuite) TestDeleteTenantHappyPath() {
+func (s *InfraScopeAPISuite) TestDeleteScopeHappyPath() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/tenants/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/v1/scopes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/tenants/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/v1/scopes/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
 
-func (s *InfraTenantAPISuite) TestCalcDiffRejectsInvalidBlockIDs() {
+func (s *InfraScopeAPISuite) TestCalcDiffRejectsInvalidBlockIDs() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/calcdiff", id), map[string]any{
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/calcdiff", id), map[string]any{
 		"block_ids": []int64{0},
 	})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertTenantError(resp, "malformed")
+	s.assertScopeError(resp, "malformed")
 }
 
-func (s *InfraTenantAPISuite) TestApplyPlannedRequiresPlanJobID() {
+func (s *InfraScopeAPISuite) TestApplyPlannedRequiresPlanJobID() {
 	ctx := context.Background()
-	id := s.createTenantViaRepo(ctx, s.infraID, "prod", "prd", nil)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/tenants/%d/applyplanned", id), map[string]any{})
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/applyplanned", id), map[string]any{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertTenantError(resp, "malformed")
+	s.assertScopeError(resp, "malformed")
 }
 
-type tenantCreateRequest struct {
+type scopeCreateRequest struct {
 	InfraID           int64  `json:"infra"`
 	Name              string `json:"name"`
 	Deduplicator      string `json:"deduplicator"`
@@ -252,20 +252,20 @@ type tenantCreateRequest struct {
 	DefaultProviderID *int64 `json:"default_provider,omitempty"`
 }
 
-type tenantUpdateRequest struct {
+type scopeUpdateRequest struct {
 	Name              *string `json:"name,omitempty"`
 	Deduplicator      *string `json:"deduplicator,omitempty"`
 	GrantedToID       *int64  `json:"granted_to,omitempty"`
 	DefaultProviderID *int64  `json:"default_provider,omitempty"`
 }
 
-type tenantCreateResponse struct {
+type scopeCreateResponse struct {
 	ID    int64    `json:"id"`
 	Infra jsonLink `json:"infra"`
 	Name  string   `json:"name"`
 }
 
-type tenantResponse struct {
+type scopeResponse struct {
 	ID              int64     `json:"id"`
 	Infra           jsonLink  `json:"infra"`
 	GrantedTo       jsonLink  `json:"granted_to"`
@@ -276,33 +276,33 @@ type tenantResponse struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-func (s *InfraTenantAPISuite) fetchTenant(id int64) tenantResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/tenants/%d", id))
+func (s *InfraScopeAPISuite) fetchScope(id int64) scopeResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	var got tenantResponse
+	var got scopeResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	return got
 }
 
-func (s *InfraTenantAPISuite) fetchTenantsQuery(q url.Values) listResponse[tenantResponse] {
-	resp := s.http.get("/api/v1/tenants?" + q.Encode())
+func (s *InfraScopeAPISuite) fetchScopesQuery(q url.Values) listResponse[scopeResponse] {
+	resp := s.http.get("/api/v1/scopes?" + q.Encode())
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	var got listResponse[tenantResponse]
+	var got listResponse[scopeResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	return got
 }
 
-func (s *InfraTenantAPISuite) assertTenantError(resp *http.Response, expected string) {
+func (s *InfraScopeAPISuite) assertScopeError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
 	s.Equal(expected, errResp.Category)
 }
 
-func (s *InfraTenantAPISuite) createTenantViaRepo(
+func (s *InfraScopeAPISuite) createScopeViaRepo(
 	ctx context.Context,
 	infraID int64,
 	name string,
@@ -314,7 +314,7 @@ func (s *InfraTenantAPISuite) createTenantViaRepo(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.InfraTenantRepo().Create(ctx, grantedToID, domaininfra.InfraTenant{
+	created, err := uow.InfraScopeRepo().Create(ctx, grantedToID, domaininfra.InfraScope{
 		Infra:        domaininfra.Infra{ID: infraID},
 		Name:         name,
 		Deduplicator: deduplicator,
@@ -323,7 +323,7 @@ func (s *InfraTenantAPISuite) createTenantViaRepo(
 	return created.Obj.ID
 }
 
-func (s *InfraTenantAPISuite) createTeam(shortName, fullName string) int64 {
+func (s *InfraScopeAPISuite) createTeam(shortName, fullName string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
@@ -335,7 +335,7 @@ func (s *InfraTenantAPISuite) createTeam(shortName, fullName string) int64 {
 	return id
 }
 
-func (s *InfraTenantAPISuite) createInfra(teamID int64, name string, dedupLength int) int64 {
+func (s *InfraScopeAPISuite) createInfra(teamID int64, name string, dedupLength int) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix, dedup_length)
@@ -353,7 +353,7 @@ func (s *InfraTenantAPISuite) createInfra(teamID int64, name string, dedupLength
 	return id
 }
 
-func (s *InfraTenantAPISuite) createProvider(infraID int64, name string) int64 {
+func (s *InfraScopeAPISuite) createProvider(infraID int64, name string) int64 {
 	providerTypeID := s.createProviderType(infraID, name+"-type")
 	row := s.Pool.QueryRow(
 		s.Ctx,
@@ -369,7 +369,7 @@ func (s *InfraTenantAPISuite) createProvider(infraID int64, name string) int64 {
 	return id
 }
 
-func (s *InfraTenantAPISuite) createProviderType(infraID int64, name string) int64 {
+func (s *InfraScopeAPISuite) createProviderType(infraID int64, name string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO provider_types (infra_id, name, link, version)
@@ -385,6 +385,6 @@ func (s *InfraTenantAPISuite) createProviderType(infraID int64, name string) int
 	return id
 }
 
-func TestInfraTenantAPISuite(t *testing.T) {
-	suite.Run(t, new(InfraTenantAPISuite))
+func TestInfraScopeAPISuite(t *testing.T) {
+	suite.Run(t, new(InfraScopeAPISuite))
 }

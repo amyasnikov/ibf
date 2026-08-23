@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Infra, Tenant, User } from '../../api/types';
+import type { Infra, Scope, User } from '../../api/types';
 import {
   blockStatusTone,
   blockValuesFor,
   formFields,
   sameBlockValues,
-  tenantRole,
+  scopeRole,
 } from './model';
 
 const infra: Infra = { team: { id: 1, name: 'OPS' } };
-const tenant: Tenant = { granted_to: { id: 2, name: 'APP' } };
+const scope: Scope = { granted_to: { id: 2, name: 'APP' } };
 
-describe('tenantRole', () => {
+describe('scopeRole', () => {
   it('uses superuser, owner, customer, then read-only precedence', () => {
-    expect(
-      tenantRole({ is_superuser: true } satisfies User, tenant, infra),
-    ).toBe('Superuser');
-    expect(
-      tenantRole({ teams: [{ id: 1 }] } satisfies User, tenant, infra),
-    ).toBe('Owner');
-    expect(
-      tenantRole({ teams: [{ id: 2 }] } satisfies User, tenant, infra),
-    ).toBe('Customer');
-    expect(tenantRole({ teams: [] } satisfies User, tenant, infra)).toBe(
+    expect(scopeRole({ is_superuser: true } satisfies User, scope, infra)).toBe(
+      'Superuser',
+    );
+    expect(scopeRole({ teams: [{ id: 1 }] } satisfies User, scope, infra)).toBe(
+      'Owner',
+    );
+    expect(scopeRole({ teams: [{ id: 2 }] } satisfies User, scope, infra)).toBe(
+      'Customer',
+    );
+    expect(scopeRole({ teams: [] } satisfies User, scope, infra)).toBe(
       'Read-only',
     );
   });

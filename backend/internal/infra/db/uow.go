@@ -79,8 +79,8 @@ func (u *PgUoW) InfraRepo() repository.InfraRepository {
 	}
 }
 
-func (u *PgUoW) InfraTenantRepo() repository.InfraTenantRepository {
-	return &InfraTenantRepository{
+func (u *PgUoW) InfraScopeRepo() repository.InfraScopeRepository {
+	return &InfraScopeRepository{
 		db: u.proxy,
 	}
 }

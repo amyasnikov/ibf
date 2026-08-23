@@ -15,7 +15,7 @@ type JobUoW interface {
 	PermissionRepo() repository.PermissionRepository
 	DataSourceRepo() repository.DataSourceRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
-	InfraTenantRepo() repository.InfraTenantRepository
+	InfraScopeRepo() repository.InfraScopeRepository
 	JobCanceller() jobrunner.JobCanceller
 }
 

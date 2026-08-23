@@ -24,7 +24,7 @@ type Block struct {
 	ID                 int64
 	Name               string
 	Template           BlockTemplate
-	Tenant             TenantLink
+	Scope              ScopeLink
 	Values             map[string]any
 	Status             BlockStatus
 	RequiresValidation bool
@@ -37,7 +37,7 @@ func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateValuesViaFields())
-	b.Name = b.Tenant.nameWithDedup(b.Name)
+	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 
@@ -50,7 +50,7 @@ func (b *Block) ValidateAfter(ctx context.Context) error {
 		errs.AddError(err)
 	}
 	b.RequiresValidation = false
-	b.Name = b.Tenant.nameWithDedup(b.Name)
+	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 

@@ -10,18 +10,18 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/infra"
 )
 
-type InfraTenantController struct {
-	svc infraTenantService
+type InfraScopeController struct {
+	svc infraScopeService
 }
 
-func NewInfraTenantController(svc infraTenantService) *InfraTenantController {
-	return &InfraTenantController{svc: svc}
+func NewInfraScopeController(svc infraScopeService) *InfraScopeController {
+	return &InfraScopeController{svc: svc}
 }
 
-// list lists tenants.
+// list lists scopes.
 //
-// @Summary List tenants
-// @Tags tenants
+// @Summary List scopes
+// @Tags scopes
 // @Produce json
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
@@ -29,13 +29,13 @@ func NewInfraTenantController(svc infraTenantService) *InfraTenantController {
 // @Param sort query string false "Sort field"
 // @Param infra_id query int false "Infra filter"
 // @Param name query string false "Name filter"
-// @Success 200 {object} InfraTenantListResponse
+// @Success 200 {object} InfraScopeListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants [get]
-func (ctrl *InfraTenantController) list(r gin.IRouter) {
-	r.GET("/tenants", func(c *gin.Context) {
-		var query queryparams.InfraTenantQuery
+// @Router /scopes [get]
+func (ctrl *InfraScopeController) list(r gin.IRouter) {
+	r.GET("/scopes", func(c *gin.Context) {
+		var query queryparams.InfraScopeQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			handleError(c, err)
 			return
@@ -54,18 +54,18 @@ func (ctrl *InfraTenantController) list(r gin.IRouter) {
 	})
 }
 
-// getByID gets a tenant.
+// getByID gets a scope.
 //
-// @Summary Get tenant
-// @Tags tenants
+// @Summary Get scope
+// @Tags scopes
 // @Produce json
-// @Param id path int true "Tenant ID"
-// @Success 200 {object} infra.InfraTenant
+// @Param id path int true "Scope ID"
+// @Success 200 {object} infra.InfraScope
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id} [get]
-func (ctrl *InfraTenantController) getByID(r gin.IRouter) {
-	r.GET("/tenants/:id", func(c *gin.Context) {
+// @Router /scopes/{id} [get]
+func (ctrl *InfraScopeController) getByID(r gin.IRouter) {
+	r.GET("/scopes/:id", func(c *gin.Context) {
 		id := extractID(c)
 		if id <= 0 {
 			return
@@ -79,20 +79,20 @@ func (ctrl *InfraTenantController) getByID(r gin.IRouter) {
 	})
 }
 
-// create creates a tenant.
+// create creates a scope.
 //
-// @Summary Create tenant
-// @Tags tenants
+// @Summary Create scope
+// @Tags scopes
 // @Accept json
 // @Produce json
-// @Param request body infra.InfraTenantCreateRequest true "Tenant"
-// @Success 201 {object} infra.InfraTenantCreateResponse
+// @Param request body infra.InfraScopeCreateRequest true "Scope"
+// @Success 201 {object} infra.InfraScopeCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants [post]
-func (ctrl *InfraTenantController) create(r gin.IRouter) {
-	r.POST("/tenants", handler(func(c *gin.Context, caller user.User) error {
-		var request infra.InfraTenantCreateRequest
+// @Router /scopes [post]
+func (ctrl *InfraScopeController) create(r gin.IRouter) {
+	r.POST("/scopes", handler(func(c *gin.Context, caller user.User) error {
+		var request infra.InfraScopeCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
@@ -105,43 +105,43 @@ func (ctrl *InfraTenantController) create(r gin.IRouter) {
 	}))
 }
 
-// update updates a tenant.
+// update updates a scope.
 //
-// @Summary Update tenant
-// @Tags tenants
+// @Summary Update scope
+// @Tags scopes
 // @Accept json
 // @Produce json
-// @Param id path int true "Tenant ID"
-// @Param request body infra.InfraTenantUpdateRequest true "Tenant patch"
+// @Param id path int true "Scope ID"
+// @Param request body infra.InfraScopeUpdateRequest true "Scope patch"
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id} [patch]
-func (ctrl *InfraTenantController) update(r gin.IRouter) {
-	r.PATCH("/tenants/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		var request infra.InfraTenantUpdateRequest
+// @Router /scopes/{id} [patch]
+func (ctrl *InfraScopeController) update(r gin.IRouter) {
+	r.PATCH("/scopes/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraScopeUpdateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
 		if err := ctrl.svc.Update(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, MessageResponse{Message: "tenant updated"})
+		c.JSON(http.StatusOK, MessageResponse{Message: "scope updated"})
 		return nil
 	}))
 }
 
-// delete deletes a tenant.
+// delete deletes a scope.
 //
-// @Summary Delete tenant
-// @Tags tenants
-// @Param id path int true "Tenant ID"
+// @Summary Delete scope
+// @Tags scopes
+// @Param id path int true "Scope ID"
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id} [delete]
-func (ctrl *InfraTenantController) delete(r gin.IRouter) {
-	r.DELETE("/tenants/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+// @Router /scopes/{id} [delete]
+func (ctrl *InfraScopeController) delete(r gin.IRouter) {
+	r.DELETE("/scopes/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		if err := ctrl.svc.Delete(c.Request.Context(), caller, id); err != nil {
 			return err
 		}
@@ -150,18 +150,18 @@ func (ctrl *InfraTenantController) delete(r gin.IRouter) {
 	}))
 }
 
-// deletePreview previews tenant deletion.
+// deletePreview previews scope deletion.
 //
-// @Summary Preview tenant deletion
-// @Tags tenants
+// @Summary Preview scope deletion
+// @Tags scopes
 // @Produce json
-// @Param id path int true "Tenant ID"
+// @Param id path int true "Scope ID"
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/delete-preview [get]
-func (ctrl *InfraTenantController) deletePreview(r gin.IRouter) {
-	r.GET("/tenants/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+// @Router /scopes/{id}/delete-preview [get]
+func (ctrl *InfraScopeController) deletePreview(r gin.IRouter) {
+	r.GET("/scopes/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
 		if err != nil {
 			return err
@@ -173,19 +173,19 @@ func (ctrl *InfraTenantController) deletePreview(r gin.IRouter) {
 
 // calcDiff schedules diff calculation.
 //
-// @Summary Schedule tenant diff
-// @Tags tenants
+// @Summary Schedule scope diff
+// @Tags scopes
 // @Accept json
 // @Produce json
-// @Param id path int true "Tenant ID"
-// @Param request body infra.InfraTenantApplyRequest false "Block filter"
+// @Param id path int true "Scope ID"
+// @Param request body infra.InfraScopeApplyRequest false "Block filter"
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/calcdiff [post]
-func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
-	r.POST("/tenants/:id/calcdiff", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		var request infra.InfraTenantApplyRequest
+// @Router /scopes/{id}/calcdiff [post]
+func (ctrl *InfraScopeController) calcDiff(r gin.IRouter) {
+	r.POST("/scopes/:id/calcdiff", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraScopeApplyRequest
 		if err := bindOptionalJSON(c, &request); err != nil {
 			return err
 		}
@@ -198,21 +198,21 @@ func (ctrl *InfraTenantController) calcDiff(r gin.IRouter) {
 	}))
 }
 
-// applyPlanned schedules a verified tenant apply.
+// applyPlanned schedules a verified scope apply.
 //
-// @Summary Schedule planned tenant apply
-// @Tags tenants
+// @Summary Schedule planned scope apply
+// @Tags scopes
 // @Accept json
 // @Produce json
-// @Param id path int true "Tenant ID"
-// @Param request body infra.InfraTenantApplyPlannedRequest true "Diff job"
+// @Param id path int true "Scope ID"
+// @Param request body infra.InfraScopeApplyPlannedRequest true "Diff job"
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/applyplanned [post]
-func (ctrl *InfraTenantController) applyPlanned(r gin.IRouter) {
-	r.POST("/tenants/:id/applyplanned", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		var request infra.InfraTenantApplyPlannedRequest
+// @Router /scopes/{id}/applyplanned [post]
+func (ctrl *InfraScopeController) applyPlanned(r gin.IRouter) {
+	r.POST("/scopes/:id/applyplanned", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraScopeApplyPlannedRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
@@ -225,7 +225,7 @@ func (ctrl *InfraTenantController) applyPlanned(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *InfraTenantController) Register(r gin.IRouter) {
+func (ctrl *InfraScopeController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)

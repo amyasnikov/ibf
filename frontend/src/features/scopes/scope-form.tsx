@@ -6,9 +6,9 @@ import { useNavigate } from 'react-router-dom';
 import type {
   Infra,
   InfraBrief,
-  Tenant,
-  TenantCreate,
-  TenantUpdate,
+  Scope,
+  ScopeCreate,
+  ScopeUpdate,
 } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
@@ -20,23 +20,23 @@ import {
 import { Modal } from '../../components/modal';
 import { Panel } from '../../components/page';
 import {
-  createTenant,
+  createScope,
   getInfra,
   infraKeys,
   listInfraOptions,
   listProviderOptions,
   listTeamOptions,
-  tenantKeys,
-  updateTenant,
+  scopeKeys,
+  updateScope,
 } from './api';
-import { canManage, type TenantRole } from './model';
+import { canManage, type ScopeRole } from './model';
 import {
   DEDUPLICATOR_PREFIX_SUFFIX_HINT,
-  tenantDeduplicatorInputProps,
+  scopeDeduplicatorInputProps,
 } from '../infras/deduplication-hint';
 import {
   FieldHint,
-  TenantDeduplicatorHint,
+  ScopeDeduplicatorHint,
 } from '../infras/deduplication-hint-ui';
 
 function optionalID(form: FormData, name: string): number | undefined {
@@ -44,7 +44,7 @@ function optionalID(form: FormData, name: string): number | undefined {
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
-export function TenantCreateDialog({
+export function ScopeCreateDialog({
   infras,
   onClose,
 }: {
@@ -61,9 +61,9 @@ export function TenantCreateDialog({
   });
   const infra = infras.find((item) => item.id === infraId) ?? infraQuery.data;
   const creation = useMutation({
-    mutationFn: createTenant,
+    mutationFn: createScope,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      await queryClient.invalidateQueries({ queryKey: scopeKeys.all });
       onClose();
     },
   });
@@ -74,7 +74,7 @@ export function TenantCreateDialog({
     const form = new FormData(event.currentTarget);
     const grantedTo = optionalID(form, 'granted_to');
     const defaultProvider = optionalID(form, 'default_provider');
-    const body: TenantCreate = {
+    const body: ScopeCreate = {
       infra: infraId,
       name: String(form.get('name') ?? ''),
       deduplicator: String(form.get('deduplicator') ?? ''),
@@ -89,15 +89,15 @@ export function TenantCreateDialog({
       description="Create a customer workspace under an infra you own."
       onClose={onClose}
       open
-      title="Create tenant"
+      title="Create scope"
     >
       <form onSubmit={submit}>
         <div className="space-y-4 p-5">
           {creation.error ? <ApiErrorBanner error={creation.error} /> : null}
-          <label htmlFor="tenant-create-infra">
+          <label htmlFor="scope-create-infra">
             <span className="icn-label">Infra</span>
             <EntityPicker
-              id="tenant-create-infra"
+              id="scope-create-infra"
               loadOptions={async (query, page, signal) =>
                 toEntityPage(
                   await listInfraOptions(
@@ -117,7 +117,7 @@ export function TenantCreateDialog({
                 setDefaultProvider(undefined);
               }}
               placeholder="Select an infra"
-              queryKey={['infras', 'tenant-create']}
+              queryKey={['infras', 'scope-create']}
               required
               value={infraId}
               selectedOption={
@@ -143,14 +143,14 @@ export function TenantCreateDialog({
               className="icn-input"
               name="deduplicator"
               required
-              {...tenantDeduplicatorInputProps(infra)}
+              {...scopeDeduplicatorInputProps(infra)}
             />
-            <TenantDeduplicatorHint infra={infra} />
+            <ScopeDeduplicatorHint infra={infra} />
           </label>
-          <label htmlFor="tenant-create-team">
+          <label htmlFor="scope-create-team">
             <span className="icn-label">Granted to team</span>
             <EntityPicker
-              id="tenant-create-team"
+              id="scope-create-team"
               loadOptions={async (query, page, signal) =>
                 toEntityPage(
                   await listTeamOptions(
@@ -170,14 +170,14 @@ export function TenantCreateDialog({
               }
               name="granted_to"
               placeholder="No team"
-              queryKey={['teams', 'tenant-create']}
+              queryKey={['teams', 'scope-create']}
             />
           </label>
-          <label htmlFor="tenant-create-provider">
+          <label htmlFor="scope-create-provider">
             <span className="icn-label">Default provider</span>
             <EntityPicker
               disabled={!infraId}
-              id="tenant-create-provider"
+              id="scope-create-provider"
               loadOptions={async (query, page, signal) =>
                 toEntityPage(
                   await listProviderOptions(
@@ -199,7 +199,7 @@ export function TenantCreateDialog({
               name="default_provider"
               onValueChange={setDefaultProvider}
               placeholder="No default provider"
-              queryKey={['infras', infraId ?? 0, 'providers', 'tenant-create']}
+              queryKey={['infras', infraId ?? 0, 'providers', 'scope-create']}
               value={defaultProvider}
             />
           </label>
@@ -218,7 +218,7 @@ export function TenantCreateDialog({
             type="submit"
           >
             <Plus aria-hidden="true" className="size-4" />
-            {creation.isPending ? 'Creating…' : 'Create tenant'}
+            {creation.isPending ? 'Creating…' : 'Create scope'}
           </button>
         </footer>
       </form>
@@ -226,43 +226,43 @@ export function TenantCreateDialog({
   );
 }
 
-export function TenantSettingsPanel({
+export function ScopeSettingsPanel({
   infra,
   locked,
   role,
-  tenant,
+  scope,
 }: {
   infra: Infra;
   locked: boolean;
-  role: TenantRole;
-  tenant: Tenant;
+  role: ScopeRole;
+  scope: Scope;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const editable = canManage(role) && tenant.id !== undefined;
+  const editable = canManage(role) && scope.id !== undefined;
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [name, setName] = useState(tenant.name ?? '');
-  const [deduplicator, setDeduplicator] = useState(tenant.deduplicator ?? '');
-  const [grantedTo, setGrantedTo] = useState(tenant.granted_to?.id);
+  const [name, setName] = useState(scope.name ?? '');
+  const [deduplicator, setDeduplicator] = useState(scope.deduplicator ?? '');
+  const [grantedTo, setGrantedTo] = useState(scope.granted_to?.id);
   const [defaultProvider, setDefaultProvider] = useState(
-    tenant.default_provider?.id,
+    scope.default_provider?.id,
   );
   const update = useMutation({
-    mutationFn: (body: TenantUpdate) => updateTenant(tenant.id!, body),
+    mutationFn: (body: ScopeUpdate) => updateScope(scope.id!, body),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      await queryClient.invalidateQueries({ queryKey: scopeKeys.all });
       setEditing(false);
       setMessage(undefined);
     },
   });
 
   function cancel() {
-    setName(tenant.name ?? '');
-    setDeduplicator(tenant.deduplicator ?? '');
-    setGrantedTo(tenant.granted_to?.id);
-    setDefaultProvider(tenant.default_provider?.id);
+    setName(scope.name ?? '');
+    setDeduplicator(scope.deduplicator ?? '');
+    setGrantedTo(scope.granted_to?.id);
+    setDefaultProvider(scope.default_provider?.id);
     setMessage(undefined);
     update.reset();
     setEditing(false);
@@ -270,16 +270,16 @@ export function TenantSettingsPanel({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const body: TenantUpdate = {};
-    if (name !== (tenant.name ?? '')) body.name = name;
-    if (deduplicator !== (tenant.deduplicator ?? '')) {
+    const body: ScopeUpdate = {};
+    if (name !== (scope.name ?? '')) body.name = name;
+    if (deduplicator !== (scope.deduplicator ?? '')) {
       body.deduplicator = deduplicator;
     }
     const grant = grantedTo ?? null;
-    const currentGrant = tenant.granted_to?.id ?? null;
+    const currentGrant = scope.granted_to?.id ?? null;
     if (grant !== currentGrant) body.granted_to = grant;
     const provider = defaultProvider ?? null;
-    const currentProvider = tenant.default_provider?.id ?? null;
+    const currentProvider = scope.default_provider?.id ?? null;
     if (provider !== currentProvider) body.default_provider = provider;
 
     if (Object.keys(body).length === 0) {
@@ -305,8 +305,8 @@ export function TenantSettingsPanel({
               title={
                 editable
                   ? locked
-                    ? 'A tenant job is running'
-                    : 'Edit tenant settings'
+                    ? 'A scope job is running'
+                    : 'Edit scope settings'
                   : 'Only infra owners can edit settings'
               }
               type="button"
@@ -321,9 +321,9 @@ export function TenantSettingsPanel({
               title={
                 editable
                   ? locked
-                    ? 'A tenant job is running'
-                    : 'Delete tenant'
-                  : 'Only infra owners can delete tenants'
+                    ? 'A scope job is running'
+                    : 'Delete scope'
+                  : 'Only infra owners can delete scopes'
               }
               type="button"
             >
@@ -334,10 +334,10 @@ export function TenantSettingsPanel({
         }
         description={
           editable
-            ? 'Use Edit to change tenant metadata and grants.'
+            ? 'Use Edit to change scope metadata and grants.'
             : 'These settings are read-only for your current role.'
         }
-        title="Tenant settings"
+        title="Scope settings"
       >
         <form onSubmit={submit}>
           <div className="grid gap-5 p-5 sm:grid-cols-2">
@@ -362,15 +362,15 @@ export function TenantSettingsPanel({
                 onChange={(event) => setDeduplicator(event.target.value)}
                 required
                 value={deduplicator}
-                {...tenantDeduplicatorInputProps(infra)}
+                {...scopeDeduplicatorInputProps(infra)}
               />
-              <TenantDeduplicatorHint infra={infra} />
+              <ScopeDeduplicatorHint infra={infra} />
             </label>
-            <label htmlFor="tenant-settings-team">
+            <label htmlFor="scope-settings-team">
               <span className="icn-label">Granted to team</span>
               <EntityPicker
                 disabled={!editing}
-                id="tenant-settings-team"
+                id="scope-settings-team"
                 loadOptions={async (query, page, signal) =>
                   toEntityPage(
                     await listTeamOptions(
@@ -390,24 +390,24 @@ export function TenantSettingsPanel({
                 }
                 onValueChange={setGrantedTo}
                 placeholder="No team"
-                queryKey={['teams', 'tenant-settings']}
+                queryKey={['teams', 'scope-settings']}
                 value={grantedTo}
                 selectedOption={
-                  tenant.granted_to?.id
+                  scope.granted_to?.id
                     ? {
-                        value: tenant.granted_to.id,
+                        value: scope.granted_to.id,
                         label:
-                          tenant.granted_to.name ?? `#${tenant.granted_to.id}`,
+                          scope.granted_to.name ?? `#${scope.granted_to.id}`,
                       }
                     : undefined
                 }
               />
             </label>
-            <label htmlFor="tenant-settings-provider">
+            <label htmlFor="scope-settings-provider">
               <span className="icn-label">Default provider</span>
               <EntityPicker
                 disabled={!editing}
-                id="tenant-settings-provider"
+                id="scope-settings-provider"
                 loadOptions={async (query, page, signal) =>
                   toEntityPage(
                     await listProviderOptions(
@@ -432,16 +432,16 @@ export function TenantSettingsPanel({
                   'infras',
                   infra.id ?? 0,
                   'providers',
-                  'tenant-settings',
+                  'scope-settings',
                 ]}
                 value={defaultProvider}
                 selectedOption={
-                  tenant.default_provider?.id
+                  scope.default_provider?.id
                     ? {
-                        value: tenant.default_provider.id,
+                        value: scope.default_provider.id,
                         label:
-                          tenant.default_provider.name ??
-                          `#${tenant.default_provider.id}`,
+                          scope.default_provider.name ??
+                          `#${scope.default_provider.id}`,
                       }
                     : undefined
                 }
@@ -478,13 +478,13 @@ export function TenantSettingsPanel({
           ) : null}
         </form>
       </Panel>
-      {tenant.id ? (
+      {scope.id ? (
         <DeletePreviewDialog
-          invalidate={[tenantKeys.all]}
+          invalidate={[scopeKeys.all]}
           onClose={() => setDeleteOpen(false)}
-          onDeleted={() => navigate('/tenants')}
+          onDeleted={() => navigate('/scopes')}
           open={deleteOpen}
-          path={`/tenants/${tenant.id}`}
+          path={`/scopes/${scope.id}`}
         />
       ) : null}
     </>

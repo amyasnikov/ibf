@@ -70,21 +70,21 @@ func TestCallServiceDeletionBlockedError(t *testing.T) {
 	}, answer.Data)
 }
 
-func TestApiClient_PublicTenantDetail(t *testing.T) {
+func TestApiClient_PublicScopeDetail(t *testing.T) {
 	c := New(Config{
-		TenantService: fakeTenantService{
-			getByIDFunc: func(ctx context.Context, id int64) (infra.InfraTenant, error) {
+		ScopeService: fakeScopeService{
+			getByIDFunc: func(ctx context.Context, id int64) (infra.InfraScope, error) {
 				if id != 3 {
 					t.Fatalf("id: got %d", id)
 				}
-				return infra.InfraTenant{
-					InfraTenantBrief: infra.InfraTenantBrief{ID: id, Infra: meta.Link{ID: 7}},
+				return infra.InfraScope{
+					InfraScopeBrief: infra.InfraScopeBrief{ID: id, Infra: meta.Link{ID: 7}},
 				}, nil
 			},
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/tenants/3", nil)
+	answer := c.Get(context.Background(), "/api/v1/scopes/3", nil)
 
 	if !answer.Ok || answer.Status != 200 {
 		t.Fatalf("answer: %#v", answer)
@@ -288,21 +288,21 @@ func TestApiClient_BlockTemplateListAndDetail(t *testing.T) {
 	}
 }
 
-func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
+func TestApiClient_BlockListByScopeTemplateAndDetail(t *testing.T) {
 	c := New(Config{
-		CurrentTenantID: 4,
+		CurrentScopeID: 4,
 		BlockService: fakeBlockService{
 			listFunc: func(
 				ctx context.Context,
 				caller user.User,
-				tenantID int64,
+				scopeID int64,
 				opts ...repository.QueryOption,
 			) (service.ListContainer[block.BlockBrief], error) {
 				if !caller.IsSuperuser {
 					t.Fatal("expected artificial superuser")
 				}
-				if tenantID != 4 {
-					t.Fatalf("tenantID: got %d", tenantID)
+				if scopeID != 4 {
+					t.Fatalf("scopeID: got %d", scopeID)
 				}
 				spec := repository.NewQuerySpec(opts...)
 				if len(spec.OrderBy) != 1 || spec.OrderBy[0] != "-name" {
@@ -327,7 +327,7 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 					t.Fatalf("templateID: got %d", templateID)
 				}
 				spec := repository.NewQuerySpec(opts...)
-				want := []repository.Filter{{Field: "tenant_id", Op: repository.OpEq, Value: int64(4)}}
+				want := []repository.Filter{{Field: "scope_id", Op: repository.OpEq, Value: int64(4)}}
 				if !reflect.DeepEqual(spec.Filters, want) {
 					t.Fatalf("filters\ngot  %#v\nwant %#v", spec.Filters, want)
 				}
@@ -340,17 +340,17 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 				if id != 20 {
 					t.Fatalf("id: got %d", id)
 				}
-				return block.Block{BlockBrief: block.BlockBrief{ID: id, Tenant: meta.Link{ID: 4}}}, nil
+				return block.Block{BlockBrief: block.BlockBrief{ID: id, Scope: meta.Link{ID: 4}}}, nil
 			},
 		},
 	})
 
-	tenantListAnswer := c.Get(context.Background(), "/api/v1/tenants/4/blocks", map[string]any{
+	scopeListAnswer := c.Get(context.Background(), "/api/v1/scopes/4/blocks", map[string]any{
 		"q":    "network",
 		"sort": "-name",
 	})
-	if !tenantListAnswer.Ok || tenantListAnswer.Status != 200 {
-		t.Fatalf("tenant list answer: %#v", tenantListAnswer)
+	if !scopeListAnswer.Ok || scopeListAnswer.Status != 200 {
+		t.Fatalf("scope list answer: %#v", scopeListAnswer)
 	}
 	templateListAnswer := c.Get(context.Background(), "/api/v1/blocktemplates/10/blocks", nil)
 	assert.False(t, templateListAnswer.Ok, "must not be ok due to 404")
@@ -361,24 +361,24 @@ func TestApiClient_BlockListByTenantTemplateAndDetail(t *testing.T) {
 	}
 }
 
-func TestApiClient_BlockAccessDeniedOutsideTenant(t *testing.T) {
+func TestApiClient_BlockAccessDeniedOutsideScope(t *testing.T) {
 	c := New(Config{
-		CurrentTenantID: 4,
+		CurrentScopeID: 4,
 		BlockService: fakeBlockService{
 			listFunc: func(context.Context, user.User, int64, ...repository.QueryOption) (
 				service.ListContainer[block.BlockBrief],
 				error,
 			) {
-				t.Fatal("service should not be called for wrong tenant list")
+				t.Fatal("service should not be called for wrong scope list")
 				return service.ListContainer[block.BlockBrief]{}, nil
 			},
 			getByIDFunc: func(context.Context, user.User, int64) (block.Block, error) {
-				return block.Block{BlockBrief: block.BlockBrief{ID: 20, Tenant: meta.Link{ID: 5}}}, nil
+				return block.Block{BlockBrief: block.BlockBrief{ID: 20, Scope: meta.Link{ID: 5}}}, nil
 			},
 		},
 	})
 
-	listAnswer := c.Get(context.Background(), "/api/v1/tenants/5/blocks", nil)
+	listAnswer := c.Get(context.Background(), "/api/v1/scopes/5/blocks", nil)
 	if listAnswer.Ok || listAnswer.Status != 403 {
 		t.Fatalf("list answer: %#v", listAnswer)
 	}
@@ -485,24 +485,24 @@ func (f fakeInfraService) GetByID(ctx context.Context, id int64) (infra.Infra, e
 	return f.getByIDFunc(ctx, id)
 }
 
-type fakeTenantService struct {
-	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraTenantBrief], error)
-	getByIDFunc func(context.Context, int64) (infra.InfraTenant, error)
+type fakeScopeService struct {
+	listFunc    func(context.Context, ...repository.QueryOption) (service.ListContainer[infra.InfraScopeBrief], error)
+	getByIDFunc func(context.Context, int64) (infra.InfraScope, error)
 }
 
-func (f fakeTenantService) List(
+func (f fakeScopeService) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (service.ListContainer[infra.InfraTenantBrief], error) {
+) (service.ListContainer[infra.InfraScopeBrief], error) {
 	if f.listFunc == nil {
-		return service.ListContainer[infra.InfraTenantBrief]{}, errors.New("unexpected tenant list call")
+		return service.ListContainer[infra.InfraScopeBrief]{}, errors.New("unexpected scope list call")
 	}
 	return f.listFunc(ctx, opts...)
 }
 
-func (f fakeTenantService) GetByID(ctx context.Context, id int64) (infra.InfraTenant, error) {
+func (f fakeScopeService) GetByID(ctx context.Context, id int64) (infra.InfraScope, error) {
 	if f.getByIDFunc == nil {
-		return infra.InfraTenant{}, errors.New("unexpected tenant get call")
+		return infra.InfraScope{}, errors.New("unexpected scope get call")
 	}
 	return f.getByIDFunc(ctx, id)
 }
@@ -600,13 +600,13 @@ type fakeBlockService struct {
 func (f fakeBlockService) List(
 	ctx context.Context,
 	caller user.User,
-	tenantID int64,
+	scopeID int64,
 	opts ...repository.QueryOption,
 ) (service.ListContainer[block.BlockBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[block.BlockBrief]{}, errors.New("unexpected block list call")
 	}
-	return f.listFunc(ctx, caller, tenantID, opts...)
+	return f.listFunc(ctx, caller, scopeID, opts...)
 }
 
 func (f fakeBlockService) ListByTemplate(

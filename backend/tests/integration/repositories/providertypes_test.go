@@ -24,7 +24,7 @@ type ProviderTypeRepositorySuite struct {
 	helpers.DBSuite
 	teamID       int64
 	infraID      int64
-	tenantID     int64
+	scopeID      int64
 	dataSourceID int64
 }
 
@@ -37,13 +37,13 @@ func (s *ProviderTypeRepositorySuite) SetupTest() {
 		"data_files",
 		"data_sources",
 		"provider_types",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"teams",
 	)
 	s.teamID = s.createTeam("TST", "Test Team")
 	s.infraID = s.createInfra("core")
-	s.tenantID = s.createTenant("prod", "prd_")
+	s.scopeID = s.createScope("prod", "prd_")
 	s.dataSourceID = s.createDataSource("modules")
 }
 
@@ -404,10 +404,10 @@ func (s *ProviderTypeRepositorySuite) createInfra(name string) int64 {
 	return id
 }
 
-func (s *ProviderTypeRepositorySuite) createTenant(name, deduplicator string) int64 {
+func (s *ProviderTypeRepositorySuite) createScope(name, deduplicator string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		s.infraID,
@@ -500,11 +500,11 @@ func (s *ProviderTypeRepositorySuite) createBlock(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.BlockRepo().Create(ctx, s.tenantID, domblock.Block{
+	created, err := uow.BlockRepo().Create(ctx, s.scopeID, domblock.Block{
 		Name:     name,
 		Template: tmpl,
-		Tenant: domblock.TenantLink{
-			ID:           s.tenantID,
+		Scope: domblock.ScopeLink{
+			ID:           s.scopeID,
 			Name:         "prod",
 			Deduplicator: "prd_",
 		},

@@ -20,9 +20,9 @@ type providerTypeSchemaSyncService interface {
 	) error
 }
 
-type tenantApplyService interface {
-	CalcDiff(ctx context.Context, tenantID int64, blockIDs []int64) (svcinfra.DiffJobOutput, error)
-	ApplyPlanned(ctx context.Context, tenantID int64, blockIDs []int64, digest []byte) error
+type scopeApplyService interface {
+	CalcDiff(ctx context.Context, scopeID int64, blockIDs []int64) (svcinfra.DiffJobOutput, error)
+	ApplyPlanned(ctx context.Context, scopeID int64, blockIDs []int64, digest []byte) error
 }
 
 type baseUoW interface {

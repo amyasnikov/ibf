@@ -1,12 +1,12 @@
 export const DEDUPLICATOR_PREFIX_SUFFIX_HINT =
-  'Tenant deduplicator will be added to the beginning (prefix) or the end (suffix) of the name of a resource block.';
+  'Scope deduplicator will be added to the beginning (prefix) or the end (suffix) of the name of a resource block.';
 
 export type InfraDeduplicationSettings = {
   dedup_is_suffix?: boolean;
   dedup_length?: number;
 };
 
-export function tenantDeduplicatorHint(
+export function scopeDeduplicatorHint(
   infra?: InfraDeduplicationSettings | null,
 ): string {
   if (!infra?.dedup_length) {
@@ -17,7 +17,7 @@ export function tenantDeduplicatorHint(
   return `Added as a ${position} to resource block names. Must be exactly ${infra.dedup_length} characters.`;
 }
 
-export function tenantDeduplicatorInputProps(
+export function scopeDeduplicatorInputProps(
   infra?: InfraDeduplicationSettings | null,
 ): { maxLength?: number; minLength?: number } {
   if (!infra?.dedup_length) {

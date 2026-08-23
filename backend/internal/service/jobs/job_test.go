@@ -297,21 +297,21 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 			},
 		},
 		{
-			name:      "tenant calc diff",
+			name:      "scope calc diff",
 			workflow:  domainjob.WorkflowCalcDiff,
-			arguments: `{"tenant_id":13}`,
+			arguments: `{"scope_id":13}`,
 			entityID:  13,
 			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
-				uow.infraTenantRepo = fakeInfraTenantRepo{clearFunc: clear}
+				uow.infraScopeRepo = fakeInfraScopeRepo{clearFunc: clear}
 			},
 		},
 		{
-			name:      "tenant apply",
+			name:      "scope apply",
 			workflow:  domainjob.WorkflowApplyPlanned,
-			arguments: `{"tenant_id":14}`,
+			arguments: `{"scope_id":14}`,
 			entityID:  14,
 			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
-				uow.infraTenantRepo = fakeInfraTenantRepo{clearFunc: clear}
+				uow.infraScopeRepo = fakeInfraScopeRepo{clearFunc: clear}
 			},
 		},
 	}

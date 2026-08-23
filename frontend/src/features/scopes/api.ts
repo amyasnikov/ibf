@@ -11,10 +11,10 @@ import type {
   ListResult,
   Provider,
   Team,
-  Tenant,
-  TenantCreate,
-  TenantList,
-  TenantUpdate,
+  Scope,
+  ScopeCreate,
+  ScopeList,
+  ScopeUpdate,
 } from '../../api/types';
 
 type QueryParams = Record<string, boolean | number | string | null | undefined>;
@@ -27,13 +27,13 @@ export type PageParams = {
   name?: string;
 };
 
-export const tenantKeys = {
-  all: ['tenants'] as const,
-  list: (params: QueryParams) => ['tenants', 'list', params] as const,
-  detail: (id: number) => ['tenants', 'detail', id] as const,
+export const scopeKeys = {
+  all: ['scopes'] as const,
+  list: (params: QueryParams) => ['scopes', 'list', params] as const,
+  detail: (id: number) => ['scopes', 'detail', id] as const,
   block: (id: number) => ['blocks', 'detail', id] as const,
   blocks: (id: number, params?: QueryParams) =>
-    ['tenants', id, 'blocks', params ?? 'all'] as const,
+    ['scopes', id, 'blocks', params ?? 'all'] as const,
 };
 
 export const infraKeys = {
@@ -67,11 +67,11 @@ async function allPages<Item>(
   }
 }
 
-export function listTenants(
+export function listScopes(
   params: PageParams & { infraId?: number },
-): Promise<TenantList> {
-  return apiRequest<TenantList>(
-    withQuery('/tenants', {
+): Promise<ScopeList> {
+  return apiRequest<ScopeList>(
+    withQuery('/scopes', {
       page: params.page,
       size: params.size ?? 50,
       q: params.q,
@@ -82,20 +82,20 @@ export function listTenants(
   );
 }
 
-export function listAllTenants(): Promise<Tenant[]> {
-  return allPages<Tenant>('/tenants', { sort: 'name' });
+export function listAllScopes(): Promise<Scope[]> {
+  return allPages<Scope>('/scopes', { sort: 'name' });
 }
 
-export function getTenant(id: number): Promise<Tenant> {
-  return apiRequest<Tenant>(`/tenants/${id}`);
+export function getScope(id: number): Promise<Scope> {
+  return apiRequest<Scope>(`/scopes/${id}`);
 }
 
-export function createTenant(body: TenantCreate): Promise<unknown> {
-  return postJson('/tenants', body);
+export function createScope(body: ScopeCreate): Promise<unknown> {
+  return postJson('/scopes', body);
 }
 
-export function updateTenant(id: number, body: TenantUpdate): Promise<unknown> {
-  return patchJson(`/tenants/${id}`, body);
+export function updateScope(id: number, body: ScopeUpdate): Promise<unknown> {
+  return patchJson(`/scopes/${id}`, body);
 }
 
 export function listAllInfras(): Promise<InfraBrief[]> {
@@ -107,12 +107,12 @@ export function getInfra(id: number): Promise<Infra> {
 }
 
 export function listBlocks(
-  tenantId: number,
+  scopeId: number,
   params: PageParams & { blockTemplate?: number },
   signal?: AbortSignal,
 ): Promise<BlockList> {
   return apiRequest<BlockList>(
-    withQuery(`/tenants/${tenantId}/blocks`, {
+    withQuery(`/scopes/${scopeId}/blocks`, {
       page: params.page,
       size: params.size ?? 50,
       q: params.q,
@@ -125,10 +125,10 @@ export function listBlocks(
 }
 
 export function createBlock(
-  tenantId: number,
+  scopeId: number,
   body: BlockCreate,
 ): Promise<unknown> {
-  return postJson(`/tenants/${tenantId}/blocks`, body);
+  return postJson(`/scopes/${scopeId}/blocks`, body);
 }
 
 export function updateBlock(
@@ -184,19 +184,19 @@ export function listProviderOptions(
   );
 }
 
-export function calculateTenantDiff(
-  tenantId: number,
+export function calculateScopeDiff(
+  scopeId: number,
   blockIds?: number[],
 ): Promise<Job> {
   const body = blockIds?.length ? { block_ids: blockIds } : undefined;
-  return postJson<Job>(`/tenants/${tenantId}/calcdiff`, body);
+  return postJson<Job>(`/scopes/${scopeId}/calcdiff`, body);
 }
 
-export function applyTenantPlan(
-  tenantId: number,
+export function applyScopePlan(
+  scopeId: number,
   planJobId: number,
 ): Promise<Job> {
-  return postJson<Job>(`/tenants/${tenantId}/applyplanned`, {
+  return postJson<Job>(`/scopes/${scopeId}/applyplanned`, {
     plan_job_id: planJobId,
   });
 }

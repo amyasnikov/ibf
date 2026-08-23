@@ -18,9 +18,9 @@ type InfraUoW interface {
 
 type withInfraUoW func(context.Context, func(InfraUoW) error) error
 
-type InfraTenantUoW interface {
+type InfraScopeUoW interface {
 	service.BaseUoW
-	InfraTenantRepo() repository.InfraTenantRepository
+	InfraScopeRepo() repository.InfraScopeRepository
 	BlockRepo() repository.BlockRepository
 	InfraRepo() repository.InfraRepository
 	ProviderRepo() repository.ProviderRepository
@@ -30,7 +30,7 @@ type InfraTenantUoW interface {
 	JobRepo() repository.JobRepository
 }
 
-type withInfraTenantUoW func(context.Context, func(InfraTenantUoW) error) error
+type withInfraScopeUoW func(context.Context, func(InfraScopeUoW) error) error
 
 type ownerGranteeAuthorizer interface {
 	RequireOwner(
@@ -40,7 +40,7 @@ type ownerGranteeAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireTenantGrantee(
+	RequireScopeGrantee(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,

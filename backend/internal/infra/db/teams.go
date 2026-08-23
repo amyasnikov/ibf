@@ -167,9 +167,9 @@ func (r *TeamRepository) GetDeletePreview(ctx context.Context, id int64) (meta.D
 			 ORDER BY name, id`,
 		},
 		{
-			entity: meta.EntityTypeInfraTenant,
+			entity: meta.EntityTypeInfraScope,
 			query: `SELECT it.id, it.name
-			 FROM infra_tenants it
+			 FROM infra_scopes it
 			 INNER JOIN infras i ON i.id = it.infra_id
 			 WHERE i.team_id = $1
 			 ORDER BY it.name, it.id`,
@@ -202,7 +202,7 @@ func (r *TeamRepository) GetDeletePreview(ctx context.Context, id int64) (meta.D
 			entity: meta.EntityTypeBlock,
 			query: `SELECT b.id, b.name
 			 FROM blocks b
-			 INNER JOIN infra_tenants it ON it.id = b.tenant_id
+			 INNER JOIN infra_scopes it ON it.id = b.scope_id
 			 INNER JOIN infras i ON i.id = it.infra_id
 			 WHERE i.team_id = $1
 			 ORDER BY b.name, b.id`,

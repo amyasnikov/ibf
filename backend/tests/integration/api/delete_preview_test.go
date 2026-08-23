@@ -25,7 +25,7 @@ type deletePreviewIDs struct {
 	userID          int64
 	teamID          int64
 	infraID         int64
-	tenantID        int64
+	scopeID         int64
 	dataSourceID    int64
 	dataFileID      int64
 	providerTypeID  int64
@@ -45,7 +45,7 @@ func (s *DeletePreviewAPISuite) SetupTest() {
 		"providers",
 		"provider_types",
 		"jobs",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"team_users",
 		"teams",
@@ -87,10 +87,10 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 			label:      "core",
 		},
 		{
-			name:       "tenant",
-			path:       fmt.Sprintf("/api/v1/tenants/%d/delete-preview", s.ids.tenantID),
-			entityType: meta.EntityTypeInfraTenant,
-			id:         s.ids.tenantID,
+			name:       "scope",
+			path:       fmt.Sprintf("/api/v1/scopes/%d/delete-preview", s.ids.scopeID),
+			entityType: meta.EntityTypeInfraScope,
+			id:         s.ids.scopeID,
 			label:      "prod",
 		},
 		{
@@ -254,13 +254,13 @@ func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
 
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		ids.infraID,
 		"prod",
 		"prd",
-	).Scan(&ids.tenantID))
+	).Scan(&ids.scopeID))
 
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
@@ -334,11 +334,11 @@ func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
 
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO blocks (name, tenant_id, block_template_id, requires_validation)
+		`INSERT INTO blocks (name, scope_id, block_template_id, requires_validation)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		"prod_network",
-		ids.tenantID,
+		ids.scopeID,
 		ids.blockTemplateID,
 		false,
 	).Scan(&ids.blockID))

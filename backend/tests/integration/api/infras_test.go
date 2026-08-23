@@ -26,7 +26,7 @@ type InfraAPISuite struct {
 }
 
 func (s *InfraAPISuite) SetupTest() {
-	s.TruncateTables("infra_tenants", "infras", "teams")
+	s.TruncateTables("infra_scopes", "infras", "teams")
 	s.teamID = s.createTeam()
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
@@ -261,18 +261,18 @@ func (s *InfraAPISuite) TestListInfrasSearchByName() {
 	s.Equal("core-stack", got.Items[0].Name)
 }
 
-func (s *InfraAPISuite) TestListAndDetailIncludeTenantCount() {
+func (s *InfraAPISuite) TestListAndDetailIncludeScopeCount() {
 	ctx := context.Background()
 	infraID := s.createInfraViaRepo(ctx, "core", "Core infra", true)
-	s.insertInfraTenant(ctx, infraID, "prod", "prd")
-	s.insertInfraTenant(ctx, infraID, "dev", "dev")
+	s.insertInfraScope(ctx, infraID, "prod", "prd")
+	s.insertInfraScope(ctx, infraID, "dev", "dev")
 
 	list := s.fetchInfrasPage(1, 10)
 	s.Require().Len(list.Items, 1)
-	s.Equal(2, list.Items[0].TenantCount)
+	s.Equal(2, list.Items[0].ScopeCount)
 
 	detail := s.fetchInfra(infraID)
-	s.Equal(2, detail.TenantCount)
+	s.Equal(2, detail.ScopeCount)
 }
 
 func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
@@ -331,7 +331,7 @@ type infraResponse struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
-	TenantCount   int       `json:"tenant_count"`
+	ScopeCount    int       `json:"scope_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -343,7 +343,7 @@ type infraListResponse struct {
 	Type          string    `json:"type"`
 	DedupIsSuffix bool      `json:"dedup_is_suffix"`
 	DedupLength   int       `json:"dedup_length"`
-	TenantCount   int       `json:"tenant_count"`
+	ScopeCount    int       `json:"scope_count"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -395,7 +395,7 @@ func (s *InfraAPISuite) assertError(resp *http.Response, expected string) {
 	s.Equal(expected, errResp.Category)
 }
 
-func (s *InfraAPISuite) insertInfraTenant(
+func (s *InfraAPISuite) insertInfraScope(
 	ctx context.Context,
 	infraID int64,
 	name string,
@@ -403,7 +403,7 @@ func (s *InfraAPISuite) insertInfraTenant(
 ) {
 	_, err := s.Pool.Exec(
 		ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator) VALUES ($1, $2, $3)`,
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator) VALUES ($1, $2, $3)`,
 		infraID,
 		name,
 		deduplicator,

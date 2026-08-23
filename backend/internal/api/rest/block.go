@@ -18,12 +18,12 @@ func NewBlockController(svc blockService) *BlockController {
 	return &BlockController{svc: svc}
 }
 
-// listByTenant lists blocks for a tenant.
+// listByScope lists blocks for a scope.
 //
-// @Summary List blocks by tenant
+// @Summary List blocks by scope
 // @Tags blocks
 // @Produce json
-// @Param id path int true "Tenant ID"
+// @Param id path int true "Scope ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
@@ -33,9 +33,9 @@ func NewBlockController(svc blockService) *BlockController {
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/blocks [get]
-func (ctrl *BlockController) listByTenant(r gin.IRouter) {
-	r.GET("/tenants/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, tenantID int64) error {
+// @Router /scopes/{id}/blocks [get]
+func (ctrl *BlockController) listByScope(r gin.IRouter) {
+	r.GET("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
 		var query queryparams.BlockQuery
 		if err := c.ShouldBindQuery(&query); err != nil {
 			return err
@@ -44,7 +44,7 @@ func (ctrl *BlockController) listByTenant(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, tenantID, opts...)
+		items, err := ctrl.svc.List(c.Request.Context(), caller, scopeID, opts...)
 		if err != nil {
 			return err
 		}
@@ -115,19 +115,19 @@ func (ctrl *BlockController) getByID(r gin.IRouter) {
 // @Tags blocks
 // @Accept json
 // @Produce json
-// @Param id path int true "Tenant ID"
+// @Param id path int true "Scope ID"
 // @Param request body block.BlockCreateRequest true "Block"
 // @Success 201 {object} block.BlockCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /tenants/{id}/blocks [post]
+// @Router /scopes/{id}/blocks [post]
 func (ctrl *BlockController) create(r gin.IRouter) {
-	r.POST("/tenants/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, tenantID int64) error {
+	r.POST("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
 		var request block.BlockCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), caller, tenantID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, scopeID, request)
 		if err != nil {
 			return err
 		}
@@ -203,7 +203,7 @@ func (ctrl *BlockController) deletePreview(r gin.IRouter) {
 }
 
 func (ctrl *BlockController) Register(r gin.IRouter) {
-	ctrl.listByTenant(r)
+	ctrl.listByScope(r)
 	ctrl.listByTemplate(r)
 	ctrl.getByID(r)
 	ctrl.create(r)

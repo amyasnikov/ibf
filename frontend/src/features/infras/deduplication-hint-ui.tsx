@@ -1,18 +1,18 @@
 import { Info } from 'lucide-react';
 
 import {
-  tenantDeduplicatorHint,
+  scopeDeduplicatorHint,
   type InfraDeduplicationSettings,
 } from './deduplication-hint';
 
-export function TenantDeduplicatorHint({
+export function ScopeDeduplicatorHint({
   infra,
 }: {
   infra?: InfraDeduplicationSettings | null;
 }) {
   return (
     <span className="mt-1 block text-xs text-slate-500">
-      {tenantDeduplicatorHint(infra)}
+      {scopeDeduplicatorHint(infra)}
     </span>
   );
 }

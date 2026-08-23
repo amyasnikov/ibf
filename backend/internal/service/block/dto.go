@@ -188,7 +188,7 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 type BlockBrief struct {
 	ID                 int64                   `json:"id"`
 	Name               string                  `json:"name"`
-	Tenant             meta.Link               `json:"tenant"`
+	Scope              meta.Link               `json:"scope"`
 	BlockTemplate      meta.Link               `json:"block_template"`
 	Status             domainblock.BlockStatus `json:"status"`
 	RequiresValidation bool                    `json:"requires_validation"`

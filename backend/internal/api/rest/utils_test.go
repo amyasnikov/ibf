@@ -87,27 +87,27 @@ func TestHandleError(t *testing.T) {
 		{
 			name: "entity locked error",
 			err: meta.EntityLockedError{
-				Entity:   meta.EntityTypeInfraTenant,
+				Entity:   meta.EntityTypeInfraScope,
 				EntityID: 7,
 				JobID:    12,
 				Reason:   "apply_planned",
 			},
 			wantStatus:   http.StatusConflict,
 			wantCategory: meta.ErrorKindEntityLocked,
-			wantDetail:   "infra tenant is locked",
+			wantDetail:   "infra scope is locked",
 			wantExtra:    true,
 		},
 		{
 			name: "wrapped entity locked error",
 			err: fmt.Errorf("schedule apply: %w", meta.EntityLockedError{
-				Entity:   meta.EntityTypeInfraTenant,
+				Entity:   meta.EntityTypeInfraScope,
 				EntityID: 7,
 				JobID:    12,
 				Reason:   "apply_planned",
 			}),
 			wantStatus:   http.StatusConflict,
 			wantCategory: meta.ErrorKindEntityLocked,
-			wantDetail:   "infra tenant is locked",
+			wantDetail:   "infra scope is locked",
 			wantExtra:    true,
 		},
 		{

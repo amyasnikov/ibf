@@ -2059,6 +2059,455 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scopes */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Search query */
+                    q?: string;
+                    /** @description Sort field */
+                    sort?: string;
+                    /** @description Infra filter */
+                    infra_id?: number;
+                    /** @description Name filter */
+                    name?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.InfraScopeListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create scope */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Scope */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get scope */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScope"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete scope */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update scope */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Scope patch */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.MessageResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/scopes/{id}/applyplanned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule planned scope apply */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Diff job */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeApplyPlannedRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.JobResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List blocks by scope */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Search query */
+                    q?: string;
+                    /** @description Sort field */
+                    sort?: string;
+                    /** @description Block template ID */
+                    block_template?: number;
+                    /** @description Name filter */
+                    name?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.BlockListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create block */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Block */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockCreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}/calcdiff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule scope diff */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Block filter */
+            requestBody?: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeApplyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.JobResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview scope deletion */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/teams": {
         parameters: {
             query?: never;
@@ -2519,455 +2968,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tenants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenants */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Page number */
-                    page?: number;
-                    /** @description Page size */
-                    size?: number;
-                    /** @description Search query */
-                    q?: string;
-                    /** @description Sort field */
-                    sort?: string;
-                    /** @description Infra filter */
-                    infra_id?: number;
-                    /** @description Name filter */
-                    name?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.InfraTenantListResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create tenant */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            /** @description Tenant */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get tenant */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        /** Delete tenant */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Update tenant */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Tenant patch */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantUpdateRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.MessageResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/tenants/{id}/applyplanned": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Schedule planned tenant apply */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Diff job */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyPlannedRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.JobResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{id}/blocks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List blocks by tenant */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Page number */
-                    page?: number;
-                    /** @description Page size */
-                    size?: number;
-                    /** @description Search query */
-                    q?: string;
-                    /** @description Sort field */
-                    sort?: string;
-                    /** @description Block template ID */
-                    block_template?: number;
-                    /** @description Name filter */
-                    name?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.BlockListResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create block */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Block */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_block.BlockCreateResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{id}/calcdiff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Schedule tenant diff */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Block filter */
-            requestBody?: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.JobResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{id}/delete-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview tenant deletion */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Tenant ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users": {
         parameters: {
             query?: never;
@@ -3304,8 +3304,8 @@ export interface components {
             last_page?: boolean;
             total?: number;
         };
-        "api_rest.InfraTenantListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief"][];
+        "api_rest.InfraScopeListResponse": {
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -3369,7 +3369,7 @@ export interface components {
             name?: string;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_iacinator_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_tenant" | "block" | "job";
+        "github_com_amyasnikov_iacinator_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_scope" | "block" | "job";
         /** @enum {string} */
         "github_com_amyasnikov_iacinator_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked" | "conflict";
         "github_com_amyasnikov_iacinator_internal_domain_meta.Link": {
@@ -3441,8 +3441,8 @@ export interface components {
             id?: number;
             name?: string;
             requires_validation?: boolean;
+            scope?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_block.BlockStatus"];
-            tenant?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             updated_at?: string;
             values?: {
                 [key: string]: unknown;
@@ -3454,8 +3454,8 @@ export interface components {
             id?: number;
             name?: string;
             requires_validation?: boolean;
+            scope?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_block.BlockStatus"];
-            tenant?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             updated_at?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest": {
@@ -3637,8 +3637,8 @@ export interface components {
             executable?: string;
             id?: number;
             name?: string;
+            scope_count?: number;
             team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
-            tenant_count?: number;
             type?: string;
             updated_at?: string;
         };
@@ -3649,8 +3649,8 @@ export interface components {
             executable?: string;
             id?: number;
             name?: string;
+            scope_count?: number;
             team?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
-            tenant_count?: number;
             type?: string;
             updated_at?: string;
         };
@@ -3667,7 +3667,7 @@ export interface components {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenant": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScope": {
             created_at?: string;
             deduplicator?: string;
             default_provider?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
@@ -3679,13 +3679,13 @@ export interface components {
             state?: Record<string, never>;
             updated_at?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyPlannedRequest": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeApplyPlannedRequest": {
             plan_job_id: number;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantApplyRequest": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeApplyRequest": {
             block_ids?: number[];
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantBrief": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeBrief": {
             created_at?: string;
             deduplicator?: string;
             default_provider?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
@@ -3696,19 +3696,19 @@ export interface components {
             name?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateRequest": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateRequest": {
             deduplicator: string;
             default_provider?: number;
             granted_to?: number;
             infra: number;
             name: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantCreateResponse": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateResponse": {
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_service_infra.InfraTenantUpdateRequest": {
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeUpdateRequest": {
             deduplicator?: string;
             default_provider?: components["schemas"]["service.OptionalInt64"];
             granted_to?: components["schemas"]["service.OptionalInt64"];

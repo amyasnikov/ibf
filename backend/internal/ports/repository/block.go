@@ -41,21 +41,21 @@ type BlockRepository interface {
 	) (mapset.Set[int64], error) // returns new Set with IDs that exist in the DB
 	FindCircularDependencies(
 		ctx context.Context,
-		tenantID int64,
+		scopeID int64,
 		sourceID int64,
 		targetIDs mapset.Set[int64],
 	) (mapset.Set[int64], error)
-	Create(ctx context.Context, tenantID int64, b block.Block) (meta.WithMeta[block.Block], error)
-	Update(ctx context.Context, tenantID int64, b block.Block, fields ...BlockField) error
+	Create(ctx context.Context, scopeID int64, b block.Block) (meta.WithMeta[block.Block], error)
+	Update(ctx context.Context, scopeID int64, b block.Block, fields ...BlockField) error
 	BulkUpdate(ctx context.Context, blocks []block.Block, fields ...BlockField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }
 
-func WithTenantID(id int64) QueryOption {
+func WithScopeID(id int64) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{
-			Field: "tenant_id",
+			Field: "scope_id",
 			Op:    OpEq,
 			Value: id,
 		})

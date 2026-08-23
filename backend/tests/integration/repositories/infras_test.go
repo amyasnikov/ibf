@@ -29,7 +29,7 @@ func (s *InfraRepositorySuite) SetupTest() {
 		"infra_data_sources",
 		"providers",
 		"provider_types",
-		"infra_tenants",
+		"infra_scopes",
 		"data_files",
 		"data_sources",
 		"infras",
@@ -86,17 +86,17 @@ func (s *InfraRepositorySuite) TestGetByID() {
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Type)
 		s.Equal(3, got.Obj.DedupLength)
 		s.Equal(s.teamID, got.GetLink("Team").ID)
-		s.Equal(0, got.GetRelatedCounter("InfraTenant"))
+		s.Equal(0, got.GetRelatedCounter("InfraScope"))
 	})
 }
 
-func (s *InfraRepositorySuite) TestGetListAndGetByIDIncludeTenantCount() {
+func (s *InfraRepositorySuite) TestGetListAndGetByIDIncludeScopeCount() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
 		created, err := repo.Create(ctx, s.teamID, newInfra("core", "Core infra", true))
 		s.Require().NoError(err)
-		s.insertInfraTenantNamed(ctx, created.Obj.ID, "prod", "prd")
-		s.insertInfraTenantNamed(ctx, created.Obj.ID, "dev", "dev")
+		s.insertInfraScopeNamed(ctx, created.Obj.ID, "prod", "prd")
+		s.insertInfraScopeNamed(ctx, created.Obj.ID, "dev", "dev")
 
 		list, err := repo.GetList(
 			ctx,
@@ -106,11 +106,11 @@ func (s *InfraRepositorySuite) TestGetListAndGetByIDIncludeTenantCount() {
 		)
 		s.Require().NoError(err)
 		s.Require().Len(list.Items, 1)
-		s.Equal(2, list.Items[0].GetRelatedCounter("InfraTenant"))
+		s.Equal(2, list.Items[0].GetRelatedCounter("InfraScope"))
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal(2, got.GetRelatedCounter("InfraTenant"))
+		s.Equal(2, got.GetRelatedCounter("InfraScope"))
 	})
 }
 
@@ -205,20 +205,20 @@ func (s *InfraRepositorySuite) TestGetDeletePreviewShowsCascades() {
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
 		created, err := repo.Create(ctx, s.teamID, newInfra("core", "Core infra", true))
 		s.Require().NoError(err)
-		tenantID := s.insertInfraTenant(ctx, created.Obj.ID)
+		scopeID := s.insertInfraScope(ctx, created.Obj.ID)
 		providerTypeID := s.insertProviderType(ctx, created.Obj.ID)
 		providerID := s.insertProvider(ctx, created.Obj.ID, providerTypeID)
 		dataSourceID := s.insertDataSource(ctx)
 		blockTemplateID := s.insertBlockTemplate(ctx, created.Obj.ID, dataSourceID)
-		blockID := s.insertBlock(ctx, tenantID, blockTemplateID)
+		blockID := s.insertBlock(ctx, scopeID, blockTemplateID)
 
 		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.Equal(0, preview.PreventingDeletion.Total)
 
-		tenants, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeInfraTenant)
+		scopes, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeInfraScope)
 		s.Require().True(ok)
-		s.Equal([]int64{tenantID}, previewLinkIDs(tenants))
+		s.Equal([]int64{scopeID}, previewLinkIDs(scopes))
 		providerTypes, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeProviderType)
 		s.Require().True(ok)
 		s.Equal([]int64{providerTypeID}, previewLinkIDs(providerTypes))
@@ -255,11 +255,11 @@ func (s *InfraRepositorySuite) createTeam(shortName, fullName string) int64 {
 	return id
 }
 
-func (s *InfraRepositorySuite) insertInfraTenant(ctx context.Context, infraID int64) int64 {
-	return s.insertInfraTenantNamed(ctx, infraID, "prod", "prd")
+func (s *InfraRepositorySuite) insertInfraScope(ctx context.Context, infraID int64) int64 {
+	return s.insertInfraScopeNamed(ctx, infraID, "prod", "prd")
 }
 
-func (s *InfraRepositorySuite) insertInfraTenantNamed(
+func (s *InfraRepositorySuite) insertInfraScopeNamed(
 	ctx context.Context,
 	infraID int64,
 	name string,
@@ -267,7 +267,7 @@ func (s *InfraRepositorySuite) insertInfraTenantNamed(
 ) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		infraID,
@@ -348,14 +348,14 @@ func (s *InfraRepositorySuite) insertBlockTemplate(ctx context.Context, infraID 
 	return id
 }
 
-func (s *InfraRepositorySuite) insertBlock(ctx context.Context, tenantID int64, blockTemplateID int64) int64 {
+func (s *InfraRepositorySuite) insertBlock(ctx context.Context, scopeID int64, blockTemplateID int64) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO blocks (name, tenant_id, block_template_id, values, requires_validation)
+		`INSERT INTO blocks (name, scope_id, block_template_id, values, requires_validation)
 		 VALUES ($1, $2, $3, '{}'::jsonb, false)
 		 RETURNING id`,
 		"network",
-		tenantID,
+		scopeID,
 		blockTemplateID,
 	)
 	var id int64

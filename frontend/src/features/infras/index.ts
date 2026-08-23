@@ -3,7 +3,7 @@ export {
   InfraListPage,
   InfraOverviewPage,
   InfraSettingsPage,
-  InfraTenantsPage,
+  InfraScopesPage,
 } from './infra-pages';
 export {
   BlockTemplateDetailPage,

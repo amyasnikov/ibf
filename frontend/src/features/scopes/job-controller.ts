@@ -2,13 +2,10 @@ import { useMutation } from '@tanstack/react-query';
 
 import type { EntityLink } from '../../api/types';
 import { useTrackedJob } from '../jobs';
-import { applyTenantPlan, calculateTenantDiff, tenantKeys } from './api';
+import { applyScopePlan, calculateScopeDiff, scopeKeys } from './api';
 
-export function useTenantJob(
-  tenantId: number,
-  lockedByJob?: EntityLink | null,
-) {
-  const tracked = useTrackedJob(lockedByJob, [tenantKeys.all]);
+export function useScopeJob(scopeId: number, lockedByJob?: EntityLink | null) {
+  const tracked = useTrackedJob(lockedByJob, [scopeKeys.all]);
   const mutation = useMutation({
     mutationFn: (
       request:
@@ -16,8 +13,8 @@ export function useTenantJob(
         | { kind: 'apply_planned'; planJobId: number },
     ) =>
       request.kind === 'diff'
-        ? calculateTenantDiff(tenantId, request.blockIds)
-        : applyTenantPlan(tenantId, request.planJobId),
+        ? calculateScopeDiff(scopeId, request.blockIds)
+        : applyScopePlan(scopeId, request.planJobId),
     onSuccess: tracked.track,
   });
 
@@ -35,4 +32,4 @@ export function useTenantJob(
   };
 }
 
-export type TenantJobController = ReturnType<typeof useTenantJob>;
+export type ScopeJobController = ReturnType<typeof useScopeJob>;

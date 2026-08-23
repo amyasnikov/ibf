@@ -5,8 +5,8 @@
 Web app for low-code network (primary focus) and infrastructure automation. The app divides its users into two main roles - infra owners and infra customers. Infra owners provide IaC templates (terraform modules) + custom validation. For customers this looks like web forms + infra inventory.
 
 Customer is able to:
-1. View available infra tenants (pieces of insfrastructure granted to customers)
-2. List blocks (resources) and their properties in an infra tenant.
+1. View available infra scopes (pieces of insfrastructure granted to customers)
+2. List blocks (resources) and their properties in an infra scope.
 3. Add/edit/delete blocks via web forms.
 4. View diff between the intended state (the blocks provisioned by the user) and the real state of the infra
 6. View status per each block (new/changed/applied)
@@ -15,7 +15,7 @@ Customer is able to:
 
 Owner is able to:
 1. Set up new templates, providers, infrastructures.
-2. Create infra tenants and grant permissions to customers.
+2. Create infra scopes and grant permissions to customers.
 3. Deliver available providers ("drivers" which interact with the real infra)
 4. Define web forms, validation, and IaC implementation - all of this is bound to templates.
 5. Act as a customer for their own infra
@@ -43,9 +43,9 @@ Mostly - IT stuff of middle-to-large companies, mostly infra-related (Network en
 
 
 ## Permission model
-Infra owners can create/modify infra tenants and grant permissions to these tenants to groups of users.
-Infra tenant is a "piece" of infra. Access to this piece can be granted to certain group of customers.
-Infra tenant can be shared or private - it impacts RO visibility of the tenant.
+Infra owners can create/modify infra scopes and grant permissions to these scopes to groups of users.
+Infra scope is a "piece" of infra. Access to this piece can be granted to certain group of customers.
+Infra scope can be shared or private - it impacts RO visibility of the scope.
 Group owner can manage its group and add/delete users.
 
 
@@ -97,7 +97,7 @@ Infra
 - description
 - Team (fk -> Team)
 - type  # Terraform/Pulumi
-- dedup_is_suffix  # prefix/suffix switch for all tenants
+- dedup_is_suffix  # prefix/suffix switch for all scopes
 
 BlockTemplate
 - id
@@ -112,19 +112,19 @@ BlockTemplate
 - infra (fk -> Infra)
 
 
-InfraTenant
+InfraScope
 - id
 - name
 - infra (fk -> Infra)
 - deduplicator  # prefix/suffix for resource names to avoid name collisions
-- granted_to (fk -> Team, nullable)  # null means tenant is granted to no one and is managed by the infra owner
-- default_provider (fk -> Provider, nullable)  # optional provider used by default for tenant blocks
+- granted_to (fk -> Team, nullable)  # null means scope is granted to no one and is managed by the infra owner
+- default_provider (fk -> Provider, nullable)  # optional provider used by default for scope blocks
 - state
 
 Block
 - id
 - name
-- tenant (fk -> InfraTenant)
+- scope (fk -> InfraScope)
 - template (fk -> BlockTemplate)
 - values (Json)
 - requires_validation (bool)

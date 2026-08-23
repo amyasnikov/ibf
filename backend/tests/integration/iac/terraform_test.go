@@ -86,18 +86,18 @@ func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {
 			return "", expected
 		},
 	)
-	tenant := tenantWithModule(moduleSource)
+	scope := scopeWithModule(moduleSource)
 
 	err := factory.WithAdapter(
 		dominfra.Infra{Type: dominfra.InfraTypeTerraform, Executable: tfPath},
 		func(adapter portsiac.IaCAdapter) error {
-			_, err := adapter.GetDiff(context.Background(), &tenant, nil)
+			_, err := adapter.GetDiff(context.Background(), &scope, nil)
 			return err
 		},
 	)
 
 	assert.ErrorIs(t, err, expected)
-	assert.Empty(t, tenant.State)
+	assert.Empty(t, scope.State)
 }
 
 func TestIaCAdapterFactoryRejectsUnsupportedInfra(t *testing.T) {
@@ -137,8 +137,8 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	westProvider := terraformProvider(12, "west-provider", pt)
 	unaliasedProvider := terraformProvider(13, "unaliased-provider", pt)
 
-	tenant := dominfra.NewFullInfraTenant(
-		dominfra.InfraTenant{
+	scope := dominfra.NewFullInfraScope(
+		dominfra.InfraScope{
 			ID:              1,
 			Name:            "prod",
 			DefaultProvider: &mainProvider,
@@ -203,7 +203,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	)
 
 	ctx := context.Background()
-	diff, err := adapter.GetDiff(ctx, &tenant, nil)
+	diff, err := adapter.GetDiff(ctx, &scope, nil)
 	require.NoError(t, err)
 	assert.Equal(t, portsiac.DiffFormatTFPlan, diff.Format)
 	assert.True(t, diff.HasDiff)
@@ -214,24 +214,24 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Contains(t, diff.Text, "module.default_provider_block.terraform_data.item")
 	assert.True(t, diff.DirtyBlocks.Equal(mapset.NewSet[int64](1, 2, 3)))
 
-	require.NoError(t, adapter.Apply(ctx, &tenant, nil))
-	require.NotEmpty(t, tenant.State)
-	require.True(t, json.Valid(tenant.State))
+	require.NoError(t, adapter.Apply(ctx, &scope, nil))
+	require.NotEmpty(t, scope.State)
+	require.True(t, json.Valid(scope.State))
 
-	diff, err = adapter.GetDiff(ctx, &tenant, nil)
+	diff, err = adapter.GetDiff(ctx, &scope, nil)
 	require.NoError(t, err)
 	assert.False(t, diff.HasDiff)
 	assert.Contains(t, diff.Text, "No changes")
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 }
 
-func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
+func TestTerraformAdapterGetDiffUpdatesScopeState(t *testing.T) {
 	tfPath := requireTerraform(t)
 	adapter, err := iac.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
-			t.Fatal("materializer called for tenant without blocks")
+			t.Fatal("materializer called for scope without blocks")
 			return "", nil
 		},
 	)
@@ -240,8 +240,8 @@ func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 	initialState := json.RawMessage(
 		`{"version":4,"terraform_version":"1.6.0","serial":1,"lineage":"00000000-0000-0000-0000-000000000000","outputs":{},"resources":[],"check_results":null}`,
 	)
-	tenant := dominfra.NewFullInfraTenant(
-		dominfra.InfraTenant{
+	scope := dominfra.NewFullInfraScope(
+		dominfra.InfraScope{
 			ID:    1,
 			Name:  "prod",
 			State: initialState,
@@ -250,15 +250,15 @@ func TestTerraformAdapterGetDiffUpdatesTenantState(t *testing.T) {
 		nil,
 	)
 
-	diff, err := adapter.GetDiff(context.Background(), &tenant, nil)
+	diff, err := adapter.GetDiff(context.Background(), &scope, nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, portsiac.DiffFormatTFPlan, diff.Format)
 	assert.False(t, diff.HasDiff)
 	assert.Contains(t, diff.Text, "No changes")
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
-	assert.NotEqual(t, string(initialState), string(tenant.State))
-	require.True(t, json.Valid(tenant.State))
+	assert.NotEqual(t, string(initialState), string(scope.State))
+	require.True(t, json.Valid(scope.State))
 }
 
 func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
@@ -273,12 +273,12 @@ func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
 		},
 	)
 	require.NoError(t, err)
-	tenant := tenantWithModule(moduleSource)
+	scope := scopeWithModule(moduleSource)
 
-	_, err = adapter.GetDiff(context.Background(), &tenant, nil)
+	_, err = adapter.GetDiff(context.Background(), &scope, nil)
 
 	assert.ErrorIs(t, err, expected)
-	assert.Empty(t, tenant.State)
+	assert.Empty(t, scope.State)
 }
 
 func TestTerraformAdapterRejectsRelativeMaterializedPath(t *testing.T) {
@@ -292,12 +292,12 @@ func TestTerraformAdapterRejectsRelativeMaterializedPath(t *testing.T) {
 		},
 	)
 	require.NoError(t, err)
-	tenant := tenantWithModule(moduleSource)
+	scope := scopeWithModule(moduleSource)
 
-	_, err = adapter.GetDiff(context.Background(), &tenant, nil)
+	_, err = adapter.GetDiff(context.Background(), &scope, nil)
 
 	assert.ErrorContains(t, err, "is not absolute")
-	assert.Empty(t, tenant.State)
+	assert.Empty(t, scope.State)
 }
 
 func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
@@ -317,7 +317,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 
 	pt := builtinProviderType()
 	mainProvider := terraformProvider(10, "main-provider", pt)
-	initial := fullTenantWithSimpleBlocks(
+	initial := fullScopeWithSimpleBlocks(
 		moduleSource,
 		mainProvider,
 		[]namedValue{{name: "first"}, {name: "second"}},
@@ -329,7 +329,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	require.NotEmpty(t, initial.State)
 
 	clear(materialized)
-	changed := fullTenantWithSimpleBlocks(
+	changed := fullScopeWithSimpleBlocks(
 		moduleSource,
 		mainProvider,
 		[]namedValue{{name: "first"}, {name: "second", input: "second-changed"}},
@@ -384,12 +384,12 @@ func terraformProvider(id int64, name string, pt provider.ProviderType) provider
 	}
 }
 
-func fullTenantWithSimpleBlocks(
+func fullScopeWithSimpleBlocks(
 	moduleSource datasource.GenericDataSource,
 	defaultProvider provider.Provider,
 	values []namedValue,
 	state json.RawMessage,
-) dominfra.FullInfraTenant {
+) dominfra.FullInfraScope {
 	blocks := make([]domblock.Block, 0, len(values))
 	for i, value := range values {
 		id := int64(i + 1)
@@ -409,8 +409,8 @@ func fullTenantWithSimpleBlocks(
 			Values: map[string]any{"name": input},
 		})
 	}
-	return dominfra.NewFullInfraTenant(
-		dominfra.InfraTenant{
+	return dominfra.NewFullInfraScope(
+		dominfra.InfraScope{
 			ID:              1,
 			Name:            "prod",
 			State:           state,
@@ -421,9 +421,9 @@ func fullTenantWithSimpleBlocks(
 	)
 }
 
-func tenantWithModule(source datasource.GenericDataSource) dominfra.FullInfraTenant {
-	return dominfra.NewFullInfraTenant(
-		dominfra.InfraTenant{ID: 1, Name: "prod"},
+func scopeWithModule(source datasource.GenericDataSource) dominfra.FullInfraScope {
+	return dominfra.NewFullInfraScope(
+		dominfra.InfraScope{ID: 1, Name: "prod"},
 		[]domblock.Block{{
 			ID:   1,
 			Name: "network",

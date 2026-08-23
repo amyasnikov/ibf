@@ -11,16 +11,16 @@ import (
 
 type CalcDiffWorker struct {
 	river.WorkerDefaults[svcinfra.CalcDiffArgs]
-	applyService tenantApplyService
+	applyService scopeApplyService
 }
 
-func NewCalcDiffWorker(applyService tenantApplyService) *CalcDiffWorker {
+func NewCalcDiffWorker(applyService scopeApplyService) *CalcDiffWorker {
 	return &CalcDiffWorker{applyService: applyService}
 }
 
 func (w *CalcDiffWorker) Work(ctx context.Context, jb *river.Job[svcinfra.CalcDiffArgs]) error {
 	keeper := ctx.Value(keeperContextKey).(*domainjob.JobKeeper)
-	diff, err := w.applyService.CalcDiff(ctx, jb.Args.TenantID, jb.Args.BlockIDs)
+	diff, err := w.applyService.CalcDiff(ctx, jb.Args.ScopeID, jb.Args.BlockIDs)
 	if err != nil {
 		return err
 	}
@@ -30,13 +30,13 @@ func (w *CalcDiffWorker) Work(ctx context.Context, jb *river.Job[svcinfra.CalcDi
 
 type ApplyWorker struct {
 	river.WorkerDefaults[svcinfra.ApplyArgs]
-	applyService tenantApplyService
+	applyService scopeApplyService
 }
 
-func NewApplyWorker(applyService tenantApplyService) *ApplyWorker {
+func NewApplyWorker(applyService scopeApplyService) *ApplyWorker {
 	return &ApplyWorker{applyService: applyService}
 }
 
 func (w *ApplyWorker) Work(ctx context.Context, jb *river.Job[svcinfra.ApplyArgs]) error {
-	return w.applyService.ApplyPlanned(ctx, jb.Args.TenantID, jb.Args.BlockIDs, jb.Args.Digest)
+	return w.applyService.ApplyPlanned(ctx, jb.Args.ScopeID, jb.Args.BlockIDs, jb.Args.Digest)
 }

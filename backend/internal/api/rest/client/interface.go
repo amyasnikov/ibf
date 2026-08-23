@@ -16,9 +16,9 @@ type infraService interface {
 	GetByID(ctx context.Context, id int64) (infra.Infra, error)
 }
 
-type infraTenantService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraTenantBrief], error)
-	GetByID(ctx context.Context, id int64) (infra.InfraTenant, error)
+type infraScopeService interface {
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infra.InfraScopeBrief], error)
+	GetByID(ctx context.Context, id int64) (infra.InfraScope, error)
 }
 
 type providerTypeService interface {
@@ -55,7 +55,7 @@ type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
-		tenantID int64,
+		scopeID int64,
 		opts ...repository.QueryOption,
 	) (service.ListContainer[block.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)

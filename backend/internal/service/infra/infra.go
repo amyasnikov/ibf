@@ -216,7 +216,7 @@ func mapInfraBrief(item meta.WithMeta[domaininfra.Infra]) InfraBrief {
 		Type:          string(item.Obj.Type),
 		DedupIsSuffix: item.Obj.DedupIsSuffix,
 		DedupLength:   item.Obj.DedupLength,
-		TenantCount:   item.GetRelatedCounter("InfraTenant"),
+		ScopeCount:    item.GetRelatedCounter("InfraScope"),
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 	}

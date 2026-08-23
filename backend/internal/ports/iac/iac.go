@@ -28,9 +28,9 @@ type Diff struct {
 }
 
 type IaCAdapter interface {
-	GetDiff(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) (Diff, error)
-	Apply(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64) error
-	ApplyVerified(ctx context.Context, tenant *infra.FullInfraTenant, blockIDs []int64, expectedDigest []byte) error
+	GetDiff(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) (Diff, error)
+	Apply(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) error
+	ApplyVerified(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64, expectedDigest []byte) error
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 

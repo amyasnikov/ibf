@@ -20,7 +20,7 @@ Swagger UI: `/api/v1/swagger/index.html`
   (for example, `"team": {"id": 10, "name": "TST"}`).
 - List responses are summaries. Use the entity detail route for job output and logs, data source
   type values, provider values, provider-type schemas, block values, template form fields and
-  validator context, tenant state, and infra descriptions. Job arguments, infra executable and
+  validator context, scope state, and infra descriptions. Job arguments, infra executable and
   configuration fields, and user team memberships remain available in list responses.
 
 
@@ -168,13 +168,13 @@ DELETE /api/v1/blocktemplates/:id                 # delete block template
 ```
 
 
-## Infra Tenants
+## Infra Scopes
 
 Dependent on Infra. Granted to a Team. List is public.
 Create payloads use `infra` for the infra ID and optional `granted_to` for the grantee team ID.
 Read payloads expose `infra` and `granted_to` as relation links; `granted_to` is `null` when
-the tenant is not granted to a team. Tenant payloads do not include `state`, `blocks`, or diff output.
-Use `infra_id` to filter the top-level tenant list by infra.
+the scope is not granted to a team. Scope payloads do not include `state`, `blocks`, or diff output.
+Use `infra_id` to filter the top-level scope list by infra.
 
 Create:
 
@@ -185,8 +185,8 @@ Create:
 Update can patch `name`, `deduplicator`, `granted_to`, and `default_provider`. Omitting
 nullable fields leaves them unchanged; setting them to `null` clears them.
 
-Tenant apply locks are persistent DB locks used while real infra changes are being applied.
-An active lock blocks tenant update/delete and block create/update/delete under that tenant.
+Scope apply locks are persistent DB locks used while real infra changes are being applied.
+An active lock blocks scope update/delete and block create/update/delete under that scope.
 Reads and delete previews are not blocked. There is no background cleanup job; expired locks
 are removed when a lock is acquired or checked. Blocked writes return `409 Conflict` with
 category `entity_locked` and lock details in `extra`.
@@ -194,32 +194,32 @@ category `entity_locked` and lock details in `extra`.
 Calc diff and planned apply are background jobs. Calc diff accepts an optional
 `{"block_ids":[10,20]}` body; omitted or `null` means all blocks and `[]` means no
 blocks. Planned apply requires `{"plan_job_id":123}` for a completed diff job of the
-same tenant. Triggering these jobs requires infra ownership or the team granted access
-to the tenant. The response is the created job; poll `/api/v1/jobs/:id` for diff output.
+same scope. Triggering these jobs requires infra ownership or the team granted access
+to the scope. The response is the created job; poll `/api/v1/jobs/:id` for diff output.
 Completed diff output includes `format`, `text`, and `has_diff`. The current `format` is
 `tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
 ```
-GET    /api/v1/tenants?infra_id=:id              # list all visible tenants (customer entry point)
-POST   /api/v1/tenants                            # create a tenant
-GET    /api/v1/tenants/:id                        # read tenant
-PATCH  /api/v1/tenants/:id                        # update tenant
-GET    /api/v1/tenants/:id/delete-preview         # preview deletion impact
-DELETE /api/v1/tenants/:id                        # delete tenant
-POST   /api/v1/tenants/:id/calcdiff               # schedule diff calculation
-POST   /api/v1/tenants/:id/applyplanned           # schedule verified apply
+GET    /api/v1/scopes?infra_id=:id              # list all visible scopes (customer entry point)
+POST   /api/v1/scopes                            # create a scope
+GET    /api/v1/scopes/:id                        # read scope
+PATCH  /api/v1/scopes/:id                        # update scope
+GET    /api/v1/scopes/:id/delete-preview         # preview deletion impact
+DELETE /api/v1/scopes/:id                        # delete scope
+POST   /api/v1/scopes/:id/calcdiff               # schedule diff calculation
+POST   /api/v1/scopes/:id/applyplanned           # schedule verified apply
 ```
 
 
 ## Blocks
 
-Dependent on Infra Tenant.
+Dependent on Infra Scope.
 
 ```
-GET    /api/v1/tenants/:id/blocks                 # list blocks in a tenant
+GET    /api/v1/scopes/:id/blocks                 # list blocks in a scope
 GET    /api/v1/blocktemplates/:id/blocks          # list blocks in a template
 
-POST   /api/v1/tenants/:id/blocks                 # create block
+POST   /api/v1/scopes/:id/blocks                 # create block
 GET    /api/v1/blocks/:id                         # read block
 PATCH  /api/v1/blocks/:id                         # update block
 GET    /api/v1/blocks/:id/delete-preview          # preview deletion impact
@@ -228,7 +228,7 @@ DELETE /api/v1/blocks/:id                         # delete block
 
 Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
 Block lists accept `block_template=<id>` alongside `q`, `page`, `size`, and
-`sort`. Tenant block pickers combine the tenant route with this filter so a
+`sort`. Scope block pickers combine the scope route with this filter so a
 related-block search cannot return blocks from another template.
 
 ## Jobs
@@ -254,6 +254,6 @@ Non-CRUD operations that trigger background work.
 
 ```
 POST   /api/v1/datasources/:id/sync               # pull latest files for a git data source
-POST   /api/v1/tenants/:id/calcdiff               # calc the diff                    
-POST   /api/v1/tenants/:id/applyplanned           # apply a verified diff job
+POST   /api/v1/scopes/:id/calcdiff               # calc the diff
+POST   /api/v1/scopes/:id/applyplanned           # apply a verified diff job
 ```

@@ -16,7 +16,7 @@ func newBackendTestBlock(values map[string]any) *BlockRepr {
 	return &BlockRepr{
 		Name:     "network-prod",
 		Template: meta.Link{ID: 10, Name: "network"},
-		Tenant:   meta.Link{ID: 20, Name: "tenant"},
+		Scope:    meta.Link{ID: 20, Name: "scope"},
 		Values:   values,
 	}
 }

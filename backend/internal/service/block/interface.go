@@ -27,7 +27,7 @@ type BlockUoW interface {
 	BlockTemplateRepo() repository.BlockTemplateRepository
 	PermissionRepo() repository.PermissionRepository
 	ProviderRepo() repository.ProviderRepository
-	InfraTenantRepo() repository.InfraTenantRepository
+	InfraScopeRepo() repository.InfraScopeRepository
 	JobRepo() repository.JobRepository
 }
 
@@ -58,7 +58,7 @@ type blockAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireTenantGrantee(
+	RequireScopeGrantee(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,

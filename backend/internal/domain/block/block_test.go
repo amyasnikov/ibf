@@ -44,9 +44,9 @@ func withBlockTemplate(template BlockTemplate) blockOption {
 	}
 }
 
-func withBlockTenant(tenant TenantLink) blockOption {
+func withBlockScope(scope ScopeLink) blockOption {
 	return func(b *Block) {
-		b.Tenant = tenant
+		b.Scope = scope
 	}
 }
 
@@ -156,34 +156,34 @@ func TestBlockValidateName(t *testing.T) {
 			opts: []blockOption{withBlockName("network-prod")},
 		},
 		{
-			name: "tenant deduplicator suffix is applied",
+			name: "scope deduplicator suffix is applied",
 			opts: []blockOption{
 				withBlockName("network"),
-				withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+				withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
 			},
 			wantName: "network_abc",
 		},
 		{
-			name: "tenant deduplicator suffix is not duplicated",
+			name: "scope deduplicator suffix is not duplicated",
 			opts: []blockOption{
 				withBlockName("network_abc"),
-				withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+				withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
 			},
 			wantName: "network_abc",
 		},
 		{
-			name: "tenant deduplicator prefix is applied",
+			name: "scope deduplicator prefix is applied",
 			opts: []blockOption{
 				withBlockName("network"),
-				withBlockTenant(TenantLink{Deduplicator: "abc_", DedupIsSuffix: false}),
+				withBlockScope(ScopeLink{Deduplicator: "abc_", DedupIsSuffix: false}),
 			},
 			wantName: "abc_network",
 		},
 		{
-			name: "tenant deduplicator prefix is not duplicated",
+			name: "scope deduplicator prefix is not duplicated",
 			opts: []blockOption{
 				withBlockName("abc_network"),
-				withBlockTenant(TenantLink{Deduplicator: "abc_", DedupIsSuffix: false}),
+				withBlockScope(ScopeLink{Deduplicator: "abc_", DedupIsSuffix: false}),
 			},
 			wantName: "abc_network",
 		},
@@ -233,7 +233,7 @@ func TestBlockValidateAfterUsesDeduplicatedName(t *testing.T) {
 	validator := &fakeBlockValidator{}
 	block := newValidBlock(
 		withBlockName("network"),
-		withBlockTenant(TenantLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+		withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
 		withBlockTemplate(newValidTemplate(
 			withTemplateFields(StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}}),
 			withTemplateValidator(validator),

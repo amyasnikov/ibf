@@ -10,7 +10,7 @@ type EntityRef = {
 type EntityRefLinkProps = {
   entity: string;
   item?: EntityRef | null;
-  tenantId?: number;
+  scopeId?: number;
   className?: string;
   empty?: string;
 };
@@ -28,11 +28,11 @@ function entityRefLabel(
 export function EntityRefLink({
   entity,
   item,
-  tenantId,
+  scopeId,
   className = 'icn-link',
   empty = '—',
 }: EntityRefLinkProps) {
-  const path = entityPath(entity, item?.id, { tenantId });
+  const path = entityPath(entity, item?.id, { scopeId });
   const label = entityRefLabel(item, empty);
 
   if (!path) {

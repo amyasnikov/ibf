@@ -71,7 +71,7 @@ client-rendered SPA. The Go backend remains the only application API.
 
 ### Local development
 
-The browser calls relative paths only, for example `fetch('/api/v1/tenants')`.
+The browser calls relative paths only, for example `fetch('/api/v1/scopes')`.
 The Vite development server proxies `/api` to `http://127.0.0.1:8009`.
 This makes local requests same-origin from the browser's perspective and keeps
 the existing session-cookie authentication working without CORS configuration.
@@ -124,7 +124,7 @@ endpoints and invalidate that user query.
   requirement in `ui_design.md`.
 - Mutations invalidate only the affected detail/list queries after success.
 - A job poller fetches `GET /api/v1/jobs/:id` while a job is `pending` or
-  `running`, stops on a terminal state, and invalidates the affected tenant or
+  `running`, stops on a terminal state, and invalidates the affected scope or
   provider/data-source data. It resumes active work from each entity's
   `locked_by_job` link and exposes confirmed cancellation through
   `POST /api/v1/jobs/:id/cancel`.
@@ -213,7 +213,7 @@ disabled-state defects before moving to the next slice.
    and the frontend-specific `AGENTS.md`. - implemented
 2. Implement authentication bootstrap, login/logout, protected routing, app
    shell, sidebar, and reusable status/error primitives. - implemented
-3. Implement the customer vertical slice: available tenants, tenant detail,
+3. Implement the customer vertical slice: available scopes, scope detail,
    Resource Blocks, diff/apply actions, and job polling.
 4. Implement infra configuration and templates, then data sources/files.
 5. Implement jobs and administration screens.

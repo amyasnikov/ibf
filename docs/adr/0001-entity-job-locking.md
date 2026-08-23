@@ -5,13 +5,13 @@
 
 ## Context
 
-Long-running workflows, including data source sync, provider type schema sync, and infra tenant apply or diff, must not
+Long-running workflows, including data source sync, provider type schema sync, and infra scope apply or diff, must not
 overlap with conflicting jobs or entity changes.
 
 ## Decision
 
 Each lockable entity stores a nullable `locked_by_job_id` foreign key to `jobs`. Lockable entities are data sources,
-provider types, and infra tenants.
+provider types, and infra scopes.
 
 `joblock.Schedule` checks `LockForSchedule`, starts the job through `JobRunner`, and assigns the lock. If the entity is
 already locked, the caller receives an `EntityLockedError` containing the entity, entity ID, job ID, and locking

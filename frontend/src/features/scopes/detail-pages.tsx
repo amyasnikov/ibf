@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
-import type { Infra, Tenant } from '../../api/types';
+import type { Infra, Scope } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { EntityTabs } from '../../components/entity-tabs';
 import { formatDate } from '../../components/format';
@@ -10,34 +10,34 @@ import { EmptyState, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import { StructuredEditor } from '../../components/structured-editor';
 import { useCurrentUser } from '../auth/use-current-user';
-import { getInfra, getTenant, infraKeys, tenantKeys } from './api';
-import { TenantBlocksPanel } from './blocks';
+import { getInfra, getScope, infraKeys, scopeKeys } from './api';
+import { ScopeBlocksPanel } from './blocks';
 import { DiffApplyButton } from './diff-apply-dialog';
-import { useTenantJob, type TenantJobController } from './job-controller';
+import { useScopeJob, type ScopeJobController } from './job-controller';
 import {
   canOperate,
   positiveInteger,
   roleTone,
-  tenantRole,
-  type TenantRole,
+  scopeRole,
+  type ScopeRole,
 } from './model';
-import { TenantSettingsPanel } from './tenant-form';
+import { ScopeSettingsPanel } from './scope-form';
 
 type DetailContext = {
   infra: Infra;
-  job: TenantJobController;
-  role: TenantRole;
-  tenant: Tenant;
+  job: ScopeJobController;
+  role: ScopeRole;
+  scope: Scope;
 };
 
 function DetailLoading() {
   return (
     <>
-      <PageHeader title="Tenant" />
+      <PageHeader title="Scope" />
       <PageContent>
         <Panel>
           <p className="p-5 text-sm text-slate-600" role="status">
-            Loading tenant…
+            Loading scope…
           </p>
         </Panel>
       </PageContent>
@@ -45,15 +45,15 @@ function DetailLoading() {
   );
 }
 
-function InvalidTenant() {
+function InvalidScope() {
   return (
     <>
-      <PageHeader title="Tenant not found" />
+      <PageHeader title="Scope not found" />
       <PageContent>
         <Panel>
           <EmptyState
-            description="The tenant ID in this URL is invalid."
-            title="Invalid tenant"
+            description="The scope ID in this URL is invalid."
+            title="Invalid scope"
           />
         </Panel>
       </PageContent>
@@ -61,43 +61,43 @@ function InvalidTenant() {
   );
 }
 
-function LoadedTenantDetail({
+function LoadedScopeDetail({
   children,
   showHeaderJobs = true,
-  tenantId,
+  scopeId,
 }: {
   children: (context: DetailContext) => ReactNode;
   showHeaderJobs?: boolean;
-  tenantId: number;
+  scopeId: number;
 }) {
   const user = useCurrentUser();
-  const tenant = useQuery({
-    queryKey: tenantKeys.detail(tenantId),
-    queryFn: () => getTenant(tenantId),
+  const scope = useQuery({
+    queryKey: scopeKeys.detail(scopeId),
+    queryFn: () => getScope(scopeId),
     retry: false,
   });
-  const infraId = tenant.data?.infra?.id;
+  const infraId = scope.data?.infra?.id;
   const infra = useQuery({
     queryKey: infraKeys.detail(infraId ?? 0),
     queryFn: () => getInfra(infraId!),
     enabled: infraId !== undefined,
     retry: false,
   });
-  const job = useTenantJob(tenantId, tenant.data?.locked_by_job);
+  const job = useScopeJob(scopeId, scope.data?.locked_by_job);
 
-  if (tenant.isPending || user.isPending || (infraId && infra.isPending)) {
+  if (scope.isPending || user.isPending || (infraId && infra.isPending)) {
     return <DetailLoading />;
   }
-  const error = tenant.error ?? infra.error ?? user.error;
-  if (error || !tenant.data || !infra.data) {
+  const error = scope.error ?? infra.error ?? user.error;
+  if (error || !scope.data || !infra.data) {
     return (
       <>
-        <PageHeader title="Tenant" />
+        <PageHeader title="Scope" />
         <PageContent>
           <ApiErrorBanner
-            error={error ?? new Error('Tenant data is incomplete.')}
+            error={error ?? new Error('Scope data is incomplete.')}
             onRetry={() => {
-              void tenant.refetch();
+              void scope.refetch();
               void infra.refetch();
               void user.refetch();
             }}
@@ -107,7 +107,7 @@ function LoadedTenantDetail({
     );
   }
 
-  const role = tenantRole(user.data, tenant.data, infra.data);
+  const role = scopeRole(user.data, scope.data, infra.data);
   const permitted = canOperate(role);
 
   return (
@@ -125,30 +125,30 @@ function LoadedTenantDetail({
             label: infra.data.name ?? `Infra #${infra.data.id}`,
             to: `/infras/${infra.data.id}/overview`,
           },
-          { label: 'Tenants', to: `/infras/${infra.data.id}/tenants` },
-          { label: tenant.data.name ?? `Tenant #${tenantId}` },
+          { label: 'Scopes', to: `/infras/${infra.data.id}/scopes` },
+          { label: scope.data.name ?? `Scope #${scopeId}` },
         ]}
         description={
           <>
             Granted to:{' '}
-            {tenant.data.granted_to?.id ? (
+            {scope.data.granted_to?.id ? (
               <Link
                 className="icn-link"
-                to={`/admin/teams/${tenant.data.granted_to.id}`}
+                to={`/admin/teams/${scope.data.granted_to.id}`}
               >
-                {tenant.data.granted_to.name ?? `#${tenant.data.granted_to.id}`}
+                {scope.data.granted_to.name ?? `#${scope.data.granted_to.id}`}
               </Link>
             ) : (
               'No team'
             )}
             {' · '}Default provider:{' '}
-            {tenant.data.default_provider?.id ? (
+            {scope.data.default_provider?.id ? (
               <Link
                 className="icn-link"
-                to={`/providers/${tenant.data.default_provider.id}`}
+                to={`/providers/${scope.data.default_provider.id}`}
               >
-                {tenant.data.default_provider.name ??
-                  `#${tenant.data.default_provider.id}`}
+                {scope.data.default_provider.name ??
+                  `#${scope.data.default_provider.id}`}
               </Link>
             ) : (
               'None'
@@ -157,115 +157,112 @@ function LoadedTenantDetail({
         }
         metadata={
           <span>
-            Created {formatDate(tenant.data.created_at)} · Last updated{' '}
-            {formatDate(tenant.data.updated_at)}
+            Created {formatDate(scope.data.created_at)} · Last updated{' '}
+            {formatDate(scope.data.updated_at)}
           </span>
         }
-        title={tenant.data.name ?? `Tenant #${tenantId}`}
+        title={scope.data.name ?? `Scope #${scopeId}`}
       />
       <EntityTabs
-        label="Tenant sections"
+        label="Scope sections"
         tabs={[
           {
             label: 'Resource Blocks',
-            to: `/tenants/${tenantId}/blocks`,
+            to: `/scopes/${scopeId}/blocks`,
             disabled: !permitted,
             title: permitted
               ? undefined
-              : 'Your role cannot read this tenant’s Resource Blocks',
+              : 'Your role cannot read this scope’s Resource Blocks',
           },
-          { label: 'State', to: `/tenants/${tenantId}/state` },
-          { label: 'Settings', to: `/tenants/${tenantId}/settings` },
+          { label: 'State', to: `/scopes/${scopeId}/state` },
+          { label: 'Settings', to: `/scopes/${scopeId}/settings` },
         ]}
       />
       <PageContent>
-        {children({ infra: infra.data, job, role, tenant: tenant.data })}
+        {children({ infra: infra.data, job, role, scope: scope.data })}
       </PageContent>
     </>
   );
 }
 
-function TenantDetailRoute({
+function ScopeDetailRoute({
   children,
   showHeaderJobs = true,
 }: {
   children: (context: DetailContext) => ReactNode;
   showHeaderJobs?: boolean;
 }) {
-  const { tenantId: rawTenantId } = useParams();
-  const tenantId = positiveInteger(rawTenantId ?? null);
-  if (!tenantId) return <InvalidTenant />;
+  const { scopeId: rawScopeId } = useParams();
+  const scopeId = positiveInteger(rawScopeId ?? null);
+  if (!scopeId) return <InvalidScope />;
   return (
-    <LoadedTenantDetail
-      key={tenantId}
+    <LoadedScopeDetail
+      key={scopeId}
       showHeaderJobs={showHeaderJobs}
-      tenantId={tenantId}
+      scopeId={scopeId}
     >
       {children}
-    </LoadedTenantDetail>
+    </LoadedScopeDetail>
   );
 }
 
-export function TenantBlocksPage() {
+export function ScopeBlocksPage() {
   return (
-    <TenantDetailRoute showHeaderJobs={false}>
-      {({ infra, job, role, tenant }) => (
-        <TenantBlocksPanel
+    <ScopeDetailRoute showHeaderJobs={false}>
+      {({ infra, job, role, scope }) => (
+        <ScopeBlocksPanel
           infraId={infra.id!}
           job={job}
           role={role}
-          tenant={tenant}
+          scope={scope}
         />
       )}
-    </TenantDetailRoute>
+    </ScopeDetailRoute>
   );
 }
 
-export function TenantDiffRedirect() {
-  const tenantId = positiveInteger(useParams().tenantId ?? null);
+export function ScopeDiffRedirect() {
+  const scopeId = positiveInteger(useParams().scopeId ?? null);
   return (
-    <Navigate
-      replace
-      to={tenantId ? `/tenants/${tenantId}/blocks` : '/tenants'}
-    />
+    <Navigate replace to={scopeId ? `/scopes/${scopeId}/blocks` : '/scopes'} />
   );
 }
 
-export function TenantStatePage() {
+export function ScopeStatePage() {
   return (
-    <TenantDetailRoute>
-      {({ tenant }) => (
+    <ScopeDetailRoute>
+      {({ scope }) => (
         <Panel
           description="Read-only infrastructure state returned by the backend."
-          title="Tenant state"
+          title="Scope state"
         >
           <div className="p-5">
             <StructuredEditor
               disabled
-              label="Tenant state"
+              label="Scope state"
               minHeight="420px"
               onChange={() => undefined}
-              value={tenant.state ?? {}}
+              value={scope.state ?? {}}
             />
           </div>
         </Panel>
       )}
-    </TenantDetailRoute>
+    </ScopeDetailRoute>
   );
 }
 
-export function TenantSettingsPage() {
+export function ScopeSettingsPage() {
   return (
-    <TenantDetailRoute>
-      {({ infra, job, role, tenant }) => (
-        <TenantSettingsPanel
+    <ScopeDetailRoute>
+      {({ infra, job, role, scope }) => (
+        <ScopeSettingsPanel
           infra={infra}
-          key={`${tenant.id}-${tenant.updated_at}`}
+          key={`${scope.id}-${scope.updated_at}`}
           locked={job.isActive}
           role={role}
-          tenant={tenant}
+          scope={scope}
         />
       )}
-    </TenantDetailRoute>
+    </ScopeDetailRoute>
   );
 }

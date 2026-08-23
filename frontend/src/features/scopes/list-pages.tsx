@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import type { InfraBrief, Tenant, User } from '../../api/types';
+import type { InfraBrief, Scope, User } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { EntityRefLink } from '../../components/entity-link';
 import { formatDate } from '../../components/format';
@@ -20,14 +20,14 @@ import { useCurrentUser } from '../auth/use-current-user';
 import {
   infraKeys,
   listAllInfras,
-  listAllTenants,
-  listTenants,
-  tenantKeys,
+  listAllScopes,
+  listScopes,
+  scopeKeys,
 } from './api';
 import { DiffApplyButton } from './diff-apply-dialog';
-import { useTenantJob } from './job-controller';
-import { canOperate, positiveInteger, roleTone, tenantRole } from './model';
-import { TenantCreateDialog } from './tenant-form';
+import { useScopeJob } from './job-controller';
+import { canOperate, positiveInteger, roleTone, scopeRole } from './model';
+import { ScopeCreateDialog } from './scope-form';
 
 function infraMap(infras: InfraBrief[]): Map<number, InfraBrief> {
   return new Map(
@@ -46,25 +46,25 @@ function ownedInfras(
   return infras.filter((infra) => infra.team?.id && teams.has(infra.team.id));
 }
 
-function TenantName({ tenant }: { tenant: Tenant }) {
-  return tenant.id ? (
-    <Link className="icn-link" to={`/tenants/${tenant.id}/blocks`}>
-      {tenant.name ?? `Tenant #${tenant.id}`}
+function ScopeName({ scope }: { scope: Scope }) {
+  return scope.id ? (
+    <Link className="icn-link" to={`/scopes/${scope.id}/blocks`}>
+      {scope.name ?? `Scope #${scope.id}`}
     </Link>
   ) : (
-    <span>{tenant.name ?? 'Unnamed tenant'}</span>
+    <span>{scope.name ?? 'Unnamed scope'}</span>
   );
 }
 
-function HomeActions({ tenant }: { tenant: Tenant }) {
-  const job = useTenantJob(tenant.id!, tenant.locked_by_job);
+function HomeActions({ scope }: { scope: Scope }) {
+  const job = useScopeJob(scope.id!, scope.locked_by_job);
 
   return (
     <div>
       <div className="flex flex-wrap justify-end gap-2">
         <Link
           className="icn-button-secondary"
-          to={`/tenants/${tenant.id}/blocks`}
+          to={`/scopes/${scope.id}/blocks`}
         >
           Open
         </Link>
@@ -74,7 +74,7 @@ function HomeActions({ tenant }: { tenant: Tenant }) {
   );
 }
 
-function LoadingTenants({ label }: { label: string }) {
+function LoadingScopes({ label }: { label: string }) {
   return (
     <Panel>
       <p className="p-5 text-sm text-slate-600" role="status">
@@ -84,42 +84,42 @@ function LoadingTenants({ label }: { label: string }) {
   );
 }
 
-export function AvailableTenantsPage() {
+export function AvailableScopesPage() {
   const user = useCurrentUser();
-  const tenants = useQuery({
-    queryKey: [...tenantKeys.all, 'available'],
-    queryFn: listAllTenants,
+  const scopes = useQuery({
+    queryKey: [...scopeKeys.all, 'available'],
+    queryFn: listAllScopes,
   });
   const infras = useQuery({ queryKey: infraKeys.all, queryFn: listAllInfras });
   const byInfra = useMemo(() => infraMap(infras.data ?? []), [infras.data]);
-  const available = (tenants.data ?? []).filter((tenant) =>
+  const available = (scopes.data ?? []).filter((scope) =>
     canOperate(
-      tenantRole(
+      scopeRole(
         user.data,
-        tenant,
-        tenant.infra?.id ? byInfra.get(tenant.infra.id) : undefined,
+        scope,
+        scope.infra?.id ? byInfra.get(scope.infra.id) : undefined,
       ),
     ),
   );
-  const columns: TableColumn<Tenant>[] = [
+  const columns: TableColumn<Scope>[] = [
     {
       key: 'name',
       label: 'Name',
-      render: (tenant) => <TenantName tenant={tenant} />,
+      render: (scope) => <ScopeName scope={scope} />,
     },
     {
       key: 'infra',
       label: 'Infra',
-      render: (tenant) => <EntityRefLink entity="infra" item={tenant.infra} />,
+      render: (scope) => <EntityRefLink entity="infra" item={scope.infra} />,
     },
     {
       key: 'role',
       label: 'Role',
-      render: (tenant) => {
-        const role = tenantRole(
+      render: (scope) => {
+        const role = scopeRole(
           user.data,
-          tenant,
-          tenant.infra?.id ? byInfra.get(tenant.infra.id) : undefined,
+          scope,
+          scope.infra?.id ? byInfra.get(scope.infra.id) : undefined,
         );
         return <StatusBadge tone={roleTone(role)}>{role}</StatusBadge>;
       },
@@ -127,52 +127,50 @@ export function AvailableTenantsPage() {
     {
       key: 'updated',
       label: 'Updated',
-      render: (tenant) => formatDate(tenant.updated_at),
+      render: (scope) => formatDate(scope.updated_at),
     },
     {
       key: 'actions',
       label: 'Actions',
       className: 'text-right',
-      render: (tenant) => (tenant.id ? <HomeActions tenant={tenant} /> : null),
+      render: (scope) => (scope.id ? <HomeActions scope={scope} /> : null),
     },
   ];
 
   return (
     <>
       <PageHeader
-        description="Tenants where you can edit resource blocks and run infrastructure changes."
-        title="Available tenants"
+        description="Scopes where you can edit resource blocks and run infrastructure changes."
+        title="Available scopes"
       />
       <PageContent>
-        {tenants.isPending || infras.isPending || user.isPending ? (
-          <LoadingTenants label="Loading available tenants…" />
+        {scopes.isPending || infras.isPending || user.isPending ? (
+          <LoadingScopes label="Loading available scopes…" />
         ) : null}
-        {tenants.error || infras.error || user.error ? (
+        {scopes.error || infras.error || user.error ? (
           <ApiErrorBanner
-            error={tenants.error ?? infras.error ?? user.error}
+            error={scopes.error ?? infras.error ?? user.error}
             onRetry={() => {
-              void tenants.refetch();
+              void scopes.refetch();
               void infras.refetch();
               void user.refetch();
             }}
           />
         ) : null}
-        {!tenants.isPending &&
+        {!scopes.isPending &&
         !infras.isPending &&
-        !tenants.error &&
+        !scopes.error &&
         !infras.error ? (
           <Panel
-            description="Open a tenant to manage its Resource Blocks, calculate a diff, or apply changes."
+            description="Open a scope to manage its Resource Blocks, calculate a diff, or apply changes."
             title="Customer work queue"
           >
             <ServerTable
               columns={columns}
-              emptyDescription="You do not currently own or have a grant to any tenant."
-              emptyTitle="No actionable tenants"
+              emptyDescription="You do not currently own or have a grant to any scope."
+              emptyTitle="No actionable scopes"
               items={available}
-              rowKey={(tenant) =>
-                tenant.id ?? `${tenant.infra?.id}-${tenant.name}`
-              }
+              rowKey={(scope) => scope.id ?? `${scope.infra?.id}-${scope.name}`}
             />
           </Panel>
         ) : null}
@@ -181,7 +179,7 @@ export function AvailableTenantsPage() {
   );
 }
 
-export function TenantListPage() {
+export function ScopeListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
   const user = useCurrentUser();
@@ -191,9 +189,9 @@ export function TenantListPage() {
   const sort = searchParams.get('sort') ?? 'name';
   const infraId = positiveInteger(searchParams.get('infra_id'));
   const params = { page, size, q, sort, infraId };
-  const tenants = useQuery({
-    queryKey: tenantKeys.list(params),
-    queryFn: () => listTenants(params),
+  const scopes = useQuery({
+    queryKey: scopeKeys.list(params),
+    queryFn: () => listScopes(params),
   });
   const infras = useQuery({ queryKey: infraKeys.all, queryFn: listAllInfras });
   const byInfra = useMemo(() => infraMap(infras.data ?? []), [infras.data]);
@@ -210,27 +208,27 @@ export function TenantListPage() {
     });
   }
 
-  const columns: TableColumn<Tenant>[] = [
+  const columns: TableColumn<Scope>[] = [
     {
       key: 'name',
       label: 'Name',
       sortKey: 'name',
-      render: (tenant) => <TenantName tenant={tenant} />,
+      render: (scope) => <ScopeName scope={scope} />,
     },
     {
       key: 'infra',
       label: 'Infra',
       sortKey: 'infra_id',
-      render: (tenant) => <EntityRefLink entity="infra" item={tenant.infra} />,
+      render: (scope) => <EntityRefLink entity="infra" item={scope.infra} />,
     },
     {
       key: 'role',
       label: 'Role',
-      render: (tenant) => {
-        const role = tenantRole(
+      render: (scope) => {
+        const role = scopeRole(
           user.data,
-          tenant,
-          tenant.infra?.id ? byInfra.get(tenant.infra.id) : undefined,
+          scope,
+          scope.infra?.id ? byInfra.get(scope.infra.id) : undefined,
         );
         return <StatusBadge tone={roleTone(role)}>{role}</StatusBadge>;
       },
@@ -238,21 +236,21 @@ export function TenantListPage() {
     {
       key: 'grant',
       label: 'Granted to',
-      render: (tenant) => (
-        <EntityRefLink entity="team" item={tenant.granted_to} />
+      render: (scope) => (
+        <EntityRefLink entity="team" item={scope.granted_to} />
       ),
     },
     {
       key: 'provider',
       label: 'Default provider',
-      render: (tenant) => (
-        <EntityRefLink entity="provider" item={tenant.default_provider} />
+      render: (scope) => (
+        <EntityRefLink entity="provider" item={scope.default_provider} />
       ),
     },
     {
       key: 'updated',
       label: 'Updated',
-      render: (tenant) => formatDate(tenant.updated_at),
+      render: (scope) => formatDate(scope.updated_at),
     },
   ];
 
@@ -266,36 +264,36 @@ export function TenantListPage() {
             onClick={() => setCreateOpen(true)}
             title={
               creatable.length > 0
-                ? 'Create tenant'
-                : 'You must own an infra before creating a tenant'
+                ? 'Create scope'
+                : 'You must own an infra before creating a scope'
             }
             type="button"
           >
             <Plus aria-hidden="true" className="size-4" />
-            Create tenant
+            Create scope
           </button>
         }
-        description="All infrastructure tenants visible to your account, including read-only tenants."
-        title="Tenants"
+        description="All infrastructure scopes visible to your account, including read-only scopes."
+        title="Scopes"
       />
       <PageContent>
-        {tenants.isPending || infras.isPending ? (
-          <LoadingTenants label="Loading tenants…" />
+        {scopes.isPending || infras.isPending ? (
+          <LoadingScopes label="Loading scopes…" />
         ) : null}
-        {tenants.error || infras.error ? (
+        {scopes.error || infras.error ? (
           <ApiErrorBanner
-            error={tenants.error ?? infras.error}
+            error={scopes.error ?? infras.error}
             onRetry={() => {
-              void tenants.refetch();
+              void scopes.refetch();
               void infras.refetch();
             }}
           />
         ) : null}
-        {tenants.data && !infras.error ? (
+        {scopes.data && !infras.error ? (
           <Panel>
             <SearchForm
               onSearch={(value) => updateParams({ q: value, page: 1 })}
-              placeholder="Search tenants"
+              placeholder="Search scopes"
               value={q}
             >
               <label>
@@ -335,25 +333,23 @@ export function TenantListPage() {
             <ServerTable
               columns={columns}
               emptyDescription="Try changing the search or infra filter."
-              emptyTitle="No tenants found"
-              items={tenants.data.items ?? []}
+              emptyTitle="No scopes found"
+              items={scopes.data.items ?? []}
               onSort={(value) => updateParams({ sort: value, page: 1 })}
-              rowKey={(tenant) =>
-                tenant.id ?? `${tenant.infra?.id}-${tenant.name}`
-              }
+              rowKey={(scope) => scope.id ?? `${scope.infra?.id}-${scope.name}`}
               sort={sort}
             />
             <Pagination
-              lastPage={tenants.data.last_page ?? true}
+              lastPage={scopes.data.last_page ?? true}
               onPage={(value) => updateParams({ page: value })}
               page={page}
-              total={tenants.data.total}
+              total={scopes.data.total}
             />
           </Panel>
         ) : null}
       </PageContent>
       {createOpen ? (
-        <TenantCreateDialog
+        <ScopeCreateDialog
           infras={creatable}
           onClose={() => setCreateOpen(false)}
         />

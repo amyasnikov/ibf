@@ -645,7 +645,7 @@ export function InfraBlockTemplatesPage() {
                   render: (template) => template.form_field_count ?? 0,
                 },
               ]}
-              emptyDescription="Templates define the resource forms available to tenants."
+              emptyDescription="Templates define the resource forms available to scopes."
               emptyTitle="No resource templates found"
               items={templates.data.items ?? []}
               onSort={listState.setSort}
@@ -831,20 +831,20 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
                       <EntityRefLink
                         entity="block"
                         item={block}
-                        tenantId={block.tenant?.id}
+                        scopeId={block.scope?.id}
                       />
                     ),
                   },
                   {
-                    key: 'tenant',
-                    label: 'Tenant',
+                    key: 'scope',
+                    label: 'Scope',
                     render: (block) =>
-                      block.tenant?.id ? (
+                      block.scope?.id ? (
                         <Link
                           className="icn-link"
-                          to={`/tenants/${block.tenant.id}/blocks`}
+                          to={`/scopes/${block.scope.id}/blocks`}
                         >
-                          {displayName(block.tenant.name)}
+                          {displayName(block.scope.name)}
                         </Link>
                       ) : (
                         '—'

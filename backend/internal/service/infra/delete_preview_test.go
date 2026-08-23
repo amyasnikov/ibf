@@ -28,7 +28,7 @@ func TestInfraService_DeletePreview(t *testing.T) {
 		},
 		CascadeDeleted: meta.DeletePreviewSection{
 			Entities: []meta.DeletePreviewEntity{
-				{Entity: meta.EntityTypeInfraTenant, Items: []meta.Link{{ID: 30, Name: "prod"}}},
+				{Entity: meta.EntityTypeInfraScope, Items: []meta.Link{{ID: 30, Name: "prod"}}},
 			},
 		},
 	}
@@ -46,7 +46,7 @@ func TestInfraService_DeletePreview(t *testing.T) {
 	svc := NewInfraService(
 		fakeWithInfraUoW(uow, nil),
 		fakeWithInfraUoW(uow, nil),
-		fakeTenantAuthorizer{
+		fakeScopeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
@@ -70,7 +70,7 @@ func TestInfraService_DeletePreview(t *testing.T) {
 	assert.Equal(t, 1, res.CascadeDeleted.Total)
 }
 
-func TestInfraTenantService_DeletePreview(t *testing.T) {
+func TestInfraScopeService_DeletePreview(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -83,9 +83,9 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 			},
 		},
 	}
-	repo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-			return meta.NewMeta(domaininfra.InfraTenant{ID: id, Name: "prod"}, now, now), nil
+	repo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+			return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
 		},
 		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 			assert.True(t, authorized)
@@ -93,11 +93,11 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 			return impact, nil
 		},
 	}
-	uow := fakeInfraTenantUoW{tenantRepo: repo}
-	svc := NewInfraTenantService(
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeWithInfraTenantUoW(uow, nil),
-		fakeTenantAuthorizer{
+	uow := fakeInfraScopeUoW{scopeRepo: repo}
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{
 			requireOwnerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
@@ -106,16 +106,16 @@ func TestInfraTenantService_DeletePreview(t *testing.T) {
 				opts ...authz.AuthorizerOption,
 			) error {
 				authorized = true
-				assert.Equal(t, meta.EntityTypeInfraTenant, entity.GetType())
+				assert.Equal(t, meta.EntityTypeInfraScope, entity.GetType())
 				assert.Equal(t, int64(10), entity.GetID())
 				return nil
 			},
 		},
 	)
 
-	res, err := svc.DeletePreview(ctx, infraTenantCaller, 10)
+	res, err := svc.DeletePreview(ctx, infraScopeCaller, 10)
 	assert.NoError(t, err)
-	assert.Equal(t, meta.DeletePreviewTarget{Entity: meta.EntityTypeInfraTenant, ID: 10, Name: "prod"}, res.Target)
+	assert.Equal(t, meta.DeletePreviewTarget{Entity: meta.EntityTypeInfraScope, ID: 10, Name: "prod"}, res.Target)
 	assert.True(t, res.CanDelete)
 	assert.Equal(t, 0, res.PreventingDeletion.Total)
 	assert.Equal(t, 2, res.CascadeDeleted.Total)

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest, deleteJson } from '../api/client';
 import { entityLabel, entityPath } from '../api/entity-links';
 import type { DeletePreview } from '../api/types';
-import { getBlock, tenantKeys } from '../features/tenants/api';
+import { getBlock, scopeKeys } from '../features/scopes/api';
 import { ApiErrorBanner } from './api-error-banner';
 import { Modal } from './modal';
 
@@ -21,13 +21,13 @@ function DeletePreviewItemLink({
   onNavigate: () => void;
 }) {
   const block = useQuery({
-    queryKey: tenantKeys.block(id ?? 0),
+    queryKey: scopeKeys.block(id ?? 0),
     queryFn: ({ signal }) => getBlock(id!, signal),
     enabled: entity === 'block' && id !== undefined,
     staleTime: 60_000,
   });
-  const tenantId = entity === 'block' ? block.data?.tenant?.id : undefined;
-  const path = entityPath(entity, id, { tenantId });
+  const scopeId = entity === 'block' ? block.data?.scope?.id : undefined;
+  const path = entityPath(entity, id, { scopeId });
   const isPending = entity === 'block' && block.isPending;
 
   if (isPending) {
@@ -100,14 +100,14 @@ function DeletePreviewTarget({
 }) {
   const label = target?.name || `${target?.entity ?? 'entity'} #${target?.id}`;
   const block = useQuery({
-    queryKey: tenantKeys.block(target?.id ?? 0),
+    queryKey: scopeKeys.block(target?.id ?? 0),
     queryFn: ({ signal }) => getBlock(target!.id!, signal),
     enabled: target?.entity === 'block' && target.id !== undefined,
     staleTime: 60_000,
   });
-  const tenantId =
-    target?.entity === 'block' ? block.data?.tenant?.id : undefined;
-  const path = entityPath(target?.entity, target?.id, { tenantId });
+  const scopeId =
+    target?.entity === 'block' ? block.data?.scope?.id : undefined;
+  const path = entityPath(target?.entity, target?.id, { scopeId });
   const isPending = target?.entity === 'block' && block.isPending;
 
   return (

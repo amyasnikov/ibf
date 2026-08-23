@@ -17,7 +17,7 @@ import (
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
-type InfraTenantRepositorySuite struct {
+type InfraScopeRepositorySuite struct {
 	helpers.DBSuite
 	ownerTeamID   int64
 	granteeTeamID int64
@@ -26,7 +26,7 @@ type InfraTenantRepositorySuite struct {
 	lockJobID     int64
 }
 
-func (s *InfraTenantRepositorySuite) SetupTest() {
+func (s *InfraScopeRepositorySuite) SetupTest() {
 	s.TruncateTables(
 		"dynamic_relations",
 		"blocks",
@@ -36,7 +36,7 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 		"data_files",
 		"data_sources",
 		"jobs",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"team_users",
 		"teams",
@@ -49,18 +49,18 @@ func (s *InfraTenantRepositorySuite) SetupTest() {
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
 }
 
-func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
+func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
-		tenant := newTenant(s.infraID, "prod", "prd")
-		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
+		scope := newScope(s.infraID, "prod", "prd")
+		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
 
-		created, err := repo.Create(ctx, &s.granteeTeamID, tenant)
+		created, err := repo.Create(ctx, &s.granteeTeamID, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
-			`UPDATE infra_tenants SET state = $1 WHERE id = $2`,
+			`UPDATE infra_scopes SET state = $1 WHERE id = $2`,
 			`{"serial":1}`,
 			created.Obj.ID,
 		)
@@ -85,10 +85,10 @@ func (s *InfraTenantRepositorySuite) TestCreateAndGetByID() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestCreateWithoutGrant() {
+func (s *InfraScopeRepositorySuite) TestCreateWithoutGrant() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -97,17 +97,17 @@ func (s *InfraTenantRepositorySuite) TestCreateWithoutGrant() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestGetFullByID() {
+func (s *InfraScopeRepositorySuite) TestGetFullByID() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
-		tenant := newTenant(s.infraID, "prod", "prd")
-		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		created, err := repo.Create(ctx, nil, tenant)
+		scope := newScope(s.infraID, "prod", "prd")
+		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
+		created, err := repo.Create(ctx, nil, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
-			`UPDATE infra_tenants SET state = $1 WHERE id = $2`,
+			`UPDATE infra_scopes SET state = $1 WHERE id = $2`,
 			`{"serial":1}`,
 			created.Obj.ID,
 		)
@@ -141,33 +141,33 @@ func (s *InfraTenantRepositorySuite) TestGetFullByID() {
 		block, err := full.ResolveBlock(blockID)
 		s.Require().NoError(err)
 		s.Equal("network", block.Name)
-		s.Equal(created.Obj.ID, block.Tenant.ID)
-		s.Equal("prod", block.Tenant.Name)
+		s.Equal(created.Obj.ID, block.Scope.ID)
+		s.Equal("prod", block.Scope.Name)
 		s.Equal(templateID, block.Template.ID)
 		s.Equal("modules/network", block.Template.Module.Path)
 		s.Empty(block.Template.FormFields)
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
+func (s *InfraScopeRepositorySuite) TestListFilterByInfraID() {
 	ctx := context.Background()
 	otherInfraID := s.createInfra(s.ownerTeamID, "edge", 3)
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
-		tenant := newTenant(s.infraID, "prod", "prd")
-		tenant.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		_, err := repo.Create(ctx, &s.granteeTeamID, tenant)
+		scope := newScope(s.infraID, "prod", "prd")
+		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
+		_, err := repo.Create(ctx, &s.granteeTeamID, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
-			`UPDATE infra_tenants SET state = $1 WHERE name = $2`,
+			`UPDATE infra_scopes SET state = $1 WHERE name = $2`,
 			`{"serial":1}`,
 			"prod",
 		)
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "dev"))
+		_, err = repo.Create(ctx, nil, newScope(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, nil, newTenant(otherInfraID, "other", "oth"))
+		_, err = repo.Create(ctx, nil, newScope(otherInfraID, "other", "oth"))
 		s.Require().NoError(err)
 
 		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
@@ -196,40 +196,40 @@ func (s *InfraTenantRepositorySuite) TestListFilterByInfraID() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestCreateDuplicateNameInSameInfra() {
+func (s *InfraScopeRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		_, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "prod", "dev"))
+		_, err = repo.Create(ctx, nil, newScope(s.infraID, "prod", "dev"))
 		s.Require().Error(err)
-		meta.AssertDuplicateFieldError(s.T(), err, "InfraTenant", "Name")
+		meta.AssertDuplicateFieldError(s.T(), err, "InfraScope", "Name")
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra() {
+func (s *InfraScopeRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		_, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		_, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, nil, newTenant(s.infraID, "dev", "prd"))
+		_, err = repo.Create(ctx, nil, newScope(s.infraID, "dev", "prd"))
 		s.Require().Error(err)
-		meta.AssertDuplicateFieldError(s.T(), err, "InfraTenant", "Deduplicator")
+		meta.AssertDuplicateFieldError(s.T(), err, "InfraScope", "Deduplicator")
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
+func (s *InfraScopeRepositorySuite) TestUpdateClearsGrant() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, &s.granteeTeamID, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		tenant := created.Obj
-		tenant.Infra.ID = s.infraID
-		tenant.Name = "renamed"
-		err = repo.Update(ctx, nil, tenant)
+		scope := created.Obj
+		scope.Infra.ID = s.infraID
+		scope.Name = "renamed"
+		err = repo.Update(ctx, nil, scope)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -239,16 +239,16 @@ func (s *InfraTenantRepositorySuite) TestUpdateClearsGrant() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
+func (s *InfraScopeRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, &s.granteeTeamID, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, &s.granteeTeamID, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		tenant := created.Obj
-		tenant.Infra.ID = s.infraID
-		tenant.Name = "ignored"
-		err = repo.Update(ctx, nil, tenant, repository.InfraTenantFieldGrantedTo)
+		scope := created.Obj
+		scope.Infra.ID = s.infraID
+		scope.Name = "ignored"
+		err = repo.Update(ctx, nil, scope, repository.InfraScopeFieldGrantedTo)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -258,10 +258,10 @@ func (s *InfraTenantRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestDelete() {
+func (s *InfraScopeRepositorySuite) TestDelete() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		err = repo.Delete(ctx, created.Obj.ID)
@@ -272,10 +272,10 @@ func (s *InfraTenantRepositorySuite) TestDelete() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestEntityJobLockLifecycle() {
+func (s *InfraScopeRepositorySuite) TestEntityJobLockLifecycle() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		lockedBy, err := repo.LockForSchedule(ctx, created.Obj.ID)
@@ -300,10 +300,10 @@ func (s *InfraTenantRepositorySuite) TestEntityJobLockLifecycle() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestClearLockedByJobIDWrongJobIsNoOp() {
+func (s *InfraScopeRepositorySuite) TestClearLockedByJobIDWrongJobIsNoOp() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 		s.Require().NoError(repo.SetLockedByJobID(ctx, created.Obj.ID, s.lockJobID))
 
@@ -318,10 +318,10 @@ func (s *InfraTenantRepositorySuite) TestClearLockedByJobIDWrongJobIsNoOp() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
+func (s *InfraScopeRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
 	ctx := context.Background()
-	s.withRepo(ctx, func(repo repository.InfraTenantRepository) {
-		created, err := repo.Create(ctx, nil, newTenant(s.infraID, "prod", "prd"))
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 		dataSourceID := s.insertDataSource(ctx)
 		templateID := s.insertBlockTemplate(ctx, dataSourceID)
@@ -338,19 +338,19 @@ func (s *InfraTenantRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
 	})
 }
 
-func (s *InfraTenantRepositorySuite) withRepo(
+func (s *InfraScopeRepositorySuite) withRepo(
 	ctx context.Context,
-	fn func(repo repository.InfraTenantRepository),
+	fn func(repo repository.InfraScopeRepository),
 ) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	fn(uow.InfraTenantRepo())
+	fn(uow.InfraScopeRepo())
 }
 
-func (s *InfraTenantRepositorySuite) createUser(username string) int64 {
+func (s *InfraScopeRepositorySuite) createUser(username string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO users (username, email, password_hash)
@@ -365,7 +365,7 @@ func (s *InfraTenantRepositorySuite) createUser(username string) int64 {
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) createLockJob() int64 {
+func (s *InfraScopeRepositorySuite) createLockJob() int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO jobs (workflow, status, river_job_id, arguments, started_by, owner_teams)
@@ -380,7 +380,7 @@ func (s *InfraTenantRepositorySuite) createLockJob() int64 {
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) createTeam(shortName, fullName string) int64 {
+func (s *InfraScopeRepositorySuite) createTeam(shortName, fullName string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
@@ -392,7 +392,7 @@ func (s *InfraTenantRepositorySuite) createTeam(shortName, fullName string) int6
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedupLength int) int64 {
+func (s *InfraScopeRepositorySuite) createInfra(teamID int64, name string, dedupLength int) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix, dedup_length)
@@ -411,7 +411,7 @@ func (s *InfraTenantRepositorySuite) createInfra(teamID int64, name string, dedu
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) createProvider(ctx context.Context, infraID int64, name string) int64 {
+func (s *InfraScopeRepositorySuite) createProvider(ctx context.Context, infraID int64, name string) int64 {
 	providerTypeID := s.createProviderType(ctx, infraID, name+"-type")
 	row := s.Pool.QueryRow(
 		ctx,
@@ -427,7 +427,7 @@ func (s *InfraTenantRepositorySuite) createProvider(ctx context.Context, infraID
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) createProviderType(ctx context.Context, infraID int64, name string) int64 {
+func (s *InfraScopeRepositorySuite) createProviderType(ctx context.Context, infraID int64, name string) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
 		`INSERT INTO provider_types (infra_id, name, link, version)
@@ -443,7 +443,7 @@ func (s *InfraTenantRepositorySuite) createProviderType(ctx context.Context, inf
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) insertDataSource(ctx context.Context) int64 {
+func (s *InfraScopeRepositorySuite) insertDataSource(ctx context.Context) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
 		`INSERT INTO data_sources (team_id, name, type, type_values)
@@ -458,7 +458,7 @@ func (s *InfraTenantRepositorySuite) insertDataSource(ctx context.Context) int64
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) insertBlockTemplate(ctx context.Context, dataSourceID int64) int64 {
+func (s *InfraScopeRepositorySuite) insertBlockTemplate(ctx context.Context, dataSourceID int64) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
 		`INSERT INTO block_templates (
@@ -481,14 +481,14 @@ func (s *InfraTenantRepositorySuite) insertBlockTemplate(ctx context.Context, da
 	return id
 }
 
-func (s *InfraTenantRepositorySuite) insertBlock(ctx context.Context, tenantID int64, blockTemplateID int64) int64 {
+func (s *InfraScopeRepositorySuite) insertBlock(ctx context.Context, scopeID int64, blockTemplateID int64) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO blocks (name, tenant_id, block_template_id, values, requires_validation)
+		`INSERT INTO blocks (name, scope_id, block_template_id, values, requires_validation)
 		 VALUES ($1, $2, $3, '{}'::jsonb, false)
 		 RETURNING id`,
 		"network",
-		tenantID,
+		scopeID,
 		blockTemplateID,
 	)
 	var id int64
@@ -496,14 +496,14 @@ func (s *InfraTenantRepositorySuite) insertBlock(ctx context.Context, tenantID i
 	return id
 }
 
-func newTenant(infraID int64, name, deduplicator string) domaininfra.InfraTenant {
-	return domaininfra.InfraTenant{
+func newScope(infraID int64, name, deduplicator string) domaininfra.InfraScope {
+	return domaininfra.InfraScope{
 		Infra:        domaininfra.Infra{ID: infraID},
 		Name:         name,
 		Deduplicator: deduplicator,
 	}
 }
 
-func TestInfraTenantRepositorySuite(t *testing.T) {
-	suite.Run(t, new(InfraTenantRepositorySuite))
+func TestInfraScopeRepositorySuite(t *testing.T) {
+	suite.Run(t, new(InfraScopeRepositorySuite))
 }

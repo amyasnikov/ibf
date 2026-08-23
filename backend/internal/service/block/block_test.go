@@ -37,7 +37,7 @@ func validDomainBlock() domblock.Block {
 		ID:       20,
 		Name:     "prd_network",
 		Template: tmpl,
-		Tenant: domblock.TenantLink{
+		Scope: domblock.ScopeLink{
 			ID:           4,
 			Name:         "prod",
 			Deduplicator: "prd_",
@@ -64,8 +64,8 @@ func metaBlock(blk domblock.Block, now time.Time) meta.WithMeta[domblock.Block] 
 	return meta.NewMeta(blk, now, now)
 }
 
-func metaInfraTenant(id, infraID int64) meta.WithMeta[domaininfra.InfraTenant] {
-	tenant := domaininfra.InfraTenant{
+func metaInfraScope(id, infraID int64) meta.WithMeta[domaininfra.InfraScope] {
+	scope := domaininfra.InfraScope{
 		ID:           id,
 		Name:         "prod",
 		Deduplicator: "prd_",
@@ -76,7 +76,7 @@ func metaInfraTenant(id, infraID int64) meta.WithMeta[domaininfra.InfraTenant] {
 			DedupLength:   4,
 		},
 	}
-	return meta.NewMeta(tenant, time.Now().UTC(), time.Now().UTC())
+	return meta.NewMeta(scope, time.Now().UTC(), time.Now().UTC())
 }
 
 func newBlockService(uow fakeBlockUoW, authorizer blockAuthorizer) *BlockService {
@@ -92,24 +92,24 @@ func newBlockService(uow fakeBlockUoW, authorizer blockAuthorizer) *BlockService
 	)
 }
 
-func TestBlockService_ListUsesTenantPermissionAndSharedList(t *testing.T) {
+func TestBlockService_ListUsesScopePermissionAndSharedList(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	var tenantAuthorized bool
-	tenantRepo := fakeInfraTenantRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+	var scopeAuthorized bool
+	scopeRepo := fakeInfraScopeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
 			assert.Equal(t, int64(4), id)
-			return metaInfraTenant(4, 3), nil
+			return metaInfraScope(4, 3), nil
 		},
 	}
 	blockRepo := fakeBlockRepo{
 		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
-			assert.True(t, tenantAuthorized)
+			assert.True(t, scopeAuthorized)
 			spec := repository.NewQuerySpec(opts...)
 			require.NotEmpty(t, spec.Filters)
-			assert.Equal(t, "tenant_id", spec.Filters[0].Field)
+			assert.Equal(t, "scope_id", spec.Filters[0].Field)
 			assert.Equal(t, int64(4), spec.Filters[0].Value)
 			assert.Equal(t, 2, spec.Page)
 			assert.Equal(t, 10, spec.PageSize)
@@ -120,16 +120,16 @@ func TestBlockService_ListUsesTenantPermissionAndSharedList(t *testing.T) {
 		},
 	}
 	authorizer := fakeBlockAuthorizer{
-		requireTenantGranteeFunc: func(
+		requireScopeGranteeFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			tenantAuthorized = true
+			scopeAuthorized = true
 			assert.Equal(t, int64(4), entity.GetID())
-			assert.Equal(t, meta.EntityTypeInfraTenant, entity.GetType())
+			assert.Equal(t, meta.EntityTypeInfraScope, entity.GetType())
 			return nil
 		},
 		requireOwnerFunc: func(
@@ -139,22 +139,22 @@ func TestBlockService_ListUsesTenantPermissionAndSharedList(t *testing.T) {
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			t.Fatal("RequireOwner should not be used for tenant list")
+			t.Fatal("RequireOwner should not be used for scope list")
 			return nil
 		},
 	}
 	svc := newBlockService(
-		fakeBlockUoW{blockRepo: blockRepo, infraTenantRepo: tenantRepo},
+		fakeBlockUoW{blockRepo: blockRepo, infraScopeRepo: scopeRepo},
 		authorizer,
 	)
 
 	res, err := svc.List(ctx, blockCaller, 4, repository.WithPage(2), repository.WithPageSize(10))
 
 	require.NoError(t, err)
-	assert.True(t, tenantAuthorized)
+	assert.True(t, scopeAuthorized)
 	require.Len(t, res.Items, 1)
 	assert.Equal(t, int64(20), res.Items[0].ID)
-	assert.Equal(t, int64(4), res.Items[0].Tenant.ID)
+	assert.Equal(t, int64(4), res.Items[0].Scope.ID)
 	assert.Equal(t, int64(10), res.Items[0].BlockTemplate.ID)
 }
 
@@ -195,14 +195,14 @@ func TestBlockService_ListByTemplateUsesOwnerPermissionAndSharedList(t *testing.
 			assert.Equal(t, meta.EntityTypeBlockTemplate, entity.GetType())
 			return nil
 		},
-		requireTenantGranteeFunc: func(
+		requireScopeGranteeFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			t.Fatal("RequireTenantGrantee should not be used for template list")
+			t.Fatal("RequireScopeGrantee should not be used for template list")
 			return nil
 		},
 	}
@@ -225,7 +225,7 @@ func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
 	templateItem := metaBlockTemplate(validDomainBlockTemplate(), time.Now().UTC())
 	templateItem.SetLink("Infra", meta.Link{ID: 8, Name: "other"})
 	blockRepo := fakeBlockRepo{
-		createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+		createFunc: func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
 			t.Fatal("Create should not be called when template infra differs")
 			return meta.WithMeta[domblock.Block]{}, nil
 		},
@@ -233,9 +233,9 @@ func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
 	svc := newBlockService(
 		fakeBlockUoW{
 			blockRepo: blockRepo,
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 			blockTemplateRepo: fakeBlockTemplateRepo{
@@ -258,7 +258,7 @@ func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
 		t,
 		err,
 		"block_template",
-		"block template does not belong to tenant infra",
+		"block template does not belong to scope infra",
 	)
 }
 
@@ -266,7 +266,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	var gotInfraID, gotTenantID int64
+	var gotInfraID, gotScopeID int64
 	var gotLimit int
 	var created domblock.Block
 	validator, err := filevalidation.NewFileValidator(
@@ -298,8 +298,8 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 					return mapset.NewSet[int64](), nil
 				},
-				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
-					assert.Equal(t, int64(4), tenantID)
+				createFunc: func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					assert.Equal(t, int64(4), scopeID)
 					created = b
 					b.ID = 21
 					return metaBlock(b, time.Now().UTC()), nil
@@ -310,9 +310,9 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 					return mapset.NewSet[int64](), nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 			blockTemplateRepo: fakeBlockTemplateRepo{
@@ -326,8 +326,8 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 					return mapset.NewSet[int64](), nil
 				},
-				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
-					assert.Equal(t, int64(4), tenantID)
+				createFunc: func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+					assert.Equal(t, int64(4), scopeID)
 					created = b
 					b.ID = 21
 					return metaBlock(b, time.Now().UTC()), nil
@@ -338,9 +338,9 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 					return mapset.NewSet[int64](), nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 			blockTemplateRepo: fakeBlockTemplateRepo{
@@ -350,9 +350,9 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 			},
 		}, nil),
 		fakeBlockAuthorizer{},
-		func(infraID, tenantID int64, queryLimit int) api.APIClient {
+		func(infraID, scopeID int64, queryLimit int) api.APIClient {
 			gotInfraID = infraID
-			gotTenantID = tenantID
+			gotScopeID = scopeID
 			gotLimit = queryLimit
 			return fakeValidationAPIClient{}
 		},
@@ -369,7 +369,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	assert.Equal(t, int64(21), res.ID)
 	assert.Equal(t, "prd_router", res.Name)
 	assert.Equal(t, int64(3), gotInfraID)
-	assert.Equal(t, int64(4), gotTenantID)
+	assert.Equal(t, int64(4), gotScopeID)
 	assert.Equal(t, 7, gotLimit)
 	assert.Equal(t, "prd_router", created.Name)
 	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
@@ -418,10 +418,10 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 					opts ...repository.QueryOption,
 				) (mapset.Set[int64], error) {
 					checkedBlockIDs = ids.Clone()
-					assertHasFilter(t, opts, "tenant_id", int64(4))
+					assertHasFilter(t, opts, "scope_id", int64(4))
 					return mapset.NewSet[int64](), nil
 				},
-				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+				createFunc: func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
 					t.Fatal("Create should not be called when relations are missing")
 					return meta.WithMeta[domblock.Block]{}, nil
 				},
@@ -437,9 +437,9 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 					return mapset.NewSet[int64](), nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 			blockTemplateRepo: fakeBlockTemplateRepo{
@@ -466,12 +466,12 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	meta.AssertValidationErrorContains(
 		t,
 		err,
-		"blocks not found under the parent tenant (4): [99]",
+		"blocks not found under the parent scope (4): [99]",
 		"providers not found under the parent infra (3): [88]",
 	)
 }
 
-func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
+func TestBlockService_CreateRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -480,19 +480,19 @@ func TestBlockService_CreateRejectsLockedTenant(t *testing.T) {
 	svc := newBlockService(
 		fakeBlockUoW{
 			blockRepo: fakeBlockRepo{
-				createFunc: func(ctx context.Context, tenantID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
+				createFunc: func(ctx context.Context, scopeID int64, b domblock.Block) (meta.WithMeta[domblock.Block], error) {
 					created = true
 					return meta.WithMeta[domblock.Block]{}, nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
 					checkedLock = true
 					assert.Equal(t, int64(4), id)
-					tenant := metaInfraTenant(4, 3).Obj
-					tenant.LockedByJob = meta.Link{ID: 11}
+					scope := metaInfraScope(4, 3).Obj
+					scope.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						tenant,
+						scope,
 						time.Now().UTC(),
 						time.Now().UTC(),
 					), nil
@@ -529,7 +529,7 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 					return metaBlock(blk, time.Now().UTC()), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
+				updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
 					t.Fatal("Update should not be called for no-op request")
 					return nil
 				},
@@ -549,7 +549,7 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
-func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
+func TestBlockService_UpdateRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -562,18 +562,18 @@ func TestBlockService_UpdateRejectsLockedTenant(t *testing.T) {
 				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 					return metaBlock(blk, time.Now().UTC()), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
+				updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
 					updated = true
 					return nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
 					assert.Equal(t, int64(4), id)
-					tenant := metaInfraTenant(4, 3).Obj
-					tenant.LockedByJob = meta.Link{ID: 11}
+					scope := metaInfraScope(4, 3).Obj
+					scope.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						tenant,
+						scope,
 						time.Now().UTC(),
 						time.Now().UTC(),
 					), nil
@@ -612,16 +612,16 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 				},
 				findCircularDependenciesFunc: func(
 					ctx context.Context,
-					tenantID int64,
+					scopeID int64,
 					sourceID int64,
 					targetIDs mapset.Set[int64],
 				) (mapset.Set[int64], error) {
-					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, int64(4), scopeID)
 					assert.Equal(t, int64(20), sourceID)
 					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
 					return mapset.NewSet[int64](30), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
+				updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
 					t.Fatal("Update should not be called when relations are circular")
 					return nil
 				},
@@ -631,9 +631,9 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 					return ids.Clone(), nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 		},
@@ -670,18 +670,18 @@ func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 				},
 				findCircularDependenciesFunc: func(
 					ctx context.Context,
-					tenantID int64,
+					scopeID int64,
 					sourceID int64,
 					targetIDs mapset.Set[int64],
 				) (mapset.Set[int64], error) {
-					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, int64(4), scopeID)
 					assert.Equal(t, int64(20), sourceID)
 					assert.True(t, targetIDs.Equal(mapset.NewSet[int64](30)))
 					return mapset.NewSet[int64](), nil
 				},
-				updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
+				updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
 					updated = true
-					assert.Equal(t, int64(4), tenantID)
+					assert.Equal(t, int64(4), scopeID)
 					assert.Equal(t, map[string]any{"parent": int64(30)}, b.Values)
 					assert.Equal(t, []repository.BlockField{repository.BlockFieldValues}, fields)
 					return nil
@@ -692,9 +692,9 @@ func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 					return ids.Clone(), nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-					return metaInfraTenant(4, 3), nil
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
 				},
 			},
 		},
@@ -756,7 +756,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 						existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
 							return ids.Clone(), nil
 						},
-						updateFunc: func(ctx context.Context, tenantID int64, b domblock.Block, fields ...repository.BlockField) error {
+						updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
 							gotStatus = b.Status
 							gotFields = fields
 							return nil
@@ -767,9 +767,9 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 							return ids.Clone(), nil
 						},
 					},
-					infraTenantRepo: fakeInfraTenantRepo{
-						getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-							return metaInfraTenant(4, 3), nil
+					infraScopeRepo: fakeInfraScopeRepo{
+						getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+							return metaInfraScope(4, 3), nil
 						},
 					},
 				},
@@ -785,7 +785,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 	}
 }
 
-func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
+func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -802,7 +802,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 		},
 	}
 	authorizer := fakeBlockAuthorizer{
-		requireTenantGranteeFunc: func(
+		requireScopeGranteeFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
@@ -817,9 +817,9 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 	}
 	svc := newBlockService(fakeBlockUoW{
 		blockRepo: blockRepo,
-		infraTenantRepo: fakeInfraTenantRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
-				return metaInfraTenant(4, 3), nil
+		infraScopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return metaInfraScope(4, 3), nil
 			},
 		},
 	}, authorizer)
@@ -834,7 +834,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeTenantGrantee(t *testing.T) {
 	assert.Equal(t, 2, authCalls)
 }
 
-func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
+func TestBlockService_DeleteRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -851,13 +851,13 @@ func TestBlockService_DeleteRejectsLockedTenant(t *testing.T) {
 					return nil
 				},
 			},
-			infraTenantRepo: fakeInfraTenantRepo{
-				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraTenant], error) {
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
 					assert.Equal(t, int64(4), id)
-					tenant := metaInfraTenant(4, 3).Obj
-					tenant.LockedByJob = meta.Link{ID: 11}
+					scope := metaInfraScope(4, 3).Obj
+					scope.LockedByJob = meta.Link{ID: 11}
 					return meta.NewMeta(
-						tenant,
+						scope,
 						time.Now().UTC(),
 						time.Now().UTC(),
 					), nil

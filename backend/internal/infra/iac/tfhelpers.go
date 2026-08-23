@@ -38,10 +38,10 @@ func newTerraformModuleKey(module domblock.IaCModule) terraformModuleKey {
 
 func writeTerraformWorkspace(
 	dir string,
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	moduleSources map[terraformModuleKey]string,
 ) error {
-	cfg, err := renderTerraformConfig(tenant, moduleSources)
+	cfg, err := renderTerraformConfig(scope, moduleSources)
 	if err != nil {
 		return err
 	}
@@ -52,14 +52,14 @@ func writeTerraformWorkspace(
 	if err := os.WriteFile(filepath.Join(dir, "main.tf.json"), data, 0o600); err != nil {
 		return err
 	}
-	if hasTerraformState(tenant.State) {
-		return os.WriteFile(filepath.Join(dir, terraformStateFilename), tenant.State, 0o600)
+	if hasTerraformState(scope.State) {
+		return os.WriteFile(filepath.Join(dir, terraformStateFilename), scope.State, 0o600)
 	}
 	return nil
 }
 
 func renderTerraformConfig(
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	moduleSources map[terraformModuleKey]string,
 ) (terraformConfig, error) {
 	cfg := terraformConfig{
@@ -91,13 +91,13 @@ func renderTerraformConfig(
 		return p.Type.Name, p.Name, nil
 	}
 
-	for blk := range tenant.GetBlocks() {
+	for blk := range scope.GetBlocks() {
 		key := newTerraformModuleKey(blk.Template.Module)
 		source, ok := moduleSources[key]
 		if !ok {
 			return terraformConfig{}, fmt.Errorf("block %q module was not materialized", blk.Name)
 		}
-		module, err := renderTerraformModule(tenant, blk, source, addProvider)
+		module, err := renderTerraformModule(scope, blk, source, addProvider)
 		if err != nil {
 			return terraformConfig{}, err
 		}
@@ -118,7 +118,7 @@ func renderTerraformConfig(
 }
 
 func renderTerraformModule(
-	tenant *infra.FullInfraTenant,
+	scope *infra.FullInfraScope,
 	blk domblock.Block,
 	source string,
 	addProvider func(provider.Provider) (string, string, error),
@@ -141,7 +141,7 @@ func renderTerraformModule(
 			if providerID == 0 {
 				return nil, fmt.Errorf("block %q provider field %q has invalid value %v", blk.Name, name, value)
 			}
-			p, err := tenant.ResolveProvider(providerID)
+			p, err := scope.ResolveProvider(providerID)
 			if err != nil {
 				return nil, err
 			}
@@ -162,7 +162,7 @@ func renderTerraformModule(
 			if blockID == 0 {
 				return nil, fmt.Errorf("block %q relation field %q has invalid value %v", blk.Name, name, value)
 			}
-			target, err := tenant.ResolveBlock(blockID)
+			target, err := scope.ResolveBlock(blockID)
 			if err != nil {
 				return nil, err
 			}
@@ -171,8 +171,8 @@ func renderTerraformModule(
 			module[name] = value
 		}
 	}
-	if !hasProviderField && tenant.DefaultProvider != nil {
-		localName, alias, err := addProvider(*tenant.DefaultProvider)
+	if !hasProviderField && scope.DefaultProvider != nil {
+		localName, alias, err := addProvider(*scope.DefaultProvider)
 		if err != nil {
 			return nil, err
 		}
@@ -184,14 +184,14 @@ func renderTerraformModule(
 	return module, nil
 }
 
-func terraformTargets(tenant *infra.FullInfraTenant, blockIDs []int64) ([]string, error) {
+func terraformTargets(scope *infra.FullInfraScope, blockIDs []int64) ([]string, error) {
 	if blockIDs == nil {
 		return nil, nil
 	}
 	seen := make(map[string]struct{}, len(blockIDs))
 	targets := make([]string, 0, len(blockIDs))
 	for _, id := range blockIDs {
-		blk, err := tenant.ResolveBlock(id)
+		blk, err := scope.ResolveBlock(id)
 		if err != nil {
 			return nil, err
 		}
@@ -233,7 +233,7 @@ func sortProviderConfigs(providers map[string][]map[string]any) {
 	}
 }
 
-func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) mapset.Set[int64] {
+func dirtyBlockIDs(scope *infra.FullInfraScope, plan *tfjson.Plan) mapset.Set[int64] {
 	dirty := mapset.NewSet[int64]()
 	if plan == nil {
 		return dirty
@@ -255,7 +255,7 @@ func dirtyBlockIDs(tenant *infra.FullInfraTenant, plan *tfjson.Plan) mapset.Set[
 		return dirty
 	}
 
-	for block := range tenant.GetBlocks() {
+	for block := range scope.GetBlocks() {
 		if _, ok := dirtyRootModules[block.Name]; ok {
 			dirty.Add(block.ID)
 		}

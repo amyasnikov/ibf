@@ -24,7 +24,7 @@ type BlockRepositorySuite struct {
 	helpers.DBSuite
 	teamID         int64
 	infraID        int64
-	tenantID       int64
+	scopeID        int64
 	dataSourceID   int64
 	providerTypeID int64
 	providerID     int64
@@ -39,13 +39,13 @@ func (s *BlockRepositorySuite) SetupTest() {
 		"data_files",
 		"data_sources",
 		"provider_types",
-		"infra_tenants",
+		"infra_scopes",
 		"infras",
 		"teams",
 	)
 	s.teamID = s.createTeam("TST", "Test Team")
 	s.infraID = s.createInfra("core")
-	s.tenantID = s.createTenant("prod", "prd_")
+	s.scopeID = s.createScope("prod", "prd_")
 	s.dataSourceID = s.createDataSource("modules")
 	s.providerTypeID = s.createProviderType("aws", "hashicorp/aws", "1.2.3")
 	s.providerID = s.createProvider("aws-main", s.providerTypeID)
@@ -57,7 +57,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{
 			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
 		})
-		created, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{
 			"region": "eu-central-1",
 			"count":  json.Number("3"),
 		}))
@@ -69,22 +69,22 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Require().NoError(err)
 		s.Equal("network", got.Obj.Name)
 		s.Equal(domblock.BlockStatusNew, got.Obj.Status)
-		s.Equal(s.tenantID, got.Obj.Tenant.ID)
-		s.Equal("prod", got.Obj.Tenant.Name)
-		s.Equal("prd_", got.Obj.Tenant.Deduplicator)
+		s.Equal(s.scopeID, got.Obj.Scope.ID)
+		s.Equal("prod", got.Obj.Scope.Name)
+		s.Equal("prd_", got.Obj.Scope.Deduplicator)
 		s.Equal(tmpl.ID, got.Obj.Template.ID)
 		s.Equal("network", got.Obj.Template.Name)
 		s.Require().Len(got.Obj.Template.FormFields, 1)
 		s.Equal("eu-central-1", got.Obj.Values["region"])
 		s.Equal(json.Number("3"), got.Obj.Values["count"])
 
-		count, err := repo.Count(ctx, repository.WithTenantID(s.tenantID))
+		count, err := repo.Count(ctx, repository.WithScopeID(s.scopeID))
 		s.Require().NoError(err)
 		s.Equal(1, count)
 
 		list, err := repo.GetList(
 			ctx,
-			repository.WithTenantID(s.tenantID),
+			repository.WithScopeID(s.scopeID),
 			repository.WithPage(1),
 			repository.WithPageSize(10),
 		)
@@ -93,7 +93,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Equal(created.Obj.ID, list.Items[0].Obj.ID)
 		s.Equal(domblock.BlockStatusNew, list.Items[0].Obj.Status)
 		s.Equal(tmpl.ID, list.Items[0].Obj.Template.ID)
-		s.Equal(s.tenantID, list.Items[0].Obj.Tenant.ID)
+		s.Equal(s.scopeID, list.Items[0].Obj.Scope.ID)
 	})
 }
 
@@ -105,14 +105,14 @@ func (s *BlockRepositorySuite) TestGetByIDNotFound() {
 	})
 }
 
-func (s *BlockRepositorySuite) TestCreateDuplicateNameInSameTenant() {
+func (s *BlockRepositorySuite) TestCreateDuplicateNameInSameScope() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		_, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
+		_, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
+		_, err = repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().Error(err)
 		meta.AssertDuplicateFieldError(s.T(), err, "Block", "Name")
 	})
@@ -122,14 +122,14 @@ func (s *BlockRepositorySuite) TestUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		created, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
 		s.Require().NoError(err)
 
 		updated := created.Obj
 		updated.Name = "renamed"
 		updated.Values = map[string]any{"region": "eu", "count": json.Number("2")}
 		updated.Status = domblock.BlockStatusChanged
-		s.Require().NoError(repo.Update(ctx, s.tenantID, updated))
+		s.Require().NoError(repo.Update(ctx, s.scopeID, updated))
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
@@ -144,9 +144,9 @@ func (s *BlockRepositorySuite) TestBulkUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		first, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
+		first, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
 		s.Require().NoError(err)
-		second, err := repo.Create(ctx, s.tenantID, s.newBlock("database", tmpl, map[string]any{"region": "us"}))
+		second, err := repo.Create(ctx, s.scopeID, s.newBlock("database", tmpl, map[string]any{"region": "us"}))
 		s.Require().NoError(err)
 
 		firstUpdate := domblock.Block{
@@ -193,7 +193,7 @@ func (s *BlockRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		created, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().NoError(err)
 
 		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
@@ -221,13 +221,13 @@ func (s *BlockRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
 				BlockAccessor:   "outputs.id",
 			},
 		})
-		root, err := repo.Create(ctx, s.tenantID, s.newBlock("network", rootTemplate, map[string]any{}))
+		root, err := repo.Create(ctx, s.scopeID, s.newBlock("network", rootTemplate, map[string]any{}))
 		s.Require().NoError(err)
-		dependent, err := repo.Create(ctx, s.tenantID, s.newBlock("database", dependentTemplate, map[string]any{
+		dependent, err := repo.Create(ctx, s.scopeID, s.newBlock("database", dependentTemplate, map[string]any{
 			"parent": root.Obj.ID,
 		}))
 		s.Require().NoError(err)
-		grandchild, err := repo.Create(ctx, s.tenantID, s.newBlock("app", grandchildTemplate, map[string]any{
+		grandchild, err := repo.Create(ctx, s.scopeID, s.newBlock("app", grandchildTemplate, map[string]any{
 			"parent": dependent.Obj.ID,
 		}))
 		s.Require().NoError(err)
@@ -261,13 +261,13 @@ func (s *BlockRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades() {
 				BlockAccessor:   "outputs.id",
 			},
 		})
-		root, err := repo.Create(ctx, s.tenantID, s.newBlock("network", rootTemplate, map[string]any{}))
+		root, err := repo.Create(ctx, s.scopeID, s.newBlock("network", rootTemplate, map[string]any{}))
 		s.Require().NoError(err)
-		dependent, err := repo.Create(ctx, s.tenantID, s.newBlock("database", dependentTemplate, map[string]any{
+		dependent, err := repo.Create(ctx, s.scopeID, s.newBlock("database", dependentTemplate, map[string]any{
 			"parent": root.Obj.ID,
 		}))
 		s.Require().NoError(err)
-		grandchild, err := repo.Create(ctx, s.tenantID, s.newBlock("app", grandchildTemplate, map[string]any{
+		grandchild, err := repo.Create(ctx, s.scopeID, s.newBlock("app", grandchildTemplate, map[string]any{
 			"parent": dependent.Obj.ID,
 		}))
 		s.Require().NoError(err)
@@ -294,10 +294,10 @@ func (s *BlockRepositorySuite) TestExist() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		created, err := repo.Create(ctx, s.tenantID, s.newBlock("network", tmpl, map[string]any{}))
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{}))
 		s.Require().NoError(err)
-		otherTenantID := s.createTenant("stage", "stg_")
-		other, err := repo.Create(ctx, otherTenantID, s.newBlock("other", tmpl, map[string]any{}))
+		otherScopeID := s.createScope("stage", "stg_")
+		other, err := repo.Create(ctx, otherScopeID, s.newBlock("other", tmpl, map[string]any{}))
 		s.Require().NoError(err)
 
 		got, err := repo.Exist(ctx, mapSet(created.Obj.ID, 999))
@@ -308,7 +308,7 @@ func (s *BlockRepositorySuite) TestExist() {
 		scoped, err := repo.Exist(
 			ctx,
 			mapSet(created.Obj.ID, other.Obj.ID),
-			repository.WithTenantID(s.tenantID),
+			repository.WithScopeID(s.scopeID),
 		)
 		s.Require().NoError(err)
 		s.True(scoped.Contains(created.Obj.ID))
@@ -321,11 +321,11 @@ func (s *BlockRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		targetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 		secondTargetTemplate := s.createBlockTemplate(ctx, "cache", []domblock.Field{})
-		targetBlock, err := repo.Create(ctx, s.tenantID, s.newBlock("network", targetTemplate, map[string]any{}))
+		targetBlock, err := repo.Create(ctx, s.scopeID, s.newBlock("network", targetTemplate, map[string]any{}))
 		s.Require().NoError(err)
 		secondTargetBlock, err := repo.Create(
 			ctx,
-			s.tenantID,
+			s.scopeID,
 			s.newBlock("cache", secondTargetTemplate, map[string]any{}),
 		)
 		s.Require().NoError(err)
@@ -354,7 +354,7 @@ func (s *BlockRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 				BlockAccessor:   "outputs.id",
 			},
 		})
-		source, err := repo.Create(ctx, s.tenantID, s.newBlock("database", sourceTemplate, map[string]any{
+		source, err := repo.Create(ctx, s.scopeID, s.newBlock("database", sourceTemplate, map[string]any{
 			"provider":           s.providerID,
 			"provider_duplicate": s.providerID,
 			"parent":             targetBlock.Obj.ID,
@@ -370,7 +370,7 @@ func (s *BlockRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 			"provider": secondProviderID,
 			"parent":   secondTargetBlock.Obj.ID,
 		}
-		s.Require().NoError(repo.Update(ctx, s.tenantID, updated))
+		s.Require().NoError(repo.Update(ctx, s.scopeID, updated))
 		s.Equal(2, s.countDynamicRelations(source.Obj.ID))
 		s.False(s.hasProviderRelation(source.Obj.ID, s.providerID))
 		s.False(s.hasBlockRelation(source.Obj.ID, targetBlock.Obj.ID))
@@ -378,7 +378,7 @@ func (s *BlockRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 		s.True(s.hasBlockRelation(source.Obj.ID, secondTargetBlock.Obj.ID))
 
 		updated.Values = map[string]any{}
-		s.Require().NoError(repo.Update(ctx, s.tenantID, updated))
+		s.Require().NoError(repo.Update(ctx, s.scopeID, updated))
 		s.Equal(0, s.countDynamicRelations(source.Obj.ID))
 	})
 }
@@ -400,8 +400,8 @@ func (s *BlockRepositorySuite) newBlock(
 	return domblock.Block{
 		Name:     name,
 		Template: tmpl,
-		Tenant: domblock.TenantLink{
-			ID:           s.tenantID,
+		Scope: domblock.ScopeLink{
+			ID:           s.scopeID,
 			Name:         "prod",
 			Deduplicator: "prd_",
 		},
@@ -463,10 +463,10 @@ func (s *BlockRepositorySuite) createInfra(name string) int64 {
 	return id
 }
 
-func (s *BlockRepositorySuite) createTenant(name, deduplicator string) int64 {
+func (s *BlockRepositorySuite) createScope(name, deduplicator string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infra_tenants (infra_id, name, deduplicator)
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
 		s.infraID,

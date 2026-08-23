@@ -29,8 +29,8 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
-	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
 		{ID: 2, Status: domainblock.BlockStatusNew},
 		{ID: 3, Status: domainblock.BlockStatusChanged},
@@ -45,37 +45,37 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		DirtyBlocks: mapset.NewSet[int64](1, 2, 3),
 	}
 	var (
-		clearedTenant int64
+		clearedScope  int64
 		clearedJobID  int64
-		savedTenant   domaininfra.InfraTenant
-		savedFields   []repository.InfraTenantField
+		savedScope    domaininfra.InfraScope
+		savedFields   []repository.InfraScopeField
 		updatedBlocks []domainblock.Block
 		updatedFields []repository.BlockField
 		gotInfraType  domaininfra.InfraType
 	)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				assert.Equal(t, tenantID, id)
-				return fullTenant, nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				assert.Equal(t, scopeID, id)
+				return fullScope, nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				savedTenant = tenant
+				savedScope = scope
 				savedFields = fields
 				return nil
 			},
 			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
-				clearedTenant = id
+				clearedScope = id
 				clearedJobID = jobID
 				return true, nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
 				updatedBlocks = blocks
 				updatedFields = fields
@@ -84,23 +84,23 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
 			return fn(fakeIaCAdapter{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
 
-	output, err := svc.CalcDiff(ctx, tenantID, nil)
+	output, err := svc.CalcDiff(ctx, scopeID, nil)
 
 	require.NoError(t, err)
-	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, scopeID, clearedScope)
 	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
-	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
-	assert.Equal(t, []repository.InfraTenantField{
-		repository.InfraTenantFieldState,
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
+	assert.Equal(t, []repository.InfraScopeField{
+		repository.InfraScopeFieldState,
 	}, savedFields)
 	require.Len(t, updatedBlocks, 2)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
@@ -127,8 +127,8 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
-	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusChanged},
 		{ID: 2, Status: domainblock.BlockStatusChanged},
 	})
@@ -137,21 +137,21 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		DirtyBlocks: mapset.NewSet[int64](),
 	}
 	var updatedBlocks []domainblock.Block
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				return fullTenant, nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
 				return nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
 				updatedBlocks = blocks
 				return nil
@@ -159,14 +159,14 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{diff: diff})
 		},
 	}
 
-	_, err := svc.CalcDiff(ctx, tenantID, []int64{1})
+	_, err := svc.CalcDiff(ctx, scopeID, []int64{1})
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 1)
@@ -178,49 +178,49 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
+	scopeID := int64(30)
 	adapterErr := errors.New("plan failed")
-	var clearedTenant int64
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				return testFullInfraTenant(tenantID, nil), nil
+	var clearedScope int64
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				return testFullInfraScope(scopeID, nil), nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				t.Fatal("tenant update should not run after adapter error")
+				t.Fatal("scope update should not run after adapter error")
 				return nil
 			},
 			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
-				clearedTenant = id
+				clearedScope = id
 				return true, nil
 			},
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
-	_, err := svc.CalcDiff(ctx, tenantID, nil)
+	_, err := svc.CalcDiff(ctx, scopeID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, scopeID, clearedScope)
 }
 
 func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
-	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusApplied},
 		{ID: 2, Status: domainblock.BlockStatusNew},
 		{ID: 3, Status: domainblock.BlockStatusChanged},
@@ -230,37 +230,37 @@ func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing
 		DirtyBlocks: mapset.NewSet[int64](1),
 	}
 	var (
-		clearedTenant int64
+		clearedScope  int64
 		clearedJobID  int64
-		savedTenant   domaininfra.InfraTenant
-		savedFields   []repository.InfraTenantField
+		savedScope    domaininfra.InfraScope
+		savedFields   []repository.InfraScopeField
 		updatedBlocks []domainblock.Block
 		updatedFields []repository.BlockField
 		gotInfraType  domaininfra.InfraType
 	)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				assert.Equal(t, tenantID, id)
-				return fullTenant, nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				assert.Equal(t, scopeID, id)
+				return fullScope, nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				savedTenant = tenant
+				savedScope = scope
 				savedFields = fields
 				return nil
 			},
 			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
-				clearedTenant = id
+				clearedScope = id
 				clearedJobID = jobID
 				return true, nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
 				updatedBlocks = blocks
 				updatedFields = fields
@@ -269,23 +269,23 @@ func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(infra domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			gotInfraType = infra.Type
 			return fn(fakeIaCAdapter{diff: diff, state: json.RawMessage(`{"terraform_version":"1.0.0"}`)})
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.NoError(t, err)
-	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, scopeID, clearedScope)
 	assert.Equal(t, applyTestJobID, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
-	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
-	assert.Equal(t, []repository.InfraTenantField{
-		repository.InfraTenantFieldState,
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
+	assert.Equal(t, []repository.InfraScopeField{
+		repository.InfraScopeFieldState,
 	}, savedFields)
 	require.Len(t, updatedBlocks, 3)
 	gotStatuses := map[int64]domainblock.BlockStatus{}
@@ -304,27 +304,27 @@ func TestApplyServiceApplyPlannedReconcilesAllBlockStatuses(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
-	fullTenant := testFullInfraTenant(tenantID, []domainblock.Block{
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
 		{ID: 1, Status: domainblock.BlockStatusChanged},
 		{ID: 2, Status: domainblock.BlockStatusChanged},
 	})
 	var updatedBlocks []domainblock.Block
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				return fullTenant, nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
 				return nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
 				updatedBlocks = blocks
 				return nil
@@ -332,14 +332,14 @@ func TestApplyServiceApplyPlannedReconcilesAllBlockStatuses(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{})
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, []int64{1}, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, []int64{1}, []byte("digest"))
 
 	require.NoError(t, err)
 	require.Len(t, updatedBlocks, 2)
@@ -352,29 +352,29 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
+	scopeID := int64(30)
 	adapterErr := errors.New("apply failed")
-	var clearedTenant int64
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraTenant, error) {
-				return testFullInfraTenant(tenantID, nil), nil
+	var clearedScope int64
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
+				return testFullInfraScope(scopeID, nil), nil
 			},
 			updateFunc: func(
 				ctx context.Context,
 				grantedToID *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				t.Fatal("tenant update should not run after adapter error")
+				t.Fatal("scope update should not run after adapter error")
 				return nil
 			},
 			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
-				clearedTenant = id
+				clearedScope = id
 				return true, nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
 				t.Fatal("block update should not run after adapter error")
 				return nil
@@ -382,40 +382,40 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{err: adapterErr})
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, tenantID, clearedTenant)
+	assert.Equal(t, scopeID, clearedScope)
 }
 
 func TestApplyServiceApplyPlannedReturnsPlanDigestMismatch(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
-				return testFullInfraTenant(tenantID, nil), nil
+	scopeID := int64(30)
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return testFullInfraScope(scopeID, nil), nil
 			},
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{applyVerifiedErr: portsiac.ErrPlanDigestMismatch})
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, portsiac.ErrPlanDigestMismatch)
 	var expected interface{ ErrorKind() meta.ErrorKind }
@@ -428,29 +428,29 @@ func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) 
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
+	scopeID := int64(30)
 	applyErr := errors.New("apply failed after changes")
 	var (
-		savedTenant   domaininfra.InfraTenant
+		savedScope    domaininfra.InfraScope
 		updatedBlocks bool
 	)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
-				return testFullInfraTenant(tenantID, nil), nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return testFullInfraScope(scopeID, nil), nil
 			},
 			updateFunc: func(
 				_ context.Context,
 				_ *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, fields)
-				savedTenant = tenant
+				assert.Equal(t, []repository.InfraScopeField{repository.InfraScopeFieldState}, fields)
+				savedScope = scope
 				return nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
 				updatedBlocks = true
 				return nil
@@ -458,8 +458,8 @@ func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) 
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{
 				applyVerifiedErr:   applyErr,
@@ -468,10 +468,10 @@ func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) 
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, applyErr)
-	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
 	assert.False(t, updatedBlocks)
 }
 
@@ -479,30 +479,30 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 	t.Parallel()
 
 	ctx := applyTestContext()
-	tenantID := int64(30)
+	scopeID := int64(30)
 	refreshErr := errors.New("refresh failed")
 	var (
-		savedTenant   domaininfra.InfraTenant
+		savedScope    domaininfra.InfraScope
 		updatedBlocks bool
 		adapterCalls  int
 	)
-	uow := fakeInfraTenantUoW{
-		tenantRepo: fakeInfraTenantRepo{
-			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraTenant, error) {
-				return testFullInfraTenant(tenantID, nil), nil
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return testFullInfraScope(scopeID, nil), nil
 			},
 			updateFunc: func(
 				_ context.Context,
 				_ *int64,
-				tenant domaininfra.InfraTenant,
-				fields ...repository.InfraTenantField,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
 			) error {
-				assert.Equal(t, []repository.InfraTenantField{repository.InfraTenantFieldState}, fields)
-				savedTenant = tenant
+				assert.Equal(t, []repository.InfraScopeField{repository.InfraScopeFieldState}, fields)
+				savedScope = scope
 				return nil
 			},
 		},
-		blockRepo: fakeTenantBlockRepo{
+		blockRepo: fakeScopeBlockRepo{
 			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
 				updatedBlocks = true
 				return nil
@@ -510,8 +510,8 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 		},
 	}
 	svc := ApplyService{
-		withUoW:   fakeWithInfraTenantUoW(uow, nil),
-		withUoWTX: fakeWithInfraTenantUoW(uow, nil),
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			adapterCalls++
 			if adapterCalls == 1 {
@@ -521,10 +521,10 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 		},
 	}
 
-	err := svc.ApplyPlanned(ctx, tenantID, nil, []byte("digest"))
+	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, refreshErr)
-	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedTenant.State))
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
 	assert.False(t, updatedBlocks)
 }
 
@@ -538,51 +538,51 @@ type fakeIaCAdapter struct {
 
 func (f fakeIaCAdapter) GetDiff(
 	ctx context.Context,
-	tenant *domaininfra.FullInfraTenant,
+	scope *domaininfra.FullInfraScope,
 	blockIDs []int64,
 ) (portsiac.Diff, error) {
 	if f.err != nil {
 		return portsiac.Diff{}, f.err
 	}
-	tenant.State = f.state
+	scope.State = f.state
 	return f.diff, nil
 }
 
 func (f fakeIaCAdapter) Apply(
 	ctx context.Context,
-	tenant *domaininfra.FullInfraTenant,
+	scope *domaininfra.FullInfraScope,
 	blockIDs []int64,
 ) error {
 	if f.err != nil {
 		return f.err
 	}
-	tenant.State = f.state
+	scope.State = f.state
 	return nil
 }
 
 func (f fakeIaCAdapter) ApplyVerified(
 	ctx context.Context,
-	tenant *domaininfra.FullInfraTenant,
+	scope *domaininfra.FullInfraScope,
 	blockIDs []int64,
 	digest []byte,
 ) error {
 	if f.applyVerifiedState != nil {
-		tenant.State = f.applyVerifiedState
+		scope.State = f.applyVerifiedState
 	}
 	if f.applyVerifiedErr != nil {
 		return f.applyVerifiedErr
 	}
-	return f.Apply(ctx, tenant, blockIDs)
+	return f.Apply(ctx, scope, blockIDs)
 }
 
 func (f fakeIaCAdapter) FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error {
 	panic("FillProviderSchema not implemented")
 }
 
-func testFullInfraTenant(tenantID int64, blocks []domainblock.Block) domaininfra.FullInfraTenant {
-	return domaininfra.NewFullInfraTenant(
-		domaininfra.InfraTenant{
-			ID: tenantID,
+func testFullInfraScope(scopeID int64, blocks []domainblock.Block) domaininfra.FullInfraScope {
+	return domaininfra.NewFullInfraScope(
+		domaininfra.InfraScope{
+			ID: scopeID,
 			Infra: domaininfra.Infra{
 				ID:   10,
 				Type: domaininfra.InfraTypeTerraform,

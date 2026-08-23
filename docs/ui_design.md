@@ -15,14 +15,14 @@ interaction rules, and component inventory.
 - User-facing domain terms stay aligned with the backend except for one clarity
   label: API/domain `Block` is shown as "Resource Block" in the UI.
 - API/domain `Block Template` is shown as "Resource Template" in the UI.
-- Other user-facing terms are Infra, Infra Tenant, Provider Type, Provider,
+- Other user-facing terms are Infra, Infra Scope, Provider Type, Provider,
   Data Source, Data File, and Job.
 
 ## Design Principles
 
 - The central owner entity is Infra.
-- The central customer entry point is the Infra Tenant list.
-- Customer flows must be maximally simple and straightforward. Editing a tenant,
+- The central customer entry point is the Infra Scope list.
+- Customer flows must be maximally simple and straightforward. Editing a scope,
   calculating diff, and applying changes should be intuitive for an engineer
   without a guide.
 - Owner and admin flows can be denser and more technical because setup,
@@ -30,7 +30,7 @@ interaction rules, and component inventory.
 - Owners and customers use the same screens. Permissions change which actions
   are enabled.
 - Contextual roles are visible. A user can be an owner for one infra and a
-  customer for another tenant.
+  customer for another scope.
 - The app is not team-centric. A typical user has one team. If a user belongs to
   multiple teams, resources from all teams should be at hand, with team shown as
   metadata where needed.
@@ -56,7 +56,7 @@ Sidebar:
 ```text
 Operate
   Home
-  Tenants
+  Scopes
   Jobs
 
 Configure
@@ -69,7 +69,7 @@ Admin
 ```
 
 The default post-login path is `/`. MVP home is a focused customer work queue:
-available tenants first, not a generic dashboard.
+available scopes first, not a generic dashboard.
 
 ## Customer Execution Path
 
@@ -77,12 +77,12 @@ Primary customer flow:
 
 1. Login.
 2. Land on `/`.
-3. Scan infra tenants available for action.
-4. Open a tenant.
+3. Scan infra scopes available for action.
+4. Open a scope.
 5. Edit resource blocks if needed.
-6. Click Diff & apply from the tenant page.
+6. Click Diff & apply from the scope page.
 
-The tenant detail header keeps the Diff & apply action on State and Settings.
+The scope detail header keeps the Diff & apply action on State and Settings.
 The Resource Blocks tab owns the same action so it can use checked blocks as
 scope; no selection means all blocks.
 
@@ -97,13 +97,13 @@ Role badges:
 
 - `Superuser`: user has global access.
 - `Owner`: user belongs to the team that owns the infra.
-- `Customer`: user belongs to the team granted to the tenant.
+- `Customer`: user belongs to the team granted to the scope.
 - `Read-only`: user can read the listed object but cannot act on it.
 
-Tenant rows must make read/write state obvious:
+Scope rows must make read/write state obvious:
 
-- Owner or customer tenants show enabled resource block and Diff & apply actions.
-- Read-only tenants show metadata, but resource block, Diff & apply, and
+- Owner or customer scopes show enabled resource block and Diff & apply actions.
+- Read-only scopes show metadata, but resource block, Diff & apply, and
   mutation actions are disabled with a tooltip.
 - Forbidden actions are shown disabled, not hidden, when the user can reasonably
   see the object.
@@ -126,16 +126,16 @@ stable and implementation-ready.
 | Route | Screen |
 | --- | --- |
 | `/login` | Login |
-| `/` | Available tenant home |
+| `/` | Available scope home |
 | `/profile` | Current user profile |
-| `/tenants` | All visible tenant list |
-| `/tenants/:tenantId/blocks` | Tenant resource blocks |
-| `/tenants/:tenantId/state` | Tenant state YAML/JSON |
-| `/tenants/:tenantId/settings` | Tenant metadata and grant settings |
+| `/scopes` | All visible scope list |
+| `/scopes/:scopeId/blocks` | Scope resource blocks |
+| `/scopes/:scopeId/state` | Scope state YAML/JSON |
+| `/scopes/:scopeId/settings` | Scope metadata and grant settings |
 | `/infras` | Infra list |
 | `/infras/new` | Create infra |
 | `/infras/:infraId/overview` | Infra overview and setup checklist |
-| `/infras/:infraId/tenants` | Infra tenants |
+| `/infras/:infraId/scopes` | Infra scopes |
 | `/infras/:infraId/block-templates` | Infra resource templates |
 | `/infras/:infraId/provider-types` | Infra provider types |
 | `/infras/:infraId/providers` | Infra providers |
@@ -164,7 +164,7 @@ Every list screen uses the same table pattern:
   filter, add it to the API rather than weakening the UI.
 - Pagination uses `page` and `size`; default `size=50`.
 - Preserve table state in the URL query string. For example:
-  `/tenants?page=2&size=50&sort=name&q=prod`.
+  `/scopes?page=2&size=50&sort=name&q=prod`.
 
 "Preserve" means browser back/forward, reload, and shared URLs keep the same
 table view.
@@ -223,22 +223,22 @@ Purpose:
 
 Do not over-invest in profile UX for MVP.
 
-## Tenants
+## Scopes
 
-### Available Tenant Home
+### Available Scope Home
 
 Route: `/`
 
 API:
 
-- `GET /api/v1/tenants`
+- `GET /api/v1/scopes`
 - `GET /api/v1/infras` if owner-role inference needs parent infra teams
 
 Purpose:
 
 - Main customer entry point.
-- Show only tenants the user can act on: Superuser, Owner, or Customer.
-- Exclude read-only tenants from this view.
+- Show only scopes the user can act on: Superuser, Owner, or Customer.
+- Exclude read-only scopes from this view.
 
 Columns:
 
@@ -248,21 +248,21 @@ Columns:
 
 Actions:
 
-- Open tenant
+- Open scope
 - Diff & apply
 
-### Tenant List
+### Scope List
 
-Route: `/tenants`
+Route: `/scopes`
 
 API:
 
-- `GET /api/v1/tenants`
+- `GET /api/v1/scopes`
 
 Purpose:
 
-- Full tenant index.
-- Show all visible tenants, including read-only tenants.
+- Full scope index.
+- Show all visible scopes, including read-only scopes.
 
 Columns:
 
@@ -280,20 +280,20 @@ Filters:
 
 Actions:
 
-- Open tenant
-- Create tenant, enabled for infra owners when an infra is selected or chosen
+- Open scope
+- Create scope, enabled for infra owners when an infra is selected or chosen
   in the create form
 
-### Tenant Detail
+### Scope Detail
 
-Default route: `/tenants/:tenantId/blocks`
+Default route: `/scopes/:scopeId/blocks`
 
 API:
 
-- `GET /api/v1/tenants/:id`
-- `GET /api/v1/tenants/:id/blocks`
-- `POST /api/v1/tenants/:id/calcdiff`
-- `POST /api/v1/tenants/:id/applyplanned`
+- `GET /api/v1/scopes/:id`
+- `GET /api/v1/scopes/:id/blocks`
+- `POST /api/v1/scopes/:id/calcdiff`
+- `POST /api/v1/scopes/:id/applyplanned`
 
 Tabs:
 
@@ -303,7 +303,7 @@ Tabs:
 
 Header:
 
-- Tenant name
+- Scope name
 - Infra link
 - Role badge
 - Grant badge
@@ -311,16 +311,16 @@ Header:
 - Diff & apply action on State and Settings tabs
   (omitted on Resource Blocks, where the panel owns those actions)
 
-Read-only tenant behavior:
+Read-only scope behavior:
 
 - Settings are read-only.
 - Resource Blocks tab is disabled if the API denies resource block list.
 
-### Tenant Resource Blocks Tab
+### Scope Resource Blocks Tab
 
 Purpose:
 
-- List, select, create, edit, and delete resource blocks under a tenant with as
+- List, select, create, edit, and delete resource blocks under a scope with as
   few steps as possible.
 
 Columns:
@@ -351,7 +351,7 @@ Resource block create/edit:
 - Use generated form fields from the selected resource template.
 - Name is always editable unless locked by permissions.
 - Values are generated from `form_fields`.
-- Save relies on backend validation and then reloads the resource block/tenant data.
+- Save relies on backend validation and then reloads the resource block/scope data.
 
 Generated field controls:
 
@@ -360,15 +360,15 @@ Generated field controls:
 - `boolean`: checkbox/toggle.
 - `provider`: searchable provider select scoped to the same infra and filtered
   by `provider_type`.
-- `block`: searchable resource block select scoped to the same tenant and
+- `block`: searchable resource block select scoped to the same scope and
   filtered by `block_template`.
 - `hidden`: visible but UI-locked for MVP.
 
-For resource block relation selects, first use available tenant resource block
+For resource block relation selects, first use available scope resource block
 list data and client-filter by `block_template`. If this becomes slow, add
 backend filtering later.
 
-### Tenant Diff and Apply Modal
+### Scope Diff and Apply Modal
 
 Purpose:
 
@@ -396,23 +396,23 @@ Behavior:
 - Applying requires typing `apply` exactly and sends the displayed diff job as
   `plan_job_id`.
 - While applying, retain but visually mute the reviewed plan. On success retain
-  it as the historical artifact, show `APPLIED`, and refresh tenant/block data.
+  it as the historical artifact, show `APPLIED`, and refresh scope/block data.
 - Closing during active work warns that the job continues. Reopening resumes
-  through the tenant's `locked_by_job`; completed unapplied plans are discarded.
+  through the scope's `locked_by_job`; completed unapplied plans are discarded.
 - Failed and cancelled jobs show status, a job-detail link, and a restart action.
 
-### Tenant State Tab
+### Scope State Tab
 
 Purpose:
 
-- Inspect `state` from tenant detail.
+- Inspect `state` from scope detail.
 
 UI:
 
 - Read-only YAML/JSON viewer, monospace with line numbers. YAML is the default;
   users can switch to JSON.
 
-### Tenant Settings Tab
+### Scope Settings Tab
 
 Editable by infra owners:
 
@@ -483,7 +483,7 @@ Setup checklist:
 - Create provider type
 - Create provider
 - Create resource template
-- Create tenant
+- Create scope
 - Calculate first diff
 
 Each checklist item links to the relevant tab/screen.
@@ -492,7 +492,7 @@ Each checklist item links to the relevant tab/screen.
 
 Infra detail uses tabs:
 
-- Tenants
+- Scopes
 - Resource Templates
 - Provider Types
 - Providers
@@ -500,7 +500,7 @@ Infra detail uses tabs:
 
 Routes:
 
-- `/infras/:infraId/tenants`
+- `/infras/:infraId/scopes`
 - `/infras/:infraId/block-templates`
 - `/infras/:infraId/provider-types`
 - `/infras/:infraId/providers`
@@ -509,12 +509,12 @@ Routes:
 Use the same list/detail patterns as top-level screens. Creation forms stay in
 the tab context and navigate to the created entity or refresh the tab list.
 
-Tenants tab:
+Scopes tab:
 
-- Shows all infra tenants under the current infra.
-- Uses `GET /api/v1/tenants?infra_id=:infraId`.
-- Supports opening a tenant, creating a tenant, and seeing which team each
-  tenant is granted to.
+- Shows all infra scopes under the current infra.
+- Uses `GET /api/v1/scopes?infra_id=:infraId`.
+- Supports opening a scope, creating a scope, and seeing which team each
+  scope is granted to.
 
 ## Resource Templates
 
@@ -1004,7 +1004,7 @@ Core components:
 
 Domain components:
 
-- Tenant role badge
+- Scope role badge
 - Resource block status badge
 - Resource block generated form
 - Resource block selection toolbar
@@ -1035,10 +1035,10 @@ Current API constraints to respect:
 
 - Data file create/update/delete only works for local data sources.
 - Git data sources change via sync.
-- Tenant update/delete and resource block create/update/delete are blocked while
-  tenant apply/diff lock is active.
-- Tenant calc diff accepts omitted or null `block_ids` for all resource blocks.
-- Tenant planned apply accepts only a completed diff job ID.
+- Scope update/delete and resource block create/update/delete are blocked while
+  scope apply/diff lock is active.
+- Scope calc diff accepts omitted or null `block_ids` for all resource blocks.
+- Scope planned apply accepts only a completed diff job ID.
 - Empty `block_ids: []` means no resource blocks and should not be used for
   ordinary "nothing selected" state.
 
@@ -1050,7 +1050,7 @@ Current API constraints to respect:
   user's teams, but a top-level data source list endpoint would simplify this
   later.
 - Resource block relation selects may need better backend filtering for large
-  tenants. Current MVP can fetch tenant resource blocks and client-filter by
+  scopes. Current MVP can fetch scope resource blocks and client-filter by
   resource template.
 - Data file path typeahead can start with `q`; if prefix matching is required
   exactly, backend filtering can be tightened later.

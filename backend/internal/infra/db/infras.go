@@ -59,11 +59,11 @@ func (r *InfraRepository) GetList(
 			"i.dedup_length",
 			"i.created_at",
 			"i.updated_at",
-			psql.Raw("COUNT(it.id) AS tenant_count"),
+			psql.Raw("COUNT(it.id) AS scope_count"),
 		),
 		sm.From("infras AS i"),
 		sm.InnerJoin("teams AS t").On(psql.Quote("i", "team_id").EQ(psql.Quote("t", "id"))),
-		sm.LeftJoin("infra_tenants AS it").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
+		sm.LeftJoin("infra_scopes AS it").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.GroupBy(
 			psql.Raw(
 				"i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at",
@@ -100,10 +100,10 @@ func (r *InfraRepository) GetList(
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS tenant_count
+		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS scope_count
 		 FROM infras i
 		 INNER JOIN teams t ON i.team_id = t.id
-		 LEFT JOIN infra_tenants it ON it.infra_id = i.id
+		 LEFT JOIN infra_scopes it ON it.infra_id = i.id
 		 WHERE i.id = $1
 		 GROUP BY i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at`, id,
 	)
@@ -171,9 +171,9 @@ func (r *InfraRepository) GetDeletePreview(ctx context.Context, id int64) (meta.
 		query  string
 	}{
 		{
-			entity: meta.EntityTypeInfraTenant,
+			entity: meta.EntityTypeInfraScope,
 			query: `SELECT id, name
-			 FROM infra_tenants
+			 FROM infra_scopes
 			 WHERE infra_id = $1
 			 ORDER BY name, id`,
 		},
@@ -202,7 +202,7 @@ func (r *InfraRepository) GetDeletePreview(ctx context.Context, id int64) (meta.
 			entity: meta.EntityTypeBlock,
 			query: `SELECT b.id, b.name
 			 FROM blocks b
-			 INNER JOIN infra_tenants it ON it.id = b.tenant_id
+			 INNER JOIN infra_scopes it ON it.id = b.scope_id
 			 WHERE it.infra_id = $1
 			 ORDER BY b.name, b.id`,
 		},
@@ -246,7 +246,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 	var teamID int64
 	var teamShortName string
 	var createdAt, updatedAt time.Time
-	tenantCount := meta.Counter{Name: "InfraTenant", Count: 0}
+	scopeCount := meta.Counter{Name: "InfraScope", Count: 0}
 	if err := row.Scan(
 		&i.ID,
 		&teamID,
@@ -259,7 +259,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&i.DedupLength,
 		&createdAt,
 		&updatedAt,
-		&tenantCount.Count,
+		&scopeCount.Count,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[infra.Infra]{}, repository.ErrNotFound
@@ -270,7 +270,7 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		i,
 		createdAt,
 		updatedAt,
-		tenantCount,
+		scopeCount,
 		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 	), nil
 }

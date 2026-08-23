@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import type { InfraBrief, InfraCreate, TenantCreate } from '../../api/types';
+import type { InfraBrief, InfraCreate, ScopeCreate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import {
@@ -31,24 +31,24 @@ import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   createInfra,
-  createTenant,
+  createScope,
   getInfra,
   infraKeys,
   listBlockTemplates,
-  listAllInfraTenants,
+  listAllInfraScopes,
   listInfras,
   listProviderTypes,
   listProviders,
   listTeamOptions,
-  listTenants,
+  listScopes,
   updateInfra,
   type ListParams,
 } from './api';
 import {
   DEDUPLICATOR_PREFIX_SUFFIX_HINT,
-  tenantDeduplicatorInputProps,
+  scopeDeduplicatorInputProps,
 } from './deduplication-hint';
-import { FieldHint, TenantDeduplicatorHint } from './deduplication-hint-ui';
+import { FieldHint, ScopeDeduplicatorHint } from './deduplication-hint-ui';
 import { InfraDeduplicationFields } from './infra-deduplication-fields';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
@@ -96,15 +96,15 @@ export function InfraListPage() {
       render: (infra) => infra.type ?? '—',
     },
     {
-      key: 'tenants',
-      label: 'Tenants',
+      key: 'scopes',
+      label: 'Scopes',
       render: (infra) =>
         infra.id ? (
-          <Link className="icn-link" to={`/infras/${infra.id}/tenants`}>
-            {infra.tenant_count ?? 0}
+          <Link className="icn-link" to={`/infras/${infra.id}/scopes`}>
+            {infra.scope_count ?? 0}
           </Link>
         ) : (
-          (infra.tenant_count ?? 0)
+          (infra.scope_count ?? 0)
         ),
     },
     {
@@ -173,7 +173,7 @@ export function InfraListPage() {
             <>
               <ServerTable
                 columns={columns}
-                emptyDescription="Create an infra to start configuring provider types, templates, and tenants."
+                emptyDescription="Create an infra to start configuring provider types, templates, and scopes."
                 emptyTitle="No infras found"
                 items={query.data.items ?? []}
                 onSort={listState.setSort}
@@ -288,7 +288,7 @@ export function InfraCreatePage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Infras', to: '/infras' }, { label: 'Create' }]}
-        description="Create the owner boundary before adding templates, providers, and tenants."
+        description="Create the owner boundary before adding templates, providers, and scopes."
         title="Create Infra"
       />
       <PageContent>
@@ -353,9 +353,9 @@ export function InfraOverviewPage() {
     queryFn: () => getInfra(infraId),
     enabled: infraId > 0,
   });
-  const tenants = useQuery({
-    queryKey: [...infraKeys.tenants(infraId, checklistParams), 'all'],
-    queryFn: () => listAllInfraTenants(infraId),
+  const scopes = useQuery({
+    queryKey: [...infraKeys.scopes(infraId, checklistParams), 'all'],
+    queryFn: () => listAllInfraScopes(infraId),
     enabled: infraId > 0,
   });
   const templates = useQuery({
@@ -402,13 +402,13 @@ export function InfraOverviewPage() {
       to: `/infras/${infraId}/block-templates`,
     },
     {
-      label: 'Create tenant',
-      complete: Boolean(tenants.data?.length),
-      to: `/infras/${infraId}/tenants`,
+      label: 'Create scope',
+      complete: Boolean(scopes.data?.length),
+      to: `/infras/${infraId}/scopes`,
     },
   ];
   const childError =
-    tenants.error || templates.error || providerTypes.error || providers.error;
+    scopes.error || templates.error || providerTypes.error || providers.error;
 
   return (
     <InfraChrome infra={infra.data} section="Overview and setup checklist">
@@ -465,7 +465,7 @@ export function InfraOverviewPage() {
   );
 }
 
-export function InfraTenantsPage() {
+export function InfraScopesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
   const listState = useListParams('name');
@@ -476,16 +476,16 @@ export function InfraTenantsPage() {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
-  const tenants = useQuery({
-    queryKey: infraKeys.tenants(infraId, listState.params),
-    queryFn: () => listTenants(infraId, listState.params),
+  const scopes = useQuery({
+    queryKey: infraKeys.scopes(infraId, listState.params),
+    queryFn: () => listScopes(infraId, listState.params),
     enabled: infraId > 0,
   });
   const create = useMutation({
-    mutationFn: createTenant,
+    mutationFn: createScope,
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({
-        queryKey: ['infras', infraId, 'tenants'],
+        queryKey: ['infras', infraId, 'scopes'],
       });
       setCreating(false);
       if (created.name) listState.setSearch(created.name);
@@ -493,7 +493,7 @@ export function InfraTenantsPage() {
   });
 
   if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
-  if (infra.isPending) return <RouteLoading label="Loading infra tenants…" />;
+  if (infra.isPending) return <RouteLoading label="Loading infra scopes…" />;
   if (infra.error)
     return (
       <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
@@ -507,18 +507,18 @@ export function InfraTenantsPage() {
           className="icn-button-primary"
           disabled={!owner}
           onClick={() => setCreating((value) => !value)}
-          title={owner ? undefined : 'Only the infra owner can create tenants.'}
+          title={owner ? undefined : 'Only the infra owner can create scopes.'}
           type="button"
         >
           <Plus aria-hidden="true" className="size-4" />
-          Create Tenant
+          Create Scope
         </button>
       }
       infra={infra.data}
-      section="Tenants"
+      section="Scopes"
     >
       {creating ? (
-        <Panel title="Create tenant">
+        <Panel title="Create scope">
           <form
             className="space-y-5 p-5"
             onSubmit={(event) => {
@@ -532,7 +532,7 @@ export function InfraTenantsPage() {
                 deduplicator: String(form.get('deduplicator') ?? ''),
                 granted_to: grantedTo || undefined,
                 default_provider: defaultProvider || undefined,
-              } satisfies TenantCreate);
+              } satisfies ScopeCreate);
             }}
           >
             <div className="grid gap-5 sm:grid-cols-2">
@@ -553,14 +553,14 @@ export function InfraTenantsPage() {
                   className="icn-input"
                   name="deduplicator"
                   required
-                  {...tenantDeduplicatorInputProps(infra.data)}
+                  {...scopeDeduplicatorInputProps(infra.data)}
                 />
-                <TenantDeduplicatorHint infra={infra.data} />
+                <ScopeDeduplicatorHint infra={infra.data} />
               </label>
-              <label htmlFor="infra-tenant-granted-team">
+              <label htmlFor="infra-scope-granted-team">
                 <span className="icn-label">Granted team</span>
                 <EntityPicker
-                  id="infra-tenant-granted-team"
+                  id="infra-scope-granted-team"
                   loadOptions={async (query, page, signal) =>
                     toEntityPage(
                       await listTeamOptions(
@@ -580,13 +580,13 @@ export function InfraTenantsPage() {
                   }
                   name="granted_to"
                   placeholder="None"
-                  queryKey={['teams', 'tenant-grant']}
+                  queryKey={['teams', 'scope-grant']}
                 />
               </label>
-              <label htmlFor="infra-tenant-default-provider">
+              <label htmlFor="infra-scope-default-provider">
                 <span className="icn-label">Default provider</span>
                 <EntityPicker
-                  id="infra-tenant-default-provider"
+                  id="infra-scope-default-provider"
                   loadOptions={async (query, page, signal) =>
                     toEntityPage(
                       await listProviders(
@@ -607,7 +607,7 @@ export function InfraTenantsPage() {
                   }
                   name="default_provider"
                   placeholder="None"
-                  queryKey={['infras', infraId, 'providers', 'tenant-default']}
+                  queryKey={['infras', infraId, 'providers', 'scope-default']}
                 />
               </label>
             </div>
@@ -625,7 +625,7 @@ export function InfraTenantsPage() {
                 disabled={create.isPending}
                 type="submit"
               >
-                {create.isPending ? 'Creating…' : 'Create Tenant'}
+                {create.isPending ? 'Creating…' : 'Create Scope'}
               </button>
             </div>
           </form>
@@ -634,23 +634,23 @@ export function InfraTenantsPage() {
       <Panel>
         <SearchForm
           onSearch={listState.setSearch}
-          placeholder="Search tenants"
+          placeholder="Search scopes"
           value={listState.params.q}
         />
-        {tenants.isPending ? (
+        {scopes.isPending ? (
           <p className="p-5 text-sm text-slate-600" role="status">
-            Loading tenants…
+            Loading scopes…
           </p>
         ) : null}
-        {tenants.error ? (
+        {scopes.error ? (
           <div className="p-5">
             <ApiErrorBanner
-              error={tenants.error}
-              onRetry={() => void tenants.refetch()}
+              error={scopes.error}
+              onRetry={() => void scopes.refetch()}
             />
           </div>
         ) : null}
-        {tenants.data ? (
+        {scopes.data ? (
           <>
             <ServerTable
               columns={[
@@ -658,50 +658,50 @@ export function InfraTenantsPage() {
                   key: 'name',
                   label: 'Name',
                   sortKey: 'name',
-                  render: (tenant) => (
+                  render: (scope) => (
                     <Link
                       className="icn-link"
-                      to={`/tenants/${tenant.id}/blocks`}
+                      to={`/scopes/${scope.id}/blocks`}
                     >
-                      {displayName(tenant.name)}
+                      {displayName(scope.name)}
                     </Link>
                   ),
                 },
                 {
                   key: 'granted',
                   label: 'Granted team',
-                  render: (tenant) => (
-                    <EntityRefLink entity="team" item={tenant.granted_to} />
+                  render: (scope) => (
+                    <EntityRefLink entity="team" item={scope.granted_to} />
                   ),
                 },
                 {
                   key: 'provider',
                   label: 'Default provider',
-                  render: (tenant) => (
+                  render: (scope) => (
                     <EntityRefLink
                       entity="provider"
-                      item={tenant.default_provider}
+                      item={scope.default_provider}
                     />
                   ),
                 },
                 {
                   key: 'updated',
                   label: 'Updated',
-                  render: (tenant) => formatDate(tenant.updated_at),
+                  render: (scope) => formatDate(scope.updated_at),
                 },
               ]}
-              emptyDescription="Create a tenant to expose this infra to an owner or customer workflow."
-              emptyTitle="No tenants found"
-              items={tenants.data.items ?? []}
+              emptyDescription="Create a scope to expose this infra to an owner or customer workflow."
+              emptyTitle="No scopes found"
+              items={scopes.data.items ?? []}
               onSort={listState.setSort}
-              rowKey={(tenant) => tenant.id ?? tenant.name ?? ''}
+              rowKey={(scope) => scope.id ?? scope.name ?? ''}
               sort={listState.params.sort}
             />
             <Pagination
-              lastPage={Boolean(tenants.data.last_page)}
+              lastPage={Boolean(scopes.data.last_page)}
               onPage={listState.setPage}
               page={listState.params.page}
-              total={tenants.data.total}
+              total={scopes.data.total}
             />
           </>
         ) : null}
@@ -803,7 +803,7 @@ export function InfraSettingsPage() {
       <Panel
         description={
           editing
-            ? 'Changes affect every tenant and configuration object under this infra.'
+            ? 'Changes affect every scope and configuration object under this infra.'
             : 'Use Edit to change infra ownership and execution settings.'
         }
         title="Infra settings"

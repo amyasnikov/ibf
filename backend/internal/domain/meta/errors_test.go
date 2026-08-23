@@ -71,11 +71,11 @@ func TestDuplicateFieldError(t *testing.T) {
 func TestEntityLockedError(t *testing.T) {
 	t.Parallel()
 
-	err := LockedError(EntityTypeInfraTenant, 42, Link{ID: 7, Name: "apply"})
+	err := LockedError(EntityTypeInfraScope, 42, Link{ID: 7, Name: "apply"})
 
-	assert.Equal(t, "infra tenant is locked", err.Error())
+	assert.Equal(t, "infra scope is locked", err.Error())
 	assert.Equal(t, ErrorKindEntityLocked, err.ErrorKind())
-	assert.Equal(t, EntityTypeInfraTenant, err.Entity)
+	assert.Equal(t, EntityTypeInfraScope, err.Entity)
 	assert.Equal(t, int64(42), err.EntityID)
 	assert.Equal(t, int64(7), err.JobID)
 	assert.Equal(t, "apply", err.Reason)

@@ -1,8 +1,8 @@
 import type {
   Infra,
   InfraBrief,
-  Tenant,
-  TenantBrief,
+  Scope,
+  ScopeBrief,
   User,
 } from '../../api/types';
 import type { FormField } from '../../api/template-fields';
@@ -10,31 +10,31 @@ import type { StatusTone } from '../../components/status-badge';
 
 export { formFields, type FormField } from '../../api/template-fields';
 
-export type TenantRole = 'Superuser' | 'Owner' | 'Customer' | 'Read-only';
+export type ScopeRole = 'Superuser' | 'Owner' | 'Customer' | 'Read-only';
 
-export function tenantRole(
+export function scopeRole(
   user: User | undefined,
-  tenant: Tenant | TenantBrief,
+  scope: Scope | ScopeBrief,
   infra: Infra | InfraBrief | undefined,
-): TenantRole {
+): ScopeRole {
   if (user?.is_superuser) return 'Superuser';
   const teams = new Set((user?.teams ?? []).map((team) => team.id));
   if (infra?.team?.id && teams.has(infra.team.id)) return 'Owner';
-  if (tenant.granted_to?.id && teams.has(tenant.granted_to.id)) {
+  if (scope.granted_to?.id && teams.has(scope.granted_to.id)) {
     return 'Customer';
   }
   return 'Read-only';
 }
 
-export function canOperate(role: TenantRole): boolean {
+export function canOperate(role: ScopeRole): boolean {
   return role !== 'Read-only';
 }
 
-export function canManage(role: TenantRole): boolean {
+export function canManage(role: ScopeRole): boolean {
   return role === 'Owner' || role === 'Superuser';
 }
 
-export function roleTone(role: TenantRole): StatusTone {
+export function roleTone(role: ScopeRole): StatusTone {
   if (role === 'Superuser') return 'info';
   if (role === 'Owner') return 'success';
   if (role === 'Customer') return 'warning';

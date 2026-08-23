@@ -22,8 +22,8 @@ import type {
   ProviderTypeCreate,
   ProviderTypeList,
   TeamList,
-  TenantCreate,
-  TenantList,
+  ScopeCreate,
+  ScopeList,
 } from '../../api/types';
 
 type Schema<Name extends keyof components['schemas']> =
@@ -73,8 +73,8 @@ export const infraKeys = {
   list: (params: ListParams & { type?: string }) =>
     ['infras', 'list', params] as const,
   detail: (id: number) => ['infras', 'detail', id] as const,
-  tenants: (id: number, params: ListParams) =>
-    ['infras', id, 'tenants', params] as const,
+  scopes: (id: number, params: ListParams) =>
+    ['infras', id, 'scopes', params] as const,
   templates: (id: number, params: ListParams) =>
     ['infras', id, 'block-templates', params] as const,
   template: (id: number) => ['block-templates', id] as const,
@@ -109,17 +109,17 @@ export function updateInfra(id: number, payload: InfraUpdate): Promise<void> {
   return patchJson(`/infras/${id}`, payload);
 }
 
-export function listTenants(
+export function listScopes(
   infraId: number,
   params: ListParams,
-): Promise<TenantList> {
-  return apiRequest(withQuery('/tenants', { ...params, infra_id: infraId }));
+): Promise<ScopeList> {
+  return apiRequest(withQuery('/scopes', { ...params, infra_id: infraId }));
 }
 
-export function createTenant(
-  payload: TenantCreate,
+export function createScope(
+  payload: ScopeCreate,
 ): Promise<{ id?: number; name?: string }> {
-  return postJson('/tenants', payload);
+  return postJson('/scopes', payload);
 }
 
 export function listBlockTemplates(
@@ -238,8 +238,8 @@ export function listTeamOptions(
   return apiRequest(withQuery('/teams', params), { signal });
 }
 
-export function listAllInfraTenants(infraId: number) {
-  return allItems<NonNullable<TenantList['items']>[number]>('/tenants', {
+export function listAllInfraScopes(infraId: number) {
+  return allItems<NonNullable<ScopeList['items']>[number]>('/scopes', {
     infra_id: infraId,
     sort: 'name',
   });

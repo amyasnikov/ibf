@@ -9,9 +9,9 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
 
-var tenantNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+var scopeNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
-type InfraTenant struct {
+type InfraScope struct {
 	ID              int64
 	Name            string
 	Infra           Infra
@@ -21,21 +21,21 @@ type InfraTenant struct {
 	LockedByJob     meta.Link
 }
 
-func (t InfraTenant) GetID() int64             { return t.ID }
-func (t InfraTenant) GetType() meta.EntityType { return meta.EntityTypeInfraTenant }
+func (t InfraScope) GetID() int64             { return t.ID }
+func (t InfraScope) GetType() meta.EntityType { return meta.EntityTypeInfraScope }
 
-func (t *InfraTenant) Validate() error {
-	errs := meta.NewEntityValidationError("InfraTenant")
+func (t *InfraScope) Validate() error {
+	errs := meta.NewEntityValidationError("InfraScope")
 	errs.AddError(t.validateName())
 	errs.AddError(t.validateDeduplicator())
 	return errs.Err()
 }
 
-func (t *InfraTenant) validateName() error {
+func (t *InfraScope) validateName() error {
 	if err := meta.ValidateFieldLength("name", t.Name, 1, 255); err != nil {
 		return err
 	}
-	if !tenantNameRegexp.MatchString(t.Name) {
+	if !scopeNameRegexp.MatchString(t.Name) {
 		return meta.NewFieldError(
 			"name",
 			"must start with a letter or underscore; then letters, digits, underscores or hyphens",
@@ -44,7 +44,7 @@ func (t *InfraTenant) validateName() error {
 	return nil
 }
 
-func (t *InfraTenant) validateDeduplicator() error {
+func (t *InfraScope) validateDeduplicator() error {
 	if len(t.Deduplicator) != t.Infra.DedupLength {
 		return meta.NewFieldError(
 			"deduplicator",

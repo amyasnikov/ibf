@@ -117,15 +117,15 @@ type infraService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
-type infraTenantService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraTenantBrief], error)
-	GetByID(ctx context.Context, id int64) (infsvc.InfraTenant, error)
+type infraScopeService interface {
+	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraScopeBrief], error)
+	GetByID(ctx context.Context, id int64) (infsvc.InfraScope, error)
 	Create(
 		ctx context.Context,
 		caller user.User,
-		request infsvc.InfraTenantCreateRequest,
-	) (infsvc.InfraTenantCreateResponse, error)
-	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraTenantUpdateRequest) error
+		request infsvc.InfraScopeCreateRequest,
+	) (infsvc.InfraScopeCreateResponse, error)
+	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraScopeUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ScheduleCalcDiff(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
@@ -209,7 +209,7 @@ type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
-		tenantID int64,
+		scopeID int64,
 		opts ...repository.QueryOption,
 	) (service.ListContainer[blocksvc.BlockBrief], error)
 	ListByTemplate(
@@ -222,7 +222,7 @@ type blockService interface {
 	Create(
 		ctx context.Context,
 		caller user.User,
-		tenantID int64,
+		scopeID int64,
 		request blocksvc.BlockCreateRequest,
 	) (blocksvc.BlockCreateResponse, error)
 	Update(

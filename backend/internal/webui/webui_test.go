@@ -40,7 +40,7 @@ func TestHandler(t *testing.T) {
 		{
 			name:         "deep link",
 			method:       http.MethodGet,
-			path:         "/tenants/12/blocks",
+			path:         "/scopes/12/blocks",
 			status:       http.StatusOK,
 			body:         "<main>IaCinator</main>",
 			cacheControl: "no-cache",
@@ -75,7 +75,7 @@ func TestHandler(t *testing.T) {
 		{name: "asset directory", method: http.MethodGet, path: "/assets/", status: http.StatusNotFound},
 		{name: "unknown api", method: http.MethodGet, path: "/api/v1/missing", status: http.StatusNotFound},
 		{name: "normalized api", method: http.MethodGet, path: "/app/../api/v1/missing", status: http.StatusNotFound},
-		{name: "post deep link", method: http.MethodPost, path: "/tenants/12/blocks", status: http.StatusNotFound},
+		{name: "post deep link", method: http.MethodPost, path: "/scopes/12/blocks", status: http.StatusNotFound},
 	}
 
 	for _, tt := range tests {
