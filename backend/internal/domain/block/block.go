@@ -122,3 +122,34 @@ func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
 		}
 	}
 }
+
+// returns block values with template-marked secrets omitted.
+func (b Block) GetSafeValues() map[string]any {
+	result := make(map[string]any, len(b.Values))
+	for bf := range b.GetBoundFields() {
+		if !bf.Field.IsSecret() {
+			result[bf.Field.GetName()] = bf.Value
+		}
+	}
+	return result
+}
+
+// replaces block values while preserving omitted template-marked secrets.
+func (b *Block) UpdateValues(newValues map[string]any) bool {
+	changes := false
+	result := make(map[string]any, len(b.Values))
+	for bf := range b.GetBoundFields() {
+		fieldName := bf.Field.GetName()
+		newValue, newPresent := newValues[fieldName]
+		if bf.Field.IsSecret() && !newPresent {
+			result[fieldName] = bf.Value
+			continue
+		}
+		if newValue != bf.Value {
+			changes = true
+		}
+		result[fieldName] = newValue
+	}
+	b.Values = result
+	return changes
+}

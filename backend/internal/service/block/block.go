@@ -3,7 +3,6 @@ package block
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -194,9 +193,10 @@ func (s *BlockService) Update(
 			blk.Name = *request.Name
 			changes = append(changes, repository.BlockFieldName)
 		}
-		if request.Values != nil && !reflect.DeepEqual(*request.Values, blk.Values) {
-			blk.Values = *request.Values
-			changes = append(changes, repository.BlockFieldValues)
+		if request.Values != nil {
+			if changed := blk.UpdateValues(*request.Values); changed {
+				changes = append(changes, repository.BlockFieldValues)
+			}
 		}
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
@@ -462,7 +462,7 @@ func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
 	return Block{
 		BlockBrief: mapBlockBrief(item),
-		Values:     item.Obj.Values,
+		Values:     item.Obj.GetSafeValues(),
 	}
 }
 

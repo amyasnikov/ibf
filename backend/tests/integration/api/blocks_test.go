@@ -120,8 +120,11 @@ func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 
 func (s *BlockAPISuite) TestGetBlockByID() {
 	ctx := context.Background()
-	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	id := s.createBlockViaRepo(ctx, "network", tmpl, map[string]any{"region": "eu"})
+	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{
+		domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+		domblock.StringField{BaseField: domblock.BaseField{Name: "token", Secret: true}},
+	})
+	id := s.createBlockViaRepo(ctx, "network", tmpl, map[string]any{"region": "eu", "token": "secret"})
 
 	got := s.fetchBlock(id)
 	s.Equal("network", got.Name)

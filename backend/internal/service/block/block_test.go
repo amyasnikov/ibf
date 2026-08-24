@@ -549,6 +549,51 @@ func TestBlockService_UpdateRejectsNoChanges(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
+func TestBlockService_UpdateValuesPreservesSecret(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlock()
+	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
+		BaseField: domblock.BaseField{Name: "token", Mode: domblock.FieldModeRequired, Secret: true},
+	})
+	blk.Values["token"] = "secret"
+	values := map[string]any{"region": "eu-west-1"}
+	var updated domblock.Block
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(context.Context, int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				existFunc: func(_ context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+				updateFunc: func(_ context.Context, _ int64, block domblock.Block, _ ...repository.BlockField) error {
+					updated = block
+					return nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(_ context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+			},
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(context.Context, int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{Values: &values})
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"region": "eu-west-1", "token": "secret"}, updated.Values)
+}
+
 func TestBlockService_UpdateRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
@@ -790,6 +835,10 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
 
 	ctx := context.Background()
 	blk := validDomainBlock()
+	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
+		BaseField: domblock.BaseField{Name: "token", Secret: true},
+	})
+	blk.Values["token"] = "secret"
 	authCalls := 0
 	blockRepo := fakeBlockRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
@@ -828,6 +877,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(20), item.ID)
 	assert.Equal(t, domblock.BlockStatusNew, item.Status)
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, item.Values)
 
 	err = svc.Delete(ctx, blockCaller, 20)
 	require.NoError(t, err)

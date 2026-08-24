@@ -55,7 +55,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{
-			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+			domblock.StringField{BaseField: domblock.BaseField{Name: "region", Secret: true}},
 		})
 		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{
 			"region": "eu-central-1",
@@ -75,6 +75,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Equal(tmpl.ID, got.Obj.Template.ID)
 		s.Equal("network", got.Obj.Template.Name)
 		s.Require().Len(got.Obj.Template.FormFields, 1)
+		s.True(got.Obj.Template.FormFields[0].IsSecret())
 		s.Equal("eu-central-1", got.Obj.Values["region"])
 		s.Equal(json.Number("3"), got.Obj.Values["count"])
 

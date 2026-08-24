@@ -83,6 +83,7 @@ type Field interface {
 	GetDefault() any
 	Validate() error
 	ValidateValue(value any) (any, error)
+	IsSecret() bool
 }
 
 type RelationField interface {
@@ -136,6 +137,7 @@ func (f BoundField[F]) ValueOrDefaultInt64() int64 {
 type BaseField struct {
 	Name        string    `json:"name"`
 	Mode        FieldMode `json:"mode"`
+	Secret      bool      `json:"secret,omitempty"`
 	VerboseName string    `json:"verbose_name,omitempty"`
 	Description string    `json:"description,omitempty"`
 }
@@ -150,6 +152,10 @@ func (f BaseField) GetMode() FieldMode {
 
 func (f BaseField) IsRequired() bool {
 	return f.Mode == FieldModeRequired
+}
+
+func (f BaseField) IsSecret() bool {
+	return f.Secret
 }
 
 func (f BaseField) IsHidden() bool {

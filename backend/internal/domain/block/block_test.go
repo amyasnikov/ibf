@@ -91,6 +91,10 @@ func (f fakeBlockField) ValidateValue(any) (any, error) {
 	return nil, f.err
 }
 
+func (f fakeBlockField) IsSecret() bool {
+	return false
+}
+
 type fakeBlockValidator struct {
 	err    error
 	repr   *filevalidation.BlockRepr
@@ -134,6 +138,53 @@ func (v *fakeBlockValidator) Warning() error {
 }
 
 func (v *fakeBlockValidator) SetAPIClient(api.APIClient) {}
+
+func TestBlockGetSafeValues(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{BaseField: BaseField{Name: "region"}},
+			StringField{BaseField: BaseField{Name: "token", Secret: true}},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1", "token": "secret"}),
+	)
+
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.GetSafeValues())
+}
+
+func TestBlockUpdateValuesPreservesOmittedSecret(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{BaseField: BaseField{Name: "region"}},
+			StringField{BaseField: BaseField{Name: "token", Secret: true}},
+		))),
+		withBlockValues(map[string]any{"region": "old", "token": "secret"}),
+	)
+
+	changed := block.UpdateValues(map[string]any{"region": "new"})
+
+	assert.True(t, changed)
+	assert.Equal(t, map[string]any{"region": "new", "token": "secret"}, block.Values)
+}
+
+func TestBlockUpdateValuesAllowsExplicitSecretReplacement(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{BaseField: BaseField{Name: "token", Secret: true}},
+		))),
+		withBlockValues(map[string]any{"token": "old"}),
+	)
+
+	changed := block.UpdateValues(map[string]any{"token": "new"})
+
+	assert.True(t, changed)
+	assert.Equal(t, map[string]any{"token": "new"}, block.Values)
+}
 
 func TestBlockValidateName(t *testing.T) {
 	t.Parallel()

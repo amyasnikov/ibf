@@ -15,7 +15,7 @@ func TestUnmarshalFields(t *testing.T) {
 	t.Parallel()
 
 	fields, err := UnmarshalFields([]byte(`[
-		{"name":"region","type":"string","mode":"required","default":"us-east-1"},
+		{"name":"region","type":"string","mode":"required","default":"us-east-1","secret":true},
 		{"name":"replicas","type":"number","mode":"optional","default":2,"min":1,"max":5},
 		{"name":"enabled","type":"boolean","mode":"hidden","default":true},
 		{"name":"aws","type":"provider","provider_type":7,"provider_alias":"aws"},
@@ -29,6 +29,7 @@ func TestUnmarshalFields(t *testing.T) {
 	assert.IsType(t, domainblock.BooleanField{}, fields[2])
 	assert.IsType(t, domainblock.ProviderField{}, fields[3])
 	assert.IsType(t, domainblock.BlockField{}, fields[4])
+	assert.True(t, fields[0].IsSecret())
 	assert.Equal(t, int64(7), fields[3].(domainblock.ProviderField).ProviderTypeID)
 	assert.Equal(t, int64(9), fields[4].(domainblock.BlockField).BlockTemplateID)
 }

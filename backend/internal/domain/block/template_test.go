@@ -85,6 +85,10 @@ func (f fakeTemplateField) ValidateValue(value any) (any, error) {
 	return value, nil
 }
 
+func (f fakeTemplateField) IsSecret() bool {
+	return false
+}
+
 type fakeTemplateValidator struct {
 	err error
 }
