@@ -183,6 +183,29 @@ func TestExtractOptions_blockQuerySortAndSearch(t *testing.T) {
 	}
 }
 
+func TestExtractOptions_blockFilters(t *testing.T) {
+	requiresValidation := false
+	q := &BlockQuery{
+		Status:             "applied",
+		RequiresValidation: &requiresValidation,
+	}
+	q.Page = 1
+	q.Size = 10
+
+	got, err := ExtractOptions(q)
+	if err != nil {
+		t.Fatalf("ExtractOptions: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	wantFilters := []repository.Filter{
+		{Field: "status", Op: repository.OpEq, Value: "applied"},
+		{Field: "requires_validation", Op: repository.OpEq, Value: false},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("Filters\ngot  %#v\nwant %#v", spec.Filters, wantFilters)
+	}
+}
+
 func TestExtractOptions_boolField(t *testing.T) {
 	q := &UserQuery{}
 	q.Page = 1
