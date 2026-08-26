@@ -1,6 +1,6 @@
 export type FieldType = 'block' | 'boolean' | 'number' | 'provider' | 'string';
 
-export type FieldMode = 'hidden' | 'optional' | 'required';
+export type FieldMode = 'internal' | 'optional' | 'required';
 
 export type FormField = {
   block_accessor?: string;
@@ -31,7 +31,7 @@ const fieldTypes = new Set<FieldType>([
   'provider',
   'string',
 ]);
-const fieldModes = new Set<FieldMode>(['hidden', 'optional', 'required']);
+const fieldModes = new Set<FieldMode>(['internal', 'optional', 'required']);
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -111,11 +111,11 @@ export function changeBlockTemplateFieldMode(
   mode: FieldMode,
 ): BlockTemplateField {
   const next = { ...field, mode };
-  if (mode === 'hidden' && field.type === 'string') {
+  if (mode === 'internal' && field.type === 'string') {
     delete next.choices;
     delete next.regex;
   }
-  if (mode === 'hidden' && field.type === 'number') {
+  if (mode === 'internal' && field.type === 'number') {
     delete next.max;
     delete next.min;
   }

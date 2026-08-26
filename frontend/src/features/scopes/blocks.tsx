@@ -454,7 +454,7 @@ function BlockFormDialog({
             </p>
           ) : null}
           {fields.map((field) => {
-            const hidden = field.mode === 'hidden';
+            const internal = field.mode === 'internal';
             const secretEdit =
               block !== undefined &&
               field.type === 'string' &&
@@ -470,7 +470,7 @@ function BlockFormDialog({
                 <label className="icn-label" htmlFor={fieldId}>
                   {field.verbose_name || field.name}
                   {field.mode === 'required' ? <RequiredMark /> : null}
-                  {hidden ? ' (locked)' : ''}
+                  {internal ? ' (locked)' : ''}
                   {field.type === 'string' && field.secret ? (
                     <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
                       Secret
@@ -480,7 +480,7 @@ function BlockFormDialog({
                 <div>
                   <FieldControl
                     currentBlockId={block?.id}
-                    disabled={hidden || fieldsDisabled}
+                    disabled={internal || fieldsDisabled}
                     field={field}
                     id={fieldId}
                     infraId={infraId}
@@ -495,7 +495,7 @@ function BlockFormDialog({
                     value={value}
                   />
                 </div>
-                {secretEdit && field.mode === 'optional' && !hidden ? (
+                {secretEdit && field.mode === 'optional' && !internal ? (
                   <button
                     className="icn-button-secondary mt-2"
                     disabled={fieldsDisabled}

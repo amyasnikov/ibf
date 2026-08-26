@@ -32,7 +32,7 @@ const fieldTypes: { label: string; value: FieldType }[] = [
 const fieldModes: { label: string; value: FieldMode }[] = [
   { label: 'Required', value: 'required' },
   { label: 'Optional', value: 'optional' },
-  { label: 'Hidden', value: 'hidden' },
+  { label: 'Internal', value: 'internal' },
 ];
 
 type EditorProps = {
@@ -453,7 +453,7 @@ function StringOptions({ field, onPatch }: OptionsProps) {
       <div className="md:col-span-6">
         <StringDefault field={field} onPatch={onPatch} />
       </div>
-      {field.mode !== 'hidden' ? (
+      {field.mode !== 'internal' ? (
         <>
           <label className="md:col-span-6">
             <span className="icn-label">
@@ -572,10 +572,10 @@ function NumberOptions({ field, onPatch }: OptionsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-12">
       <div className="md:col-span-4">{input('Default value', 'default')}</div>
-      {field.mode !== 'hidden' ? (
+      {field.mode !== 'internal' ? (
         <div className="md:col-span-4">{input('Minimum', 'min')}</div>
       ) : null}
-      {field.mode !== 'hidden' ? (
+      {field.mode !== 'internal' ? (
         <div className="md:col-span-4">{input('Maximum', 'max')}</div>
       ) : null}
     </div>

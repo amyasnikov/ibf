@@ -21,7 +21,7 @@ describe('blockTemplateFields', () => {
           choices: ['eu', 'us'],
         },
         { name: 'count', type: 'number', mode: 'optional', min: 1 },
-        { name: 'enabled', type: 'boolean', mode: 'hidden', default: true },
+        { name: 'enabled', type: 'boolean', mode: 'internal', default: true },
         {
           name: 'router',
           type: 'provider',
@@ -47,7 +47,7 @@ describe('blockTemplateFields', () => {
         choices: ['eu', 'us'],
       },
       { name: 'count', type: 'number', mode: 'optional', min: 1 },
-      { name: 'enabled', type: 'boolean', mode: 'hidden', default: true },
+      { name: 'enabled', type: 'boolean', mode: 'internal', default: true },
       {
         name: 'router',
         type: 'provider',
@@ -106,7 +106,7 @@ describe('block template field changes', () => {
     });
   });
 
-  it('removes controls forbidden for hidden fields', () => {
+  it('removes controls forbidden for internal fields', () => {
     expect(
       changeBlockTemplateFieldMode(
         {
@@ -117,12 +117,12 @@ describe('block template field changes', () => {
           choices: ['eu-west'],
           default: 'eu-west',
         },
-        'hidden',
+        'internal',
       ),
     ).toEqual({
       name: 'region',
       type: 'string',
-      mode: 'hidden',
+      mode: 'internal',
       default: 'eu-west',
     });
     expect(
@@ -135,12 +135,12 @@ describe('block template field changes', () => {
           min: 1,
           max: 20,
         },
-        'hidden',
+        'internal',
       ),
     ).toEqual({
       name: 'count',
       type: 'number',
-      mode: 'hidden',
+      mode: 'internal',
       default: 10,
     });
   });

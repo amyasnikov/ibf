@@ -26,7 +26,7 @@ Here is the example of this field been filled with all possible field types:
         "name": "simple_boolean",
         "verbose_name": "Simple Boolean Field",
         "type": "boolean",
-        "mode":"hidden"  // hidden fields are not displayed to the user, but can be filled with functional validation
+        "mode":"internal"  // not displayed to the user; functional validation can fill it
     },
 
     // most important part: relations
@@ -66,7 +66,8 @@ Here is the algorithm:
 1. simple types are passed as is
 2. Providers are resolved via DB and stored separately
 3. Blocks are turned into reference expressions using specific backend. For terraform it will be something like module.block_template_name.accessor_value
-4. Both values and providers go through block template functional validation. This validation may alter any data or add new field values (hidden fields exist especially for this case)
+4. Both values and providers go through block template functional validation.
+   This validation may alter data or add values for internal fields.
 5. Final values are passed to the infra backend (e.g. terraform)
 
 

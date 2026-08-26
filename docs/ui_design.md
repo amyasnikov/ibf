@@ -361,7 +361,7 @@ Generated field controls:
   by `provider_type`.
 - `block`: searchable block select scoped to the same scope and
   filtered by `block_template`.
-- `hidden`: visible but UI-locked for MVP.
+- `internal`: visible but UI-locked for MVP.
 
 For block relation selects, first use available scope block
 list data and client-filter by `block_template`. If this becomes slow, add
@@ -563,7 +563,7 @@ Visual form editing:
 - Show each field as an ordered card with add, move up/down, and delete actions.
 - Every field has a required machine name and mode, plus optional verbose name
   and description.
-- Every field supports `required`, `optional`, and `hidden` modes.
+- Every field supports `required`, `optional`, and `internal` modes.
 - `string` fields support an optional default, regular expression, or a list of
   choices. Regular expressions and choices are mutually exclusive.
 - `number` fields support optional default, minimum, and maximum values.
@@ -572,7 +572,7 @@ Visual form editing:
 - `block` fields select another block template and require a block accessor.
 - Relation options use provider types and block templates from the same
   infra. A template cannot select itself as a block relation.
-- Hidden fields remain visible in this editor and read-only template details,
+- Internal fields remain visible in this editor and read-only template details,
   but are locked in generated block forms.
 - Nested and array fields are not currently supported. They require a future
   backend domain and API design before being added to the visual editor.
@@ -589,7 +589,7 @@ Supported field modes:
 
 - `required`
 - `optional`
-- `hidden`
+- `internal`
 
 IaC module:
 

@@ -54,7 +54,7 @@ func TestFieldMode(t *testing.T) {
 	}{
 		{fieldMode: FieldModeRequired, wantValid: true, wantText: "required"},
 		{fieldMode: FieldModeOptional, wantValid: true, wantText: "optional"},
-		{fieldMode: FieldModeHidden, wantValid: true, wantText: "hidden"},
+		{fieldMode: FieldModeInternal, wantValid: true, wantText: "internal"},
 		{fieldMode: FieldMode("unknown"), wantValid: false, wantText: "unknown"},
 	}
 
@@ -233,27 +233,27 @@ func TestStringFieldValidate(t *testing.T) {
 			wantErrText: "regex must be a valid regular expression",
 		},
 		{
-			name: "hidden with default",
+			name: "internal with default",
 			field: StringField{
-				BaseField: BaseField{Name: "token", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "token", Mode: FieldModeInternal},
 				Default:   new("generated"),
 			},
 		},
 		{
-			name: "hidden with choices",
+			name: "internal with choices",
 			field: StringField{
-				BaseField: BaseField{Name: "size", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "size", Mode: FieldModeInternal},
 				Choices:   []string{"small", "large"},
 			},
-			wantErrText: "hidden field must not set choices",
+			wantErrText: "internal field must not set choices",
 		},
 		{
-			name: "hidden with regex",
+			name: "internal with regex",
 			field: StringField{
-				BaseField: BaseField{Name: "region", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "region", Mode: FieldModeInternal},
 				Regex:     "^[a-z]+-[a-z]+-[0-9]+$",
 			},
-			wantErrText: "hidden field must not set regex",
+			wantErrText: "internal field must not set regex",
 		},
 	}
 
@@ -516,27 +516,27 @@ func TestNumberFieldValidate(t *testing.T) {
 			wantErrText: "default must be less than or equal to max",
 		},
 		{
-			name: "hidden with default",
+			name: "internal with default",
 			field: NumberField{
-				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "count", Mode: FieldModeInternal},
 				Default:   new(float64(2)),
 			},
 		},
 		{
-			name: "hidden with min",
+			name: "internal with min",
 			field: NumberField{
-				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "count", Mode: FieldModeInternal},
 				Min:       new(float64(1)),
 			},
-			wantErrText: "hidden field must not set min",
+			wantErrText: "internal field must not set min",
 		},
 		{
-			name: "hidden with max",
+			name: "internal with max",
 			field: NumberField{
-				BaseField: BaseField{Name: "count", Mode: FieldModeHidden},
+				BaseField: BaseField{Name: "count", Mode: FieldModeInternal},
 				Max:       new(float64(3)),
 			},
-			wantErrText: "hidden field must not set max",
+			wantErrText: "internal field must not set max",
 		},
 	}
 

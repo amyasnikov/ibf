@@ -18,7 +18,7 @@ func TestUnmarshalFields(t *testing.T) {
 	fields, err := UnmarshalFields([]byte(`[
 		{"name":"region","type":"string","mode":"required","default":"us-east-1","secret":true},
 		{"name":"replicas","type":"number","mode":"optional","default":2,"min":1,"max":5},
-		{"name":"enabled","type":"boolean","mode":"hidden","default":true},
+		{"name":"enabled","type":"boolean","mode":"internal","default":true},
 		{"name":"aws","type":"provider","provider_type":7,"provider_alias":"aws"},
 		{"name":"network","type":"block","block_template":9,"block_accessor":"outputs.id"}
 	]`))

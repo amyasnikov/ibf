@@ -52,12 +52,12 @@ type FieldMode string
 const (
 	FieldModeRequired FieldMode = "required"
 	FieldModeOptional FieldMode = "optional"
-	FieldModeHidden   FieldMode = "hidden"
+	FieldModeInternal FieldMode = "internal"
 )
 
 func (m FieldMode) IsValid() bool {
 	switch m {
-	case FieldModeRequired, FieldModeOptional, FieldModeHidden:
+	case FieldModeRequired, FieldModeOptional, FieldModeInternal:
 		return true
 	default:
 		return false
@@ -152,8 +152,8 @@ func (f BaseField) IsRequired() bool {
 	return f.Mode == FieldModeRequired
 }
 
-func (f BaseField) IsHidden() bool {
-	return f.Mode == FieldModeHidden
+func (f BaseField) IsInternal() bool {
+	return f.Mode == FieldModeInternal
 }
 
 func (f BaseField) nameAsValuePath() string {
@@ -230,7 +230,7 @@ func (f StringField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
-	if err := f.validateHidden(); err != nil {
+	if err := f.validateInternal(); err != nil {
 		return err
 	}
 	if err := f.validateChoices(); err != nil {
@@ -239,15 +239,15 @@ func (f StringField) Validate() error {
 	return f.validateRegex()
 }
 
-func (f StringField) validateHidden() error {
-	if !f.IsHidden() {
+func (f StringField) validateInternal() error {
+	if !f.IsInternal() {
 		return nil
 	}
 	if len(f.Choices) > 0 {
-		return f.schemaFieldError("hidden field must not set choices")
+		return f.schemaFieldError("internal field must not set choices")
 	}
 	if f.Regex != "" {
-		return f.schemaFieldError("hidden field must not set regex")
+		return f.schemaFieldError("internal field must not set regex")
 	}
 	return nil
 }
@@ -357,7 +357,7 @@ func (f NumberField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
-	if err := f.validateHidden(); err != nil {
+	if err := f.validateInternal(); err != nil {
 		return err
 	}
 	if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
@@ -372,15 +372,15 @@ func (f NumberField) Validate() error {
 	return nil
 }
 
-func (f NumberField) validateHidden() error {
-	if !f.IsHidden() {
+func (f NumberField) validateInternal() error {
+	if !f.IsInternal() {
 		return nil
 	}
 	if f.Min != nil {
-		return f.schemaFieldError("hidden field must not set min")
+		return f.schemaFieldError("internal field must not set min")
 	}
 	if f.Max != nil {
-		return f.schemaFieldError("hidden field must not set max")
+		return f.schemaFieldError("internal field must not set max")
 	}
 	return nil
 }
