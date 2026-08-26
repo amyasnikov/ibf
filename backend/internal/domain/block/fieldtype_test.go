@@ -171,8 +171,9 @@ func TestStringFieldMarshalJSON(t *testing.T) {
 			field: StringField{
 				BaseField: BaseField{Name: "region", Mode: FieldModeRequired},
 				Regex:     `^[a-z]+-[a-z]+-[0-9]+$`,
+				Secret:    true,
 			},
-			want: `{"name":"region","mode":"required","regex":"^[a-z]+-[a-z]+-[0-9]+$","type":"string"}`,
+			want: `{"name":"region","mode":"required","regex":"^[a-z]+-[a-z]+-[0-9]+$","secret":true,"type":"string"}`,
 		},
 		{
 			name:  "empty options omitted",

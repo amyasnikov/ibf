@@ -71,6 +71,14 @@ describe('blockTemplateFields', () => {
     ]);
     expect(blockTemplateFields([{ name: 'future', type: 'array' }])).toBeNull();
   });
+
+  it('treats an empty string as no default value', () => {
+    expect(
+      blockTemplateFields([
+        { name: 'region', type: 'string', mode: 'optional', default: '' },
+      ]),
+    ).toEqual([{ name: 'region', type: 'string', mode: 'optional' }]);
+  });
 });
 
 describe('block template field changes', () => {
@@ -81,6 +89,7 @@ describe('block template field changes', () => {
           name: 'region',
           verbose_name: 'Region',
           description: 'Where to deploy',
+          secret: true,
           type: 'string',
           mode: 'required',
           regex: '^eu-',
@@ -149,5 +158,17 @@ describe('block template field changes', () => {
         newBlockTemplateField('number', { name: 'region' }),
       ]),
     ]).toEqual(['region']);
+  });
+
+  it('keeps secret only for string fields', () => {
+    expect(
+      blockTemplateFields([
+        { name: 'token', type: 'string', mode: 'required', secret: true },
+        { name: 'count', type: 'number', mode: 'required', secret: true },
+      ]),
+    ).toEqual([
+      { name: 'token', type: 'string', mode: 'required', secret: true },
+      { name: 'count', type: 'number', mode: 'required' },
+    ]);
   });
 });

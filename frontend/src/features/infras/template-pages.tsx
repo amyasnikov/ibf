@@ -32,7 +32,6 @@ import {
   getBlockTemplate,
   getInfra,
   infraKeys,
-  createDataFile,
   listAllDataFiles,
   listBlockTemplates,
   listDataFiles,
@@ -142,8 +141,6 @@ function TemplateForm({
     initial?.validator?.path ?? '',
   );
   const [validatorFileId, setValidatorFileId] = useState<number>();
-  const [newModulePath, setNewModulePath] = useState('');
-  const queryClient = useQueryClient();
   const moduleListId = useId();
   const iacFiles = useQuery({
     queryKey: ['datasources', iacSourceId, 'files', 'path-picker'],
@@ -200,31 +197,6 @@ function TemplateForm({
   );
   const selectedValidatorFileId =
     validatorFileId ?? selectedValidatorFile.data?.items?.[0]?.id;
-  const createFile = useMutation({
-    mutationFn: async ({
-      sourceId,
-      path,
-    }: {
-      sourceId: number;
-      path: string;
-    }) => {
-      const normalized = path.replace(/^\/+|\/+$/g, '');
-      if (!normalized) throw new Error('Enter a path.');
-      await createDataFile(sourceId, {
-        path: `${normalized}/main.tf`,
-        data: '# New IaCinator module\n',
-      });
-      return { path: normalized, sourceId };
-    },
-    onSuccess: async ({ path, sourceId }) => {
-      await queryClient.invalidateQueries({
-        queryKey: ['datasources', sourceId, 'files', 'path-picker'],
-      });
-      setIacPath(path);
-      setNewModulePath('');
-    },
-  });
-
   const validatorFileReady =
     !validatorEnabled ||
     (validatorPath !== '' && selectedValidatorFileId !== undefined);
@@ -349,36 +321,7 @@ function TemplateForm({
           {iacFiles.isPending && iacSourceId ? (
             <p className="mt-1 text-xs text-slate-500">Loading module paths…</p>
           ) : null}
-          {iacSource.data?.type === 'local' ? (
-            <details className="mt-2 rounded-md border border-slate-200 p-2">
-              <summary className="cursor-pointer text-sm font-medium text-blue-700">
-                Create a module directory
-              </summary>
-              <div className="mt-2 flex gap-2">
-                <input
-                  aria-label="New module directory"
-                  className="icn-input font-mono"
-                  onChange={(event) => setNewModulePath(event.target.value)}
-                  placeholder="modules/new-module"
-                  value={newModulePath}
-                />
-                <button
-                  className="icn-button-secondary"
-                  disabled={!newModulePath || createFile.isPending}
-                  onClick={() =>
-                    createFile.mutate({
-                      path: newModulePath,
-                      sourceId: iacSourceId,
-                    })
-                  }
-                  type="button"
-                >
-                  <Plus aria-hidden="true" className="size-4" />
-                  Create
-                </button>
-              </div>
-            </details>
-          ) : iacSource.data?.type === 'git' ? (
+          {iacSource.data?.type === 'git' ? (
             <p className="mt-1 text-xs text-slate-500">
               Git module directories come from synchronized files.
             </p>
@@ -474,14 +417,12 @@ function TemplateForm({
       ) : null}
       {iacFiles.error ||
       selectedValidatorFile.error ||
-      createFile.error ||
       iacSource.error ||
       validatorSource.error ? (
         <ApiErrorBanner
           error={
             iacFiles.error ||
             selectedValidatorFile.error ||
-            createFile.error ||
             iacSource.error ||
             validatorSource.error
           }

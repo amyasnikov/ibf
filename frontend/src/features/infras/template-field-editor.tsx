@@ -70,7 +70,10 @@ export function TemplateFieldEditor(props: EditorProps) {
   }
 
   return (
-    <section aria-labelledby="template-fields-heading" className="space-y-2">
+    <section
+      aria-labelledby="template-fields-heading"
+      className="w-full max-w-6xl space-y-2"
+    >
       <EditorHeader />
       {props.fields.length === 0 ? (
         <p className="rounded-md border border-dashed border-slate-300 p-4 text-center text-sm text-slate-600">
@@ -160,7 +163,7 @@ function FieldCard(props: FieldCardProps) {
     >
       <FieldCardHeader {...props} />
       <fieldset
-        className="border-t-2 border-slate-200 p-3"
+        className="border-t-2 border-slate-200 p-5"
         onInvalid={() => {
           if (cardRef.current) cardRef.current.open = true;
         }}
@@ -257,14 +260,35 @@ type CommonControlsProps = {
 
 function CommonFieldControls(props: CommonControlsProps) {
   return (
-    <>
-      <div className="grid gap-3 md:grid-cols-3">
-        <NameControl {...props} />
-        <TypeControl {...props} />
-        <ModeControl {...props} />
+    <section>
+      <h4 className="mb-3 text-sm font-semibold text-slate-900">
+        Common fields
+      </h4>
+      <div className="grid gap-4 md:grid-cols-12">
+        <div className="md:col-span-6">
+          <NameControl {...props} />
+        </div>
+        <div className="md:col-span-3">
+          <TypeControl {...props} />
+        </div>
+        <div className="md:col-span-3">
+          <ModeControl {...props} />
+        </div>
       </div>
       <MetadataControls {...props} />
-    </>
+      {props.field.type === 'string' ? (
+        <label className="mt-4 inline-flex items-center gap-2 text-sm text-slate-700">
+          <input
+            checked={props.field.secret === true}
+            onChange={(event) =>
+              props.onPatch({ secret: event.target.checked || undefined })
+            }
+            type="checkbox"
+          />
+          Secret value
+        </label>
+      ) : null}
+    </section>
   );
 }
 
@@ -280,6 +304,7 @@ function NameControl(props: CommonControlsProps) {
         className="icn-input font-mono"
         onChange={(event) => props.onPatch({ name: event.target.value })}
         pattern="[A-Za-z_][A-Za-z0-9_]*"
+        placeholder="IaC engine variable name"
         required
         title="Start with a letter or underscore; use only letters, digits, and underscores."
         value={props.field.name}
@@ -348,8 +373,8 @@ function ModeControl(props: CommonControlsProps) {
 
 function MetadataControls(props: CommonControlsProps) {
   return (
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
-      <label>
+    <div className="mt-4 grid gap-4 md:grid-cols-12">
+      <label className="md:col-span-6">
         <span className="icn-label">
           Verbose name{' '}
           <span className="font-normal text-slate-500">(optional)</span>
@@ -363,7 +388,7 @@ function MetadataControls(props: CommonControlsProps) {
           value={props.field.verbose_name ?? ''}
         />
       </label>
-      <label>
+      <label className="md:col-span-6">
         <span className="icn-label">
           Description{' '}
           <span className="font-normal text-slate-500">(optional)</span>
@@ -391,18 +416,32 @@ type TypeOptionsProps = {
 
 function TypeOptions(props: TypeOptionsProps) {
   const options = { field: props.field, onPatch: props.onPatch };
-  if (props.field.type === 'string') return <StringOptions {...options} />;
-  if (props.field.type === 'number') return <NumberOptions {...options} />;
-  if (props.field.type === 'boolean') return <BooleanOptions {...options} />;
+  let controls;
+  if (props.field.type === 'string') controls = <StringOptions {...options} />;
+  else if (props.field.type === 'number')
+    controls = <NumberOptions {...options} />;
+  else if (props.field.type === 'boolean')
+    controls = <BooleanOptions {...options} />;
   if (props.field.type === 'provider') {
-    return <ProviderOptions {...options} infraId={props.infraId} />;
+    controls = <ProviderOptions {...options} infraId={props.infraId} />;
+  } else if (props.field.type === 'block') {
+    controls = (
+      <BlockOptions
+        {...options}
+        currentTemplateId={props.currentTemplateId}
+        infraId={props.infraId}
+      />
+    );
   }
+
   return (
-    <BlockOptions
-      {...options}
-      currentTemplateId={props.currentTemplateId}
-      infraId={props.infraId}
-    />
+    <section className="mt-5 border-t border-slate-200 pt-4">
+      <h4 className="mb-3 text-sm font-semibold text-slate-900">
+        {fieldTypes.find(({ value }) => value === props.field.type)?.label}{' '}
+        options
+      </h4>
+      {controls}
+    </section>
   );
 }
 
@@ -410,11 +449,13 @@ type OptionsProps = Pick<TypeOptionsProps, 'field' | 'onPatch'>;
 
 function StringOptions({ field, onPatch }: OptionsProps) {
   return (
-    <div className="mt-4 space-y-4 border-t border-slate-200 pt-4">
-      <StringDefault field={field} onPatch={onPatch} />
+    <div className="grid gap-4 md:grid-cols-12">
+      <div className="md:col-span-6">
+        <StringDefault field={field} onPatch={onPatch} />
+      </div>
       {field.mode !== 'hidden' ? (
         <>
-          <label>
+          <label className="md:col-span-6">
             <span className="icn-label">
               Regular expression{' '}
               <span className="font-normal text-slate-500">(optional)</span>
@@ -432,7 +473,9 @@ function StringOptions({ field, onPatch }: OptionsProps) {
             />
           </label>
           {!field.regex ? (
-            <ChoiceEditor field={field} onPatch={onPatch} />
+            <div className="md:col-span-12">
+              <ChoiceEditor field={field} onPatch={onPatch} />
+            </div>
           ) : null}
         </>
       ) : null}
@@ -441,29 +484,20 @@ function StringOptions({ field, onPatch }: OptionsProps) {
 }
 
 function StringDefault({ field, onPatch }: OptionsProps) {
-  const hasDefault = typeof field.default === 'string';
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
-        <input
-          checked={hasDefault}
-          onChange={(event) =>
-            onPatch({ default: event.target.checked ? '' : undefined })
-          }
-          type="checkbox"
-        />
-        Set a default value
-      </label>
-      <label>
-        <span className="icn-label">Default value</span>
-        <input
-          className="icn-input"
-          disabled={!hasDefault}
-          onChange={(event) => onPatch({ default: event.target.value })}
-          value={hasDefault ? (field.default as string) : ''}
-        />
-      </label>
-    </div>
+    <label>
+      <span className="icn-label">
+        Default value{' '}
+        <span className="font-normal text-slate-500">(optional)</span>
+      </span>
+      <input
+        className="icn-input"
+        onChange={(event) =>
+          onPatch({ default: optionalText(event.target.value) })
+        }
+        value={typeof field.default === 'string' ? field.default : ''}
+      />
+    </label>
   );
 }
 
@@ -536,10 +570,14 @@ function NumberOptions({ field, onPatch }: OptionsProps) {
     </label>
   );
   return (
-    <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-3">
-      {input('Default value', 'default')}
-      {field.mode !== 'hidden' ? input('Minimum', 'min') : null}
-      {field.mode !== 'hidden' ? input('Maximum', 'max') : null}
+    <div className="grid gap-4 md:grid-cols-12">
+      <div className="md:col-span-4">{input('Default value', 'default')}</div>
+      {field.mode !== 'hidden' ? (
+        <div className="md:col-span-4">{input('Minimum', 'min')}</div>
+      ) : null}
+      {field.mode !== 'hidden' ? (
+        <div className="md:col-span-4">{input('Maximum', 'max')}</div>
+      ) : null}
     </div>
   );
 }
@@ -547,7 +585,7 @@ function NumberOptions({ field, onPatch }: OptionsProps) {
 function BooleanOptions({ field, onPatch }: OptionsProps) {
   const value = typeof field.default === 'boolean' ? String(field.default) : '';
   return (
-    <label className="mt-4 block border-t border-slate-200 pt-4 md:max-w-xs">
+    <label className="block md:max-w-xs">
       <span className="icn-label">
         Default value{' '}
         <span className="font-normal text-slate-500">(optional)</span>
@@ -578,16 +616,18 @@ function ProviderOptions({
   onPatch,
 }: OptionsProps & { infraId: number }) {
   return (
-    <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-      <RelationSelect
-        label="Provider type"
-        infraId={infraId}
-        onChange={(value) => onPatch({ provider_type: value })}
-        placeholder="Select a provider type"
-        type="provider-type"
-        value={field.provider_type}
-      />
-      <label>
+    <div className="grid gap-4 md:grid-cols-12">
+      <div className="md:col-span-6">
+        <RelationSelect
+          label="Provider type"
+          infraId={infraId}
+          onChange={(value) => onPatch({ provider_type: value })}
+          placeholder="Select a provider type"
+          type="provider-type"
+          value={field.provider_type}
+        />
+      </div>
+      <label className="md:col-span-6">
         <span className="icn-label">
           Provider alias{' '}
           <span className="font-normal text-slate-500">(optional)</span>
@@ -611,17 +651,19 @@ function BlockOptions({
   onPatch,
 }: OptionsProps & { currentTemplateId?: number; infraId: number }) {
   return (
-    <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-      <RelationSelect
-        currentTemplateId={currentTemplateId}
-        infraId={infraId}
-        label="Block template"
-        onChange={(value) => onPatch({ block_template: value })}
-        placeholder="Select a block template"
-        type="block-template"
-        value={field.block_template}
-      />
-      <label>
+    <div className="grid gap-4 md:grid-cols-12">
+      <div className="md:col-span-6">
+        <RelationSelect
+          currentTemplateId={currentTemplateId}
+          infraId={infraId}
+          label="Block template"
+          onChange={(value) => onPatch({ block_template: value })}
+          placeholder="Select a block template"
+          type="block-template"
+          value={field.block_template}
+        />
+      </div>
+      <label className="md:col-span-6">
         <span className="icn-label">
           Block accessor
           <RequiredMark />
@@ -777,6 +819,11 @@ function FieldSummary({
           <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">
             {field.mode}
           </span>
+          {field.secret ? (
+            <span className="rounded bg-amber-50 px-2 py-1 text-amber-800">
+              secret
+            </span>
+          ) : null}
         </div>
       </div>
       {field.description ? (

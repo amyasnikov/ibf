@@ -1,6 +1,7 @@
 package block
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -29,9 +30,21 @@ func TestUnmarshalFields(t *testing.T) {
 	assert.IsType(t, domainblock.BooleanField{}, fields[2])
 	assert.IsType(t, domainblock.ProviderField{}, fields[3])
 	assert.IsType(t, domainblock.BlockField{}, fields[4])
-	assert.True(t, fields[0].IsSecret())
+	assert.True(t, fields[0].(domainblock.StringField).Secret)
 	assert.Equal(t, int64(7), fields[3].(domainblock.ProviderField).ProviderTypeID)
 	assert.Equal(t, int64(9), fields[4].(domainblock.BlockField).BlockTemplateID)
+}
+
+func TestUnmarshalFieldsIgnoresSecretForNonStringFields(t *testing.T) {
+	t.Parallel()
+
+	fields, err := UnmarshalFields([]byte(`[{"name":"replicas","type":"number","secret":true}]`))
+
+	require.NoError(t, err)
+	require.Len(t, fields, 1)
+	data, err := json.Marshal(fields[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), `"secret"`)
 }
 
 func TestUnmarshalFieldsAllowsEmptyArray(t *testing.T) {

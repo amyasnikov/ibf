@@ -58,6 +58,43 @@ describe('blockValuesFor', () => {
     ).toEqual({ optional: null, enabled: false });
   });
 
+  it('omits empty string secrets while editing, including defaults', () => {
+    expect(
+      blockValuesFor(
+        [
+          {
+            name: 'token',
+            type: 'string',
+            mode: 'required',
+            default: 'default-token',
+            secret: true,
+          },
+          { name: 'region', type: 'string', mode: 'required' },
+        ],
+        { region: 'eu' },
+        true,
+      ),
+    ).toEqual({ region: 'eu' });
+  });
+
+  it('sends explicit secret values and nulls while editing', () => {
+    const fields = [
+      {
+        name: 'token',
+        type: 'string' as const,
+        mode: 'optional',
+        secret: true,
+      },
+    ];
+
+    expect(blockValuesFor(fields, { token: 'new' }, true)).toEqual({
+      token: 'new',
+    });
+    expect(blockValuesFor(fields, { token: null }, true)).toEqual({
+      token: null,
+    });
+  });
+
   it('recognizes unchanged primitive value maps regardless of key order', () => {
     expect(
       sameBlockValues({ name: 'a', count: 2 }, { count: 2, name: 'a' }),

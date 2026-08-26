@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import { ApiRequestError } from '../../api/client';
@@ -60,9 +60,14 @@ type RelationPickerProps = {
   id: string;
   infraId: number;
   onChange: (value: unknown) => void;
+  required: boolean;
   scopeId: number;
   value: unknown;
 };
+
+function RequiredMark() {
+  return <span className="text-red-600"> *</span>;
+}
 
 async function loadRelationOptions(
   props: RelationPickerProps,
@@ -101,7 +106,8 @@ async function loadRelationOptions(
 }
 
 function RelationPicker(props: RelationPickerProps) {
-  const { disabled, field, id, infraId, onChange, scopeId, value } = props;
+  const { disabled, field, id, infraId, onChange, required, scopeId, value } =
+    props;
   const selected =
     typeof value === 'number' ? value : Number(value) || undefined;
   const providerType =
@@ -125,7 +131,7 @@ function RelationPicker(props: RelationPickerProps) {
         field.type === 'provider' ? infraId : scopeId,
         providerType ?? blockTemplate ?? 0,
       ]}
-      required={field.mode === 'required'}
+      required={required}
       selectedOption={
         selected
           ? { value: selected, label: `${label} #${selected}` }
@@ -144,6 +150,7 @@ function FieldControl({
   infraId,
   onChange,
   scopeId,
+  secretEdit,
   value,
 }: {
   currentBlockId?: number;
@@ -153,9 +160,11 @@ function FieldControl({
   infraId: number;
   onChange: (value: unknown) => void;
   scopeId: number;
+  secretEdit: boolean;
   value: unknown;
 }) {
-  const required = field.mode === 'required';
+  const [showSecret, setShowSecret] = useState(false);
+  const required = field.mode === 'required' && !secretEdit;
   if (field.type === 'string') {
     return field.choices?.length ? (
       <select
@@ -173,6 +182,35 @@ function FieldControl({
           </option>
         ))}
       </select>
+    ) : field.secret ? (
+      <div className="relative">
+        <input
+          autoComplete="new-password"
+          className="icn-input pr-11"
+          disabled={disabled}
+          id={id}
+          onChange={(event) => {
+            if (!event.target.value) setShowSecret(false);
+            onChange(event.target.value || undefined);
+          }}
+          required={required}
+          type={showSecret ? 'text' : 'password'}
+          value={typeof value === 'string' ? value : ''}
+        />
+        <button
+          aria-label={showSecret ? 'Hide secret value' : 'Reveal secret value'}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={disabled}
+          onClick={() => setShowSecret((current) => !current)}
+          type="button"
+        >
+          {showSecret ? (
+            <EyeOff aria-hidden="true" className="size-4" />
+          ) : (
+            <Eye aria-hidden="true" className="size-4" />
+          )}
+        </button>
+      </div>
     ) : (
       <input
         className="icn-input"
@@ -229,6 +267,7 @@ function FieldControl({
       id={id}
       infraId={infraId}
       onChange={onChange}
+      required={required}
       scopeId={scopeId}
       value={value}
     />
@@ -296,7 +335,7 @@ function BlockFormDialog({
     enabled: effectiveTemplateId !== undefined,
   });
   const fields = formFields(template.data?.form_fields);
-  const nextValues = blockValuesFor(fields, values);
+  const nextValues = blockValuesFor(fields, values, block !== undefined);
   const dirty =
     !block ||
     name !== (block.name ?? '') ||
@@ -351,7 +390,10 @@ function BlockFormDialog({
           {save.error ? <ApiErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
           <label>
-            <span className="icn-label">Name</span>
+            <span className="icn-label">
+              Name
+              <RequiredMark />
+            </span>
             <input
               className="icn-input"
               disabled={fieldsDisabled}
@@ -366,7 +408,10 @@ function BlockFormDialog({
             ) : null}
           </label>
           <label htmlFor="block-template-picker">
-            <span className="icn-label">Block Template</span>
+            <span className="icn-label">
+              Block Template
+              <RequiredMark />
+            </span>
             <EntityPicker
               disabled={block !== undefined || fieldsDisabled}
               id="block-template-picker"
@@ -410,15 +455,27 @@ function BlockFormDialog({
           ) : null}
           {fields.map((field) => {
             const hidden = field.mode === 'hidden';
-            const value = blockFieldValue(field, values);
+            const secretEdit =
+              block !== undefined &&
+              field.type === 'string' &&
+              field.secret === true;
+            const value =
+              secretEdit && values[field.name] === undefined
+                ? undefined
+                : blockFieldValue(field, values);
             const message = validationMessage(save.error, field.name);
             const fieldId = `block-field-${field.name}`;
             return (
               <div key={field.name}>
                 <label className="icn-label" htmlFor={fieldId}>
                   {field.verbose_name || field.name}
-                  {field.mode === 'required' ? ' *' : ''}
+                  {field.mode === 'required' ? <RequiredMark /> : null}
                   {hidden ? ' (locked)' : ''}
+                  {field.type === 'string' && field.secret ? (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
+                      Secret
+                    </span>
+                  ) : null}
                 </label>
                 <div>
                   <FieldControl
@@ -434,9 +491,25 @@ function BlockFormDialog({
                       }))
                     }
                     scopeId={scopeId}
+                    secretEdit={secretEdit}
                     value={value}
                   />
                 </div>
+                {secretEdit && field.mode === 'optional' && !hidden ? (
+                  <button
+                    className="icn-button-secondary mt-2"
+                    disabled={fieldsDisabled}
+                    onClick={() =>
+                      setValues((current) => ({
+                        ...current,
+                        [field.name]: value === null ? undefined : null,
+                      }))
+                    }
+                    type="button"
+                  >
+                    {value === null ? 'Keep existing value' : 'Clear value'}
+                  </button>
+                ) : null}
                 {field.description ? (
                   <p className="mt-1 text-xs text-slate-500">
                     {field.description}

@@ -15,6 +15,7 @@ export type FormField = {
   provider_alias?: string;
   provider_type?: number;
   regex?: string;
+  secret?: boolean;
   type: FieldType;
   verbose_name?: string;
 };
@@ -46,7 +47,9 @@ export function formFields(value: unknown): FormField[] {
     ) {
       return [];
     }
-    return [item as FormField];
+    const field = { ...item } as FormField;
+    if (field.type !== 'string') delete field.secret;
+    return [field];
   });
 }
 
@@ -56,21 +59,31 @@ export function blockTemplateFields(
   if (!Array.isArray(value)) return null;
   const fields = formFields(value);
   if (fields.length !== value.length) return null;
-  return fields.map((field) => ({
-    ...field,
-    mode: fieldModes.has(field.mode as FieldMode)
-      ? (field.mode as FieldMode)
-      : 'optional',
-  }));
+  return fields.map((field) => {
+    const normalized: BlockTemplateField = {
+      ...field,
+      mode: fieldModes.has(field.mode as FieldMode)
+        ? (field.mode as FieldMode)
+        : 'optional',
+    };
+    if (normalized.type === 'string' && normalized.default === '') {
+      delete normalized.default;
+    }
+    return normalized;
+  });
 }
 
 function commonField(
   field?: Partial<BlockTemplateField>,
-): Pick<BlockTemplateField, 'description' | 'mode' | 'name' | 'verbose_name'> {
+): Pick<
+  BlockTemplateField,
+  'description' | 'mode' | 'name' | 'secret' | 'verbose_name'
+> {
   return {
     description: field?.description,
     mode: field?.mode ?? 'required',
     name: field?.name ?? '',
+    ...(field?.secret ? { secret: true } : {}),
     verbose_name: field?.verbose_name,
   };
 }
@@ -80,6 +93,7 @@ export function newBlockTemplateField(
   common?: Partial<BlockTemplateField>,
 ): BlockTemplateField {
   const base = { ...commonField(common), type };
+  if (type !== 'string') delete base.secret;
   if (type === 'provider') return { ...base, provider_alias: '' };
   if (type === 'block') return { ...base, block_accessor: '' };
   return base;

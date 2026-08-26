@@ -1,14 +1,12 @@
 # To-do list
 
 
-* Introduce secrets
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
 * Superuser creation via CLI must show error text if something goes wrong
 * Datafile validation should prevent creating a file with path which includes another file implying it's a folder
     E.g. /dir/abc - this is an existing file. /dir/abc/f.txt - we try to create this.
 * Destroy some or all blocks, add destroy button
-* check for list api for all the entities. Perhaps there are excessive fields which should be excluded from the list api
 
 ## Big features
 
@@ -20,10 +18,11 @@
 
 
 ## Frontend findings
-* Team short name constraints should be loosen to both case letters, numbers and underscores
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
 * provider values - very inconvenient to fill, has to open provider schema in a new tab
 
 
 ## Open questions
-* Is there an option to specify a list of allowed providers in a block template?
+* Is there an option to specify a list of allowed providers in a block template? - no, need to add
+
+

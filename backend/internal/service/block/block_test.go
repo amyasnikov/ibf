@@ -555,7 +555,8 @@ func TestBlockService_UpdateValuesPreservesSecret(t *testing.T) {
 	ctx := context.Background()
 	blk := validDomainBlock()
 	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
-		BaseField: domblock.BaseField{Name: "token", Mode: domblock.FieldModeRequired, Secret: true},
+		BaseField: domblock.BaseField{Name: "token", Mode: domblock.FieldModeRequired},
+		Secret:    true,
 	})
 	blk.Values["token"] = "secret"
 	values := map[string]any{"region": "eu-west-1"}
@@ -836,7 +837,8 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
 	ctx := context.Background()
 	blk := validDomainBlock()
 	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
-		BaseField: domblock.BaseField{Name: "token", Secret: true},
+		BaseField: domblock.BaseField{Name: "token"},
+		Secret:    true,
 	})
 	blk.Values["token"] = "secret"
 	authCalls := 0

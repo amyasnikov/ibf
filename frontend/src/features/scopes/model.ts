@@ -63,9 +63,11 @@ export function blockFieldValue(
 export function blockValuesFor(
   fields: FormField[],
   draft: Record<string, unknown>,
+  editing = false,
 ) {
   return Object.fromEntries(
     fields.flatMap((field) => {
+      if (editing && field.secret && draft[field.name] === undefined) return [];
       const value = blockFieldValue(field, draft);
       return value === undefined ? [] : [[field.name, value]];
     }),
