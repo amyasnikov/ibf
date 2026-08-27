@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -40,6 +40,10 @@ import {
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
+import {
+  ProviderValuesForm,
+  providerConfigSchema,
+} from './provider-values-form';
 
 function routeId(value: string | undefined): number {
   const id = Number(value);
@@ -49,6 +53,7 @@ function routeId(value: string | undefined): number {
 export function InfraProviderTypesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
+  const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('-created_at');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -93,16 +98,24 @@ export function InfraProviderTypesPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner}
-          onClick={() => setCreating((value) => !value)}
+          disabled={!owner || create.isPending || (creating && !createValid)}
+          form={creating ? 'create-provider-type-form' : undefined}
+          onClick={() => {
+            if (!creating) setCreateValid(false);
+            setCreating(true);
+          }}
           title={
             owner
               ? undefined
               : 'Only the infra owner can create provider types.'
           }
-          type="button"
+          type={creating ? 'submit' : 'button'}
         >
-          <Plus aria-hidden="true" className="size-4" />
+          {creating ? (
+            <Save aria-hidden="true" className="size-4" />
+          ) : (
+            <Plus aria-hidden="true" className="size-4" />
+          )}
           Create Provider Type
         </button>
       }
@@ -113,6 +126,10 @@ export function InfraProviderTypesPage() {
         <Panel title="Create provider type">
           <form
             className="space-y-5 p-5"
+            id="create-provider-type-form"
+            onChange={(event) =>
+              setCreateValid(event.currentTarget.checkValidity())
+            }
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -175,9 +192,10 @@ export function InfraProviderTypesPage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={create.isPending}
+                disabled={create.isPending || !createValid}
                 type="submit"
               >
+                <Save aria-hidden="true" className="size-4" />
                 {create.isPending ? 'Creating…' : 'Create Provider Type'}
               </button>
             </div>
@@ -523,6 +541,8 @@ export function ProviderTypeDetailPage() {
 function ProviderEditor({
   initial,
   infraId,
+  formId,
+  onValidityChange,
   submitting,
   error,
   onCancel,
@@ -530,33 +550,49 @@ function ProviderEditor({
 }: {
   initial?: Provider;
   infraId: number;
+  formId?: string;
+  onValidityChange?: (valid: boolean) => void;
   submitting: boolean;
   error?: unknown;
   onCancel: () => void;
   onSubmit: (payload: ProviderCreate | ProviderUpdate) => void;
 }) {
   const [values, setValues] = useState<unknown>(initial?.values ?? {});
-  const [valid, setValid] = useState(true);
+  const [valid, setValid] = useState(false);
+  const [providerTypeId, setProviderTypeId] = useState(
+    initial?.provider_type?.id,
+  );
+  const providerType = useQuery({
+    queryKey: infraKeys.providerType(providerTypeId ?? 0),
+    queryFn: () => getProviderType(providerTypeId ?? 0),
+    enabled: Boolean(providerTypeId),
+    retry: false,
+  });
+  const schema = providerConfigSchema(providerType.data?.schema);
+  useEffect(() => {
+    onValidityChange?.(valid && Boolean(schema));
+  }, [onValidityChange, schema, valid]);
   return (
     <form
       className="space-y-6 p-5"
+      id={formId}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!valid) return;
+        if (!valid || !schema) return;
         const form = new FormData(event.currentTarget);
         onSubmit(
           initial
             ? { name: String(form.get('name') ?? ''), values }
             : {
                 name: String(form.get('name') ?? ''),
-                provider_type: Number(form.get('provider_type')),
+                provider_type: providerTypeId ?? 0,
                 values,
               },
         );
       }}
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <label htmlFor="provider-type-picker">
+        <label>
           <span className="icn-label">
             Name
             <RequiredMark />
@@ -593,6 +629,12 @@ function ProviderEditor({
               )
             }
             name="provider_type"
+            onValueChange={(next) => {
+              if (initial) return;
+              setProviderTypeId(next);
+              setValues({});
+              setValid(false);
+            }}
             placeholder="Select provider type"
             queryKey={['infras', infraId, 'provider-types', 'provider-form']}
             required
@@ -607,12 +649,50 @@ function ProviderEditor({
           />
         </label>
       </div>
-      <StructuredEditor
-        label="Provider values"
-        onChange={setValues}
-        onValidityChange={setValid}
-        value={values}
-      />
+      <section aria-labelledby="provider-values-heading">
+        <h3
+          className="mb-3 text-sm font-semibold text-slate-900"
+          id="provider-values-heading"
+        >
+          Provider values
+        </h3>
+        {!providerTypeId ? (
+          <p className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            Select a provider type to load its configuration fields.
+          </p>
+        ) : null}
+        {providerType.isPending && providerTypeId ? (
+          <p className="text-sm text-slate-600" role="status">
+            Loading provider schema…
+          </p>
+        ) : null}
+        {providerType.error ? (
+          <ApiErrorBanner error={providerType.error} />
+        ) : null}
+        {providerType.data && !schema ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-semibold">Provider schema is unavailable</p>
+            <p className="mt-1">
+              Synchronize the schema before configuring provider values.{' '}
+              <Link
+                className="icn-link"
+                to={`/provider-types/${providerTypeId}`}
+              >
+                Open provider type
+              </Link>
+            </p>
+          </div>
+        ) : null}
+        {schema ? (
+          <ProviderValuesForm
+            mode={initial ? 'edit' : 'create'}
+            onChange={setValues}
+            onValidityChange={setValid}
+            schema={schema}
+            value={values}
+          />
+        ) : null}
+      </section>
       {error ? <ApiErrorBanner error={error} /> : null}
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
         <button
@@ -624,7 +704,7 @@ function ProviderEditor({
         </button>
         <button
           className="icn-button-primary"
-          disabled={submitting || !valid}
+          disabled={submitting || !valid || !schema}
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />
@@ -642,6 +722,7 @@ function ProviderEditor({
 export function InfraProvidersPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
+  const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('name');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -681,14 +762,22 @@ export function InfraProvidersPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner}
-          onClick={() => setCreating((value) => !value)}
+          disabled={!owner || create.isPending || (creating && !createValid)}
+          form={creating ? 'create-provider-form' : undefined}
+          onClick={() => {
+            if (!creating) setCreateValid(false);
+            setCreating(true);
+          }}
           title={
             owner ? undefined : 'Only the infra owner can create providers.'
           }
-          type="button"
+          type={creating ? 'submit' : 'button'}
         >
-          <Plus aria-hidden="true" className="size-4" />
+          {creating ? (
+            <Save aria-hidden="true" className="size-4" />
+          ) : (
+            <Plus aria-hidden="true" className="size-4" />
+          )}
           Create Provider
         </button>
       }
@@ -699,9 +788,11 @@ export function InfraProvidersPage() {
         <Panel title="Create provider">
           <ProviderEditor
             error={create.error}
+            formId="create-provider-form"
             infraId={infraId}
             onCancel={() => setCreating(false)}
             onSubmit={(payload) => create.mutate(payload as ProviderCreate)}
+            onValidityChange={setCreateValid}
             submitting={create.isPending}
           />
         </Panel>
@@ -794,6 +885,14 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
+  const providerTypeId = provider.provider_type?.id ?? 0;
+  const providerType = useQuery({
+    queryKey: infraKeys.providerType(providerTypeId),
+    queryFn: () => getProviderType(providerTypeId),
+    enabled: providerTypeId > 0,
+    retry: false,
+  });
+  const providerSchema = providerConfigSchema(providerType.data?.schema);
   const update = useMutation({
     mutationFn: (payload: ProviderUpdate) =>
       updateProvider(provider.id ?? 0, payload),
@@ -899,12 +998,35 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
             </Panel>
             <Panel title="Provider values">
               <div className="p-5">
-                <StructuredEditor
-                  disabled
-                  label="Provider values"
-                  onChange={() => undefined}
-                  value={provider.values ?? {}}
-                />
+                {providerType.isPending && providerTypeId ? (
+                  <p className="text-sm text-slate-600" role="status">
+                    Loading provider schema…
+                  </p>
+                ) : null}
+                {providerType.error ? (
+                  <ApiErrorBanner
+                    error={providerType.error}
+                    onRetry={() => void providerType.refetch()}
+                  />
+                ) : null}
+                {providerType.data && !providerSchema ? (
+                  <p className="text-sm text-slate-600">
+                    Provider schema is unavailable.{' '}
+                    <Link
+                      className="icn-link"
+                      to={`/provider-types/${providerTypeId}`}
+                    >
+                      Open provider type
+                    </Link>
+                  </p>
+                ) : null}
+                {providerSchema ? (
+                  <ProviderValuesForm
+                    mode="read"
+                    schema={providerSchema}
+                    value={provider.values ?? {}}
+                  />
+                ) : null}
               </div>
             </Panel>
           </>

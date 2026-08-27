@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -101,6 +101,8 @@ function blockTemplateHasChanges(
 function TemplateForm({
   infraId,
   teamId,
+  formId,
+  onValidityChange,
   initial,
   submitting,
   error,
@@ -111,6 +113,8 @@ function TemplateForm({
 }: {
   infraId: number;
   teamId: number;
+  formId?: string;
+  onValidityChange?: (valid: boolean) => void;
   initial?: BlockTemplate;
   submitting: boolean;
   error?: unknown;
@@ -200,10 +204,21 @@ function TemplateForm({
   const validatorFileReady =
     !validatorEnabled ||
     (validatorPath !== '' && selectedValidatorFileId !== undefined);
+  const valid =
+    parsedFields !== null &&
+    duplicateFieldNames(formFields).size === 0 &&
+    (!validatorEnabled ||
+      (contextValid && isObject(validatorContext) && validatorFileReady)) &&
+    !iacFiles.isPending &&
+    !iacFiles.error;
+  useEffect(() => {
+    onValidityChange?.(valid);
+  }, [onValidityChange, valid]);
 
   return (
     <form
       className="space-y-6 p-5"
+      id={formId}
       onSubmit={(event) => {
         event.preventDefault();
         if (
@@ -438,17 +453,7 @@ function TemplateForm({
         </button>
         <button
           className="icn-button-primary"
-          disabled={
-            submitting ||
-            parsedFields === null ||
-            duplicateFieldNames(formFields).size > 0 ||
-            (validatorEnabled &&
-              (!contextValid ||
-                !isObject(validatorContext) ||
-                !validatorFileReady)) ||
-            iacFiles.isPending ||
-            Boolean(iacFiles.error)
-          }
+          disabled={submitting || !valid}
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />
@@ -462,6 +467,7 @@ function TemplateForm({
 export function InfraBlockTemplatesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
+  const [createValid, setCreateValid] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const listState = useListParams('name');
@@ -502,14 +508,22 @@ export function InfraBlockTemplatesPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner}
-          onClick={() => setCreating((value) => !value)}
+          disabled={!owner || create.isPending || (creating && !createValid)}
+          form={creating ? 'create-block-template-form' : undefined}
+          onClick={() => {
+            if (!creating) setCreateValid(false);
+            setCreating(true);
+          }}
           title={
             owner ? undefined : 'Only the infra owner can create templates.'
           }
-          type="button"
+          type={creating ? 'submit' : 'button'}
         >
-          <Plus aria-hidden="true" className="size-4" />
+          {creating ? (
+            <Save aria-hidden="true" className="size-4" />
+          ) : (
+            <Plus aria-hidden="true" className="size-4" />
+          )}
           Create Block Template
         </button>
       }
@@ -520,11 +534,13 @@ export function InfraBlockTemplatesPage() {
         <Panel title="Create block template">
           <TemplateForm
             error={create.error}
+            formId="create-block-template-form"
             infraId={infraId}
             onCancel={() => setCreating(false)}
             onSubmit={(payload) =>
               create.mutate(payload as BlockTemplateCreate)
             }
+            onValidityChange={setCreateValid}
             submitLabel="Create template"
             submitting={create.isPending}
             teamId={infra.data.team?.id ?? 0}

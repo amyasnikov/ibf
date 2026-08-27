@@ -785,9 +785,17 @@ Create/edit fields:
 
 - Name
 - Provider type select
-- Values as raw YAML/JSON editor for MVP, YAML by default
+- Values as a form generated from the selected provider type's `schema.provider`:
+  - top-level strings, numbers and booleans use native controls;
+  - top-level objects, arrays, maps and untyped values use individual YAML editors;
+  - each YAML field provides a help dialog showing that field's JSON Schema as YAML;
+  - saving is disabled until the selected provider type has a usable synced schema.
 - Provider attributes marked as secrets by the synced schema are omitted from read responses. On update, omitted
-  secrets are preserved, supplied secrets are replaced, and `null` clears an optional secret.
+  secrets are preserved, supplied secrets are replaced, and `null` clears an optional secret. Secret controls are
+  empty on edit, explain that blank preserves the stored value, and allow optional secrets to be explicitly cleared.
+
+The provider detail values panel uses the same schema-based layout in read-only mode. It identifies secret fields but
+does not imply whether an omitted secret currently has a stored value.
 
 ## Jobs
 

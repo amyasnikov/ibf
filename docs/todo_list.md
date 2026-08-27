@@ -19,10 +19,8 @@
 
 ## Frontend findings
 * yaml/json editor (like in provider values) - clicking on an empty string where the main text is finished does not bring focus to the edit box.
-* provider values - very inconvenient to fill, has to open provider schema in a new tab
 
 
 ## Open questions
 * Is there an option to specify a list of allowed providers in a block template? - no, need to add
-
 

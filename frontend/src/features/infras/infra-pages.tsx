@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Circle, Plus, Settings, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  Plus,
+  Save,
+  Settings,
+  Trash2,
+} from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import type { InfraBrief, InfraCreate, ScopeCreate } from '../../api/types';
@@ -468,6 +475,7 @@ export function InfraOverviewPage() {
 export function InfraScopesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
+  const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('name');
   const queryClient = useQueryClient();
   const infra = useQuery({
@@ -505,12 +513,20 @@ export function InfraScopesPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner}
-          onClick={() => setCreating((value) => !value)}
+          disabled={!owner || create.isPending || (creating && !createValid)}
+          form={creating ? 'create-scope-form' : undefined}
+          onClick={() => {
+            if (!creating) setCreateValid(false);
+            setCreating(true);
+          }}
           title={owner ? undefined : 'Only the infra owner can create scopes.'}
-          type="button"
+          type={creating ? 'submit' : 'button'}
         >
-          <Plus aria-hidden="true" className="size-4" />
+          {creating ? (
+            <Save aria-hidden="true" className="size-4" />
+          ) : (
+            <Plus aria-hidden="true" className="size-4" />
+          )}
           Create Scope
         </button>
       }
@@ -521,6 +537,10 @@ export function InfraScopesPage() {
         <Panel title="Create scope">
           <form
             className="space-y-5 p-5"
+            id="create-scope-form"
+            onChange={(event) =>
+              setCreateValid(event.currentTarget.checkValidity())
+            }
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -622,9 +642,10 @@ export function InfraScopesPage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={create.isPending}
+                disabled={create.isPending || !createValid}
                 type="submit"
               >
+                <Save aria-hidden="true" className="size-4" />
                 {create.isPending ? 'Creating…' : 'Create Scope'}
               </button>
             </div>
