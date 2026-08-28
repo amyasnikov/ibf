@@ -326,7 +326,7 @@ func TestBlockValidateAfter(t *testing.T) {
 		assert.Nil(t, validator.repr)
 		assert.Equal(t, map[string]any{
 			"region": "eu-central-1",
-			"count":  2.0,
+			"count":  nil,
 		}, block.Values)
 
 		err = block.ValidateAfter(context.Background())
@@ -337,7 +337,7 @@ func TestBlockValidateAfter(t *testing.T) {
 		}
 		assert.Equal(t, map[string]any{
 			"region": "eu-central-1",
-			"count":  2.0,
+			"count":  nil,
 		}, validator.values)
 	})
 
@@ -403,7 +403,7 @@ func TestBlockValidateValues(t *testing.T) {
 		wantErr    string
 	}{
 		{
-			name: "valid values are normalized with defaults",
+			name: "valid values preserve unset fields as nil",
 			template: newValidTemplate(withTemplateFields(
 				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
 				NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Default: new(float64(2))},
@@ -416,7 +416,7 @@ func TestBlockValidateValues(t *testing.T) {
 			wantValues: map[string]any{
 				"region":  "eu-central-1",
 				"count":   3.0,
-				"enabled": new(true),
+				"enabled": nil,
 			},
 		},
 		{

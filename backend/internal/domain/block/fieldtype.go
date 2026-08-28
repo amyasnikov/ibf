@@ -106,11 +106,11 @@ func (f *BoundField[F]) Validate() error {
 }
 
 func (f BoundField[F]) HasValue() bool {
-	return f.ValueFilled || f.Field.GetDefault() != nil
+	return f.Value != nil || f.Field.GetDefault() != nil
 }
 
 func (f BoundField[F]) ValueOrDefault() any {
-	if f.ValueFilled {
+	if f.Value != nil {
 		return f.Value
 	}
 	return f.Field.GetDefault()
@@ -303,7 +303,7 @@ func (f StringField) ValidateValue(value any) (any, error) {
 		if f.IsRequired() {
 			return nil, f.schemaValueError("field is required")
 		}
-		return f.Default, nil
+		return nil, nil
 	case string:
 		if f.IsRequired() && v == "" {
 			return nil, f.schemaValueError("field is required")
@@ -321,7 +321,10 @@ func (f StringField) ValidateValue(value any) (any, error) {
 }
 
 func (f StringField) GetDefault() any {
-	return f.Default
+	if f.Default == nil {
+		return nil
+	}
+	return *f.Default
 }
 
 // Number field
@@ -392,10 +395,7 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 		if f.IsRequired() {
 			return nil, f.schemaValueError("field is required")
 		}
-		if f.Default == nil {
-			return nil, nil
-		}
-		return *f.Default, nil
+		return nil, nil
 	case float64:
 		n = v
 	case int:
@@ -421,7 +421,10 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 }
 
 func (f NumberField) GetDefault() any {
-	return f.Default
+	if f.Default == nil {
+		return nil
+	}
+	return *f.Default
 }
 
 // Boolean field
@@ -457,7 +460,7 @@ func (f BooleanField) ValidateValue(value any) (any, error) {
 		if f.IsRequired() {
 			return nil, f.schemaValueError("field is required")
 		}
-		return f.Default, nil
+		return nil, nil
 	case bool:
 		return value, nil
 	default:
@@ -469,7 +472,7 @@ func (f BooleanField) GetDefault() any {
 	if f.Default == nil {
 		return nil
 	}
-	return f.Default
+	return *f.Default
 }
 
 // Provider field

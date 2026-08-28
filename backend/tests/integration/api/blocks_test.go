@@ -104,6 +104,50 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 	s.True(s.hasBlockRelation(created.ID, targetBlockID))
 }
 
+func (s *BlockAPISuite) TestCreateBlockStoresUnsetOptionalValuesAsNull() {
+	ctx := context.Background()
+	targetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	tmpl := s.createBlockTemplate(ctx, "database", []domblock.Field{
+		domblock.StringField{
+			BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional},
+			Default:   new("eu-central-1"),
+		},
+		domblock.NumberField{
+			BaseField: domblock.BaseField{Name: "replicas", Mode: domblock.FieldModeOptional},
+			Default:   new(float64(2)),
+		},
+		domblock.BooleanField{
+			BaseField: domblock.BaseField{Name: "enabled", Mode: domblock.FieldModeOptional},
+			Default:   new(true),
+		},
+		domblock.ProviderField{
+			BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
+			ProviderTypeID: s.providerTypeID,
+		},
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
+			BlockTemplateID: targetTemplate.ID,
+			BlockAccessor:   "outputs.id",
+		},
+	})
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID), blockCreateRequest{
+		Name:            "database",
+		BlockTemplateID: tmpl.ID,
+		Values:          map[string]any{},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusCreated, resp.StatusCode)
+	var created blockCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.JSONEq(
+		`{"region":null,"replicas":null,"enabled":null,"provider":null,"parent":null}`,
+		string(s.fetchBlock(created.ID).Values),
+	)
+	s.Zero(s.countDynamicRelations(created.ID))
+}
+
 func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})

@@ -424,7 +424,7 @@ func decodeBlockValues(data []byte) (map[string]any, error) {
 func replaceBlockDynamicRelations(ctx context.Context, db *connProxy, b domblock.Block) error {
 	relations := []dynamicRelationRow{}
 	for field := range b.GetBoundRelationFields() {
-		if !field.ValueFilled {
+		if field.Value == nil {
 			continue
 		}
 		id, err := relationValueID(field.Value)
