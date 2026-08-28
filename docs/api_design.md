@@ -232,6 +232,10 @@ Block lists accept `block_template=<id>` alongside `q`, `page`, `size`, and
 `sort`. Scope block pickers combine the scope route with this filter so a
 related-block search cannot return blocks from another template.
 
+Block `values` preserve the submitted state. Unset optional and internal fields are stored and returned as
+`null`, even when their template field defines a default. Defaults are resolved only when generating IaC input.
+Secret fields remain omitted from block detail responses.
+
 ## Jobs
 
 Job ownership is captured as a set of teams when the job is scheduled. A current member of any owner

@@ -46,6 +46,28 @@ describe('formFields', () => {
 });
 
 describe('blockValuesFor', () => {
+  it('does not copy template defaults into block values', () => {
+    expect(
+      blockValuesFor(
+        [
+          {
+            name: 'region',
+            type: 'string',
+            mode: 'optional',
+            default: 'eu-central-1',
+          },
+          {
+            name: 'replicas',
+            type: 'number',
+            mode: 'optional',
+            default: 2,
+          },
+        ],
+        {},
+      ),
+    ).toEqual({});
+  });
+
   it('preserves explicit nulls and initializes required booleans to false', () => {
     expect(
       blockValuesFor(

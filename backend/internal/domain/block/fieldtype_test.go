@@ -79,6 +79,19 @@ func TestParseFieldMode(t *testing.T) {
 	assert.ErrorContains(t, err, "invalid field mode")
 }
 
+func TestBoundFieldResolvesDefaultOnlyForEffectiveValue(t *testing.T) {
+	t.Parallel()
+
+	field := NumberField{
+		BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional},
+		Default:   new(float64(2)),
+	}
+	bound := BoundField[Field]{Field: field, Value: nil}
+
+	assert.True(t, bound.HasValue())
+	assert.Equal(t, 2.0, bound.ValueOrDefault())
+}
+
 func TestBaseFieldNameAsPath(t *testing.T) {
 	t.Parallel()
 
@@ -369,12 +382,11 @@ func TestStringFieldValidateValue(t *testing.T) {
 			wantErrText: "field is required",
 		},
 		{
-			name: "optional nil returns default",
+			name: "optional nil remains nil",
 			field: StringField{
 				BaseField: BaseField{Name: "region", Mode: FieldModeOptional},
 				Default:   new("eu-central-1"),
 			},
-			want: new("eu-central-1"),
 		},
 		{
 			name:        "required empty string",
@@ -570,12 +582,11 @@ func TestNumberFieldValidateValue(t *testing.T) {
 			wantErrText: "field is required",
 		},
 		{
-			name: "optional nil returns default",
+			name: "optional nil remains nil",
 			field: NumberField{
 				BaseField: BaseField{Name: "count", Mode: FieldModeOptional},
 				Default:   new(float64(2)),
 			},
-			want: 2.0,
 		},
 		{
 			name:  "float64",
@@ -673,12 +684,11 @@ func TestBooleanFieldValidateValue(t *testing.T) {
 			wantErrText: "field is required",
 		},
 		{
-			name: "optional nil returns default",
+			name: "optional nil remains nil",
 			field: BooleanField{
 				BaseField: BaseField{Name: "enabled", Mode: FieldModeOptional},
 				Default:   new(true),
 			},
-			want: new(true),
 		},
 		{
 			name:  "bool",

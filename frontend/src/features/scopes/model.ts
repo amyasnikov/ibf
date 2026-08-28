@@ -52,7 +52,7 @@ export function blockFieldValue(
 ) {
   const value = Object.prototype.hasOwnProperty.call(draft, field.name)
     ? draft[field.name]
-    : field.default;
+    : undefined;
   return value === undefined &&
     field.type === 'boolean' &&
     field.mode === 'required'
@@ -68,7 +68,11 @@ export function blockValuesFor(
   return Object.fromEntries(
     fields.flatMap((field) => {
       if (editing && field.secret && draft[field.name] === undefined) return [];
-      const value = blockFieldValue(field, draft);
+      const value = Object.prototype.hasOwnProperty.call(draft, field.name)
+        ? draft[field.name]
+        : field.type === 'boolean' && field.mode === 'required'
+          ? false
+          : undefined;
       return value === undefined ? [] : [[field.name, value]];
     }),
   );
