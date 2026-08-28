@@ -86,7 +86,7 @@ func TestBoundFieldResolvesDefaultOnlyForEffectiveValue(t *testing.T) {
 		BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional},
 		Default:   new(float64(2)),
 	}
-	bound := BoundField[Field]{Field: field, Value: nil, ValueFilled: true}
+	bound := BoundField[Field]{Field: field, Value: nil}
 
 	assert.True(t, bound.HasValue())
 	assert.Equal(t, 2.0, bound.ValueOrDefault())

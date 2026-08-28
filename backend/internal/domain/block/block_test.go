@@ -514,9 +514,7 @@ func TestBlockGetBoundRelationFields(t *testing.T) {
 	if assert.Len(t, fields, 2) {
 		assert.Equal(t, FieldTypeProvider, fields[0].Field.GetType())
 		assert.Equal(t, int64(7), fields[0].Value)
-		assert.True(t, fields[0].ValueFilled)
 		assert.Equal(t, FieldTypeBlock, fields[1].Field.GetType())
 		assert.Equal(t, int64(8), fields[1].Value)
-		assert.True(t, fields[1].ValueFilled)
 	}
 }

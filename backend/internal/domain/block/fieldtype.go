@@ -91,9 +91,8 @@ type RelationField interface {
 }
 
 type BoundField[F Field] struct {
-	Field       F
-	Value       any
-	ValueFilled bool
+	Field F
+	Value any
 }
 
 func (f *BoundField[F]) Validate() error {

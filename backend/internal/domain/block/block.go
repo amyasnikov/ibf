@@ -94,11 +94,10 @@ func (b *Block) validateValuesViaFields() error {
 func (b Block) GetBoundFields() iter.Seq[BoundField[Field]] {
 	return func(yield func(BoundField[Field]) bool) {
 		for _, field := range b.Template.FormFields {
-			value, ok := b.Values[field.GetName()]
+			value := b.Values[field.GetName()]
 			bf := BoundField[Field]{
-				Field:       field,
-				Value:       value,
-				ValueFilled: ok,
+				Field: field,
+				Value: value,
 			}
 			if !yield(bf) {
 				return
@@ -112,9 +111,8 @@ func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
 		for bf := range b.GetBoundFields() {
 			if brf, ok := bf.Field.(RelationField); ok {
 				if !yield(BoundField[RelationField]{
-					Field:       brf,
-					Value:       bf.Value,
-					ValueFilled: bf.ValueFilled,
+					Field: brf,
+					Value: bf.Value,
 				}) {
 					return
 				}
