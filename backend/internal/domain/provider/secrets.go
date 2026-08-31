@@ -11,10 +11,14 @@ import (
 
 // GetSafeValues returns provider values with schema-marked secrets omitted.
 func (p Provider) GetSafeValues() (json.RawMessage, error) {
-	if p.Type.Schema.IsEmpty() {
+	effective, err := p.Type.EffectiveSchema()
+	if err != nil {
+		return nil, err
+	}
+	if effective.IsEmpty() {
 		return p.Values, nil
 	}
-	schema, values, err := decodeSecretDocuments(p.Type.Schema.Provider, p.Values)
+	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
 	if err != nil {
 		return nil, err
 	}
@@ -24,14 +28,18 @@ func (p Provider) GetSafeValues() (json.RawMessage, error) {
 
 // UpdateValues replaces provider values while preserving omitted schema-marked secrets.
 func (p *Provider) UpdateValues(newValues json.RawMessage) error {
-	if p.Type.Schema.IsEmpty() {
+	effective, err := p.Type.EffectiveSchema()
+	if err != nil {
+		return err
+	}
+	if effective.IsEmpty() {
 		if _, err := decodeJSONDocument(newValues); err != nil {
 			return fmt.Errorf("decode new provider values: %w", err)
 		}
 		p.Values = newValues
 		return nil
 	}
-	schema, current, err := decodeSecretDocuments(p.Type.Schema.Provider, p.Values)
+	schema, current, err := decodeSecretDocuments(effective.Provider, p.Values)
 	if err != nil {
 		return err
 	}

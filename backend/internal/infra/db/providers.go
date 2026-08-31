@@ -25,7 +25,7 @@ type ProviderRepository struct {
 }
 
 const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, p.created_at, p.updated_at,
-        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.locked_by_job_id
+        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id
  FROM providers p
  INNER JOIN provider_types pt ON p.provider_type_id = pt.id
  INNER JOIN infras i ON p.infra_id = i.id`
@@ -244,7 +244,14 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 		&p.Type.Name,
 	)
 	if includeDetails {
-		fields = append(fields, &p.Type.Link, &p.Type.Version, &schemaJSON, &lockedBy)
+		fields = append(
+			fields,
+			&p.Type.Link,
+			&p.Type.Version,
+			&schemaJSON,
+			&p.Type.SecretOverrides,
+			&lockedBy,
+		)
 	}
 	if err := row.Scan(fields...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

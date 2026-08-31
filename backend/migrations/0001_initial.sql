@@ -71,6 +71,7 @@ CREATE TABLE provider_types (
     link VARCHAR(255) NOT NULL,
     version VARCHAR(128) NOT NULL,
     schema JSONB NOT NULL DEFAULT '{}'::jsonb,
+    secret_overrides TEXT[] NOT NULL DEFAULT '{}',
     locked_by_job_id BIGINT NULL REFERENCES jobs(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

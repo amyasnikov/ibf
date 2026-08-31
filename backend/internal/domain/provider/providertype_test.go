@@ -26,6 +26,47 @@ func TestProviderTypeValidate(t *testing.T) {
 	err := pt.Validate()
 	assert.NoError(t, err)
 	assert.Equal(t, EmptyProviderSchema, pt.Schema)
+	assert.Empty(t, pt.SecretOverrides)
+}
+
+func TestProviderTypeValidateAcceptsSecretOverrides(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/secret_key", "/roles/*/external_id"},
+	}
+	assert.NoError(t, pt.Validate())
+}
+
+func TestProviderTypeValidateRejectsInvalidSecretOverrides(t *testing.T) {
+	t.Parallel()
+
+	for _, override := range []string{"", "secret_key"} {
+		pt := ProviderType{
+			Name:            "aws",
+			Link:            "hashicorp/aws",
+			Version:         "1.2.3",
+			SecretOverrides: []string{override},
+		}
+		err := pt.Validate()
+		meta.AssertValidationErrorContains(t, err, "non-root JSON Pointers")
+	}
+}
+
+func TestProviderTypeValidateRejectsSecretOverrideEndingWithWildcard(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/roles/*"},
+	}
+	err := pt.Validate()
+	meta.AssertValidationErrorContains(t, err, "JSON pointer cannot end with *")
 }
 
 func TestProviderTypeValidateAcceptsHostnameSource(t *testing.T) {
