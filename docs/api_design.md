@@ -144,6 +144,8 @@ POST   /api/v1/providertypes/:id/schemasync       # start schema syncing
 
 Dependent on Infra.
 Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
+Provider detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret
+values that are currently defined. Secret values remain omitted from `values`.
 
 ```
 GET    /api/v1/infras/:id/providers               # list providers for an infra
@@ -240,6 +242,8 @@ related-block search cannot return blocks from another template.
 Block `values` preserve the submitted state. Unset optional and internal fields are stored and returned as
 `null`, even when their template field defines a default. Defaults are resolved only when generating IaC input.
 Secret fields remain omitted from block detail responses.
+Block detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret values
+that are currently defined.
 
 ## Jobs
 

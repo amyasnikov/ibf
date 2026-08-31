@@ -81,6 +81,76 @@ func TestProviderGetSafeValues(t *testing.T) {
 	assert.JSONEq(t, original, string(p.Values))
 }
 
+func TestProviderGetDefinedSecrets(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{
+		Values: json.RawMessage(`{
+			"token":"",
+			"unset":null,
+			"flag":false,
+			"credentials":{"password":"password"},
+			"endpoints":[{"key":"one"},{"key":null}],
+			"accounts":{"prod":{"token":"prod-secret"}},
+			"secret_object":{"value":"hidden"},
+			"escaped":{"a/b~c":"hidden"},
+			"tuple":[{"key":"first"},{}]
+		}`),
+		Type: ProviderType{Schema: ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{
+				"token":{"x-secret":true},
+				"unset":{"x-secret":true},
+				"flag":{"x-secret":true},
+				"credentials":{"type":"object","properties":{"password":{"x-secret":true}}},
+				"endpoints":{"type":"array","items":{"type":"object","properties":{"key":{"x-secret":true}}}},
+				"accounts":{"type":"object","additionalProperties":{"type":"object","properties":{
+					"token":{"x-secret":true}
+				}}},
+				"secret_object":{"type":"object","x-secret":true},
+				"escaped":{"type":"object","additionalProperties":{"x-secret":true}},
+				"tuple":{"type":"array","prefixItems":[
+					{"type":"object","properties":{"key":{"x-secret":true}}},
+					{"type":"object","properties":{"key":{"x-secret":true}}}
+				]}
+			}
+		}`)}},
+	}
+
+	defined, err := p.GetDefinedSecrets()
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"/accounts/prod/token",
+		"/credentials/password",
+		"/endpoints/0/key",
+		"/escaped/a~1b~0c",
+		"/flag",
+		"/secret_object",
+		"/token",
+		"/tuple/0/key",
+	}, defined)
+}
+
+func TestProviderGetDefinedSecretsAtRoot(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{
+		Values: json.RawMessage(`{"token":"secret"}`),
+		Type: ProviderType{Schema: ProviderSchema{
+			Provider: json.RawMessage(`{"type":"object","x-secret":true}`),
+		}},
+	}
+	defined, err := p.GetDefinedSecrets()
+	require.NoError(t, err)
+	assert.Equal(t, []string{""}, defined)
+
+	p.Values = json.RawMessage(`null`)
+	defined, err = p.GetDefinedSecrets()
+	require.NoError(t, err)
+	assert.Empty(t, defined)
+	assert.NotNil(t, defined)
+}
+
 func TestProviderUpdateValuesPreservesOmittedSecrets(t *testing.T) {
 	t.Parallel()
 
@@ -170,6 +240,8 @@ func TestProviderSecretMethodsRejectMalformedDocuments(t *testing.T) {
 	p := secretProvider(`not-json`)
 	_, err := p.GetSafeValues()
 	assert.ErrorContains(t, err, "decode provider values")
+	_, err = p.GetDefinedSecrets()
+	assert.ErrorContains(t, err, "decode provider values")
 
 	p = secretProvider(`{}`)
 	err = p.UpdateValues(json.RawMessage(`not-json`))
@@ -233,6 +305,14 @@ func TestProviderSecretOverridesRedactAndPreserveValues(t *testing.T) {
 		"endpoints":[{"name":"first"}],
 		"accounts":{"prod":{"name":"production"}}
 	}`, string(safe))
+	defined, err := p.GetDefinedSecrets()
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"/accounts/prod/token",
+		"/credentials/password",
+		"/endpoints/0/key",
+		"/token",
+	}, defined)
 
 	require.NoError(t, p.UpdateValues(json.RawMessage(`{
 		"region":"new",

@@ -149,6 +149,27 @@ func TestBlockGetSafeValues(t *testing.T) {
 	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.GetSafeValues())
 }
 
+func TestBlockGetDefinedSecrets(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{BaseField: BaseField{Name: "z_secret"}, Secret: true},
+			StringField{BaseField: BaseField{Name: "a_secret"}, Secret: true},
+			StringField{BaseField: BaseField{Name: "unset_secret"}, Secret: true},
+			StringField{BaseField: BaseField{Name: "public"}},
+		))),
+		withBlockValues(map[string]any{
+			"z_secret":     "",
+			"a_secret":     "defined",
+			"unset_secret": nil,
+			"public":       "value",
+		}),
+	)
+
+	assert.Equal(t, []string{"/a_secret", "/z_secret"}, block.GetDefinedSecrets())
+}
+
 func TestBlockUpdateValuesPreservesOmittedSecret(t *testing.T) {
 	t.Parallel()
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"iter"
 	"regexp"
+	"slices"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
@@ -129,6 +130,18 @@ func (b Block) GetSafeValues() map[string]any {
 			result[bf.Field.GetName()] = bf.Value
 		}
 	}
+	return result
+}
+
+// GetDefinedSecrets returns JSON Pointers to non-null template-marked secrets.
+func (b Block) GetDefinedSecrets() []string {
+	result := []string{}
+	for bf := range b.GetBoundFields() {
+		if isSecretField(bf.Field) && bf.Value != nil {
+			result = append(result, "/"+bf.Field.GetName())
+		}
+	}
+	slices.Sort(result)
 	return result
 }
 

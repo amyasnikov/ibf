@@ -235,8 +235,13 @@ func mapProvider(item meta.WithMeta[domainprovider.Provider]) (Provider, error) 
 	if err != nil {
 		return Provider{}, err
 	}
+	definedSecrets, err := item.Obj.GetDefinedSecrets()
+	if err != nil {
+		return Provider{}, err
+	}
 	return Provider{
-		ProviderBrief: mapProviderBrief(item),
-		Values:        values,
+		ProviderBrief:  mapProviderBrief(item),
+		Values:         values,
+		DefinedSecrets: definedSecrets,
 	}, nil
 }

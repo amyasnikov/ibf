@@ -80,6 +80,8 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 	got := s.fetchProvider(created.ID)
 	s.Equal("my-provider", got.Name)
 	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
+	s.Empty(got.DefinedSecrets)
+	s.NotNil(got.DefinedSecrets)
 	s.Equal(s.providerTypeID, got.ProviderType.ID)
 	s.Equal("aws", got.ProviderType.Name)
 }
@@ -98,6 +100,7 @@ func (s *ProviderAPISuite) TestGetProviderByID() {
 	s.Equal(s.providerTypeID, got.ProviderType.ID)
 	s.Equal("aws", got.ProviderType.Name)
 	s.Equal(s.infraID, got.Infra.ID)
+	s.Equal([]string{"/token"}, got.DefinedSecrets)
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
@@ -212,13 +215,14 @@ type providerCreateResponse struct {
 }
 
 type providerResponse struct {
-	ID           int64           `json:"id"`
-	Infra        jsonLink        `json:"infra"`
-	ProviderType jsonLink        `json:"provider_type"`
-	Name         string          `json:"name"`
-	Values       json.RawMessage `json:"values"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID             int64           `json:"id"`
+	Infra          jsonLink        `json:"infra"`
+	ProviderType   jsonLink        `json:"provider_type"`
+	Name           string          `json:"name"`
+	Values         json.RawMessage `json:"values"`
+	DefinedSecrets []string        `json:"defined_secrets"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
 }
 
 // --- helpers ---

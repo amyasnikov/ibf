@@ -99,6 +99,8 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 		fmt.Sprintf(`{"region":"eu-central-1","provider":%d,"parent":%d}`, s.providerID, targetBlockID),
 		string(got.Values),
 	)
+	s.Empty(got.DefinedSecrets)
+	s.NotNil(got.DefinedSecrets)
 	s.Equal(2, s.countDynamicRelations(created.ID))
 	s.True(s.hasProviderRelation(created.ID, s.providerID))
 	s.True(s.hasBlockRelation(created.ID, targetBlockID))
@@ -176,6 +178,7 @@ func (s *BlockAPISuite) TestGetBlockByID() {
 	s.Equal(s.scopeID, got.Scope.ID)
 	s.Equal(tmpl.ID, got.BlockTemplate.ID)
 	s.JSONEq(`{"region":"eu"}`, string(got.Values))
+	s.Equal([]string{"/token"}, got.DefinedSecrets)
 }
 
 func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
@@ -334,6 +337,7 @@ type blockResponse struct {
 	Scope              jsonLink             `json:"scope"`
 	BlockTemplate      jsonLink             `json:"block_template"`
 	Values             json.RawMessage      `json:"values"`
+	DefinedSecrets     []string             `json:"defined_secrets"`
 	Status             domblock.BlockStatus `json:"status"`
 	RequiresValidation bool                 `json:"requires_validation"`
 	CreatedAt          time.Time            `json:"created_at"`

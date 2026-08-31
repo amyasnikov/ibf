@@ -68,7 +68,8 @@ type ProviderBrief struct {
 
 type Provider struct {
 	ProviderBrief
-	Values json.RawMessage `json:"values" swaggertype:"object"`
+	Values         json.RawMessage `json:"values" swaggertype:"object"`
+	DefinedSecrets []string        `json:"defined_secrets"`
 }
 
 type ProviderTypeBrief struct {

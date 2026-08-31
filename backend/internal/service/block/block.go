@@ -461,8 +461,9 @@ func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 
 func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
 	return Block{
-		BlockBrief: mapBlockBrief(item),
-		Values:     item.Obj.GetSafeValues(),
+		BlockBrief:     mapBlockBrief(item),
+		Values:         item.Obj.GetSafeValues(),
+		DefinedSecrets: item.Obj.GetDefinedSecrets(),
 	}
 }
 
