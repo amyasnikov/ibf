@@ -298,6 +298,10 @@ export interface paths {
                     block_template?: number;
                     /** @description Name filter */
                     name?: string;
+                    /** @description Status filter */
+                    status?: "new" | "applied" | "changed";
+                    /** @description Requires validation filter */
+                    requires_validation?: boolean;
                 };
                 header?: never;
                 path: {
@@ -2336,6 +2340,10 @@ export interface paths {
                     block_template?: number;
                     /** @description Name filter */
                     name?: string;
+                    /** @description Status filter */
+                    status?: "new" | "applied" | "changed";
+                    /** @description Requires validation filter */
+                    requires_validation?: boolean;
                 };
                 header?: never;
                 path: {
@@ -3777,6 +3785,7 @@ export interface components {
             locked_by_job?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
             schema?: Record<string, never>;
+            secret_overrides?: string[];
             updated_at?: string;
             version?: string;
         };
@@ -3793,6 +3802,7 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeCreateRequest": {
             link: string;
             name: string;
+            secret_overrides?: string[];
             version: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeCreateResponse": {
@@ -3801,6 +3811,7 @@ export interface components {
             name?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeUpdateRequest": {
+            secret_overrides?: string[];
             version?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderUpdateRequest": {

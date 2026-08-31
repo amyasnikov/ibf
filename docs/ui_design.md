@@ -744,10 +744,12 @@ Create fields:
 - Name
 - Link
 - Version
+- Secret overrides, one JSON Pointer per line, with a hint explaining secret treatment and `*` traversal
 
-Editable field:
+Editable fields:
 
 - Version
+- Secret overrides
 
 Detail route:
 
@@ -765,7 +767,7 @@ Schema inspector:
   default.
 - Show a badge and spinner while `locked_by_job` is present.
 - Allow schema sync action when permitted.
-- Disable version edit and manual schema sync while `locked_by_job` is present.
+- Disable editing and manual schema sync while `locked_by_job` is present.
 
 ### Providers
 

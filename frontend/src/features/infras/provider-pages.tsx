@@ -36,6 +36,7 @@ import {
   updateProvider,
   updateProviderType,
   type ProviderCreate,
+  type ProviderTypeUpdate,
   type ProviderUpdate,
 } from './api';
 import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
@@ -44,6 +45,11 @@ import {
   ProviderValuesForm,
   providerConfigSchema,
 } from './provider-values-form';
+import { FieldHint } from './deduplication-hint-ui';
+import { parseSecretOverrides } from './secret-overrides';
+
+const SECRET_OVERRIDES_HINT =
+  'JSON Pointers to provider configuration values that should be treated as secrets. Use * to traverse one collection level. Enter one pointer per line.';
 
 function routeId(value: string | undefined): number {
   const id = Number(value);
@@ -137,6 +143,9 @@ export function InfraProviderTypesPage() {
                 name: String(form.get('name') ?? ''),
                 link: String(form.get('link') ?? ''),
                 version: String(form.get('version') ?? ''),
+                secret_overrides: parseSecretOverrides(
+                  form.get('secret_overrides'),
+                ),
               });
             }}
           >
@@ -178,6 +187,17 @@ export function InfraProviderTypesPage() {
                 />
               </label>
             </div>
+            <label className="block max-w-2xl">
+              <span className="icn-label inline-flex items-center gap-1.5">
+                Secret overrides
+                <FieldHint text={SECRET_OVERRIDES_HINT} />
+              </span>
+              <textarea
+                className="icn-input min-h-28 font-mono"
+                name="secret_overrides"
+                placeholder={'/access_key\n/credentials/*/secret_key'}
+              />
+            </label>
             <p className="text-sm text-slate-600">
               Schema sync starts automatically after creation.
             </p>
@@ -321,8 +341,8 @@ export function ProviderTypeDetailPage() {
     ['infras', infraId, 'provider-types'],
   ]);
   const update = useMutation({
-    mutationFn: (version: string) =>
-      updateProviderType(providerTypeId, { version }),
+    mutationFn: (payload: ProviderTypeUpdate) =>
+      updateProviderType(providerTypeId, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: infraKeys.providerType(providerTypeId),
@@ -376,7 +396,7 @@ export function ProviderTypeDetailPage() {
                   : syncing
                     ? editing
                       ? undefined
-                      : 'Version editing is disabled while schema sync is running.'
+                      : 'Editing is disabled while schema sync is running.'
                     : undefined
               }
               type="button"
@@ -386,7 +406,7 @@ export function ProviderTypeDetailPage() {
               ) : (
                 <Pencil aria-hidden="true" className="size-4" />
               )}
-              {editing ? 'Cancel edit' : 'Edit version'}
+              {editing ? 'Cancel edit' : 'Edit'}
             </button>
             <button
               className="icn-button-job"
@@ -394,7 +414,7 @@ export function ProviderTypeDetailPage() {
               onClick={() => sync.mutate()}
               title={
                 editing
-                  ? 'Finish or cancel version editing before syncing.'
+                  ? 'Finish or cancel editing before syncing.'
                   : syncing
                     ? 'Schema sync is already running.'
                     : undefined
@@ -446,16 +466,18 @@ export function ProviderTypeDetailPage() {
           />
         ) : null}
         {editing ? (
-          <Panel title="Edit version">
+          <Panel title="Edit provider type">
             <form
               className="space-y-5 p-5"
               onSubmit={(event) => {
                 event.preventDefault();
-                update.mutate(
-                  String(
-                    new FormData(event.currentTarget).get('version') ?? '',
+                const form = new FormData(event.currentTarget);
+                update.mutate({
+                  version: String(form.get('version') ?? ''),
+                  secret_overrides: parseSecretOverrides(
+                    form.get('secret_overrides'),
                   ),
-                );
+                });
               }}
             >
               <label className="block max-w-md">
@@ -467,8 +489,20 @@ export function ProviderTypeDetailPage() {
                   required
                 />
               </label>
+              <label className="block max-w-2xl">
+                <span className="icn-label inline-flex items-center gap-1.5">
+                  Secret overrides
+                  <FieldHint text={SECRET_OVERRIDES_HINT} />
+                </span>
+                <textarea
+                  className="icn-input min-h-28 font-mono"
+                  defaultValue={item.secret_overrides?.join('\n')}
+                  name="secret_overrides"
+                  placeholder={'/access_key\n/credentials/*/secret_key'}
+                />
+              </label>
               <p className="text-sm text-slate-600">
-                Saving a new version immediately starts schema synchronization.
+                Changing the version immediately starts schema synchronization.
               </p>
               {update.error ? <ApiErrorBanner error={update.error} /> : null}
               <button
@@ -477,7 +511,7 @@ export function ProviderTypeDetailPage() {
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
-                {update.isPending ? 'Saving…' : 'Save and sync'}
+                {update.isPending ? 'Saving…' : 'Save changes'}
               </button>
             </form>
           </Panel>
@@ -491,6 +525,16 @@ export function ProviderTypeDetailPage() {
               },
               { label: 'Source', value: item.link },
               { label: 'Version', value: item.version },
+              {
+                label: 'Secret overrides',
+                value: item.secret_overrides?.length ? (
+                  <span className="whitespace-pre-line font-mono text-xs">
+                    {item.secret_overrides.join('\n')}
+                  </span>
+                ) : (
+                  '—'
+                ),
+              },
               {
                 label: 'Schema state',
                 value: syncing ? 'Syncing' : 'Ready',
