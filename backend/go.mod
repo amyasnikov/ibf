@@ -6,6 +6,7 @@ require (
 	github.com/dop251/goja v0.0.0-20260311135729-065cd970411c
 	github.com/gin-contrib/cors v1.7.6
 	github.com/go-git/go-git/v5 v5.16.5
+	github.com/go-openapi/jsonpointer v0.19.6
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/hashicorp/terraform-json v0.27.2
 	github.com/riverqueue/river/rivertype v0.30.1
@@ -46,7 +47,6 @@ require (
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.2.6 // indirect
-	github.com/go-openapi/jsonpointer v0.19.6 // indirect
 	github.com/go-openapi/jsonreference v0.20.2 // indirect
 	github.com/go-openapi/spec v0.20.9 // indirect
 	github.com/go-openapi/swag v0.22.3 // indirect

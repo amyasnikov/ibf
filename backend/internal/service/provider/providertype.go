@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
@@ -76,8 +77,8 @@ func (s *ProviderTypeService) GetByID(
 		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res = mapProviderType(item)
-		return nil
+		res, err = mapProviderType(item)
+		return err
 	})
 	return res, e
 }
@@ -98,9 +99,10 @@ func (s *ProviderTypeService) Create(
 			return err
 		}
 		pt := domainprovider.ProviderType{
-			Name:    request.Name,
-			Link:    request.Link,
-			Version: request.Version,
+			Name:            request.Name,
+			Link:            request.Link,
+			Version:         request.Version,
+			SecretOverrides: request.SecretOverrides,
 		}
 		if err := pt.Validate(); err != nil {
 			return err
@@ -158,9 +160,16 @@ func (s *ProviderTypeService) Update(
 
 		pt := item.Obj
 		changes := []repository.ProviderTypeField{}
+		versionChanged := false
 		if request.Version != nil && *request.Version != item.Obj.Version {
 			pt.Version = *request.Version
 			changes = append(changes, repository.ProviderTypeFieldVersion)
+			versionChanged = true
+		}
+		if request.SecretOverrides != nil &&
+			!slices.Equal(*request.SecretOverrides, item.Obj.SecretOverrides) {
+			pt.SecretOverrides = *request.SecretOverrides
+			changes = append(changes, repository.ProviderTypeFieldSecretOverrides)
 		}
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Provider Type", "no changes to update")
@@ -171,7 +180,9 @@ func (s *ProviderTypeService) Update(
 		if err := uow.ProviderTypeRepo().Update(ctx, pt, changes...); err != nil {
 			return err
 		}
-		_, err = scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
+		if versionChanged {
+			_, err = scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
+		}
 		return err
 	})
 }
@@ -291,9 +302,14 @@ func mapProviderTypeBrief(item meta.WithMeta[domainprovider.ProviderType]) Provi
 	}
 }
 
-func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) ProviderType {
+func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) (ProviderType, error) {
+	schema, err := item.Obj.EffectiveSchema()
+	if err != nil {
+		return ProviderType{}, err
+	}
 	return ProviderType{
 		ProviderTypeBrief: mapProviderTypeBrief(item),
-		Schema:            item.Obj.Schema,
-	}
+		Schema:            schema,
+		SecretOverrides:   item.Obj.SecretOverrides,
+	}, nil
 }

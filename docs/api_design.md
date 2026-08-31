@@ -117,11 +117,16 @@ DELETE /api/v1/files/:id                          # delete file
 
 Dependent on Infra.
 
-Client can create a provider type with `name`, `link`, and `version`.
-Only `version` is patchable afterwards.
+Client can create a provider type with `name`, `link`, `version`, and optional
+`secret_overrides`. Secret overrides are JSON Pointers to provider values and
+may use `*` to traverse one collection level. `version` and `secret_overrides`
+are patchable afterwards; an empty override list clears all overrides.
 `schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
 [ADR 0001](adr/0001-entity-job-locking.md)).
-Schema refresh is triggered implicitly after create and after a real version change; there is no separate sync route.
+Schema refresh is triggered implicitly after create and after a real version
+change. Override-only changes take effect immediately without refreshing the
+stored provider schema. Provider type detail responses return the overrides and
+an effective schema with resolved overrides marked as `x-secret`.
 Create responses include the parent infra as `infra`.
 
 ```

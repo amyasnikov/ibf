@@ -2,6 +2,9 @@ package provider
 
 import (
 	"encoding/json"
+	"fmt"
+
+	"github.com/go-openapi/jsonpointer"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/utils"
@@ -24,4 +27,62 @@ func (s ProviderSchema) IsEmpty() bool {
 
 func (s ProviderSchema) ValidateProvider(data json.RawMessage) ([]meta.SchemaError, error) {
 	return utils.ValidateAgainstSchema(s.Provider, data)
+}
+
+// EffectiveSchema returns a copy of the provider schema with secret overrides applied.
+func (p ProviderType) EffectiveSchema() (ProviderSchema, error) {
+	if p.Schema.IsEmpty() || len(p.SecretOverrides) == 0 {
+		return p.Schema, nil
+	}
+	var root map[string]any
+	if err := json.Unmarshal(p.Schema.Provider, &root); err != nil {
+		return ProviderSchema{}, fmt.Errorf("decode provider schema: %w", err)
+	}
+	for _, override := range p.SecretOverrides {
+		pointer, err := jsonpointer.New(override)
+		if err != nil || pointer.IsEmpty() {
+			return ProviderSchema{}, fmt.Errorf("invalid secret override %q", override)
+		}
+		markSecretOverride(root, pointer.DecodedTokens())
+	}
+	effective, err := json.Marshal(root)
+	if err != nil {
+		return ProviderSchema{}, fmt.Errorf("encode provider schema: %w", err)
+	}
+	return ProviderSchema{Provider: effective}, nil
+}
+
+func markSecretOverride(schema map[string]any, tokens []string) {
+	if len(tokens) == 0 {
+		schema[SecretSchemaAttribute] = true
+		return
+	}
+	if tokens[0] != "*" {
+		properties, _ := schema["properties"].(map[string]any)
+		child, _ := properties[tokens[0]].(map[string]any)
+		if child != nil {
+			markSecretOverride(child, tokens[1:])
+		}
+		return
+	}
+	for _, child := range collectionSchemas(schema) {
+		markSecretOverride(child, tokens[1:])
+	}
+}
+
+func collectionSchemas(schema map[string]any) []map[string]any {
+	children := make([]map[string]any, 0, 2)
+	for _, keyword := range []string{"items", "additionalProperties"} {
+		if child, ok := schema[keyword].(map[string]any); ok {
+			children = append(children, child)
+		}
+	}
+	if prefixItems, ok := schema["prefixItems"].([]any); ok {
+		for _, item := range prefixItems {
+			if child, ok := item.(map[string]any); ok {
+				children = append(children, child)
+			}
+		}
+	}
+	return children
 }

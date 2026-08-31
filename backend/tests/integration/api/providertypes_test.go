@@ -48,11 +48,26 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeValidationFailed() {
 	s.assertError(resp, "validation")
 }
 
+func (s *ProviderTypeAPISuite) TestCreateProviderTypeRejectsInvalidSecretOverride() {
+	body := providerTypeCreateRequest{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"secret_key"},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
+}
+
 func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	body := providerTypeCreateRequest{
-		Name:    "aws",
-		Link:    "hashicorp/aws",
-		Version: "1.2.3",
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/secret_key"},
 	}
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
 	defer resp.Body.Close()
@@ -68,6 +83,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 	got := s.fetchProviderType(created.ID)
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
+	s.Equal([]string{"/secret_key"}, got.SecretOverrides)
 	gotSchema, err := json.Marshal(got.Schema)
 	s.Require().NoError(err)
 	s.JSONEq("{}", string(gotSchema))
@@ -76,11 +92,15 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	ctx := context.Background()
 	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
-		Name:    "aws",
-		Link:    "hashicorp/aws",
-		Version: "1.2.3",
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/secret_key"},
 		Schema: provider.ProviderSchema{
-			Provider: json.RawMessage(`{"title":"AWS"}`),
+			Provider: json.RawMessage(`{
+				"type":"object",
+				"properties":{"secret_key":{"type":"string"}}
+			}`),
 		},
 	})
 
@@ -88,8 +108,12 @@ func (s *ProviderTypeAPISuite) TestGetProviderTypeByID() {
 	s.Equal("aws", got.Name)
 	s.Equal("hashicorp/aws", got.Link)
 	s.Equal("1.2.3", got.Version)
+	s.Equal([]string{"/secret_key"}, got.SecretOverrides)
 	wantSchema, err := json.Marshal(provider.ProviderSchema{
-		Provider: json.RawMessage(`{"title":"AWS"}`),
+		Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{"secret_key":{"type":"string","x-secret":true}}
+		}`),
 	})
 	s.Require().NoError(err)
 	gotSchema, err := json.Marshal(got.Schema)
@@ -142,6 +166,39 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 	gotOld, err := json.Marshal(got.Schema)
 	s.Require().NoError(err)
 	s.JSONEq(string(wantOld), string(gotOld))
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateProviderTypeSecretOverrides() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/old"},
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{"secret_key":{"type":"string"}}
+		}`)},
+	})
+
+	overrides := []string{"/secret_key"}
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		providerTypeUpdateRequest{SecretOverrides: &overrides},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchProviderType(id)
+	s.Equal(overrides, got.SecretOverrides)
+	effectiveSchema, err := json.Marshal(got.Schema)
+	s.Require().NoError(err)
+	s.JSONEq(`{
+		"provider":{
+			"type":"object",
+			"properties":{"secret_key":{"type":"string","x-secret":true}}
+		}
+	}`, string(effectiveSchema))
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileLocked() {
@@ -203,6 +260,9 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 	s.True(secondPage.LastPage)
 	s.Equal(3, secondPage.Total)
 	s.Len(secondPage.Items, 1)
+	for _, item := range append(firstPage.Items, secondPage.Items...) {
+		s.Nil(item.SecretOverrides)
+	}
 }
 
 func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
@@ -224,13 +284,15 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
 }
 
 type providerTypeCreateRequest struct {
-	Name    string `json:"name"`
-	Link    string `json:"link"`
-	Version string `json:"version"`
+	Name            string   `json:"name"`
+	Link            string   `json:"link"`
+	Version         string   `json:"version"`
+	SecretOverrides []string `json:"secret_overrides,omitempty"`
 }
 
 type providerTypeUpdateRequest struct {
-	Version *string `json:"version,omitempty"`
+	Version         *string   `json:"version,omitempty"`
+	SecretOverrides *[]string `json:"secret_overrides,omitempty"`
 }
 
 type providerTypeCreateResponse struct {
@@ -240,15 +302,16 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID          int64                   `json:"id"`
-	Infra       jsonLink                `json:"infra"`
-	Name        string                  `json:"name"`
-	Link        string                  `json:"link"`
-	Version     string                  `json:"version"`
-	Schema      provider.ProviderSchema `json:"schema"`
-	LockedByJob *jsonLink               `json:"locked_by_job"`
-	CreatedAt   time.Time               `json:"created_at"`
-	UpdatedAt   time.Time               `json:"updated_at"`
+	ID              int64                   `json:"id"`
+	Infra           jsonLink                `json:"infra"`
+	Name            string                  `json:"name"`
+	Link            string                  `json:"link"`
+	Version         string                  `json:"version"`
+	Schema          provider.ProviderSchema `json:"schema"`
+	SecretOverrides []string                `json:"secret_overrides"`
+	LockedByJob     *jsonLink               `json:"locked_by_job"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {

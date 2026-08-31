@@ -187,3 +187,64 @@ func TestProviderUpdateValuesWithoutSchemaReplacesDocument(t *testing.T) {
 	require.NoError(t, p.UpdateValues(json.RawMessage(`{"new":true}`)))
 	assert.JSONEq(t, `{"new":true}`, string(p.Values))
 }
+
+func TestProviderSecretOverridesRedactAndPreserveValues(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{
+		Values: json.RawMessage(`{
+			"region":"old",
+			"token":"root-secret",
+			"credentials":{"username":"alice","password":"password"},
+			"endpoints":[{"name":"first","key":"one"}],
+			"accounts":{"prod":{"name":"production","token":"prod-secret"}}
+		}`),
+		Type: ProviderType{
+			Schema: ProviderSchema{Provider: json.RawMessage(`{
+				"type":"object",
+				"properties":{
+					"region":{"type":"string"},
+					"token":{"type":"string"},
+					"credentials":{"type":"object","properties":{
+						"username":{"type":"string"},"password":{"type":"string"}
+					}},
+					"endpoints":{"type":"array","items":{"type":"object","properties":{
+						"name":{"type":"string"},"key":{"type":"string"}
+					}}},
+					"accounts":{"type":"object","additionalProperties":{"type":"object","properties":{
+						"name":{"type":"string"},"token":{"type":"string"}
+					}}}
+				}
+			}`)},
+			SecretOverrides: []string{
+				"/token",
+				"/credentials/password",
+				"/endpoints/*/key",
+				"/accounts/*/token",
+			},
+		},
+	}
+
+	safe, err := p.GetSafeValues()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{
+		"region":"old",
+		"credentials":{"username":"alice"},
+		"endpoints":[{"name":"first"}],
+		"accounts":{"prod":{"name":"production"}}
+	}`, string(safe))
+
+	require.NoError(t, p.UpdateValues(json.RawMessage(`{
+		"region":"new",
+		"credentials":{"username":"bob"},
+		"endpoints":[{"name":"updated"}],
+		"accounts":{"prod":{"name":"updated"}}
+	}`)))
+	assert.JSONEq(t, `{
+		"region":"new",
+		"token":"root-secret",
+		"credentials":{"username":"bob","password":"password"},
+		"endpoints":[{"name":"updated","key":"one"}],
+		"accounts":{"prod":{"name":"updated","token":"prod-secret"}}
+	}`, string(p.Values))
+}

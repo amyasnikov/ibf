@@ -32,14 +32,15 @@ func (s *ProviderAPISuite) SetupTest() {
 	s.teamID = s.createTeam()
 	s.infraID = s.createInfra("core")
 	s.providerTypeID = s.createProviderType(provider.ProviderType{
-		Name:    "aws",
-		Link:    "hashicorp/aws",
-		Version: "1.2.3",
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/token"},
 		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
 			"type":"object",
 			"properties":{
 				"region":{"type":"string"},
-				"token":{"type":"string","x-secret":true}
+				"token":{"type":"string"}
 			}
 		}`)},
 	})

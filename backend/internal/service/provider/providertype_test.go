@@ -71,14 +71,16 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	)
 
 	res, err := svc.Create(ctx, providerSuperuserCaller, 3, ProviderTypeCreateRequest{
-		Name:    "aws",
-		Link:    "hashicorp/aws",
-		Version: "1.2.3",
+		Name:            "aws",
+		Link:            "hashicorp/aws",
+		Version:         "1.2.3",
+		SecretOverrides: []string{"/secret_key"},
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(11), res.ID)
 	assert.Equal(t, int64(3), res.Infra.ID)
 	assert.Equal(t, "aws", created.Name)
+	assert.Equal(t, []string{"/secret_key"}, created.SecretOverrides)
 	assert.Equal(t, int64(11), lockedEntityID)
 	assert.Equal(t, int64(99), lockedJobID)
 	assert.Equal(t, meta.Link{ID: 1, Name: "admin"}, capturedStarter)
@@ -153,10 +155,14 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	repo := fakeProviderTypeRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 			return meta.NewMeta(domainprovider.ProviderType{
-				ID:      id,
-				Name:    "aws",
-				Link:    "hashicorp/aws",
-				Version: "1.2.3",
+				ID:              id,
+				Name:            "aws",
+				Link:            "hashicorp/aws",
+				Version:         "1.2.3",
+				SecretOverrides: []string{"/secret_key"},
+				Schema: domainprovider.ProviderSchema{Provider: []byte(
+					`{"type":"object","properties":{"secret_key":{"type":"string"}}}`,
+				)},
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
@@ -195,6 +201,11 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, anyGranteeCalled)
 	assert.Equal(t, int64(5), res.ID)
+	assert.Equal(t, []string{"/secret_key"}, res.SecretOverrides)
+	assert.JSONEq(t, `{
+		"type":"object",
+		"properties":{"secret_key":{"type":"string","x-secret":true}}
+	}`, string(res.Schema.Provider))
 }
 
 func TestProviderTypeService_CreatePropagatesJobRunnerError(t *testing.T) {
@@ -271,17 +282,61 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	)
 
 	version := "1.2.4"
-	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{Version: &version})
+	overrides := []string{"/secret_key"}
+	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{
+		Version:         &version,
+		SecretOverrides: &overrides,
+	})
 	assert.NoError(t, err)
 	assert.Equal(t, "1.2.4", updated.Version)
+	assert.Equal(t, overrides, updated.SecretOverrides)
 	assert.Equal(
 		t,
-		[]repository.ProviderTypeField{repository.ProviderTypeFieldVersion},
+		[]repository.ProviderTypeField{
+			repository.ProviderTypeFieldVersion,
+			repository.ProviderTypeFieldSecretOverrides,
+		},
 		updatedPTFields,
 	)
 	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
 	}
+}
+
+func TestProviderTypeService_UpdateSecretOverridesDoesNotScheduleSchemaSync(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var updated domainprovider.ProviderType
+	var updatedFields []repository.ProviderTypeField
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				SecretOverrides: []string{"/old"},
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+		},
+		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
+			updated = pt
+			updatedFields = fields
+			return nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		fakeWithProviderTypeUoW(uow, nil),
+		fakeWithProviderTypeUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	overrides := []string{}
+	err := svc.Update(ctx, providerSuperuserCaller, 5, ProviderTypeUpdateRequest{SecretOverrides: &overrides})
+	require.NoError(t, err)
+	assert.Empty(t, updated.SecretOverrides)
+	assert.Equal(t, []repository.ProviderTypeField{
+		repository.ProviderTypeFieldSecretOverrides,
+	}, updatedFields)
 }
 
 func TestProviderTypeService_UpdateRejectsWhenLocked(t *testing.T) {
@@ -489,11 +544,12 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.NewMeta(domainprovider.ProviderType{
-					ID:          id,
-					Name:        "aws",
-					Link:        "hashicorp/aws",
-					Version:     "1.2.3",
-					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
+					ID:              id,
+					Name:            "aws",
+					Link:            "hashicorp/aws",
+					Version:         "1.2.3",
+					SecretOverrides: []string{"/secret_key"},
+					LockedByJob:     meta.Link{ID: providerSchemaSyncJobID},
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
 				), nil
@@ -530,6 +586,7 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
+	assert.Equal(t, []string{"/secret_key"}, updatedPT.SecretOverrides)
 	assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldSchema}, updatedPTFields)
 	assert.Equal(t, int64(5), clearedEntityID)
 	assert.Equal(t, providerSchemaSyncJobID, clearedJobID)

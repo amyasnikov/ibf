@@ -93,6 +93,9 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 		repository.ProviderTypeFieldSchema: withNilError(
 			func(pt domainprovider.ProviderType) any { return schemaBytes(pt.Schema) },
 		),
+		repository.ProviderTypeFieldSecretOverrides: withNilError(
+			func(pt domainprovider.ProviderType) any { return pt.SecretOverrides },
+		),
 	},
 }
 

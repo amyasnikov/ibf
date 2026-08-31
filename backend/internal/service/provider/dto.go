@@ -23,9 +23,10 @@ func (a *ProviderTypeSchemaSyncArgs) SetJobID(id int64) {
 }
 
 type ProviderTypeCreateRequest struct {
-	Name    string `json:"name"    binding:"required"`
-	Link    string `json:"link"    binding:"required"`
-	Version string `json:"version" binding:"required"`
+	Name            string   `json:"name"             binding:"required"`
+	Link            string   `json:"link"             binding:"required"`
+	Version         string   `json:"version"          binding:"required"`
+	SecretOverrides []string `json:"secret_overrides"`
 }
 
 type ProviderTypeCreateResponse struct {
@@ -35,7 +36,8 @@ type ProviderTypeCreateResponse struct {
 }
 
 type ProviderTypeUpdateRequest struct {
-	Version *string `json:"version"`
+	Version         *string   `json:"version"`
+	SecretOverrides *[]string `json:"secret_overrides"`
 }
 
 type ProviderCreateRequest struct {
@@ -82,5 +84,6 @@ type ProviderTypeBrief struct {
 
 type ProviderType struct {
 	ProviderTypeBrief
-	Schema domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
+	Schema          domainprovider.ProviderSchema `json:"schema" swaggertype:"object"`
+	SecretOverrides []string                      `json:"secret_overrides"`
 }

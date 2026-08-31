@@ -84,9 +84,10 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, provider.ProviderType{
-			Name:    "aws",
-			Link:    "hashicorp/aws",
-			Version: "1.2.3",
+			Name:            "aws",
+			Link:            "hashicorp/aws",
+			Version:         "1.2.3",
+			SecretOverrides: []string{"/secret_key"},
 			Schema: provider.ProviderSchema{
 				Provider: json.RawMessage(`{"title":"AWS"}`),
 			},
@@ -99,6 +100,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		s.Equal("aws", got.Obj.Name)
 		s.Equal("hashicorp/aws", got.Obj.Link)
 		s.Equal("1.2.3", got.Obj.Version)
+		s.Equal([]string{"/secret_key"}, got.Obj.SecretOverrides)
 		wantSchema, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS"}`),
 		})
@@ -166,12 +168,14 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		updated.Schema = provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		}
+		updated.SecretOverrides = []string{"/token"}
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
+		s.Equal([]string{"/token"}, got.Obj.SecretOverrides)
 		wantUpd, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		})

@@ -3,6 +3,8 @@ package provider
 import (
 	"regexp"
 
+	"github.com/go-openapi/jsonpointer"
+
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
@@ -14,12 +16,13 @@ var (
 )
 
 type ProviderType struct {
-	ID          int64
-	Name        string
-	Link        string
-	Version     string
-	Schema      ProviderSchema
-	LockedByJob meta.Link
+	ID              int64
+	Name            string
+	Link            string
+	Version         string
+	Schema          ProviderSchema
+	SecretOverrides []string
+	LockedByJob     meta.Link
 }
 
 func (p ProviderType) GetID() int64             { return p.ID }
@@ -54,6 +57,18 @@ func (p *ProviderType) Validate() error {
 
 	if p.Schema.IsEmpty() {
 		p.Schema = EmptyProviderSchema
+	}
+	if p.SecretOverrides == nil {
+		p.SecretOverrides = []string{}
+	}
+	for _, override := range p.SecretOverrides {
+		pointer, err := jsonpointer.New(override)
+		if err != nil || pointer.IsEmpty() {
+			errs.AddError(meta.NewFieldError(
+				"secret_overrides",
+				"must contain non-root JSON Pointers",
+			))
+		}
 	}
 	return errs.Err()
 }
