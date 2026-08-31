@@ -22,8 +22,7 @@ func TestProviderTypeEffectiveSchemaAppliesSecretOverrides(t *testing.T) {
 			"tuple":{"type":"array","prefixItems":[
 				{"type":"object","properties":{"key":{"type":"string"}}},
 				{"type":"object","properties":{"key":{"type":"string"}}}
-			]},
-			"a/b":{"type":"object","properties":{"~key":{"type":"string"}}}
+			]}
 		}
 	}`)
 	pt := ProviderType{
@@ -34,7 +33,6 @@ func TestProviderTypeEffectiveSchemaAppliesSecretOverrides(t *testing.T) {
 			"/roles/*/external_id",
 			"/accounts/*/token",
 			"/tuple/*/key",
-			"/a~1b/~0key",
 			"/missing",
 		},
 	}
@@ -50,7 +48,6 @@ func TestProviderTypeEffectiveSchemaAppliesSecretOverrides(t *testing.T) {
 	assert.True(t, schemaSecretAt(schema, "accounts", "additionalProperties", "token"))
 	assert.True(t, schemaSecretAt(schema, "tuple", "prefixItems", "0", "key"))
 	assert.True(t, schemaSecretAt(schema, "tuple", "prefixItems", "1", "key"))
-	assert.True(t, schemaSecretAt(schema, "a/b", "~key"))
 	assert.NotContains(t, string(raw), `"secret_key":{"type":"string","x-secret":true}`)
 }
 

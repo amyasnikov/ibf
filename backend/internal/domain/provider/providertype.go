@@ -58,19 +58,27 @@ func (p *ProviderType) Validate() error {
 	if p.Schema.IsEmpty() {
 		p.Schema = EmptyProviderSchema
 	}
-	if p.SecretOverrides == nil {
-		p.SecretOverrides = []string{}
-	}
+	errs.AddError(p.validateSecretOverrides())
+	return errs.Err()
+}
+
+func (p *ProviderType) validateSecretOverrides() error {
 	for _, override := range p.SecretOverrides {
 		pointer, err := jsonpointer.New(override)
 		if err != nil || pointer.IsEmpty() {
-			errs.AddError(meta.NewFieldError(
+			return meta.NewFieldError(
 				"secret_overrides",
 				"must contain non-root JSON Pointers",
-			))
+			)
+		}
+		if tokens := pointer.DecodedTokens(); tokens[len(tokens)-1] == "*" {
+			return meta.NewFieldError(
+				"secret_overrides",
+				"JSON pointer cannot end with *",
+			)
 		}
 	}
-	return errs.Err()
+	return nil
 }
 
 func validateProviderSource(source string) error {
