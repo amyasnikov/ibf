@@ -21,6 +21,7 @@ type ProviderType struct {
 	Link            string
 	Version         string
 	Schema          ProviderSchema
+	effectiveSchema ProviderSchema
 	SecretOverrides []string
 	LockedByJob     meta.Link
 }
