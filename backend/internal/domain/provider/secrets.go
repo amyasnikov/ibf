@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 // GetSafeValues returns provider values with schema-marked secrets omitted.
@@ -24,6 +27,25 @@ func (p Provider) GetSafeValues() (json.RawMessage, error) {
 	}
 	safe, _ := removeSecrets(schema, values)
 	return json.Marshal(safe)
+}
+
+// GetDefinedSecrets returns JSON Pointers to non-null schema-marked secrets.
+func (p Provider) GetDefinedSecrets() ([]string, error) {
+	effective, err := p.Type.EffectiveSchema()
+	if err != nil {
+		return nil, err
+	}
+	result := []string{}
+	if effective.IsEmpty() {
+		return result, nil
+	}
+	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
+	if err != nil {
+		return nil, err
+	}
+	collectDefinedSecrets(schema, values, nil, &result)
+	slices.Sort(result)
+	return result, nil
 }
 
 // UpdateValues replaces provider values while preserving omitted schema-marked secrets.
@@ -97,6 +119,40 @@ func removeSecrets(schema map[string]any, value any) (any, bool) {
 	default:
 		return value, false
 	}
+}
+
+func collectDefinedSecrets(schema map[string]any, value any, path []string, result *[]string) {
+	if isSecret(schema) {
+		if value != nil {
+			*result = append(*result, jsonPointer(path))
+		}
+		return
+	}
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, item := range typed {
+			if childSchema := schemaForObjectKey(schema, key); childSchema != nil {
+				collectDefinedSecrets(childSchema, item, append(path, key), result)
+			}
+		}
+	case []any:
+		for index, item := range typed {
+			if childSchema := listValueSchema(schema, index); childSchema != nil {
+				collectDefinedSecrets(childSchema, item, append(path, strconv.Itoa(index)), result)
+			}
+		}
+	}
+}
+
+func jsonPointer(tokens []string) string {
+	if len(tokens) == 0 {
+		return ""
+	}
+	escaped := make([]string, len(tokens))
+	for index, token := range tokens {
+		escaped[index] = strings.ReplaceAll(strings.ReplaceAll(token, "~", "~0"), "/", "~1")
+	}
+	return "/" + strings.Join(escaped, "/")
 }
 
 func removeObjectSecrets(schema, value map[string]any) map[string]any {

@@ -31,6 +31,17 @@ func (s ProviderSchema) ValidateProvider(data json.RawMessage) ([]meta.SchemaErr
 
 // EffectiveSchema returns a copy of the provider schema with secret overrides applied.
 func (p ProviderType) EffectiveSchema() (ProviderSchema, error) {
+	if p.effectiveSchema.IsEmpty() {
+		schema, err := p.calcEffectiveSchema()
+		if err != nil {
+			return ProviderSchema{}, nil
+		}
+		p.effectiveSchema = schema
+	}
+	return p.effectiveSchema, nil
+}
+
+func (p ProviderType) calcEffectiveSchema() (ProviderSchema, error) {
 	if p.Schema.IsEmpty() || len(p.SecretOverrides) == 0 {
 		return p.Schema, nil
 	}
