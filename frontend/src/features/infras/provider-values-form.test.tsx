@@ -47,11 +47,13 @@ function change(selector: string, value: string) {
 }
 
 function Harness({
+  definedSecrets,
   initial = {},
   mode = 'create',
   onChange = vi.fn(),
   schema,
 }: {
+  definedSecrets?: string[];
   initial?: Record<string, unknown>;
   mode?: 'create' | 'edit' | 'read';
   onChange?: (value: Record<string, unknown>) => void;
@@ -60,6 +62,7 @@ function Harness({
   const [value, setValue] = useState(initial);
   return (
     <ProviderValuesForm
+      definedSecrets={definedSecrets}
       mode={mode}
       onChange={(next) => {
         setValue(next);
@@ -127,7 +130,7 @@ describe('ProviderValuesForm', () => {
     );
 
     expect(container.querySelector('input')?.getAttribute('placeholder')).toBe(
-      'Leave blank to keep existing',
+      'Enter a value',
     );
     change('input', 'replacement');
     expect(onChange).toHaveBeenLastCalledWith({ token: 'replacement' });
@@ -141,17 +144,41 @@ describe('ProviderValuesForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ token: null });
   });
 
-  it('does not render returned secret values', () => {
+  it('explains how to replace a defined secret', () => {
+    act(() =>
+      root.render(
+        <Harness
+          definedSecrets={['/token']}
+          mode="edit"
+          schema={{
+            type: 'object',
+            properties: { token: { type: 'string', 'x-secret': true } },
+          }}
+        />,
+      ),
+    );
+
+    expect(container.querySelector('input')?.getAttribute('placeholder')).toBe(
+      'Enter a new value to overwrite; leave blank to keep existing',
+    );
+  });
+
+  it('shows whether secrets are defined without rendering their values', () => {
     const schema: ProviderValueSchema = {
       type: 'object',
       properties: {
         token: { type: 'string', 'x-secret': true },
         credentials: { type: 'object', 'x-secret': true },
+        config: {
+          type: 'object',
+          properties: { password: { type: 'string', 'x-secret': true } },
+        },
       },
     };
     act(() =>
       root.render(
         <Harness
+          definedSecrets={['/config/password', '/token']}
           initial={{
             token: 'hidden-token',
             credentials: { key: 'hidden-key' },
@@ -164,5 +191,8 @@ describe('ProviderValuesForm', () => {
 
     expect(container.textContent).not.toContain('hidden-token');
     expect(container.textContent).not.toContain('hidden-key');
+    expect(container.textContent).toContain('Defined');
+    expect(container.textContent).toContain('Not set');
+    expect(container.textContent).toContain('At least one is defined.');
   });
 });

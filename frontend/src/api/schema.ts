@@ -3446,6 +3446,7 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_service_block.Block": {
             block_template?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             created_at?: string;
+            defined_secrets?: string[];
             id?: number;
             name?: string;
             requires_validation?: boolean;
@@ -3752,6 +3753,7 @@ export interface components {
         };
         "github_com_amyasnikov_iacinator_internal_service_provider.Provider": {
             created_at?: string;
+            defined_secrets?: string[];
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;

@@ -130,6 +130,10 @@ function SecretBadge() {
   );
 }
 
+function secretPath(name: string) {
+  return `/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+}
+
 function ScalarControl({
   id,
   mode,
@@ -137,6 +141,7 @@ function ScalarControl({
   onChange,
   required,
   schema,
+  secretDefined,
   value,
 }: {
   id: string;
@@ -145,13 +150,16 @@ function ScalarControl({
   onChange: (value: unknown) => void;
   required: boolean;
   schema: ProviderValueSchema;
+  secretDefined: boolean;
   value: unknown;
 }) {
   const [showSecret, setShowSecret] = useState(false);
 
   if (mode === 'read') {
     return schema['x-secret'] ? (
-      <p className="text-sm font-medium text-amber-800">Hidden</p>
+      <p className="text-sm font-medium text-amber-800">
+        {secretDefined ? 'Defined' : 'Not set'}
+      </p>
     ) : (
       <p
         className={
@@ -214,7 +222,11 @@ function ScalarControl({
         id={id}
         onChange={(event) => onChange(event.target.value || undefined)}
         placeholder={
-          secret && mode === 'edit' ? 'Leave blank to keep existing' : undefined
+          secret && mode === 'edit'
+            ? secretDefined
+              ? 'Enter a new value to overwrite; leave blank to keep existing'
+              : 'Enter a value'
+            : undefined
         }
         required={required && mode === 'create'}
         type={secret && !showSecret ? 'password' : 'text'}
@@ -246,6 +258,8 @@ function ComplexControl({
   onValidityChange,
   required,
   schema,
+  secretDefined,
+  nestedSecretsDefined,
   value,
 }: {
   id: string;
@@ -255,6 +269,8 @@ function ComplexControl({
   onValidityChange: (valid: boolean) => void;
   required: boolean;
   schema: ProviderValueSchema;
+  secretDefined: boolean;
+  nestedSecretsDefined: boolean;
   value: unknown;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
@@ -307,13 +323,15 @@ function ComplexControl({
         </div>
       ) : null}
       {hidden && mode === 'read' ? (
-        <p className="text-sm font-medium text-amber-800">Hidden</p>
+        <p className="text-sm font-medium text-amber-800">
+          {secretDefined ? 'Defined' : 'Not set'}
+        </p>
       ) : hidden ? (
         <div className="rounded-md border border-slate-300 bg-slate-50 p-4">
           <p className="text-sm text-slate-600">
             {value === null
               ? 'This secret value will be cleared when saved.'
-              : mode === 'edit'
+              : mode === 'edit' && secretDefined
                 ? 'Leave unchanged to keep the existing secret value.'
                 : 'Enter this secret value as YAML.'}
           </p>
@@ -323,7 +341,8 @@ function ComplexControl({
               onClick={() => setEditingSecret(true)}
               type="button"
             >
-              Enter {mode === 'edit' ? 'replacement' : 'secret'}
+              Enter{' '}
+              {mode === 'edit' && secretDefined ? 'replacement' : 'secret'}
             </button>
           ) : null}
         </div>
@@ -357,7 +376,10 @@ function ComplexControl({
       {containsSecret(schema) && !secret ? (
         <p className="mt-1.5 text-xs text-slate-500">
           Nested secret values are omitted from responses and preserved when
-          omitted.
+          omitted.{' '}
+          {nestedSecretsDefined
+            ? 'At least one is defined.'
+            : 'None are defined.'}
         </p>
       ) : null}
       <Modal
@@ -375,12 +397,14 @@ function ComplexControl({
 }
 
 export function ProviderValuesForm({
+  definedSecrets = [],
   mode,
   onChange,
   onValidityChange,
   schema,
   value,
 }: {
+  definedSecrets?: string[];
   mode: Mode;
   onChange?: (value: ProviderValues) => void;
   onValidityChange?: (valid: boolean) => void;
@@ -391,6 +415,10 @@ export function ProviderValuesForm({
   const values = providerValues(value);
   const fields = useMemo(() => sortedProperties(schema), [schema]);
   const required = useMemo(() => new Set(schema.required ?? []), [schema]);
+  const definedSecretPaths = useMemo(
+    () => new Set(definedSecrets),
+    [definedSecrets],
+  );
   const [fieldValidity, setFieldValidity] = useState<Record<string, boolean>>(
     {},
   );
@@ -425,6 +453,11 @@ export function ProviderValuesForm({
     const secret = fieldSchema['x-secret'] === true;
     const complex = !isScalar(fieldSchema);
     const filled = hasValue(values[name]);
+    const path = secretPath(name);
+    const secretDefined = definedSecretPaths.has(path);
+    const nestedSecretsDefined = [...definedSecretPaths].some((secretPath) =>
+      secretPath.startsWith(`${path}/`),
+    );
     return (
       <div
         className={
@@ -464,6 +497,8 @@ export function ProviderValuesForm({
             }
             required={requiredField}
             schema={fieldSchema}
+            secretDefined={secretDefined}
+            nestedSecretsDefined={nestedSecretsDefined}
             value={values[name]}
           />
         ) : (
@@ -474,6 +509,7 @@ export function ProviderValuesForm({
             onChange={(next) => setValue(name, next)}
             required={requiredField}
             schema={fieldSchema}
+            secretDefined={secretDefined}
             value={values[name]}
           />
         )}

@@ -729,6 +729,7 @@ function ProviderEditor({
         ) : null}
         {schema ? (
           <ProviderValuesForm
+            definedSecrets={initial?.defined_secrets}
             mode={initial ? 'edit' : 'create'}
             onChange={setValues}
             onValidityChange={setValid}
@@ -1066,6 +1067,7 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
                 ) : null}
                 {providerSchema ? (
                   <ProviderValuesForm
+                    definedSecrets={provider.defined_secrets}
                     mode="read"
                     schema={providerSchema}
                     value={provider.values ?? {}}

@@ -351,6 +351,7 @@ Block create/edit:
 - Name is always editable unless locked by permissions.
 - Values are generated from `form_fields`.
 - Save relies on backend validation and then reloads the block/scope data.
+- Secret fields show whether the saved value is defined without disclosing it.
 
 Generated field controls:
 
@@ -794,10 +795,11 @@ Create/edit fields:
   - saving is disabled until the selected provider type has a usable synced schema.
 - Provider attributes marked as secrets by the synced schema are omitted from read responses. On update, omitted
   secrets are preserved, supplied secrets are replaced, and `null` clears an optional secret. Secret controls are
-  empty on edit, explain that blank preserves the stored value, and allow optional secrets to be explicitly cleared.
+  empty on edit, explain that new input overwrites and blank input preserves when a value is defined, and allow
+  optional secrets to be explicitly cleared.
 
-The provider detail values panel uses the same schema-based layout in read-only mode. It identifies secret fields but
-does not imply whether an omitted secret currently has a stored value.
+The provider detail values panel uses the same schema-based layout in read-only mode. It identifies secret fields and
+shows whether each visible secret, or any nested secret, is defined without disclosing its value.
 
 ## Jobs
 

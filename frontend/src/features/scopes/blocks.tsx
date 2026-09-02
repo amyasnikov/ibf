@@ -69,6 +69,10 @@ function RequiredMark() {
   return <span className="text-red-600"> *</span>;
 }
 
+function secretPath(name: string) {
+  return `/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+}
+
 async function loadRelationOptions(
   props: RelationPickerProps,
   query: string,
@@ -151,6 +155,7 @@ function FieldControl({
   onChange,
   scopeId,
   secretEdit,
+  secretDefined,
   value,
 }: {
   currentBlockId?: number;
@@ -161,6 +166,7 @@ function FieldControl({
   onChange: (value: unknown) => void;
   scopeId: number;
   secretEdit: boolean;
+  secretDefined: boolean;
   value: unknown;
 }) {
   const [showSecret, setShowSecret] = useState(false);
@@ -193,6 +199,13 @@ function FieldControl({
             if (!event.target.value) setShowSecret(false);
             onChange(event.target.value || undefined);
           }}
+          placeholder={
+            secretEdit
+              ? secretDefined
+                ? 'Enter a new value to overwrite; leave blank to keep existing'
+                : 'Enter a value'
+              : undefined
+          }
           required={required}
           type={showSecret ? 'text' : 'password'}
           value={typeof value === 'string' ? value : ''}
@@ -463,6 +476,9 @@ function BlockFormDialog({
               secretEdit && values[field.name] === undefined
                 ? undefined
                 : blockFieldValue(field, values);
+            const secretDefined = block?.defined_secrets?.includes(
+              secretPath(field.name),
+            );
             const message = validationMessage(save.error, field.name);
             const fieldId = `block-field-${field.name}`;
             return (
@@ -477,24 +493,34 @@ function BlockFormDialog({
                     </span>
                   ) : null}
                 </label>
-                <div>
-                  <FieldControl
-                    currentBlockId={block?.id}
-                    disabled={internal || fieldsDisabled}
-                    field={field}
+                {readOnly && field.secret ? (
+                  <input
+                    className="icn-input text-amber-800"
+                    disabled
                     id={fieldId}
-                    infraId={infraId}
-                    onChange={(next) =>
-                      setValues((current) => ({
-                        ...current,
-                        [field.name]: next,
-                      }))
-                    }
-                    scopeId={scopeId}
-                    secretEdit={secretEdit}
-                    value={value}
+                    value={secretDefined ? 'Defined' : 'Not set'}
                   />
-                </div>
+                ) : (
+                  <div>
+                    <FieldControl
+                      currentBlockId={block?.id}
+                      disabled={internal || fieldsDisabled}
+                      field={field}
+                      id={fieldId}
+                      infraId={infraId}
+                      onChange={(next) =>
+                        setValues((current) => ({
+                          ...current,
+                          [field.name]: next,
+                        }))
+                      }
+                      scopeId={scopeId}
+                      secretEdit={secretEdit}
+                      secretDefined={secretDefined === true}
+                      value={value}
+                    />
+                  </div>
+                )}
                 {secretEdit && field.mode === 'optional' && !internal ? (
                   <button
                     className="icn-button-secondary mt-2"
