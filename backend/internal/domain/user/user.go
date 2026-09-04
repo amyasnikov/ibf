@@ -12,12 +12,20 @@ var emailRegexp = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA
 
 const bcryptCost = bcrypt.DefaultCost
 
+type IdentitySource string
+
+var (
+	IdentitySourceLocal IdentitySource = "local"
+	IdentitySourceLDAP  IdentitySource = "LDAP"
+)
+
 type User struct {
-	ID           int64
-	Username     string
-	Email        string
-	PasswordHash string
-	IsSuperuser  bool
+	ID             int64
+	Username       string
+	Email          string
+	PasswordHash   string
+	IsSuperuser    bool
+	IdentitySource IdentitySource
 }
 
 func (u User) GetName() string { return u.Username }
