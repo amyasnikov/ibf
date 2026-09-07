@@ -186,8 +186,8 @@ type fakeTeamRepo struct {
 	getDeletePreviewFunc      func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                func(ctx context.Context, id int64) error
 	getMembersFunc            func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
-	addMembersFunc            func(ctx context.Context, teamID int64, userIDs []int64) error
-	removeMembersFunc         func(ctx context.Context, teamID int64, userIDs []int64) error
+	addMembersFunc            func(ctx context.Context, memberships []repository.TeamMembership) error
+	removeMembersFunc         func(ctx context.Context, memberships []repository.TeamMembership) error
 	getTeamLinksByUserIDsFunc func(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
 }
 
@@ -259,16 +259,16 @@ func (f fakeTeamRepo) GetMembers(ctx context.Context, teamID int64) ([]meta.With
 	panic("GetMembers not implemented")
 }
 
-func (f fakeTeamRepo) AddMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeTeamRepo) AddMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	if f.addMembersFunc != nil {
-		return f.addMembersFunc(ctx, teamID, userIDs)
+		return f.addMembersFunc(ctx, memberships)
 	}
 	panic("AddMembers not implemented")
 }
 
-func (f fakeTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeTeamRepo) RemoveMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	if f.removeMembersFunc != nil {
-		return f.removeMembersFunc(ctx, teamID, userIDs)
+		return f.removeMembersFunc(ctx, memberships)
 	}
 	panic("RemoveMembers not implemented")
 }

@@ -18,7 +18,6 @@ type AuthService struct {
 	withUoW              withAuthUoW
 	withUoWTX            withAuthUoW
 	withIdentityProvider withIdentityProvider
-	idSyncer             identitySyncer
 }
 
 func NewAuthService(withReadUoW, withWriteUoW withAuthUoW) *AuthService {
@@ -92,7 +91,7 @@ func (s *AuthService) loginIDPExisting(
 	if err != nil {
 		return meta.WithMeta[user.User]{}, err
 	}
-	if err := s.idSyncer.UpdateUser(ctx, &metaUser, identity, uow); err != nil {
+	if err := syncExistinguser(ctx, &metaUser, identity, uow); err != nil {
 		return meta.WithMeta[user.User]{}, err
 	}
 	return metaUser, nil
@@ -107,7 +106,7 @@ func (s *AuthService) loginIDPNewUser(
 	if err != nil {
 		return meta.WithMeta[user.User]{}, err
 	}
-	return s.idSyncer.CreateUser(ctx, identity, uow)
+	return syncNewUser(ctx, identity, uow)
 
 }
 

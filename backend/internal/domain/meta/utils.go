@@ -11,14 +11,15 @@ func NoMeta[T any](objs []WithMeta[T]) []T {
 }
 
 func ValidateFieldLength(fieldName, value string, minLength, maxLength int) error {
-	if len(value) < minLength {
+	if value == "" && minLength > 0 {
+		return 	NewFieldError(fieldName, "field is required")
+	}
+	runes := []rune(value)
+	if len(runes) < minLength {
 		msg := fmt.Sprintf("field must be at least %d characters", minLength)
-		if value == "" {
-			msg = "field is required"
-		}
 		return NewFieldError(fieldName, msg)
 	}
-	if len(value) > maxLength {
+	if len(runes) > maxLength {
 		return NewFieldError(
 			fieldName,
 			fmt.Sprintf("field must be less than %d characters", maxLength),

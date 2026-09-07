@@ -24,3 +24,6 @@
 ## Open questions
 * Is there an option to specify a list of allowed providers in a block template? - no, need to add
 
+
+## Refactoring
+* QueryOption uses field names as strings which is not quite accurate. We already have string constants for every field, we should use them instead of just strings.

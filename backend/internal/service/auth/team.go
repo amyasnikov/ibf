@@ -8,6 +8,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/utils"
 )
 
 type TeamService struct {
@@ -191,7 +192,7 @@ func (s *TeamService) AddMembers(
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err
 		}
-		return uow.TeamRepo().AddMembers(ctx, teamID, request.UserIDs)
+		return uow.TeamRepo().AddMembers(ctx, userIDsToTeamMembership(teamID, request.UserIDs))
 	})
 }
 
@@ -208,7 +209,7 @@ func (s *TeamService) RemoveMembers(
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err
 		}
-		return uow.TeamRepo().RemoveMembers(ctx, teamID, request.UserIDs)
+		return uow.TeamRepo().RemoveMembers(ctx, userIDsToTeamMembership(teamID, request.UserIDs))
 	})
 }
 
@@ -228,4 +229,13 @@ func mapTeamDTOs(items []meta.WithMeta[team.Team]) []TeamDTO {
 		res = append(res, mapTeamDTO(item))
 	}
 	return res
+}
+
+func userIDsToTeamMembership(teamID int64, userIDs []int64) []repository.TeamMembership {
+	return utils.ConvertSlice(userIDs, func (uid int64) repository.TeamMembership {
+		return repository.TeamMembership{
+			UserID: uid,
+			TeamID: teamID,
+		}
+	})
 }
