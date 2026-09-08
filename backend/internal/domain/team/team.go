@@ -1,25 +1,25 @@
 package team
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"regexp"
-	"time"
+
+	"github.com/gosimple/slug"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/gosimple/slug"
 )
 
 var shortNameRegexp = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 
 type Team struct {
-	ID        int64
-	ShortName string
-	FullName  string
+	ID             int64
+	ShortName      string
+	FullName       string
 	IdentitySource user.IdentitySource
-	ExternalID string
+	ExternalID     string
 }
 
 func (t Team) GetID() int64             { return t.ID }
@@ -41,8 +41,8 @@ func (t *Team) Validate() error {
 }
 
 func (t *Team) validateShortName() error {
-	min, max := t.shortNameLimits()
-	if err := meta.ValidateFieldLength("short_name", t.ShortName, min, max); err != nil {
+	minLength, maxLength := t.shortNameLimits()
+	if err := meta.ValidateFieldLength("short_name", t.ShortName, minLength, maxLength); err != nil {
 		return err
 	}
 	if t.ShortName != "" && !shortNameRegexp.MatchString(t.ShortName) {
@@ -62,14 +62,14 @@ func (t *Team) shortNameLimits() (int, int) {
 func (t *Team) ConvertToShortName(name string) {
 	shortName := []rune(slug.Make(name))
 	minL, maxL := t.shortNameLimits()
-	if minL <= len(shortName) && len(shortName) <= maxL {
+	if t.ExternalID == "" && minL <= len(shortName) && len(shortName) <= maxL {
 		t.ShortName = string(shortName)
-		return	
+		return
 	}
-	digest := md5.Sum([]byte(name + time.Now().String()))
+	digest := sha256.Sum256([]byte(t.ExternalID))
 	suffix := base64.StdEncoding.EncodeToString(digest[:5])[:5]
 	if len(shortName) < minL {
-		t.ShortName = suffix
+		t.ShortName = "t-" + suffix
 		return
 	}
 	t.ShortName = fmt.Sprintf("%s-%s", string(shortName[:min(maxL-6, len(shortName))]), suffix)

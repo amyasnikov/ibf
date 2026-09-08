@@ -46,22 +46,21 @@ type TeamRepository interface {
 	BulkCreate(ctx context.Context, teams []team.Team) error
 }
 
-
 func WithIdentitySource(source user.IdentitySource) QueryOption {
 	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{
 			Field: "identity_source",
-			Op: OpEq,
+			Op:    OpEq,
 			Value: string(source),
 		})
 	}
 }
 
 func WithExternalGroups(groupIDs []string) QueryOption {
-	return func (qs *QuerySpec) {
+	return func(qs *QuerySpec) {
 		qs.Filters = append(qs.Filters, Filter{
 			Field: "external_id",
-			Op: OpIn,
+			Op:    OpIn,
 			Value: groupIDs,
 		})
 	}

@@ -36,9 +36,10 @@ func (s *UserService) Create(
 	}
 	e = s.withUoWTX(ctx, func(uow UserUoW) error {
 		u := user.User{
-			Username:    request.Username,
-			Email:       request.Email,
-			IsSuperuser: request.IsSuperuser,
+			Username:       request.Username,
+			Email:          request.Email,
+			IsSuperuser:    request.IsSuperuser,
+			IdentitySource: user.IdentitySourceLocal,
 		}
 		if err := u.SetPassword(request.Password); err != nil {
 			return err

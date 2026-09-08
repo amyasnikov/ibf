@@ -1,5 +1,10 @@
 # API Design
 
+## LDAP settings
+
+`GET /api/v1/settings` and `PATCH /api/v1/settings` are restricted to superusers. PATCH requests recursively merge
+nested LDAP settings. The LDAP bind password is accepted on update but is never returned by the API.
+
 Base path: `/api/v1`
 
 OpenAPI spec: `/api/v1/swagger/openapi.json`

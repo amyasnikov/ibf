@@ -16,7 +16,7 @@ type IdentitySource string
 
 var (
 	IdentitySourceLocal IdentitySource = "local"
-	IdentitySourceLDAP  IdentitySource = "LDAP"
+	IdentitySourceLDAP  IdentitySource = "ldap"
 )
 
 type User struct {

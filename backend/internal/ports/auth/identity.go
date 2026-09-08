@@ -10,14 +10,13 @@ import (
 var ErrUserNotFound = errors.New("user not found")
 var ErrAuthRejected = errors.New("user auth rejected")
 
-
 type ExternalGroup struct {
-	ID string
+	ID   string
 	Name string
 }
 
 type Identity struct {
-	Source  user.IdentitySource
+	Source   user.IdentitySource
 	Username string
 	Email    string
 	Groups   []ExternalGroup

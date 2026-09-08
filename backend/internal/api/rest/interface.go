@@ -2,10 +2,12 @@ package rest
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -81,6 +83,11 @@ type authService interface {
 	Login(ctx context.Context, request auth.LoginRequest) (string, auth.LoginResponse, error)
 	Authenticate(ctx context.Context, sessionID string) (user.User, error)
 	Logout(ctx context.Context, sessionID string) error
+}
+
+type settingsService interface {
+	Get(context.Context, user.User) (domainsettings.Settings, error)
+	Patch(context.Context, user.User, json.RawMessage) (domainsettings.Settings, error)
 }
 
 type userService interface {

@@ -29,9 +29,16 @@ CREATE TABLE teams (
     external_id TEXT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT teams_short_name_uniq UNIQUE (short_name)
+    CONSTRAINT teams_short_name_uniq UNIQUE (short_name),
     CONSTRAINT teams_external_identity_uniq  UNIQUE (identity_source, external_id)
 );
+
+CREATE TABLE settings (
+    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    ldap JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+INSERT INTO settings DEFAULT VALUES;
 
 CREATE TABLE team_users (
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -47,7 +47,15 @@ func (r *TeamRepository) GetList(
 ) (repository.PaginatedList[meta.WithMeta[team.Team]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "short_name", "full_name", "created_at", "updated_at"),
+		sm.Columns(
+			"id",
+			"short_name",
+			"full_name",
+			"identity_source",
+			"COALESCE(external_id, '')",
+			"created_at",
+			"updated_at",
+		),
 		sm.From("teams"),
 	)
 	applyFiltersAndSearch(q, spec, "")
@@ -83,7 +91,7 @@ func (r *TeamRepository) GetList(
 
 func (r *TeamRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, short_name, full_name, created_at, updated_at
+		`SELECT id, short_name, full_name, identity_source, COALESCE(external_id, ''), created_at, updated_at
 		 FROM teams WHERE id = $1`, id,
 	)
 	return scanTeam(row)
@@ -93,11 +101,14 @@ func (r *TeamRepository) Create(
 	ctx context.Context,
 	t team.Team,
 ) (meta.WithMeta[team.Team], error) {
+	if t.IdentitySource == "" {
+		t.IdentitySource = user.IdentitySourceLocal
+	}
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO teams (short_name, full_name)
-		 VALUES ($1, $2)
+		`INSERT INTO teams (short_name, full_name, identity_source, external_id)
+		 VALUES ($1, $2, $3, NULLIF($4, ''))
 		 RETURNING id, created_at, updated_at`,
-		t.ShortName, t.FullName,
+		t.ShortName, t.FullName, t.IdentitySource, t.ExternalID,
 	)
 	var metaTeam meta.WithMeta[team.Team]
 	if err := row.Scan(&t.ID, &metaTeam.CreatedAt, &metaTeam.UpdatedAt); err != nil {
@@ -250,7 +261,7 @@ func (r *TeamRepository) GetMembers(
 	teamID int64,
 ) ([]meta.WithMeta[user.User], error) {
 	rows, err := r.db.getExec().Query(ctx,
-		`SELECT u.id, u.username, u.email, u.password_hash, u.is_superuser, u.created_at, u.updated_at
+		`SELECT u.id, u.username, u.email, u.password_hash, u.is_superuser, u.identity_source, u.created_at, u.updated_at
 		 FROM users u
 		 JOIN team_users tu ON tu.user_id = u.id
 		 WHERE tu.team_id = $1
@@ -275,36 +286,49 @@ func (r *TeamRepository) GetMembers(
 	return users, nil
 }
 
-func (r *TeamRepository) AddMembers(
-	ctx context.Context,
-	teamID int64,
-	userIDs []int64,
-) error {
-	for _, uid := range userIDs {
-		_, err := r.db.getExec().Exec(ctx,
-			`INSERT INTO team_users (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-			uid, teamID,
-		)
+func (r *TeamRepository) AddMembers(ctx context.Context, memberships []repository.TeamMembership) error {
+	if len(memberships) == 0 {
+		return nil
+	}
+	users, teams := membershipIDs(memberships)
+	_, err := r.db.getExec().Exec(ctx, `INSERT INTO team_users (user_id, team_id)
+		SELECT user_id, team_id FROM unnest($1::bigint[], $2::bigint[]) membership(user_id, team_id)
+		ON CONFLICT DO NOTHING`, users, teams)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users or teams not found")
+	}
+	return err
+}
+
+func membershipIDs(memberships []repository.TeamMembership) ([]int64, []int64) {
+	users, teams := make([]int64, len(memberships)), make([]int64, len(memberships))
+	for i, membership := range memberships {
+		users[i], teams[i] = membership.UserID, membership.TeamID
+	}
+	return users, teams
+}
+
+func (r *TeamRepository) BulkCreate(ctx context.Context, teams []team.Team) error {
+	for i := range teams {
+		err := r.db.getExec().QueryRow(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
+			VALUES ($1, $2, $3, $4) ON CONFLICT (identity_source, external_id) DO UPDATE SET external_id = EXCLUDED.external_id
+			RETURNING id`, teams[i].ShortName, teams[i].FullName, teams[i].IdentitySource, teams[i].ExternalID).Scan(&teams[i].ID)
 		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-				return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users not found")
-			}
 			return err
 		}
 	}
 	return nil
 }
 
-func (r *TeamRepository) RemoveMembers(
-	ctx context.Context,
-	teamID int64,
-	userIDs []int64,
-) error {
-	_, err := r.db.getExec().Exec(ctx,
-		`DELETE FROM team_users WHERE team_id = $1 AND user_id = ANY($2)`,
-		teamID, userIDs,
-	)
+func (r *TeamRepository) RemoveMembers(ctx context.Context, memberships []repository.TeamMembership) error {
+	if len(memberships) == 0 {
+		return nil
+	}
+	users, teams := membershipIDs(memberships)
+	_, err := r.db.getExec().Exec(ctx, `DELETE FROM team_users existing
+		USING unnest($1::bigint[], $2::bigint[]) membership(user_id, team_id)
+		WHERE existing.user_id = membership.user_id AND existing.team_id = membership.team_id`, users, teams)
 	return err
 }
 
@@ -347,7 +371,7 @@ func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {
 	var t team.Team
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
-		&t.ID, &t.ShortName, &t.FullName,
+		&t.ID, &t.ShortName, &t.FullName, &t.IdentitySource, &t.ExternalID,
 		&createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

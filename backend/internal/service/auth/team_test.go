@@ -292,15 +292,13 @@ func TestTeamService_AddMembers(t *testing.T) {
 	now := time.Now().UTC()
 	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
 
-	var addedTeamID int64
-	var addedUserIDs []int64
+	var added []repository.TeamMembership
 	teamRepo := fakeTeamRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 			return meta.NewMeta(tm, now, now), nil
 		},
-		addMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
-			addedTeamID = teamID
-			addedUserIDs = userIDs
+		addMembersFunc: func(ctx context.Context, memberships []repository.TeamMembership) error {
+			added = memberships
 			return nil
 		},
 	}
@@ -309,8 +307,7 @@ func TestTeamService_AddMembers(t *testing.T) {
 
 	err := svc.AddMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{10, 20}})
 	assert.NoError(t, err)
-	assert.Equal(t, int64(1), addedTeamID)
-	assert.Equal(t, []int64{10, 20}, addedUserIDs)
+	assert.Equal(t, []repository.TeamMembership{{UserID: 10, TeamID: 1}, {UserID: 20, TeamID: 1}}, added)
 }
 
 func TestTeamService_AddMembersTeamNotFound(t *testing.T) {
@@ -340,7 +337,7 @@ func TestTeamService_AddMembersUserNotFound(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 			return meta.NewMeta(tm, now, now), nil
 		},
-		addMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
+		addMembersFunc: func(ctx context.Context, memberships []repository.TeamMembership) error {
 			return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users not found")
 		},
 	}
@@ -358,15 +355,13 @@ func TestTeamService_RemoveMembers(t *testing.T) {
 	now := time.Now().UTC()
 	tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform"}
 
-	var removedTeamID int64
-	var removedUserIDs []int64
+	var removed []repository.TeamMembership
 	teamRepo := fakeTeamRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 			return meta.NewMeta(tm, now, now), nil
 		},
-		removeMembersFunc: func(ctx context.Context, teamID int64, userIDs []int64) error {
-			removedTeamID = teamID
-			removedUserIDs = userIDs
+		removeMembersFunc: func(ctx context.Context, memberships []repository.TeamMembership) error {
+			removed = memberships
 			return nil
 		},
 	}
@@ -375,8 +370,7 @@ func TestTeamService_RemoveMembers(t *testing.T) {
 
 	err := svc.RemoveMembers(ctx, teamSuperuserCaller, 1, TeamMembersRequest{UserIDs: []int64{10}})
 	assert.NoError(t, err)
-	assert.Equal(t, int64(1), removedTeamID)
-	assert.Equal(t, []int64{10}, removedUserIDs)
+	assert.Equal(t, []repository.TeamMembership{{UserID: 10, TeamID: 1}}, removed)
 }
 
 func TestTeamService_RemoveMembersTeamNotFound(t *testing.T) {

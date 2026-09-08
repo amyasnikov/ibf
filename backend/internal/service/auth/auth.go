@@ -20,10 +20,17 @@ type AuthService struct {
 	withIdentityProvider withIdentityProvider
 }
 
-func NewAuthService(withReadUoW, withWriteUoW withAuthUoW) *AuthService {
+type IdentityProviderFactory func(context.Context, func(portsauth.IdentityProvider) error) error
+
+func NewAuthService(
+	withReadUoW, withWriteUoW withAuthUoW, providers ...IdentityProviderFactory,
+) *AuthService {
+	var provider withIdentityProvider
+	if len(providers) > 0 {
+		provider = withIdentityProvider(providers[0])
+	}
 	return &AuthService{
-		withUoW:   withReadUoW,
-		withUoWTX: withWriteUoW,
+		withUoW: withReadUoW, withUoWTX: withWriteUoW, withIdentityProvider: provider,
 	}
 }
 
@@ -31,10 +38,40 @@ func (s *AuthService) Login(
 	ctx context.Context,
 	request LoginRequest,
 ) (sessionID string, resp LoginResponse, e error) {
-	e = s.withUoWTX(ctx, func(uow AuthUoW) error {
-		metaUser, err := s.passwordLogin(ctx, request, uow)
+	var existing meta.WithMeta[user.User]
+	err := s.withUoW(ctx, func(uow AuthUoW) error {
+		var e error
+		existing, e = uow.UserRepo().GetByUsername(ctx, request.Username)
+		return e
+	})
+	if err == nil && existing.Obj.IdentitySource == user.IdentitySourceLocal {
+		if _, err = s.loginLocal(existing, request.Password); err != nil {
+			return "", resp, err
+		}
+	} else if err != nil && !errors.Is(err, repository.ErrNotFound) {
+		return "", resp, err
+	} else if err == nil && existing.Obj.IdentitySource != user.IdentitySourceLDAP {
+		return "", resp, fmt.Errorf("unknown identity source %s", existing.Obj.IdentitySource)
+	}
+	var identity portsauth.Identity
+	if err != nil || existing.Obj.IdentitySource == user.IdentitySourceLDAP {
+		identity, err = s.getIdentity(ctx, request.Username, request.Password)
 		if err != nil {
-			return err
+			return "", resp, err
+		}
+	}
+	e = s.withUoWTX(ctx, func(uow AuthUoW) error {
+		metaUser := existing
+		var err error
+		if identity.Source != "" {
+			if existing.Obj.ID == 0 {
+				metaUser, err = syncNewUser(ctx, identity, uow)
+			} else {
+				err = syncExistinguser(ctx, &metaUser, identity, uow)
+			}
+			if err != nil {
+				return err
+			}
 		}
 		session, err := user.NewSession(metaUser.Obj.ID, user.DefaultSessionTTL)
 		if err != nil {
@@ -50,28 +87,6 @@ func (s *AuthService) Login(
 	return sessionID, resp, e
 }
 
-func (s *AuthService) passwordLogin(
-	ctx context.Context,
-	request LoginRequest,
-	uow AuthUoW,
-) (meta.WithMeta[user.User], error) {
-	metaUser, err := uow.UserRepo().GetByUsername(ctx, request.Username)
-	if err == nil {
-		switch metaUser.Obj.IdentitySource {
-		case user.IdentitySourceLocal:
-			return s.loginLocal(metaUser, request.Password)
-		case user.IdentitySourceLDAP:
-			return s.loginIDPExisting(ctx, metaUser, request.Password, uow)
-		default:
-			return meta.WithMeta[user.User]{}, fmt.Errorf("unknown identity source %s", metaUser.Obj.IdentitySource)
-		}
-	}
-	if errors.Is(err, repository.ErrNotFound) {
-		return s.loginIDPNewUser(ctx, request, uow)
-	}
-	return meta.WithMeta[user.User]{}, err
-}
-
 func (s *AuthService) loginLocal(metaUser meta.WithMeta[user.User], password string) (meta.WithMeta[user.User], error) {
 	if metaUser.Obj.CheckPassword(password) {
 		return metaUser, nil
@@ -81,36 +96,10 @@ func (s *AuthService) loginLocal(metaUser meta.WithMeta[user.User], password str
 	return meta.WithMeta[user.User]{}, ErrInvalidCredentials
 }
 
-func (s *AuthService) loginIDPExisting(
-	ctx context.Context,
-	metaUser meta.WithMeta[user.User],
-	password string,
-	uow AuthUoW,
-) (meta.WithMeta[user.User], error) {
-	identity, err := s.getIdentity(ctx, metaUser.Obj.Username, password)
-	if err != nil {
-		return meta.WithMeta[user.User]{}, err
-	}
-	if err := syncExistinguser(ctx, &metaUser, identity, uow); err != nil {
-		return meta.WithMeta[user.User]{}, err
-	}
-	return metaUser, nil
-}
-
-func (s *AuthService) loginIDPNewUser(
-	ctx context.Context,
-	request LoginRequest,
-	uow AuthUoW,
-) (meta.WithMeta[user.User], error) {
-	identity, err := s.getIdentity(ctx, request.Username, request.Password)
-	if err != nil {
-		return meta.WithMeta[user.User]{}, err
-	}
-	return syncNewUser(ctx, identity, uow)
-
-}
-
 func (s *AuthService) getIdentity(ctx context.Context, username, password string) (portsauth.Identity, error) {
+	if s.withIdentityProvider == nil {
+		return portsauth.Identity{}, ErrInvalidCredentials
+	}
 	var id portsauth.Identity
 	e := s.withIdentityProvider(ctx, func(idp portsauth.IdentityProvider) error {
 		var err error
@@ -133,6 +122,9 @@ func (s *AuthService) getIdentity(ctx context.Context, username, password string
 		}
 		return err
 	})
+	if errors.Is(e, portsauth.ErrUserNotFound) || errors.Is(e, portsauth.ErrAuthRejected) {
+		return portsauth.Identity{}, ErrInvalidCredentials
+	}
 	return id, e
 }
 

@@ -130,18 +130,20 @@ func (f fakeSessionRepo) DeleteExpired(ctx context.Context) (int64, error) {
 // --- Fake AuthUoW ---
 
 type fakeAuthUoW struct {
-	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
-	teamRepo    repository.TeamRepository
+	userRepo     repository.UserRepository
+	sessionRepo  repository.SessionRepository
+	teamRepo     repository.TeamRepository
+	settingsRepo repository.SettingsRepository
 }
 
 func (u fakeAuthUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeAuthUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeAuthUoW) Rollback(ctx context.Context) error { return nil }
 
-func (u fakeAuthUoW) UserRepo() repository.UserRepository       { return u.userRepo }
-func (u fakeAuthUoW) SessionRepo() repository.SessionRepository { return u.sessionRepo }
-func (u fakeAuthUoW) TeamRepo() repository.TeamRepository       { return u.teamRepo }
+func (u fakeAuthUoW) UserRepo() repository.UserRepository         { return u.userRepo }
+func (u fakeAuthUoW) SessionRepo() repository.SessionRepository   { return u.sessionRepo }
+func (u fakeAuthUoW) TeamRepo() repository.TeamRepository         { return u.teamRepo }
+func (u fakeAuthUoW) SettingsRepo() repository.SettingsRepository { return u.settingsRepo }
 
 func fakeWithAuthUoW(uow AuthUoW, err error) withAuthUoW {
 	return func(ctx context.Context, fn func(AuthUoW) error) error {
@@ -189,6 +191,14 @@ type fakeTeamRepo struct {
 	addMembersFunc            func(ctx context.Context, memberships []repository.TeamMembership) error
 	removeMembersFunc         func(ctx context.Context, memberships []repository.TeamMembership) error
 	getTeamLinksByUserIDsFunc func(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
+	bulkCreateFunc            func(ctx context.Context, teams []team.Team) error
+}
+
+func (f fakeTeamRepo) BulkCreate(ctx context.Context, teams []team.Team) error {
+	if f.bulkCreateFunc != nil {
+		return f.bulkCreateFunc(ctx, teams)
+	}
+	panic("BulkCreate not implemented")
 }
 
 func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {

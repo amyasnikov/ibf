@@ -232,7 +232,7 @@ func mapTeamDTOs(items []meta.WithMeta[team.Team]) []TeamDTO {
 }
 
 func userIDsToTeamMembership(teamID int64, userIDs []int64) []repository.TeamMembership {
-	return utils.ConvertSlice(userIDs, func (uid int64) repository.TeamMembership {
+	return utils.ConvertSlice(userIDs, func(uid int64) repository.TeamMembership {
 		return repository.TeamMembership{
 			UserID: uid,
 			TeamID: teamID,

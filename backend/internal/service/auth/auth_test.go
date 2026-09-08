@@ -15,10 +15,11 @@ import (
 
 func newTestUser() user.User {
 	u := user.User{
-		ID:          1,
-		Username:    "alice",
-		Email:       "alice@example.com",
-		IsSuperuser: false,
+		ID:             1,
+		Username:       "alice",
+		Email:          "alice@example.com",
+		IsSuperuser:    false,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 	_ = u.SetPassword("password123")
 	return u
