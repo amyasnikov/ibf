@@ -2,8 +2,10 @@
 
 ## LDAP settings
 
-`GET /api/v1/settings` and `PATCH /api/v1/settings` are restricted to superusers. PATCH requests recursively merge
-nested LDAP settings. The LDAP bind password is accepted on update but is never returned by the API.
+`GET /api/v1/settings` and `PATCH /api/v1/settings` are restricted to superusers. Updates recursively merge supplied
+fields with stored settings. Omitted fields, including the bind password, retain their stored values.
+Explicit false and empty-string values are applied, and the merged settings are validated before saving.
+The LDAP bind password is accepted on update but is never returned by the API.
 
 Base path: `/api/v1`
 

@@ -2,144 +2,195 @@ package settings
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
-	"github.com/go-playground/validator/v10"
+
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
 type Settings struct {
-	LDAP LDAPSettings `json:"ldap"`
+	LDAP  LDAPSettings `json:"ldap"`
+	patch json.RawMessage
 }
 
 type LDAPSettings struct {
 	Enabled       bool             `json:"enabled"`
-	URL           string           `json:"url" validate:"required_if=Enabled true,max=2048,ldap_url"`
-	CACertificate string           `json:"ca_certificate,omitempty" validate:"omitempty,max=65536,ldap_ca"`
-	BindDN        string           `json:"bind_dn" validate:"required_if=Enabled true,max=2048,ldap_dn"`
-	BindPassword  string           `json:"bind_password,omitempty" validate:"required_if=Enabled true,max=4096"`
+	URL           string           `json:"url" binding:"omitempty,max=2048"`
+	CACertificate string           `json:"ca_certificate,omitempty" binding:"omitempty,max=65536"`
+	BindDN        string           `json:"bind_dn" binding:"omitempty,max=2048"`
+	BindPassword  string           `json:"bind_password,omitempty" binding:"omitempty,max=4096"`
 	User          LDAPUserSettings `json:"user"`
 	Teams         LDAPTeamSettings `json:"teams"`
 }
 
 type LDAPUserSettings struct {
-	BaseDN            string `json:"base_dn" validate:"omitempty,max=2048,ldap_dn"`
-	Filter            string `json:"filter" validate:"omitempty,max=4096,ldap_user_filter"`
-	UsernameAttribute string `json:"username_attribute" validate:"omitempty,max=255,ldap_attribute"`
-	EmailAttribute    string `json:"email_attribute" validate:"omitempty,max=255,ldap_attribute"`
+	BaseDN            string `json:"base_dn" binding:"omitempty,max=2048"`
+	Filter            string `json:"filter" binding:"omitempty,max=4096"`
+	UsernameAttribute string `json:"username_attribute" binding:"omitempty,max=255"`
+	EmailAttribute    string `json:"email_attribute" binding:"omitempty,max=255"`
 }
 
 type LDAPTeamSettings struct {
-	BaseDN        string `json:"base_dn" validate:"omitempty,max=2048,ldap_dn"`
-	Filter        string `json:"filter" validate:"omitempty,max=4096,ldap_team_filter"`
-	NameAttribute string `json:"name_attribute" validate:"omitempty,max=255,ldap_attribute"`
-	MatchRegex    string `json:"match_regex" validate:"omitempty,max=4096,go_regexp"`
+	BaseDN        string `json:"base_dn" binding:"omitempty,max=2048"`
+	Filter        string `json:"filter" binding:"omitempty,max=4096"`
+	NameAttribute string `json:"name_attribute" binding:"omitempty,max=255"`
+	MatchRegex    string `json:"match_regex" binding:"omitempty,max=4096"`
 	Recursive     bool   `json:"recursive"`
 }
 
 var attributeRE = regexp.MustCompile(`^(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+(?:\.[0-9]+)+)(?:;[A-Za-z0-9-]+)*$`)
 
-func NewValidator() *validator.Validate {
-	v := validator.New()
-	_ = v.RegisterValidation("ldap_url", validURL)
-	_ = v.RegisterValidation(
-		"ldap_dn",
-		func(fl validator.FieldLevel) bool { _, err := ldap.ParseDN(fl.Field().String()); return err == nil },
-	)
-	_ = v.RegisterValidation("ldap_ca", validCA)
-	_ = v.RegisterValidation(
-		"ldap_attribute",
-		func(fl validator.FieldLevel) bool { return attributeRE.MatchString(fl.Field().String()) },
-	)
-	_ = v.RegisterValidation(
-		"ldap_user_filter",
-		func(fl validator.FieldLevel) bool { return validFilter(fl.Field().String(), true, false) },
-	)
-	_ = v.RegisterValidation(
-		"ldap_team_filter",
-		func(fl validator.FieldLevel) bool { return validFilter(fl.Field().String(), false, false) },
-	)
-	_ = v.RegisterValidation(
-		"go_regexp",
-		func(fl validator.FieldLevel) bool { _, err := regexp.Compile(fl.Field().String()); return err == nil },
-	)
-	v.RegisterStructValidation(validateLDAP, LDAPSettings{})
-	return v
+// UnmarshalJSON remembers field presence so Merge distinguishes omitted fields
+// from explicit false and empty-string updates.
+func (s *Settings) UnmarshalJSON(data []byte) error {
+	type plain Settings
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*s = Settings(decoded)
+	s.patch = append(json.RawMessage(nil), data...)
+	return nil
 }
 
-func validateLDAP(sl validator.StructLevel) {
-	s := sl.Current().Interface().(LDAPSettings)
-	if !s.Enabled {
-		return
-	}
-	required := map[string]string{"User.BaseDN": s.User.BaseDN, "User.Filter": s.User.Filter,
-		"User.UsernameAttribute": s.User.UsernameAttribute, "User.EmailAttribute": s.User.EmailAttribute,
-		"Teams.BaseDN": s.Teams.BaseDN, "Teams.Filter": s.Teams.Filter, "Teams.NameAttribute": s.Teams.NameAttribute}
-	for field, value := range required {
-		if value == "" {
-			sl.ReportError(value, field, field, "required", "")
+// Merge applies supplied fields recursively. JSON decoding into the existing
+// value preserves omitted nested fields, including the write-only password.
+func (s Settings) Merge(update Settings) (Settings, error) {
+	data := update.patch
+	if data == nil {
+		var err error
+		data, err = json.Marshal(update)
+		if err != nil {
+			return Settings{}, err
 		}
 	}
-	if s.CACertificate != "" && !strings.HasPrefix(s.URL, "ldaps://") {
-		sl.ReportError(s.CACertificate, "CACertificate", "ca_certificate", "ldaps", "")
+	type plain Settings
+	merged := plain(s)
+	merged.patch = nil
+	if err := json.Unmarshal(data, &merged); err != nil {
+		return Settings{}, err
 	}
-	if s.Teams.Recursive && !strings.Contains(s.Teams.Filter, "{{member_dn}}") {
-		sl.ReportError(s.Teams.Filter, "Teams.Filter", "filter", "member_dn", "")
+	return Settings(merged), nil
+}
+
+func (s Settings) Validate() error {
+	errs := meta.NewEntityValidationError("Settings")
+	s.LDAP.validate(&errs)
+	return errs.Err()
+}
+
+func (s LDAPSettings) validate(errs *meta.EntityValidationError) {
+	errs.AddError(s.validateURL())
+	errs.AddError(s.validateCA())
+	for _, field := range []struct{ name, value string }{
+		{"ldap.bind_dn", s.BindDN}, {"ldap.user.base_dn", s.User.BaseDN}, {"ldap.teams.base_dn", s.Teams.BaseDN},
+	} {
+		if field.value != "" {
+			if _, err := ldap.ParseDN(field.value); err != nil {
+				errs.AddError(meta.NewFieldError(field.name, "invalid LDAP distinguished name"))
+			}
+		}
+	}
+	for _, field := range []struct{ name, value string }{
+		{"ldap.user.username_attribute", s.User.UsernameAttribute},
+		{"ldap.user.email_attribute", s.User.EmailAttribute}, {"ldap.teams.name_attribute", s.Teams.NameAttribute},
+	} {
+		if field.value != "" && !attributeRE.MatchString(field.value) {
+			errs.AddError(meta.NewFieldError(field.name, "invalid LDAP attribute"))
+		}
+	}
+	errs.AddError(validateFilter("ldap.user.filter", s.User.Filter, true, false))
+	errs.AddError(validateFilter("ldap.teams.filter", s.Teams.Filter, false, s.Teams.Recursive))
+	if _, err := regexp.Compile(s.Teams.MatchRegex); err != nil {
+		errs.AddError(meta.NewFieldError("ldap.teams.match_regex", "invalid regular expression"))
+	}
+	if s.Enabled {
+		s.validateRequiredFields(errs)
 	}
 }
 
-func validURL(fl validator.FieldLevel) bool {
-	u, err := url.Parse(fl.Field().String())
-	return err == nil && (u.Scheme == "ldap" || u.Scheme == "ldaps") && u.Host != "" && u.User == nil && u.Path == "" &&
-		u.RawQuery == "" &&
-		u.Fragment == ""
+func (s LDAPSettings) validateRequiredFields(errs *meta.EntityValidationError) {
+	for _, field := range []struct{ name, value string }{
+		{"ldap.url", s.URL}, {"ldap.bind_dn", s.BindDN}, {"ldap.bind_password", s.BindPassword},
+		{"ldap.user.base_dn", s.User.BaseDN}, {"ldap.user.filter", s.User.Filter},
+		{"ldap.user.username_attribute", s.User.UsernameAttribute}, {"ldap.user.email_attribute", s.User.EmailAttribute},
+		{"ldap.teams.base_dn", s.Teams.BaseDN}, {"ldap.teams.filter", s.Teams.Filter},
+		{"ldap.teams.name_attribute", s.Teams.NameAttribute},
+	} {
+		if field.value == "" {
+			errs.AddError(meta.NewFieldError(field.name, "field is required when LDAP is enabled"))
+		}
+	}
 }
 
-func validCA(fl validator.FieldLevel) bool {
-	rest := []byte(fl.Field().String())
-	found := false
+func (s LDAPSettings) validateURL() error {
+	if s.URL == "" {
+		return nil
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil || (u.Scheme != "ldap" && u.Scheme != "ldaps") || u.Hostname() == "" ||
+		u.User != nil || u.Path != "" || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" {
+		return meta.NewFieldError(
+			"ldap.url",
+			"must be an ldap:// or ldaps:// host without credentials, path, query or fragment",
+		)
+	}
+	return nil
+}
+
+func (s LDAPSettings) validateCA() error {
+	if s.CACertificate == "" {
+		return nil
+	}
+	if !strings.HasPrefix(s.URL, "ldaps://") {
+		return meta.NewFieldError("ldap.ca_certificate", "custom CA requires ldaps://")
+	}
+	rest := []byte(strings.TrimSpace(s.CACertificate))
+	if len(rest) == 0 {
+		return meta.NewFieldError("ldap.ca_certificate", "must contain X.509 PEM certificates")
+	}
 	for len(rest) > 0 {
 		block, next := pem.Decode(rest)
-		if block == nil {
-			return false
-		}
-		rest = next
-		if block.Type != "CERTIFICATE" {
-			return false
+		if block == nil || block.Type != "CERTIFICATE" {
+			return meta.NewFieldError("ldap.ca_certificate", "must contain X.509 PEM certificates")
 		}
 		if _, err := x509.ParseCertificate(block.Bytes); err != nil {
-			return false
+			return meta.NewFieldError("ldap.ca_certificate", "invalid X.509 certificate")
 		}
-		found = true
+		rest = []byte(strings.TrimSpace(string(next)))
 	}
-	return found
+	return nil
 }
 
-func validFilter(filter string, user, recursive bool) bool {
-	if user && !strings.Contains(filter, "{{username}}") {
-		return false
+func validateFilter(field, filter string, user, recursive bool) error {
+	if filter == "" {
+		return nil
 	}
-	if !user && !strings.Contains(filter, "{{username}}") && !strings.Contains(filter, "{{member_dn}}") {
-		return false
+	if user && !strings.Contains(filter, "{{username}}") {
+		return meta.NewFieldError(field, "must contain {{username}}")
 	}
 	if recursive && !strings.Contains(filter, "{{member_dn}}") {
-		return false
+		return meta.NewFieldError(field, "recursive search requires {{member_dn}}")
 	}
-	replaced := strings.ReplaceAll(
-		strings.ReplaceAll(filter, "{{username}}", "sentinel"),
-		"{{member_dn}}",
-		"cn=sentinel",
-	)
-	if strings.Contains(replaced, "{{") || strings.Contains(replaced, "}}") {
-		return false
+	if !user && !strings.Contains(filter, "{{username}}") && !strings.Contains(filter, "{{member_dn}}") {
+		return meta.NewFieldError(field, "must contain {{member_dn}} or {{username}}")
 	}
-	_, err := ldap.CompileFilter(replaced)
-	return err == nil
+	filter = strings.ReplaceAll(filter, "{{username}}", ldap.EscapeFilter("sentinel"))
+	if !user {
+		filter = strings.ReplaceAll(filter, "{{member_dn}}", ldap.EscapeFilter("cn=sentinel"))
+	}
+	if strings.Contains(filter, "{{") || strings.Contains(filter, "}}") {
+		return meta.NewFieldError(field, "unknown LDAP filter placeholder")
+	}
+	if _, err := ldap.CompileFilter(filter); err != nil {
+		return meta.NewFieldError(field, "invalid LDAP search filter")
+	}
+	return nil
 }
 
-func (s Settings) Validate() error { return NewValidator().Struct(s) }
-
-func (s Settings) Redacted() Settings { s.LDAP.BindPassword = ""; return s }
+func (s Settings) Redacted() Settings { s.LDAP.BindPassword = ""; s.patch = nil; return s }

@@ -2565,12 +2565,10 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Settings patch */
+            /** @description Partial application settings */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | {
-                        [key: string]: unknown;
-                    };
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.Settings"];
                 };
             };
             responses: {
@@ -3487,6 +3485,9 @@ export interface components {
             email_attribute?: string;
             filter?: string;
             username_attribute?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_domain_settings.Settings": {
+            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings"];
         };
         "github_com_amyasnikov_iacinator_internal_service_auth.LoginRequest": {
             password: string;

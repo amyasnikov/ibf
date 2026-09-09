@@ -2,7 +2,6 @@ package rest
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/gin-gonic/gin"
 
@@ -87,7 +86,7 @@ type authService interface {
 
 type settingsService interface {
 	Get(context.Context, user.User) (domainsettings.Settings, error)
-	Patch(context.Context, user.User, json.RawMessage) (domainsettings.Settings, error)
+	Update(context.Context, user.User, domainsettings.Settings) (domainsettings.Settings, error)
 }
 
 type userService interface {

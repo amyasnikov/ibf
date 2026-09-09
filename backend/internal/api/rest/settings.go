@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -36,23 +35,23 @@ func (ctrl *SettingsController) get(r gin.IRouter) {
 	}))
 }
 
-// patch recursively updates application settings.
+// update recursively merges supplied settings and validates the resulting configuration.
 //
 // @Summary Update settings
 // @Tags settings
 // @Accept json
 // @Produce json
-// @Param request body map[string]interface{} true "Settings patch"
+// @Param request body domainsettings.Settings true "Partial application settings"
 // @Success 200 {object} SettingsResponse
 // @Failure default {object} ApiError
 // @Router /settings [patch]
-func (ctrl *SettingsController) patch(r gin.IRouter) {
+func (ctrl *SettingsController) update(r gin.IRouter) {
 	r.PATCH("/settings", handler(func(c *gin.Context, caller user.User) error {
-		var patch json.RawMessage
-		if err := c.ShouldBindJSON(&patch); err != nil {
+		var settings domainsettings.Settings
+		if err := c.ShouldBindJSON(&settings); err != nil {
 			return err
 		}
-		result, err := ctrl.svc.Patch(c.Request.Context(), caller, patch)
+		result, err := ctrl.svc.Update(c.Request.Context(), caller, settings)
 		if err != nil {
 			return err
 		}
@@ -61,4 +60,4 @@ func (ctrl *SettingsController) patch(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *SettingsController) Register(r gin.IRouter) { ctrl.get(r); ctrl.patch(r) }
+func (ctrl *SettingsController) Register(r gin.IRouter) { ctrl.get(r); ctrl.update(r) }

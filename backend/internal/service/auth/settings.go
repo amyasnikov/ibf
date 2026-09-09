@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 
 	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -29,20 +28,20 @@ func (s *SettingsService) Get(ctx context.Context, caller user.User) (result dom
 	return result.Redacted(), err
 }
 
-func (s *SettingsService) Patch(
-	ctx context.Context, caller user.User, patch json.RawMessage,
+func (s *SettingsService) Update(
+	ctx context.Context, caller user.User, settings domainsettings.Settings,
 ) (result domainsettings.Settings, err error) {
 	if authErr := s.authorizer.RequireSuperuser(ctx, caller); authErr != nil {
 		return result, authErr
 	}
 	err = s.withWrite(ctx, func(uow AuthUoW) error {
-		current, e := uow.SettingsRepo().Get(ctx)
-		if e != nil {
-			return e
+		current, readErr := uow.SettingsRepo().Get(ctx)
+		if readErr != nil {
+			return readErr
 		}
-		merged, e := mergeSettings(current, patch)
-		if e != nil {
-			return e
+		merged, mergeErr := current.Merge(settings)
+		if mergeErr != nil {
+			return mergeErr
 		}
 		if validationErr := merged.Validate(); validationErr != nil {
 			return validationErr
@@ -54,35 +53,4 @@ func (s *SettingsService) Patch(
 		return nil
 	})
 	return result, err
-}
-
-func mergeSettings(current domainsettings.Settings, patch json.RawMessage) (domainsettings.Settings, error) {
-	base, _ := json.Marshal(current)
-	var dst, src map[string]any
-	if err := json.Unmarshal(base, &dst); err != nil {
-		return current, err
-	}
-	if err := json.Unmarshal(patch, &src); err != nil {
-		return current, err
-	}
-	mergeMap(dst, src)
-	merged, err := json.Marshal(dst)
-	if err != nil {
-		return current, err
-	}
-	var result domainsettings.Settings
-	err = json.Unmarshal(merged, &result)
-	return result, err
-}
-
-func mergeMap(dst, src map[string]any) {
-	for key, value := range src {
-		if child, ok := value.(map[string]any); ok {
-			if existing, ok := dst[key].(map[string]any); ok {
-				mergeMap(existing, child)
-				continue
-			}
-		}
-		dst[key] = value
-	}
 }
