@@ -23,9 +23,13 @@ const ldapTimeout = 10 * time.Second
 type LDAPProvider struct{ settings settings.LDAPSettings }
 
 func NewLDAPProvider(value settings.LDAPSettings) *LDAPProvider {
-	return &LDAPProvider{settings: value}
+	return &LDAPProvider{
+		settings: value,
+	}
 }
-func (p *LDAPProvider) GetName() string { return string(user.IdentitySourceLDAP) }
+func (p *LDAPProvider) GetName() string {
+	return string(user.IdentitySourceLDAP)
+}
 
 func (p *LDAPProvider) AuthenticatePassword(
 	ctx context.Context, username, password string,
@@ -53,8 +57,7 @@ func (p *LDAPProvider) AuthenticatePassword(
 		return portsauth.Identity{}, portsauth.ErrUserNotFound
 	}
 	if err = conn.Bind(entry.DN, password); err != nil {
-		var ldapErr *ldap.Error
-		if errors.As(err, &ldapErr) && ldapErr.ResultCode == ldap.LDAPResultInvalidCredentials {
+		if err, ok := errors.AsType[*ldap.Error](err); ok && err.ResultCode == ldap.LDAPResultInvalidCredentials {
 			return portsauth.Identity{}, portsauth.ErrAuthRejected
 		}
 		return portsauth.Identity{}, err
@@ -90,7 +93,10 @@ func (p *LDAPProvider) dial() (*ldap.Conn, error) {
 }
 
 func (p *LDAPProvider) findUser(conn *ldap.Conn, username string) (*ldap.Entry, error) {
-	filter := strings.ReplaceAll(p.settings.User.Filter, "{{username}}", ldap.EscapeFilter(username))
+	filter, err := p.settings.User.RenderFilter(username)
+	if err != nil {
+		return nil, err
+	}
 	result, err := conn.Search(ldap.NewSearchRequest(p.settings.User.BaseDN, ldap.ScopeWholeSubtree,
 		ldap.NeverDerefAliases, 2, 0, false, filter,
 		[]string{p.settings.User.UsernameAttribute, p.settings.User.EmailAttribute}, nil))
@@ -155,8 +161,10 @@ func (p *LDAPProvider) findGroups(
 }
 
 func (p *LDAPProvider) searchGroups(conn *ldap.Conn, memberDN, username string) ([]*ldap.Entry, error) {
-	filter := strings.ReplaceAll(p.settings.Teams.Filter, "{{member_dn}}", ldap.EscapeFilter(memberDN))
-	filter = strings.ReplaceAll(filter, "{{username}}", ldap.EscapeFilter(username))
+	filter, err := p.settings.Teams.RenderFilter(username, memberDN)
+	if err != nil {
+		return nil, err
+	}
 	result, err := conn.Search(ldap.NewSearchRequest(p.settings.Teams.BaseDN, ldap.ScopeWholeSubtree,
 		ldap.NeverDerefAliases, 0, 0, false, filter, []string{p.settings.Teams.NameAttribute}, nil))
 	if err != nil {

@@ -3,9 +3,11 @@ package settings
 import (
 	"crypto/x509"
 	"encoding/pem"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
+	"text/template"
 
 	"github.com/go-ldap/ldap/v3"
 
@@ -141,31 +143,58 @@ func (s LDAPSettings) validateCA() error {
 }
 
 func (s LDAPUserSettings) validateFilter() error {
-	if !strings.Contains(s.Filter, "{{username}}") {
-		return meta.NewFieldError("ldap.user.filter", "must contain {{username}}")
+	_, err := s.RenderFilter("sentinel")
+	if err != nil {
+		return meta.NewFieldError("ldap.user.filter", err.Error())
 	}
-	filter := strings.ReplaceAll(s.Filter, "{{username}}", ldap.EscapeFilter("sentinel"))
-	return validateFilterSyntax("ldap.user.filter", filter)
+	return nil
 }
 
 func (s LDAPTeamSettings) validateFilter() error {
-	if s.Recursive && !strings.Contains(s.Filter, "{{member_dn}}") {
-		return meta.NewFieldError("ldap.teams.filter", "recursive search requires {{member_dn}}")
-	}
-	if !strings.Contains(s.Filter, "{{username}}") && !strings.Contains(s.Filter, "{{member_dn}}") {
-		return meta.NewFieldError("ldap.teams.filter", "must contain {{member_dn}} or {{username}}")
-	}
-	filter := strings.ReplaceAll(s.Filter, "{{username}}", ldap.EscapeFilter("sentinel"))
-	filter = strings.ReplaceAll(filter, "{{member_dn}}", ldap.EscapeFilter("cn=sentinel"))
-	return validateFilterSyntax("ldap.teams.filter", filter)
-}
-
-func validateFilterSyntax(field, filter string) error {
-	if strings.Contains(filter, "{{") || strings.Contains(filter, "}}") {
-		return meta.NewFieldError(field, "unknown LDAP filter placeholder")
-	}
-	if _, err := ldap.CompileFilter(filter); err != nil {
-		return meta.NewFieldError(field, "invalid LDAP search filter")
+	_, err := s.RenderFilter("sentinel", "cn=sentinel")
+	if err != nil {
+		return meta.NewFieldError("ldap.teams.filter", err.Error())
 	}
 	return nil
+}
+
+func (s LDAPUserSettings) RenderFilter(username string) (string, error) {
+	used := false
+	filter, err := renderLDAPFilter(s.Filter, template.FuncMap{
+		"username": func() string { used = true; return ldap.EscapeFilter(username) },
+	})
+	if err == nil && !used {
+		return "", fmt.Errorf("must contain {{username}}")
+	}
+	return filter, err
+}
+
+func (s LDAPTeamSettings) RenderFilter(username, memberDN string) (string, error) {
+	usedUsername, usedMemberDN := false, false
+	filter, err := renderLDAPFilter(s.Filter, template.FuncMap{
+		"username":  func() string { usedUsername = true; return ldap.EscapeFilter(username) },
+		"member_dn": func() string { usedMemberDN = true; return ldap.EscapeFilter(memberDN) },
+	})
+	if err == nil && s.Recursive && !usedMemberDN {
+		return "", fmt.Errorf("recursive search requires {{member_dn}}")
+	}
+	if err == nil && !usedUsername && !usedMemberDN {
+		return "", fmt.Errorf("must contain {{member_dn}} or {{username}}")
+	}
+	return filter, err
+}
+
+func renderLDAPFilter(source string, funcs template.FuncMap) (string, error) {
+	tmpl, err := template.New("LDAP filter").Funcs(funcs).Option("missingkey=error").Parse(source)
+	if err != nil {
+		return "", fmt.Errorf("invalid LDAP filter template: %w", err)
+	}
+	var filter strings.Builder
+	if err := tmpl.Execute(&filter, nil); err != nil {
+		return "", fmt.Errorf("render LDAP filter template: %w", err)
+	}
+	if _, err := ldap.CompileFilter(filter.String()); err != nil {
+		return "", fmt.Errorf("invalid LDAP search filter: %w", err)
+	}
+	return filter.String(), nil
 }

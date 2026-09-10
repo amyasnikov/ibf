@@ -96,3 +96,26 @@ func TestLDAPRequiredFieldsBeforeSyntax(t *testing.T) {
 	assert.NoError(t, settings.Validate())
 	assert.Equal(t, "invalid", settings.LDAP.URL)
 }
+
+func TestLDAPFilterTemplates(t *testing.T) {
+	for _, action := range []string{"{{username}}", "{{ username }}", "{{\tusername\n}}"} {
+		s := LDAPUserSettings{Filter: "(uid=" + action + ")"}
+		assert.NoError(t, s.validateFilter())
+		filter, err := s.RenderFilter("a*)(uid=*)\\\x00{{member_dn}}")
+		require.NoError(t, err)
+		assert.Equal(t, `(uid=a\2a\29\28uid=\2a\29\5c\00{{member_dn}})`, filter)
+	}
+	s := LDAPTeamSettings{Filter: "(&(member={{ member_dn }})(uid={{ username }}))", Recursive: true}
+	assert.NoError(t, s.validateFilter())
+	filter, err := s.RenderFilter("alice", "cn=*(admin),dc=example")
+	require.NoError(t, err)
+	assert.Equal(t, `(&(member=cn=\2a\28admin\29,dc=example)(uid=alice))`, filter)
+
+	for _, source := range []string{
+		"(uid={{ username )", "(uid={{ unknown }})", "(uid={{ username 1 }})",
+		"(uid={{ username }}", "(uid=constant)", "{{/* username */}}(uid=constant)",
+	} {
+		_, err := (LDAPUserSettings{Filter: source}).RenderFilter("alice")
+		assert.Error(t, err, source)
+	}
+}
