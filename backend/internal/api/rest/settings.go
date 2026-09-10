@@ -9,8 +9,11 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
-type SettingsController struct{ svc settingsService }
 type SettingsResponse = domainsettings.Settings
+
+type SettingsController struct {
+	svc settingsService
+}
 
 func NewSettingsController(svc settingsService) *SettingsController {
 	return &SettingsController{svc: svc}
@@ -60,4 +63,7 @@ func (ctrl *SettingsController) update(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *SettingsController) Register(r gin.IRouter) { ctrl.get(r); ctrl.update(r) }
+func (ctrl *SettingsController) Register(r gin.IRouter) {
+	ctrl.get(r)
+	ctrl.update(r)
+}

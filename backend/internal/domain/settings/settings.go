@@ -193,4 +193,8 @@ func validateFilter(field, filter string, user, recursive bool) error {
 	return nil
 }
 
-func (s Settings) Redacted() Settings { s.LDAP.BindPassword = ""; s.patch = nil; return s }
+func (s Settings) Redacted() Settings {
+	s.LDAP.BindPassword = ""
+	s.patch = nil
+	return s
+}
