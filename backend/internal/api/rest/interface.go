@@ -6,7 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -85,8 +84,8 @@ type authService interface {
 }
 
 type settingsService interface {
-	Get(context.Context, user.User) (domainsettings.Settings, error)
-	Update(context.Context, user.User, domainsettings.Settings) (domainsettings.Settings, error)
+	Get(context.Context, user.User) (auth.SettingsDTO, error)
+	Update(context.Context, user.User, auth.SettingsUpdateRequest) (auth.SettingsDTO, error)
 }
 
 type userService interface {

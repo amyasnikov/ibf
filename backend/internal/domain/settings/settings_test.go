@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -10,34 +9,6 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
-
-func TestSettingsMerge(t *testing.T) {
-	current := validSettings()
-	current.LDAP.Teams.MatchRegex = "app-.*"
-	var update Settings
-	require.NoError(t, json.Unmarshal([]byte(`{"ldap":{"enabled":false,"user":{"base_dn":"ou=people"},
-		"teams":{"recursive":false,"match_regex":""}}}`), &update))
-	merged, err := current.Merge(update)
-	require.NoError(t, err)
-	want := current
-	want.LDAP.Enabled = false
-	want.LDAP.User.BaseDN = "ou=people"
-	want.LDAP.Teams.Recursive = false
-	want.LDAP.Teams.MatchRegex = ""
-	assert.Equal(t, want, merged)
-	assert.Equal(t, "secret", current.LDAP.BindPassword)
-
-	require.NoError(t, json.Unmarshal([]byte("{}"), &update))
-	merged, err = current.Merge(update)
-	require.NoError(t, err)
-	assert.Equal(t, current, merged)
-
-	require.NoError(t, json.Unmarshal([]byte(`{"ldap":{"bind_password":""}}`), &update))
-	merged, err = current.Merge(update)
-	require.NoError(t, err)
-	assert.Empty(t, merged.LDAP.BindPassword)
-	assert.Error(t, merged.Validate())
-}
 
 func validSettings() Settings {
 	return Settings{LDAP: LDAPSettings{
@@ -92,8 +63,36 @@ func TestLDAPSettingsValidation(t *testing.T) {
 	assert.Error(t, settings.Validate())
 }
 
-func TestSettingsRedactsBindPassword(t *testing.T) {
+func TestLDAPFilterValidation(t *testing.T) {
+	assert.Error(t, (LDAPUserSettings{}).validateFilter())
+	assert.Error(t, (LDAPTeamSettings{}).validateFilter())
+	assert.NoError(t, (LDAPUserSettings{Filter: "(uid={{username}})"}).validateFilter())
+	assert.Error(t, (LDAPUserSettings{Filter: "(uid=constant)"}).validateFilter())
+	assert.Error(t, (LDAPUserSettings{Filter: "(&(uid={{username}})(member={{member_dn}}))"}).validateFilter())
+	assert.Error(t, (LDAPUserSettings{Filter: "(uid={{username}}"}).validateFilter())
+
+	assert.NoError(t, (LDAPTeamSettings{Filter: "(uid={{username}})"}).validateFilter())
+	assert.NoError(t, (LDAPTeamSettings{Filter: "(member={{member_dn}})", Recursive: true}).validateFilter())
+	assert.Error(t, (LDAPTeamSettings{Filter: "(uid={{username}})", Recursive: true}).validateFilter())
+	assert.Error(t, (LDAPTeamSettings{Filter: "(cn=constant)"}).validateFilter())
+	assert.Error(t, (LDAPTeamSettings{Filter: "(&(uid={{username}})(cn={{unknown}}))"}).validateFilter())
+	assert.Error(t, (LDAPTeamSettings{Filter: "(member={{member_dn}}"}).validateFilter())
+}
+
+func TestLDAPRequiredFieldsBeforeSyntax(t *testing.T) {
 	settings := validSettings()
-	assert.Empty(t, settings.Redacted().LDAP.BindPassword)
-	assert.Equal(t, "secret", settings.LDAP.BindPassword)
+	settings.LDAP.User.Filter = ""
+	settings.LDAP.Teams.Filter = ""
+	settings.LDAP.URL = "invalid"
+	err := settings.Validate()
+	validation, ok := errors.AsType[meta.EntityValidationError](err)
+	require.True(t, ok)
+	assert.Equal(t, []meta.FieldError{
+		meta.NewFieldError("ldap.user.filter", "field is required when LDAP is enabled"),
+		meta.NewFieldError("ldap.teams.filter", "field is required when LDAP is enabled"),
+	}, validation.FieldErrors)
+
+	settings.LDAP.Enabled = false
+	assert.NoError(t, settings.Validate())
+	assert.Equal(t, "invalid", settings.LDAP.URL)
 }

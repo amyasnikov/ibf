@@ -5,11 +5,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/service/auth"
 )
 
-type SettingsResponse = domainsettings.Settings
+type SettingsResponse = auth.SettingsDTO
 
 type SettingsController struct {
 	svc settingsService
@@ -44,13 +44,13 @@ func (ctrl *SettingsController) get(r gin.IRouter) {
 // @Tags settings
 // @Accept json
 // @Produce json
-// @Param request body domainsettings.Settings true "Partial application settings"
+// @Param request body auth.SettingsUpdateRequest true "Partial application settings"
 // @Success 200 {object} SettingsResponse
 // @Failure default {object} ApiError
 // @Router /settings [patch]
 func (ctrl *SettingsController) update(r gin.IRouter) {
 	r.PATCH("/settings", handler(func(c *gin.Context, caller user.User) error {
-		var settings domainsettings.Settings
+		var settings auth.SettingsUpdateRequest
 		if err := c.ShouldBindJSON(&settings); err != nil {
 			return err
 		}
