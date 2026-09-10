@@ -33,23 +33,13 @@ func (p *LDAPProvider) AuthenticatePassword(
 	if !p.settings.Enabled {
 		return portsauth.Identity{}, portsauth.ErrUserNotFound
 	}
-	if password == "" {
-		return portsauth.Identity{}, portsauth.ErrAuthRejected
-	}
 	conn, err := p.dial()
 	if err != nil {
 		return portsauth.Identity{}, err
 	}
 	defer conn.Close()
-	done := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			conn.Close()
-		case <-done:
-		}
-	}()
-	defer close(done)
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
 	if err = conn.Bind(p.settings.BindDN, p.settings.BindPassword); err != nil {
 		return portsauth.Identity{}, fmt.Errorf("LDAP service bind: %w", err)
 	}
