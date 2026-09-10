@@ -30,6 +30,9 @@ func (p *LDAPProvider) GetName() string { return string(user.IdentitySourceLDAP)
 func (p *LDAPProvider) AuthenticatePassword(
 	ctx context.Context, username, password string,
 ) (portsauth.Identity, error) {
+	if !p.settings.Enabled {
+		return portsauth.Identity{}, portsauth.ErrUserNotFound
+	}
 	if password == "" {
 		return portsauth.Identity{}, portsauth.ErrAuthRejected
 	}

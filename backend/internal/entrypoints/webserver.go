@@ -158,9 +158,6 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 			if err != nil {
 				return err
 			}
-			if !value.LDAP.Enabled {
-				return portsauth.ErrUserNotFound
-			}
 			return fn(infraauth.NewLDAPProvider(value.LDAP))
 		})
 	}
