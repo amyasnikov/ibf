@@ -38,8 +38,9 @@ func (s *TeamService) Create(
 	}
 	e = s.withUoWTX(ctx, func(uow TeamUoW) error {
 		t := team.Team{
-			ShortName: request.ShortName,
-			FullName:  request.FullName,
+			ShortName:      request.ShortName,
+			FullName:       request.FullName,
+			IdentitySource: user.IdentitySourceLocal,
 		}
 		if err := t.Validate(); err != nil {
 			return err

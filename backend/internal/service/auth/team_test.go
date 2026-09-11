@@ -25,6 +25,7 @@ func TestTeamService_Create(t *testing.T) {
 
 	teamRepo := fakeTeamRepo{
 		createFunc: func(ctx context.Context, tm team.Team) (meta.WithMeta[team.Team], error) {
+			assert.Equal(t, user.IdentitySourceLocal, tm.IdentitySource)
 			tm.ID = 10
 			return meta.NewMeta(tm, now, now), nil
 		},

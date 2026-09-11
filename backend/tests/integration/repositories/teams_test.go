@@ -11,6 +11,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -345,8 +346,9 @@ func (s *TeamRepositorySuite) requireDeletionBlocked(err error) {
 
 func newTeam(shortName, fullName string) team.Team {
 	return team.Team{
-		ShortName: shortName,
-		FullName:  fullName,
+		ShortName:      shortName,
+		FullName:       fullName,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 }
 

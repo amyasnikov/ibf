@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
@@ -297,8 +298,9 @@ func (s *TeamAPISuite) assertError(resp *http.Response, expected string) {
 
 func (s *TeamAPISuite) createTeamViaRepo(ctx context.Context, shortName, fullName string) int64 {
 	t := team.Team{
-		ShortName: shortName,
-		FullName:  fullName,
+		ShortName:      shortName,
+		FullName:       fullName,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)

@@ -101,9 +101,6 @@ func (r *TeamRepository) Create(
 	ctx context.Context,
 	t team.Team,
 ) (meta.WithMeta[team.Team], error) {
-	if t.IdentitySource == "" {
-		t.IdentitySource = user.IdentitySourceLocal
-	}
 	row := r.db.getExec().QueryRow(ctx,
 		`INSERT INTO teams (short_name, full_name, identity_source, external_id)
 		 VALUES ($1, $2, $3, $4)
@@ -294,15 +291,15 @@ func (r *TeamRepository) AddMembers(ctx context.Context, memberships []repositor
 	_, err := r.db.getExec().Exec(ctx, `INSERT INTO team_users (user_id, team_id)
 		SELECT user_id, team_id FROM unnest($1::bigint[], $2::bigint[]) membership(user_id, team_id)
 		ON CONFLICT DO NOTHING`, users, teams)
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" {
 		return meta.NewEntityValErrorGeneral("TeamUsers", "one or more users or teams not found")
 	}
 	return err
 }
 
 func membershipIDs(memberships []repository.TeamMembership) ([]int64, []int64) {
-	users, teams := make([]int64, len(memberships)), make([]int64, len(memberships))
+	users := make([]int64, len(memberships))
+	teams := make([]int64, len(memberships))
 	for i, membership := range memberships {
 		users[i], teams[i] = membership.UserID, membership.TeamID
 	}
@@ -310,6 +307,8 @@ func membershipIDs(memberships []repository.TeamMembership) ([]int64, []int64) {
 }
 
 func (r *TeamRepository) BulkCreate(ctx context.Context, teams []team.Team) error {
+	// The no-op UPDATE makes RETURNING yield the existing team's ID on conflict,
+	// including concurrent creation; DO NOTHING would return no row.
 	for i := range teams {
 		err := r.db.getExec().QueryRow(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
 			VALUES ($1, $2, $3, $4) ON CONFLICT (identity_source, external_id) WHERE external_id <> ''
@@ -384,8 +383,7 @@ func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {
 }
 
 func mapTeamDuplicate(err error, t team.Team) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 		if pgErr.ConstraintName == "teams_short_name_uniq" {
 			return meta.NewDuplicateFieldError("Team", map[string]string{"ShortName": t.ShortName})
 		}
