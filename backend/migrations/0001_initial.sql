@@ -26,12 +26,15 @@ CREATE TABLE teams (
     short_name VARCHAR(50) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
     identity_source varchar(64) NOT NULL DEFAULT 'local',
-    external_id TEXT NULL,
+    external_id TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT teams_short_name_uniq UNIQUE (short_name),
-    CONSTRAINT teams_external_identity_uniq  UNIQUE (identity_source, external_id)
+    CONSTRAINT teams_short_name_uniq UNIQUE (short_name)
 );
+
+CREATE UNIQUE INDEX teams_external_identity_uniq
+    ON teams (identity_source, external_id)
+    WHERE external_id <> '';
 
 CREATE TABLE settings (
     id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),

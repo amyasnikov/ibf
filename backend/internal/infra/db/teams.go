@@ -52,7 +52,7 @@ func (r *TeamRepository) GetList(
 			"short_name",
 			"full_name",
 			"identity_source",
-			"COALESCE(external_id, '')",
+			"external_id",
 			"created_at",
 			"updated_at",
 		),
@@ -91,7 +91,7 @@ func (r *TeamRepository) GetList(
 
 func (r *TeamRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, short_name, full_name, identity_source, COALESCE(external_id, ''), created_at, updated_at
+		`SELECT id, short_name, full_name, identity_source, external_id, created_at, updated_at
 		 FROM teams WHERE id = $1`, id,
 	)
 	return scanTeam(row)
@@ -106,7 +106,7 @@ func (r *TeamRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(ctx,
 		`INSERT INTO teams (short_name, full_name, identity_source, external_id)
-		 VALUES ($1, $2, $3, NULLIF($4, ''))
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id, created_at, updated_at`,
 		t.ShortName, t.FullName, t.IdentitySource, t.ExternalID,
 	)
@@ -312,7 +312,8 @@ func membershipIDs(memberships []repository.TeamMembership) ([]int64, []int64) {
 func (r *TeamRepository) BulkCreate(ctx context.Context, teams []team.Team) error {
 	for i := range teams {
 		err := r.db.getExec().QueryRow(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
-			VALUES ($1, $2, $3, $4) ON CONFLICT (identity_source, external_id) DO UPDATE SET external_id = EXCLUDED.external_id
+			VALUES ($1, $2, $3, $4) ON CONFLICT (identity_source, external_id) WHERE external_id <> ''
+			DO UPDATE SET external_id = EXCLUDED.external_id
 			RETURNING id`, teams[i].ShortName, teams[i].FullName, teams[i].IdentitySource, teams[i].ExternalID).Scan(&teams[i].ID)
 		if err != nil {
 			return err

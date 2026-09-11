@@ -102,6 +102,28 @@ func (s *TeamRepositorySuite) TestCreate() {
 	})
 }
 
+func (s *TeamRepositorySuite) TestBulkCreateExternalIdentity() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		teams := []team.Team{
+			{ShortName: "LOCAL1", FullName: "Local One", IdentitySource: "local"},
+			{ShortName: "LOCAL2", FullName: "Local Two", IdentitySource: "local"},
+			{ShortName: "LDAP", FullName: "LDAP Team", IdentitySource: "ldap", ExternalID: "group-id"},
+		}
+		s.Require().NoError(repo.BulkCreate(ctx, teams))
+		s.NotEqual(teams[0].ID, teams[1].ID)
+		for _, want := range teams {
+			got, err := repo.GetByID(ctx, want.ID)
+			s.Require().NoError(err)
+			s.Equal(want.ExternalID, got.Obj.ExternalID)
+		}
+		existingID := teams[2].ID
+		teams[2].ID = 0
+		s.Require().NoError(repo.BulkCreate(ctx, teams[2:]))
+		s.Equal(existingID, teams[2].ID)
+	})
+}
+
 func (s *TeamRepositorySuite) TestCreateDuplicateShortName() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/go-ldap/ldap/v3"
 
 	"github.com/amyasnikov/iacinator/internal/domain/settings"
@@ -97,9 +98,19 @@ func (p *LDAPProvider) findUser(conn *ldap.Conn, username string) (*ldap.Entry, 
 	if err != nil {
 		return nil, err
 	}
-	result, err := conn.Search(ldap.NewSearchRequest(p.settings.User.BaseDN, ldap.ScopeWholeSubtree,
-		ldap.NeverDerefAliases, 2, 0, false, filter,
-		[]string{p.settings.User.UsernameAttribute, p.settings.User.EmailAttribute}, nil))
+	result, err := conn.Search(
+		ldap.NewSearchRequest(
+			p.settings.User.BaseDN,
+			ldap.ScopeWholeSubtree,
+			ldap.NeverDerefAliases,
+			2,
+			0,
+			false,
+			filter,
+			[]string{p.settings.User.UsernameAttribute, p.settings.User.EmailAttribute},
+			nil,
+		),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +128,7 @@ func (p *LDAPProvider) findGroups(
 		return nil, err
 	}
 	queue := []string{memberDN}
-	seen := []*ldap.DN{}
+	seen := mapset.NewSet[string]()
 	groups := []portsauth.ExternalGroup{}
 	for len(queue) > 0 {
 		if err := ctx.Err(); err != nil {
@@ -134,17 +145,9 @@ func (p *LDAPProvider) findGroups(
 			if err != nil {
 				return nil, err
 			}
-			duplicate := false
-			for _, existing := range seen {
-				if existing.Equal(dn) {
-					duplicate = true
-					break
-				}
-			}
-			if duplicate {
+			if !seen.Add(dn.String()) {
 				continue
 			}
-			seen = append(seen, dn)
 			name := entry.GetAttributeValue(p.settings.Teams.NameAttribute)
 			if p.settings.Teams.MatchRegex == "" || match.MatchString(name) {
 				groups = append(groups, portsauth.ExternalGroup{ID: entry.DN, Name: name})
@@ -165,8 +168,19 @@ func (p *LDAPProvider) searchGroups(conn *ldap.Conn, memberDN, username string) 
 	if err != nil {
 		return nil, err
 	}
-	result, err := conn.Search(ldap.NewSearchRequest(p.settings.Teams.BaseDN, ldap.ScopeWholeSubtree,
-		ldap.NeverDerefAliases, 0, 0, false, filter, []string{p.settings.Teams.NameAttribute}, nil))
+	result, err := conn.Search(
+		ldap.NewSearchRequest(
+			p.settings.Teams.BaseDN,
+			ldap.ScopeWholeSubtree,
+			ldap.NeverDerefAliases,
+			0,
+			0,
+			false,
+			filter,
+			[]string{p.settings.Teams.NameAttribute},
+			nil,
+		),
+	)
 	if err != nil {
 		return nil, err
 	}
