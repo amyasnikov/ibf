@@ -13,6 +13,7 @@ import (
 )
 
 var ErrInvalidCredentials = meta.NewAuthenticationError("invalid credentials")
+var ErrUserNoTeams = meta.NewAuthenticationError("external user with no teams is not allowed to log in")
 
 type AuthService struct {
 	withUoW              withAuthUoW
@@ -138,6 +139,13 @@ func (s *AuthService) getIdentity(ctx context.Context, username, password string
 		}
 		return err
 	})
+	if e != nil {
+		return portsauth.Identity{}, e
+	}
+	if len(id.Groups) == 0 {
+		// external user with no groups is not able to log in
+		return portsauth.Identity{}, ErrUserNoTeams
+	}
 	return id, e
 }
 

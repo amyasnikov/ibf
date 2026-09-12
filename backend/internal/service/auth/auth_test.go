@@ -97,6 +97,7 @@ func TestAuthService_LoginIDPError(t *testing.T) {
 		{"new user not found", false, portsauth.ErrUserNotFound, ErrInvalidCredentials},
 		{"new user rejected", false, portsauth.ErrAuthRejected, ErrInvalidCredentials},
 		{"existing user rejected", true, portsauth.ErrAuthRejected, ErrInvalidCredentials},
+		{"new user without teams", false, nil, ErrUserNoTeams},
 		{"provider failure", true, providerError, providerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
