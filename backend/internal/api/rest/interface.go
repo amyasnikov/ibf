@@ -85,7 +85,7 @@ type authService interface {
 
 type settingsService interface {
 	Get(context.Context, user.User) (auth.SettingsDTO, error)
-	Update(context.Context, user.User, auth.SettingsUpdateRequest) (auth.SettingsDTO, error)
+	Update(context.Context, user.User, auth.SettingsUpdateRequest) error
 }
 
 type userService interface {

@@ -8,19 +8,19 @@ import (
 )
 
 type SettingsService struct {
-	withRead, withWrite withAuthUoW
-	authorizer          superuserAuthorizer
+	withUoW, withUoWTX withAuthUoW
+	authorizer         superuserAuthorizer
 }
 
 func NewSettingsService(read, write withAuthUoW, authorizer superuserAuthorizer) *SettingsService {
-	return &SettingsService{withRead: read, withWrite: write, authorizer: authorizer}
+	return &SettingsService{withUoW: read, withUoWTX: write, authorizer: authorizer}
 }
 
 func (s *SettingsService) Get(ctx context.Context, caller user.User) (result SettingsDTO, err error) {
 	if authErr := s.authorizer.RequireSuperuser(ctx, caller); authErr != nil {
 		return result, authErr
 	}
-	err = s.withRead(ctx, func(uow AuthUoW) error {
+	err = s.withUoW(ctx, func(uow AuthUoW) error {
 		current, e := uow.SettingsRepo().Get(ctx)
 		if e != nil {
 			return e
@@ -31,13 +31,11 @@ func (s *SettingsService) Get(ctx context.Context, caller user.User) (result Set
 	return result, err
 }
 
-func (s *SettingsService) Update(
-	ctx context.Context, caller user.User, request SettingsUpdateRequest,
-) (result SettingsDTO, err error) {
+func (s *SettingsService) Update(ctx context.Context, caller user.User, request SettingsUpdateRequest) (err error) {
 	if authErr := s.authorizer.RequireSuperuser(ctx, caller); authErr != nil {
-		return result, authErr
+		return authErr
 	}
-	err = s.withWrite(ctx, func(uow AuthUoW) error {
+	return s.withUoWTX(ctx, func(uow AuthUoW) error {
 		current, readErr := uow.SettingsRepo().Get(ctx)
 		if readErr != nil {
 			return readErr
@@ -51,10 +49,8 @@ func (s *SettingsService) Update(
 		if updateErr := uow.SettingsRepo().Update(ctx, current); updateErr != nil {
 			return updateErr
 		}
-		result = settingsDTO(current)
 		return nil
 	})
-	return result, err
 }
 
 func mergeLDAPSettings(current *domainsettings.LDAPSettings, request LDAPSettingsUpdateRequest) {

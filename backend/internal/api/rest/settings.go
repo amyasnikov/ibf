@@ -45,7 +45,7 @@ func (ctrl *SettingsController) get(r gin.IRouter) {
 // @Accept json
 // @Produce json
 // @Param request body auth.SettingsUpdateRequest true "Partial application settings"
-// @Success 200 {object} SettingsResponse
+// @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Router /settings [patch]
 func (ctrl *SettingsController) update(r gin.IRouter) {
@@ -54,11 +54,11 @@ func (ctrl *SettingsController) update(r gin.IRouter) {
 		if err := c.ShouldBindJSON(&settings); err != nil {
 			return err
 		}
-		result, err := ctrl.svc.Update(c.Request.Context(), caller, settings)
+		err := ctrl.svc.Update(c.Request.Context(), caller, settings)
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, result)
+		c.JSON(http.StatusOK, MessageResponse{Message: "settings updated"})
 		return nil
 	}))
 }
