@@ -43,6 +43,7 @@ type TeamRepository interface {
 	AddMembers(ctx context.Context, memberships []TeamMembership) error
 	RemoveMembers(ctx context.Context, memberships []TeamMembership) error
 	GetTeamLinksByUserIDs(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
+	// BulkCreate fills IDs for created or existing external identities; skipped name conflicts get ID zero.
 	BulkCreate(ctx context.Context, teams []team.Team) error
 }
 

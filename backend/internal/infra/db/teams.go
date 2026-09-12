@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,8 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
+
+const batchSize = 500
 
 type TeamRepository struct {
 	db *connProxy
@@ -307,18 +310,55 @@ func membershipIDs(memberships []repository.TeamMembership) ([]int64, []int64) {
 }
 
 func (r *TeamRepository) BulkCreate(ctx context.Context, teams []team.Team) error {
-	// The no-op UPDATE makes RETURNING yield the existing team's ID on conflict,
-	// including concurrent creation; DO NOTHING would return no row.
-	for i := range teams {
-		err := r.db.getExec().QueryRow(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
-			VALUES ($1, $2, $3, $4) ON CONFLICT (identity_source, external_id) WHERE external_id <> ''
-			DO UPDATE SET external_id = EXCLUDED.external_id
-			RETURNING id`, teams[i].ShortName, teams[i].FullName, teams[i].IdentitySource, teams[i].ExternalID).Scan(&teams[i].ID)
-		if err != nil {
+	for batch := range slices.Chunk(teams, batchSize) {
+		if err := r.createBatch(ctx, batch); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (r *TeamRepository) createBatch(ctx context.Context, teams []team.Team) error {
+	shortNames, fullNames := make([]string, len(teams)), make([]string, len(teams))
+	sources, externalIDs := make([]string, len(teams)), make([]string, len(teams))
+	for i := range teams {
+		teams[i].ID = 0
+		shortNames[i], fullNames[i] = teams[i].ShortName, teams[i].FullName
+		sources[i], externalIDs[i] = string(teams[i].IdentitySource), teams[i].ExternalID
+	}
+	rows, err := r.db.getExec().Query(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
+		SELECT short_name, full_name, identity_source, external_id
+		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) WITH ORDINALITY
+			AS input(short_name, full_name, identity_source, external_id, ordinal)
+		ORDER BY ordinal ON CONFLICT DO NOTHING RETURNING id`, shortNames, fullNames, sources, externalIDs)
+	if err != nil {
+		return err
+	}
+	insertedIDs, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	// A separate query also sees external identities created concurrently.
+	// Empty external identities can only resolve to rows inserted by this batch.
+	rows, err = r.db.getExec().Query(ctx, `SELECT input.ordinal, t.id
+		FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY
+			AS input(short_name, identity_source, external_id, ordinal)
+		JOIN teams t ON t.identity_source = input.identity_source AND t.external_id = input.external_id
+			AND (input.external_id <> '' OR (t.short_name = input.short_name AND t.id = ANY($4::bigint[])))`,
+		shortNames, sources, externalIDs, insertedIDs)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ordinal int
+		var id int64
+		if err := rows.Scan(&ordinal, &id); err != nil {
+			return err
+		}
+		teams[ordinal-1].ID = id
+	}
+	return rows.Err()
 }
 
 func (r *TeamRepository) RemoveMembers(ctx context.Context, memberships []repository.TeamMembership) error {

@@ -76,7 +76,7 @@ func syncTeams(ctx context.Context, identity portsauth.Identity, repo repository
 		ctx,
 		repository.WithIdentitySource(identity.Source),
 		repository.WithExternalGroups(utils.ConvertSlice(
-			identity.Groups, func(a portsauth.ExternalGroup) string { return a.ID }),
+			identity.Groups, func(a portsauth.ExternalGroup) (string, bool) { return a.ID, true }),
 		),
 	)
 	if err != nil {
@@ -96,14 +96,19 @@ func syncTeams(ctx context.Context, identity portsauth.Identity, repo repository
 			teamsToCreate = append(teamsToCreate, t)
 		}
 	}
-	userTeams := utils.ConvertSlice(existingTeams.Items, func(t meta.WithMeta[team.Team]) int64 { return t.Obj.ID })
+	userTeams := utils.ConvertSlice(
+		existingTeams.Items,
+		func(t meta.WithMeta[team.Team]) (int64, bool) { return t.Obj.ID, true },
+	)
 	if len(teamsToCreate) == 0 {
 		return userTeams, nil
 	}
 	if err := repo.BulkCreate(ctx, teamsToCreate); err != nil {
 		return nil, err
 	}
-	userTeams = append(userTeams, utils.ConvertSlice(teamsToCreate, func(t team.Team) int64 { return t.ID })...)
+	userTeams = append(
+		userTeams,
+		utils.ConvertSlice(teamsToCreate, func(t team.Team) (int64, bool) { return t.ID, t.ID != 0 })...)
 	return userTeams, nil
 }
 
@@ -113,7 +118,8 @@ func syncTeamMembership(ctx context.Context, userID int64, teamIDs []int64, repo
 		return err
 	}
 	currentTeams := userTeamMap[userID]
-	currentTeamIDs := mapset.NewSet(utils.ConvertSlice(currentTeams, func(a meta.Link) int64 { return a.ID })...)
+	currentTeamIDs := mapset.NewSet(
+		utils.ConvertSlice(currentTeams, func(a meta.Link) (int64, bool) { return a.ID, true })...)
 	desiredTeamIDs := mapset.NewSet(teamIDs...)
 	toRemove := currentTeamIDs.Difference(desiredTeamIDs)
 	toAdd := desiredTeamIDs.Difference(currentTeamIDs)
@@ -127,10 +133,10 @@ func syncTeamMembership(ctx context.Context, userID int64, teamIDs []int64, repo
 }
 
 func toTeamMembership(userID int64, teamIDs []int64) []repository.TeamMembership {
-	return utils.ConvertSlice(teamIDs, func(a int64) repository.TeamMembership {
+	return utils.ConvertSlice(teamIDs, func(a int64) (repository.TeamMembership, bool) {
 		return repository.TeamMembership{
 			TeamID: a,
 			UserID: userID,
-		}
+		}, true
 	})
 }

@@ -112,9 +112,6 @@ func (r *UserRepository) Create(
 	ctx context.Context,
 	u user.User,
 ) (meta.WithMeta[user.User], error) {
-	if u.IdentitySource == "" {
-		u.IdentitySource = user.IdentitySourceLocal
-	}
 	row := r.db.getExec().QueryRow(ctx,
 		`INSERT INTO users (username, email, password_hash, is_superuser, identity_source)
 		 VALUES ($1, $2, $3, $4, $5)

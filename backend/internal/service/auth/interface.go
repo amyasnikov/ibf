@@ -38,4 +38,4 @@ type superuserAuthorizer interface {
 	RequireSuperuser(ctx context.Context, caller user.User) error
 }
 
-type withIdentityProvider func(context.Context, func(portsauth.IdentityProvider) error) error
+type IdentityProviderFactory func(context.Context, func(portsauth.IdentityProvider) error) error

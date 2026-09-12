@@ -7,6 +7,9 @@ fields with stored settings. Omitted fields, including the bind password, retain
 Explicit false and empty-string values are applied, and the merged settings are validated before saving.
 The LDAP bind password is accepted on update but is never returned by the API.
 
+LDAP team sync silently skips new groups whose generated short name is already taken, including collisions within
+the same sync. Login continues without membership in the skipped group. Existing teams are matched by external identity.
+
 Base path: `/api/v1`
 
 OpenAPI spec: `/api/v1/swagger/openapi.json`

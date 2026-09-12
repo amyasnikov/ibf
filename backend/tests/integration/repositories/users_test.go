@@ -90,6 +90,7 @@ func (s *UserRepositorySuite) TestCreate() {
 		s.NotZero(created.Obj.ID)
 		s.Equal("alice", created.Obj.Username)
 		s.Equal("alice@example.com", created.Obj.Email)
+		s.Equal(user.IdentitySourceLocal, created.Obj.IdentitySource)
 		s.False(created.CreatedAt.IsZero())
 		s.False(created.UpdatedAt.IsZero())
 	})
@@ -220,8 +221,9 @@ func (s *UserRepositorySuite) withRepo(ctx context.Context, fn func(repo reposit
 
 func newUser(username, email string) user.User {
 	u := user.User{
-		Username: username,
-		Email:    email,
+		Username:       username,
+		Email:          email,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 	_ = u.SetPassword("password123")
 	return u
