@@ -7,9 +7,12 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
@@ -81,23 +84,189 @@ func TestAuthService_LoginWrongPassword(t *testing.T) {
 	assert.ErrorContains(t, err, "invalid credentials")
 }
 
-func TestAuthService_LoginUserNotFound(t *testing.T) {
+func TestAuthService_LoginIDPError(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	userRepo := fakeUserRepo{
-		getByUsernameFunc: func(ctx context.Context, username string) (meta.WithMeta[user.User], error) {
-			return meta.WithMeta[user.User]{}, repository.ErrNotFound
-		},
-	}
-	uow := fakeAuthUoW{userRepo: userRepo, sessionRepo: fakeSessionRepo{}}
-	svc := NewAuthService(fakeWithAuthUoW(uow, nil), fakeWithAuthUoW(uow, nil), nil)
+	providerError := errors.New("LDAP unavailable")
+	for _, tc := range []struct {
+		name        string
+		existing    bool
+		providerErr error
+		wantErr     error
+	}{
+		{"new user not found", false, portsauth.ErrUserNotFound, ErrInvalidCredentials},
+		{"new user rejected", false, portsauth.ErrAuthRejected, ErrInvalidCredentials},
+		{"existing user rejected", true, portsauth.ErrAuthRejected, ErrInvalidCredentials},
+		{"provider failure", true, providerError, providerError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			uow := fakeAuthUoW{userRepo: fakeUserRepo{
+				getByUsernameFunc: func(ctx context.Context, username string) (meta.WithMeta[user.User], error) {
+					if !tc.existing {
+						return meta.WithMeta[user.User]{}, repository.ErrNotFound
+					}
+					return meta.WithMeta[user.User]{Obj: user.User{
+						Username: username, IdentitySource: user.IdentitySourceLDAP,
+					}}, nil
+				},
+			}}
+			called := false
+			provider := fakeIdentityProvider(
+				func(ctx context.Context, username, password string) (portsauth.Identity, error) {
+					called = true
+					assert.Equal(t, "alice", username)
+					assert.Equal(t, "password123", password)
+					return portsauth.Identity{}, tc.providerErr
+				},
+			)
+			svc := NewAuthService(fakeWithAuthUoW(uow, nil), func(context.Context, func(AuthUoW) error) error {
+				t.Fatal("rejected authentication must not open a write transaction")
+				return nil
+			}, func(ctx context.Context, fn func(portsauth.IdentityProvider) error) error {
+				return fn(provider)
+			})
 
-	_, _, err := svc.Login(ctx, LoginRequest{
-		Username: "nonexistent",
-		Password: "password123",
-	})
-	assert.ErrorContains(t, err, "invalid credentials")
+			sessionID, resp, err := svc.Login(
+				context.Background(),
+				LoginRequest{Username: "alice", Password: "password123"},
+			)
+			require.ErrorIs(t, err, tc.wantErr)
+			assert.True(t, called)
+			assert.Empty(t, sessionID)
+			assert.Empty(t, resp)
+		})
+	}
+}
+
+func TestAuthService_LoginLDAP(t *testing.T) {
+	t.Parallel()
+
+	writeErr := errors.New("write failed")
+	for _, existing := range []bool{false, true} {
+		for _, failure := range []string{"", "user", "membership", "session"} {
+			name := "new"
+			if existing {
+				name = "existing"
+			}
+			t.Run(name+"/"+failure, func(t *testing.T) {
+				t.Parallel()
+				identity := portsauth.Identity{
+					Source: user.IdentitySourceLDAP, Username: "canonical-alice", Email: "new@example.com",
+					Groups: []portsauth.ExternalGroup{{ID: "cn=developers,dc=example", Name: "Developers"}},
+				}
+				wantUsername := identity.Username
+				if existing {
+					wantUsername = "alice"
+				}
+				var savedUser user.User
+				var added, removed []repository.TeamMembership
+				var session user.Session
+				userRepo := fakeUserRepo{
+					getByUsernameFunc: func(ctx context.Context, username string) (meta.WithMeta[user.User], error) {
+						if !existing {
+							return meta.WithMeta[user.User]{}, repository.ErrNotFound
+						}
+						return meta.WithMeta[user.User]{Obj: user.User{
+							ID: 1, Username: "alice", Email: "old@example.com", IdentitySource: user.IdentitySourceLDAP,
+						}}, nil
+					},
+					createFunc: func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error) {
+						require.False(t, existing, "existing users must not be recreated")
+						u.ID = 1
+						savedUser = u
+						if failure == "user" {
+							return meta.WithMeta[user.User]{}, writeErr
+						}
+						return meta.WithMeta[user.User]{Obj: u}, nil
+					},
+					updateFunc: func(ctx context.Context, u user.User, fields ...repository.UserField) error {
+						require.True(t, existing, "new users must be created")
+						assert.Equal(t, []repository.UserField{repository.UserFieldEmail}, fields)
+						savedUser = u
+						if failure == "user" {
+							return writeErr
+						}
+						return nil
+					},
+				}
+				teamRepo := fakeTeamRepo{
+					getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[team.Team], error) {
+						return []meta.WithMeta[team.Team]{{Obj: team.Team{
+							ID: 20, ExternalID: identity.Groups[0].ID, IdentitySource: user.IdentitySourceLDAP,
+						}}}, nil
+					},
+					getTeamLinksByUserIDsFunc: func(ctx context.Context, ids []int64) (map[int64][]meta.Link, error) {
+						assert.Equal(t, []int64{1}, ids)
+						if existing {
+							return map[int64][]meta.Link{1: {{ID: 10}}}, nil
+						}
+						return nil, nil
+					},
+					addMembersFunc: func(ctx context.Context, memberships []repository.TeamMembership) error {
+						added = memberships
+						if failure == "membership" {
+							return writeErr
+						}
+						return nil
+					},
+					removeMembersFunc: func(ctx context.Context, memberships []repository.TeamMembership) error {
+						removed = memberships
+						return nil
+					},
+				}
+				uow := fakeAuthUoW{userRepo: userRepo, teamRepo: teamRepo, sessionRepo: fakeSessionRepo{
+					createFunc: func(ctx context.Context, s user.Session) error {
+						session = s
+						if failure == "session" {
+							return writeErr
+						}
+						return nil
+					},
+				}}
+				provider := fakeIdentityProvider(
+					func(ctx context.Context, username, password string) (portsauth.Identity, error) {
+						assert.Equal(t, "alice", username)
+						assert.Equal(t, "password123", password)
+						return identity, nil
+					},
+				)
+				svc := NewAuthService(fakeWithAuthUoW(uow, nil), fakeWithAuthUoW(uow, nil),
+					func(ctx context.Context, fn func(portsauth.IdentityProvider) error) error { return fn(provider) })
+				sessionID, resp, err := svc.Login(
+					context.Background(),
+					LoginRequest{Username: "alice", Password: "password123"},
+				)
+				if failure != "" {
+					require.ErrorIs(t, err, writeErr)
+					assert.Empty(t, sessionID)
+					assert.Empty(t, resp)
+					if failure == "session" {
+						assert.NotEmpty(t, session.ID)
+					} else {
+						assert.Empty(t, session, "failed synchronization must prevent session creation")
+					}
+					return
+				}
+				require.NoError(t, err)
+				assert.Equal(t, wantUsername, savedUser.Username)
+				assert.Equal(t, identity.Email, savedUser.Email)
+				assert.Equal(t, user.IdentitySourceLDAP, savedUser.IdentitySource)
+				assert.Equal(t, []repository.TeamMembership{{UserID: 1, TeamID: 20}}, added)
+				if existing {
+					assert.Equal(t, []repository.TeamMembership{{UserID: 1, TeamID: 10}}, removed)
+				} else {
+					assert.Empty(t, removed)
+				}
+				assert.NotEmpty(t, sessionID)
+				assert.Equal(t, session.ID, sessionID)
+				assert.Equal(t, savedUser.ID, session.UserID)
+				assert.Equal(t, savedUser.ID, resp.ID)
+				assert.Equal(t, wantUsername, resp.Username)
+				assert.Equal(t, identity.Email, resp.Email)
+			})
+		}
+	}
 }
 
 func TestAuthService_Authenticate(t *testing.T) {

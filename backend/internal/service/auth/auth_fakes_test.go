@@ -6,8 +6,20 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
+
+type fakeIdentityProvider func(context.Context, string, string) (portsauth.Identity, error)
+
+func (f fakeIdentityProvider) AuthenticatePassword(
+	ctx context.Context,
+	username, password string,
+) (portsauth.Identity, error) {
+	return f(ctx, username, password)
+}
+
+func (f fakeIdentityProvider) GetName() string { return "ldap" }
 
 // --- Fake UserRepository ---
 
