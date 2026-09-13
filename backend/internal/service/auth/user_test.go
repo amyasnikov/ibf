@@ -43,6 +43,11 @@ func TestUserService_Create(t *testing.T) {
 	assert.NotEmpty(t, createdUser.PasswordHash)
 }
 
+func TestMapUserDTOIdentitySource(t *testing.T) {
+	dto := mapUserDTO(meta.WithMeta[user.User]{Obj: user.User{IdentitySource: user.IdentitySourceLDAP}})
+	assert.Equal(t, "ldap", dto.IdentitySource)
+}
+
 func TestUserService_CreateNonSuperuserRejected(t *testing.T) {
 	t.Parallel()
 

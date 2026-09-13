@@ -31,6 +31,10 @@ func TestLDAPDomainValidationErrors(t *testing.T) {
 		{"unknown placeholder", "ldap.user.filter", func(s *LDAPSettings) { s.User.Filter = "(&(uid={{username}})(cn={{other}}))" }},
 		{"invalid filter", "ldap.user.filter", func(s *LDAPSettings) { s.User.Filter = "(uid={{username}}" }},
 		{"regex", "ldap.teams.match_regex", func(s *LDAPSettings) { s.Teams.MatchRegex = "[" }},
+		{"regex target", "ldap.teams.regex_applies_to", func(s *LDAPSettings) {
+			s.Teams.MatchRegex = ".*"
+			s.Teams.RegexAppliesTo = "invalid"
+		}},
 		{"ca", "ldap.ca_certificate", func(s *LDAPSettings) { s.CACertificate = "not PEM" }},
 		{"ca requires tls", "ldap.ca_certificate", func(s *LDAPSettings) { s.URL = "ldap://example.com"; s.CACertificate = "certificate" }},
 	} {

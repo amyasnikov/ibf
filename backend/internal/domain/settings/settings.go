@@ -14,6 +14,17 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
+type TeamRegexAppliesTo string
+
+var (
+	TeamRegexAppliesToExternalID TeamRegexAppliesTo = "external_id"
+	TeamRegexAppliesToFullName   TeamRegexAppliesTo = "full_name"
+)
+
+func (r TeamRegexAppliesTo) IsValid() bool {
+	return r == TeamRegexAppliesToExternalID || r == TeamRegexAppliesToFullName
+}
+
 type Settings struct {
 	LDAP LDAPSettings `json:"ldap"`
 }
@@ -36,11 +47,12 @@ type LDAPUserSettings struct {
 }
 
 type LDAPTeamSettings struct {
-	BaseDN        string `json:"base_dn"`
-	Filter        string `json:"filter"`
-	NameAttribute string `json:"name_attribute"`
-	MatchRegex    string `json:"match_regex"`
-	Recursive     bool   `json:"recursive"`
+	BaseDN         string             `json:"base_dn"`
+	Filter         string             `json:"filter"`
+	NameAttribute  string             `json:"name_attribute"`
+	MatchRegex     string             `json:"match_regex"`
+	RegexAppliesTo TeamRegexAppliesTo `json:"regex_applies_to"`
+	Recursive      bool               `json:"recursive"`
 }
 
 var attributeRE = regexp.MustCompile(`^(?:[A-Za-z][A-Za-z0-9-]*|[0-9]+(?:\.[0-9]+)+)(?:;[A-Za-z0-9-]+)*$`)
@@ -71,6 +83,14 @@ func (s LDAPSettings) validate(errs *meta.EntityValidationError) {
 	errs.AddError(s.Teams.validateFilter())
 	if _, err := regexp.Compile(s.Teams.MatchRegex); err != nil {
 		errs.AddError(meta.NewFieldError("ldap.teams.match_regex", "invalid regular expression"))
+	}
+	if s.Teams.MatchRegex != "" && !s.Teams.RegexAppliesTo.IsValid() {
+		msg := fmt.Sprintf(
+			"The only available values are: %s or %s",
+			TeamRegexAppliesToExternalID,
+			TeamRegexAppliesToFullName,
+		)
+		errs.AddError(meta.NewFieldError("ldap.teams.regex_applies_to", msg))
 	}
 }
 

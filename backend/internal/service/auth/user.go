@@ -192,12 +192,13 @@ func (s *UserService) DeletePreview(
 
 func mapUserDTO(item meta.WithMeta[user.User]) UserDTO {
 	return UserDTO{
-		ID:          item.Obj.ID,
-		Username:    item.Obj.Username,
-		Email:       item.Obj.Email,
-		IsSuperuser: item.Obj.IsSuperuser,
-		CreatedAt:   item.CreatedAt,
-		UpdatedAt:   item.UpdatedAt,
+		ID:             item.Obj.ID,
+		Username:       item.Obj.Username,
+		Email:          item.Obj.Email,
+		IsSuperuser:    item.Obj.IsSuperuser,
+		IdentitySource: string(item.Obj.IdentitySource),
+		CreatedAt:      item.CreatedAt,
+		UpdatedAt:      item.UpdatedAt,
 	}
 }
 

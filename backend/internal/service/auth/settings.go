@@ -105,6 +105,9 @@ func mergeLDAPTeamSettings(current *domainsettings.LDAPTeamSettings, request LDA
 	if request.MatchRegex != nil {
 		current.MatchRegex = *request.MatchRegex
 	}
+	if request.RegexAppliesTo != nil {
+		current.RegexAppliesTo = *request.RegexAppliesTo
+	}
 	if request.Recursive != nil {
 		current.Recursive = *request.Recursive
 	}
@@ -124,11 +127,12 @@ func settingsDTO(current domainsettings.Settings) SettingsDTO {
 				EmailAttribute:    current.LDAP.User.EmailAttribute,
 			},
 			Teams: LDAPTeamSettingsDTO{
-				BaseDN:        current.LDAP.Teams.BaseDN,
-				Filter:        current.LDAP.Teams.Filter,
-				NameAttribute: current.LDAP.Teams.NameAttribute,
-				MatchRegex:    current.LDAP.Teams.MatchRegex,
-				Recursive:     current.LDAP.Teams.Recursive,
+				BaseDN:         current.LDAP.Teams.BaseDN,
+				Filter:         current.LDAP.Teams.Filter,
+				NameAttribute:  current.LDAP.Teams.NameAttribute,
+				MatchRegex:     current.LDAP.Teams.MatchRegex,
+				RegexAppliesTo: current.LDAP.Teams.RegexAppliesTo,
+				Recursive:      current.LDAP.Teams.Recursive,
 			},
 		},
 	}

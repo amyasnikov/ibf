@@ -1,5 +1,7 @@
 package auth
 
+import domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
+
 type SettingsDTO struct {
 	LDAP LDAPSettingsDTO `json:"ldap"`
 }
@@ -21,11 +23,12 @@ type LDAPUserSettingsDTO struct {
 }
 
 type LDAPTeamSettingsDTO struct {
-	BaseDN        string `json:"base_dn"`
-	Filter        string `json:"filter"`
-	NameAttribute string `json:"name_attribute"`
-	MatchRegex    string `json:"match_regex"`
-	Recursive     bool   `json:"recursive"`
+	BaseDN         string                            `json:"base_dn"`
+	Filter         string                            `json:"filter"`
+	NameAttribute  string                            `json:"name_attribute"`
+	MatchRegex     string                            `json:"match_regex"`
+	RegexAppliesTo domainsettings.TeamRegexAppliesTo `json:"regex_applies_to"`
+	Recursive      bool                              `json:"recursive"`
 }
 
 type SettingsUpdateRequest struct {
@@ -50,9 +53,10 @@ type LDAPUserSettingsUpdateRequest struct {
 }
 
 type LDAPTeamSettingsUpdateRequest struct {
-	BaseDN        *string `json:"base_dn" binding:"omitempty,max=2048"`
-	Filter        *string `json:"filter" binding:"omitempty,max=4096"`
-	NameAttribute *string `json:"name_attribute" binding:"omitempty,max=255"`
-	MatchRegex    *string `json:"match_regex" binding:"omitempty,max=4096"`
-	Recursive     *bool   `json:"recursive"`
+	BaseDN         *string                            `json:"base_dn" binding:"omitempty,max=2048"`
+	Filter         *string                            `json:"filter" binding:"omitempty,max=4096"`
+	NameAttribute  *string                            `json:"name_attribute" binding:"omitempty,max=255"`
+	MatchRegex     *string                            `json:"match_regex" binding:"omitempty,max=4096"`
+	RegexAppliesTo *domainsettings.TeamRegexAppliesTo `json:"regex_applies_to"`
+	Recursive      *bool                              `json:"recursive"`
 }

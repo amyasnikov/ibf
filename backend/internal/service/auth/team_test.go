@@ -42,6 +42,15 @@ func TestTeamService_Create(t *testing.T) {
 	assert.Equal(t, "PLAT", resp.ShortName)
 }
 
+func TestMapTeamDTOExternalIdentity(t *testing.T) {
+	dto := mapTeamDTO(meta.WithMeta[team.Team]{Obj: team.Team{
+		IdentitySource: user.IdentitySourceLDAP,
+		ExternalID:     "cn=platform,ou=groups",
+	}})
+	assert.Equal(t, "ldap", dto.IdentitySource)
+	assert.Equal(t, "cn=platform,ou=groups", dto.ExternalID)
+}
+
 func TestTeamService_CreateValidationError(t *testing.T) {
 	t.Parallel()
 

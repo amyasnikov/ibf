@@ -18,3 +18,17 @@ func TestLDAPProviderDisabled(t *testing.T) {
 		assert.Equal(t, portsauth.Identity{}, identity)
 	}
 }
+
+func TestLDAPProviderGroupRegex(t *testing.T) {
+	group := portsauth.ExternalGroup{ID: "cn=app-admins,ou=groups", Name: "Application admins"}
+
+	provider := NewLDAPProvider(settings.LDAPSettings{Teams: settings.LDAPTeamSettings{
+		MatchRegex: "^cn=app-", RegexAppliesTo: settings.TeamRegexAppliesToExternalID,
+	}})
+	assert.True(t, provider.groupMatches(group))
+
+	provider = NewLDAPProvider(settings.LDAPSettings{Teams: settings.LDAPTeamSettings{
+		MatchRegex: "^Application ", RegexAppliesTo: settings.TeamRegexAppliesToFullName,
+	}})
+	assert.True(t, provider.groupMatches(group))
+}

@@ -18,12 +18,12 @@ func TestSettingsMerge(t *testing.T) {
 		},
 		Teams: domainsettings.LDAPTeamSettings{
 			BaseDN: "ou=groups", Filter: "(member={{member_dn}})", NameAttribute: "cn",
-			MatchRegex: "app-.*", Recursive: true,
+			MatchRegex: "app-.*", RegexAppliesTo: domainsettings.TeamRegexAppliesToExternalID, Recursive: true,
 		},
 	}
 	var request SettingsUpdateRequest
 	require.NoError(t, json.Unmarshal([]byte(`{"ldap":{"enabled":false,"user":{"base_dn":"ou=people"},
-		"teams":{"recursive":false,"match_regex":""}}}`), &request))
+		"teams":{"recursive":false,"match_regex":"","regex_applies_to":"full_name"}}}`), &request))
 	merged := current
 	mergeLDAPSettings(&merged, *request.LDAP)
 	want := current
@@ -31,6 +31,7 @@ func TestSettingsMerge(t *testing.T) {
 	want.User.BaseDN = "ou=people"
 	want.Teams.Recursive = false
 	want.Teams.MatchRegex = ""
+	want.Teams.RegexAppliesTo = domainsettings.TeamRegexAppliesToFullName
 	assert.Equal(t, want, merged)
 
 	mergeLDAPSettings(&merged, LDAPSettingsUpdateRequest{})

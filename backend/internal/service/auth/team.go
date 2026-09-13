@@ -216,11 +216,13 @@ func (s *TeamService) RemoveMembers(
 
 func mapTeamDTO(item meta.WithMeta[team.Team]) TeamDTO {
 	return TeamDTO{
-		ID:        item.Obj.ID,
-		ShortName: item.Obj.ShortName,
-		FullName:  item.Obj.FullName,
-		CreatedAt: item.CreatedAt,
-		UpdatedAt: item.UpdatedAt,
+		ID:             item.Obj.ID,
+		ShortName:      item.Obj.ShortName,
+		FullName:       item.Obj.FullName,
+		IdentitySource: string(item.Obj.IdentitySource),
+		ExternalID:     item.Obj.ExternalID,
+		CreatedAt:      item.CreatedAt,
+		UpdatedAt:      item.UpdatedAt,
 	}
 }
 

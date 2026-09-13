@@ -16,13 +16,14 @@ type LoginResponse struct {
 }
 
 type UserDTO struct {
-	ID          int64       `json:"id"`
-	Username    string      `json:"username"`
-	Email       string      `json:"email"`
-	IsSuperuser bool        `json:"is_superuser"`
-	Teams       []meta.Link `json:"teams,omitempty"`
-	CreatedAt   time.Time   `json:"created_at"`
-	UpdatedAt   time.Time   `json:"updated_at"`
+	ID             int64       `json:"id"`
+	Username       string      `json:"username"`
+	Email          string      `json:"email"`
+	IsSuperuser    bool        `json:"is_superuser"`
+	Teams          []meta.Link `json:"teams,omitempty"`
+	IdentitySource string      `json:"identity_source"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
 }
 
 type UserCreateRequest struct {
@@ -44,11 +45,13 @@ type UserUpdateRequest struct {
 }
 
 type TeamDTO struct {
-	ID        int64     `json:"id"`
-	ShortName string    `json:"short_name"`
-	FullName  string    `json:"full_name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID             int64     `json:"id"`
+	ShortName      string    `json:"short_name"`
+	FullName       string    `json:"full_name"`
+	IdentitySource string    `json:"identity_source"`
+	ExternalID     string    `json:"external_id"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 type TeamCreateRequest struct {

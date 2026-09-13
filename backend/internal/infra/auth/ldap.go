@@ -21,13 +21,23 @@ import (
 
 const ldapTimeout = 10 * time.Second
 
-type LDAPProvider struct{ settings settings.LDAPSettings }
+type LDAPProvider struct {
+	settings   settings.LDAPSettings
+	groupRegex *regexp.Regexp
+}
 
 func NewLDAPProvider(value settings.LDAPSettings) *LDAPProvider {
+	re := value.Teams.MatchRegex
+	if re == "" {
+		re = ".*"
+	}
+	groupRegex := regexp.MustCompile(re)
 	return &LDAPProvider{
-		settings: value,
+		settings:   value,
+		groupRegex: groupRegex,
 	}
 }
+
 func (p *LDAPProvider) GetName() string {
 	return string(user.IdentitySourceLDAP)
 }
@@ -123,10 +133,6 @@ func (p *LDAPProvider) findUser(conn *ldap.Conn, username string) (*ldap.Entry, 
 func (p *LDAPProvider) findGroups(
 	ctx context.Context, conn *ldap.Conn, memberDN, username string,
 ) ([]portsauth.ExternalGroup, error) {
-	match, err := regexp.Compile(p.settings.Teams.MatchRegex)
-	if err != nil {
-		return nil, err
-	}
 	queue := []string{memberDN}
 	seen := mapset.NewSet[string]()
 	groups := []portsauth.ExternalGroup{}
@@ -148,9 +154,12 @@ func (p *LDAPProvider) findGroups(
 			if !seen.Add(dn.String()) {
 				continue
 			}
-			name := entry.GetAttributeValue(p.settings.Teams.NameAttribute)
-			if p.settings.Teams.MatchRegex == "" || match.MatchString(name) {
-				groups = append(groups, portsauth.ExternalGroup{ID: entry.DN, Name: name})
+			group := portsauth.ExternalGroup{
+				ID:   entry.DN,
+				Name: entry.GetAttributeValue(p.settings.Teams.NameAttribute),
+			}
+			if p.groupMatches(group) {
+				groups = append(groups, group)
 			}
 			if p.settings.Teams.Recursive {
 				queue = append(queue, entry.DN)
@@ -161,6 +170,17 @@ func (p *LDAPProvider) findGroups(
 		}
 	}
 	return groups, nil
+}
+
+func (p *LDAPProvider) groupMatches(group portsauth.ExternalGroup) bool {
+	switch p.settings.Teams.RegexAppliesTo {
+	case settings.TeamRegexAppliesToExternalID:
+		return p.groupRegex.MatchString(group.ID)
+	case settings.TeamRegexAppliesToFullName:
+		return p.groupRegex.MatchString(group.Name)
+	default:
+		panic(fmt.Sprintf("invalid settings.teams.regex_applies_to: %s", p.settings.Teams.RegexAppliesTo))
+	}
 }
 
 func (p *LDAPProvider) searchGroups(conn *ldap.Conn, memberDN, username string) ([]*ldap.Entry, error) {
