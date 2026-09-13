@@ -2516,6 +2516,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get settings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.SettingsResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update settings */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Partial application settings */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.Settings"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.SettingsResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/teams": {
         parameters: {
             query?: never;
@@ -3350,6 +3427,9 @@ export interface components {
             last_page?: boolean;
             total?: number;
         };
+        "api_rest.SettingsResponse": {
+            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings"];
+        };
         "api_rest.TeamListResponse": {
             items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.TeamDTO"][];
             last_page?: boolean;
@@ -3383,6 +3463,31 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_domain_meta.Link": {
             id?: number;
             name?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings": {
+            bind_dn?: string;
+            bind_password?: string;
+            ca_certificate?: string;
+            enabled?: boolean;
+            teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPTeamSettings"];
+            url?: string;
+            user?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPUserSettings"];
+        };
+        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPTeamSettings": {
+            base_dn?: string;
+            filter?: string;
+            match_regex?: string;
+            name_attribute?: string;
+            recursive?: boolean;
+        };
+        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPUserSettings": {
+            base_dn?: string;
+            email_attribute?: string;
+            filter?: string;
+            username_attribute?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_domain_settings.Settings": {
+            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings"];
         };
         "github_com_amyasnikov_iacinator_internal_service_auth.LoginRequest": {
             password: string;

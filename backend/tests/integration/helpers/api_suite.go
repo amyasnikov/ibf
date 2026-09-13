@@ -88,9 +88,10 @@ func (s *AuthAPISuite) CreateUser(ctx context.Context, username, email, password
 	defer conn.Release()
 
 	u := user.User{
-		Username:    username,
-		Email:       email,
-		IsSuperuser: superuser,
+		Username:       username,
+		Email:          email,
+		IsSuperuser:    superuser,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 	s.Require().NoError(u.SetPassword(password))
 

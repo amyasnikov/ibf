@@ -5,6 +5,7 @@ CREATE TABLE users (
     email VARCHAR(255) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     is_superuser BOOLEAN NOT NULL DEFAULT FALSE,
+    identity_source VARCHAR(64) NOT NULL default 'local',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT users_username_uniq UNIQUE (username),
@@ -24,10 +25,23 @@ CREATE TABLE teams (
     id BIGSERIAL PRIMARY KEY,
     short_name VARCHAR(50) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
+    identity_source varchar(64) NOT NULL DEFAULT 'local',
+    external_id TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT teams_short_name_uniq UNIQUE (short_name)
 );
+
+CREATE UNIQUE INDEX teams_external_identity_uniq
+    ON teams (identity_source, external_id)
+    WHERE external_id <> '';
+
+CREATE TABLE settings (
+    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    ldap JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+INSERT INTO settings DEFAULT VALUES;
 
 CREATE TABLE team_users (
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

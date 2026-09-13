@@ -8,6 +8,11 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 )
 
+type TeamMembership struct {
+	UserID int64
+	TeamID int64
+}
+
 type UserRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[user.User]], error)
@@ -35,7 +40,29 @@ type TeamRepository interface {
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	GetMembers(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
-	AddMembers(ctx context.Context, teamID int64, userIDs []int64) error
-	RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error
+	AddMembers(ctx context.Context, memberships []TeamMembership) error
+	RemoveMembers(ctx context.Context, memberships []TeamMembership) error
 	GetTeamLinksByUserIDs(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
+	// BulkCreate fills IDs for created or existing external identities; skipped name conflicts get ID zero.
+	BulkCreate(ctx context.Context, teams []team.Team) error
+}
+
+func WithIdentitySource(source user.IdentitySource) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "identity_source",
+			Op:    OpEq,
+			Value: string(source),
+		})
+	}
+}
+
+func WithExternalGroups(groupIDs []string) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "external_id",
+			Op:    OpIn,
+			Value: groupIDs,
+		})
+	}
 }

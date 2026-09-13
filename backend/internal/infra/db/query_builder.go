@@ -66,7 +66,7 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 	case repository.OpEq:
 		return col.EQ(psql.Arg(f.Value))
 	case repository.OpIn:
-		return col.In(psql.Arg(f.Value))
+		return psql.Raw("? = ANY(?)", col, f.Value)
 	case repository.OpGt:
 		return col.GT(psql.Arg(f.Value))
 	case repository.OpLt:

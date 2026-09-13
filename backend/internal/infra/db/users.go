@@ -46,7 +46,16 @@ func (r *UserRepository) GetList(
 ) (repository.PaginatedList[meta.WithMeta[user.User]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("id", "username", "email", "password_hash", "is_superuser", "created_at", "updated_at"),
+		sm.Columns(
+			"id",
+			"username",
+			"email",
+			"password_hash",
+			"is_superuser",
+			"identity_source",
+			"created_at",
+			"updated_at",
+		),
 		sm.From("users"),
 	)
 	applyFiltersAndSearch(q, spec, "")
@@ -82,7 +91,7 @@ func (r *UserRepository) GetList(
 
 func (r *UserRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
+		`SELECT id, username, email, password_hash, is_superuser, identity_source, created_at, updated_at
 		 FROM users WHERE id = $1`, id,
 	)
 	return scanUser(row)
@@ -93,7 +102,7 @@ func (r *UserRepository) GetByUsername(
 	username string,
 ) (meta.WithMeta[user.User], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, username, email, password_hash, is_superuser, created_at, updated_at
+		`SELECT id, username, email, password_hash, is_superuser, identity_source, created_at, updated_at
 		 FROM users WHERE username = $1`, username,
 	)
 	return scanUser(row)
@@ -104,10 +113,10 @@ func (r *UserRepository) Create(
 	u user.User,
 ) (meta.WithMeta[user.User], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO users (username, email, password_hash, is_superuser)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO users (username, email, password_hash, is_superuser, identity_source)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
-		u.Username, u.Email, u.PasswordHash, u.IsSuperuser,
+		u.Username, u.Email, u.PasswordHash, u.IsSuperuser, u.IdentitySource,
 	)
 	var metaUser meta.WithMeta[user.User]
 	if err := row.Scan(&u.ID, &metaUser.CreatedAt, &metaUser.UpdatedAt); err != nil {
@@ -160,7 +169,7 @@ func scanUser(row scannable) (meta.WithMeta[user.User], error) {
 	var u user.User
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
-		&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.IsSuperuser,
+		&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.IsSuperuser, &u.IdentitySource,
 		&createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

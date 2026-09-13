@@ -5,12 +5,14 @@ package repositories
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
+	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
@@ -99,6 +101,79 @@ func (s *TeamRepositorySuite) TestCreate() {
 		s.Equal("Platform Engineering", created.Obj.FullName)
 		s.False(created.CreatedAt.IsZero())
 		s.False(created.UpdatedAt.IsZero())
+	})
+}
+
+func (s *TeamRepositorySuite) TestBulkCreateExternalIdentity() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		teams := []team.Team{
+			{ShortName: "LOCAL1", FullName: "Local One", IdentitySource: "local"},
+			{ShortName: "LOCAL2", FullName: "Local Two", IdentitySource: "local"},
+			{ShortName: "LDAP", FullName: "LDAP Team", IdentitySource: "ldap", ExternalID: "group-id"},
+		}
+		s.Require().NoError(repo.BulkCreate(ctx, teams))
+		s.NotEqual(teams[0].ID, teams[1].ID)
+		for _, want := range teams {
+			got, err := repo.GetByID(ctx, want.ID)
+			s.Require().NoError(err)
+			s.Equal(want.ExternalID, got.Obj.ExternalID)
+		}
+		existingID := teams[2].ID
+		teams[2].ID = 0
+		s.Require().NoError(repo.BulkCreate(ctx, teams[2:]))
+		s.Equal(existingID, teams[2].ID)
+	})
+}
+
+func (s *TeamRepositorySuite) TestBulkCreateSkipsShortNameConflicts() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		local, err := repo.Create(ctx, newTeam("LOCAL", "Local Team"))
+		s.Require().NoError(err)
+		teams := []team.Team{
+			{ID: 99, ShortName: "LOCAL", FullName: "LDAP Local", IdentitySource: "ldap", ExternalID: "local"},
+			{ShortName: "LDAP", FullName: "First", IdentitySource: "ldap", ExternalID: "first"},
+			{ShortName: "LDAP", FullName: "Second", IdentitySource: "ldap", ExternalID: "second"},
+			{ShortName: "LOCAL", FullName: "First Renamed", IdentitySource: "ldap", ExternalID: "first"},
+			{ShortName: "LAST", FullName: "Last", IdentitySource: "ldap", ExternalID: "last"},
+		}
+		s.Require().NoError(repo.BulkCreate(ctx, teams))
+		s.Zero(teams[0].ID)
+		s.NotZero(teams[1].ID)
+		s.NotEqual(local.Obj.ID, teams[1].ID)
+		s.Zero(teams[2].ID)
+		s.Equal(teams[1].ID, teams[3].ID)
+		s.NotZero(teams[4].ID)
+		count, err := repo.Count(ctx)
+		s.Require().NoError(err)
+		s.Equal(3, count)
+	})
+}
+
+func (s *TeamRepositorySuite) TestBulkCreateBatches() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.TeamRepository) {
+		s.Require().NoError(repo.BulkCreate(ctx, nil))
+		teams := make([]team.Team, 503)
+		for i := range teams {
+			name := fmt.Sprintf("TEAM%d", i)
+			teams[i] = team.Team{ShortName: name, FullName: name, IdentitySource: "ldap", ExternalID: name}
+		}
+		teams[500] = teams[0]
+		teams[501].ShortName = teams[1].ShortName
+		s.Require().NoError(repo.BulkCreate(ctx, teams))
+		for i, tm := range teams {
+			if i == 501 {
+				s.Zero(tm.ID)
+			} else {
+				s.NotZero(tm.ID)
+			}
+		}
+		s.Equal(teams[0].ID, teams[500].ID)
+		count, err := repo.Count(ctx)
+		s.Require().NoError(err)
+		s.Equal(501, count)
 	})
 }
 
@@ -323,8 +398,9 @@ func (s *TeamRepositorySuite) requireDeletionBlocked(err error) {
 
 func newTeam(shortName, fullName string) team.Team {
 	return team.Team{
-		ShortName: shortName,
-		FullName:  fullName,
+		ShortName:      shortName,
+		FullName:       fullName,
+		IdentitySource: user.IdentitySourceLocal,
 	}
 }
 

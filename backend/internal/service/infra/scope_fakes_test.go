@@ -298,12 +298,16 @@ func (f fakeScopeTeamRepo) GetMembers(ctx context.Context, teamID int64) ([]meta
 	panic("GetMembers not implemented")
 }
 
-func (f fakeScopeTeamRepo) AddMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeScopeTeamRepo) AddMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	panic("AddMembers not implemented")
 }
 
-func (f fakeScopeTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeScopeTeamRepo) RemoveMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	panic("RemoveMembers not implemented")
+}
+
+func (f fakeScopeTeamRepo) BulkCreate(ctx context.Context, teams []team.Team) error {
+	panic("BulkCreate not implemented")
 }
 
 func (f fakeScopeTeamRepo) GetTeamLinksByUserIDs(

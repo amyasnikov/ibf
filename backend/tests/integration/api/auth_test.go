@@ -70,6 +70,18 @@ func (s *AuthAPISuite) TestLoginUserNotFound() {
 	s.Equal(http.StatusUnauthorized, resp.StatusCode)
 }
 
+func (s *AuthAPISuite) TestLoginRequiresPassword() {
+	for _, request := range []map[string]string{
+		{"username": "alice"},
+		{"username": "alice", "password": ""},
+	} {
+		resp := s.PostJSON("/api/v1/login", request)
+		defer resp.Body.Close()
+		s.Equal(http.StatusBadRequest, resp.StatusCode)
+		s.False(s.HasSessionCookie(resp))
+	}
+}
+
 // --- Logout tests ---
 
 func (s *AuthAPISuite) TestLogoutHappyPath() {

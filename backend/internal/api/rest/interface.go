@@ -83,6 +83,11 @@ type authService interface {
 	Logout(ctx context.Context, sessionID string) error
 }
 
+type settingsService interface {
+	Get(context.Context, user.User) (auth.SettingsDTO, error)
+	Update(context.Context, user.User, auth.SettingsUpdateRequest) error
+}
+
 type userService interface {
 	Create(
 		ctx context.Context,

@@ -19,3 +19,6 @@ a Go backend in `backend/` and a React/TypeScript frontend in `frontend/`.
 - Do not commit secrets, `.env` files, generated binaries, or unrelated dependency changes.
 - Update relevant documentation when externally visible API or product behavior changes.
 - Keep Markdown lines at or below 120 characters.
+- Planning mode. Intended reader of the plan is someone who's not supposed to know anything about previous versions of the plan. Do not include the history of previous fixes in the plan.
+    Bad example: do not implement `OldPlanContract`, do `NewPlanContract` instead of it
+    Good example: implement `NewPlanContract`

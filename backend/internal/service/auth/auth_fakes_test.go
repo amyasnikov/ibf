@@ -6,8 +6,20 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
+
+type fakeIdentityProvider func(context.Context, string, string) (portsauth.Identity, error)
+
+func (f fakeIdentityProvider) AuthenticatePassword(
+	ctx context.Context,
+	username, password string,
+) (portsauth.Identity, error) {
+	return f(ctx, username, password)
+}
+
+func (f fakeIdentityProvider) GetName() string { return "ldap" }
 
 // --- Fake UserRepository ---
 
@@ -130,16 +142,20 @@ func (f fakeSessionRepo) DeleteExpired(ctx context.Context) (int64, error) {
 // --- Fake AuthUoW ---
 
 type fakeAuthUoW struct {
-	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
+	userRepo     repository.UserRepository
+	sessionRepo  repository.SessionRepository
+	teamRepo     repository.TeamRepository
+	settingsRepo repository.SettingsRepository
 }
 
 func (u fakeAuthUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeAuthUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeAuthUoW) Rollback(ctx context.Context) error { return nil }
 
-func (u fakeAuthUoW) UserRepo() repository.UserRepository       { return u.userRepo }
-func (u fakeAuthUoW) SessionRepo() repository.SessionRepository { return u.sessionRepo }
+func (u fakeAuthUoW) UserRepo() repository.UserRepository         { return u.userRepo }
+func (u fakeAuthUoW) SessionRepo() repository.SessionRepository   { return u.sessionRepo }
+func (u fakeAuthUoW) TeamRepo() repository.TeamRepository         { return u.teamRepo }
+func (u fakeAuthUoW) SettingsRepo() repository.SettingsRepository { return u.settingsRepo }
 
 func fakeWithAuthUoW(uow AuthUoW, err error) withAuthUoW {
 	return func(ctx context.Context, fn func(AuthUoW) error) error {
@@ -184,9 +200,17 @@ type fakeTeamRepo struct {
 	getDeletePreviewFunc      func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc                func(ctx context.Context, id int64) error
 	getMembersFunc            func(ctx context.Context, teamID int64) ([]meta.WithMeta[user.User], error)
-	addMembersFunc            func(ctx context.Context, teamID int64, userIDs []int64) error
-	removeMembersFunc         func(ctx context.Context, teamID int64, userIDs []int64) error
+	addMembersFunc            func(ctx context.Context, memberships []repository.TeamMembership) error
+	removeMembersFunc         func(ctx context.Context, memberships []repository.TeamMembership) error
 	getTeamLinksByUserIDsFunc func(ctx context.Context, userIDs []int64) (map[int64][]meta.Link, error)
+	bulkCreateFunc            func(ctx context.Context, teams []team.Team) error
+}
+
+func (f fakeTeamRepo) BulkCreate(ctx context.Context, teams []team.Team) error {
+	if f.bulkCreateFunc != nil {
+		return f.bulkCreateFunc(ctx, teams)
+	}
+	panic("BulkCreate not implemented")
 }
 
 func (f fakeTeamRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -257,16 +281,16 @@ func (f fakeTeamRepo) GetMembers(ctx context.Context, teamID int64) ([]meta.With
 	panic("GetMembers not implemented")
 }
 
-func (f fakeTeamRepo) AddMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeTeamRepo) AddMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	if f.addMembersFunc != nil {
-		return f.addMembersFunc(ctx, teamID, userIDs)
+		return f.addMembersFunc(ctx, memberships)
 	}
 	panic("AddMembers not implemented")
 }
 
-func (f fakeTeamRepo) RemoveMembers(ctx context.Context, teamID int64, userIDs []int64) error {
+func (f fakeTeamRepo) RemoveMembers(ctx context.Context, memberships []repository.TeamMembership) error {
 	if f.removeMembersFunc != nil {
-		return f.removeMembersFunc(ctx, teamID, userIDs)
+		return f.removeMembersFunc(ctx, memberships)
 	}
 	panic("RemoveMembers not implemented")
 }

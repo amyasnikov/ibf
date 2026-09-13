@@ -1,16 +1,18 @@
 package repository
 
-type UserField string
-type TeamField string
-type DataFileField string
-type DataSourceField string
-type ProviderTypeField string
-type ProviderField string
-type InfraField string
-type InfraScopeField string
-type BlockTemplateField string
-type BlockField string
-type JobField string
+type AnyField string
+
+type UserField AnyField
+type TeamField AnyField
+type DataFileField AnyField
+type DataSourceField AnyField
+type ProviderTypeField AnyField
+type ProviderField AnyField
+type InfraField AnyField
+type InfraScopeField AnyField
+type BlockTemplateField AnyField
+type BlockField AnyField
+type JobField AnyField
 
 var (
 	UserFieldEmail       UserField = "email"

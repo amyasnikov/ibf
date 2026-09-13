@@ -8,6 +8,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/iacinator/internal/utils"
 )
 
 type TeamService struct {
@@ -37,8 +38,9 @@ func (s *TeamService) Create(
 	}
 	e = s.withUoWTX(ctx, func(uow TeamUoW) error {
 		t := team.Team{
-			ShortName: request.ShortName,
-			FullName:  request.FullName,
+			ShortName:      request.ShortName,
+			FullName:       request.FullName,
+			IdentitySource: user.IdentitySourceLocal,
 		}
 		if err := t.Validate(); err != nil {
 			return err
@@ -191,7 +193,7 @@ func (s *TeamService) AddMembers(
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err
 		}
-		return uow.TeamRepo().AddMembers(ctx, teamID, request.UserIDs)
+		return uow.TeamRepo().AddMembers(ctx, userIDsToTeamMembership(teamID, request.UserIDs))
 	})
 }
 
@@ -208,17 +210,19 @@ func (s *TeamService) RemoveMembers(
 		if _, err := uow.TeamRepo().GetByID(ctx, teamID); err != nil {
 			return err
 		}
-		return uow.TeamRepo().RemoveMembers(ctx, teamID, request.UserIDs)
+		return uow.TeamRepo().RemoveMembers(ctx, userIDsToTeamMembership(teamID, request.UserIDs))
 	})
 }
 
 func mapTeamDTO(item meta.WithMeta[team.Team]) TeamDTO {
 	return TeamDTO{
-		ID:        item.Obj.ID,
-		ShortName: item.Obj.ShortName,
-		FullName:  item.Obj.FullName,
-		CreatedAt: item.CreatedAt,
-		UpdatedAt: item.UpdatedAt,
+		ID:             item.Obj.ID,
+		ShortName:      item.Obj.ShortName,
+		FullName:       item.Obj.FullName,
+		IdentitySource: string(item.Obj.IdentitySource),
+		ExternalID:     item.Obj.ExternalID,
+		CreatedAt:      item.CreatedAt,
+		UpdatedAt:      item.UpdatedAt,
 	}
 }
 
@@ -228,4 +232,13 @@ func mapTeamDTOs(items []meta.WithMeta[team.Team]) []TeamDTO {
 		res = append(res, mapTeamDTO(item))
 	}
 	return res
+}
+
+func userIDsToTeamMembership(teamID int64, userIDs []int64) []repository.TeamMembership {
+	return utils.ConvertSlice(userIDs, func(uid int64) (repository.TeamMembership, bool) {
+		return repository.TeamMembership{
+			UserID: uid,
+			TeamID: teamID,
+		}, true
+	})
 }

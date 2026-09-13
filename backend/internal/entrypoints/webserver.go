@@ -16,9 +16,11 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/api/rest"
 	restclient "github.com/amyasnikov/iacinator/internal/api/rest/client"
+	infraauth "github.com/amyasnikov/iacinator/internal/infra/auth"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
+	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 	svcblock "github.com/amyasnikov/iacinator/internal/service/block"
@@ -92,6 +94,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	c.addDatafiles(protected, pool, authorizer)
 	c.addUsers(protected, pool, authorizer)
 	c.addTeams(protected, pool, authorizer)
+	c.addSettings(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
 	c.addInfraScopes(protected, pool, riverClient, authorizer)
 	c.addProviderTypes(protected, pool, riverClient, authorizer)
@@ -149,7 +152,22 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.AuthUoW {
 		return db.NewPgUoW(conn)
 	})
-	return auth.NewAuthService(withReadUoW, withWriteUoW)
+	providers := func(ctx context.Context, fn func(portsauth.IdentityProvider) error) error {
+		return withReadUoW(ctx, func(uow auth.AuthUoW) error {
+			value, err := uow.SettingsRepo().Get(ctx)
+			if err != nil {
+				return err
+			}
+			return fn(infraauth.NewLDAPProvider(value.LDAP))
+		})
+	}
+	return auth.NewAuthService(withReadUoW, withWriteUoW, providers)
+}
+
+func (c WebServerConfig) addSettings(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
+	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.AuthUoW { return db.NewPgUoW(conn) })
+	write := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.AuthUoW { return db.NewPgUoW(conn) })
+	rest.NewSettingsController(auth.NewSettingsService(read, write, authorizer)).Register(r)
 }
 
 func (c WebServerConfig) addDatasources(
