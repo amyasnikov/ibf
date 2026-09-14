@@ -168,6 +168,7 @@ export function UsersPage() {
   const q = searchParams.get('q') ?? '';
   const sort = searchParams.get('sort') ?? '';
   const superuserFilter = searchParams.get('is_superuser') ?? '';
+  const identitySource = searchParams.get('identity_source') ?? '';
   const queryString = searchParams.toString();
   const users = useQuery({
     queryKey: userKeys.list(queryString),
@@ -177,6 +178,7 @@ export function UsersPage() {
         size,
         q,
         sort,
+        identity_source: identitySource,
         is_superuser:
           superuserFilter === 'true'
             ? true
@@ -207,9 +209,12 @@ export function UsersPage() {
         user.id === undefined ? (
           (user.username ?? '—')
         ) : (
-          <Link className="icn-link" to={`/admin/users/${user.id}`}>
-            {user.username ?? `User #${user.id}`}
-          </Link>
+          <span className="inline-flex items-center gap-2">
+            <Link className="icn-link" to={`/admin/users/${user.id}`}>
+              {user.username ?? `User #${user.id}`}
+            </Link>
+            {user.identity_source === 'ldap' && <StatusBadge>LDAP</StatusBadge>}
+          </span>
         ),
     },
     {
@@ -300,6 +305,20 @@ export function UsersPage() {
                 <option value="">All roles</option>
                 <option value="true">Superusers</option>
                 <option value="false">Standard users</option>
+              </select>
+            </label>
+            <label>
+              <select
+                aria-label="Identity source"
+                className="icn-input min-w-40"
+                onChange={(event) =>
+                  update({ identity_source: event.target.value, page: 1 })
+                }
+                value={identitySource}
+              >
+                <option value="">All sources</option>
+                <option value="local">Local</option>
+                <option value="ldap">LDAP</option>
               </select>
             </label>
           </SearchForm>
@@ -607,7 +626,17 @@ export function UserDetailPage() {
           ) : (
             <DetailGrid
               items={[
-                { label: 'Username', value: item.username },
+                {
+                  label: 'Username',
+                  value: (
+                    <span className="inline-flex items-center gap-2">
+                      {item.username}
+                      {item.identity_source === 'ldap' && (
+                        <StatusBadge>LDAP</StatusBadge>
+                      )}
+                    </span>
+                  ),
+                },
                 { label: 'Email', value: item.email },
                 {
                   label: 'Superuser',

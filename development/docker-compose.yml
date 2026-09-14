@@ -23,11 +23,6 @@ services:
       LDAP_ADMIN_PASSWORD: admin
       LDAP_TLS: "false"
     command: ["--copy-service"]
-    healthcheck:
-      test: ["CMD-SHELL", "ldapsearch -x -H ldap://localhost -D 'cn=admin,dc=iacinator,dc=test' -w admin -b 'dc=iacinator,dc=test' '(uid=alice)' >/dev/null"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
     ports:
       - "1389:389"
     volumes:

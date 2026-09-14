@@ -121,8 +121,8 @@ func (p *LDAPProvider) findUser(conn *ldap.Conn, username string) (*ldap.Entry, 
 			nil,
 		),
 	)
-	if err != nil {
-		return nil, err
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+		return nil, portsauth.ErrUserNotFound
 	}
 	if len(result.Entries) != 1 {
 		return nil, portsauth.ErrUserNotFound

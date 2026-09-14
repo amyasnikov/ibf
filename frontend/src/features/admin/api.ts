@@ -31,6 +31,7 @@ export type UserListParams = {
   q?: string;
   sort?: string;
   is_superuser?: boolean;
+  identity_source?: string;
 };
 
 export type TeamListParams = {
@@ -38,6 +39,7 @@ export type TeamListParams = {
   size: number;
   q?: string;
   sort?: string;
+  identity_source?: string;
 };
 
 export const userKeys = {

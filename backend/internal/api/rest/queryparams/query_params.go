@@ -35,10 +35,11 @@ func (q PageQuery) GetSearchValue() string {
 // UserQuery binds GET /users list query params.
 type UserQuery struct {
 	PageQuery
-	Sort        string `form:"sort" binding:"omitempty,oneof=username -username email -email created_at -created_at updated_at -updated_at id -id"`
-	Username    string `form:"username"`
-	Email       string `form:"email"`
-	IsSuperuser *bool  `form:"is_superuser"`
+	Sort           string `form:"sort" binding:"omitempty,oneof=username -username email -email created_at -created_at updated_at -updated_at id -id"`
+	Username       string `form:"username"`
+	Email          string `form:"email"`
+	IsSuperuser    *bool  `form:"is_superuser"`
+	IdentitySource string `form:"identity_source" binding:"omitempty,oneof=local ldap"`
 }
 
 func (q UserQuery) GetSearchFields() []string { return []string{"username", "email"} }
@@ -46,8 +47,9 @@ func (q UserQuery) GetSearchFields() []string { return []string{"username", "ema
 // TeamQuery binds GET /teams list query params.
 type TeamQuery struct {
 	PageQuery
-	Sort      string `form:"sort" binding:"omitempty,oneof=short_name -short_name full_name -full_name created_at -created_at updated_at -updated_at id -id"`
-	ShortName string `form:"short_name"`
+	Sort           string `form:"sort" binding:"omitempty,oneof=short_name -short_name full_name -full_name created_at -created_at updated_at -updated_at id -id"`
+	ShortName      string `form:"short_name"`
+	IdentitySource string `form:"identity_source" binding:"omitempty,oneof=local ldap"`
 }
 
 func (q TeamQuery) GetSearchFields() []string { return []string{"short_name", "full_name"} }

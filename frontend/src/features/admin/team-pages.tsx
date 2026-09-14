@@ -137,10 +137,12 @@ export function TeamsPage() {
   const size = positiveInt(searchParams.get('size'), 50);
   const q = searchParams.get('q') ?? '';
   const sort = searchParams.get('sort') ?? '';
+  const identitySource = searchParams.get('identity_source') ?? '';
   const queryString = searchParams.toString();
   const teams = useQuery({
     queryKey: teamKeys.list(queryString),
-    queryFn: () => listTeams({ page, size, q, sort }),
+    queryFn: () =>
+      listTeams({ page, size, q, sort, identity_source: identitySource }),
   });
   const superuser = currentUser.data?.is_superuser === true;
 
@@ -164,9 +166,12 @@ export function TeamsPage() {
         team.id === undefined ? (
           (team.short_name ?? '—')
         ) : (
-          <Link className="icn-link" to={`/admin/teams/${team.id}`}>
-            {team.short_name ?? `Team #${team.id}`}
-          </Link>
+          <span className="inline-flex items-center gap-2">
+            <Link className="icn-link" to={`/admin/teams/${team.id}`}>
+              {team.short_name ?? `Team #${team.id}`}
+            </Link>
+            {team.identity_source === 'ldap' && <StatusBadge>LDAP</StatusBadge>}
+          </span>
         ),
     },
     {
@@ -216,7 +221,22 @@ export function TeamsPage() {
             onSearch={(value) => update({ q: value.trim(), page: 1 })}
             placeholder="Search short or full name…"
             value={q}
-          />
+          >
+            <label>
+              <select
+                aria-label="Identity source"
+                className="icn-input min-w-40"
+                onChange={(event) =>
+                  update({ identity_source: event.target.value, page: 1 })
+                }
+                value={identitySource}
+              >
+                <option value="">All sources</option>
+                <option value="local">Local</option>
+                <option value="ldap">LDAP</option>
+              </select>
+            </label>
+          </SearchForm>
           {teams.isPending ? (
             <p className="p-6 text-sm text-slate-600" role="status">
               Loading teams…
@@ -548,8 +568,26 @@ export function TeamDetailPage() {
           ) : (
             <DetailGrid
               items={[
-                { label: 'Short name', value: item.short_name },
+                {
+                  label: 'Short name',
+                  value: (
+                    <span className="inline-flex items-center gap-2">
+                      {item.short_name}
+                      {item.identity_source === 'ldap' && (
+                        <StatusBadge>LDAP</StatusBadge>
+                      )}
+                    </span>
+                  ),
+                },
                 { label: 'Full name', value: item.full_name },
+                {
+                  label: 'External ID',
+                  value: item.external_id ? (
+                    <code className="block break-all rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs">
+                      {item.external_id}
+                    </code>
+                  ) : undefined,
+                },
                 { label: 'Team ID', value: `#${item.id ?? id}` },
               ]}
             />

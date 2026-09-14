@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -101,6 +102,7 @@ func NewApiError(err error) ApiError {
 	if e, ok := errors.AsType[expectedError](err); ok {
 		return newError(e.ErrorKind(), e.Error(), e.ErrorExtra())
 	}
+	slog.Error("unexpected error occured", "detail", err.Error())
 	return newError(ErrorKindUnexpected, err.Error(), nil)
 }
 
