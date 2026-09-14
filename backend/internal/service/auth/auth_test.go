@@ -98,7 +98,7 @@ func TestAuthService_LoginIDPError(t *testing.T) {
 		{"new user rejected", false, portsauth.ErrAuthRejected, ErrInvalidCredentials},
 		{"existing user rejected", true, portsauth.ErrAuthRejected, ErrInvalidCredentials},
 		{"new user without teams", false, nil, ErrUserNoTeams},
-		{"provider failure", true, providerError, providerError},
+		{"provider failure", true, providerError, ErrInvalidCredentials},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

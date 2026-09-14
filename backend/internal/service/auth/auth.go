@@ -124,20 +124,11 @@ func (s *AuthService) getIdentity(ctx context.Context, username, password string
 	e := s.withIdentityProvider(ctx, func(idp portsauth.IdentityProvider) error {
 		var err error
 		id, err = idp.AuthenticatePassword(ctx, username, password)
-		if errors.Is(err, portsauth.ErrUserNotFound) {
-			slog.Info("auth failed", "username", username, "reason", "user not found", "identity_source", idp.GetName())
+		if err != nil {
+			logExternalError(err, username, idp.GetName())
 			return ErrInvalidCredentials
 		}
-		if errors.Is(err, portsauth.ErrAuthRejected) {
-			slog.Info(
-				"auth failed",
-				"username", username,
-				"reason", "invalid credentials",
-				"identity_source", idp.GetName(),
-			)
-			return ErrInvalidCredentials
-		}
-		return err
+		return nil
 	})
 	if e != nil {
 		return portsauth.Identity{}, e
@@ -147,6 +138,27 @@ func (s *AuthService) getIdentity(ctx context.Context, username, password string
 		return portsauth.Identity{}, ErrUserNoTeams
 	}
 	return id, e
+}
+
+func logExternalError(err error, username, idpName string) {
+	if errors.Is(err, portsauth.ErrUserNotFound) {
+		slog.Info("auth failed", "identity_source", idpName, "username", username, "reason", "user not found")
+	} else if errors.Is(err, portsauth.ErrAuthRejected) {
+		slog.Info(
+			"auth failed",
+			"username", username,
+			"reason", "invalid credentials",
+			"identity_source", idpName,
+		)
+	} else {
+		slog.Info(
+			"auth failed",
+			"identity_source", idpName,
+			"username", username,
+			"reason", "unexpected error",
+			"detail", err.Error(),
+		)
+	}
 }
 
 func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.User, error) {
