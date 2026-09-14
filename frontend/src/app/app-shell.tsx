@@ -6,6 +6,7 @@ import {
   FileClock,
   Home,
   Layers3,
+  Settings,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -47,7 +48,7 @@ const navigation: { label: string; items: NavigationItem[] }[] = [
   },
 ];
 
-function Sidebar() {
+function Sidebar({ user }: { user: CurrentUser }) {
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
       <Link
@@ -96,6 +97,26 @@ function Sidebar() {
           </section>
         ))}
       </nav>
+      {user.is_superuser ? (
+        <nav
+          aria-label="Settings navigation"
+          className="border-t border-slate-200 p-3"
+        >
+          <NavLink
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
+                isActive
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+              }`
+            }
+            to="/settings"
+          >
+            <Settings aria-hidden="true" className="size-4" />
+            Settings
+          </NavLink>
+        </nav>
+      ) : null}
     </aside>
   );
 }
@@ -144,7 +165,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-screen bg-[#f6f8fa] text-slate-950">
-      <Sidebar />
+      <Sidebar user={user} />
       <div className="min-w-0 flex-1">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
           <Link

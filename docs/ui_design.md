@@ -47,6 +47,7 @@ All authenticated pages share the same shell:
 - Main content area with breadcrumb, title, contextual role badge, and primary
   actions.
 - Top-right username menu with Profile and Logout.
+- Bottom-left Settings entry for superusers.
 - Detail pages use tabs for dense child data.
 - No public pages except login. Unauthenticated users go to login.
 
@@ -127,6 +128,7 @@ stable and implementation-ready.
 | `/login` | Login |
 | `/` | Available scope home |
 | `/profile` | Current user profile |
+| `/settings/ldap` | Global LDAP authentication and team sync settings |
 | `/scopes` | All visible scope list |
 | `/scopes/:scopeId/blocks` | Scope blocks |
 | `/scopes/:scopeId/state` | Scope state YAML/JSON |

@@ -2568,7 +2568,7 @@ export interface paths {
             /** @description Partial application settings */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.Settings"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.SettingsUpdateRequest"];
                 };
             };
             responses: {
@@ -2578,7 +2578,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["api_rest.SettingsResponse"];
+                        "application/json": components["schemas"]["api_rest.MessageResponse"];
                     };
                 };
                 default: {
@@ -3428,7 +3428,7 @@ export interface components {
             total?: number;
         };
         "api_rest.SettingsResponse": {
-            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings"];
+            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsDTO"];
         };
         "api_rest.TeamListResponse": {
             items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.TeamDTO"][];
@@ -3464,30 +3464,50 @@ export interface components {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings": {
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsDTO": {
+            bind_dn?: string;
+            ca_certificate?: string;
+            enabled?: boolean;
+            teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPTeamSettingsDTO"];
+            url?: string;
+            user?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPUserSettingsDTO"];
+        };
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsUpdateRequest": {
             bind_dn?: string;
             bind_password?: string;
             ca_certificate?: string;
             enabled?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPTeamSettings"];
+            teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPTeamSettingsUpdateRequest"];
             url?: string;
-            user?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPUserSettings"];
+            user?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPUserSettingsUpdateRequest"];
         };
-        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPTeamSettings": {
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPTeamSettingsDTO": {
             base_dn?: string;
             filter?: string;
             match_regex?: string;
             name_attribute?: string;
             recursive?: boolean;
+            regex_applies_to?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_domain_settings.LDAPUserSettings": {
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPTeamSettingsUpdateRequest": {
+            base_dn?: string;
+            filter?: string;
+            match_regex?: string;
+            name_attribute?: string;
+            recursive?: boolean;
+            regex_applies_to?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPUserSettingsDTO": {
             base_dn?: string;
             email_attribute?: string;
             filter?: string;
             username_attribute?: string;
         };
-        "github_com_amyasnikov_iacinator_internal_domain_settings.Settings": {
-            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_settings.LDAPSettings"];
+        "github_com_amyasnikov_iacinator_internal_service_auth.LDAPUserSettingsUpdateRequest": {
+            base_dn?: string;
+            email_attribute?: string;
+            filter?: string;
+            username_attribute?: string;
         };
         "github_com_amyasnikov_iacinator_internal_service_auth.LoginRequest": {
             password: string;
@@ -3497,10 +3517,14 @@ export interface components {
             created_at?: string;
             email?: string;
             id?: number;
+            identity_source?: string;
             is_superuser?: boolean;
             teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"][];
             updated_at?: string;
             username?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_auth.SettingsUpdateRequest": {
+            ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsUpdateRequest"];
         };
         "github_com_amyasnikov_iacinator_internal_service_auth.TeamCreateRequest": {
             full_name: string;
@@ -3512,8 +3536,10 @@ export interface components {
         };
         "github_com_amyasnikov_iacinator_internal_service_auth.TeamDTO": {
             created_at?: string;
+            external_id?: string;
             full_name?: string;
             id?: number;
+            identity_source?: string;
             short_name?: string;
             updated_at?: string;
         };
@@ -3538,6 +3564,7 @@ export interface components {
             created_at?: string;
             email?: string;
             id?: number;
+            identity_source?: string;
             is_superuser?: boolean;
             teams?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"][];
             updated_at?: string;

@@ -28,6 +28,7 @@ import {
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
 import { ProfilePage } from '../features/profile';
+import { LDAPSettingsPage } from '../features/settings/settings-page';
 import {
   AvailableScopesPage,
   ScopeBlocksPage,
@@ -48,6 +49,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <AvailableScopesPage /> },
       { path: 'profile', element: <ProfilePage /> },
+      { path: 'settings', element: <Navigate replace to="ldap" /> },
+      { path: 'settings/ldap', element: <LDAPSettingsPage /> },
       { path: 'scopes', element: <ScopeListPage /> },
       {
         path: 'scopes/:scopeId',
