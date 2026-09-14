@@ -77,7 +77,7 @@ func (s *AuthAPISuite) TestLoginRequiresPassword() {
 	} {
 		resp := s.PostJSON("/api/v1/login", request)
 		defer resp.Body.Close()
-		s.Equal(http.StatusBadRequest, resp.StatusCode)
+		s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 		s.False(s.HasSessionCookie(resp))
 	}
 }

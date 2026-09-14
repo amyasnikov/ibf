@@ -35,17 +35,19 @@ type ValidationExtra = {
   expires_at?: string;
 };
 
-function errorDetails(error: unknown) {
+function errorDetails(error: unknown, includeFieldErrors: boolean) {
   if (!(error instanceof ApiRequestError) || !error.extra) return [];
   const extra = error.extra as ValidationExtra;
   const details = [...(extra.general_errors ?? [])];
-  for (const field of extra.field_errors ?? []) {
-    const label = field.field_name || 'Field';
-    details.push(`${label}: ${field.error_message || 'invalid value'}`);
-    for (const schemaError of field.schema_errors ?? []) {
-      details.push(
-        `${label}${schemaError.path ? ` ${schemaError.path}` : ''}: ${schemaError.message || 'invalid value'}`,
-      );
+  if (includeFieldErrors) {
+    for (const field of extra.field_errors ?? []) {
+      const label = field.field_name || 'Field';
+      details.push(`${label}: ${field.error_message || 'invalid value'}`);
+      for (const schemaError of field.schema_errors ?? []) {
+        details.push(
+          `${label}${schemaError.path ? ` ${schemaError.path}` : ''}: ${schemaError.message || 'invalid value'}`,
+        );
+      }
     }
   }
   if (error.category === 'entity_locked' && extra.reason) {
@@ -63,11 +65,13 @@ function errorDetails(error: unknown) {
 export function ApiErrorBanner({
   error,
   onRetry,
+  includeFieldErrors = true,
 }: {
   error: unknown;
   onRetry?: () => void;
+  includeFieldErrors?: boolean;
 }) {
-  const details = errorDetails(error);
+  const details = errorDetails(error, includeFieldErrors);
 
   return (
     <div

@@ -24,6 +24,11 @@ type jsonLink struct {
 
 type errorResponse struct {
 	Category string `json:"category"`
+	Extra    struct {
+		FieldErrors []struct {
+			FieldName string `json:"field_name"`
+		} `json:"field_errors"`
+	} `json:"extra"`
 }
 
 type httpHelpers struct {

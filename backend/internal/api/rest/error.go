@@ -4,10 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"reflect"
+	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -45,6 +50,21 @@ var errorCodes = map[meta.ErrorKind]int{
 	ErrorKindUnexpected:           http.StatusInternalServerError,
 }
 
+func init() {
+	if validate, ok := binding.Validator.Engine().(*validator.Validate); ok {
+		validate.RegisterTagNameFunc(func(field reflect.StructField) string {
+			name := strings.SplitN(field.Tag.Get("json"), ",", 2)[0]
+			if name == "" || name == "-" {
+				name = strings.SplitN(field.Tag.Get("form"), ",", 2)[0]
+			}
+			if name != "" && name != "-" {
+				return name
+			}
+			return field.Name
+		})
+	}
+}
+
 // NewApiError maps an error to the unified API error response shape.
 func NewApiError(err error) ApiError {
 	if errors.Is(err, io.EOF) {
@@ -56,15 +76,15 @@ func NewApiError(err error) ApiError {
 	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 		return newError(ErrorKindMalformed, "invalid JSON in request body", nil)
 	}
+	if validationErrors, ok := errors.AsType[validator.ValidationErrors](err); ok {
+		return bindingValidationApiError(validationErrors)
+	}
 	if ginError, ok := errors.AsType[gin.Error](err); ok {
 		detail := "bad request"
 		if ginError.Err != nil {
 			detail = ginError.Err.Error()
 		}
 		return newError(ErrorKindMalformed, detail, nil)
-	}
-	if _, ok := errors.AsType[validator.ValidationErrors](err); ok {
-		return newError(ErrorKindMalformed, err.Error(), nil)
 	}
 	if errors.Is(err, context.Canceled) {
 		return newError(ErrorKindTimeout, "request canceled", nil)
@@ -75,10 +95,64 @@ func NewApiError(err error) ApiError {
 	if errors.Is(err, repository.ErrNotFound) {
 		return newError(ErrorKindNotFound, "not found", nil)
 	}
+	if duplicateErr, ok := errors.AsType[meta.DuplicateFieldError](err); ok {
+		return duplicateValidationApiError(duplicateErr)
+	}
 	if e, ok := errors.AsType[expectedError](err); ok {
 		return newError(e.ErrorKind(), e.Error(), e.ErrorExtra())
 	}
 	return newError(ErrorKindUnexpected, err.Error(), nil)
+}
+
+func bindingValidationApiError(fieldErrors validator.ValidationErrors) ApiError {
+	validationErr := meta.NewEntityValidationError("Request")
+	for _, fieldErr := range fieldErrors {
+		field := fieldErr.Namespace()
+		if _, nested, found := strings.Cut(field, "."); found {
+			field = nested
+		}
+		validationErr.AddError(meta.NewFieldError(field, bindingValidationMessage(fieldErr)))
+	}
+	return newError(meta.ErrorKindValidation, validationErr.Error(), validationErr)
+}
+
+func bindingValidationMessage(fieldErr validator.FieldError) string {
+	switch fieldErr.Tag() {
+	case "required":
+		return "field is required"
+	case "max":
+		return fmt.Sprintf("must be at most %s", fieldErr.Param())
+	case "min":
+		return fmt.Sprintf("must be at least %s", fieldErr.Param())
+	case "gt":
+		return fmt.Sprintf("must be greater than %s", fieldErr.Param())
+	case "oneof":
+		return fmt.Sprintf("must be one of: %s", fieldErr.Param())
+	default:
+		return "invalid value"
+	}
+}
+
+func duplicateValidationApiError(duplicateErr meta.DuplicateFieldError) ApiError {
+	validationErr := meta.NewEntityValidationError(duplicateErr.Entity)
+	for field := range duplicateErr.Fields {
+		validationErr.AddError(meta.NewFieldError(jsonFieldName(field), "already exists"))
+	}
+	return newError(meta.ErrorKindValidation, duplicateErr.Error(), validationErr)
+}
+
+func jsonFieldName(name string) string {
+	var result strings.Builder
+	for index, char := range name {
+		if unicode.IsUpper(char) {
+			if index > 0 {
+				result.WriteByte('_')
+			}
+			char = unicode.ToLower(char)
+		}
+		result.WriteRune(char)
+	}
+	return result.String()
 }
 
 func newError(category meta.ErrorKind, detail string, extra any) ApiError {

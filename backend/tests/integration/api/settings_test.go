@@ -60,7 +60,12 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 	input.LDAP.URL = strings.Repeat("a", 2049)
 	resp = s.PatchJSONWithClient(client, "/api/v1/settings", input)
 	defer resp.Body.Close()
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	var validationError errorResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&validationError))
+	s.Equal("validation", validationError.Category)
+	s.Require().Len(validationError.Extra.FieldErrors, 1)
+	s.Equal("ldap.url", validationError.Extra.FieldErrors[0].FieldName)
 
 	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{
 		"ldap": map[string]any{"user": map[string]any{"base_dn": "ou=people"}, "enabled": false},

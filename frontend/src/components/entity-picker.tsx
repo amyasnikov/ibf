@@ -38,7 +38,14 @@ export function toEntityPage<Item>(
 
 type CommonProps = Pick<
   SelectHTMLAttributes<HTMLSelectElement>,
-  'aria-label' | 'className' | 'disabled' | 'id' | 'name' | 'required'
+  | 'aria-describedby'
+  | 'aria-invalid'
+  | 'aria-label'
+  | 'className'
+  | 'disabled'
+  | 'id'
+  | 'name'
+  | 'required'
 > & {
   placeholder?: string;
   selectedOption?: EntityOption;
@@ -337,6 +344,8 @@ function NativeEntitySelect({
 }) {
   return (
     <select
+      aria-describedby={props['aria-describedby']}
+      aria-invalid={props['aria-invalid']}
       aria-label={props['aria-label']}
       className={`icn-entity-picker ${props.className ?? ''}`}
       disabled={props.disabled}

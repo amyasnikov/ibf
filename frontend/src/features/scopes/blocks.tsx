@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
-import { ApiRequestError } from '../../api/client';
+import { getApiFieldError } from '../../api/client';
 import type {
   Block,
   BlockCreate,
@@ -21,6 +21,7 @@ import {
 } from '../../components/entity-picker';
 import { Modal } from '../../components/modal';
 import { Panel } from '../../components/page';
+import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import {
   Pagination,
   SearchForm,
@@ -54,6 +55,8 @@ import {
 } from './model';
 
 type RelationPickerProps = {
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   currentBlockId?: number;
   disabled: boolean;
   field: FormField;
@@ -122,6 +125,8 @@ function RelationPicker(props: RelationPickerProps) {
 
   return (
     <EntityPicker
+      aria-describedby={props['aria-describedby']}
+      aria-invalid={props['aria-invalid']}
       aria-label={label}
       disabled={disabled || (!providerType && !blockTemplate)}
       id={id}
@@ -152,6 +157,8 @@ function FieldControl({
   field,
   id,
   infraId,
+  invalid,
+  errorId,
   onChange,
   scopeId,
   secretEdit,
@@ -163,6 +170,8 @@ function FieldControl({
   field: FormField;
   id: string;
   infraId: number;
+  invalid: boolean;
+  errorId?: string;
   onChange: (value: unknown) => void;
   scopeId: number;
   secretEdit: boolean;
@@ -174,6 +183,8 @@ function FieldControl({
   if (field.type === 'string') {
     return field.choices?.length ? (
       <select
+        aria-describedby={errorId}
+        aria-invalid={invalid}
         className="icn-input"
         disabled={disabled}
         id={id}
@@ -191,6 +202,8 @@ function FieldControl({
     ) : field.secret ? (
       <div className="relative">
         <input
+          aria-describedby={errorId}
+          aria-invalid={invalid}
           autoComplete="new-password"
           className="icn-input pr-11"
           disabled={disabled}
@@ -226,6 +239,8 @@ function FieldControl({
       </div>
     ) : (
       <input
+        aria-describedby={errorId}
+        aria-invalid={invalid}
         className="icn-input"
         disabled={disabled}
         id={id}
@@ -239,6 +254,8 @@ function FieldControl({
   if (field.type === 'number') {
     return (
       <input
+        aria-describedby={errorId}
+        aria-invalid={invalid}
         className="icn-input"
         disabled={disabled}
         id={id}
@@ -260,6 +277,8 @@ function FieldControl({
     return (
       <label className="inline-flex items-center gap-2 text-sm text-slate-700">
         <input
+          aria-describedby={errorId}
+          aria-invalid={invalid}
           aria-label={field.verbose_name || field.name}
           checked={value === true}
           className="size-4 rounded border-slate-300"
@@ -274,6 +293,8 @@ function FieldControl({
   }
   return (
     <RelationPicker
+      aria-describedby={errorId}
+      aria-invalid={invalid}
       currentBlockId={currentBlockId}
       disabled={disabled}
       field={field}
@@ -285,36 +306,6 @@ function FieldControl({
       value={value}
     />
   );
-}
-
-function validationMessage(
-  error: unknown,
-  fieldName: string,
-): string | undefined {
-  if (!(error instanceof ApiRequestError) || error.category !== 'validation') {
-    return undefined;
-  }
-  if (typeof error.extra !== 'object' || error.extra === null) return undefined;
-  const fieldErrors = (error.extra as { field_errors?: unknown[] })
-    .field_errors;
-  if (!Array.isArray(fieldErrors)) return undefined;
-  for (const item of fieldErrors) {
-    if (typeof item !== 'object' || item === null) continue;
-    const current = item as {
-      error_message?: string;
-      field_name?: string;
-      schema_errors?: { message?: string; path?: string }[];
-    };
-    if (current.field_name === fieldName) return current.error_message;
-    if (current.field_name !== 'values') continue;
-    const match = current.schema_errors?.find(
-      (schemaError) =>
-        schemaError.path === `$.${fieldName}` ||
-        schemaError.path === `$["${fieldName}"]`,
-    );
-    if (match?.message) return match.message;
-  }
-  return undefined;
 }
 
 function BlockFormDialog({
@@ -382,6 +373,7 @@ function BlockFormDialog({
     },
   });
   const fieldsDisabled = readOnly || save.isPending;
+  const nameError = getApiFieldError(save.error, 'name');
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -400,7 +392,7 @@ function BlockFormDialog({
     >
       <form onSubmit={submit}>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
-          {save.error ? <ApiErrorBanner error={save.error} /> : null}
+          {save.error ? <FormErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
           <label>
             <span className="icn-label">
@@ -408,17 +400,15 @@ function BlockFormDialog({
               <RequiredMark />
             </span>
             <input
+              aria-describedby={nameError ? 'block-name-error' : undefined}
+              aria-invalid={Boolean(nameError)}
               className="icn-input"
               disabled={fieldsDisabled}
               onChange={(event) => setName(event.target.value)}
               required
               value={name}
             />
-            {validationMessage(save.error, 'name') ? (
-              <span className="mt-1 block text-sm text-red-700">
-                {validationMessage(save.error, 'name')}
-              </span>
-            ) : null}
+            <FormFieldError id="block-name-error" message={nameError} />
           </label>
           <label htmlFor="block-template-picker">
             <span className="icn-label">
@@ -479,8 +469,9 @@ function BlockFormDialog({
             const secretDefined = block?.defined_secrets?.includes(
               secretPath(field.name),
             );
-            const message = validationMessage(save.error, field.name);
+            const message = getApiFieldError(save.error, 'values', field.name);
             const fieldId = `block-field-${field.name}`;
+            const errorId = `${fieldId}-error`;
             return (
               <div key={field.name}>
                 <label className="icn-label" htmlFor={fieldId}>
@@ -508,6 +499,8 @@ function BlockFormDialog({
                       field={field}
                       id={fieldId}
                       infraId={infraId}
+                      invalid={Boolean(message)}
+                      errorId={message ? errorId : undefined}
                       onChange={(next) =>
                         setValues((current) => ({
                           ...current,
@@ -541,11 +534,7 @@ function BlockFormDialog({
                     {field.description}
                   </p>
                 ) : null}
-                {message ? (
-                  <p className="mt-1 text-sm text-red-700" role="alert">
-                    {message}
-                  </p>
-                ) : null}
+                <FormFieldError id={errorId} message={message} />
               </div>
             );
           })}

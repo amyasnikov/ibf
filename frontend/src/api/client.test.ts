@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   apiRequest,
   ApiRequestError,
+  getApiFieldError,
+  getApiGeneralErrors,
+  hasApiFieldErrors,
   isAuthenticationError,
   postJson,
   withQuery,
@@ -106,5 +109,34 @@ describe('withQuery', () => {
     expect(withQuery('/users', { is_superuser: false })).toBe(
       '/users?is_superuser=false',
     );
+  });
+});
+
+describe('validation errors', () => {
+  it('maps direct and schema errors to their form fields', () => {
+    const error = new ApiRequestError({
+      status: 422,
+      category: 'validation',
+      detail: 'validation failed',
+      extra: {
+        field_errors: [
+          { field_name: 'ldap.bind_dn', error_message: 'field is required' },
+          {
+            field_name: 'values',
+            error_message: 'invalid schema',
+            schema_errors: [{ path: '$.region', message: 'must be a string' }],
+          },
+        ],
+        general_errors: [],
+      },
+    });
+
+    expect(getApiFieldError(error, 'ldap.bind_dn')).toBe('field is required');
+    expect(getApiFieldError(error, 'values', 'region')).toBe(
+      'must be a string',
+    );
+    expect(getApiFieldError(error, 'values', 'replicas')).toBeUndefined();
+    expect(hasApiFieldErrors(error)).toBe(true);
+    expect(getApiGeneralErrors(error)).toEqual([]);
   });
 });

@@ -110,8 +110,8 @@ Scope rows must make read/write state obvious:
 
 API errors:
 
-- `validation`: show inline errors where a field can be identified, plus a
-  global error banner.
+- `validation`: mark identified fields invalid and show their errors inline;
+  reserve the global banner for form-level errors.
 - `authentication`: redirect to login.
 - `authorization`: keep the screen visible when data is already loaded, disable
   relevant actions, and show the API detail.

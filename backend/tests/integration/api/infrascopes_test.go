@@ -124,7 +124,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeRejectsInvalidGrant() {
 	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 }
 
 func (s *InfraScopeAPISuite) TestPatchScopeClearsGrant() {
@@ -229,8 +229,8 @@ func (s *InfraScopeAPISuite) TestCalcDiffRejectsInvalidBlockIDs() {
 	})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertScopeError(resp, "malformed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertScopeError(resp, "validation")
 }
 
 func (s *InfraScopeAPISuite) TestApplyPlannedRequiresPlanJobID() {
@@ -240,8 +240,8 @@ func (s *InfraScopeAPISuite) TestApplyPlannedRequiresPlanJobID() {
 	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/applyplanned", id), map[string]any{})
 	defer resp.Body.Close()
 
-	s.Equal(http.StatusBadRequest, resp.StatusCode)
-	s.assertScopeError(resp, "malformed")
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertScopeError(resp, "validation")
 }
 
 type scopeCreateRequest struct {

@@ -28,6 +28,64 @@ export class ApiRequestError extends Error {
   }
 }
 
+type ApiValidationExtra = {
+  field_errors?: {
+    field_name?: string;
+    error_message?: string;
+    schema_errors?: { path?: string; message?: string }[];
+  }[];
+  fields?: Record<string, string>;
+  general_errors?: string[];
+};
+
+function validationExtra(error: unknown): ApiValidationExtra | undefined {
+  if (
+    !(error instanceof ApiRequestError) ||
+    error.category !== 'validation' ||
+    typeof error.extra !== 'object' ||
+    error.extra === null
+  ) {
+    return undefined;
+  }
+  return error.extra as ApiValidationExtra;
+}
+
+export function getApiFieldError(
+  error: unknown,
+  fieldName: string,
+  schemaPath?: string,
+): string | undefined {
+  const extra = validationExtra(error);
+  const direct = extra?.field_errors?.find(
+    (field) => field.field_name === fieldName,
+  );
+
+  if (schemaPath) {
+    const schemaError = direct?.schema_errors?.find(
+      (item) =>
+        item.path === `$.${schemaPath}` || item.path === `$["${schemaPath}"]`,
+    );
+    return schemaError ? schemaError.message || 'invalid value' : undefined;
+  }
+
+  if (direct) return direct.error_message || 'invalid value';
+
+  return extra?.fields?.[fieldName] === undefined
+    ? undefined
+    : 'already exists';
+}
+
+export function hasApiFieldErrors(error: unknown): boolean {
+  const extra = validationExtra(error);
+  return Boolean(
+    extra?.field_errors?.length || Object.keys(extra?.fields ?? {}).length,
+  );
+}
+
+export function getApiGeneralErrors(error: unknown): string[] {
+  return validationExtra(error)?.general_errors ?? [];
+}
+
 function isApiErrorPayload(value: unknown): value is ApiErrorPayload {
   return typeof value === 'object' && value !== null && 'detail' in value;
 }

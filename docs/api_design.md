@@ -32,6 +32,8 @@ Swagger UI: `/api/v1/swagger/index.html`
   type values, provider values, provider-type schemas, block values, template form fields and
   validator context, scope state, and infra descriptions. Job arguments, infra executable and
   configuration fields, and user team memberships remain available in list responses.
+- Request binding, domain validation, and duplicate-value errors use the `validation` category and
+  return JSON request paths in `extra.field_errors[].field_name`.
 
 
 ## Auth

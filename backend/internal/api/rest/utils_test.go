@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -142,6 +143,45 @@ func TestHandleError(t *testing.T) {
 				t.Fatalf("expected no extra in response")
 			}
 		})
+	}
+}
+
+func TestBindingValidationErrorUsesRequestFieldPath(t *testing.T) {
+	type nestedRequest struct {
+		BindDN string `json:"bind_dn" binding:"max=3"`
+	}
+	type request struct {
+		LDAP nestedRequest `json:"ldap"`
+	}
+
+	err := binding.Validator.ValidateStruct(request{LDAP: nestedRequest{BindDN: "too long"}})
+	apiErr := NewApiError(err)
+
+	if apiErr.Category != meta.ErrorKindValidation {
+		t.Fatalf("expected validation category, got %q", apiErr.Category)
+	}
+	extra, ok := apiErr.Extra.(meta.EntityValidationError)
+	if !ok || len(extra.FieldErrors) != 1 {
+		t.Fatalf("expected one field error, got %#v", apiErr.Extra)
+	}
+	fieldErr := extra.FieldErrors[0]
+	if fieldErr.FieldName != "ldap.bind_dn" || fieldErr.ErrorMessage != "must be at most 3" {
+		t.Fatalf("unexpected field error: %#v", fieldErr)
+	}
+}
+
+func TestDuplicateErrorUsesFieldErrors(t *testing.T) {
+	apiErr := NewApiError(meta.NewDuplicateFieldError("Team", map[string]string{
+		"ShortName": "platform",
+	}))
+
+	extra, ok := apiErr.Extra.(meta.EntityValidationError)
+	if !ok || len(extra.FieldErrors) != 1 {
+		t.Fatalf("expected one field error, got %#v", apiErr.Extra)
+	}
+	fieldErr := extra.FieldErrors[0]
+	if fieldErr.FieldName != "short_name" || fieldErr.ErrorMessage != "already exists" {
+		t.Fatalf("unexpected field error: %#v", fieldErr)
 	}
 }
 

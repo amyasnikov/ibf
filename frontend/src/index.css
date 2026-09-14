@@ -50,6 +50,10 @@ button:disabled {
     @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500;
   }
 
+  .icn-input[aria-invalid='true'] {
+    @apply border-red-500 focus:border-red-600 focus:ring-red-100;
+  }
+
   .icn-label {
     @apply mb-1.5 block text-sm font-medium text-slate-800;
   }
@@ -93,6 +97,10 @@ button:disabled {
 
   .ts-wrapper.icn-entity-picker.focus .ts-control {
     @apply border-blue-600 ring-3 ring-blue-100;
+  }
+
+  .ts-wrapper:has(.icn-entity-picker[aria-invalid='true']) .ts-control {
+    @apply border-red-500;
   }
 
   .ts-wrapper.icn-entity-picker.disabled .ts-control {
