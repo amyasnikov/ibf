@@ -62,7 +62,7 @@ func (t *Team) shortNameLimits() (int, int) {
 func (t *Team) ConvertToShortName(name string) {
 	shortName := []rune(slug.Make(name))
 	minL, maxL := t.shortNameLimits()
-	if t.ExternalID == "" && minL <= len(shortName) && len(shortName) <= maxL {
+	if t.ExternalID == "" || minL <= len(shortName) && len(shortName) <= maxL {
 		t.ShortName = string(shortName)
 		return
 	}

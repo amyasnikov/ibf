@@ -42,6 +42,43 @@ func TestTeamAsLink(t *testing.T) {
 	assert.Equal(t, meta.EmptyLink, Team{ShortName: "PLAT"}.AsLink())
 }
 
+func TestTeamConvertToShortName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		fullName   string
+		externalID string
+		want       string
+	}{
+		{name: "slugifies name", fullName: "Platform Engineering", want: "platform-engineering"},
+		{
+			name:       "keeps valid slug with external ID",
+			fullName:   "Platform Engineering",
+			externalID: "1",
+			want:       "platform-engineering",
+		},
+		{name: "replaces empty slug", fullName: "---", externalID: "1", want: "t-a4ayc"},
+		{
+			name:       "truncates long slug",
+			fullName:   strings.Repeat("a", 51),
+			externalID: "1",
+			want:       strings.Repeat("a", 44) + "-a4ayc",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			tm := Team{ExternalID: test.externalID}
+			tm.ConvertToShortName(test.fullName)
+
+			assert.Equal(t, test.want, tm.ShortName)
+		})
+	}
+}
+
 func TestTeamValidate(t *testing.T) {
 	t.Parallel()
 
