@@ -29,29 +29,24 @@ func NewInfraScopeController(svc infraScopeService) *InfraScopeController {
 // @Param sort query string false "Sort field"
 // @Param infra_id query int false "Infra filter"
 // @Param name query string false "Name filter"
+// @Param mine query bool false "Only scopes owned by or granted to the caller's teams"
 // @Success 200 {object} InfraScopeListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Router /scopes [get]
 func (ctrl *InfraScopeController) list(r gin.IRouter) {
-	r.GET("/scopes", func(c *gin.Context) {
-		var query queryparams.InfraScopeQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+	r.GET("/scopes", handler(func(c *gin.Context, caller user.User) error {
+		opts, err := extractOptions[*queryparams.InfraScopeQuery](c, caller)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getByID gets a scope.

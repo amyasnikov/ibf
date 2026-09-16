@@ -31,6 +31,7 @@ func (r *InfraScopeRepository) Count(ctx context.Context, opts ...repository.Que
 		sm.From("infra_scopes AS it"),
 	)
 	applyFiltersAndSearch(q, spec, "it")
+	applyInfraScopeTeamAccess(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -50,6 +51,7 @@ func (r *InfraScopeRepository) GetList(
 	spec := repository.NewQuerySpec(opts...)
 	q := baseInfraScopeSelect()
 	applyFiltersAndSearch(q, spec, "it")
+	applyInfraScopeTeamAccess(q, spec)
 	applyOrder(q, spec.OrderBy, "name", "it")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -75,6 +77,30 @@ func (r *InfraScopeRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, nil
+}
+
+func applyInfraScopeTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
+	filter, ok := spec.ComplexFilters["team_access"]
+	if !ok {
+		return
+	}
+	userID := filter["user_id"]
+	q.Apply(sm.Where(psql.Raw(
+		`it.id IN (
+			SELECT owned_scope.id
+			FROM team_users tu
+			JOIN infras owned_infra ON owned_infra.team_id = tu.team_id
+			JOIN infra_scopes owned_scope ON owned_scope.infra_id = owned_infra.id
+			WHERE tu.user_id = ?
+			UNION
+			SELECT granted_scope.id
+			FROM team_users tu
+			JOIN infra_scopes granted_scope ON granted_scope.granted_to = tu.team_id
+			WHERE tu.user_id = ?
+		)`,
+		userID,
+		userID,
+	)))
 }
 
 func (r *InfraScopeRepository) GetByID(

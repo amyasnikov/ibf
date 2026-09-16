@@ -28,9 +28,12 @@ All entity REST routes are protected by authentication middleware unless auth is
   this check. Data-source and provider-schema jobs belong to the source entity's owner team; diff/apply
   jobs belong to the infra owner and scope consumer teams.
 
-- Infras: list and get-by-id are available to any authenticated user. The list endpoint accepts filters, including `team_id`, but the service does not scope results to the caller's teams.
+- Infras: list and get-by-id are available to any authenticated user. The list endpoint accepts `mine=true` to
+  return only infras owned by the caller's teams. This team-relative filter also applies to superusers.
 
-- Infra scopes: list and get-by-id are available to any authenticated user. The list endpoint accepts an `infra_id` filter, but the service does not require infra ownership or scope grant for reads.
+- Infra scopes: list and get-by-id are available to any authenticated user. The list endpoint accepts `mine=true`
+  to return scopes owned by or granted to the caller's teams. This team-relative filter also applies to
+  superusers.
 
 - Data sources: list for a team requires the caller to be a superuser or a member of the team that owns the data source. Get-by-id requires the caller to be a superuser, a member of the team that owns the data source, or a member of any team granted access to any scope in an infra that references the data source via `infra_data_sources`.
 

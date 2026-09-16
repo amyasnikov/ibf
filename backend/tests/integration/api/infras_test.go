@@ -261,6 +261,38 @@ func (s *InfraAPISuite) TestListInfrasSearchByName() {
 	s.Equal("core-stack", got.Items[0].Name)
 }
 
+func (s *InfraAPISuite) TestListInfrasMine() {
+	ctx := context.Background()
+	secondTeamID := s.createTeamNamed("TWO", "Second Team")
+	unrelatedTeamID := s.createTeamNamed("OUT", "Unrelated Team")
+	s.addUserToTeam(1, s.teamID)
+	s.addUserToTeam(1, secondTeamID)
+
+	s.createInfraForTeam(ctx, s.teamID, "alpha", "Alpha infra", false)
+	s.createInfraForTeam(ctx, secondTeamID, "beta", "Beta infra", false)
+	s.createInfraForTeam(ctx, unrelatedTeamID, "gamma", "Gamma infra", false)
+
+	got := s.fetchInfrasQuery(url.Values{"mine": {"true"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(2, got.Total)
+	s.Require().Len(got.Items, 2)
+	s.ElementsMatch([]string{"alpha", "beta"}, []string{got.Items[0].Name, got.Items[1].Name})
+
+	filtered := s.fetchInfrasQuery(url.Values{"mine": {"true"}, "name": {"alpha"}})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal("alpha", filtered.Items[0].Name)
+
+	unfiltered := s.fetchInfrasQuery(url.Values{"mine": {"false"}})
+	s.Equal(3, unfiltered.Total)
+}
+
+func (s *InfraAPISuite) TestListInfrasMineRejectsInvalidBoolean() {
+	resp := s.http.get("/api/v1/infras?mine=invalid")
+	defer resp.Body.Close()
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertError(resp, "malformed")
+}
+
 func (s *InfraAPISuite) TestListAndDetailIncludeScopeCount() {
 	ctx := context.Background()
 	infraID := s.createInfraViaRepo(ctx, "core", "Core infra", true)
@@ -417,12 +449,22 @@ func (s *InfraAPISuite) createInfraViaRepo(
 	description string,
 	dedupIsSuffix bool,
 ) int64 {
+	return s.createInfraForTeam(ctx, s.teamID, name, description, dedupIsSuffix)
+}
+
+func (s *InfraAPISuite) createInfraForTeam(
+	ctx context.Context,
+	teamID int64,
+	name string,
+	description string,
+	dedupIsSuffix bool,
+) int64 {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.InfraRepo().Create(ctx, s.teamID, domaininfra.Infra{
+	created, err := uow.InfraRepo().Create(ctx, teamID, domaininfra.Infra{
 		Name:          name,
 		Description:   description,
 		Executable:    "/usr/bin/terraform",
@@ -435,15 +477,24 @@ func (s *InfraAPISuite) createInfraViaRepo(
 }
 
 func (s *InfraAPISuite) createTeam() int64 {
+	return s.createTeamNamed("TST", "Test Team")
+}
+
+func (s *InfraAPISuite) createTeamNamed(shortName, fullName string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
-		"TST",
-		"Test Team",
+		shortName,
+		fullName,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *InfraAPISuite) addUserToTeam(userID, teamID int64) {
+	_, err := s.Pool.Exec(s.Ctx, "INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)", userID, teamID)
+	s.Require().NoError(err)
 }
 
 func TestInfraAPISuite(t *testing.T) {

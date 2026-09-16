@@ -29,6 +29,7 @@ func (r *InfraRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 		sm.From("infras AS i"),
 	)
 	applyFiltersAndSearch(q, spec, "i")
+	applyInfraTeamAccess(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -71,6 +72,7 @@ func (r *InfraRepository) GetList(
 		),
 	)
 	applyFiltersAndSearch(q, spec, "i")
+	applyInfraTeamAccess(q, spec)
 	applyOrder(q, spec.OrderBy, "name", "i")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -96,6 +98,18 @@ func (r *InfraRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, nil
+}
+
+func applyInfraTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
+	filter, ok := spec.ComplexFilters["team_access"]
+	if !ok {
+		return
+	}
+	userID := filter["user_id"]
+	q.Apply(sm.Where(psql.Raw(
+		`i.team_id IN (SELECT team_id FROM team_users WHERE user_id = ?)`,
+		userID,
+	)))
 }
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {

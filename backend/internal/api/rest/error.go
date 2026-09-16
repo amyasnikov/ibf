@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -76,6 +77,9 @@ func NewApiError(err error) ApiError {
 	}
 	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 		return newError(ErrorKindMalformed, "invalid JSON in request body", nil)
+	}
+	if _, ok := errors.AsType[*strconv.NumError](err); ok {
+		return newError(ErrorKindMalformed, "invalid query parameter", nil)
 	}
 	if validationErrors, ok := errors.AsType[validator.ValidationErrors](err); ok {
 		return bindingValidationApiError(validationErrors)

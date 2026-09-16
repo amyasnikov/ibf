@@ -56,6 +56,30 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 	}
 }
 
+func TestApiClient_PublicInfraListMineUsesCaller(t *testing.T) {
+	c := New(Config{
+		InfraService: fakeInfraService{
+			listFunc: func(
+				ctx context.Context,
+				opts ...repository.QueryOption,
+			) (service.ListContainer[infra.InfraBrief], error) {
+				spec := repository.NewQuerySpec(opts...)
+				if got := spec.ComplexFilters["team_access"]["user_id"]; got != int64(42) {
+					t.Fatalf("team access user ID: got %v", got)
+				}
+				return service.NewListContainer(0, 1, 50, []infra.InfraBrief{}), nil
+			},
+		},
+	})
+
+	ctx := user.ContextWithUser(context.Background(), user.User{ID: 42})
+	answer := c.Get(ctx, "/api/v1/infras", map[string]any{"mine": true})
+
+	if !answer.Ok || answer.Status != 200 {
+		t.Fatalf("answer: %#v", answer)
+	}
+}
+
 func TestCallServiceDeletionBlockedError(t *testing.T) {
 	answer := callService(func() (any, error) {
 		return nil, meta.NewDeletionBlockedError("data source is used")

@@ -29,29 +29,24 @@ func NewInfraController(svc infraService) *InfraController {
 // @Param sort query string false "Sort field"
 // @Param name query string false "Name filter"
 // @Param type query string false "Type filter"
+// @Param mine query bool false "Only infras owned by the caller's teams"
 // @Success 200 {object} InfraListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
-	r.GET("/infras", func(c *gin.Context) {
-		var query queryparams.InfraQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+	r.GET("/infras", handler(func(c *gin.Context, caller user.User) error {
+		opts, err := extractOptions[*queryparams.InfraQuery](c, caller)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getByID gets an infra.

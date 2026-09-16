@@ -80,6 +80,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 	switch {
 	case entityPath.isSameType(infraListPath):
 		return c.callListService(
+			ctx,
 			queryOptions,
 			&queryparams.InfraQuery{},
 			func(opts ...repository.QueryOption) (any, error) {
@@ -92,6 +93,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		})
 	case entityPath.isSameType(scopeListPath):
 		return c.callListService(
+			ctx,
 			queryOptions,
 			&queryparams.InfraScopeQuery{},
 			func(opts ...repository.QueryOption) (any, error) {
@@ -188,10 +190,14 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 }
 
 func (c *ApiClient) callListService(
+	ctx context.Context,
 	queryOptions map[string]any,
 	query queryparams.Query,
 	callable func(opts ...repository.QueryOption) (any, error),
 ) api.APIAnswer {
+	if caller, ok := user.UserFromContext(ctx); ok {
+		query.SetCaller(caller)
+	}
 	opts, err := queryparams.OptionsFromMap(query, queryOptions)
 	if err != nil {
 		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
