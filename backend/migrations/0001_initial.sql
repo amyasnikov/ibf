@@ -119,6 +119,10 @@ CREATE TABLE infra_scopes (
     CONSTRAINT infra_scopes_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
 );
 
+CREATE INDEX infra_scopes_granted_to_idx
+    ON infra_scopes (granted_to)
+    WHERE granted_to IS NOT NULL;
+
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
     team_id BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,

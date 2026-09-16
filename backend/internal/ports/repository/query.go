@@ -22,11 +22,12 @@ type SearchQuery struct {
 }
 
 type QuerySpec struct {
-	Page     int
-	PageSize int
-	Filters  []Filter
-	Search   *SearchQuery
-	OrderBy  []string
+	Page             int
+	PageSize         int
+	Filters          []Filter
+	Search           *SearchQuery
+	OrderBy          []string
+	TeamAccessUserID int64
 }
 
 type QueryOption func(*QuerySpec)
@@ -86,5 +87,11 @@ func WithSearch(fields []string, value string) QueryOption {
 			Fields: fields,
 			Value:  value,
 		}
+	}
+}
+
+func WithTeamAccess(userID int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.TeamAccessUserID = userID
 	}
 }

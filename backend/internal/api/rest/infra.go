@@ -7,6 +7,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/infra"
 )
 
@@ -29,29 +30,34 @@ func NewInfraController(svc infraService) *InfraController {
 // @Param sort query string false "Sort field"
 // @Param name query string false "Name filter"
 // @Param type query string false "Type filter"
+// @Param mine query bool false "Only infras owned by the caller's teams"
 // @Success 200 {object} InfraListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
-	r.GET("/infras", func(c *gin.Context) {
-		var query queryparams.InfraQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
+	r.GET("/infras", handler(func(c *gin.Context, caller user.User) error {
+		var query struct {
+			queryparams.InfraQuery
+			Mine bool `form:"mine"`
 		}
-		opts, err := queryparams.ExtractOptions(&query)
+		if err := c.ShouldBindQuery(&query); err != nil {
+			return err
+		}
+		opts, err := queryparams.ExtractOptions(&query.InfraQuery)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
+		}
+		if query.Mine {
+			opts = append(opts, repository.WithTeamAccess(caller.ID))
 		}
 		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getByID gets an infra.

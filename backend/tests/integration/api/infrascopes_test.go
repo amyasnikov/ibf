@@ -207,6 +207,42 @@ func (s *InfraScopeAPISuite) TestListScopesFilterByInfraID() {
 	}
 }
 
+func (s *InfraScopeAPISuite) TestListScopesMine() {
+	ctx := context.Background()
+	unrelatedTeamID := s.createTeam("OUT", "Unrelated Team")
+	unrelatedInfraID := s.createInfra(unrelatedTeamID, "unrelated", 3)
+	s.addUserToTeam(1, s.ownerTeamID)
+	s.addUserToTeam(1, s.consumerTeamID)
+
+	ownedID := s.createScopeViaRepo(ctx, s.infraID, "owned", "own", nil)
+	grantedID := s.createScopeViaRepo(ctx, unrelatedInfraID, "granted", "grt", &s.consumerTeamID)
+	bothID := s.createScopeViaRepo(ctx, s.otherInfraID, "both", "bth", &s.consumerTeamID)
+	s.createScopeViaRepo(ctx, unrelatedInfraID, "unrelated", "out", nil)
+
+	got := s.fetchScopesQuery(url.Values{"mine": {"true"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(3, got.Total)
+	s.Require().Len(got.Items, 3)
+	s.ElementsMatch([]int64{ownedID, grantedID, bothID}, scopeIDs(got.Items))
+
+	filtered := s.fetchScopesQuery(url.Values{
+		"mine":     {"true"},
+		"infra_id": {fmt.Sprintf("%d", s.infraID)},
+	})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal(ownedID, filtered.Items[0].ID)
+
+	unfiltered := s.fetchScopesQuery(url.Values{"mine": {"false"}})
+	s.Equal(4, unfiltered.Total)
+}
+
+func (s *InfraScopeAPISuite) TestListScopesMineRejectsInvalidBoolean() {
+	resp := s.http.get("/api/v1/scopes?mine=invalid")
+	defer resp.Body.Close()
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
+	s.assertScopeError(resp, "malformed")
+}
+
 func (s *InfraScopeAPISuite) TestDeleteScopeHappyPath() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
@@ -333,6 +369,19 @@ func (s *InfraScopeAPISuite) createTeam(shortName, fullName string) int64 {
 	var id int64
 	s.Require().NoError(row.Scan(&id))
 	return id
+}
+
+func (s *InfraScopeAPISuite) addUserToTeam(userID, teamID int64) {
+	_, err := s.Pool.Exec(s.Ctx, "INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)", userID, teamID)
+	s.Require().NoError(err)
+}
+
+func scopeIDs(scopes []scopeResponse) []int64 {
+	ids := make([]int64, 0, len(scopes))
+	for _, scope := range scopes {
+		ids = append(ids, scope.ID)
+	}
+	return ids
 }
 
 func (s *InfraScopeAPISuite) createInfra(teamID int64, name string, dedupLength int) int64 {

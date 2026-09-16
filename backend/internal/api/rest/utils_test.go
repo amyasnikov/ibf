@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -33,6 +34,13 @@ func TestHandleError(t *testing.T) {
 			wantStatus:   http.StatusBadRequest,
 			wantCategory: ErrorKindMalformed,
 			wantDetail:   "bad input",
+		},
+		{
+			name:         "invalid query number",
+			err:          &strconv.NumError{Func: "ParseBool", Num: "invalid", Err: strconv.ErrSyntax},
+			wantStatus:   http.StatusBadRequest,
+			wantCategory: ErrorKindMalformed,
+			wantDetail:   "invalid query parameter",
 		},
 		{
 			name:         "context canceled",
