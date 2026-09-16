@@ -298,80 +298,80 @@ func (s *PermissionRepositorySuite) TestGetOwnerTeamID_UnsupportedEntityType() {
 	})
 }
 
-// --- GetGranteeTeamID: unsupported for current entities ---
+// --- GetConsumerTeamID: unsupported for current entities ---
 
-func (s *PermissionRepositorySuite) TestGetGranteeTeamID_UnsupportedForDataSource() {
+func (s *PermissionRepositorySuite) TestGetConsumerTeamID_UnsupportedForDataSource() {
 	ctx := context.Background()
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		_, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeDataSource, 1)
+		_, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeDataSource, 1)
 		s.Require().Error(err)
 		s.Contains(err.Error(), "not supported")
 	})
 }
 
-// --- GetAllGranteeTeamIDs ---
+// --- GetAllConsumerTeamIDs ---
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_Empty() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_Infra_Empty() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeInfra, infraID)
 		s.Require().NoError(err)
 		s.Empty(got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Infra_MultipleScopes() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_Infra_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeA := s.createTeam("BETA", "Beta Team")
-	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	consumerA := s.createTeam("BETA", "Beta Team")
+	consumerB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraScope(infraID, granteeA)
-	s.createInfraScope(infraID, granteeB)
+	s.createInfraScope(infraID, consumerA)
+	s.createInfraScope(infraID, consumerB)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeInfra, infraID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeInfra, infraID)
 		s.Require().NoError(err)
-		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+		s.ElementsMatch([]int64{consumerA, consumerB}, got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_ProviderType_MultipleScopes() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_ProviderType_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeA := s.createTeam("BETA", "Beta Team")
-	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	consumerA := s.createTeam("BETA", "Beta Team")
+	consumerB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraScope(infraID, granteeA)
-	s.createInfraScope(infraID, granteeB)
+	s.createInfraScope(infraID, consumerA)
+	s.createInfraScope(infraID, consumerB)
 	providerTypeID := s.createProviderType(infraID, "aws")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeProviderType, providerTypeID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeProviderType, providerTypeID)
 		s.Require().NoError(err)
-		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+		s.ElementsMatch([]int64{consumerA, consumerB}, got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_Provider_MultipleScopes() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_Provider_MultipleScopes() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeA := s.createTeam("BETA", "Beta Team")
-	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	consumerA := s.createTeam("BETA", "Beta Team")
+	consumerB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
-	s.createInfraScope(infraID, granteeA)
-	s.createInfraScope(infraID, granteeB)
+	s.createInfraScope(infraID, consumerA)
+	s.createInfraScope(infraID, consumerB)
 	providerTypeID := s.createProviderType(infraID, "aws")
 	providerID := s.createProvider(infraID, providerTypeID, "aws-main")
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeProvider, providerID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeProvider, providerID)
 		s.Require().NoError(err)
-		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+		s.ElementsMatch([]int64{consumerA, consumerB}, got)
 	})
 }
 
@@ -384,61 +384,61 @@ func (s *PermissionRepositorySuite) linkInfraDataSource(infraID, dataSourceID in
 	s.Require().NoError(err)
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataSource_LinkedInfra() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_DataSource_LinkedInfra() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeA := s.createTeam("BETA", "Beta Team")
-	granteeB := s.createTeam("GAMMA", "Gamma Team")
+	consumerA := s.createTeam("BETA", "Beta Team")
+	consumerB := s.createTeam("GAMMA", "Gamma Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
-	s.createInfraScope(infraID, granteeA)
-	s.createInfraScope(infraID, granteeB)
+	s.createInfraScope(infraID, consumerA)
+	s.createInfraScope(infraID, consumerB)
 	s.linkInfraDataSource(infraID, dsID, 1)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeDataSource, dsID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeDataSource, dsID)
 		s.Require().NoError(err)
-		s.ElementsMatch([]int64{granteeA, granteeB}, got)
+		s.ElementsMatch([]int64{consumerA, consumerB}, got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataFile_LinkedInfra() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_DataFile_LinkedInfra() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeTeamID := s.createTeam("BETA", "Beta Team")
+	consumerTeamID := s.createTeam("BETA", "Beta Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
 	fileID := s.createDataFile(dsID, "main.tf")
-	s.createInfraScope(infraID, granteeTeamID)
+	s.createInfraScope(infraID, consumerTeamID)
 	s.linkInfraDataSource(infraID, dsID, 1)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeDataFile, fileID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeDataFile, fileID)
 		s.Require().NoError(err)
-		s.ElementsMatch([]int64{granteeTeamID}, got)
+		s.ElementsMatch([]int64{consumerTeamID}, got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_DataSource_NotLinked() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_DataSource_NotLinked() {
 	ctx := context.Background()
 	ownerTeamID := s.createTeam("ALPHA", "Alpha Team")
-	granteeTeamID := s.createTeam("BETA", "Beta Team")
+	consumerTeamID := s.createTeam("BETA", "Beta Team")
 	infraID := s.createInfra(ownerTeamID, "core")
 	dsID := s.createDataSource(ownerTeamID, "modules")
-	s.createInfraScope(infraID, granteeTeamID)
+	s.createInfraScope(infraID, consumerTeamID)
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		got, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeDataSource, dsID)
+		got, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeDataSource, dsID)
 		s.Require().NoError(err)
 		s.Empty(got)
 	})
 }
 
-func (s *PermissionRepositorySuite) TestGetAllGranteeTeamIDs_UnsupportedEntityType() {
+func (s *PermissionRepositorySuite) TestGetAllConsumerTeamIDs_UnsupportedEntityType() {
 	ctx := context.Background()
 
 	s.withRepo(ctx, func(repo repository.PermissionRepository) {
-		_, err := repo.GetAllGranteeTeamIDs(ctx, meta.EntityTypeTeam, 1)
+		_, err := repo.GetAllConsumerTeamIDs(ctx, meta.EntityTypeTeam, 1)
 		s.Require().Error(err)
 		s.Contains(err.Error(), "not supported")
 	})

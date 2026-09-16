@@ -380,20 +380,20 @@ func (f fakePermissionRepo) GetOwnerTeamID(
 	panic("GetOwnerTeamID not implemented")
 }
 
-func (f fakePermissionRepo) GetGranteeTeamID(
+func (f fakePermissionRepo) GetConsumerTeamID(
 	ctx context.Context,
 	entityType meta.EntityType,
 	entityID int64,
 ) (int64, error) {
-	panic("GetGranteeTeamID not implemented")
+	panic("GetConsumerTeamID not implemented")
 }
 
-func (f fakePermissionRepo) GetAllGranteeTeamIDs(
+func (f fakePermissionRepo) GetAllConsumerTeamIDs(
 	ctx context.Context,
 	entityType meta.EntityType,
 	entityID int64,
 ) ([]int64, error) {
-	panic("GetAllGranteeTeamIDs not implemented")
+	panic("GetAllConsumerTeamIDs not implemented")
 }
 
 func (f fakePermissionRepo) IsUserInTeams(
@@ -534,7 +534,7 @@ type fakeBlockTemplateAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	requireAnyGranteeFunc func(
+	requireAnyConsumerFunc func(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -556,15 +556,15 @@ func (f fakeBlockTemplateAuthorizer) RequireOwner(
 	return nil
 }
 
-func (f fakeBlockTemplateAuthorizer) RequireAnyGrantee(
+func (f fakeBlockTemplateAuthorizer) RequireAnyConsumer(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
 	entity authz.Entity,
 	opts ...authz.AuthorizerOption,
 ) error {
-	if f.requireAnyGranteeFunc != nil {
-		return f.requireAnyGranteeFunc(ctx, repo, caller, entity, opts...)
+	if f.requireAnyConsumerFunc != nil {
+		return f.requireAnyConsumerFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
 }

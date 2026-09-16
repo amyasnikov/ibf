@@ -37,7 +37,7 @@ func (s *ProviderService) List(
 ) (res service.ListContainer[ProviderBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow ProviderUoW) error {
-		if err := s.authorizer.RequireAnyGrantee(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -70,7 +70,7 @@ func (s *ProviderService) GetByID(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireAnyConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		res, err = mapProvider(item)

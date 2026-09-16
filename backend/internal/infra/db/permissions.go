@@ -33,13 +33,13 @@ var ownerTeamQueries = map[meta.EntityType]string{
 		JOIN infras i ON it.infra_id = i.id WHERE b.id = $1`,
 }
 
-var granteeTeamQueries = map[meta.EntityType]string{
+var consumerTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfraScope: `SELECT granted_to FROM infra_scopes WHERE id = $1`,
 	meta.EntityTypeBlock: `SELECT it.granted_to FROM blocks b
 		JOIN infra_scopes it ON b.scope_id = it.id WHERE b.id = $1`,
 }
 
-var granteeMultiTeamQueries = map[meta.EntityType]string{
+var consumerMultiTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfra: `SELECT granted_to FROM infra_scopes WHERE infra_id = $1`,
 	meta.EntityTypeProviderType: `SELECT it.granted_to FROM provider_types pt
 		JOIN infra_scopes it ON it.infra_id = pt.infra_id WHERE pt.id = $1`,
@@ -79,14 +79,14 @@ func (r *PermissionRepository) GetOwnerTeamID(
 	return teamID, nil
 }
 
-func (r *PermissionRepository) GetGranteeTeamID(
+func (r *PermissionRepository) GetConsumerTeamID(
 	ctx context.Context,
 	entityType meta.EntityType,
 	entityID int64,
 ) (int64, error) {
-	query, ok := granteeTeamQueries[entityType]
+	query, ok := consumerTeamQueries[entityType]
 	if !ok {
-		return 0, fmt.Errorf("grantee team lookup not supported for entity type %q", entityType)
+		return 0, fmt.Errorf("consumer team lookup not supported for entity type %q", entityType)
 	}
 	var teamID *int64
 	err := r.db.getExec().QueryRow(ctx, query, entityID).Scan(&teamID)
@@ -102,14 +102,14 @@ func (r *PermissionRepository) GetGranteeTeamID(
 	return *teamID, nil
 }
 
-func (r *PermissionRepository) GetAllGranteeTeamIDs(
+func (r *PermissionRepository) GetAllConsumerTeamIDs(
 	ctx context.Context,
 	entityType meta.EntityType,
 	entityID int64,
 ) ([]int64, error) {
-	query, ok := granteeMultiTeamQueries[entityType]
+	query, ok := consumerMultiTeamQueries[entityType]
 	if !ok {
-		return nil, fmt.Errorf("all grantee team lookup not supported for entity type %q", entityType)
+		return nil, fmt.Errorf("all consumer team lookup not supported for entity type %q", entityType)
 	}
 	var teamIDs []int64
 	rows, err := r.db.getExec().Query(ctx, query, entityID)

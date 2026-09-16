@@ -81,7 +81,7 @@ func (a *Authorizer) RequireOwner(
 }
 
 // user must be in a team that is granted access to the scope the entity belongs to
-func (a *Authorizer) RequireScopeGrantee(
+func (a *Authorizer) RequireScopeConsumer(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
@@ -102,16 +102,16 @@ func (a *Authorizer) RequireScopeGrantee(
 	if e, ok := errors.AsType[meta.SimpleError](err); !ok || e.Kind != meta.ErrorKindAuthorization {
 		return
 	}
-	var granteeTeamID int64
-	if o.granteeTeamID == 0 {
-		granteeTeamID, err = repo.GetGranteeTeamID(ctx, entity.GetType(), entity.GetID())
+	var consumerTeamID int64
+	if o.consumerTeamID == 0 {
+		consumerTeamID, err = repo.GetConsumerTeamID(ctx, entity.GetType(), entity.GetID())
 		if err != nil {
 			return
 		}
 	} else {
-		granteeTeamID = o.granteeTeamID
+		consumerTeamID = o.consumerTeamID
 	}
-	isUserInTeam, err := repo.IsUserInTeams(ctx, caller.ID, granteeTeamID)
+	isUserInTeam, err := repo.IsUserInTeams(ctx, caller.ID, consumerTeamID)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func (a *Authorizer) RequireScopeGrantee(
 }
 
 // user must be in a team that is granted access to any of the scopes within the infra the entity belongs to
-func (a *Authorizer) RequireAnyGrantee(
+func (a *Authorizer) RequireAnyConsumer(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
@@ -142,11 +142,11 @@ func (a *Authorizer) RequireAnyGrantee(
 	if e, ok := errors.AsType[meta.SimpleError](err); !ok || e.Kind != meta.ErrorKindAuthorization {
 		return
 	}
-	granteeTeamIDs, err := repo.GetAllGranteeTeamIDs(ctx, entity.GetType(), entity.GetID())
+	consumerTeamIDs, err := repo.GetAllConsumerTeamIDs(ctx, entity.GetType(), entity.GetID())
 	if err != nil {
 		return err
 	}
-	isUserInTeams, err := repo.IsUserInTeams(ctx, caller.ID, granteeTeamIDs...)
+	isUserInTeams, err := repo.IsUserInTeams(ctx, caller.ID, consumerTeamIDs...)
 	if err != nil {
 		return err
 	}

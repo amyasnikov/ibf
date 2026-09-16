@@ -41,7 +41,7 @@ func (s *ProviderTypeService) List(
 ) (res service.ListContainer[ProviderTypeBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow ProviderTypeUoW) error {
-		if err := s.authorizer.RequireAnyGrantee(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -74,7 +74,7 @@ func (s *ProviderTypeService) GetByID(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireAnyConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		res, err = mapProviderType(item)

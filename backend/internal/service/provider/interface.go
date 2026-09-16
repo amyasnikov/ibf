@@ -38,7 +38,7 @@ type infraOwnerAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireAnyGrantee(
+	RequireAnyConsumer(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,

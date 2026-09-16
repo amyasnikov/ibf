@@ -20,7 +20,7 @@ import (
 type DataFileAuthAPISuite struct {
 	helpers.AuthAPISuite
 	ownerTeamID    int64
-	granteeTeamID  int64
+	consumerTeamID int64
 	infraID        int64
 	dataSourceID   int64
 	otherDataSrcID int64
@@ -45,23 +45,23 @@ func (s *DataFileAuthAPISuite) SetupTest() {
 	ctx := context.Background()
 
 	s.ownerTeamID = s.createTeam("OWNR", "Owner Team")
-	s.granteeTeamID = s.createTeam("CUST", "Customer Team")
+	s.consumerTeamID = s.createTeam("CUST", "Customer Team")
 	ownerUserID := s.CreateUser(ctx, "owner", "owner@example.com", "password123", false)
-	granteeUserID := s.CreateUser(ctx, "grantee", "grantee@example.com", "password123", false)
+	consumerUserID := s.CreateUser(ctx, "consumer", "consumer@example.com", "password123", false)
 	s.addUserToTeam(ownerUserID, s.ownerTeamID)
-	s.addUserToTeam(granteeUserID, s.granteeTeamID)
+	s.addUserToTeam(consumerUserID, s.consumerTeamID)
 
 	s.infraID = s.createInfra(s.ownerTeamID, "core")
 	s.dataSourceID = s.createDataSource(s.ownerTeamID, "modules")
 	s.otherDataSrcID = s.createDataSource(s.ownerTeamID, "other")
 	s.fileID = s.createDataFile(s.dataSourceID, "main.tf", []byte("resource {}"))
 
-	s.createInfraScope(s.infraID, s.granteeTeamID)
+	s.createInfraScope(s.infraID, s.consumerTeamID)
 	s.createBlockTemplateViaAPI(s.infraID, s.dataSourceID)
 }
 
-func (s *DataFileAuthAPISuite) TestGranteeCanReadLinkedDataFiles() {
-	client := s.LoginAs("grantee", "password123")
+func (s *DataFileAuthAPISuite) TestConsumerCanReadLinkedDataFiles() {
+	client := s.LoginAs("consumer", "password123")
 
 	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d", s.dataSourceID))
 	defer getDSResp.Body.Close()
@@ -76,8 +76,8 @@ func (s *DataFileAuthAPISuite) TestGranteeCanReadLinkedDataFiles() {
 	s.Equal(http.StatusOK, getResp.StatusCode)
 }
 
-func (s *DataFileAuthAPISuite) TestGranteeCannotReadUnlinkedDataSourceFiles() {
-	client := s.LoginAs("grantee", "password123")
+func (s *DataFileAuthAPISuite) TestConsumerCannotReadUnlinkedDataSourceFiles() {
+	client := s.LoginAs("consumer", "password123")
 
 	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d", s.otherDataSrcID))
 	defer getDSResp.Body.Close()
@@ -88,8 +88,8 @@ func (s *DataFileAuthAPISuite) TestGranteeCannotReadUnlinkedDataSourceFiles() {
 	s.Equal(http.StatusForbidden, listResp.StatusCode)
 }
 
-func (s *DataFileAuthAPISuite) TestGranteeCannotCreateDataFile() {
-	client := s.LoginAs("grantee", "password123")
+func (s *DataFileAuthAPISuite) TestConsumerCannotCreateDataFile() {
+	client := s.LoginAs("consumer", "password123")
 
 	resp := s.PostJSONWithClient(client, fmt.Sprintf("/api/v1/datasources/%d/files", s.dataSourceID), map[string]string{
 		"path": "new.tf",
@@ -152,11 +152,11 @@ func (s *DataFileAuthAPISuite) createDataFile(dataSourceID int64, path string, d
 	return id
 }
 
-func (s *DataFileAuthAPISuite) createInfraScope(infraID, granteeTeamID int64) {
+func (s *DataFileAuthAPISuite) createInfraScope(infraID, consumerTeamID int64) {
 	_, err := s.Pool.Exec(s.Ctx,
 		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)
 		 VALUES ($1, $2, $3, $4)`,
-		infraID, "prod", "prd", granteeTeamID,
+		infraID, "prod", "prd", consumerTeamID,
 	)
 	s.Require().NoError(err)
 }

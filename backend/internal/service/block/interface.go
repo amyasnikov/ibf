@@ -41,7 +41,7 @@ type infraOwnerAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireAnyGrantee(
+	RequireAnyConsumer(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -58,7 +58,7 @@ type blockAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireScopeGrantee(
+	RequireScopeConsumer(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,

@@ -163,12 +163,12 @@ func TestProviderService_CreateValidatesValuesAgainstSchema(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }
 
-func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
+func TestProviderService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	pt := testProviderType()
 	providerRepo := fakeProviderRepo{
 		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -184,14 +184,14 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 		},
 	}
 	authorizer := fakeAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(3), entity.GetID())
 			return nil
 		},
@@ -205,18 +205,18 @@ func TestProviderService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 
 	res, err := svc.List(ctx, providerCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	assert.Len(t, res.Items, 1)
 	assert.Equal(t, int64(5), res.Items[0].ProviderType.ID)
 	assert.Equal(t, "aws", res.Items[0].ProviderType.Name)
 }
 
-func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
+func TestProviderService_GetByIDUsesAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	pt := testProviderType()
 	pt.Schema = domainprovider.ProviderSchema{Provider: json.RawMessage(`{
 		"type":"object",
@@ -234,14 +234,14 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 		},
 	}
 	authorizer := fakeAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(10), entity.GetID())
 			return nil
 		},
@@ -255,7 +255,7 @@ func TestProviderService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 
 	res, err := svc.GetByID(ctx, providerCaller, 10)
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	assert.Equal(t, int64(10), res.ID)
 	assert.Equal(t, int64(5), res.ProviderType.ID)
 	assert.Equal(t, "aws", res.ProviderType.Name)

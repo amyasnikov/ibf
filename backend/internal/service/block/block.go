@@ -47,7 +47,7 @@ func (s *BlockService) List(
 	opts ...repository.QueryOption,
 ) (res service.ListContainer[BlockBrief], e error) {
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -100,7 +100,7 @@ func (s *BlockService) GetByID(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -125,7 +125,7 @@ func (s *BlockService) Create(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -177,7 +177,7 @@ func (s *BlockService) Update(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -235,7 +235,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -265,7 +265,7 @@ func (s *BlockService) DeletePreview(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,

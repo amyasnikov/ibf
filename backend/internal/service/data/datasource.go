@@ -70,7 +70,7 @@ func (s *DataSourceService) GetByID(ctx context.Context, caller user.User, id in
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireAnyConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		res = mapDataSource(item)

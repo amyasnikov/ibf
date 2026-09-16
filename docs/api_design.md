@@ -191,7 +191,7 @@ DELETE /api/v1/blocktemplates/:id                 # delete block template
 ## Infra Scopes
 
 Dependent on Infra. Granted to a Team. List is public.
-Create payloads use `infra` for the infra ID and optional `granted_to` for the grantee team ID.
+Create payloads use `infra` for the infra ID and optional `granted_to` for the consumer team ID.
 Read payloads expose `infra` and `granted_to` as relation links; `granted_to` is `null` when
 the scope is not granted to a team. Scope payloads do not include `state`, `blocks`, or diff output.
 Use `infra_id` to filter the top-level scope list by infra.
@@ -220,7 +220,7 @@ Completed diff output includes `format`, `text`, and `has_diff`. The current `fo
 `tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
 ```
-GET    /api/v1/scopes?infra_id=:id              # list all visible scopes (customer entry point)
+GET    /api/v1/scopes?infra_id=:id              # list all visible scopes (consumer entry point)
 POST   /api/v1/scopes                            # create a scope
 GET    /api/v1/scopes/:id                        # read scope
 PATCH  /api/v1/scopes/:id                        # update scope

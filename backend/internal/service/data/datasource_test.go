@@ -136,7 +136,7 @@ func TestDataSourceService_GetByID(t *testing.T) {
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
 		fakeDataAuthorizer{
-			requireAnyGranteeFunc: func(
+			requireAnyConsumerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
 				caller user.User,

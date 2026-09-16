@@ -93,7 +93,7 @@ func TestBlockService_DeletePreview(t *testing.T) {
 	svc := newBlockService(
 		fakeBlockUoW{blockRepo: repo},
 		fakeBlockAuthorizer{
-			requireScopeGranteeFunc: func(
+			requireScopeConsumerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
 				caller user.User,

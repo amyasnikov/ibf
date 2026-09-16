@@ -36,7 +36,7 @@ func (s *DataFileService) List(
 ) (res service.ListContainer[DataFileBrief], e error) {
 	all := append([]repository.QueryOption{repository.WithDataSourceID(dsID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
-		if err := s.authorizer.RequireAnyGrantee(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -65,7 +65,7 @@ func (s *DataFileService) GetByID(ctx context.Context, caller user.User, id int6
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireAnyGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireAnyConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		err = uow.DataFileRepo().FillContents(ctx, &item.Obj)

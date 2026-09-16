@@ -2,10 +2,12 @@
 
 ## What it is
 
-Web app for low-code network (primary focus) and infrastructure automation. The app divides its users into two main roles - infra owners and infra customers. Infra owners provide IaC templates (terraform modules) + custom validation. For customers this looks like web forms + infra inventory.
+Web app for low-code network (primary focus) and infrastructure automation. The app divides its users into two main
+roles - infra owners and infra consumers. Infra owners provide IaC templates (terraform modules) + custom validation.
+For consumers this looks like web forms + infra inventory.
 
-Customer is able to:
-1. View available infra scopes (pieces of insfrastructure granted to customers)
+Consumer is able to:
+1. View available infra scopes (pieces of insfrastructure granted to consumers)
 2. List blocks (resources) and their properties in an infra scope.
 3. Add/edit/delete blocks via web forms.
 4. View diff between the intended state (the blocks provisioned by the user) and the real state of the infra
@@ -15,21 +17,24 @@ Customer is able to:
 
 Owner is able to:
 1. Set up new templates, providers, infrastructures.
-2. Create infra scopes and grant permissions to customers.
+2. Create infra scopes and grant permissions to consumers.
 3. Deliver available providers ("drivers" which interact with the real infra)
 4. Define web forms, validation, and IaC implementation - all of this is bound to templates.
-5. Act as a customer for their own infra
+5. Act as a consumer for their own infra
 
 
 ## Intended Audience
 
-Mostly - IT stuff of middle-to-large companies, mostly infra-related (Network engineers, SREs, DevOps, System administrators). This tool helps to create intra-company self-service portal where one team/department can safely share the change management of their infra with other teams/departments.
+Mostly - IT stuff of middle-to-large companies, mostly infra-related (Network engineers, SREs, DevOps, System
+administrators). This tool helps to create intra-company self-service portal where one team/department can safely share
+the change management of their infra with other teams/departments.
 
 ## What it is not
 
 * IaCinator automates change management. All other types of automation are out of scope.
 * Iacinator does not host or execute custom scripts
-* Iacinator works with infrastructure only (network, cloud, VMs and so on), generic business process automation is out of scope
+* Iacinator works with infrastructure only (network, cloud, VMs and so on), generic business process automation is out
+  of scope
 
 
 ## Implementation stages
@@ -44,7 +49,7 @@ Mostly - IT stuff of middle-to-large companies, mostly infra-related (Network en
 
 ## Permission model
 Infra owners can create/modify infra scopes and grant permissions to these scopes to groups of users.
-Infra scope is a "piece" of infra. Access to this piece can be granted to certain group of customers.
+Infra scope is a "piece" of infra. Access to this piece can be granted to certain group of consumers.
 Infra scope can be shared or private - it impacts RO visibility of the scope.
 Group owner can manage its group and add/delete users.
 

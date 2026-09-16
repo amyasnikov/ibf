@@ -39,10 +39,10 @@ export function DataFilePage() {
     enabled: dataSourceId > 0,
   });
   const { role, canEditFiles } = useDataSourceAccess(source.data);
-  const granteeReadOnly = source.data?.type === 'local' && !canEditFiles;
+  const consumerReadOnly = source.data?.type === 'local' && !canEditFiles;
   const mutationDisabledReason = canEditFiles
     ? undefined
-    : granteeReadOnly
+    : consumerReadOnly
       ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
       : 'Git files change through sync.';
   const mutation = useMutation({
@@ -128,7 +128,7 @@ export function DataFilePage() {
           ]}
           badge={{ label: role, tone: dataSourceRoleTone(role) }}
           description={
-            granteeReadOnly
+            consumerReadOnly
               ? 'View the path and contents of this local file. Only the owning team can edit it.'
               : local
                 ? 'Edit the path and text contents stored in this local source.'

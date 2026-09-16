@@ -19,11 +19,11 @@ import (
 
 type InfraScopeRepositorySuite struct {
 	helpers.DBSuite
-	ownerTeamID   int64
-	granteeTeamID int64
-	infraID       int64
-	lockUserID    int64
-	lockJobID     int64
+	ownerTeamID    int64
+	consumerTeamID int64
+	infraID        int64
+	lockUserID     int64
+	lockJobID      int64
 }
 
 func (s *InfraScopeRepositorySuite) SetupTest() {
@@ -45,7 +45,7 @@ func (s *InfraScopeRepositorySuite) SetupTest() {
 	s.lockUserID = s.createUser("locker")
 	s.lockJobID = s.createLockJob()
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
-	s.granteeTeamID = s.createTeam("APP", "App Team")
+	s.consumerTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
 }
 
@@ -56,7 +56,7 @@ func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 		scope := newScope(s.infraID, "prod", "prd")
 		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
 
-		created, err := repo.Create(ctx, &s.granteeTeamID, scope)
+		created, err := repo.Create(ctx, &s.consumerTeamID, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
@@ -76,7 +76,7 @@ func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Infra.Type)
 		s.Equal(3, got.Obj.Infra.DedupLength)
 		s.False(got.Obj.Infra.DedupIsSuffix)
-		s.Equal(s.granteeTeamID, got.GetLink("GrantedTo").ID)
+		s.Equal(s.consumerTeamID, got.GetLink("GrantedTo").ID)
 		s.Equal("APP", got.GetLink("GrantedTo").Name)
 		s.Require().NotNil(got.Obj.DefaultProvider)
 		s.Equal(providerID, got.Obj.DefaultProvider.ID)
@@ -156,7 +156,7 @@ func (s *InfraScopeRepositorySuite) TestListFilterByInfraID() {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		scope := newScope(s.infraID, "prod", "prd")
 		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		_, err := repo.Create(ctx, &s.granteeTeamID, scope)
+		_, err := repo.Create(ctx, &s.consumerTeamID, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
@@ -223,7 +223,7 @@ func (s *InfraScopeRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra()
 func (s *InfraScopeRepositorySuite) TestUpdateClearsGrant() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, &s.granteeTeamID, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, &s.consumerTeamID, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		scope := created.Obj
@@ -242,7 +242,7 @@ func (s *InfraScopeRepositorySuite) TestUpdateClearsGrant() {
 func (s *InfraScopeRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, &s.granteeTeamID, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, &s.consumerTeamID, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		scope := created.Obj

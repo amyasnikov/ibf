@@ -90,7 +90,7 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	}
 }
 
-func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
+func TestProviderTypeService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -110,16 +110,16 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 			}, nil
 		},
 	}
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	authorizer := fakeAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(3), entity.GetID())
 			return nil
 		},
@@ -143,11 +143,11 @@ func TestProviderTypeService_ListUsesAnyGranteeAuthorization(t *testing.T) {
 
 	res, err := svc.List(ctx, providerSuperuserCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	assert.Len(t, res.Items, 1)
 }
 
-func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
+func TestProviderTypeService_GetByIDUsesAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -166,16 +166,16 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	authorizer := fakeAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(5), entity.GetID())
 			return nil
 		},
@@ -199,7 +199,7 @@ func TestProviderTypeService_GetByIDUsesAnyGranteeAuthorization(t *testing.T) {
 
 	res, err := svc.GetByID(ctx, providerSuperuserCaller, 5)
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	assert.Equal(t, int64(5), res.ID)
 	assert.Equal(t, []string{"/secret_key"}, res.SecretOverrides)
 	assert.JSONEq(t, `{

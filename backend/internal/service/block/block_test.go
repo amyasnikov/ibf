@@ -120,7 +120,7 @@ func TestBlockService_ListUsesScopePermissionAndSharedList(t *testing.T) {
 		},
 	}
 	authorizer := fakeBlockAuthorizer{
-		requireScopeGranteeFunc: func(
+		requireScopeConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
@@ -195,14 +195,14 @@ func TestBlockService_ListByTemplateUsesOwnerPermissionAndSharedList(t *testing.
 			assert.Equal(t, meta.EntityTypeBlockTemplate, entity.GetType())
 			return nil
 		},
-		requireScopeGranteeFunc: func(
+		requireScopeConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			t.Fatal("RequireScopeGrantee should not be used for template list")
+			t.Fatal("RequireScopeConsumer should not be used for template list")
 			return nil
 		},
 	}
@@ -831,7 +831,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 	}
 }
 
-func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
+func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -853,7 +853,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeGrantee(t *testing.T) {
 		},
 	}
 	authorizer := fakeBlockAuthorizer{
-		requireScopeGranteeFunc: func(
+		requireScopeConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,

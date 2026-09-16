@@ -117,12 +117,12 @@ func assertHasFilter(
 	assert.Failf(t, "filter not found", "expected %s = %v in %#v", field, value, spec.Filters)
 }
 
-func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *testing.T) {
+func TestBlockTemplateService_ListUsesInfraFilterAndAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	repo := fakeBlockTemplateRepo{
 		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 			spec := repository.NewQuerySpec(opts...)
@@ -138,14 +138,14 @@ func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *t
 		},
 	}
 	authorizer := fakeBlockTemplateAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(3), entity.GetID())
 			assert.Equal(t, meta.EntityTypeInfra, entity.GetType())
 			return nil
@@ -168,7 +168,7 @@ func TestBlockTemplateService_ListUsesInfraFilterAndAnyGranteeAuthorization(t *t
 
 	res, err := svc.List(ctx, blockTemplateCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	require.Len(t, res.Items, 1)
 	assert.Equal(t, int64(10), res.Items[0].ID)
 	assert.Equal(t, int64(3), res.Items[0].Infra.ID)
@@ -209,7 +209,7 @@ func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {
 	require.NotNil(t, res.Items[0].Validator)
 }
 
-func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testing.T) {
+func TestBlockTemplateService_GetByIDMapsAndUsesAnyConsumerAuthorization(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -227,7 +227,7 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 	require.NoError(t, err)
 	tmpl := validDomainBlockTemplate()
 	tmpl.Validator = validator
-	var anyGranteeCalled bool
+	var anyConsumerCalled bool
 	repo := fakeBlockTemplateRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			assert.Equal(t, int64(10), id)
@@ -235,14 +235,14 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 		},
 	}
 	authorizer := fakeBlockTemplateAuthorizer{
-		requireAnyGranteeFunc: func(
+		requireAnyConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
 			caller user.User,
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			anyGranteeCalled = true
+			anyConsumerCalled = true
 			assert.Equal(t, int64(10), entity.GetID())
 			assert.Equal(t, meta.EntityTypeBlockTemplate, entity.GetType())
 			return nil
@@ -255,7 +255,7 @@ func TestBlockTemplateService_GetByIDMapsAndUsesAnyGranteeAuthorization(t *testi
 
 	res, err := svc.GetByID(ctx, blockTemplateCaller, 10)
 	assert.NoError(t, err)
-	assert.True(t, anyGranteeCalled)
+	assert.True(t, anyConsumerCalled)
 	assert.Equal(t, "network", res.Name)
 	require.NotNil(t, res.Validator)
 	assert.Equal(t, "javascript", res.Validator.Type)

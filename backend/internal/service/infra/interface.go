@@ -32,7 +32,7 @@ type InfraScopeUoW interface {
 
 type withInfraScopeUoW func(context.Context, func(InfraScopeUoW) error) error
 
-type ownerGranteeAuthorizer interface {
+type ownerConsumerAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,
 		repo repository.PermissionRepository,
@@ -40,7 +40,7 @@ type ownerGranteeAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	RequireScopeGrantee(
+	RequireScopeConsumer(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,

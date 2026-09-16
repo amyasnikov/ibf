@@ -10,7 +10,7 @@ interaction rules, and component inventory.
   theme, and mobile-first layouts are later work.
 - Desktop-first polished SPA. The UI should feel like a GitHub-style operational
   tool: clear, restrained, dense enough for daily work, but not bare admin CRUD.
-- All current roles and workflows are in scope: infra owner, infra customer, and
+- All current roles and workflows are in scope: infra owner, infra consumer, and
   superuser/admin.
 - User-facing domain terms stay aligned with the backend. API/domain `Block`
   and `Block Template` are shown with the same names in the UI.
@@ -20,16 +20,16 @@ interaction rules, and component inventory.
 ## Design Principles
 
 - The central owner entity is Infra.
-- The central customer entry point is the Infra Scope list.
-- Customer flows must be maximally simple and straightforward. Editing a scope,
+- The central consumer entry point is the Infra Scope list.
+- Consumer flows must be maximally simple and straightforward. Editing a scope,
   calculating diff, and applying changes should be intuitive for an engineer
   without a guide.
 - Owner and admin flows can be denser and more technical because setup,
   governance, and template maintenance are inherently more complex.
-- Owners and customers use the same screens. Permissions change which actions
+- Owners and consumers use the same screens. Permissions change which actions
   are enabled.
 - Contextual roles are visible. A user can be an owner for one infra and a
-  customer for another scope.
+  consumer for another scope.
 - The app is not team-centric. A typical user has one team. If a user belongs to
   multiple teams, resources from all teams should be at hand, with team shown as
   metadata where needed.
@@ -68,12 +68,12 @@ Admin
   Teams
 ```
 
-The default post-login path is `/`. MVP home is a focused customer work queue:
+The default post-login path is `/`. MVP home is a focused consumer work queue:
 available scopes first, not a generic dashboard.
 
-## Customer Execution Path
+## Consumer Execution Path
 
-Primary customer flow:
+Primary consumer flow:
 
 1. Login.
 2. Land on `/`.
@@ -97,12 +97,12 @@ Role badges:
 
 - `Superuser`: user has global access.
 - `Owner`: user belongs to the team that owns the infra.
-- `Customer`: user belongs to the team granted to the scope.
+- `Consumer`: user belongs to the team granted to the scope.
 - `Read-only`: user can read the listed object but cannot act on it.
 
 Scope rows must make read/write state obvious:
 
-- Owner or customer scopes show enabled block and Diff & apply actions.
+- Owner or consumer scopes show enabled block and Diff & apply actions.
 - Read-only scopes show metadata, but block, Diff & apply, and
   mutation actions are disabled with a tooltip.
 - Forbidden actions are shown disabled, not hidden, when the user can reasonably
@@ -237,15 +237,15 @@ API:
 
 Purpose:
 
-- Main customer entry point.
-- Show only scopes the user can act on: Superuser, Owner, or Customer.
+- Main consumer entry point.
+- Show only scopes the user can act on: Superuser, Owner, or Consumer.
 - Exclude read-only scopes from this view.
 
 Columns:
 
 - Name
 - Infra
-- Role: Owner, Customer, Superuser
+- Role: Owner, Consumer, Superuser
 
 Actions:
 
@@ -269,7 +269,7 @@ Columns:
 
 - Name
 - Infra
-- Role: Owner, Customer, Read-only, Superuser
+- Role: Owner, Consumer, Read-only, Superuser
 - Granted to
 - Default provider
 
@@ -423,7 +423,7 @@ Editable by infra owners:
 - Granted to team
 - Default provider
 
-Customers and read-only users see disabled controls with tooltips.
+Consumers and read-only users see disabled controls with tooltips.
 
 ## Infras
 

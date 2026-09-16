@@ -792,7 +792,7 @@ export function DataSourceFilesPage() {
   });
   const local = source.data?.type === 'local';
   const gitReadOnly = source.data?.type === 'git';
-  const granteeReadOnly = local && !canEditFiles;
+  const consumerReadOnly = local && !canEditFiles;
   const syncing = sync.isPending || tracked.isActive;
   const locked = Boolean(source.data?.locked_by_job?.id) || syncing;
   const filesEditable = canEditFiles && !locked;
@@ -847,7 +847,7 @@ export function DataSourceFilesPage() {
               ? 'Preview deletion'
               : locked
                 ? 'A sync job is running.'
-                : granteeReadOnly
+                : consumerReadOnly
                   ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
                   : 'Git files change through sync.'
           }
@@ -923,7 +923,7 @@ export function DataSourceFilesPage() {
                   ? undefined
                   : locked
                     ? 'A sync job is running.'
-                    : granteeReadOnly
+                    : consumerReadOnly
                       ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
                       : 'Git files change through sync.'
               }
@@ -947,7 +947,7 @@ export function DataSourceFilesPage() {
           { label: source.data?.name ?? `#${dataSourceId}` },
         ]}
         description={
-          granteeReadOnly
+          consumerReadOnly
             ? 'Browse files in this local data source. Only the owning team can add or remove files.'
             : gitReadOnly
               ? 'Browse Git-backed files. Use Edit to change repository settings, or Sync to refresh files.'
@@ -994,7 +994,7 @@ export function DataSourceFilesPage() {
             Git-backed files are read-only here. Run Sync to update them from
             the repository.
           </p>
-        ) : granteeReadOnly ? (
+        ) : consumerReadOnly ? (
           <p
             className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
             id="data-source-files-readonly"

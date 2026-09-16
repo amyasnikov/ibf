@@ -43,7 +43,7 @@ func (s *BlockTemplateService) List(
 ) (res service.ListContainer[BlockTemplateBrief], e error) {
 	allopts := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow BlockTemplateUoW) error {
-		if err := s.authorizer.RequireAnyGrantee(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -75,7 +75,7 @@ func (s *BlockTemplateService) GetByID(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireAnyGrantee(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,

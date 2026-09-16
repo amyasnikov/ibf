@@ -20,12 +20,12 @@ import (
 type InfraScopeService struct {
 	withUoW    withInfraScopeUoW
 	withUoWTX  withInfraScopeUoW
-	authorizer ownerGranteeAuthorizer
+	authorizer ownerConsumerAuthorizer
 }
 
 func NewInfraScopeService(
 	withReadUoW, withWriteUoW withInfraScopeUoW,
-	authorizer ownerGranteeAuthorizer,
+	authorizer ownerConsumerAuthorizer,
 ) *InfraScopeService {
 	return &InfraScopeService{
 		withUoW:    withReadUoW,
@@ -236,7 +236,7 @@ func (s *InfraScopeService) ScheduleCalcDiff(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(
+		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -283,7 +283,7 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeGrantee(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		args, err := plannedApplyArgs(ctx, uow.JobRepo(), id, planJobID)
@@ -358,14 +358,14 @@ func scopeJobOwnerTeams(
 	if err != nil {
 		return nil, err
 	}
-	granteeTeamID, err := repo.GetGranteeTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
+	consumerTeamID, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
 	if err != nil {
 		return nil, err
 	}
-	if granteeTeamID == 0 || granteeTeamID == ownerTeamID {
+	if consumerTeamID == 0 || consumerTeamID == ownerTeamID {
 		return []int64{ownerTeamID}, nil
 	}
-	return []int64{ownerTeamID, granteeTeamID}, nil
+	return []int64{ownerTeamID, consumerTeamID}, nil
 }
 
 func mapInfraScopes(items []meta.WithMeta[domaininfra.InfraScope]) []InfraScopeBrief {

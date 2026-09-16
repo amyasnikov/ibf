@@ -377,7 +377,7 @@ type fakeBlockAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	requireScopeGranteeFunc func(
+	requireScopeConsumerFunc func(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -399,15 +399,15 @@ func (f fakeBlockAuthorizer) RequireOwner(
 	return nil
 }
 
-func (f fakeBlockAuthorizer) RequireScopeGrantee(
+func (f fakeBlockAuthorizer) RequireScopeConsumer(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
 	entity authz.Entity,
 	opts ...authz.AuthorizerOption,
 ) error {
-	if f.requireScopeGranteeFunc != nil {
-		return f.requireScopeGranteeFunc(ctx, repo, caller, entity, opts...)
+	if f.requireScopeConsumerFunc != nil {
+		return f.requireScopeConsumerFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
 }

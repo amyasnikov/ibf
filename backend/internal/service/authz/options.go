@@ -1,8 +1,8 @@
 package authz
 
 type options struct {
-	owningTeamID  int64
-	granteeTeamID int64
+	owningTeamID   int64
+	consumerTeamID int64
 }
 
 type AuthorizerOption func(*options)
@@ -21,8 +21,8 @@ func WithOwningTeamID(teamID int64) AuthorizerOption {
 	}
 }
 
-func WithGranteeTeamID(teamID int64) AuthorizerOption {
+func WithConsumerTeamID(teamID int64) AuthorizerOption {
 	return func(o *options) {
-		o.granteeTeamID = teamID
+		o.consumerTeamID = teamID
 	}
 }

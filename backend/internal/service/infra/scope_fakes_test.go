@@ -224,16 +224,16 @@ func (u fakeInfraScopeUoW) PermissionRepo() repository.PermissionRepository {
 
 type fakeScopeOwnerTeamRepo struct {
 	repository.PermissionRepository
-	ownerTeamID   int64
-	granteeTeamID int64
+	ownerTeamID    int64
+	consumerTeamID int64
 }
 
 func (f fakeScopeOwnerTeamRepo) GetOwnerTeamID(context.Context, meta.EntityType, int64) (int64, error) {
 	return f.ownerTeamID, nil
 }
 
-func (f fakeScopeOwnerTeamRepo) GetGranteeTeamID(context.Context, meta.EntityType, int64) (int64, error) {
-	return f.granteeTeamID, nil
+func (f fakeScopeOwnerTeamRepo) GetConsumerTeamID(context.Context, meta.EntityType, int64) (int64, error) {
+	return f.consumerTeamID, nil
 }
 
 func (u fakeInfraScopeUoW) JobRunner() portsjobrunner.JobRunner {
@@ -458,7 +458,7 @@ type fakeScopeAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
-	requireScopeGranteeFunc func(
+	requireScopeConsumerFunc func(
 		ctx context.Context,
 		repo repository.PermissionRepository,
 		caller user.User,
@@ -480,15 +480,15 @@ func (f fakeScopeAuthorizer) RequireOwner(
 	return nil
 }
 
-func (f fakeScopeAuthorizer) RequireScopeGrantee(
+func (f fakeScopeAuthorizer) RequireScopeConsumer(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	caller user.User,
 	entity authz.Entity,
 	opts ...authz.AuthorizerOption,
 ) error {
-	if f.requireScopeGranteeFunc != nil {
-		return f.requireScopeGranteeFunc(ctx, repo, caller, entity, opts...)
+	if f.requireScopeConsumerFunc != nil {
+		return f.requireScopeConsumerFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
 }

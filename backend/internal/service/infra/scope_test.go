@@ -573,14 +573,14 @@ func TestInfraScopeService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 				scopeRepo: repo,
 				jobRunner: runner,
 				permissionRepo: fakeScopeOwnerTeamRepo{
-					ownerTeamID: 10, granteeTeamID: 20,
+					ownerTeamID: 10, consumerTeamID: 20,
 				},
 			}
 			svc := NewInfraScopeService(
 				fakeWithInfraScopeUoW(uow, nil),
 				fakeWithInfraScopeUoW(uow, nil),
 				fakeScopeAuthorizer{
-					requireScopeGranteeFunc: func(
+					requireScopeConsumerFunc: func(
 						ctx context.Context,
 						repo repository.PermissionRepository,
 						caller user.User,
@@ -614,21 +614,21 @@ func TestInfraScopeService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	}
 }
 
-func TestScopeJobOwnerTeamsOmitsMissingAndDuplicateGrantee(t *testing.T) {
+func TestScopeJobOwnerTeamsOmitsMissingAndDuplicateConsumer(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
-		name      string
-		granteeID int64
+		name       string
+		consumerID int64
 	}{
 		{name: "missing"},
-		{name: "same as owner", granteeID: 10},
+		{name: "same as owner", consumerID: 10},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			teams, err := scopeJobOwnerTeams(
 				context.Background(),
-				fakeScopeOwnerTeamRepo{ownerTeamID: 10, granteeTeamID: test.granteeID},
+				fakeScopeOwnerTeamRepo{ownerTeamID: 10, consumerTeamID: test.consumerID},
 				30,
 			)
 			assert.NoError(t, err)
@@ -706,7 +706,7 @@ func TestInfraScopeService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T)
 		fakeWithInfraScopeUoW(uow, nil),
 		fakeWithInfraScopeUoW(uow, nil),
 		fakeScopeAuthorizer{
-			requireScopeGranteeFunc: func(
+			requireScopeConsumerFunc: func(
 				ctx context.Context,
 				repo repository.PermissionRepository,
 				caller user.User,

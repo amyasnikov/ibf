@@ -213,7 +213,7 @@ disabled-state defects before moving to the next slice.
    and the frontend-specific `AGENTS.md`. - implemented
 2. Implement authentication bootstrap, login/logout, protected routing, app
    shell, sidebar, and reusable status/error primitives. - implemented
-3. Implement the customer vertical slice: available scopes, scope detail,
+3. Implement the consumer vertical slice: available scopes, scope detail,
    Blocks, diff/apply actions, and job polling.
 4. Implement infra configuration and templates, then data sources/files.
 5. Implement jobs and administration screens.

@@ -20,17 +20,17 @@ import (
 
 type InfraScopeAPISuite struct {
 	helpers.APISuite
-	http          httpHelpers
-	ownerTeamID   int64
-	granteeTeamID int64
-	infraID       int64
-	otherInfraID  int64
+	http           httpHelpers
+	ownerTeamID    int64
+	consumerTeamID int64
+	infraID        int64
+	otherInfraID   int64
 }
 
 func (s *InfraScopeAPISuite) SetupTest() {
 	s.TruncateTables("infra_scopes", "providers", "jobs", "provider_types", "infras", "teams")
 	s.ownerTeamID = s.createTeam("OWN", "Owner Team")
-	s.granteeTeamID = s.createTeam("APP", "App Team")
+	s.consumerTeamID = s.createTeam("APP", "App Team")
 	s.infraID = s.createInfra(s.ownerTeamID, "core", 3)
 	s.otherInfraID = s.createInfra(s.ownerTeamID, "edge", 3)
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
@@ -41,7 +41,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeHappyPath() {
 		InfraID:      s.infraID,
 		Name:         "prod",
 		Deduplicator: "prd",
-		GrantedToID:  &s.granteeTeamID,
+		GrantedToID:  &s.consumerTeamID,
 	}
 	resp := s.http.postJSON("/api/v1/scopes", body)
 	defer resp.Body.Close()
@@ -59,7 +59,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeHappyPath() {
 	s.Equal("prd", got.Deduplicator)
 	s.Equal(s.infraID, got.Infra.ID)
 	s.Equal("core", got.Infra.Name)
-	s.Equal(s.granteeTeamID, got.GrantedTo.ID)
+	s.Equal(s.consumerTeamID, got.GrantedTo.ID)
 	s.Equal("APP", got.GrantedTo.Name)
 }
 
@@ -129,7 +129,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeRejectsInvalidGrant() {
 
 func (s *InfraScopeAPISuite) TestPatchScopeClearsGrant() {
 	ctx := context.Background()
-	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.consumerTeamID)
 
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
 		"granted_to": nil,
@@ -178,7 +178,7 @@ func (s *InfraScopeAPISuite) TestPatchScopeHappyPath() {
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), scopeUpdateRequest{
 		Name:         &name,
 		Deduplicator: &deduplicator,
-		GrantedToID:  &s.granteeTeamID,
+		GrantedToID:  &s.consumerTeamID,
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -186,12 +186,12 @@ func (s *InfraScopeAPISuite) TestPatchScopeHappyPath() {
 	got := s.fetchScope(id)
 	s.Equal("dev", got.Name)
 	s.Equal("dev", got.Deduplicator)
-	s.Equal(s.granteeTeamID, got.GrantedTo.ID)
+	s.Equal(s.consumerTeamID, got.GrantedTo.ID)
 }
 
 func (s *InfraScopeAPISuite) TestListScopesFilterByInfraID() {
 	ctx := context.Background()
-	_ = s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.granteeTeamID)
+	_ = s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.consumerTeamID)
 	_ = s.createScopeViaRepo(ctx, s.infraID, "dev", "dev", nil)
 	_ = s.createScopeViaRepo(ctx, s.otherInfraID, "other", "oth", nil)
 
