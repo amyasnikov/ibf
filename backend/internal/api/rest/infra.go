@@ -7,7 +7,6 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/infra"
 )
 
@@ -37,19 +36,9 @@ func NewInfraController(svc infraService) *InfraController {
 // @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", handler(func(c *gin.Context, caller user.User) error {
-		var query struct {
-			queryparams.InfraQuery
-			Mine bool `form:"mine"`
-		}
-		if err := c.ShouldBindQuery(&query); err != nil {
-			return err
-		}
-		opts, err := queryparams.ExtractOptions(&query.InfraQuery)
+		opts, err := extractOptions[*queryparams.InfraQuery](c, caller)
 		if err != nil {
 			return err
-		}
-		if query.Mine {
-			opts = append(opts, repository.WithTeamAccess(caller.ID))
 		}
 		items, err := ctrl.svc.List(c.Request.Context(), opts...)
 		if err != nil {

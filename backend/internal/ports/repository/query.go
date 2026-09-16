@@ -22,18 +22,20 @@ type SearchQuery struct {
 }
 
 type QuerySpec struct {
-	Page             int
-	PageSize         int
-	Filters          []Filter
-	Search           *SearchQuery
-	OrderBy          []string
-	TeamAccessUserID int64
+	Page           int
+	PageSize       int
+	Filters        []Filter
+	ComplexFilters map[string]map[string]any // map of filters identified by a string id (map key). Each filter is a map as well
+	Search         *SearchQuery
+	OrderBy        []string
 }
 
 type QueryOption func(*QuerySpec)
 
 func NewQuerySpec(opts ...QueryOption) QuerySpec {
-	spec := QuerySpec{}
+	spec := QuerySpec{
+		ComplexFilters: map[string]map[string]any{},
+	}
 	for _, opt := range opts {
 		opt(&spec)
 	}
@@ -87,11 +89,5 @@ func WithSearch(fields []string, value string) QueryOption {
 			Fields: fields,
 			Value:  value,
 		}
-	}
-}
-
-func WithTeamAccess(userID int64) QueryOption {
-	return func(qs *QuerySpec) {
-		qs.TeamAccessUserID = userID
 	}
 }

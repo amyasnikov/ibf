@@ -8,8 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 type MessageResponse struct {
@@ -99,4 +101,13 @@ func handlerWithId(fn func(c *gin.Context, caller user.User, id int64) error) gi
 			return
 		}
 	}
+}
+
+func extractOptions[Q queryparams.Query](c *gin.Context, caller user.User) ([]repository.QueryOption, error) {
+	var query Q
+	if err := c.ShouldBindQuery(&query); err != nil {
+		return nil, err
+	}
+	query.SetCaller(caller)
+	return queryparams.ExtractOptions(query)
 }

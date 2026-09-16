@@ -16,6 +16,7 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 		repository.WithPage(query.GetPage()),
 		repository.WithPageSize(query.GetSize()),
 	}
+	opts = append(opts, query.GetComplexFilters()...)
 	if searchVal := query.GetSearchValue(); searchVal != "" {
 		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
 	}
@@ -66,6 +67,9 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 	}
 
 	sqlField := sf.Tag.Get("field")
+	if sqlField == "-" {
+		return nil, nil
+	}
 	if sqlField == "" {
 		sqlField = formName
 	}
@@ -91,8 +95,8 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 }
 
 func formKey(formTag string) string {
-	if i := strings.IndexByte(formTag, ','); i >= 0 {
-		return formTag[:i]
+	if before, _, ok := strings.Cut(formTag, ","); ok {
+		return before
 	}
 	return formTag
 }

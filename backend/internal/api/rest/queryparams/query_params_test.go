@@ -400,7 +400,7 @@ func TestOptionsFromMap_ignoresUnknownParams(t *testing.T) {
 var errCleanFail = errors.New("clean failed")
 
 type cleanFailQuery struct {
-	PageQuery
+	baseQuery
 }
 
 func (q *cleanFailQuery) Clean() error {
@@ -412,7 +412,7 @@ func (q *cleanFailQuery) GetSearchFields() []string {
 }
 
 type badOpQuery struct {
-	PageQuery
+	baseQuery
 	Val string `form:"val" op:"not-a-real-op"`
 }
 
@@ -425,7 +425,7 @@ func (q *badOpQuery) GetSearchFields() []string {
 }
 
 type opVariantsQuery struct {
-	PageQuery
+	baseQuery
 	GT int64 `form:"n_gt" op:"gt"`
 	LT int64 `form:"n_lt" op:"lt"`
 }
@@ -439,7 +439,7 @@ func (q *opVariantsQuery) GetSearchFields() []string {
 }
 
 type inListQuery struct {
-	PageQuery
+	baseQuery
 	IDs []int64 `form:"ids" op:"in"`
 }
 
