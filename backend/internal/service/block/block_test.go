@@ -27,10 +27,8 @@ func validDomainBlock() domblock.Block {
 	tmpl := validDomainBlockTemplate()
 	tmpl.FormFields = []domblock.Field{
 		domblock.StringField{
-			BaseField: domblock.BaseField{
-				Name: "region",
-				Mode: domblock.FieldModeRequired,
-			},
+			Name: "region",
+			Mode: domblock.FieldModeRequired,
 		},
 	}
 	return domblock.Block{
@@ -51,7 +49,7 @@ func validDomainBlockWithParent(parentID int64) domblock.Block {
 	blk := validDomainBlock()
 	blk.Template.FormFields = []domblock.Field{
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "parent"},
+			Name:            "parent",
 			BlockTemplateID: 10,
 			BlockAccessor:   "outputs.id",
 		},
@@ -285,10 +283,8 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	tmpl := validDomainBlockTemplate()
 	tmpl.FormFields = []domblock.Field{
 		domblock.StringField{
-			BaseField: domblock.BaseField{
-				Name: "region",
-				Mode: domblock.FieldModeRequired,
-			},
+			Name: "region",
+			Mode: domblock.FieldModeRequired,
 		},
 	}
 	tmpl.Validator = validator
@@ -384,26 +380,20 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	tmpl := validDomainBlockTemplate()
 	tmpl.FormFields = []domblock.Field{
 		domblock.ProviderField{
-			BaseField: domblock.BaseField{
-				Name: "provider",
-				Mode: domblock.FieldModeRequired,
-			},
+			Name:           "provider",
+			Mode:           domblock.FieldModeRequired,
 			ProviderTypeID: 2,
 			ProviderAlias:  "aws",
 		},
 		domblock.BlockField{
-			BaseField: domblock.BaseField{
-				Name: "parent",
-				Mode: domblock.FieldModeRequired,
-			},
+			Name:            "parent",
+			Mode:            domblock.FieldModeRequired,
 			BlockTemplateID: 10,
 			BlockAccessor:   "outputs.id",
 		},
 		domblock.BlockField{
-			BaseField: domblock.BaseField{
-				Name: "optional_parent",
-				Mode: domblock.FieldModeOptional,
-			},
+			Name:            "optional_parent",
+			Mode:            domblock.FieldModeOptional,
 			BlockTemplateID: 10,
 			BlockAccessor:   "outputs.id",
 		},
@@ -555,8 +545,8 @@ func TestBlockService_UpdateValuesPreservesSecret(t *testing.T) {
 	ctx := context.Background()
 	blk := validDomainBlock()
 	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
-		BaseField: domblock.BaseField{Name: "token", Mode: domblock.FieldModeRequired},
-		Secret:    true,
+		Name: "token", Mode: domblock.FieldModeRequired,
+		Secret: true,
 	})
 	blk.Values["token"] = "secret"
 	values := map[string]any{"region": "eu-west-1"}
@@ -837,8 +827,8 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 	ctx := context.Background()
 	blk := validDomainBlock()
 	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
-		BaseField: domblock.BaseField{Name: "token"},
-		Secret:    true,
+		Name:   "token",
+		Secret: true,
 	})
 	blk.Values["token"] = "secret"
 	authCalls := 0

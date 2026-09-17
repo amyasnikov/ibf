@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -134,16 +135,16 @@ func (s *WritedownService) writeMissingFiles(
 }
 
 func removeEmptyDirs(ctx context.Context, dirs []string) error {
-	for i := len(dirs) - 1; i >= 0; i-- {
+	for _, dir := range slices.Backward(dirs) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		entries, err := os.ReadDir(dirs[i])
+		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return err
 		}
 		if len(entries) == 0 {
-			if err := os.Remove(dirs[i]); err != nil {
+			if err := os.Remove(dir); err != nil {
 				return err
 			}
 		}

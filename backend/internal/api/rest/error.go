@@ -55,7 +55,7 @@ var errorCodes = map[meta.ErrorKind]int{
 func init() {
 	if validate, ok := binding.Validator.Engine().(*validator.Validate); ok {
 		validate.RegisterTagNameFunc(func(field reflect.StructField) string {
-			name := strings.SplitN(field.Tag.Get("json"), ",", 2)[0]
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			if name == "" || name == "-" {
 				name = strings.SplitN(field.Tag.Get("form"), ",", 2)[0]
 			}

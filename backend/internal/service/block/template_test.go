@@ -24,7 +24,7 @@ func validBlockTemplateCreateRequest() BlockTemplateCreateRequest {
 	return BlockTemplateCreateRequest{
 		Name: "network",
 		FormFields: []domblock.Field{
-			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+			domblock.StringField{Name: "region"},
 		},
 		IaC: IaCCreateRequest{
 			DataSourceID: 2,
@@ -38,7 +38,7 @@ func validDomainBlockTemplate() domblock.BlockTemplate {
 		ID:   10,
 		Name: "network",
 		FormFields: []domblock.Field{
-			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+			domblock.StringField{Name: "region"},
 		},
 		Module: domblock.IaCModule{
 			Path: "modules/network",
@@ -454,12 +454,12 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 	request := validBlockTemplateCreateRequest()
 	request.FormFields = []domblock.Field{
 		domblock.ProviderField{
-			BaseField:      domblock.BaseField{Name: "aws"},
+			Name:           "aws",
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "vpc"},
+			Name:            "vpc",
 			BlockTemplateID: 6,
 			BlockAccessor:   "outputs.id",
 		},
@@ -710,7 +710,7 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	path := "modules/network-v2"
 	formFields := []domblock.Field{
 		domblock.ProviderField{
-			BaseField:      domblock.BaseField{Name: "aws"},
+			Name:           "aws",
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
@@ -888,7 +888,7 @@ func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
 	now := time.Now().UTC()
 	formFields := []domblock.Field{
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "vpc"},
+			Name:            "vpc",
 			BlockTemplateID: 20,
 			BlockAccessor:   "outputs.id",
 		},
@@ -941,7 +941,7 @@ func TestBlockTemplateService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 	now := time.Now().UTC()
 	formFields := []domblock.Field{
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "vpc"},
+			Name:            "vpc",
 			BlockTemplateID: 20,
 			BlockAccessor:   "outputs.id",
 		},

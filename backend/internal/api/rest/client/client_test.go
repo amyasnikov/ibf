@@ -102,7 +102,7 @@ func TestApiClient_PublicScopeDetail(t *testing.T) {
 					t.Fatalf("id: got %d", id)
 				}
 				return infra.InfraScope{
-					InfraScopeBrief: infra.InfraScopeBrief{ID: id, Infra: meta.Link{ID: 7}},
+					ID: id, Infra: meta.Link{ID: 7},
 				}, nil
 			},
 		},
@@ -198,7 +198,7 @@ func TestApiClient_ProviderDetailPostChecksInfra(t *testing.T) {
 					t.Fatalf("id: got %d", id)
 				}
 				return provider.Provider{
-					ProviderBrief: provider.ProviderBrief{ID: id, Infra: meta.Link{ID: 7}},
+					ID: id, Infra: meta.Link{ID: 7},
 				}, nil
 			},
 		},
@@ -217,7 +217,7 @@ func TestApiClient_ProviderDetailWrongInfra(t *testing.T) {
 		ProviderService: fakeProviderService{
 			getByIDFunc: func(context.Context, user.User, int64) (provider.Provider, error) {
 				return provider.Provider{
-					ProviderBrief: provider.ProviderBrief{ID: 11, Infra: meta.Link{ID: 8}},
+					ID: 11, Infra: meta.Link{ID: 8},
 				}, nil
 			},
 		},
@@ -256,7 +256,7 @@ func TestApiClient_ProviderTypeListAndDetail(t *testing.T) {
 					t.Fatalf("id: got %d", id)
 				}
 				return provider.ProviderType{
-					ProviderTypeBrief: provider.ProviderTypeBrief{ID: id, Infra: meta.Link{ID: 7}},
+					ID: id, Infra: meta.Link{ID: 7},
 				}, nil
 			},
 		},
@@ -364,7 +364,7 @@ func TestApiClient_BlockListByScopeTemplateAndDetail(t *testing.T) {
 				if id != 20 {
 					t.Fatalf("id: got %d", id)
 				}
-				return block.Block{BlockBrief: block.BlockBrief{ID: id, Scope: meta.Link{ID: 4}}}, nil
+				return block.Block{ID: id, Scope: meta.Link{ID: 4}}, nil
 			},
 		},
 	})
@@ -397,7 +397,7 @@ func TestApiClient_BlockAccessDeniedOutsideScope(t *testing.T) {
 				return service.ListContainer[block.BlockBrief]{}, nil
 			},
 			getByIDFunc: func(context.Context, user.User, int64) (block.Block, error) {
-				return block.Block{BlockBrief: block.BlockBrief{ID: 20, Scope: meta.Link{ID: 5}}}, nil
+				return block.Block{ID: 20, Scope: meta.Link{ID: 5}}, nil
 			},
 		},
 	})

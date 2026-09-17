@@ -22,7 +22,7 @@ func newValidTemplate(opts ...templateOption) BlockTemplate {
 		ID:   1,
 		Name: "network",
 		FormFields: []Field{
-			StringField{BaseField: BaseField{Name: "region"}},
+			StringField{Name: "region"},
 		},
 		Module: IaCModule{Path: "modules/network"},
 	}
@@ -214,8 +214,8 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		{
 			name: "valid fields",
 			fields: []Field{
-				StringField{BaseField: BaseField{Name: "region"}},
-				NumberField{BaseField: BaseField{Name: "count"}},
+				StringField{Name: "region"},
+				NumberField{Name: "count"},
 			},
 		},
 		{
@@ -229,7 +229,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		},
 		{
 			name:   "field schema error",
-			fields: []Field{StringField{BaseField: BaseField{Name: "bad-name"}}},
+			fields: []Field{StringField{Name: "bad-name"}},
 			wantErr: "BlockTemplate validation failed. form_fields: invalid schema; " +
 				"$.[?(@.name == 'bad-name')]: name must start with an ASCII letter or underscore " +
 				"and contain only ASCII letters, digits, and underscores;",
@@ -244,8 +244,8 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		{
 			name: "duplicate field names",
 			fields: []Field{
-				StringField{BaseField: BaseField{Name: "region"}},
-				NumberField{BaseField: BaseField{Name: "region"}},
+				StringField{Name: "region"},
+				NumberField{Name: "region"},
 			},
 			wantErr: "BlockTemplate validation failed. region: duplicate field name;",
 		},
@@ -331,14 +331,14 @@ func TestBlockTemplateGetRelationFields(t *testing.T) {
 	t.Parallel()
 
 	template := newValidTemplate(withTemplateFields(
-		StringField{BaseField: BaseField{Name: "region"}},
+		StringField{Name: "region"},
 		ProviderField{
-			BaseField:      BaseField{Name: "aws"},
+			Name:           "aws",
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
 		BlockField{
-			BaseField:       BaseField{Name: "vpc"},
+			Name:            "vpc",
 			BlockTemplateID: 6,
 			BlockAccessor:   "outputs.id",
 		},

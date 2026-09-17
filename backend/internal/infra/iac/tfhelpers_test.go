@@ -19,19 +19,19 @@ func TestRenderTerraformModuleResolvesDefaultsFromNullValues(t *testing.T) {
 		Name: "database",
 		Template: domblock.BlockTemplate{FormFields: []domblock.Field{
 			domblock.StringField{
-				BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional},
-				Default:   new("eu-central-1"),
+				Name: "region", Mode: domblock.FieldModeOptional,
+				Default: new("eu-central-1"),
 			},
 			domblock.NumberField{
-				BaseField: domblock.BaseField{Name: "replicas", Mode: domblock.FieldModeOptional},
-				Default:   new(float64(2)),
+				Name: "replicas", Mode: domblock.FieldModeOptional,
+				Default: new(float64(2)),
 			},
 			domblock.BooleanField{
-				BaseField: domblock.BaseField{Name: "enabled", Mode: domblock.FieldModeOptional},
-				Default:   new(true),
+				Name: "enabled", Mode: domblock.FieldModeOptional,
+				Default: new(true),
 			},
 			domblock.StringField{
-				BaseField: domblock.BaseField{Name: "description", Mode: domblock.FieldModeOptional},
+				Name: "description", Mode: domblock.FieldModeOptional,
 			},
 		}},
 		Values: map[string]any{

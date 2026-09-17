@@ -83,8 +83,8 @@ func TestBoundFieldResolvesDefaultOnlyForEffectiveValue(t *testing.T) {
 	t.Parallel()
 
 	field := NumberField{
-		BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional},
-		Default:   new(float64(2)),
+		Name: "replicas", Mode: FieldModeOptional,
+		Default: new(float64(2)),
 	}
 	bound := BoundField[Field]{Field: field, Value: nil}
 
@@ -354,8 +354,8 @@ func TestStringFieldValidateValueChoices(t *testing.T) {
 	t.Parallel()
 
 	field := StringField{
-		BaseField: BaseField{Name: "size"},
-		Choices:   []string{"small", "large"},
+		Name:    "size",
+		Choices: []string{"small", "large"},
 	}
 
 	value, err := field.ValidateValue("small")
@@ -662,9 +662,9 @@ func TestNumberFieldValidateValue(t *testing.T) {
 func TestBooleanFieldValidate(t *testing.T) {
 	t.Parallel()
 
-	assert.NoError(t, BooleanField{BaseField: BaseField{Name: "enabled"}}.Validate())
+	assert.NoError(t, BooleanField{Name: "enabled"}.Validate())
 
-	err := BooleanField{BaseField: BaseField{Name: "bad-name"}}.Validate()
+	err := BooleanField{Name: "bad-name"}.Validate()
 	assert.ErrorContains(t, err, "contain only ASCII letters, digits, and underscores")
 }
 
@@ -870,7 +870,7 @@ func TestBlockFieldValidate(t *testing.T) {
 func TestProviderFieldValidateValue(t *testing.T) {
 	t.Parallel()
 
-	field := ProviderField{BaseField: BaseField{Name: "provider"}}
+	field := ProviderField{Name: "provider"}
 	value, err := field.ValidateValue(int64(12))
 	assert.NoError(t, err)
 	assert.Equal(t, int64(12), value)
