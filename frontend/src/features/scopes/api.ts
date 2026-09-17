@@ -77,7 +77,7 @@ export function listScopes(
       size: params.size ?? 50,
       q: params.q,
       sort: params.sort,
-      infra_id: params.infraId,
+      infra: params.infraId,
       name: params.name,
       mine: params.mine,
     }),

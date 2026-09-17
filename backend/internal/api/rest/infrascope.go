@@ -27,7 +27,7 @@ func NewInfraScopeController(svc infraScopeService) *InfraScopeController {
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
-// @Param infra_id query int false "Infra filter"
+// @Param infra query int false "Infra filter"
 // @Param name query string false "Name filter"
 // @Param mine query bool false "Only scopes owned by or granted to the caller's teams"
 // @Success 200 {object} InfraScopeListResponse

@@ -114,7 +114,7 @@ export function listScopes(
   infraId: number,
   params: ListParams,
 ): Promise<ScopeList> {
-  return apiRequest(withQuery('/scopes', { ...params, infra_id: infraId }));
+  return apiRequest(withQuery('/scopes', { ...params, infra: infraId }));
 }
 
 export function createScope(
@@ -241,7 +241,7 @@ export function listTeamOptions(
 
 export function listAllInfraScopes(infraId: number) {
   return allItems<NonNullable<ScopeList['items']>[number]>('/scopes', {
-    infra_id: infraId,
+    infra: infraId,
     sort: 'name',
   });
 }

@@ -526,7 +526,7 @@ the tab context and navigate to the created entity or refresh the tab list.
 Scopes tab:
 
 - Shows all infra scopes under the current infra.
-- Uses `GET /api/v1/scopes?infra_id=:infraId`.
+- Uses `GET /api/v1/scopes?infra=:infraId`.
 - Supports opening a scope, creating a scope, and seeing which team each
   scope is granted to.
 

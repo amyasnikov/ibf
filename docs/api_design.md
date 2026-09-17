@@ -220,7 +220,7 @@ Completed diff output includes `format`, `text`, and `has_diff`. The current `fo
 `tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
 ```
-GET    /api/v1/scopes?infra_id=:id              # list all visible scopes (consumer entry point)
+GET    /api/v1/scopes?infra=:id                 # list all visible scopes (consumer entry point)
 POST   /api/v1/scopes                            # create a scope
 GET    /api/v1/scopes/:id                        # read scope
 PATCH  /api/v1/scopes/:id                        # update scope

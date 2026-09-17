@@ -196,9 +196,9 @@ func (s *InfraScopeAPISuite) TestListScopesFilterByInfraID() {
 	_ = s.createScopeViaRepo(ctx, s.otherInfraID, "other", "oth", nil)
 
 	got := s.fetchScopesQuery(url.Values{
-		"infra_id": {fmt.Sprintf("%d", s.infraID)},
-		"page":     {"1"},
-		"size":     {"10"},
+		"infra": {fmt.Sprintf("%d", s.infraID)},
+		"page":  {"1"},
+		"size":  {"10"},
 	})
 	s.Equal(2, got.Total)
 	s.Len(got.Items, 2)
@@ -225,8 +225,8 @@ func (s *InfraScopeAPISuite) TestListScopesMine() {
 	s.ElementsMatch([]int64{ownedID, grantedID, bothID}, scopeIDs(got.Items))
 
 	filtered := s.fetchScopesQuery(url.Values{
-		"mine":     {"true"},
-		"infra_id": {fmt.Sprintf("%d", s.infraID)},
+		"mine":  {"true"},
+		"infra": {fmt.Sprintf("%d", s.infraID)},
 	})
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)

@@ -272,7 +272,7 @@ export function ScopeListPage() {
   const q = searchParams.get('q') ?? '';
   const sort = searchParams.get('sort') ?? 'name';
   const mine = searchParams.get('mine') !== 'false';
-  const infraId = positiveInteger(searchParams.get('infra_id'));
+  const infraId = positiveInteger(searchParams.get('infra'));
   const params = { page, size, q, sort, infraId, mine };
   const scopes = useQuery({
     queryKey: scopeKeys.list(params),
@@ -386,7 +386,7 @@ export function ScopeListPage() {
                 <select
                   className="icn-input min-w-52"
                   onChange={(event) =>
-                    updateParams({ infra_id: event.target.value, page: 1 })
+                    updateParams({ infra: event.target.value, page: 1 })
                   }
                   value={infraId ?? ''}
                 >

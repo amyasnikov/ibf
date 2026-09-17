@@ -868,6 +868,8 @@ export interface paths {
                     name?: string;
                     /** @description Type filter */
                     type?: string;
+                    /** @description Only infras owned by the caller's teams */
+                    mine?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -2083,9 +2085,11 @@ export interface paths {
                     /** @description Sort field */
                     sort?: string;
                     /** @description Infra filter */
-                    infra_id?: number;
+                    infra?: number;
                     /** @description Name filter */
                     name?: string;
+                    /** @description Only scopes owned by or granted to the caller's teams */
+                    mine?: boolean;
                 };
                 header?: never;
                 path?: never;
