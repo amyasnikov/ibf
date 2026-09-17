@@ -29,7 +29,9 @@ func NewBlockController(svc blockService) *BlockController {
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param block_template query int false "Block template ID"
+// @Param block_template__in query []int false "Block template IDs"
 // @Param name query string false "Name filter"
+// @Param name__regex query string false "Name regular expression"
 // @Param status query string false "Status filter" Enums(new, applied, changed)
 // @Param requires_validation query bool false "Requires validation filter"
 // @Success 200 {object} BlockListResponse
@@ -66,7 +68,9 @@ func (ctrl *BlockController) listByScope(r gin.IRouter) {
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param block_template query int false "Block template ID"
+// @Param block_template__in query []int false "Block template IDs"
 // @Param name query string false "Name filter"
+// @Param name__regex query string false "Name regular expression"
 // @Param status query string false "Status filter" Enums(new, applied, changed)
 // @Param requires_validation query bool false "Requires validation filter"
 // @Success 200 {object} BlockListResponse

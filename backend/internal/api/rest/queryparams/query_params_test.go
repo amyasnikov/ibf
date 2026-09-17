@@ -186,6 +186,8 @@ func TestExtractOptions_blockQuerySortAndSearch(t *testing.T) {
 func TestExtractOptions_blockFilters(t *testing.T) {
 	requiresValidation := false
 	q := &BlockQuery{
+		BlockTemplateIn:    []int64{7, 8},
+		NameRegex:          `^network_[0-9]+$`,
 		Status:             "applied",
 		RequiresValidation: &requiresValidation,
 	}
@@ -198,6 +200,8 @@ func TestExtractOptions_blockFilters(t *testing.T) {
 	}
 	spec := specFromOpts(t, got...)
 	wantFilters := []repository.Filter{
+		{Field: "block_template_id", Op: repository.OpIn, Value: []int64{7, 8}},
+		{Field: "name", Op: repository.OpRegex, Value: `^network_[0-9]+$`},
 		{Field: "status", Op: repository.OpEq, Value: "applied"},
 		{Field: "requires_validation", Op: repository.OpEq, Value: false},
 	}

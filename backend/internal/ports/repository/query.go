@@ -8,6 +8,7 @@ const (
 	OpGt     FilterOp = "gt"
 	OpLt     FilterOp = "lt"
 	OpPrefix FilterOp = "prefix"
+	OpRegex  FilterOp = "regex"
 )
 
 type Filter struct {

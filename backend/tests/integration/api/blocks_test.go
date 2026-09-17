@@ -271,6 +271,13 @@ func (s *BlockAPISuite) TestListBlocksByScopePaginationAndSearch() {
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)
 	s.Equal("alpha", filtered.Items[0].Name)
+
+	filtered = s.fetchBlocksQuery(url.Values{
+		"block_template__in": {fmt.Sprint(tmpl.ID), "999999"},
+		"name__regex":        {`^(alpha|gamma)$`},
+	})
+	s.Equal(2, filtered.Total)
+	s.Require().Len(filtered.Items, 2)
 }
 
 func (s *BlockAPISuite) TestListBlocksByStatusAndRequiresValidation() {

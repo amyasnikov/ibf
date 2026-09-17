@@ -81,7 +81,7 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 	} else {
 		op = repository.FilterOp(opTag)
 		switch op {
-		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpLt:
+		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpLt, repository.OpRegex:
 		default:
 			return nil, fmt.Errorf("unknown filter op %q for field %q", opTag, formName)
 		}

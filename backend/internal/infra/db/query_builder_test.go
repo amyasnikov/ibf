@@ -69,3 +69,31 @@ func TestApplyFiltersBuildsLiteralPrefix(t *testing.T) {
 		t.Fatalf("args\ngot  %#v\nwant %#v", args, wantArgs)
 	}
 }
+
+func TestApplyFiltersBuildsInAndRegex(t *testing.T) {
+	spec := repository.NewQuerySpec(
+		repository.WithFilter("block_template_id", repository.OpIn, []int64{7, 8}),
+		repository.WithFilter("name", repository.OpRegex, `^network_[0-9]+$`),
+	)
+	q := psql.Select(
+		sm.Columns(psql.Raw("*")),
+		sm.From("blocks AS b"),
+	)
+
+	applyFiltersAndSearch(q, spec, "b")
+
+	sql, args, err := bob.Build(context.Background(), q)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	wantSQL := `"b"."block_template_id" = ANY($1) AND "b"."name" ~ $2`
+	if !strings.Contains(sql, wantSQL) {
+		t.Fatalf("SQL\ngot  %s\nwant substring %s", sql, wantSQL)
+	}
+
+	wantArgs := []any{[]int64{7, 8}, `^network_[0-9]+$`}
+	if !reflect.DeepEqual(args, wantArgs) {
+		t.Fatalf("args\ngot  %#v\nwant %#v", args, wantArgs)
+	}
+}

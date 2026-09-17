@@ -73,6 +73,8 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 		return col.LT(psql.Arg(f.Value))
 	case repository.OpPrefix:
 		return psql.Raw("starts_with(?, ?)", col, f.Value)
+	case repository.OpRegex:
+		return psql.Raw("? ~ ?", col, f.Value)
 	default:
 		panic(fmt.Sprintf("unsupported filter op: %s", f.Op))
 	}
