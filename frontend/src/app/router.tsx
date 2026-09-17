@@ -30,7 +30,7 @@ import { JobDetailPage, JobsPage } from '../features/jobs';
 import { ProfilePage } from '../features/profile';
 import { LDAPSettingsPage } from '../features/settings/settings-page';
 import {
-  AvailableScopesPage,
+  HomePage,
   ScopeBlocksPage,
   ScopeDiffRedirect,
   ScopeListPage,
@@ -47,7 +47,7 @@ export const router = createBrowserRouter([
   {
     element: <AuthenticatedLayout />,
     children: [
-      { index: true, element: <AvailableScopesPage /> },
+      { index: true, element: <HomePage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'settings', element: <Navigate replace to="ldap" /> },
       { path: 'settings/ldap', element: <LDAPSettingsPage /> },

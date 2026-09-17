@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyScopePlan, calculateScopeDiff, listBlocks } from './api';
+import {
+  applyScopePlan,
+  calculateScopeDiff,
+  listBlocks,
+  listScopes,
+} from './api';
 
 describe('scope API', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +38,29 @@ describe('scope API', () => {
         credentials: 'include',
         signal: controller.signal,
       }),
+    );
+  });
+
+  it('lists only the current teams scopes when requested', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"items":[],"total":0,"last_page":true}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await listScopes({
+      page: 2,
+      size: 20,
+      q: 'network',
+      sort: 'name',
+      mine: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/scopes?page=2&size=20&q=network&sort=name&mine=true',
+      expect.objectContaining({ credentials: 'include' }),
     );
   });
 

@@ -709,7 +709,7 @@ export function TeamDetailPage() {
               </span>
             )
           }
-          description="Data sources are owned by teams and managed in Configure."
+          description="Data sources are owned by teams and managed in Provide."
           title="Data sources"
         >
           <div className="p-5 text-sm text-slate-600">

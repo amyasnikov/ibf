@@ -54,22 +54,25 @@ All authenticated pages share the same shell:
 Sidebar:
 
 ```text
-Operate
-  Home
-  Scopes
-  Jobs
+Home
 
-Configure
+Consume
+  Scopes
+
+Provide
   Infras
   Data Sources
+
+Audit
+  Jobs
 
 Admin
   Users
   Teams
 ```
 
-The default post-login path is `/`. MVP home is a focused consumer work queue:
-available scopes first, not a generic dashboard.
+The default post-login path is `/`. Home has Consume and Provide tabs for the
+two primary user workflows. Consume is selected by default.
 
 ## Consumer Execution Path
 
@@ -126,7 +129,7 @@ stable and implementation-ready.
 | Route | Screen |
 | --- | --- |
 | `/login` | Login |
-| `/` | Available scope home |
+| `/` | Consume and Provide home |
 | `/profile` | Current user profile |
 | `/settings/ldap` | Global LDAP authentication and team sync settings |
 | `/scopes` | All visible scope list |
@@ -226,31 +229,38 @@ Do not over-invest in profile UX for MVP.
 
 ## Scopes
 
-### Available Scope Home
+### Consume and Provide Home
 
 Route: `/`
 
 API:
 
-- `GET /api/v1/scopes`
-- `GET /api/v1/infras` if owner-role inference needs parent infra teams
+- `GET /api/v1/scopes?mine=true`
+- `GET /api/v1/infras?mine=true`
 
 Purpose:
 
-- Main consumer entry point.
-- Show only scopes the user can act on: Superuser, Owner, or Consumer.
-- Exclude read-only scopes from this view.
+- Provide direct entry points for consuming shared infrastructure and providing
+  infrastructure to other teams.
+- Keep search and pagination server-side with a fixed page size of 20.
+- Preserve the selected tab, search, and page in the URL. Switching tabs clears
+  search and pagination.
 
-Columns:
+Consume columns:
 
-- Name
+- Infra / Scope, with separate links
+- Granted to
+
+Provide columns:
+
 - Infra
-- Role: Owner, Consumer, Superuser
+- Owner team
+- Type
+- Scope count
 
-Actions:
+Provide actions:
 
-- Open scope
-- Diff & apply
+- Create Infra
 
 ### Scope List
 
@@ -278,6 +288,7 @@ Filters:
 - Search `q`
 - `infra_id`
 - `name`
+- `mine`, checked by default; uncheck it to include every visible scope
 
 Actions:
 
@@ -454,6 +465,7 @@ Filters:
 - Search `q`
 - `name`
 - `type`
+- `mine`, checked by default; uncheck it to include every visible infra
 
 Create Infra:
 

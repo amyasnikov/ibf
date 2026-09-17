@@ -23,21 +23,23 @@ type NavigationItem = {
   to: string;
 };
 
+const home: NavigationItem = { label: 'Home', to: '/', icon: Home };
+
 const navigation: { label: string; items: NavigationItem[] }[] = [
   {
-    label: 'Operate',
+    label: 'Consume',
+    items: [{ label: 'Scopes', to: '/scopes?mine=true', icon: Layers3 }],
+  },
+  {
+    label: 'Provide',
     items: [
-      { label: 'Home', to: '/', icon: Home },
-      { label: 'Scopes', to: '/scopes', icon: Layers3 },
-      { label: 'Jobs', to: '/jobs', icon: FileClock },
+      { label: 'Infras', to: '/infras?mine=true', icon: Building2 },
+      { label: 'Data Sources', to: '/datasources', icon: Database },
     ],
   },
   {
-    label: 'Configure',
-    items: [
-      { label: 'Infras', to: '/infras', icon: Building2 },
-      { label: 'Data Sources', to: '/datasources', icon: Database },
-    ],
+    label: 'Audit',
+    items: [{ label: 'Jobs', to: '/jobs', icon: FileClock }],
   },
   {
     label: 'Admin',
@@ -66,6 +68,20 @@ function Sidebar({ user }: { user: CurrentUser }) {
         aria-label="Main navigation"
         className="flex-1 space-y-7 overflow-y-auto px-3 py-5"
       >
+        <NavLink
+          className={({ isActive }) =>
+            `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
+              isActive
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+            }`
+          }
+          end
+          to={home.to}
+        >
+          <Home aria-hidden="true" className="size-4" />
+          {home.label}
+        </NavLink>
         {navigation.map((group) => (
           <section key={group.label}>
             <h2 className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">

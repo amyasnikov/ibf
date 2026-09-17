@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createValidatorDataFile,
   listDataFiles,
+  listInfras,
   updateValidatorDataFile,
 } from './api';
 
@@ -31,6 +32,29 @@ describe('infra API', () => {
         credentials: 'include',
         signal: controller.signal,
       }),
+    );
+  });
+
+  it('can include all visible infras instead of only owned infras', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"items":[],"total":0,"last_page":true}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await listInfras({
+      page: 1,
+      size: 50,
+      q: '',
+      sort: 'name',
+      mine: false,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/infras?page=1&size=50&sort=name&mine=false',
+      expect.objectContaining({ credentials: 'include' }),
     );
   });
 

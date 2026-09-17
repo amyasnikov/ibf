@@ -17,16 +17,9 @@ import {
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
-import {
-  infraKeys,
-  listAllInfras,
-  listAllScopes,
-  listScopes,
-  scopeKeys,
-} from './api';
-import { DiffApplyButton } from './diff-apply-dialog';
-import { useScopeJob } from './job-controller';
-import { canOperate, positiveInteger, roleTone, scopeRole } from './model';
+import { listInfras } from '../infras/api';
+import { infraKeys, listAllInfras, listScopes, scopeKeys } from './api';
+import { positiveInteger, roleTone, scopeRole } from './model';
 import { ScopeCreateDialog } from './scope-form';
 
 function infraMap(infras: InfraBrief[]): Map<number, InfraBrief> {
@@ -56,24 +49,6 @@ function ScopeName({ scope }: { scope: Scope }) {
   );
 }
 
-function HomeActions({ scope }: { scope: Scope }) {
-  const job = useScopeJob(scope.id!, scope.locked_by_job);
-
-  return (
-    <div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Link
-          className="icn-button-secondary"
-          to={`/scopes/${scope.id}/blocks`}
-        >
-          Open
-        </Link>
-        <DiffApplyButton controller={job} />
-      </div>
-    </div>
-  );
-}
-
 function LoadingScopes({ label }: { label: string }) {
   return (
     <Panel>
@@ -84,93 +59,202 @@ function LoadingScopes({ label }: { label: string }) {
   );
 }
 
-export function AvailableScopesPage() {
-  const user = useCurrentUser();
+export function HomePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'provide' ? 'provide' : 'consume';
+  const page = positiveInteger(searchParams.get('page')) ?? 1;
+  const q = searchParams.get('q') ?? '';
+  const params = { page, size: 20, q, sort: 'name', mine: true };
   const scopes = useQuery({
-    queryKey: [...scopeKeys.all, 'available'],
-    queryFn: listAllScopes,
+    queryKey: scopeKeys.list(params),
+    queryFn: () => listScopes(params),
+    enabled: tab === 'consume',
   });
-  const infras = useQuery({ queryKey: infraKeys.all, queryFn: listAllInfras });
-  const byInfra = useMemo(() => infraMap(infras.data ?? []), [infras.data]);
-  const available = (scopes.data ?? []).filter((scope) =>
-    canOperate(
-      scopeRole(
-        user.data,
-        scope,
-        scope.infra?.id ? byInfra.get(scope.infra.id) : undefined,
-      ),
-    ),
-  );
+  const infras = useQuery({
+    queryKey: infraKeys.list(params),
+    queryFn: () => listInfras(params),
+    enabled: tab === 'provide',
+  });
+
+  function search(value: string) {
+    const next = new URLSearchParams();
+    if (tab === 'provide') next.set('tab', 'provide');
+    if (value) next.set('q', value);
+    setSearchParams(next);
+  }
+
+  function setPage(nextPage: number) {
+    const next = new URLSearchParams(searchParams);
+    if (nextPage === 1) next.delete('page');
+    else next.set('page', String(nextPage));
+    setSearchParams(next);
+  }
+
   const columns: TableColumn<Scope>[] = [
     {
-      key: 'name',
-      label: 'Name',
-      render: (scope) => <ScopeName scope={scope} />,
+      key: 'scope',
+      label: 'Infra / Scope',
+      render: (scope) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <EntityRefLink
+            className="icn-link font-normal text-slate-500 hover:text-blue-700"
+            entity="infra"
+            item={scope.infra}
+          />
+          <span className="text-slate-400">/</span>
+          {scope.id ? (
+            <Link
+              className="icn-link font-semibold"
+              to={`/scopes/${scope.id}/blocks`}
+            >
+              {scope.name ?? `Scope #${scope.id}`}
+            </Link>
+          ) : (
+            <span>{scope.name ?? 'Unnamed scope'}</span>
+          )}
+        </span>
+      ),
     },
+    {
+      key: 'consumer',
+      label: 'Granted to',
+      render: (scope) => (
+        <EntityRefLink entity="team" item={scope.granted_to} />
+      ),
+    },
+  ];
+  const infraColumns: TableColumn<InfraBrief>[] = [
     {
       key: 'infra',
       label: 'Infra',
-      render: (scope) => <EntityRefLink entity="infra" item={scope.infra} />,
+      render: (infra) => (
+        <EntityRefLink entity="infra" item={infra} empty="Unnamed infra" />
+      ),
     },
     {
-      key: 'role',
-      label: 'Role',
-      render: (scope) => {
-        const role = scopeRole(
-          user.data,
-          scope,
-          scope.infra?.id ? byInfra.get(scope.infra.id) : undefined,
-        );
-        return <StatusBadge tone={roleTone(role)}>{role}</StatusBadge>;
-      },
+      key: 'owner',
+      label: 'Owner team',
+      render: (infra) => <EntityRefLink entity="team" item={infra.team} />,
     },
     {
-      key: 'updated',
-      label: 'Updated',
-      render: (scope) => formatDate(scope.updated_at),
+      key: 'type',
+      label: 'Type',
+      render: (infra) => infra.type ?? '—',
     },
     {
-      key: 'actions',
-      label: 'Actions',
-      className: 'text-right',
-      render: (scope) => (scope.id ? <HomeActions scope={scope} /> : null),
+      key: 'scopes',
+      label: 'Scopes',
+      render: (infra) =>
+        infra.id ? (
+          <Link className="icn-link" to={`/infras/${infra.id}/scopes`}>
+            {infra.scope_count ?? 0}
+          </Link>
+        ) : (
+          (infra.scope_count ?? 0)
+        ),
     },
   ];
+  const active = tab === 'consume' ? scopes : infras;
 
   return (
     <>
       <PageHeader
-        description="Scopes where you can edit blocks and run infrastructure changes."
-        title="Available scopes"
+        description="Consume shared infrastructure or provide infrastructure to other teams."
+        title="Home"
       />
-      <PageContent>
-        {scopes.isPending || infras.isPending || user.isPending ? (
-          <LoadingScopes label="Loading available scopes…" />
+      <nav
+        aria-label="Home views"
+        className="flex items-center gap-1 border-b border-slate-200 bg-white px-6 sm:px-8"
+      >
+        {[
+          { label: 'Consume', to: '/', active: tab === 'consume' },
+          {
+            label: 'Provide',
+            to: '/?tab=provide',
+            active: tab === 'provide',
+          },
+        ].map((item) => (
+          <Link
+            aria-current={item.active ? 'page' : undefined}
+            className={`border-b-2 px-3 py-3 text-sm font-medium transition ${
+              item.active
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
+            }`}
+            key={item.label}
+            to={item.to}
+          >
+            {item.label}
+          </Link>
+        ))}
+        {tab === 'provide' ? (
+          <Link className="icn-button-primary ml-auto" to="/infras/new">
+            <Plus aria-hidden="true" className="size-4" />
+            Create Infra
+          </Link>
         ) : null}
-        {scopes.error || infras.error || user.error ? (
-          <ApiErrorBanner
-            error={scopes.error ?? infras.error ?? user.error}
-            onRetry={() => {
-              void scopes.refetch();
-              void infras.refetch();
-              void user.refetch();
-            }}
+      </nav>
+      <PageContent>
+        {active.isPending ? (
+          <LoadingScopes
+            label={`Loading ${tab === 'consume' ? 'scopes' : 'infras'}…`}
           />
         ) : null}
-        {!scopes.isPending &&
-        !infras.isPending &&
-        !scopes.error &&
-        !infras.error ? (
-          <Panel
-            description="Open a scope to manage its Blocks, calculate a diff, or apply changes."
-            title="Customer work queue"
-          >
+        {active.error ? (
+          <ApiErrorBanner
+            error={active.error}
+            onRetry={() => void active.refetch()}
+          />
+        ) : null}
+        {tab === 'consume' && scopes.data ? (
+          <Panel>
+            <SearchForm
+              onSearch={search}
+              placeholder="Search scopes"
+              value={q}
+            />
             <ServerTable
               columns={columns}
-              emptyDescription="You do not currently own or have a grant to any scope."
-              emptyTitle="No actionable scopes"
-              items={available}
+              emptyDescription={
+                q
+                  ? 'Try a different search.'
+                  : 'No scopes are owned by or granted to your teams.'
+              }
+              emptyTitle={q ? 'No matching scopes' : 'No available scopes'}
+              items={scopes.data.items ?? []}
               rowKey={(scope) => scope.id ?? `${scope.infra?.id}-${scope.name}`}
+            />
+            <Pagination
+              lastPage={scopes.data.last_page ?? true}
+              onPage={setPage}
+              page={page}
+              total={scopes.data.total}
+            />
+          </Panel>
+        ) : null}
+        {tab === 'provide' && infras.data ? (
+          <Panel>
+            <SearchForm
+              onSearch={search}
+              placeholder="Search infras"
+              value={q}
+            />
+            <ServerTable
+              columns={infraColumns}
+              emptyDescription={
+                q
+                  ? 'Try a different search.'
+                  : 'Create an infra to get started.'
+              }
+              emptyTitle={q ? 'No matching infras' : 'No owned infras'}
+              items={infras.data.items ?? []}
+              rowKey={(infra) => infra.id ?? infra.name ?? ''}
+            />
+            <Pagination
+              lastPage={infras.data.last_page ?? true}
+              onPage={setPage}
+              page={page}
+              total={infras.data.total}
             />
           </Panel>
         ) : null}
@@ -187,8 +271,9 @@ export function ScopeListPage() {
   const size = positiveInteger(searchParams.get('size')) ?? 50;
   const q = searchParams.get('q') ?? '';
   const sort = searchParams.get('sort') ?? 'name';
+  const mine = searchParams.get('mine') !== 'false';
   const infraId = positiveInteger(searchParams.get('infra_id'));
-  const params = { page, size, q, sort, infraId };
+  const params = { page, size, q, sort, infraId, mine };
   const scopes = useQuery({
     queryKey: scopeKeys.list(params),
     queryFn: () => listScopes(params),
@@ -328,6 +413,20 @@ export function ScopeListPage() {
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
+                <input
+                  checked={mine}
+                  className="size-4 rounded border-slate-300"
+                  onChange={(event) =>
+                    updateParams({
+                      mine: event.currentTarget.checked ? 'true' : 'false',
+                      page: 1,
+                    })
+                  }
+                  type="checkbox"
+                />
+                Only my scopes
               </label>
             </SearchForm>
             <ServerTable

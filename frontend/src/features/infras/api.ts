@@ -51,6 +51,7 @@ export type ListParams = {
   size: number;
   q: string;
   sort: string;
+  mine?: boolean;
 };
 
 async function allItems<Item>(

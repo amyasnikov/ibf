@@ -1,4 +1,4 @@
-export { AvailableScopesPage, ScopeListPage } from './list-pages';
+export { HomePage, ScopeListPage } from './list-pages';
 export {
   ScopeBlocksPage,
   ScopeDiffRedirect,

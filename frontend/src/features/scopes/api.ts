@@ -38,6 +38,7 @@ export const scopeKeys = {
 
 export const infraKeys = {
   all: ['infras'] as const,
+  list: (params: QueryParams) => ['infras', 'list', params] as const,
   detail: (id: number) => ['infras', 'detail', id] as const,
 };
 
@@ -68,7 +69,7 @@ async function allPages<Item>(
 }
 
 export function listScopes(
-  params: PageParams & { infraId?: number },
+  params: PageParams & { infraId?: number; mine?: boolean },
 ): Promise<ScopeList> {
   return apiRequest<ScopeList>(
     withQuery('/scopes', {
@@ -78,6 +79,7 @@ export function listScopes(
       sort: params.sort,
       infra_id: params.infraId,
       name: params.name,
+      mine: params.mine,
     }),
   );
 }

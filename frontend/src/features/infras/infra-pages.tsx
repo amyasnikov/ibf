@@ -72,7 +72,8 @@ function ownerTeamIds(user: ReturnType<typeof useCurrentUser>['data']) {
 export function InfraListPage() {
   const listState = useListParams('name');
   const type = listState.value('type');
-  const params = { ...listState.params, type: type || undefined };
+  const mine = listState.value('mine') !== 'false';
+  const params = { ...listState.params, type: type || undefined, mine };
   const query = useQuery({
     queryKey: infraKeys.list(params),
     queryFn: () => listInfras(params),
@@ -161,6 +162,20 @@ export function InfraListPage() {
                 <option value="">All types</option>
                 <option value="terraform">Terraform</option>
               </select>
+            </label>
+            <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
+              <input
+                checked={mine}
+                className="size-4 rounded border-slate-300"
+                onChange={(event) =>
+                  listState.setValue(
+                    'mine',
+                    event.currentTarget.checked ? 'true' : 'false',
+                  )
+                }
+                type="checkbox"
+              />
+              Only my infras
             </label>
           </SearchForm>
           {query.isPending ? (
