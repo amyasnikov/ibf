@@ -9,3 +9,13 @@ func ConvertSlice[A, B any](slice []A, convert func(A) (B, bool)) []B {
 	}
 	return result
 }
+
+func ConvertMap[K comparable, V1, V2 any](m map[K]V1, convert func(V1) (V2, bool)) map[K]V2 {
+	result := make(map[K]V2, len(m))
+	for k, v := range m {
+		if new_v, ok := convert(v); ok {
+			result[k] = new_v
+		}
+	}
+	return result
+}

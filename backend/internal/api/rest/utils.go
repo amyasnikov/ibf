@@ -12,6 +12,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/utils"
 )
 
 type MessageResponse struct {
@@ -109,5 +110,8 @@ func extractOptions[Q queryparams.Query](c *gin.Context, caller user.User) ([]re
 		return nil, err
 	}
 	query.SetCaller(caller)
+	query.SetRawQuery(utils.ConvertMap(c.Request.URL.Query(), func(old []string) (any, bool) {
+		return old, true
+	}))
 	return queryparams.ExtractOptions(query)
 }

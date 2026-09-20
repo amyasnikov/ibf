@@ -40,8 +40,8 @@ type InfraScopeRepository interface {
 // filters both infra and scope by RW accessibility for a certain user
 func WithTeamAccess(userID int64) QueryOption {
 	return func(qs *QuerySpec) {
-		qs.ComplexFilters["team_access"] = map[string]any{
-			"user_id": userID,
+		qs.ComplexFilters.TeamAccess = &teamAccess{
+			UserID: userID,
 		}
 	}
 }

@@ -80,11 +80,9 @@ func (r *InfraScopeRepository) GetList(
 }
 
 func applyInfraScopeTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
-	filter, ok := spec.ComplexFilters["team_access"]
-	if !ok {
+	if spec.ComplexFilters.TeamAccess == nil {
 		return
 	}
-	userID := filter["user_id"]
 	q.Apply(sm.Where(psql.Raw(
 		`it.id IN (
 			SELECT owned_scope.id
@@ -98,8 +96,8 @@ func applyInfraScopeTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
 			JOIN infra_scopes granted_scope ON granted_scope.granted_to = tu.team_id
 			WHERE tu.user_id = ?
 		)`,
-		userID,
-		userID,
+		spec.ComplexFilters.TeamAccess.UserID,
+		spec.ComplexFilters.TeamAccess.UserID,
 	)))
 }
 

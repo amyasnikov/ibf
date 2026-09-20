@@ -22,6 +22,7 @@ func OptionsFromMap(query Query, values map[string]any) ([]repository.QueryOptio
 	if err := binding.Validator.ValidateStruct(query); err != nil {
 		return nil, err
 	}
+	query.SetRawQuery(values)
 	return ExtractOptions(query)
 }
 

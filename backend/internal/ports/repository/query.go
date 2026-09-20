@@ -26,7 +26,7 @@ type QuerySpec struct {
 	Page           int
 	PageSize       int
 	Filters        []Filter
-	ComplexFilters map[string]map[string]any // map of filters identified by a string id (map key). Each filter is a map as well
+	ComplexFilters complexFilters
 	Search         *SearchQuery
 	OrderBy        []string
 }
@@ -34,9 +34,7 @@ type QuerySpec struct {
 type QueryOption func(*QuerySpec)
 
 func NewQuerySpec(opts ...QueryOption) QuerySpec {
-	spec := QuerySpec{
-		ComplexFilters: map[string]map[string]any{},
-	}
+	spec := QuerySpec{}
 	for _, opt := range opts {
 		opt(&spec)
 	}

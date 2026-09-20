@@ -71,3 +71,11 @@ func WithBlockTemplateID(id int64) QueryOption {
 		})
 	}
 }
+
+func WithBlockValues(values map[string][]string) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.ComplexFilters.BlockValues = &blockValues{
+			Values: values,
+		}
+	}
+}

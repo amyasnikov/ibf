@@ -64,7 +64,7 @@ func TestApiClient_PublicInfraListMineUsesCaller(t *testing.T) {
 				opts ...repository.QueryOption,
 			) (service.ListContainer[infra.InfraBrief], error) {
 				spec := repository.NewQuerySpec(opts...)
-				if got := spec.ComplexFilters["team_access"]["user_id"]; got != int64(42) {
+				if got := spec.ComplexFilters.TeamAccess.UserID; got != int64(42) {
 					t.Fatalf("team access user ID: got %v", got)
 				}
 				return service.NewListContainer(0, 1, 50, []infra.InfraBrief{}), nil

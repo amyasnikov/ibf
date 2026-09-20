@@ -40,11 +40,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Router /scopes/{id}/blocks [get]
 func (ctrl *BlockController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
-		var query queryparams.BlockQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			return err
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+		opts, err := extractOptions[*queryparams.BlockQuery](c, caller)
 		if err != nil {
 			return err
 		}
@@ -79,11 +75,7 @@ func (ctrl *BlockController) listByScope(r gin.IRouter) {
 // @Router /blocktemplates/{id}/blocks [get]
 func (ctrl *BlockController) listByTemplate(r gin.IRouter) {
 	r.GET("/blocktemplates/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, templateID int64) error {
-		var query queryparams.BlockQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			return err
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+		opts, err := extractOptions[*queryparams.BlockQuery](c, caller)
 		if err != nil {
 			return err
 		}

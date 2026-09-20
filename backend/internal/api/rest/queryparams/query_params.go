@@ -1,10 +1,12 @@
 package queryparams
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/iacinator/internal/utils"
 )
 
 type Query interface {
@@ -15,6 +17,7 @@ type Query interface {
 	GetSearchFields() []string
 	GetComplexFilters() []repository.QueryOption
 	SetCaller(caller user.User)
+	SetRawQuery(query map[string]any)
 }
 
 type baseQuery struct {
@@ -47,6 +50,8 @@ func (q baseQuery) GetComplexFilters() []repository.QueryOption {
 func (q *baseQuery) SetCaller(caller user.User) {
 	q.caller = caller
 }
+
+func (q baseQuery) SetRawQuery(query map[string]any) {}
 
 // UserQuery binds GET /users list query params.
 type UserQuery struct {
@@ -200,8 +205,41 @@ type BlockQuery struct {
 	NameRegex          string  `form:"name__regex" field:"name" op:"regex"`
 	Status             string  `form:"status" binding:"omitempty,oneof=new applied changed"`
 	RequiresValidation *bool   `form:"requires_validation"`
+	values             map[string][]string
 }
 
 func (q BlockQuery) GetSearchFields() []string {
 	return []string{"name"}
+}
+
+// fills values
+func (q *BlockQuery) SetRawQuery(query map[string]any) {
+	values := map[string][]string{}
+	for key, value := range query {
+		qkeys := strings.SplitN(key, "__", 2)
+		if qkeys[0] != "values" || len(qkeys) != 2 {
+			continue
+		}
+		valkey := qkeys[1]
+		switch v := value.(type) {
+		case []string:
+			values[valkey] = v
+		case []any:
+			values[valkey] = utils.ConvertSlice(v, func(i any) (string, bool) {
+				return fmt.Sprintf("%v", i), true
+			})
+		case any:
+			values[valkey] = []string{fmt.Sprintf("%v", v)}
+		}
+	}
+	if len(values) > 0 {
+		q.values = values
+	}
+}
+
+func (q BlockQuery) GetComplexFilters() []repository.QueryOption {
+	if q.values == nil {
+		return nil
+	}
+	return []repository.QueryOption{repository.WithBlockValues(q.values)}
 }

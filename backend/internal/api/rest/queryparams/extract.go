@@ -20,7 +20,11 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 	if searchVal := query.GetSearchValue(); searchVal != "" {
 		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
 	}
+	extractStructValues(&opts, query)
+	return opts, nil
+}
 
+func extractStructValues(opts *[]repository.QueryOption, query Query) error {
 	v := reflect.ValueOf(query)
 	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
@@ -45,20 +49,20 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 			continue
 		case "sort":
 			if sort := v.Field(i).String(); sort != "" {
-				opts = append(opts, repository.WithOrder(sort))
+				*opts = append(*opts, repository.WithOrder(sort))
 			}
 			continue
 		}
 
 		opt, err := extractFilter(sf, v.Field(i), formName)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if opt != nil {
-			opts = append(opts, opt)
+			*opts = append(*opts, opt)
 		}
 	}
-	return opts, nil
+	return nil
 }
 
 func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (repository.QueryOption, error) {

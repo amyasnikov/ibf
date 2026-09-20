@@ -82,6 +82,7 @@ func (r *BlockRepository) GetList(
 		sm.InnerJoin("block_templates AS bt").On(psql.Quote("b", "block_template_id").EQ(psql.Quote("bt", "id"))),
 	)
 	applyFiltersAndSearch(q, spec, "b")
+	applyValuesFilters(q, spec)
 	applyOrder(q, spec.OrderBy, "name", "b")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -110,6 +111,19 @@ func (r *BlockRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, nil
+}
+
+func applyValuesFilters(q pgSelectQuery, spec repository.QuerySpec) {
+	if spec.ComplexFilters.BlockValues == nil {
+		return
+	}
+	for key, value := range spec.ComplexFilters.BlockValues.Values {
+		q.Apply(sm.Where(psql.Raw(
+			`b.values ->> ? = ANY(?)`,
+			key,
+			value,
+		)))
+	}
 }
 
 func (r *BlockRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {

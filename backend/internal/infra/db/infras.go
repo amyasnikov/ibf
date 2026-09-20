@@ -101,14 +101,12 @@ func (r *InfraRepository) GetList(
 }
 
 func applyInfraTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
-	filter, ok := spec.ComplexFilters["team_access"]
-	if !ok {
+	if spec.ComplexFilters.TeamAccess == nil {
 		return
 	}
-	userID := filter["user_id"]
 	q.Apply(sm.Where(psql.Raw(
 		`i.team_id IN (SELECT team_id FROM team_users WHERE user_id = ?)`,
-		userID,
+		spec.ComplexFilters.TeamAccess.UserID,
 	)))
 }
 
