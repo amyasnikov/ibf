@@ -188,6 +188,28 @@ CREATE TABLE blocks (
     CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name)
 );
 
+CREATE TABLE custom_filters (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(40) NOT NULL,
+    scope_id BIGINT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
+    belongs_to_owner BOOLEAN NOT NULL,
+    weight SMALLINT NOT NULL,
+    filters JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT custom_filters_scope_name_uniq UNIQUE (scope_id, name),
+    CONSTRAINT custom_filters_weight_check CHECK (
+        (belongs_to_owner AND weight BETWEEN 0 AND 999)
+        OR (NOT belongs_to_owner AND weight BETWEEN 1000 AND 1999)
+    ),
+    CONSTRAINT custom_filters_filters_check CHECK (
+        jsonb_typeof(filters) = 'object' AND filters <> '{}'::jsonb
+    )
+);
+
+CREATE INDEX custom_filters_scope_weight_name_idx
+    ON custom_filters (scope_id, weight, name);
+
 CREATE TABLE dynamic_relations (
     id BIGSERIAL PRIMARY KEY,
     type VARCHAR(64) NOT NULL,

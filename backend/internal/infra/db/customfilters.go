@@ -1,0 +1,168 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/amyasnikov/iacinator/internal/domain/customfilter"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+type CustomFilterRepository struct {
+	db *connProxy
+}
+
+func (r *CustomFilterRepository) Count(ctx context.Context, scopeID int64) (int, error) {
+	var count int
+	if err := r.db.getExec().QueryRow(
+		ctx, "SELECT count(*) FROM custom_filters WHERE scope_id = $1", scopeID,
+	).Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func (r *CustomFilterRepository) GetList(
+	ctx context.Context,
+	scopeID int64,
+	page int,
+	pageSize int,
+) (repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]], error) {
+	if page < 1 {
+		page = 1
+	}
+	rows, err := r.db.getExec().Query(ctx,
+		`SELECT cf.id, cf.scope_id, s.name, cf.name, cf.belongs_to_owner,
+		        cf.weight, cf.filters, cf.created_at, cf.updated_at
+		 FROM custom_filters cf
+		 INNER JOIN infra_scopes s ON cf.scope_id = s.id
+		 WHERE cf.scope_id = $1
+		 ORDER BY cf.weight, cf.name
+		 LIMIT $2 OFFSET $3`,
+		scopeID, pageSize, (page-1)*pageSize,
+	)
+	if err != nil {
+		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+	}
+	defer rows.Close()
+
+	items := []meta.WithMeta[customfilter.CustomFilter]{}
+	for rows.Next() {
+		item, err := scanCustomFilter(rows)
+		if err != nil {
+			return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+	}
+	return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{
+		Page: page, PageSize: pageSize, Items: items,
+	}, nil
+}
+
+func (r *CustomFilterRepository) GetByID(
+	ctx context.Context,
+	id int64,
+) (meta.WithMeta[customfilter.CustomFilter], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`SELECT cf.id, cf.scope_id, s.name, cf.name, cf.belongs_to_owner,
+		        cf.weight, cf.filters, cf.created_at, cf.updated_at
+		 FROM custom_filters cf
+		 INNER JOIN infra_scopes s ON cf.scope_id = s.id
+		 WHERE cf.id = $1`,
+		id,
+	)
+	return scanCustomFilter(row)
+}
+
+func (r *CustomFilterRepository) Create(
+	ctx context.Context,
+	scopeID int64,
+	filter customfilter.CustomFilter,
+) (meta.WithMeta[customfilter.CustomFilter], error) {
+	row := r.db.getExec().QueryRow(ctx,
+		`INSERT INTO custom_filters (scope_id, name, belongs_to_owner, weight, filters)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id, created_at, updated_at`,
+		scopeID, filter.Name, filter.BelongsToOwner, filter.Weight, filter.Filters,
+	)
+	var createdAt, updatedAt time.Time
+	if err := row.Scan(&filter.ID, &createdAt, &updatedAt); err != nil {
+		if duplicate := mapCustomFilterDuplicate(err, filter); duplicate != nil {
+			return meta.WithMeta[customfilter.CustomFilter]{}, duplicate
+		}
+		return meta.WithMeta[customfilter.CustomFilter]{}, err
+	}
+	filter.ScopeID = scopeID
+	return meta.NewMeta(filter, createdAt, updatedAt), nil
+}
+
+func (r *CustomFilterRepository) Update(
+	ctx context.Context,
+	filter customfilter.CustomFilter,
+) error {
+	cmd, err := r.db.getExec().Exec(
+		ctx,
+		`UPDATE custom_filters
+		 SET name = $2, belongs_to_owner = $3, weight = $4, filters = $5, updated_at = DEFAULT
+		 WHERE id = $1 AND scope_id IS NOT NULL`,
+		filter.ID, filter.Name, filter.BelongsToOwner, filter.Weight, filter.Filters,
+	)
+	if err != nil {
+		if duplicate := mapCustomFilterDuplicate(err, filter); duplicate != nil {
+			return duplicate
+		}
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+func (r *CustomFilterRepository) Delete(ctx context.Context, id int64) error {
+	cmd, err := r.db.getExec().Exec(ctx, "DELETE FROM custom_filters WHERE id = $1 AND scope_id IS NOT NULL", id)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+func scanCustomFilter(row scannable) (meta.WithMeta[customfilter.CustomFilter], error) {
+	var filter customfilter.CustomFilter
+	var scopeName string
+	var createdAt, updatedAt time.Time
+	if err := row.Scan(
+		&filter.ID, &filter.ScopeID, &scopeName, &filter.Name, &filter.BelongsToOwner,
+		&filter.Weight, &filter.Filters, &createdAt, &updatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return meta.WithMeta[customfilter.CustomFilter]{}, repository.ErrNotFound
+		}
+		return meta.WithMeta[customfilter.CustomFilter]{}, err
+	}
+	return meta.NewMeta(filter, createdAt, updatedAt, meta.RelatedField{
+		FieldName: "Scope", ID: filter.ScopeID, DisplayName: scopeName,
+	}), nil
+}
+
+func mapCustomFilterDuplicate(err error, filter customfilter.CustomFilter) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" ||
+		pgErr.ConstraintName != "custom_filters_scope_name_uniq" {
+		return nil
+	}
+	return meta.NewDuplicateFieldError("CustomFilter", map[string]string{
+		"Name": filter.Name,
+	})
+}

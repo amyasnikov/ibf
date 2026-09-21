@@ -258,6 +258,25 @@ Secret fields remain omitted from block detail responses.
 Block detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret values
 that are currently defined.
 
+
+## Custom Filters
+
+Custom filters belong to an infra scope and store an opaque, non-empty object of block-list query parameters.
+Lists are always ordered by `weight`, then `name`, and use the standard `page` and `size` parameters.
+Owner-filter weights range from 0 to 999; consumer-filter weights range from 1000 to 1999.
+
+Both infra owners and the team granted access to the scope can read all filters. Owner filters can only be managed by
+the infra owner. Consumer filters can be managed by either side. Only infra owners can set `belongs_to_owner` to true.
+
+```
+GET    /api/v1/scopes/:id/customfilters             # list custom filters in a scope
+POST   /api/v1/scopes/:id/customfilters             # create a custom filter
+GET    /api/v1/customfilters/:id                    # read a custom filter
+PATCH  /api/v1/customfilters/:id                    # update a custom filter
+GET    /api/v1/customfilters/:id/delete-preview     # preview deletion impact
+DELETE /api/v1/customfilters/:id                    # delete a custom filter
+```
+
 ## Jobs
 
 Job ownership is captured as a set of teams when the job is scheduled. A current member of any owner
