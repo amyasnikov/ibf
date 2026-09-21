@@ -300,6 +300,31 @@ func (s *BlockAPISuite) TestListBlocksByStatusAndRequiresValidation() {
 	s.Equal(appliedValidID, filtered.Items[0].ID)
 }
 
+func (s *BlockAPISuite) TestListBlocksByValues() {
+	ctx := context.Background()
+	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	_ = s.createBlockViaRepo(ctx, "eu-prod", tmpl, map[string]any{
+		"region": "eu-central-1",
+		"tier":   "prod",
+	})
+	_ = s.createBlockViaRepo(ctx, "us-prod", tmpl, map[string]any{
+		"region": "us-east-1",
+		"tier":   "prod",
+	})
+	euDevID := s.createBlockViaRepo(ctx, "eu-dev", tmpl, map[string]any{
+		"region": "eu-central-1",
+		"tier":   "dev",
+	})
+
+	filtered := s.fetchBlocksQuery(url.Values{
+		"values__region": {"eu-central-1", "us-east-1"},
+		"values__tier":   {"dev"},
+	})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal(euDevID, filtered.Items[0].ID)
+}
+
 func (s *BlockAPISuite) TestListBlocksByTemplate() {
 	ctx := context.Background()
 	firstTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})

@@ -47,6 +47,7 @@ func (r *BlockRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 		sm.From("blocks AS b"),
 	)
 	applyFiltersAndSearch(q, spec, "b")
+	applyValuesFilters(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err

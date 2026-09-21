@@ -20,7 +20,9 @@ func ExtractOptions(query Query) ([]repository.QueryOption, error) {
 	if searchVal := query.GetSearchValue(); searchVal != "" {
 		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
 	}
-	extractStructValues(&opts, query)
+	if err := extractStructValues(&opts, query); err != nil {
+		return nil, err
+	}
 	return opts, nil
 }
 

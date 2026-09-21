@@ -337,6 +337,24 @@ func TestOptionsFromMap_search(t *testing.T) {
 	}
 }
 
+func TestOptionsFromMap_blockValues(t *testing.T) {
+	got, err := OptionsFromMap(&BlockQuery{}, map[string]any{
+		"values__region": []any{"eu-central-1", "us-east-1"},
+		"values__tier":   "backend",
+	})
+	if err != nil {
+		t.Fatalf("OptionsFromMap: %v", err)
+	}
+	spec := specFromOpts(t, got...)
+	want := map[string][]string{
+		"region": {"eu-central-1", "us-east-1"},
+		"tier":   {"backend"},
+	}
+	if !reflect.DeepEqual(spec.ComplexFilters.BlockValues.Values, want) {
+		t.Fatalf("block values\ngot  %#v\nwant %#v", spec.ComplexFilters.BlockValues.Values, want)
+	}
+}
+
 func TestOptionsFromMap_numericAndBoolValues(t *testing.T) {
 	got, err := OptionsFromMap(&UserQuery{}, map[string]any{
 		"page":         "2",
