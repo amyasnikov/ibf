@@ -28,7 +28,7 @@ func (r *CustomFilterRepository) Count(ctx context.Context, scopeID int64) (int,
 	return count, nil
 }
 
-func (r *CustomFilterRepository) GetList(
+func (r *CustomFilterRepository) ListByScope(
 	ctx context.Context,
 	scopeID int64,
 	page int,

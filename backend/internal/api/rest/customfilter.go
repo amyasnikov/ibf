@@ -11,14 +11,14 @@ import (
 )
 
 type CustomFilterController struct {
-	svc *customfilter.Service
+	svc customFilterService
 }
 
-func NewCustomFilterController(svc *customfilter.Service) *CustomFilterController {
+func NewCustomFilterController(svc customFilterService) *CustomFilterController {
 	return &CustomFilterController{svc: svc}
 }
 
-// list lists custom filters for a scope.
+// listByScope lists custom filters for a scope.
 //
 // @Summary List custom filters by scope
 // @Tags customfilters
@@ -30,13 +30,13 @@ func NewCustomFilterController(svc *customfilter.Service) *CustomFilterControlle
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Router /scopes/{id}/customfilters [get]
-func (ctrl *CustomFilterController) list(r gin.IRouter) {
+func (ctrl *CustomFilterController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/customfilters", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
 		opts, err := extractOptions[*queryparams.CustomFilterQuery](c, caller)
 		if err != nil {
 			return err
 		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, scopeID, opts...)
+		items, err := ctrl.svc.ListByScope(c.Request.Context(), caller, scopeID, opts...)
 		if err != nil {
 			return err
 		}
@@ -159,7 +159,7 @@ func (ctrl *CustomFilterController) deletePreview(r gin.IRouter) {
 }
 
 func (ctrl *CustomFilterController) Register(r gin.IRouter) {
-	ctrl.list(r)
+	ctrl.listByScope(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)

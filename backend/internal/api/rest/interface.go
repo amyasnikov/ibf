@@ -11,6 +11,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	blocksvc "github.com/amyasnikov/iacinator/internal/service/block"
+	customfiltersvc "github.com/amyasnikov/iacinator/internal/service/customfilter"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	infsvc "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
@@ -236,6 +237,24 @@ type blockService interface {
 		id int64,
 		request blocksvc.BlockUpdateRequest,
 	) error
+	Delete(ctx context.Context, caller user.User, id int64) error
+	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
+}
+
+type customFilterService interface {
+	ListByScope(
+		ctx context.Context,
+		caller user.User,
+		scopeID int64,
+		opts ...repository.QueryOption,
+	) (service.ListContainer[customfiltersvc.CustomFilter], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (customfiltersvc.CustomFilter, error)
+	Create(
+		ctx context.Context,
+		caller user.User,
+		request customfiltersvc.CreateRequest,
+	) (customfiltersvc.CreateResponse, error)
+	Update(ctx context.Context, caller user.User, id int64, request customfiltersvc.UpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }

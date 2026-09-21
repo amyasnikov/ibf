@@ -26,7 +26,7 @@ func NewService(
 	return &Service{withUoW: withReadUoW, withUoWTX: withWriteUoW, authorizer: authorizer}
 }
 
-func (s *Service) List(
+func (s *Service) ListByScope(
 	ctx context.Context,
 	caller user.User,
 	scopeID int64,
@@ -43,7 +43,7 @@ func (s *Service) List(
 		if err != nil {
 			return err
 		}
-		list, err := uow.CustomFilterRepo().GetList(ctx, scopeID, spec.Page, spec.PageSize)
+		list, err := uow.CustomFilterRepo().ListByScope(ctx, scopeID, spec.Page, spec.PageSize)
 		if err != nil {
 			return err
 		}
