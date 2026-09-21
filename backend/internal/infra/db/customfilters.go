@@ -163,8 +163,8 @@ func customFilterScopeID(filter customfilter.CustomFilter) (int64, error) {
 }
 
 func mapCustomFilterDuplicate(err error, filter customfilter.CustomFilter) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" ||
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	if !ok || pgErr.Code != "23505" ||
 		pgErr.ConstraintName != "custom_filters_scope_name_uniq" {
 		return nil
 	}

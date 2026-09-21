@@ -22,11 +22,13 @@ type CustomFilter struct {
 
 func (f CustomFilter) Validate() error {
 	errs := meta.NewEntityValidationError("CustomFilter")
-	if f.Type != BlockCustomFilterType {
+	switch f.Type {
+	case BlockCustomFilterType:
+		if f.BoundTo <= 0 {
+			errs.AddError(meta.NewFieldError("bound_to", "must be greater than 0"))
+		}
+	default:
 		errs.AddError(meta.NewFieldError("type", "must be block"))
-	}
-	if f.BoundTo <= 0 {
-		errs.AddError(meta.NewFieldError("bound_to", "must be greater than 0"))
 	}
 	errs.AddError(meta.ValidateFieldLength("name", f.Name, 1, 40))
 	if f.BelongsToOwner && f.Weight > 999 {

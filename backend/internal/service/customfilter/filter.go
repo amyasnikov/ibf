@@ -82,13 +82,13 @@ func (s *Service) Create(
 	e = s.withUoWTX(ctx, func(uow CustomFilterUoW) error {
 		filter := domaincustomfilter.CustomFilter{
 			Type: request.Type, BoundTo: request.BoundTo, Name: request.Name,
-			BelongsToOwner: *request.BelongsToOwner,
-			Weight:         *request.Weight, Filters: request.Filters,
-		}
-		if err := s.authorizeManage(ctx, uow, caller, filter); err != nil {
-			return err
+			BelongsToOwner: request.BelongsToOwner,
+			Weight:         request.Weight, Filters: request.Filters,
 		}
 		if err := filter.Validate(); err != nil {
+			return err
+		}
+		if err := s.authorizeManage(ctx, uow, caller, filter); err != nil {
 			return err
 		}
 		item, err := uow.CustomFilterRepo().Create(ctx, filter)
