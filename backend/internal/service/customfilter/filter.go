@@ -64,7 +64,7 @@ func (s *Service) GetByID(
 			return err
 		}
 		if err := s.authorizer.RequireScopeConsumer(
-			ctx, uow.PermissionRepo(), caller, scopeEntity(item.Obj.ScopeID),
+			ctx, uow.PermissionRepo(), caller, scopeEntity(item.Obj.BoundTo),
 		); err != nil {
 			return err
 		}
@@ -77,13 +77,13 @@ func (s *Service) GetByID(
 func (s *Service) Create(
 	ctx context.Context,
 	caller user.User,
-	scopeID int64,
 	request CreateRequest,
 ) (res CreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow CustomFilterUoW) error {
 		filter := domaincustomfilter.CustomFilter{
-			ScopeID: scopeID, Name: request.Name, BelongsToOwner: *request.BelongsToOwner,
-			Weight: *request.Weight, Filters: request.Filters,
+			Type: request.Type, BoundTo: request.BoundTo, Name: request.Name,
+			BelongsToOwner: *request.BelongsToOwner,
+			Weight:         *request.Weight, Filters: request.Filters,
 		}
 		if err := s.authorizeManage(ctx, uow, caller, filter); err != nil {
 			return err
@@ -91,7 +91,7 @@ func (s *Service) Create(
 		if err := filter.Validate(); err != nil {
 			return err
 		}
-		item, err := uow.CustomFilterRepo().Create(ctx, scopeID, filter)
+		item, err := uow.CustomFilterRepo().Create(ctx, filter)
 		if err != nil {
 			return err
 		}
@@ -139,7 +139,7 @@ func (s *Service) Update(
 		}
 		if filter.BelongsToOwner {
 			if err := s.authorizer.RequireOwner(
-				ctx, uow.PermissionRepo(), caller, scopeEntity(filter.ScopeID),
+				ctx, uow.PermissionRepo(), caller, scopeEntity(filter.BoundTo),
 			); err != nil {
 				return err
 			}
@@ -192,9 +192,9 @@ func (s *Service) authorizeManage(
 	filter domaincustomfilter.CustomFilter,
 ) error {
 	if filter.BelongsToOwner {
-		return s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, scopeEntity(filter.ScopeID))
+		return s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, scopeEntity(filter.BoundTo))
 	}
-	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scopeEntity(filter.ScopeID))
+	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scopeEntity(filter.BoundTo))
 }
 
 func scopeEntity(id int64) domaininfra.InfraScope {
@@ -211,7 +211,7 @@ func mapFilters(items []meta.WithMeta[domaincustomfilter.CustomFilter]) []Custom
 
 func mapFilter(item meta.WithMeta[domaincustomfilter.CustomFilter]) CustomFilter {
 	return CustomFilter{
-		ID: item.Obj.ID, Scope: item.GetLink("Scope"), Name: item.Obj.Name,
+		ID: item.Obj.ID, Type: item.Obj.Type, BoundTo: item.Obj.BoundTo, Name: item.Obj.Name,
 		BelongsToOwner: item.Obj.BelongsToOwner, Weight: item.Obj.Weight, Filters: item.Obj.Filters,
 		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
 	}

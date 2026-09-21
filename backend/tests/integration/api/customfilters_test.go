@@ -22,7 +22,8 @@ type CustomFilterAPISuite struct {
 
 type customFilterResponse struct {
 	ID             int64           `json:"id"`
-	Scope          jsonLink        `json:"scope"`
+	Type           string          `json:"type"`
+	BoundTo        int64           `json:"bound_to"`
 	Name           string          `json:"name"`
 	BelongsToOwner bool            `json:"belongs_to_owner"`
 	Weight         uint16          `json:"weight"`
@@ -62,8 +63,8 @@ func (s *CustomFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 	s.Equal([]string{"alpha", "zeta"}, []string{page.Items[0].Name, page.Items[1].Name})
 
 	got := s.fetchFilter(alphaID)
-	s.Equal(s.scopeID, got.Scope.ID)
-	s.Equal("prod", got.Scope.Name)
+	s.Equal("block", got.Type)
+	s.Equal(s.scopeID, got.BoundTo)
 	s.JSONEq(`{"status":"new"}`, string(got.Filters))
 
 	resp = s.http.patchJSON(fmt.Sprintf("/api/v1/customfilters/%d", alphaID), map[string]any{
@@ -97,14 +98,23 @@ func (s *CustomFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 }
 
 func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/customfilters", s.scopeID), map[string]any{
+	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+		"type": "block", "name": "unbound", "belongs_to_owner": true, "weight": 0,
+		"filters": map[string]any{"status": "new"},
+	})
+	resp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+
+	resp = s.http.postJSON("/api/v1/customfilters", map[string]any{
+		"type": "block", "bound_to": s.scopeID,
 		"name": "bad", "belongs_to_owner": true, "weight": 0, "filters": []any{},
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 
 	s.createFilter("same", true, 0)
-	resp = s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/customfilters", s.scopeID), map[string]any{
+	resp = s.http.postJSON("/api/v1/customfilters", map[string]any{
+		"type": "block", "bound_to": s.scopeID,
 		"name": "same", "belongs_to_owner": true, "weight": 1,
 		"filters": map[string]any{"status": "changed"},
 	})
@@ -118,7 +128,8 @@ func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
 }
 
 func (s *CustomFilterAPISuite) createFilter(name string, owner bool, weight uint16) int64 {
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/customfilters", s.scopeID), map[string]any{
+	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+		"type": "block", "bound_to": s.scopeID,
 		"name": name, "belongs_to_owner": owner, "weight": weight,
 		"filters": map[string]any{"status": "new"},
 	})

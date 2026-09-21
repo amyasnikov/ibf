@@ -6,9 +6,14 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 )
 
+type CustomFilterType string
+
+const BlockCustomFilterType CustomFilterType = "block"
+
 type CustomFilter struct {
 	ID             int64
-	ScopeID        int64
+	Type           CustomFilterType
+	BoundTo        int64
 	Name           string
 	BelongsToOwner bool
 	Weight         uint16
@@ -17,6 +22,12 @@ type CustomFilter struct {
 
 func (f CustomFilter) Validate() error {
 	errs := meta.NewEntityValidationError("CustomFilter")
+	if f.Type != BlockCustomFilterType {
+		errs.AddError(meta.NewFieldError("type", "must be block"))
+	}
+	if f.BoundTo <= 0 {
+		errs.AddError(meta.NewFieldError("bound_to", "must be greater than 0"))
+	}
 	errs.AddError(meta.ValidateFieldLength("name", f.Name, 1, 40))
 	if f.BelongsToOwner && f.Weight > 999 {
 		errs.AddError(meta.NewFieldError("weight", "weight value for owner filters must be between 0 and 999"))

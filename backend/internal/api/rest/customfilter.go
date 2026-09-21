@@ -72,19 +72,18 @@ func (ctrl *CustomFilterController) getByID(r gin.IRouter) {
 // @Tags customfilters
 // @Accept json
 // @Produce json
-// @Param id path int true "Scope ID"
 // @Param request body customfilter.CreateRequest true "Custom filter"
 // @Success 201 {object} customfilter.CreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
-// @Router /scopes/{id}/customfilters [post]
+// @Router /customfilters [post]
 func (ctrl *CustomFilterController) create(r gin.IRouter) {
-	r.POST("/scopes/:id/customfilters", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
+	r.POST("/customfilters", handler(func(c *gin.Context, caller user.User) error {
 		var request customfilter.CreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), caller, scopeID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, request)
 		if err != nil {
 			return err
 		}

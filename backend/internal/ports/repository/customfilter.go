@@ -15,7 +15,6 @@ type CustomFilterRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[customfilter.CustomFilter], error)
 	Create(
 		ctx context.Context,
-		scopeID int64,
 		filter customfilter.CustomFilter,
 	) (meta.WithMeta[customfilter.CustomFilter], error)
 	Update(ctx context.Context, filter customfilter.CustomFilter) error
