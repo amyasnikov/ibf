@@ -208,6 +208,15 @@ type BlockQuery struct {
 	values             map[string][]string
 }
 
+// CustomFilterQuery binds GET /scopes/:id/customfilters list query params.
+type CustomFilterQuery struct {
+	baseQuery
+}
+
+func (q CustomFilterQuery) GetSearchFields() []string {
+	return nil
+}
+
 func (q BlockQuery) GetSearchFields() []string {
 	return []string{"name"}
 }

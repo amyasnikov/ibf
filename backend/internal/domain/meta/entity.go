@@ -13,5 +13,6 @@ const (
 	EntityTypeBlockTemplate EntityType = "block_template"
 	EntityTypeInfraScope    EntityType = "infra_scope"
 	EntityTypeBlock         EntityType = "block"
+	EntityTypeCustomFilter  EntityType = "custom_filter"
 	EntityTypeJob           EntityType = "job"
 )
