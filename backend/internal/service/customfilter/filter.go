@@ -32,18 +32,18 @@ func (s *Service) ListByScope(
 	scopeID int64,
 	opts ...repository.QueryOption,
 ) (res service.ListContainer[CustomFilter], e error) {
+	all := append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)
 	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx, uow.PermissionRepo(), caller, scopeEntity(scopeID),
 		); err != nil {
 			return err
 		}
-		spec := repository.NewQuerySpec(opts...)
-		count, err := uow.CustomFilterRepo().Count(ctx, scopeID)
+		count, err := uow.CustomFilterRepo().Count(ctx, all...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.CustomFilterRepo().ListByScope(ctx, scopeID, spec.Page, spec.PageSize)
+		list, err := uow.CustomFilterRepo().List(ctx, all...)
 		if err != nil {
 			return err
 		}

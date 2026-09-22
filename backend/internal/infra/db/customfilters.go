@@ -8,6 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -18,34 +21,50 @@ type CustomFilterRepository struct {
 	db *connProxy
 }
 
-func (r *CustomFilterRepository) Count(ctx context.Context, scopeID int64) (int, error) {
+func (r *CustomFilterRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(psql.F("count", psql.Raw("*"))),
+		sm.From("custom_filters AS cf"),
+	)
+	applyFiltersAndSearch(q, spec, "cf")
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
 	var count int
-	if err := r.db.getExec().QueryRow(
-		ctx, "SELECT count(*) FROM custom_filters WHERE scope_id = $1", scopeID,
-	).Scan(&count); err != nil {
+	if err := r.db.getExec().QueryRow(ctx, query, args...).Scan(&count); err != nil {
 		return 0, err
 	}
 	return count, nil
 }
 
-func (r *CustomFilterRepository) ListByScope(
+func (r *CustomFilterRepository) List(
 	ctx context.Context,
-	scopeID int64,
-	page int,
-	pageSize int,
+	opts ...repository.QueryOption,
 ) (repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]], error) {
-	if page < 1 {
-		page = 1
-	}
-	rows, err := r.db.getExec().Query(ctx,
-		`SELECT cf.id, cf.scope_id, cf.name, cf.belongs_to_owner,
-		        cf.weight, cf.filters, cf.created_at, cf.updated_at
-		 FROM custom_filters cf
-		 WHERE cf.scope_id = $1
-		 ORDER BY cf.weight, cf.name
-		 LIMIT $2 OFFSET $3`,
-		scopeID, pageSize, (page-1)*pageSize,
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(
+		sm.Columns(
+			"cf.id",
+			"cf.scope_id",
+			"cf.name",
+			"cf.belongs_to_owner",
+			"cf.weight",
+			"cf.filters",
+			"cf.created_at",
+			"cf.updated_at",
+		),
+		sm.From("custom_filters AS cf"),
 	)
+	applyFiltersAndSearch(q, spec, "cf")
+	applyOrder(q, []string{"weight", "name"}, "", "cf")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
 		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
 	}
@@ -63,7 +82,7 @@ func (r *CustomFilterRepository) ListByScope(
 		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
 	}
 	return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{
-		Page: page, PageSize: pageSize, Items: items,
+		Page: spec.Page, PageSize: spec.PageSize, Items: items,
 	}, nil
 }
 

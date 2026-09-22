@@ -197,14 +197,7 @@ CREATE TABLE custom_filters (
     filters JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT custom_filters_scope_name_uniq UNIQUE (scope_id, name),
-    CONSTRAINT custom_filters_weight_check CHECK (
-        (belongs_to_owner AND weight BETWEEN 0 AND 999)
-        OR (NOT belongs_to_owner AND weight BETWEEN 1000 AND 1999)
-    ),
-    CONSTRAINT custom_filters_filters_check CHECK (
-        jsonb_typeof(filters) = 'object' AND filters <> '{}'::jsonb
-    )
+    CONSTRAINT custom_filters_scope_name_uniq UNIQUE (scope_id, name)
 );
 
 CREATE INDEX custom_filters_scope_weight_name_idx

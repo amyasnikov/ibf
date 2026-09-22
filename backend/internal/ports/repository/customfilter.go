@@ -8,8 +8,8 @@ import (
 )
 
 type CustomFilterRepository interface {
-	Count(ctx context.Context, scopeID int64) (int, error)
-	ListByScope(ctx context.Context, scopeID int64, page, pageSize int) (
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	List(ctx context.Context, opts ...QueryOption) (
 		PaginatedList[meta.WithMeta[customfilter.CustomFilter]], error,
 	)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[customfilter.CustomFilter], error)

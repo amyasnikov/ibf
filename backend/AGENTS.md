@@ -52,7 +52,7 @@ defaults to `127.0.0.1:8009`; Docker Compose binds the API to `8009`.
 
 ## Working Rules
 
-- Use Go 1.26 features where appropriate, e.g. prefer `errors.AsType` over `errors.As`
+- Use Go 1.26 and 1.27 features where appropriate, e.g. prefer `errors.AsType` over `errors.As`.
 - Write production-quality code; avoid duct-tape fixes.
 - Keep functions under roughly 50 lines in production code. Do not add private helpers merely to hide trivial logic.
 - Keep `go.mod` and `go.sum` changes tied to actual dependency needs.

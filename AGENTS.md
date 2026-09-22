@@ -15,7 +15,7 @@ a Go backend in `backend/` and a React/TypeScript frontend in `frontend/`.
 ## Working Rules
 
 - Keep changes scoped to the requested behavior and preserve existing local changes.
-- Prefer the closest applicable `AGENTS.md` for component-specific guidance.
+- Before changing files, read and follow the closest applicable `AGENTS.md` in addition to this file. The files are `backend/AGENTS.md` and `frontend/AGENTS.md`
 - Do not commit secrets, `.env` files, generated binaries, or unrelated dependency changes.
 - Update relevant documentation when externally visible API or product behavior changes.
 - Keep Markdown lines at or below 120 characters.
