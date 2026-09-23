@@ -82,9 +82,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callListService(
 			ctx,
 			queryOptions,
-			&queryparams.InfraQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.infraService.List(ctx, opts...)
+			&queryparams.InfraQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.infraService.List(ctx, qset)
 			},
 		)
 	case entityPath.isSameType(infraDetailPath):
@@ -95,9 +95,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callListService(
 			ctx,
 			queryOptions,
-			&queryparams.InfraScopeQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.scopeService.List(ctx, opts...)
+			&queryparams.InfraScopeQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.scopeService.List(ctx, qset)
 			},
 		)
 	case entityPath.isSameType(scopeDetailPath):
@@ -108,9 +108,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callInfraListService(
 			entityPath.id,
 			queryOptions,
-			&queryparams.ProviderTypeQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.providerTypeService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			&queryparams.ProviderTypeQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.providerTypeService.List(ctx, artificialSuperuser(), entityPath.id, qset)
 			},
 		)
 	case entityPath.isSameType(providerTypeDetailPath):
@@ -128,9 +128,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callInfraListService(
 			entityPath.id,
 			queryOptions,
-			&queryparams.ProviderQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.providerService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			&queryparams.ProviderQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.providerService.List(ctx, artificialSuperuser(), entityPath.id, qset)
 			},
 		)
 	case entityPath.isSameType(providerDetailPath):
@@ -148,9 +148,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callInfraListService(
 			entityPath.id,
 			queryOptions,
-			&queryparams.BlockTemplateQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.blockTemplateService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			&queryparams.BlockTemplateQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.blockTemplateService.List(ctx, artificialSuperuser(), entityPath.id, qset)
 			},
 		)
 	case entityPath.isSameType(blockTemplateDetailPath):
@@ -168,9 +168,9 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 		return c.callScopeListService(
 			entityPath.id,
 			queryOptions,
-			&queryparams.BlockQuery{},
-			func(opts ...repository.QueryOption) (any, error) {
-				return c.blockService.List(ctx, artificialSuperuser(), entityPath.id, opts...)
+			&queryparams.BlockQSet{},
+			func(qset repository.QueryOptionSet) (any, error) {
+				return c.blockService.List(ctx, artificialSuperuser(), entityPath.id, qset)
 			},
 		)
 	case entityPath.isSameType(blockDetailPath):
@@ -192,54 +192,42 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 func (c *ApiClient) callListService(
 	ctx context.Context,
 	queryOptions map[string]any,
-	query queryparams.Query,
-	callable func(opts ...repository.QueryOption) (any, error),
+	qset qSet,
+	callable func(qset repository.QueryOptionSet) (any, error),
 ) api.APIAnswer {
 	if caller, ok := user.UserFromContext(ctx); ok {
-		query.SetCaller(caller)
-	}
-	opts, err := queryparams.OptionsFromMap(query, queryOptions)
-	if err != nil {
-		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
+		qset.SetCaller(caller)
 	}
 	return callService(func() (any, error) {
-		return callable(opts...)
+		return callable(qset)
 	})
 }
 
 func (c *ApiClient) callInfraListService(
 	infraID int64,
 	queryOptions map[string]any,
-	query queryparams.Query,
-	callable func(opts ...repository.QueryOption) (any, error),
+	qset qSet,
+	callable func(qset repository.QueryOptionSet) (any, error),
 ) api.APIAnswer {
 	if infraID != c.currentInfraID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
-	opts, err := queryparams.OptionsFromMap(query, queryOptions)
-	if err != nil {
-		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
-	}
 	return callService(func() (any, error) {
-		return callable(opts...)
+		return callable(qset)
 	})
 }
 
 func (c *ApiClient) callScopeListService(
 	scopeID int64,
 	queryOptions map[string]any,
-	query queryparams.Query,
-	callable func(opts ...repository.QueryOption) (any, error),
+	qset qSet,
+	callable func(qset repository.QueryOptionSet) (any, error),
 ) api.APIAnswer {
 	if scopeID != c.currentScopeID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
-	opts, err := queryparams.OptionsFromMap(query, queryOptions)
-	if err != nil {
-		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
-	}
 	return callService(func() (any, error) {
-		return callable(opts...)
+		return callable(qset)
 	})
 }
 

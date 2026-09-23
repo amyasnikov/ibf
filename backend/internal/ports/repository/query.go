@@ -11,6 +11,12 @@ const (
 	OpRegex  FilterOp = "regex"
 )
 
+type QueryOptionSet interface {
+	Update(map[string]any)
+	QueryOptions() ([]QueryOption, error)
+	CustomFilterID() int64
+}
+
 type Filter struct {
 	Field string
 	Op    FilterOp

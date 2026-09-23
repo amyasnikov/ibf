@@ -36,24 +36,15 @@ func NewUserController(svc userService) *UserController {
 // @Security CookieAuth
 // @Router /users [get]
 func (ctrl *UserController) list(r gin.IRouter) {
-	r.GET("/users", func(c *gin.Context) {
-		var query queryparams.UserQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+	r.GET("/users", handler(func(c *gin.Context, caller user.User) error {
+		qset := extractQSet[*queryparams.UserQSet](c, caller)
+		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
-			handleError(c, err)
-			return
-		}
-		items, err := ctrl.svc.List(c.Request.Context(), opts...)
-		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getMe gets the current authenticated user.

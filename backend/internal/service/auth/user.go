@@ -62,8 +62,12 @@ func (s *UserService) Create(
 
 func (s *UserService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[UserDTO], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow UserUoW) error {
 		count, err := uow.UserRepo().Count(ctx, opts...)
 		if err != nil {

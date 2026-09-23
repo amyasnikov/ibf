@@ -39,8 +39,12 @@ func (s *BlockTemplateService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[BlockTemplateBrief], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	allopts := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
 	e = s.withUoW(ctx, func(uow BlockTemplateUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(

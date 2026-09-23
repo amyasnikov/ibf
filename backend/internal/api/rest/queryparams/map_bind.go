@@ -2,29 +2,10 @@ package queryparams
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
-
-	"github.com/gin-gonic/gin/binding"
-
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
-
-func OptionsFromMap(query Query, values map[string]any) ([]repository.QueryOption, error) {
-	if query == nil {
-		return nil, errors.New("query must not be nil")
-	}
-	if err := binding.MapFormWithTag(query, formValues(values), "form"); err != nil {
-		return nil, err
-	}
-	if err := binding.Validator.ValidateStruct(query); err != nil {
-		return nil, err
-	}
-	query.SetRawQuery(values)
-	return ExtractOptions(query)
-}
 
 func formValues(values map[string]any) map[string][]string {
 	form := make(map[string][]string, len(values))

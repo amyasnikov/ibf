@@ -32,9 +32,13 @@ func (s *DataFileService) List(
 	ctx context.Context,
 	caller user.User,
 	dsID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[DataFileBrief], e error) {
-	all := append([]repository.QueryOption{repository.WithDataSourceID(dsID)}, opts...)
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append([]repository.QueryOption{repository.WithDataSourceID(dsID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
@@ -44,11 +48,11 @@ func (s *DataFileService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.DataFileRepo().Count(ctx, all...)
+		count, err := uow.DataFileRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.DataFileRepo().GetList(ctx, all...)
+		list, err := uow.DataFileRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

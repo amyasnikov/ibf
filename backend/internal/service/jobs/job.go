@@ -50,8 +50,12 @@ func (s *JobService) GetByID(ctx context.Context, caller user.User, id int64) (r
 
 func (s *JobService) GetAllPage(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[JobBrief], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow JobUoW) error {
 		count, err := uow.JobRepo().Count(ctx, opts...)
 		if err != nil {

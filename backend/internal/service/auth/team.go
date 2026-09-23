@@ -60,8 +60,12 @@ func (s *TeamService) Create(
 
 func (s *TeamService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[TeamDTO], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow TeamUoW) error {
 		count, err := uow.TeamRepo().Count(ctx, opts...)
 		if err != nil {

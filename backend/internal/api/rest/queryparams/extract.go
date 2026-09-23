@@ -6,27 +6,29 @@ import (
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/gin-gonic/gin/binding"
 )
 
-func ExtractOptions(query Query) ([]repository.QueryOption, error) {
-	if err := query.Clean(); err != nil {
+// parse raw values into a struct, validate with gin, extract all the basic query options
+func parseAndExtract(qset qSet, validate func()error) ([]repository.QueryOption, error) {
+	if err := binding.MapFormWithTag(qset, qset.getRawValues(), "form"); err != nil {
 		return nil, err
 	}
-	opts := []repository.QueryOption{
-		repository.WithPage(query.GetPage()),
-		repository.WithPageSize(query.GetSize()),
-	}
-	opts = append(opts, query.GetComplexFilters()...)
-	if searchVal := query.GetSearchValue(); searchVal != "" {
-		opts = append(opts, repository.WithSearch(query.GetSearchFields(), searchVal))
-	}
-	if err := extractStructValues(&opts, query); err != nil {
+	if err := binding.Validator.ValidateStruct(qset); err != nil {
 		return nil, err
 	}
+	qset.setParsed()
+	if validate != nil {
+		if err := validate(); err != nil {
+			return nil, err
+		}
+	}
+	opts := qset.baseQueryOptions()
+	extractStructValues(&opts, qset)
 	return opts, nil
 }
 
-func extractStructValues(opts *[]repository.QueryOption, query Query) error {
+func extractStructValues(opts *[]repository.QueryOption, query any) error {
 	v := reflect.ValueOf(query)
 	if v.Kind() == reflect.Pointer {
 		v = v.Elem()

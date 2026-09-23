@@ -37,9 +37,13 @@ func (s *DataSourceService) List(
 	ctx context.Context,
 	caller user.User,
 	teamID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[DataSourceBrief], e error) {
-	all := append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		if err := s.authorizer.RequireOwner(
 			ctx,
@@ -49,11 +53,11 @@ func (s *DataSourceService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.DataSourceRepo().Count(ctx, all...)
+		count, err := uow.DataSourceRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.DataSourceRepo().GetList(ctx, all...)
+		list, err := uow.DataSourceRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

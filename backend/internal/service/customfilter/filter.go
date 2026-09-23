@@ -30,20 +30,24 @@ func (s *Service) ListByScope(
 	ctx context.Context,
 	caller user.User,
 	scopeID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[CustomFilter], e error) {
-	all := append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)
 	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx, uow.PermissionRepo(), caller, scopeEntity(scopeID),
 		); err != nil {
 			return err
 		}
-		count, err := uow.CustomFilterRepo().Count(ctx, all...)
+		count, err := uow.CustomFilterRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.CustomFilterRepo().List(ctx, all...)
+		list, err := uow.CustomFilterRepo().List(ctx, opts...)
 		if err != nil {
 			return err
 		}

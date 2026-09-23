@@ -1,0 +1,242 @@
+package queryparams
+
+import (
+	"strings"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+
+type baseQSet struct {
+	Page   int    `form:"page,default=1" binding:"min=1"`
+	Size   int    `form:"size,default=50" binding:"min=1"`
+	Search string `form:"q"`
+	FilterID int64 `form:"filter" field:"-"` // custom filter id
+	searchFields []string
+	rawValues map[string][]string
+	caller user.User
+	parsed bool
+}
+
+func (s *baseQSet) Update(values map[string]any) {
+	qvalues := formValues(values)
+	s.UpdateRaw(qvalues)
+}
+
+
+func (s *baseQSet) UpdateRaw(values map[string][]string) {
+	if s.rawValues == nil {
+		s.rawValues = make(map[string][]string, len(values))
+	}
+	for key, value := range values {
+		s.rawValues[key] = append(s.rawValues[key], value...)
+	}
+}
+
+func (s *baseQSet) SetCaller(caller user.User) {
+	s.caller = caller
+}
+
+func (s *baseQSet) baseQueryOptions() ([]repository.QueryOption) {
+	if !s.parsed {
+		panic("baseQueryOptions must be called when query option set is already parsed")
+	}
+	opts := []repository.QueryOption{
+		repository.WithPage(s.Page),
+		repository.WithPageSize(s.Size),
+	}
+	if s.Search != "" {
+		opts = append(opts, repository.WithSearch(s.searchFields, s.Search))
+	}
+	return opts
+}
+
+func (s *baseQSet) setParsed() {
+	s.parsed = true
+}
+
+func (s *baseQSet) getRawValues() map[string][]string {
+	return s.rawValues
+}
+
+func (s *baseQSet) CustomFilterID() int64 {
+	return s.FilterID
+}
+
+type UserQSet struct {
+	baseQSet
+	Sort           string `form:"sort" binding:"omitempty,oneof=username -username email -email created_at -created_at updated_at -updated_at id -id"`
+	Username       string `form:"username"`
+	Email          string `form:"email"`
+	IsSuperuser    *bool  `form:"is_superuser"`
+	IdentitySource string `form:"identity_source" binding:"omitempty,oneof=local ldap"`
+}
+
+func (s *UserQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"username", "email"}
+	return parseAndExtract(s, nil)
+}
+
+
+type TeamQSet struct {
+	baseQSet
+	Sort           string `form:"sort" binding:"omitempty,oneof=short_name -short_name full_name -full_name created_at -created_at updated_at -updated_at id -id"`
+	ShortName      string `form:"short_name"`
+	IdentitySource string `form:"identity_source" binding:"omitempty,oneof=local ldap"`
+}
+
+func (s *TeamQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"short_name", "full_name"}
+	return parseAndExtract(s, nil)
+}
+
+type InfraQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at team_id -team_id type -type executable -executable id -id"`
+	Name string `form:"name"`
+	Type string `form:"type"`
+	Mine bool   `form:"mine" field:"-"`
+}
+
+func (s *InfraQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	opts, err := parseAndExtract(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.Mine {
+		opts = append(opts, repository.WithTeamAccess(s.caller.ID))
+	}
+	return opts, nil
+}
+
+
+type InfraScopeQSet struct {
+	baseQSet
+	Sort    string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at infra_id -infra_id id -id"`
+	InfraID int64  `form:"infra" field:"infra_id"`
+	Name    string `form:"name"`
+	Mine    bool   `form:"mine" field:"-"`
+}
+
+func (s *InfraScopeQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	opts, err := parseAndExtract(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.Mine {
+		opts = append(opts, repository.WithTeamAccess(s.caller.ID))
+	}
+	return opts, nil
+}
+
+
+type JobQSet struct {
+	baseQSet
+	Sort     string `form:"sort" binding:"omitempty,oneof=id -id workflow -workflow status -status started_at -started_at finished_at -finished_at created_at -created_at"`
+	Workflow string `form:"workflow"`
+	Status   string `form:"status"`
+}
+
+func (s *JobQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"workflow"}
+	return parseAndExtract(s, nil)
+}
+
+type DataSourceQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at type -type id -id"`
+	Name string `form:"name"`
+	Type string `form:"type"`
+}
+
+func (s *DataSourceQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	return parseAndExtract(s, nil)
+}
+
+
+type DataFileQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=path -path created_at -created_at updated_at -updated_at id -id"`
+	Path string `form:"path"`
+}
+
+func (s *DataFileQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"path"}
+	return parseAndExtract(s, nil)
+}
+
+
+type ProviderTypeQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id link -link"`
+	Name string `form:"name"`
+}
+
+func (s *ProviderTypeQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	return parseAndExtract(s, nil)
+}
+
+
+type ProviderQSet struct {
+	baseQSet
+	Sort         string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at provider_type -provider_type id -id"`
+	ProviderType int64  `form:"provider_type" field:"provider_type_id"`
+	Name         string `form:"name"`
+}
+
+func (s *ProviderQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	return parseAndExtract(s, func() error {
+		if strings.HasSuffix(s.Sort, "provider_type") {
+			s.Sort += "_id"
+		}
+		return nil
+	})
+}
+
+
+type BlockTemplateQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	Name string `form:"name"`
+}
+
+func (s *BlockTemplateQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	return parseAndExtract(s, nil)
+}
+
+type BlockQSet struct {
+	baseQSet
+	Sort               string  `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	BlockTemplateID    int64   `form:"block_template" field:"block_template_id"`
+	BlockTemplateIn    []int64 `form:"block_template__in" field:"block_template_id" op:"in"`
+	Name               string  `form:"name"`
+	NameRegex          string  `form:"name__regex" field:"name" op:"regex"`
+	Status             string  `form:"status" binding:"omitempty,oneof=new applied changed"`
+	RequiresValidation *bool   `form:"requires_validation"`
+	values             map[string][]string
+}
+
+func (s *BlockQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	opts, err := parseAndExtract(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, repository.WithBlockValues(s.values))
+	return opts, nil
+}
+
+type CustomFilterQSet struct {
+	baseQSet
+}
+
+func (s *CustomFilterQSet) QueryOptions() ([]repository.QueryOption, error) {
+	return parseAndExtract(s, nil)
+}

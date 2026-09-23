@@ -30,8 +30,12 @@ func NewInfraService(
 
 func (s *InfraService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[InfraBrief], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow InfraUoW) error {
 		count, err := uow.InfraRepo().Count(ctx, opts...)
 		if err != nil {
