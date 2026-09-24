@@ -1,6 +1,7 @@
 package queryparams
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -12,7 +13,6 @@ type baseQSet struct {
 	Page   int    `form:"page,default=1" binding:"min=1"`
 	Size   int    `form:"size,default=50" binding:"min=1"`
 	Search string `form:"q"`
-	FilterID int64 `form:"filter" field:"-"` // custom filter id
 	searchFields []string
 	rawValues map[string][]string
 	caller user.User
@@ -61,7 +61,15 @@ func (s *baseQSet) getRawValues() map[string][]string {
 }
 
 func (s *baseQSet) CustomFilterID() int64 {
-	return s.FilterID
+	raw, ok := s.rawValues["filter"]
+	if !ok || len(raw) == 0 {
+		return 0
+	}
+	res, err := strconv.ParseInt(raw[0], 10, 64)
+	if err != nil || res < 0 {
+		return 0
+	}
+	return res
 }
 
 type UserQSet struct {
@@ -223,13 +231,28 @@ type BlockQSet struct {
 	values             map[string][]string
 }
 
+func (s *BlockQSet) fillValues() {
+	values := map[string][]string{}
+	for k, v := range s.rawValues {
+		if valkey, ok := strings.CutPrefix(k, "values__"); ok {
+			values[valkey] = v
+		}
+	}
+	if len(values) > 0 {
+		s.values = values
+	}
+}
+
 func (s *BlockQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"name"}
 	opts, err := parseAndExtract(s, nil)
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, repository.WithBlockValues(s.values))
+	s.fillValues()
+	if len(s.values) > 0 {
+		opts = append(opts, repository.WithBlockValues(s.values))
+	}
 	return opts, nil
 }
 

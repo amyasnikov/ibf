@@ -24,7 +24,9 @@ func parseAndExtract(qset qSet, validate func()error) ([]repository.QueryOption,
 		}
 	}
 	opts := qset.baseQueryOptions()
-	extractStructValues(&opts, qset)
+	if err := extractStructValues(&opts, qset); err != nil {
+		return nil, err
+	}
 	return opts, nil
 }
 

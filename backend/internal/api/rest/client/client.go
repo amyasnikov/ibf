@@ -198,9 +198,7 @@ func (c *ApiClient) callListService(
 	if caller, ok := user.UserFromContext(ctx); ok {
 		qset.SetCaller(caller)
 	}
-	return callService(func() (any, error) {
-		return callable(qset)
-	})
+	return c.callListWithQuery(queryOptions, qset, callable)
 }
 
 func (c *ApiClient) callInfraListService(
@@ -212,9 +210,7 @@ func (c *ApiClient) callInfraListService(
 	if infraID != c.currentInfraID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
-	return callService(func() (any, error) {
-		return callable(qset)
-	})
+	return c.callListWithQuery(queryOptions, qset, callable)
 }
 
 func (c *ApiClient) callScopeListService(
@@ -225,6 +221,18 @@ func (c *ApiClient) callScopeListService(
 ) api.APIAnswer {
 	if scopeID != c.currentScopeID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
+	}
+	return c.callListWithQuery(queryOptions, qset, callable)
+}
+
+func (c *ApiClient) callListWithQuery(
+	queryOptions map[string]any,
+	qset qSet,
+	callable func(qset repository.QueryOptionSet) (any, error),
+) api.APIAnswer {
+	qset.Update(queryOptions)
+	if _, err := qset.QueryOptions(); err != nil {
+		return badAnswer(400, restapi.ErrorKindMalformed, err.Error())
 	}
 	return callService(func() (any, error) {
 		return callable(qset)

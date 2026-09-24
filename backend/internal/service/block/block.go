@@ -57,7 +57,7 @@ func (s *BlockService) resolveCustomFilter(ctx context.Context, uow BlockUoW, qs
 	if filter.Obj.BoundTo != scopeID || filter.Obj.Type != customfilter.BlockCustomFilterType {
 		return nil // ignore inapropriate filter
 	}
-	qset.Update(filter.Obj.Values)
+	qset.Update(filter.Obj.Filters)
 	return nil
 }
 
