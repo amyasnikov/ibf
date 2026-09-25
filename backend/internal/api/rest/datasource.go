@@ -38,7 +38,7 @@ func NewDataSourceController(svc dataSourceService) *DataSourceController {
 // @Router /teams/{id}/datasources [get]
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
-		qset := extractQSet[*queryparams.DataSourceQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.DataSourceQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), caller, teamID, qset)
 		if err != nil {
 			return err

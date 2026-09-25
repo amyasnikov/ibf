@@ -1,7 +1,6 @@
 package customfilter
 
 import (
-	"encoding/json"
 	"time"
 
 	domaincustomfilter "github.com/amyasnikov/iacinator/internal/domain/customfilter"
@@ -13,14 +12,14 @@ type CreateRequest struct {
 	Name           string                              `json:"name"             binding:"required"`
 	BelongsToOwner bool                                `json:"belongs_to_owner"`
 	Weight         uint16                              `json:"weight"`
-	Filters        json.RawMessage                     `json:"filters"          binding:"required" swaggertype:"object"`
+	Filters        map[string]any                      `json:"filters"          binding:"required" swaggertype:"object"`
 }
 
 type UpdateRequest struct {
-	Name           *string          `json:"name"`
-	BelongsToOwner *bool            `json:"belongs_to_owner"`
-	Weight         *uint16          `json:"weight"`
-	Filters        *json.RawMessage `json:"filters" swaggertype:"object"`
+	Name           *string         `json:"name"`
+	BelongsToOwner *bool           `json:"belongs_to_owner"`
+	Weight         *uint16         `json:"weight"`
+	Filters        *map[string]any `json:"filters" swaggertype:"object"`
 }
 
 type CreateResponse struct {
@@ -35,7 +34,7 @@ type CustomFilter struct {
 	Name           string                              `json:"name"`
 	BelongsToOwner bool                                `json:"belongs_to_owner"`
 	Weight         uint16                              `json:"weight"`
-	Filters        json.RawMessage                     `json:"filters" swaggertype:"object"`
+	Filters        map[string]any                      `json:"filters" swaggertype:"object"`
 	CreatedAt      time.Time                           `json:"created_at"`
 	UpdatedAt      time.Time                           `json:"updated_at"`
 }

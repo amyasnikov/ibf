@@ -290,6 +290,7 @@ type fakeBlockUoW struct {
 	providerRepo      repository.ProviderRepository
 	infraScopeRepo    repository.InfraScopeRepository
 	jobRepo           repository.JobRepository
+	customFilterRepo  repository.CustomFilterRepository
 }
 
 func (u fakeBlockUoW) Begin(ctx context.Context) error    { return nil }
@@ -317,6 +318,10 @@ func (u fakeBlockUoW) InfraScopeRepo() repository.InfraScopeRepository {
 		return fakeInfraScopeRepo{}
 	}
 	return u.infraScopeRepo
+}
+
+func (u fakeBlockUoW) CustomFilterRepo() repository.CustomFilterRepository {
+	return u.customFilterRepo
 }
 
 func (u fakeBlockUoW) JobRepo() repository.JobRepository {

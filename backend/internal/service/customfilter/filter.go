@@ -1,8 +1,8 @@
 package customfilter
 
 import (
-	"bytes"
 	"context"
+	"reflect"
 
 	domaincustomfilter "github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -134,7 +134,7 @@ func (s *Service) Update(
 			filter.Weight = *request.Weight
 			changed = true
 		}
-		if request.Filters != nil && !bytes.Equal(*request.Filters, filter.Filters) {
+		if request.Filters != nil && !reflect.DeepEqual(*request.Filters, filter.Filters) {
 			filter.Filters = *request.Filters
 			changed = true
 		}

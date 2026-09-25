@@ -101,8 +101,7 @@ func handlerWithId(fn func(c *gin.Context, caller user.User, id int64) error) gi
 	}
 }
 
-func extractQSet[Q qSet](c *gin.Context, caller user.User) Q {
-	var qset Q
+func extractQSet[Q qSet](c *gin.Context, caller user.User, qset Q) Q {
 	qset.SetCaller(caller)
 	qset.UpdateRaw(c.Request.URL.Query())
 	return qset

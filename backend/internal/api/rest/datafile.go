@@ -37,7 +37,7 @@ func NewDataFileController(svc dataFileService) *DataFileController {
 // @Router /datasources/{id}/files [get]
 func (ctrl *DataFileController) list(r gin.IRouter) {
 	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
-		qset := extractQSet[*queryparams.DataFileQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.DataFileQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), caller, datasourceID, qset)
 		if err != nil {
 			return err

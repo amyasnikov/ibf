@@ -444,10 +444,17 @@ func TestApiClient_QueryValidationError(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/infras", map[string]any{"sort": "bad"})
-
-	if answer.Ok || answer.Status != 400 {
-		t.Fatalf("answer: %#v", answer)
+	for _, query := range []map[string]any{
+		{"sort": "bad"},
+		{"page": "not-a-number"},
+	} {
+		answer := c.Get(context.Background(), "/api/v1/infras", query)
+		if answer.Ok || answer.Status != 400 {
+			t.Fatalf("query %v: answer %#v", query, answer)
+		}
+		if apiErr, ok := answer.Data.(restapi.ApiError); !ok || apiErr.Category != restapi.ErrorKindMalformed {
+			t.Fatalf("query %v: error %#v", query, answer.Data)
+		}
 	}
 }
 
@@ -494,10 +501,14 @@ type fakeInfraService struct {
 
 func (f fakeInfraService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[infra.InfraBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[infra.InfraBrief]{}, errors.New("unexpected infra list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[infra.InfraBrief]{}, err
 	}
 	return f.listFunc(ctx, opts...)
 }
@@ -516,10 +527,14 @@ type fakeScopeService struct {
 
 func (f fakeScopeService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[infra.InfraScopeBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[infra.InfraScopeBrief]{}, errors.New("unexpected scope list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[infra.InfraScopeBrief]{}, err
 	}
 	return f.listFunc(ctx, opts...)
 }
@@ -540,10 +555,14 @@ func (f fakeProviderService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[provider.ProviderBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[provider.ProviderBrief]{}, errors.New("unexpected provider list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[provider.ProviderBrief]{}, err
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -568,10 +587,14 @@ func (f fakeProviderTypeService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[provider.ProviderTypeBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[provider.ProviderTypeBrief]{}, errors.New("unexpected provider type list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[provider.ProviderTypeBrief]{}, err
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -596,10 +619,14 @@ func (f fakeBlockTemplateService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[block.BlockTemplateBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[block.BlockTemplateBrief]{}, errors.New("unexpected block template list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[block.BlockTemplateBrief]{}, err
 	}
 	return f.listFunc(ctx, caller, infraID, opts...)
 }
@@ -625,10 +652,14 @@ func (f fakeBlockService) List(
 	ctx context.Context,
 	caller user.User,
 	scopeID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (service.ListContainer[block.BlockBrief], error) {
 	if f.listFunc == nil {
 		return service.ListContainer[block.BlockBrief]{}, errors.New("unexpected block list call")
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return service.ListContainer[block.BlockBrief]{}, err
 	}
 	return f.listFunc(ctx, caller, scopeID, opts...)
 }

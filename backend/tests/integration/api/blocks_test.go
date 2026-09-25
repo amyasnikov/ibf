@@ -34,6 +34,7 @@ type BlockAPISuite struct {
 
 func (s *BlockAPISuite) SetupTest() {
 	s.TruncateTables(
+		"custom_filters",
 		"dynamic_relations",
 		"blocks",
 		"block_templates",
@@ -319,6 +320,41 @@ func (s *BlockAPISuite) TestListBlocksByValues() {
 	filtered := s.fetchBlocksQuery(url.Values{
 		"values__region": {"eu-central-1", "us-east-1"},
 		"values__tier":   {"dev"},
+	})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal(euDevID, filtered.Items[0].ID)
+}
+
+func (s *BlockAPISuite) TestListBlocksBySavedFilter() {
+	ctx := context.Background()
+	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	_ = s.createBlockViaRepo(ctx, "eu-prod", tmpl, map[string]any{"region": "eu-central-1", "tier": "prod"})
+	euDevID := s.createBlockViaRepo(ctx, "eu-dev", tmpl, map[string]any{"region": "eu-central-1", "tier": "dev"})
+	usDevID := s.createBlockViaRepo(ctx, "us-dev", tmpl, map[string]any{"region": "us-east-1", "tier": "dev"})
+
+	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+		"type": "block", "bound_to": s.scopeID, "name": "dev regions",
+		"belongs_to_owner": true, "weight": 0,
+		"filters": map[string]any{
+			"values__region": []string{"eu-central-1", "us-east-1"},
+			"values__tier":   "dev",
+		},
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+
+	filtered := s.fetchBlocksQuery(url.Values{"filter": {fmt.Sprint(created.ID)}})
+	s.Equal(2, filtered.Total)
+	s.Require().Len(filtered.Items, 2)
+	s.ElementsMatch([]int64{euDevID, usDevID}, []int64{filtered.Items[0].ID, filtered.Items[1].ID})
+
+	filtered = s.fetchBlocksQuery(url.Values{
+		"filter": {fmt.Sprint(created.ID)}, "name": {"eu-dev"}, "size": {"1"},
 	})
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)

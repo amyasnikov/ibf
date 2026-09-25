@@ -36,7 +36,7 @@ func NewInfraController(svc infraService) *InfraController {
 // @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", handler(func(c *gin.Context, caller user.User) error {
-		qset := extractQSet[*queryparams.InfraQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.InfraQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
 			return err

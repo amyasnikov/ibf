@@ -37,7 +37,7 @@ func NewUserController(svc userService) *UserController {
 // @Router /users [get]
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", handler(func(c *gin.Context, caller user.User) error {
-		qset := extractQSet[*queryparams.UserQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.UserQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
 			return err

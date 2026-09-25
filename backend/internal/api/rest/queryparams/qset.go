@@ -8,22 +8,20 @@ import (
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-
 type baseQSet struct {
-	Page   int    `form:"page,default=1" binding:"min=1"`
-	Size   int    `form:"size,default=50" binding:"min=1"`
-	Search string `form:"q"`
+	Page         int    `form:"page,default=1" binding:"min=1"`
+	Size         int    `form:"size,default=50" binding:"min=1"`
+	Search       string `form:"q"`
 	searchFields []string
-	rawValues map[string][]string
-	caller user.User
-	parsed bool
+	rawValues    map[string][]string
+	caller       user.User
+	parsed       bool
 }
 
 func (s *baseQSet) Update(values map[string]any) {
 	qvalues := formValues(values)
 	s.UpdateRaw(qvalues)
 }
-
 
 func (s *baseQSet) UpdateRaw(values map[string][]string) {
 	if s.rawValues == nil {
@@ -38,7 +36,7 @@ func (s *baseQSet) SetCaller(caller user.User) {
 	s.caller = caller
 }
 
-func (s *baseQSet) baseQueryOptions() ([]repository.QueryOption) {
+func (s *baseQSet) baseQueryOptions() []repository.QueryOption {
 	if !s.parsed {
 		panic("baseQueryOptions must be called when query option set is already parsed")
 	}
@@ -86,7 +84,6 @@ func (s *UserQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return parseAndExtract(s, nil)
 }
 
-
 type TeamQSet struct {
 	baseQSet
 	Sort           string `form:"sort" binding:"omitempty,oneof=short_name -short_name full_name -full_name created_at -created_at updated_at -updated_at id -id"`
@@ -119,7 +116,6 @@ func (s *InfraQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return opts, nil
 }
 
-
 type InfraScopeQSet struct {
 	baseQSet
 	Sort    string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at infra_id -infra_id id -id"`
@@ -139,7 +135,6 @@ func (s *InfraScopeQSet) QueryOptions() ([]repository.QueryOption, error) {
 	}
 	return opts, nil
 }
-
 
 type JobQSet struct {
 	baseQSet
@@ -165,7 +160,6 @@ func (s *DataSourceQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return parseAndExtract(s, nil)
 }
 
-
 type DataFileQSet struct {
 	baseQSet
 	Sort string `form:"sort" binding:"omitempty,oneof=path -path created_at -created_at updated_at -updated_at id -id"`
@@ -177,7 +171,6 @@ func (s *DataFileQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return parseAndExtract(s, nil)
 }
 
-
 type ProviderTypeQSet struct {
 	baseQSet
 	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id link -link"`
@@ -188,7 +181,6 @@ func (s *ProviderTypeQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"name"}
 	return parseAndExtract(s, nil)
 }
-
 
 type ProviderQSet struct {
 	baseQSet
@@ -206,7 +198,6 @@ func (s *ProviderQSet) QueryOptions() ([]repository.QueryOption, error) {
 		return nil
 	})
 }
-
 
 type BlockTemplateQSet struct {
 	baseQSet

@@ -1,10 +1,6 @@
 package customfilter
 
-import (
-	"encoding/json"
-
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-)
+import "github.com/amyasnikov/iacinator/internal/domain/meta"
 
 type CustomFilterType string
 
@@ -17,7 +13,7 @@ type CustomFilter struct {
 	Name           string
 	BelongsToOwner bool
 	Weight         uint16
-	Filters        json.RawMessage
+	Filters        map[string]any
 }
 
 func (f CustomFilter) Validate() error {
@@ -37,8 +33,7 @@ func (f CustomFilter) Validate() error {
 	if !f.BelongsToOwner && (f.Weight < 1000 || f.Weight > 1999) {
 		errs.AddError(meta.NewFieldError("weight", "weight value for non-owner filters must be between 1000 and 1999"))
 	}
-	var filters map[string]json.RawMessage
-	if json.Unmarshal(f.Filters, &filters) != nil || len(filters) == 0 {
+	if len(f.Filters) == 0 {
 		errs.AddError(meta.NewFieldError("filters", "must be a non-empty JSON object"))
 	}
 	return errs.Err()

@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -108,11 +109,15 @@ func (r *CustomFilterRepository) Create(
 	if err != nil {
 		return meta.WithMeta[customfilter.CustomFilter]{}, err
 	}
+	filtersJSON, err := json.Marshal(filter.Filters)
+	if err != nil {
+		return meta.WithMeta[customfilter.CustomFilter]{}, err
+	}
 	row := r.db.getExec().QueryRow(ctx,
 		`INSERT INTO custom_filters (scope_id, name, belongs_to_owner, weight, filters)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
-		scopeID, filter.Name, filter.BelongsToOwner, filter.Weight, filter.Filters,
+		scopeID, filter.Name, filter.BelongsToOwner, filter.Weight, filtersJSON,
 	)
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(&filter.ID, &createdAt, &updatedAt); err != nil {
@@ -128,12 +133,16 @@ func (r *CustomFilterRepository) Update(
 	ctx context.Context,
 	filter customfilter.CustomFilter,
 ) error {
+	filtersJSON, err := json.Marshal(filter.Filters)
+	if err != nil {
+		return err
+	}
 	cmd, err := r.db.getExec().Exec(
 		ctx,
 		`UPDATE custom_filters
 		 SET name = $2, belongs_to_owner = $3, weight = $4, filters = $5, updated_at = DEFAULT
 		 WHERE id = $1 AND scope_id IS NOT NULL`,
-		filter.ID, filter.Name, filter.BelongsToOwner, filter.Weight, filter.Filters,
+		filter.ID, filter.Name, filter.BelongsToOwner, filter.Weight, filtersJSON,
 	)
 	if err != nil {
 		if duplicate := mapCustomFilterDuplicate(err, filter); duplicate != nil {
@@ -160,14 +169,18 @@ func (r *CustomFilterRepository) Delete(ctx context.Context, id int64) error {
 
 func scanCustomFilter(row scannable) (meta.WithMeta[customfilter.CustomFilter], error) {
 	var filter customfilter.CustomFilter
+	var filtersJSON []byte
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
 		&filter.ID, &filter.BoundTo, &filter.Name, &filter.BelongsToOwner,
-		&filter.Weight, &filter.Filters, &createdAt, &updatedAt,
+		&filter.Weight, &filtersJSON, &createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[customfilter.CustomFilter]{}, repository.ErrNotFound
 		}
+		return meta.WithMeta[customfilter.CustomFilter]{}, err
+	}
+	if err := json.Unmarshal(filtersJSON, &filter.Filters); err != nil {
 		return meta.WithMeta[customfilter.CustomFilter]{}, err
 	}
 	filter.Type = customfilter.BlockCustomFilterType

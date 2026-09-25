@@ -110,7 +110,7 @@ func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
 		"name": "bad", "belongs_to_owner": true, "weight": 0, "filters": []any{},
 	})
 	defer resp.Body.Close()
-	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
 
 	s.createFilter("same", true, 0)
 	resp = s.http.postJSON("/api/v1/customfilters", map[string]any{

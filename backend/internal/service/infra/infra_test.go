@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -119,7 +120,9 @@ func TestInfraService_List(t *testing.T) {
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(20))
+	qset := &queryparams.InfraQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 20})
+	res, err := svc.List(ctx, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
@@ -141,7 +144,9 @@ func TestInfraService_ListPropagatesError(t *testing.T) {
 	uow := fakeInfraUoW{infraRepo: repo}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.InfraQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := svc.List(ctx, qset)
 	assert.ErrorContains(t, err, "count failed")
 }
 

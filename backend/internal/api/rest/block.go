@@ -40,7 +40,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Router /scopes/{id}/blocks [get]
 func (ctrl *BlockController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
-		qset := extractQSet[*queryparams.BlockQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.BlockQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), caller, scopeID, qset)
 		if err != nil {
 			return err
@@ -72,7 +72,7 @@ func (ctrl *BlockController) listByScope(r gin.IRouter) {
 // @Router /blocktemplates/{id}/blocks [get]
 func (ctrl *BlockController) listByTemplate(r gin.IRouter) {
 	r.GET("/blocktemplates/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, templateID int64) error {
-		qset := extractQSet[*queryparams.BlockQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.BlockQSet{})
 		items, err := ctrl.svc.ListByTemplate(c.Request.Context(), caller, templateID, qset)
 		if err != nil {
 			return err

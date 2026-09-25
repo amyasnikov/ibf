@@ -34,7 +34,7 @@ func NewTeamController(svc teamService) *TeamController {
 // @Router /teams [get]
 func (ctrl *TeamController) list(r gin.IRouter) {
 	r.GET("/teams", handler(func(c *gin.Context, caller user.User) error {
-		qset := extractQSet[*queryparams.TeamQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.TeamQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
 			return err

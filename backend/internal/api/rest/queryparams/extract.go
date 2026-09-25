@@ -5,12 +5,13 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/gin-gonic/gin/binding"
+
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
 // parse raw values into a struct, validate with gin, extract all the basic query options
-func parseAndExtract(qset qSet, validate func()error) ([]repository.QueryOption, error) {
+func parseAndExtract(qset qSet, validate func() error) ([]repository.QueryOption, error) {
 	if err := binding.MapFormWithTag(qset, qset.getRawValues(), "form"); err != nil {
 		return nil, err
 	}

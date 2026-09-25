@@ -61,7 +61,6 @@ type blockService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)
 }
 
-
 type qSet interface {
 	repository.QueryOptionSet
 	SetCaller(caller user.User)

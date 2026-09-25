@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
@@ -166,7 +167,9 @@ func TestBlockTemplateService_ListUsesInfraFilterAndAnyConsumerAuthorization(t *
 		authorizer,
 	)
 
-	res, err := svc.List(ctx, blockTemplateCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
+	qset := &queryparams.BlockTemplateQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 20})
+	res, err := svc.List(ctx, blockTemplateCaller, 3, qset)
 	assert.NoError(t, err)
 	assert.True(t, anyConsumerCalled)
 	require.Len(t, res.Items, 1)
@@ -203,7 +206,7 @@ func TestBlockTemplateService_ListMapsMissingValidatorWarning(t *testing.T) {
 		nil,
 	)
 
-	res, err := svc.List(ctx, blockTemplateCaller, 3)
+	res, err := svc.List(ctx, blockTemplateCaller, 3, &queryparams.BlockTemplateQSet{})
 	assert.NoError(t, err)
 	require.Len(t, res.Items, 1)
 	require.NotNil(t, res.Items[0].Validator)

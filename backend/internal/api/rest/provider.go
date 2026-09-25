@@ -36,7 +36,7 @@ func NewProviderController(svc providerService) *ProviderController {
 // @Router /infras/{id}/providers [get]
 func (ctrl *ProviderController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		qset := extractQSet[*queryparams.ProviderQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.ProviderQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, qset)
 		if err != nil {
 			return err

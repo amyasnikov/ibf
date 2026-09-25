@@ -36,7 +36,7 @@ func NewInfraScopeController(svc infraScopeService) *InfraScopeController {
 // @Router /scopes [get]
 func (ctrl *InfraScopeController) list(r gin.IRouter) {
 	r.GET("/scopes", handler(func(c *gin.Context, caller user.User) error {
-		qset := extractQSet[*queryparams.InfraScopeQSet](c, caller)
+		qset := extractQSet(c, caller, &queryparams.InfraScopeQSet{})
 		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
 			return err

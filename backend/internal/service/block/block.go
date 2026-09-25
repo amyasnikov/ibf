@@ -42,7 +42,9 @@ func NewBlockService(
 	}
 }
 
-func (s *BlockService) resolveCustomFilter(ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, scopeID int64) error {
+func (s *BlockService) resolveCustomFilter(
+	ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, scopeID int64,
+) error {
 	filterID := qset.CustomFilterID()
 	if filterID == 0 {
 		return nil
