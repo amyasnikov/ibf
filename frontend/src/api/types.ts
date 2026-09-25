@@ -61,6 +61,11 @@ export type BlockBrief =
 export type BlockList = Omit<Schema<'api_rest.BlockListResponse'>, 'items'> & {
   items?: BlockBrief[];
 };
+export type SavedFilter =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_savedfilter.SavedFilter'>;
+export type SavedFilterCreate =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateRequest'>;
+export type SavedFilterList = Schema<'api_rest.SavedFilterListResponse'>;
 export type BlockCreate =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest'>;
 export type BlockUpdate =

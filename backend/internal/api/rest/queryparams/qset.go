@@ -59,7 +59,7 @@ func (s *baseQSet) getRawValues() map[string][]string {
 }
 
 func (s *baseQSet) SavedFilterID() int64 {
-	raw, ok := s.rawValues["filter"]
+	raw, ok := s.rawValues["saved_filter"]
 	if !ok || len(raw) == 0 {
 		return 0
 	}

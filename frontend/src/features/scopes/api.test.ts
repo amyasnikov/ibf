@@ -41,6 +41,23 @@ describe('scope API', () => {
     );
   });
 
+  it('passes the selected saved filter to the blocks API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"items":[],"total":0,"last_page":true}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await listBlocks(12, { page: 1, size: 50, sort: 'name', savedFilter: 7 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&saved_filter=7',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
   it('lists only the current teams scopes when requested', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('{"items":[],"total":0,"last_page":true}', {

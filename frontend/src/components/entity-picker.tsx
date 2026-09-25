@@ -49,6 +49,10 @@ type CommonProps = Pick<
 > & {
   placeholder?: string;
   selectedOption?: EntityOption;
+  selectedOptions?: EntityOption[];
+  multiple?: boolean;
+  values?: number[];
+  onValuesChange?: (values: number[]) => void;
   value?: number;
   defaultValue?: number;
   onValueChange?: (value: number | undefined) => void;
@@ -100,17 +104,17 @@ function optionMarkup(option: TomOption, escape: (value: string) => string) {
 }
 
 function initialOptions(props: EntityPickerProps): EntityOption[] {
-  const selected = props.selectedOption;
-  if ('options' in props && props.options) {
-    if (
-      !selected ||
-      props.options.some((option) => option.value === selected.value)
-    ) {
-      return props.options;
-    }
-    return [selected, ...props.options];
-  }
-  return selected ? [selected] : [];
+  const selected = [
+    ...(props.selectedOptions ?? []),
+    ...(props.selectedOption ? [props.selectedOption] : []),
+  ];
+  const options = 'options' in props && props.options ? props.options : [];
+  return [
+    ...options,
+    ...selected.filter(
+      (item) => !options.some((option) => option.value === item.value),
+    ),
+  ];
 }
 
 function selectedValue(props: EntityPickerProps): string {
@@ -136,13 +140,15 @@ function uniqueOptions(
 
 function remoteSettings(
   props: RemoteProps,
-  onChange: (value: string | number) => void,
+  onChange: (value: string | string[] | number) => void,
 ) {
   const cacheKey = ['entity-picker', ...props.queryKey] as const;
   return {
     plugins: {
       virtual_scroll: {},
-      ...clearButtonPlugin,
+      ...(props.multiple
+        ? { remove_button: { title: 'Remove' } }
+        : clearButtonPlugin),
     },
     firstUrl: (query: string): PageToken => ({ query, page: 1 }),
     load(
@@ -280,8 +286,21 @@ function createPicker(
   props: EntityPickerProps,
 ): TomSelect {
   const initialValue = selectedValue(props);
+  const initialValues = props.multiple
+    ? (props.values ?? []).map(String)
+    : initialValue
+      ? [initialValue]
+      : [];
   const dropdownParent = resolveDropdownParent(element);
-  const onChange = (raw: string | number) => {
+  const onChange = (raw: string | string[] | number) => {
+    if (props.multiple) {
+      props.onValuesChange?.(
+        (Array.isArray(raw) ? raw : raw ? [raw] : [])
+          .map(Number)
+          .filter((value) => Number.isInteger(value) && value > 0),
+      );
+      return;
+    }
     const value = Number(raw);
     props.onValueChange?.(
       Number.isInteger(value) && value > 0 ? value : undefined,
@@ -295,8 +314,8 @@ function createPicker(
     labelField: 'label',
     valueField: 'value',
     disabledField: 'disabled',
-    maxItems: 1,
-    items: initialValue ? [initialValue] : [],
+    maxItems: props.multiple ? null : 1,
+    items: initialValues,
     options: initialOptions(props),
     placeholder: props.placeholder ?? 'Search and select…',
     refreshThrottle: 0,
@@ -313,7 +332,9 @@ function createPicker(
   const settings = isRemote(props)
     ? remoteSettings(props, onChange)
     : {
-        plugins: clearButtonPlugin,
+        plugins: props.multiple
+          ? { remove_button: { title: 'Remove' } }
+          : clearButtonPlugin,
         onChange,
       };
   const picker = new TomSelect(element, {
@@ -351,6 +372,7 @@ function NativeEntitySelect({
       disabled={props.disabled}
       id={props.id}
       name={props.name}
+      multiple={props.multiple}
       ref={selectRef}
       required={props.required}
     />
@@ -361,9 +383,9 @@ export function EntityPicker(props: EntityPickerProps) {
   const selectRef = useRef<HTMLSelectElement>(null);
   const pickerRef = useRef<TomSelect>();
   const scopeKey = isRemote(props)
-    ? JSON.stringify(props.queryKey)
-    : JSON.stringify(['static-options', props.options]);
-  const controlled = Object.hasOwn(props, 'value');
+    ? JSON.stringify([props.multiple, ...props.queryKey])
+    : JSON.stringify(['static-options', props.multiple, props.options]);
+  const controlled = Object.hasOwn(props, props.multiple ? 'values' : 'value');
 
   useEffect(() => {
     if (!selectRef.current) return;
@@ -393,6 +415,15 @@ export function EntityPicker(props: EntityPickerProps) {
   useEffect(() => {
     const picker = pickerRef.current;
     if (!picker || !controlled) return;
+    if (props.multiple) {
+      for (const option of props.selectedOptions ?? []) {
+        const key = String(option.value);
+        if (picker.options[key]) picker.updateOption(key, option);
+        else picker.addOption(option);
+      }
+      picker.setValue((props.values ?? []).map(String), true);
+      return;
+    }
     if (
       props.value &&
       props.selectedOption &&
@@ -403,7 +434,14 @@ export function EntityPicker(props: EntityPickerProps) {
       else picker.addOption(props.selectedOption);
     }
     picker.setValue(props.value ? String(props.value) : '', true);
-  }, [controlled, props.selectedOption, props.value]);
+  }, [
+    controlled,
+    props.multiple,
+    props.selectedOption,
+    props.selectedOptions,
+    props.value,
+    props.values,
+  ]);
 
   return <NativeEntitySelect props={props} selectRef={selectRef} />;
 }

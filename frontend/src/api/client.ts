@@ -200,6 +200,7 @@ type QueryValue = boolean | number | string | null | undefined;
 export function withQuery(
   path: string,
   values: Record<string, QueryValue>,
+  repeated?: URLSearchParams,
 ): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
@@ -207,6 +208,7 @@ export function withQuery(
       query.set(key, String(value));
     }
   }
+  for (const [key, value] of repeated ?? []) query.append(key, value);
   const encoded = query.toString();
   return encoded === '' ? path : `${path}?${encoded}`;
 }

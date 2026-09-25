@@ -348,13 +348,13 @@ func (s *BlockAPISuite) TestListBlocksBySavedFilter() {
 	}
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 
-	filtered := s.fetchBlocksQuery(url.Values{"filter": {fmt.Sprint(created.ID)}})
+	filtered := s.fetchBlocksQuery(url.Values{"saved_filter": {fmt.Sprint(created.ID)}})
 	s.Equal(2, filtered.Total)
 	s.Require().Len(filtered.Items, 2)
 	s.ElementsMatch([]int64{euDevID, usDevID}, []int64{filtered.Items[0].ID, filtered.Items[1].ID})
 
 	filtered = s.fetchBlocksQuery(url.Values{
-		"filter": {fmt.Sprint(created.ID)}, "name": {"eu-dev"}, "size": {"1"},
+		"saved_filter": {fmt.Sprint(created.ID)}, "name": {"eu-dev"}, "size": {"1"},
 	})
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)

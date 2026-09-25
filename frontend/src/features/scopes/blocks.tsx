@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import { getApiFieldError } from '../../api/client';
@@ -13,6 +20,8 @@ import type {
 } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { FilterDialog } from '../../components/filter-dialog';
+import { SavedFilterTabs } from '../../components/saved-filter-tabs';
 import { EntityRefLink } from '../../components/entity-link';
 import {
   ENTITY_PICKER_PAGE_SIZE,
@@ -31,6 +40,7 @@ import {
 import { StatusBadge } from '../../components/status-badge';
 import {
   createBlock,
+  listSavedFilters,
   getBlock,
   getTemplate,
   listBlocks,
@@ -41,12 +51,23 @@ import {
   updateBlock,
 } from './api';
 import { DiffApplyButton } from './diff-apply-dialog';
+import { BlockFilterFields } from './block-filter-fields';
+import {
+  blockCriteria,
+  blockFilterDraft,
+  blockFilterParams,
+  blockFilterKeys,
+  emptyBlockFilter,
+  savedBlockParams,
+} from './block-filters';
+import { SaveBlockFilterDialog } from './save-block-filter-dialog';
 import type { ScopeJobController } from './job-controller';
 import {
   blockStatusTone,
   blockFieldValue,
   blockValuesFor,
   canOperate,
+  canManage,
   formFields,
   positiveInteger,
   sameBlockValues,
@@ -681,18 +702,51 @@ export function ScopeBlocksPanel({
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<BlockBrief>();
+  const [deletingFilter, setDeletingFilter] = useState<number>();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
   const scopeId = scope.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
-  const q = searchParams.get('q') ?? '';
-  const sort = searchParams.get('sort') ?? 'name';
-  const detailBlockId = positiveInteger(searchParams.get('block'));
-  const params = { page, size, q, sort };
-  const blocks = useQuery({
-    queryKey: scopeKeys.blocks(scopeId, params),
-    queryFn: () => listBlocks(scopeId, params),
+  const savedFilterId = positiveInteger(searchParams.get('saved_filter'));
+  const savedFilters = useQuery({
+    queryKey: scopeKeys.savedFilters(scopeId),
+    queryFn: () => listSavedFilters(scopeId),
     retry: false,
   });
+  const activeSaved = savedFilters.data?.find(
+    (filter) => filter.id === savedFilterId,
+  );
+  const criteria = activeSaved
+    ? savedBlockParams(activeSaved.filters ?? {})
+    : blockCriteria(searchParams);
+  criteria.delete('q');
+  criteria.delete('page');
+  criteria.delete('size');
+  criteria.delete('sort');
+  const q = activeSaved
+    ? (savedBlockParams(activeSaved.filters ?? {}).get('q') ?? '')
+    : (searchParams.get('q') ?? '');
+  const sort = searchParams.get('sort') ?? 'name';
+  const detailBlockId = positiveInteger(searchParams.get('block'));
+  const params = activeSaved
+    ? { page, size, sort, savedFilter: activeSaved.id }
+    : { page, size, q, sort, filters: criteria };
+  const blocks = useQuery({
+    queryKey: scopeKeys.blocks(scopeId, {
+      page,
+      size,
+      sort,
+      savedFilter: activeSaved?.id,
+      updated: activeSaved?.updated_at,
+      q: activeSaved ? undefined : q,
+      filters: activeSaved ? undefined : criteria.toString(),
+    }),
+    queryFn: () => listBlocks(scopeId, params),
+    enabled: !savedFilterId || Boolean(activeSaved),
+    retry: false,
+  });
+  const activeTab = activeSaved?.id ?? (criteria.size || q ? 'custom' : 'all');
   const permitted = canOperate(role);
   const selectedBlocks = [...selected.entries()].map(([id, name]) => ({
     id,
@@ -708,6 +762,40 @@ export function ScopeBlocksPanel({
       }
       return next;
     });
+  }
+
+  function setCustom(nextCriteria: URLSearchParams, nextQ: string) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('saved_filter');
+      next.delete('q');
+      next.delete('page');
+      for (const key of blockFilterKeys) next.delete(key);
+      for (const key of [...next.keys()]) {
+        if (key.startsWith('values__')) next.delete(key);
+      }
+      if (nextQ) next.set('q', nextQ);
+      for (const [key, value] of nextCriteria) next.append(key, value);
+      return next;
+    });
+    setSelected(new Map());
+  }
+
+  function selectFilterTab(id: number | 'all' | 'custom') {
+    if (id === 'custom') return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('saved_filter');
+      next.delete('q');
+      next.delete('page');
+      for (const key of blockFilterKeys) next.delete(key);
+      for (const key of [...next.keys()]) {
+        if (key.startsWith('values__')) next.delete(key);
+      }
+      if (typeof id === 'number') next.set('saved_filter', String(id));
+      return next;
+    });
+    setSelected(new Map());
   }
 
   function closeBlockDialog() {
@@ -864,11 +952,55 @@ export function ScopeBlocksPanel({
         description="With no selection, Diff & apply targets every Block."
         title="Blocks"
       >
+        {savedFilters.isPending ? (
+          <p className="p-4 text-sm text-slate-600" role="status">
+            Loading saved filters…
+          </p>
+        ) : null}
+        {savedFilters.error ? (
+          <div className="p-4">
+            <ApiErrorBanner
+              error={savedFilters.error}
+              onRetry={() => void savedFilters.refetch()}
+            />
+          </div>
+        ) : null}
+        {savedFilterId && savedFilters.data && !activeSaved ? (
+          <p className="p-4 text-sm text-red-700" role="alert">
+            Saved filter unavailable. Select All to continue.
+          </p>
+        ) : null}
+        <SavedFilterTabs
+          active={activeTab}
+          label="Block filters"
+          items={(savedFilters.data ?? []).flatMap((item) =>
+            item.id === undefined
+              ? []
+              : [
+                  {
+                    id: item.id,
+                    name: item.name ?? `Filter #${item.id}`,
+                    canDelete: !item.belongs_to_owner || canManage(role),
+                  },
+                ],
+          )}
+          onAdd={() => setSaveOpen(true)}
+          onSaveCustom={() => setSaveOpen(true)}
+          onDelete={setDeletingFilter}
+          onSelect={selectFilterTab}
+        />
         <SearchForm
-          onSearch={(value) => updateParams({ q: value, page: 1 })}
+          onSearch={(value) => setCustom(criteria, value)}
           placeholder="Search Blocks"
           value={q}
         >
+          <button
+            className="icn-button-secondary"
+            onClick={() => setFiltersOpen(true)}
+            type="button"
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-4" /> Filters
+          </button>
           <label>
             <span className="sr-only">Page size</span>
             <select
@@ -887,7 +1019,7 @@ export function ScopeBlocksPanel({
             </select>
           </label>
         </SearchForm>
-        {blocks.isPending ? (
+        {blocks.isPending && (!savedFilterId || activeSaved) ? (
           <p className="p-5 text-sm text-slate-600" role="status">
             Loading Blocks…
           </p>
@@ -920,6 +1052,50 @@ export function ScopeBlocksPanel({
           </>
         ) : null}
       </Panel>
+      {filtersOpen ? (
+        <FilterDialog
+          empty={emptyBlockFilter}
+          fields={(draft, setDraft) => (
+            <BlockFilterFields
+              draft={draft}
+              infraId={infraId}
+              onChange={setDraft}
+            />
+          )}
+          initial={blockFilterDraft(criteria, q)}
+          onApply={(draft) => {
+            setCustom(blockFilterParams(draft), draft.search);
+            setFiltersOpen(false);
+          }}
+          onClose={() => setFiltersOpen(false)}
+          title="Filter blocks"
+        />
+      ) : null}
+      {saveOpen ? (
+        <SaveBlockFilterDialog
+          canOwn={canManage(role)}
+          criteria={criteria}
+          infraId={infraId}
+          onClose={() => setSaveOpen(false)}
+          onSaved={(id) => {
+            setSaveOpen(false);
+            selectFilterTab(id);
+          }}
+          q={q}
+          scopeId={scopeId}
+        />
+      ) : null}
+      {deletingFilter ? (
+        <DeletePreviewDialog
+          invalidate={[scopeKeys.savedFilters(scopeId)]}
+          onClose={() => setDeletingFilter(undefined)}
+          onDeleted={() => {
+            if (savedFilterId === deletingFilter) selectFilterTab('all');
+          }}
+          open
+          path={`/savedfilters/${deletingFilter}`}
+        />
+      ) : null}
       {localDialog?.type === 'create' ? (
         <BlockFormDialog
           infraId={infraId}

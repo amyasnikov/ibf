@@ -15,6 +15,9 @@ import type {
   ScopeCreate,
   ScopeList,
   ScopeUpdate,
+  SavedFilter,
+  SavedFilterCreate,
+  SavedFilterList,
 } from '../../api/types';
 
 type QueryParams = Record<string, boolean | number | string | null | undefined>;
@@ -34,6 +37,7 @@ export const scopeKeys = {
   block: (id: number) => ['blocks', 'detail', id] as const,
   blocks: (id: number, params?: QueryParams) =>
     ['scopes', id, 'blocks', params ?? 'all'] as const,
+  savedFilters: (id: number) => ['scopes', id, 'savedfilters'] as const,
 };
 
 export const infraKeys = {
@@ -110,20 +114,48 @@ export function getInfra(id: number): Promise<Infra> {
 
 export function listBlocks(
   scopeId: number,
-  params: PageParams & { blockTemplate?: number },
+  params: PageParams & {
+    blockTemplate?: number;
+    savedFilter?: number;
+    filters?: URLSearchParams;
+  },
   signal?: AbortSignal,
 ): Promise<BlockList> {
   return apiRequest<BlockList>(
-    withQuery(`/scopes/${scopeId}/blocks`, {
-      page: params.page,
-      size: params.size ?? 50,
-      q: params.q,
-      sort: params.sort,
-      name: params.name,
-      block_template: params.blockTemplate,
-    }),
+    withQuery(
+      `/scopes/${scopeId}/blocks`,
+      {
+        page: params.page,
+        size: params.size ?? 50,
+        q: params.q,
+        sort: params.sort,
+        name: params.name,
+        block_template: params.blockTemplate,
+        saved_filter: params.savedFilter,
+      },
+      params.filters,
+    ),
     { signal },
   );
+}
+
+export async function listSavedFilters(
+  scopeId: number,
+): Promise<SavedFilter[]> {
+  const items: SavedFilter[] = [];
+  for (let page = 1; ; page += 1) {
+    const result = await apiRequest<SavedFilterList>(
+      withQuery(`/scopes/${scopeId}/savedfilters`, { page, size: 200 }),
+    );
+    items.push(...(result.items ?? []));
+    if (result.last_page ?? true) return items;
+  }
+}
+
+export function createSavedFilter(
+  body: SavedFilterCreate,
+): Promise<{ id: number }> {
+  return postJson('/savedfilters', body);
 }
 
 export function createBlock(

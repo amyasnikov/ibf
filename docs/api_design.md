@@ -248,7 +248,7 @@ DELETE /api/v1/blocks/:id                         # delete block
 
 Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
 Block lists accept `block_template=<id>`, repeated `block_template__in=<id>`,
-`name__regex=<expression>`, `q`, `page`, `size`, and `sort`. Scope block
+`name__regex=<expression>`, `saved_filter=<id>`, `q`, `page`, `size`, and `sort`. Scope block
 pickers combine the scope route with the template filter so a related-block
 search cannot return blocks from another template.
 

@@ -296,8 +296,12 @@ export interface paths {
                     sort?: string;
                     /** @description Block template ID */
                     block_template?: number;
+                    /** @description Block template IDs */
+                    block_template__in?: number[];
                     /** @description Name filter */
                     name?: string;
+                    /** @description Name regular expression */
+                    name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
                     /** @description Requires validation filter */
@@ -2065,6 +2069,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/savedfilters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create saved filter */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Saved filter */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/savedfilters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get saved filter */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Saved filter ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_iacinator_internal_service_savedfilter.SavedFilter"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete saved filter */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Saved filter ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update saved filter */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Saved filter ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Saved filter patch */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_savedfilter.UpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.MessageResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/savedfilters/{id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview saved-filter deletion */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Saved filter ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scopes": {
         parameters: {
             query?: never;
@@ -2340,10 +2552,16 @@ export interface paths {
                     q?: string;
                     /** @description Sort field */
                     sort?: string;
+                    /** @description Saved filter ID */
+                    saved_filter?: number;
                     /** @description Block template ID */
                     block_template?: number;
+                    /** @description Block template IDs */
+                    block_template__in?: number[];
                     /** @description Name filter */
                     name?: string;
+                    /** @description Name regular expression */
+                    name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
                     /** @description Requires validation filter */
@@ -2500,6 +2718,58 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}/savedfilters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved filters by scope */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.SavedFilterListResponse"];
                     };
                 };
                 default: {
@@ -3431,6 +3701,11 @@ export interface components {
             last_page?: boolean;
             total?: number;
         };
+        "api_rest.SavedFilterListResponse": {
+            items?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_savedfilter.SavedFilter"][];
+            last_page?: boolean;
+            total?: number;
+        };
         "api_rest.SettingsResponse": {
             ldap?: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsDTO"];
         };
@@ -3461,13 +3736,15 @@ export interface components {
             name?: string;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_iacinator_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_scope" | "block" | "job";
+        "github_com_amyasnikov_iacinator_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_scope" | "block" | "saved_filter" | "job";
         /** @enum {string} */
         "github_com_amyasnikov_iacinator_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked" | "conflict";
         "github_com_amyasnikov_iacinator_internal_domain_meta.Link": {
             id?: number;
             name?: string;
         };
+        /** @enum {string} */
+        "github_com_amyasnikov_iacinator_internal_domain_savedfilter.SavedFilterType": "block";
         "github_com_amyasnikov_iacinator_internal_service_auth.LDAPSettingsDTO": {
             bind_dn?: string;
             ca_certificate?: string;
@@ -3955,6 +4232,35 @@ export interface components {
         "github_com_amyasnikov_iacinator_internal_service_provider.ProviderUpdateRequest": {
             name?: string;
             values?: Record<string, never>;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateRequest": {
+            belongs_to_owner?: boolean;
+            bound_to?: number;
+            filters: Record<string, never>;
+            name: string;
+            type: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_savedfilter.SavedFilterType"];
+            weight?: number;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateResponse": {
+            id?: number;
+            name?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_savedfilter.SavedFilter": {
+            belongs_to_owner?: boolean;
+            bound_to?: number;
+            created_at?: string;
+            filters?: Record<string, never>;
+            id?: number;
+            name?: string;
+            type?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_savedfilter.SavedFilterType"];
+            updated_at?: string;
+            weight?: number;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_savedfilter.UpdateRequest": {
+            belongs_to_owner?: boolean;
+            filters?: Record<string, never>;
+            name?: string;
+            weight?: number;
         };
         "service.OptionalInt64": Record<string, never>;
     };

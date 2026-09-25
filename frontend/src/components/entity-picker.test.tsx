@@ -165,6 +165,55 @@ describe('EntityPicker', () => {
     expect(picker.options['99'].label).toBe('Existing selection');
   });
 
+  it('selects several remote options and removes individual selections', async () => {
+    const onValuesChange = vi.fn();
+    function MultiPicker() {
+      const [values, setValues] = useState([2, 3]);
+      return (
+        <EntityPicker
+          aria-label="Block templates"
+          loadOptions={async () => ({
+            options: [{ value: 4, label: 'Four' }],
+            lastPage: true,
+          })}
+          multiple
+          name="templates"
+          onValuesChange={(next) => {
+            onValuesChange(next);
+            setValues(next);
+          }}
+          queryKey={['test', 'multiple']}
+          selectedOptions={values.map((value) => ({
+            value,
+            label: `Template ${value}`,
+          }))}
+          values={values}
+        />
+      );
+    }
+    act(() =>
+      root.render(
+        <form>
+          <MultiPicker />
+        </form>,
+      ),
+    );
+    const select = container.querySelector('select') as SelectWithPicker;
+    expect(select.multiple).toBe(true);
+    expect(select.tomselect.items).toEqual(['2', '3']);
+    select.tomselect.focus();
+    await finishDebounce();
+    act(() => select.tomselect.addItem('4'));
+    expect(onValuesChange).toHaveBeenLastCalledWith([2, 3, 4]);
+    expect(new FormData(select.form!).getAll('templates')).toEqual([
+      '2',
+      '3',
+      '4',
+    ]);
+    act(() => select.tomselect.removeItem('2'));
+    expect(onValuesChange).toHaveBeenLastCalledWith([3, 4]);
+  });
+
   it('keeps native form behavior and renders disabled, clear, and error states', async () => {
     const onValueChange = vi.fn();
     const { picker, select } = renderPicker({

@@ -173,6 +173,14 @@ Every list screen uses the same table pattern:
 "Preserve" means browser back/forward, reload, and shared URLs keep the same
 table view.
 
+On a scope's Blocks tab, an advanced filter dialog edits search, template, name, status, validation, and block
+value criteria. An API-backed multi-choice dropdown selects templates using `block_template__in` for one or more IDs.
+The Name field has is and regex modifiers. Block Values has repeatable Field name and Field value rows.
+Saved filters appear as tabs above the list, ordered by weight and name, with All and an ad-hoc Custom view.
+Each saved tab has a separate delete control; the final + control creates a filter. Editing criteria or search from
+a saved tab creates a Custom view with a save icon beside its tab. The selected view and ad-hoc criteria stay in the
+URL. Sorting and page size remain separate table state.
+
 ## Common Detail Behavior
 
 Detail pages use the same pattern:

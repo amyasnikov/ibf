@@ -28,6 +28,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
+// @Param saved_filter query int false "Saved filter ID"
 // @Param block_template query int false "Block template ID"
 // @Param block_template__in query []int false "Block template IDs"
 // @Param name query string false "Name filter"

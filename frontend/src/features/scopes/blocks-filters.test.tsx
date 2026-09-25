@@ -1,0 +1,320 @@
+/** @vitest-environment jsdom */
+
+import {
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import type { Scope } from '../../api/types';
+import { ScopeBlocksPanel } from './blocks';
+import type { ScopeJobController } from './job-controller';
+
+let container: HTMLDivElement;
+let root: Root;
+let fetchMock: ReturnType<typeof vi.fn>;
+let savedItems: Record<string, unknown>[];
+
+function Probe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
+}
+
+function response(data: unknown) {
+  return new Response(JSON.stringify(data), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+beforeAll(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
+  notifyManager.setNotifyFunction((callback) => act(callback));
+});
+afterAll(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = false;
+  notifyManager.setNotifyFunction((callback) => callback());
+});
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  savedItems = [
+    {
+      id: 7,
+      name: 'New blocks',
+      belongs_to_owner: false,
+      weight: 1000,
+      filters: { status: 'new', q: 'prod' },
+    },
+  ];
+  fetchMock = vi.fn((path: string, init?: RequestInit) => {
+    if (path.includes('/savedfilters/7') && init?.method === 'DELETE') {
+      savedItems = savedItems.filter((item) => item.id !== 7);
+      return Promise.resolve(response(undefined));
+    }
+    if (path.includes('/savedfilters') && init?.method === 'POST') {
+      savedItems.push({
+        id: 9,
+        name: 'My view',
+        belongs_to_owner: false,
+        weight: 1000,
+        filters: { q: 'other' },
+      });
+      return Promise.resolve(response({ id: 9 }));
+    }
+    if (path.includes('/savedfilters/7/delete-preview')) {
+      return Promise.resolve(
+        response({
+          target: { entity: 'saved_filter', id: 7, name: 'New blocks' },
+          can_delete: true,
+        }),
+      );
+    }
+    if (path.includes('/savedfilters')) {
+      return Promise.resolve(
+        response({
+          items: savedItems,
+          total: savedItems.length,
+          last_page: true,
+        }),
+      );
+    }
+    if (path.includes('/blocktemplates')) {
+      return Promise.resolve(
+        response({ items: [{ id: 5, name: 'VM' }], total: 1, last_page: true }),
+      );
+    }
+    return Promise.resolve(response({ items: [], total: 0, last_page: true }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+async function renderPanel(entry = '/scopes/12/blocks') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Probe />
+          <ScopeBlocksPanel
+            infraId={4}
+            job={{ isActive: false } as ScopeJobController}
+            role="Owner"
+            scope={{ id: 12 } as Scope}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  });
+  await act(async () => vi.waitFor(() => expect(client.isFetching()).toBe(0)));
+}
+
+it('selects a saved tab, then moves search edits to a shareable Custom view', async () => {
+  await renderPanel();
+  const tab = [
+    ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  ].find((item) => item.textContent === 'New blocks')!;
+  await act(async () => tab.click());
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&saved_filter=7',
+      expect.anything(),
+    ),
+  );
+  expect(
+    container.querySelector('[data-testid="location"]')?.textContent,
+  ).toContain('saved_filter=7');
+
+  const search = container.querySelector<HTMLInputElement>('input[name="q"]')!;
+  search.value = 'other';
+  await act(async () => search.form?.requestSubmit());
+  expect(container.querySelector('[aria-selected="true"]')?.textContent).toBe(
+    'Custom',
+  );
+  const location =
+    container.querySelector('[data-testid="location"]')?.textContent ?? '';
+  expect(location).toContain('status=new');
+  expect(location).toContain('q=other');
+  expect(location).not.toContain('saved_filter');
+});
+
+it('edits and clears Search in the advanced filter popup', async () => {
+  await renderPanel('/scopes/12/blocks?q=prod&status=new&page=2');
+  await act(async () => {
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Filters'))
+      ?.click();
+  });
+  const search = [
+    ...document.querySelectorAll<HTMLInputElement>('dialog input'),
+  ].find((input) => input.parentElement?.textContent?.includes('Search'))!;
+  expect(search.value).toBe('prod');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set?.call(search, 'staging');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () =>
+    document.querySelector<HTMLFormElement>('dialog form')?.requestSubmit(),
+  );
+  let location =
+    container.querySelector('[data-testid="location"]')?.textContent ?? '';
+  expect(location).toContain('q=staging');
+  expect(location).toContain('status=new');
+  expect(location).not.toContain('page=2');
+
+  await act(async () => {
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Filters'))
+      ?.click();
+  });
+  await act(async () => {
+    [...document.querySelectorAll<HTMLButtonElement>('dialog button')]
+      .find((button) => button.textContent === 'Clear')
+      ?.click();
+  });
+  location =
+    container.querySelector('[data-testid="location"]')?.textContent ?? '';
+  expect(location).not.toContain('q=');
+  expect(location).not.toContain('status=');
+  expect(container.querySelector('[aria-selected="true"]')?.textContent).toBe(
+    'All',
+  );
+});
+
+it('saves a Custom view from the icon beside its tab', async () => {
+  await renderPanel('/scopes/12/blocks?q=other');
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Save Custom filter"]')
+      ?.click(),
+  );
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('dialog input[maxlength="40"]'),
+    ).not.toBeNull(),
+  );
+  const name = document.querySelector<HTMLInputElement>(
+    'dialog input[maxlength="40"]',
+  )!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set?.call(name, 'My view');
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () =>
+    document.querySelector<HTMLFormElement>('dialog form')?.requestSubmit(),
+  );
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/savedfilters',
+      expect.objectContaining({ method: 'POST' }),
+    ),
+  );
+  const body = fetchMock.mock.calls.find(
+    ([path]) => path === '/api/v1/savedfilters',
+  )?.[1]?.body;
+  expect(JSON.parse(String(body))).toMatchObject({
+    name: 'My view',
+    belongs_to_owner: false,
+    weight: 1000,
+    filters: { q: 'other' },
+  });
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('[data-testid="location"]')?.textContent,
+    ).toContain('saved_filter=9'),
+  );
+});
+
+it('opens delete preview without selecting the saved tab', async () => {
+  await renderPanel();
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('[aria-label="Delete filter New blocks"]'),
+    ).not.toBeNull(),
+  );
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Delete filter New blocks"]',
+      )
+      ?.click(),
+  );
+  expect(document.querySelector('dialog')?.textContent).toContain(
+    'Delete preview',
+  );
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/savedfilters/7/delete-preview',
+      expect.anything(),
+    ),
+  );
+  expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
+    '',
+  );
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog .icn-button-danger')
+        ?.disabled,
+    ).toBe(false),
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('dialog .icn-button-danger')
+      ?.click(),
+  );
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/savedfilters/7',
+      expect.objectContaining({ method: 'DELETE' }),
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).not.toContain('New blocks'),
+  );
+});
+
+it('applies repeated URL criteria to the blocks API', async () => {
+  await renderPanel(
+    '/scopes/12/blocks?block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
+    expect.anything(),
+  );
+});

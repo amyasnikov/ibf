@@ -144,7 +144,7 @@ func TestQSetMineUsesCaller(t *testing.T) {
 func TestBlockQSetComplexFilters(t *testing.T) {
 	qset := &BlockQSet{}
 	qset.UpdateRaw(map[string][]string{
-		"q": {"network"}, "sort": {"-updated_at"}, "filter": {"12"},
+		"q": {"network"}, "sort": {"-updated_at"}, "saved_filter": {"12"},
 		"values__region": {"eu-central-1", "us-east-1"},
 	})
 	spec := querySpec(t, qset, map[string]any{
