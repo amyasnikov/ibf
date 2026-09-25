@@ -1,12 +1,12 @@
-package customfilter
+package savedfilter
 
 import (
 	"context"
 	"reflect"
 
-	domaincustomfilter "github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	domainsavedfilter "github.com/amyasnikov/iacinator/internal/domain/savedfilter"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service"
@@ -14,13 +14,13 @@ import (
 )
 
 type Service struct {
-	withUoW    withCustomFilterUoW
-	withUoWTX  withCustomFilterUoW
+	withUoW    withSavedFilterUoW
+	withUoWTX  withSavedFilterUoW
 	authorizer *authz.Authorizer
 }
 
 func NewService(
-	withReadUoW, withWriteUoW withCustomFilterUoW,
+	withReadUoW, withWriteUoW withSavedFilterUoW,
 	authorizer *authz.Authorizer,
 ) *Service {
 	return &Service{withUoW: withReadUoW, withUoWTX: withWriteUoW, authorizer: authorizer}
@@ -31,23 +31,23 @@ func (s *Service) ListByScope(
 	caller user.User,
 	scopeID int64,
 	qset repository.QueryOptionSet,
-) (res service.ListContainer[CustomFilter], e error) {
+) (res service.ListContainer[SavedFilter], e error) {
 	opts, err := qset.QueryOptions()
 	if err != nil {
 		return res, err
 	}
 	opts = append(opts, repository.WithScopeID(scopeID))
-	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
+	e = s.withUoW(ctx, func(uow SavedFilterUoW) error {
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx, uow.PermissionRepo(), caller, scopeEntity(scopeID),
 		); err != nil {
 			return err
 		}
-		count, err := uow.CustomFilterRepo().Count(ctx, opts...)
+		count, err := uow.SavedFilterRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.CustomFilterRepo().List(ctx, opts...)
+		list, err := uow.SavedFilterRepo().List(ctx, opts...)
 		if err != nil {
 			return err
 		}
@@ -61,9 +61,9 @@ func (s *Service) GetByID(
 	ctx context.Context,
 	caller user.User,
 	id int64,
-) (res CustomFilter, e error) {
-	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
-		item, err := uow.CustomFilterRepo().GetByID(ctx, id)
+) (res SavedFilter, e error) {
+	e = s.withUoW(ctx, func(uow SavedFilterUoW) error {
+		item, err := uow.SavedFilterRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -83,8 +83,8 @@ func (s *Service) Create(
 	caller user.User,
 	request CreateRequest,
 ) (res CreateResponse, e error) {
-	e = s.withUoWTX(ctx, func(uow CustomFilterUoW) error {
-		filter := domaincustomfilter.CustomFilter{
+	e = s.withUoWTX(ctx, func(uow SavedFilterUoW) error {
+		filter := domainsavedfilter.SavedFilter{
 			Type: request.Type, BoundTo: request.BoundTo, Name: request.Name,
 			BelongsToOwner: request.BelongsToOwner,
 			Weight:         request.Weight, Filters: request.Filters,
@@ -95,7 +95,7 @@ func (s *Service) Create(
 		if err := s.authorizeManage(ctx, uow, caller, filter); err != nil {
 			return err
 		}
-		item, err := uow.CustomFilterRepo().Create(ctx, filter)
+		item, err := uow.SavedFilterRepo().Create(ctx, filter)
 		if err != nil {
 			return err
 		}
@@ -111,8 +111,8 @@ func (s *Service) Update(
 	id int64,
 	request UpdateRequest,
 ) error {
-	return s.withUoWTX(ctx, func(uow CustomFilterUoW) error {
-		item, err := uow.CustomFilterRepo().GetByID(ctx, id)
+	return s.withUoWTX(ctx, func(uow SavedFilterUoW) error {
+		item, err := uow.SavedFilterRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -139,7 +139,7 @@ func (s *Service) Update(
 			changed = true
 		}
 		if !changed {
-			return meta.NewEntityValErrorGeneral("CustomFilter", "no changes to update")
+			return meta.NewEntityValErrorGeneral("SavedFilter", "no changes to update")
 		}
 		if filter.BelongsToOwner {
 			if err := s.authorizer.RequireOwner(
@@ -151,20 +151,20 @@ func (s *Service) Update(
 		if err := filter.Validate(); err != nil {
 			return err
 		}
-		return uow.CustomFilterRepo().Update(ctx, filter)
+		return uow.SavedFilterRepo().Update(ctx, filter)
 	})
 }
 
 func (s *Service) Delete(ctx context.Context, caller user.User, id int64) error {
-	return s.withUoWTX(ctx, func(uow CustomFilterUoW) error {
-		item, err := uow.CustomFilterRepo().GetByID(ctx, id)
+	return s.withUoWTX(ctx, func(uow SavedFilterUoW) error {
+		item, err := uow.SavedFilterRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
 		if err := s.authorizeManage(ctx, uow, caller, item.Obj); err != nil {
 			return err
 		}
-		return uow.CustomFilterRepo().Delete(ctx, id)
+		return uow.SavedFilterRepo().Delete(ctx, id)
 	})
 }
 
@@ -173,8 +173,8 @@ func (s *Service) DeletePreview(
 	caller user.User,
 	id int64,
 ) (res meta.DeletePreview, e error) {
-	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
-		item, err := uow.CustomFilterRepo().GetByID(ctx, id)
+	e = s.withUoW(ctx, func(uow SavedFilterUoW) error {
+		item, err := uow.SavedFilterRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -182,7 +182,7 @@ func (s *Service) DeletePreview(
 			return err
 		}
 		res = meta.NewDeletePreview(meta.DeletePreviewTarget{
-			Entity: meta.EntityTypeCustomFilter, ID: item.Obj.ID, Name: item.Obj.Name,
+			Entity: meta.EntityTypeSavedFilter, ID: item.Obj.ID, Name: item.Obj.Name,
 		}, meta.NewDeletePreviewImpact(nil, nil))
 		return nil
 	})
@@ -191,9 +191,9 @@ func (s *Service) DeletePreview(
 
 func (s *Service) authorizeManage(
 	ctx context.Context,
-	uow CustomFilterUoW,
+	uow SavedFilterUoW,
 	caller user.User,
-	filter domaincustomfilter.CustomFilter,
+	filter domainsavedfilter.SavedFilter,
 ) error {
 	if filter.BelongsToOwner {
 		return s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, scopeEntity(filter.BoundTo))
@@ -205,16 +205,16 @@ func scopeEntity(id int64) domaininfra.InfraScope {
 	return domaininfra.InfraScope{ID: id}
 }
 
-func mapFilters(items []meta.WithMeta[domaincustomfilter.CustomFilter]) []CustomFilter {
-	result := make([]CustomFilter, 0, len(items))
+func mapFilters(items []meta.WithMeta[domainsavedfilter.SavedFilter]) []SavedFilter {
+	result := make([]SavedFilter, 0, len(items))
 	for _, item := range items {
 		result = append(result, mapFilter(item))
 	}
 	return result
 }
 
-func mapFilter(item meta.WithMeta[domaincustomfilter.CustomFilter]) CustomFilter {
-	return CustomFilter{
+func mapFilter(item meta.WithMeta[domainsavedfilter.SavedFilter]) SavedFilter {
+	return SavedFilter{
 		ID: item.Obj.ID, Type: item.Obj.Type, BoundTo: item.Obj.BoundTo, Name: item.Obj.Name,
 		BelongsToOwner: item.Obj.BelongsToOwner, Weight: item.Obj.Weight, Filters: item.Obj.Filters,
 		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,

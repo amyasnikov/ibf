@@ -14,7 +14,7 @@ const (
 type QueryOptionSet interface {
 	Update(map[string]any)
 	QueryOptions() ([]QueryOption, error)
-	CustomFilterID() int64
+	SavedFilterID() int64
 }
 
 type Filter struct {

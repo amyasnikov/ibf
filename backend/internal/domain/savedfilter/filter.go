@@ -1,14 +1,14 @@
-package customfilter
+package savedfilter
 
 import "github.com/amyasnikov/iacinator/internal/domain/meta"
 
-type CustomFilterType string
+type SavedFilterType string
 
-const BlockCustomFilterType CustomFilterType = "block"
+const BlockSavedFilterType SavedFilterType = "block"
 
-type CustomFilter struct {
+type SavedFilter struct {
 	ID             int64
-	Type           CustomFilterType
+	Type           SavedFilterType
 	BoundTo        int64
 	Name           string
 	BelongsToOwner bool
@@ -16,10 +16,10 @@ type CustomFilter struct {
 	Filters        map[string]any
 }
 
-func (f CustomFilter) Validate() error {
-	errs := meta.NewEntityValidationError("CustomFilter")
+func (f SavedFilter) Validate() error {
+	errs := meta.NewEntityValidationError("SavedFilter")
 	switch f.Type {
-	case BlockCustomFilterType:
+	case BlockSavedFilterType:
 		if f.BoundTo <= 0 {
 			errs.AddError(meta.NewFieldError("bound_to", "must be greater than 0"))
 		}

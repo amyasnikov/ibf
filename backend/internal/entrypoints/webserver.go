@@ -24,11 +24,11 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/authz"
 	svcblock "github.com/amyasnikov/iacinator/internal/service/block"
-	svccustomfilter "github.com/amyasnikov/iacinator/internal/service/customfilter"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
+	svcsavedfilter "github.com/amyasnikov/iacinator/internal/service/savedfilter"
 	"github.com/amyasnikov/iacinator/internal/webui"
 
 	"log/slog"
@@ -98,7 +98,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	c.addSettings(protected, pool, authorizer)
 	c.addInfras(protected, pool, authorizer)
 	c.addInfraScopes(protected, pool, riverClient, authorizer)
-	c.addCustomFilters(protected, pool, authorizer)
+	c.addSavedFilters(protected, pool, authorizer)
 	c.addProviderTypes(protected, pool, riverClient, authorizer)
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
@@ -275,19 +275,19 @@ func (c WebServerConfig) addInfraScopes(
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addCustomFilters(
+func (c WebServerConfig) addSavedFilters(
 	r gin.IRouter,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
-	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svccustomfilter.CustomFilterUoW {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcsavedfilter.SavedFilterUoW {
 		return db.NewPgUoW(conn)
 	})
-	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svccustomfilter.CustomFilterUoW {
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcsavedfilter.SavedFilterUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := svccustomfilter.NewService(withReadUoW, withWriteUoW, authorizer)
-	rest.NewCustomFilterController(svc).Register(r)
+	svc := svcsavedfilter.NewService(withReadUoW, withWriteUoW, authorizer)
+	rest.NewSavedFilterController(svc).Register(r)
 }
 
 func (c WebServerConfig) addProviders(

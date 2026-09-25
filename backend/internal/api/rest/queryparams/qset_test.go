@@ -83,7 +83,7 @@ func TestQSetContracts(t *testing.T) {
 		},
 		{"block templates", &BlockTemplateQSet{}, map[string]any{"q": "network", "sort": "-name", "name": "network"},
 			[]string{"name"}, "-name", &repository.Filter{Field: "name", Op: repository.OpEq, Value: "network"}},
-		{"custom filters", &CustomFilterQSet{}, map[string]any{"unknown": "ignored"}, nil, "", nil},
+		{"saved filters", &SavedFilterQSet{}, map[string]any{"unknown": "ignored"}, nil, "", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -154,9 +154,9 @@ func TestBlockQSetComplexFilters(t *testing.T) {
 		"requires_validation": false,
 		"values__tier":        "dev",
 	})
-	if qset.CustomFilterID() != 12 || !slices.Equal(spec.OrderBy, []string{"-updated_at"}) ||
+	if qset.SavedFilterID() != 12 || !slices.Equal(spec.OrderBy, []string{"-updated_at"}) ||
 		spec.Search == nil || spec.Search.Value != "network" {
-		t.Fatalf("base query/filter ID: %#v, %d", spec, qset.CustomFilterID())
+		t.Fatalf("base query/filter ID: %#v, %d", spec, qset.SavedFilterID())
 	}
 	wantFilters := []repository.Filter{
 		{Field: "block_template_id", Op: repository.OpIn, Value: []int64{7, 8}},

@@ -13,20 +13,20 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	"github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/savedfilter"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 )
 
-type CustomFilterRepository struct {
+type SavedFilterRepository struct {
 	db *connProxy
 }
 
-func (r *CustomFilterRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+func (r *SavedFilterRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(psql.F("count", psql.Raw("*"))),
-		sm.From("custom_filters AS cf"),
+		sm.From("saved_filters AS cf"),
 	)
 	applyFiltersAndSearch(q, spec, "cf")
 	query, args, err := bob.Build(ctx, q)
@@ -40,10 +40,10 @@ func (r *CustomFilterRepository) Count(ctx context.Context, opts ...repository.Q
 	return count, nil
 }
 
-func (r *CustomFilterRepository) List(
+func (r *SavedFilterRepository) List(
 	ctx context.Context,
 	opts ...repository.QueryOption,
-) (repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]], error) {
+) (repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
 		sm.Columns(
@@ -56,82 +56,82 @@ func (r *CustomFilterRepository) List(
 			"cf.created_at",
 			"cf.updated_at",
 		),
-		sm.From("custom_filters AS cf"),
+		sm.From("saved_filters AS cf"),
 	)
 	applyFiltersAndSearch(q, spec, "cf")
 	applyOrder(q, []string{"weight", "name"}, "", "cf")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+		return repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+		return repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]]{}, err
 	}
 	defer rows.Close()
 
-	items := []meta.WithMeta[customfilter.CustomFilter]{}
+	items := []meta.WithMeta[savedfilter.SavedFilter]{}
 	for rows.Next() {
-		item, err := scanCustomFilter(rows)
+		item, err := scanSavedFilter(rows)
 		if err != nil {
-			return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+			return repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]]{}, err
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{}, err
+		return repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]]{}, err
 	}
-	return repository.PaginatedList[meta.WithMeta[customfilter.CustomFilter]]{
+	return repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]]{
 		Page: spec.Page, PageSize: spec.PageSize, Items: items,
 	}, nil
 }
 
-func (r *CustomFilterRepository) GetByID(
+func (r *SavedFilterRepository) GetByID(
 	ctx context.Context,
 	id int64,
-) (meta.WithMeta[customfilter.CustomFilter], error) {
+) (meta.WithMeta[savedfilter.SavedFilter], error) {
 	row := r.db.getExec().QueryRow(ctx,
 		`SELECT cf.id, cf.scope_id, cf.name, cf.belongs_to_owner,
 		        cf.weight, cf.filters, cf.created_at, cf.updated_at
-		 FROM custom_filters cf
+		 FROM saved_filters cf
 		 WHERE cf.id = $1 AND cf.scope_id IS NOT NULL`,
 		id,
 	)
-	return scanCustomFilter(row)
+	return scanSavedFilter(row)
 }
 
-func (r *CustomFilterRepository) Create(
+func (r *SavedFilterRepository) Create(
 	ctx context.Context,
-	filter customfilter.CustomFilter,
-) (meta.WithMeta[customfilter.CustomFilter], error) {
-	scopeID, err := customFilterScopeID(filter)
+	filter savedfilter.SavedFilter,
+) (meta.WithMeta[savedfilter.SavedFilter], error) {
+	scopeID, err := savedFilterScopeID(filter)
 	if err != nil {
-		return meta.WithMeta[customfilter.CustomFilter]{}, err
+		return meta.WithMeta[savedfilter.SavedFilter]{}, err
 	}
 	filtersJSON, err := json.Marshal(filter.Filters)
 	if err != nil {
-		return meta.WithMeta[customfilter.CustomFilter]{}, err
+		return meta.WithMeta[savedfilter.SavedFilter]{}, err
 	}
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO custom_filters (scope_id, name, belongs_to_owner, weight, filters)
+		`INSERT INTO saved_filters (scope_id, name, belongs_to_owner, weight, filters)
 		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
 		scopeID, filter.Name, filter.BelongsToOwner, filter.Weight, filtersJSON,
 	)
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(&filter.ID, &createdAt, &updatedAt); err != nil {
-		if duplicate := mapCustomFilterDuplicate(err, filter); duplicate != nil {
-			return meta.WithMeta[customfilter.CustomFilter]{}, duplicate
+		if duplicate := mapSavedFilterDuplicate(err, filter); duplicate != nil {
+			return meta.WithMeta[savedfilter.SavedFilter]{}, duplicate
 		}
-		return meta.WithMeta[customfilter.CustomFilter]{}, err
+		return meta.WithMeta[savedfilter.SavedFilter]{}, err
 	}
 	return meta.NewMeta(filter, createdAt, updatedAt), nil
 }
 
-func (r *CustomFilterRepository) Update(
+func (r *SavedFilterRepository) Update(
 	ctx context.Context,
-	filter customfilter.CustomFilter,
+	filter savedfilter.SavedFilter,
 ) error {
 	filtersJSON, err := json.Marshal(filter.Filters)
 	if err != nil {
@@ -139,13 +139,13 @@ func (r *CustomFilterRepository) Update(
 	}
 	cmd, err := r.db.getExec().Exec(
 		ctx,
-		`UPDATE custom_filters
+		`UPDATE saved_filters
 		 SET name = $2, belongs_to_owner = $3, weight = $4, filters = $5, updated_at = DEFAULT
 		 WHERE id = $1 AND scope_id IS NOT NULL`,
 		filter.ID, filter.Name, filter.BelongsToOwner, filter.Weight, filtersJSON,
 	)
 	if err != nil {
-		if duplicate := mapCustomFilterDuplicate(err, filter); duplicate != nil {
+		if duplicate := mapSavedFilterDuplicate(err, filter); duplicate != nil {
 			return duplicate
 		}
 		return err
@@ -156,8 +156,8 @@ func (r *CustomFilterRepository) Update(
 	return nil
 }
 
-func (r *CustomFilterRepository) Delete(ctx context.Context, id int64) error {
-	cmd, err := r.db.getExec().Exec(ctx, "DELETE FROM custom_filters WHERE id = $1 AND scope_id IS NOT NULL", id)
+func (r *SavedFilterRepository) Delete(ctx context.Context, id int64) error {
+	cmd, err := r.db.getExec().Exec(ctx, "DELETE FROM saved_filters WHERE id = $1 AND scope_id IS NOT NULL", id)
 	if err != nil {
 		return err
 	}
@@ -167,8 +167,8 @@ func (r *CustomFilterRepository) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func scanCustomFilter(row scannable) (meta.WithMeta[customfilter.CustomFilter], error) {
-	var filter customfilter.CustomFilter
+func scanSavedFilter(row scannable) (meta.WithMeta[savedfilter.SavedFilter], error) {
+	var filter savedfilter.SavedFilter
 	var filtersJSON []byte
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
@@ -176,31 +176,31 @@ func scanCustomFilter(row scannable) (meta.WithMeta[customfilter.CustomFilter], 
 		&filter.Weight, &filtersJSON, &createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return meta.WithMeta[customfilter.CustomFilter]{}, repository.ErrNotFound
+			return meta.WithMeta[savedfilter.SavedFilter]{}, repository.ErrNotFound
 		}
-		return meta.WithMeta[customfilter.CustomFilter]{}, err
+		return meta.WithMeta[savedfilter.SavedFilter]{}, err
 	}
 	if err := json.Unmarshal(filtersJSON, &filter.Filters); err != nil {
-		return meta.WithMeta[customfilter.CustomFilter]{}, err
+		return meta.WithMeta[savedfilter.SavedFilter]{}, err
 	}
-	filter.Type = customfilter.BlockCustomFilterType
+	filter.Type = savedfilter.BlockSavedFilterType
 	return meta.NewMeta(filter, createdAt, updatedAt), nil
 }
 
-func customFilterScopeID(filter customfilter.CustomFilter) (int64, error) {
-	if filter.Type != customfilter.BlockCustomFilterType {
-		return 0, fmt.Errorf("unsupported custom filter type %q", filter.Type)
+func savedFilterScopeID(filter savedfilter.SavedFilter) (int64, error) {
+	if filter.Type != savedfilter.BlockSavedFilterType {
+		return 0, fmt.Errorf("unsupported saved filter type %q", filter.Type)
 	}
 	return filter.BoundTo, nil
 }
 
-func mapCustomFilterDuplicate(err error, filter customfilter.CustomFilter) error {
+func mapSavedFilterDuplicate(err error, filter savedfilter.SavedFilter) error {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
 	if !ok || pgErr.Code != "23505" ||
-		pgErr.ConstraintName != "custom_filters_scope_name_uniq" {
+		pgErr.ConstraintName != "saved_filters_scope_name_uniq" {
 		return nil
 	}
-	return meta.NewDuplicateFieldError("CustomFilter", map[string]string{
+	return meta.NewDuplicateFieldError("SavedFilter", map[string]string{
 		"Name": filter.Name,
 	})
 }

@@ -109,8 +109,8 @@ func (u *PgUoW) BlockRepo() repository.BlockRepository {
 	}
 }
 
-func (u *PgUoW) CustomFilterRepo() repository.CustomFilterRepository {
-	return &CustomFilterRepository{db: u.proxy}
+func (u *PgUoW) SavedFilterRepo() repository.SavedFilterRepository {
+	return &SavedFilterRepository{db: u.proxy}
 }
 
 func (u *PgUoW) JobRepo() repository.JobRepository {

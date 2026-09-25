@@ -58,7 +58,7 @@ func (s *baseQSet) getRawValues() map[string][]string {
 	return s.rawValues
 }
 
-func (s *baseQSet) CustomFilterID() int64 {
+func (s *baseQSet) SavedFilterID() int64 {
 	raw, ok := s.rawValues["filter"]
 	if !ok || len(raw) == 0 {
 		return 0
@@ -247,10 +247,10 @@ func (s *BlockQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return opts, nil
 }
 
-type CustomFilterQSet struct {
+type SavedFilterQSet struct {
 	baseQSet
 }
 
-func (s *CustomFilterQSet) QueryOptions() ([]repository.QueryOption, error) {
+func (s *SavedFilterQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return parseAndExtract(s, nil)
 }

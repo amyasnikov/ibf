@@ -188,7 +188,7 @@ CREATE TABLE blocks (
     CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name)
 );
 
-CREATE TABLE custom_filters (
+CREATE TABLE saved_filters (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(40) NOT NULL,
     scope_id BIGINT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
@@ -197,11 +197,11 @@ CREATE TABLE custom_filters (
     filters JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT custom_filters_scope_name_uniq UNIQUE (scope_id, name)
+    CONSTRAINT saved_filters_scope_name_uniq UNIQUE (scope_id, name)
 );
 
-CREATE INDEX custom_filters_scope_weight_name_idx
-    ON custom_filters (scope_id, weight, name);
+CREATE INDEX saved_filters_scope_weight_name_idx
+    ON saved_filters (scope_id, weight, name);
 
 CREATE TABLE dynamic_relations (
     id BIGSERIAL PRIMARY KEY,

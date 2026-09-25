@@ -29,7 +29,7 @@ type BlockUoW interface {
 	ProviderRepo() repository.ProviderRepository
 	InfraScopeRepo() repository.InfraScopeRepository
 	JobRepo() repository.JobRepository
-	CustomFilterRepo() repository.CustomFilterRepository
+	SavedFilterRepo() repository.SavedFilterRepository
 }
 
 type withBlockUoW func(context.Context, func(BlockUoW) error) error

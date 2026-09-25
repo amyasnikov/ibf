@@ -34,7 +34,7 @@ type BlockAPISuite struct {
 
 func (s *BlockAPISuite) SetupTest() {
 	s.TruncateTables(
-		"custom_filters",
+		"saved_filters",
 		"dynamic_relations",
 		"blocks",
 		"block_templates",
@@ -333,7 +333,7 @@ func (s *BlockAPISuite) TestListBlocksBySavedFilter() {
 	euDevID := s.createBlockViaRepo(ctx, "eu-dev", tmpl, map[string]any{"region": "eu-central-1", "tier": "dev"})
 	usDevID := s.createBlockViaRepo(ctx, "us-dev", tmpl, map[string]any{"region": "us-east-1", "tier": "dev"})
 
-	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID, "name": "dev regions",
 		"belongs_to_owner": true, "weight": 0,
 		"filters": map[string]any{

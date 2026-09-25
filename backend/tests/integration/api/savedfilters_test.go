@@ -14,13 +14,13 @@ import (
 	"github.com/amyasnikov/iacinator/tests/integration/helpers"
 )
 
-type CustomFilterAPISuite struct {
+type SavedFilterAPISuite struct {
 	helpers.APISuite
 	http    httpHelpers
 	scopeID int64
 }
 
-type customFilterResponse struct {
+type savedFilterResponse struct {
 	ID             int64           `json:"id"`
 	Type           string          `json:"type"`
 	BoundTo        int64           `json:"bound_to"`
@@ -30,8 +30,8 @@ type customFilterResponse struct {
 	Filters        json.RawMessage `json:"filters"`
 }
 
-func (s *CustomFilterAPISuite) SetupTest() {
-	s.TruncateTables("custom_filters", "infra_scopes", "infras", "teams")
+func (s *SavedFilterAPISuite) SetupTest() {
+	s.TruncateTables("saved_filters", "infra_scopes", "infras", "teams")
 	var teamID, infraID int64
 	s.Require().NoError(s.Pool.QueryRow(s.Ctx,
 		`INSERT INTO teams (short_name, full_name) VALUES ('OWN', 'Owner') RETURNING id`,
@@ -47,15 +47,15 @@ func (s *CustomFilterAPISuite) SetupTest() {
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
-func (s *CustomFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
+func (s *SavedFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 	zetaID := s.createFilter("zeta", true, 5)
 	alphaID := s.createFilter("alpha", true, 5)
 	s.createFilter("consumer", false, 1000)
 
-	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d/customfilters?page=1&size=2", s.scopeID))
+	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d/savedfilters?page=1&size=2", s.scopeID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
-	var page listResponse[customFilterResponse]
+	var page listResponse[savedFilterResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&page))
 	s.Equal(3, page.Total)
 	s.False(page.LastPage)
@@ -67,7 +67,7 @@ func (s *CustomFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 	s.Equal(s.scopeID, got.BoundTo)
 	s.JSONEq(`{"status":"new"}`, string(got.Filters))
 
-	resp = s.http.patchJSON(fmt.Sprintf("/api/v1/customfilters/%d", alphaID), map[string]any{
+	resp = s.http.patchJSON(fmt.Sprintf("/api/v1/savedfilters/%d", alphaID), map[string]any{
 		"name": "changed", "belongs_to_owner": false, "weight": 1001,
 		"filters": map[string]any{"status": "changed"},
 	})
@@ -79,33 +79,33 @@ func (s *CustomFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 	s.Equal(uint16(1001), got.Weight)
 	s.JSONEq(`{"status":"changed"}`, string(got.Filters))
 
-	resp = s.http.get(fmt.Sprintf("/api/v1/customfilters/%d/delete-preview", alphaID))
+	resp = s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d/delete-preview", alphaID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 	var preview meta.DeletePreview
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&preview))
 	s.True(preview.CanDelete)
-	s.Equal(meta.EntityTypeCustomFilter, preview.Target.Entity)
+	s.Equal(meta.EntityTypeSavedFilter, preview.Target.Entity)
 	s.Zero(preview.PreventingDeletion.Total)
 	s.Zero(preview.CascadeDeleted.Total)
 
-	resp = s.http.delete(fmt.Sprintf("/api/v1/customfilters/%d", zetaID))
+	resp = s.http.delete(fmt.Sprintf("/api/v1/savedfilters/%d", zetaID))
 	resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
-	resp = s.http.get(fmt.Sprintf("/api/v1/customfilters/%d", zetaID))
+	resp = s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d", zetaID))
 	resp.Body.Close()
 	s.Equal(http.StatusNotFound, resp.StatusCode)
 }
 
-func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
-	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+func (s *SavedFilterAPISuite) TestCreateValidationAndDuplicateName() {
+	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
 		"type": "block", "name": "unbound", "belongs_to_owner": true, "weight": 0,
 		"filters": map[string]any{"status": "new"},
 	})
 	resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 
-	resp = s.http.postJSON("/api/v1/customfilters", map[string]any{
+	resp = s.http.postJSON("/api/v1/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": "bad", "belongs_to_owner": true, "weight": 0, "filters": []any{},
 	})
@@ -113,7 +113,7 @@ func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 
 	s.createFilter("same", true, 0)
-	resp = s.http.postJSON("/api/v1/customfilters", map[string]any{
+	resp = s.http.postJSON("/api/v1/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": "same", "belongs_to_owner": true, "weight": 1,
 		"filters": map[string]any{"status": "changed"},
@@ -127,8 +127,8 @@ func (s *CustomFilterAPISuite) TestCreateValidationAndDuplicateName() {
 	s.Equal("name", apiErr.Extra.FieldErrors[len(apiErr.Extra.FieldErrors)-1].FieldName)
 }
 
-func (s *CustomFilterAPISuite) createFilter(name string, owner bool, weight uint16) int64 {
-	resp := s.http.postJSON("/api/v1/customfilters", map[string]any{
+func (s *SavedFilterAPISuite) createFilter(name string, owner bool, weight uint16) int64 {
+	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": name, "belongs_to_owner": owner, "weight": weight,
 		"filters": map[string]any{"status": "new"},
@@ -142,15 +142,15 @@ func (s *CustomFilterAPISuite) createFilter(name string, owner bool, weight uint
 	return created.ID
 }
 
-func (s *CustomFilterAPISuite) fetchFilter(id int64) customFilterResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/customfilters/%d", id))
+func (s *SavedFilterAPISuite) fetchFilter(id int64) savedFilterResponse {
+	resp := s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d", id))
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
-	var filter customFilterResponse
+	var filter savedFilterResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&filter))
 	return filter
 }
 
-func TestCustomFilterAPISuite(t *testing.T) {
-	suite.Run(t, new(CustomFilterAPISuite))
+func TestSavedFilterAPISuite(t *testing.T) {
+	suite.Run(t, new(SavedFilterAPISuite))
 }

@@ -9,9 +9,9 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/iacinator/internal/domain/savedfilter"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
 	"github.com/amyasnikov/iacinator/internal/ports/api"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
@@ -42,21 +42,21 @@ func NewBlockService(
 	}
 }
 
-func (s *BlockService) resolveCustomFilter(
+func (s *BlockService) resolveSavedFilter(
 	ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, scopeID int64,
 ) error {
-	filterID := qset.CustomFilterID()
+	filterID := qset.SavedFilterID()
 	if filterID == 0 {
 		return nil
 	}
-	filter, err := uow.CustomFilterRepo().GetByID(ctx, filterID)
+	filter, err := uow.SavedFilterRepo().GetByID(ctx, filterID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if filter.Obj.BoundTo != scopeID || filter.Obj.Type != customfilter.BlockCustomFilterType {
+	if filter.Obj.BoundTo != scopeID || filter.Obj.Type != savedfilter.BlockSavedFilterType {
 		return nil // ignore inapropriate filter
 	}
 	qset.Update(filter.Obj.Filters)
@@ -79,7 +79,7 @@ func (s *BlockService) List(
 		); err != nil {
 			return err
 		}
-		if err := s.resolveCustomFilter(ctx, uow, qset, scopeID); err != nil {
+		if err := s.resolveSavedFilter(ctx, uow, qset, scopeID); err != nil {
 			return err
 		}
 		opts, err := qset.QueryOptions()

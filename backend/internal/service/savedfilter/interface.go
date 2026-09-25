@@ -1,4 +1,4 @@
-package customfilter
+package savedfilter
 
 import (
 	"context"
@@ -7,10 +7,10 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service"
 )
 
-type CustomFilterUoW interface {
+type SavedFilterUoW interface {
 	service.BaseUoW
-	CustomFilterRepo() repository.CustomFilterRepository
+	SavedFilterRepo() repository.SavedFilterRepository
 	PermissionRepo() repository.PermissionRepository
 }
 
-type withCustomFilterUoW func(context.Context, func(CustomFilterUoW) error) error
+type withSavedFilterUoW func(context.Context, func(SavedFilterUoW) error) error

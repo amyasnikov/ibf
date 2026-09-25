@@ -7,11 +7,11 @@ import (
 	"github.com/amyasnikov/iacinator/internal/service"
 	"github.com/amyasnikov/iacinator/internal/service/auth"
 	"github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/customfilter"
 	"github.com/amyasnikov/iacinator/internal/service/data"
 	"github.com/amyasnikov/iacinator/internal/service/infra"
 	"github.com/amyasnikov/iacinator/internal/service/jobs"
 	"github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/iacinator/internal/service/savedfilter"
 )
 
 //go:embed swagger.json
@@ -28,6 +28,6 @@ type ProviderTypeListResponse = service.ListContainer[provider.ProviderTypeBrief
 type ProviderListResponse = service.ListContainer[provider.ProviderBrief]
 type BlockTemplateListResponse = service.ListContainer[block.BlockTemplateBrief]
 type BlockListResponse = service.ListContainer[block.BlockBrief]
-type CustomFilterListResponse = service.ListContainer[customfilter.CustomFilter]
+type SavedFilterListResponse = service.ListContainer[savedfilter.SavedFilter]
 type DeletePreviewResponse = meta.DeletePreview
 type JobResponse = jobs.Job
