@@ -17,6 +17,7 @@ import type {
   ScopeUpdate,
   SavedFilter,
   SavedFilterCreate,
+  SavedFilterUpdate,
   SavedFilterList,
 } from '../../api/types';
 
@@ -156,6 +157,13 @@ export function createSavedFilter(
   body: SavedFilterCreate,
 ): Promise<{ id: number }> {
   return postJson('/savedfilters', body);
+}
+
+export function updateSavedFilter(
+  id: number,
+  body: SavedFilterUpdate,
+): Promise<unknown> {
+  return patchJson(`/savedfilters/${id}`, body);
 }
 
 export function createBlock(

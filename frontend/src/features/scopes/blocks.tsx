@@ -705,6 +705,7 @@ export function ScopeBlocksPanel({
   const [deletingFilter, setDeletingFilter] = useState<number>();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [editingFilterId, setEditingFilterId] = useState<number>();
   const scopeId = scope.id!;
   const page = positiveInteger(searchParams.get('page')) ?? 1;
   const size = positiveInteger(searchParams.get('size')) ?? 50;
@@ -714,6 +715,9 @@ export function ScopeBlocksPanel({
     queryFn: () => listSavedFilters(scopeId),
     retry: false,
   });
+  const editingFilter = savedFilters.data?.find(
+    (item) => item.id === editingFilterId,
+  );
   const activeSaved = savedFilters.data?.find(
     (filter) => filter.id === savedFilterId,
   );
@@ -987,6 +991,7 @@ export function ScopeBlocksPanel({
           onAdd={() => setSaveOpen(true)}
           onSaveCustom={() => setSaveOpen(true)}
           onDelete={setDeletingFilter}
+          onEdit={setEditingFilterId}
           onSelect={selectFilterTab}
         />
         <SearchForm
@@ -1071,15 +1076,21 @@ export function ScopeBlocksPanel({
           title="Filter blocks"
         />
       ) : null}
-      {saveOpen ? (
+      {saveOpen || editingFilter ? (
         <SaveBlockFilterDialog
           canOwn={canManage(role)}
+          canEdit={!editingFilter?.belongs_to_owner || canManage(role)}
+          filter={editingFilter}
           criteria={criteria}
           infraId={infraId}
-          onClose={() => setSaveOpen(false)}
+          onClose={() => {
+            setSaveOpen(false);
+            setEditingFilterId(undefined);
+          }}
           onSaved={(id) => {
             setSaveOpen(false);
-            selectFilterTab(id);
+            setEditingFilterId(undefined);
+            if (!editingFilter) selectFilterTab(id);
           }}
           q={q}
           scopeId={scopeId}

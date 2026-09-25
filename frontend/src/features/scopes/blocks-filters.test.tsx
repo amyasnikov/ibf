@@ -21,6 +21,7 @@ import {
 import type { Scope } from '../../api/types';
 import { ScopeBlocksPanel } from './blocks';
 import type { ScopeJobController } from './job-controller';
+import type { ScopeRole } from './model';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -71,6 +72,10 @@ beforeEach(() => {
     },
   ];
   fetchMock = vi.fn((path: string, init?: RequestInit) => {
+    if (path.includes('/savedfilters/7') && init?.method === 'PATCH') {
+      savedItems[0] = { ...savedItems[0], ...JSON.parse(String(init.body)) };
+      return Promise.resolve(response({ message: 'updated' }));
+    }
     if (path.includes('/savedfilters/7') && init?.method === 'DELETE') {
       savedItems = savedItems.filter((item) => item.id !== 7);
       return Promise.resolve(response(undefined));
@@ -117,7 +122,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderPanel(entry = '/scopes/12/blocks') {
+async function renderPanel(
+  entry = '/scopes/12/blocks',
+  role: ScopeRole = 'Owner',
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -129,7 +137,7 @@ async function renderPanel(entry = '/scopes/12/blocks') {
           <ScopeBlocksPanel
             infraId={4}
             job={{ isActive: false } as ScopeJobController}
-            role="Owner"
+            role={role}
             scope={{ id: 12 } as Scope}
           />
         </MemoryRouter>
@@ -261,8 +269,91 @@ it('saves a Custom view from the icon beside its tab', async () => {
   );
 });
 
-it('opens delete preview without selecting the saved tab', async () => {
-  await renderPanel();
+it('opens and updates the active saved filter', async () => {
+  await renderPanel('/scopes/12/blocks?saved_filter=7');
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="View or edit filter New blocks"]',
+      )
+      ?.click(),
+  );
+  expect(document.querySelector('dialog h2')?.textContent).toBe(
+    'Edit saved filter',
+  );
+  const name = document.querySelector<HTMLInputElement>(
+    'dialog input[maxlength="40"]',
+  )!;
+  expect(name.value).toBe('New blocks');
+  const search = [
+    ...document.querySelectorAll<HTMLInputElement>('dialog input'),
+  ].find((input) => input.parentElement?.textContent?.includes('Search'))!;
+  expect(search.value).toBe('prod');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set?.call(name, 'Updated blocks');
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () =>
+    document.querySelector<HTMLFormElement>('dialog form')?.requestSubmit(),
+  );
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/savedfilters/7',
+      expect.objectContaining({ method: 'PATCH' }),
+    ),
+  );
+  const body = fetchMock.mock.calls.find(
+    ([path, init]) =>
+      path === '/api/v1/savedfilters/7' && init?.method === 'PATCH',
+  )?.[1]?.body;
+  expect(JSON.parse(String(body))).toMatchObject({
+    name: 'Updated blocks',
+    filters: { status: 'new', q: 'prod' },
+  });
+  await vi.waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+  expect(
+    container.querySelector('[data-testid="location"]')?.textContent,
+  ).toContain('saved_filter=7');
+});
+
+it('shows an owner filter without edit or delete access for a consumer', async () => {
+  savedItems[0] = { ...savedItems[0], belongs_to_owner: true, weight: 0 };
+  await renderPanel('/scopes/12/blocks?saved_filter=7', 'Customer');
+  expect(
+    container.querySelector('[aria-label="Delete filter New blocks"]'),
+  ).toBeNull();
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('[aria-label="View or edit filter New blocks"]'),
+    ).not.toBeNull(),
+  );
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="View or edit filter New blocks"]',
+      )
+      ?.click(),
+  );
+  expect(document.querySelector('dialog h2')?.textContent).toBe(
+    'View saved filter',
+  );
+  expect(
+    [...document.querySelectorAll<HTMLSelectElement>('dialog select')].find(
+      (select) => select.parentElement?.textContent?.includes('Ownership'),
+    )?.value,
+  ).toBe('owner');
+  expect(document.querySelector('dialog button[type="submit"]')).toBeNull();
+  expect(
+    document.querySelector<HTMLInputElement>('dialog input[maxlength="40"]')
+      ?.disabled,
+  ).toBe(true);
+});
+
+it('opens delete preview from the active saved tab', async () => {
+  await renderPanel('/scopes/12/blocks?saved_filter=7');
   await vi.waitFor(() =>
     expect(
       container.querySelector('[aria-label="Delete filter New blocks"]'),
@@ -282,7 +373,7 @@ it('opens delete preview without selecting the saved tab', async () => {
     ),
   );
   expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
-    '',
+    '?saved_filter=7',
   );
   await vi.waitFor(() =>
     expect(

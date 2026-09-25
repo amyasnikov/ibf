@@ -2,12 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getApiFieldError } from '../../api/client';
+import type { SavedFilter } from '../../api/types';
 import { Modal } from '../../components/modal';
 import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
-import { createSavedFilter, scopeKeys } from './api';
+import { createSavedFilter, scopeKeys, updateSavedFilter } from './api';
 import {
+  blockFilterKeys,
   blockFilterDraft,
   blockFilterParams,
+  savedBlockParams,
   savedBlockFilters,
 } from './block-filters';
 import { BlockFilterFields } from './block-filter-fields';
@@ -18,6 +21,8 @@ export function SaveBlockFilterDialog({
   infraId,
   scopeId,
   canOwn,
+  filter,
+  canEdit = true,
   onClose,
   onSaved,
 }: {
@@ -26,6 +31,8 @@ export function SaveBlockFilterDialog({
   infraId: number;
   scopeId: number;
   canOwn: boolean;
+  filter?: SavedFilter;
+  canEdit?: boolean;
   onClose: () => void;
   onSaved: (id: number) => void;
 }) {
@@ -33,14 +40,43 @@ export function SaveBlockFilterDialog({
   const [draft, setDraft] = useState(() =>
     blockFilterDraft(criteria, initialQ),
   );
-  const [name, setName] = useState('');
-  const [belongsToOwner, setBelongsToOwner] = useState(false);
-  const [weight, setWeight] = useState(1000);
+  const [name, setName] = useState(filter?.name ?? '');
+  const [belongsToOwner, setBelongsToOwner] = useState(
+    filter?.belongs_to_owner ?? false,
+  );
+  const [weight, setWeight] = useState(filter?.weight ?? 1000);
   const [localError, setLocalError] = useState('');
-  const creation = useMutation({
+  const readOnly = Boolean(filter && !canEdit);
+  const filters = filter
+    ? savedBlockParams(filter.filters ?? {})
+    : new URLSearchParams();
+  for (const key of blockFilterKeys) filters.delete(key);
+  for (const key of [...filters.keys()]) {
+    if (key.startsWith('values__')) filters.delete(key);
+  }
+  filters.delete('q');
+  for (const [key, value] of blockFilterParams(draft))
+    filters.append(key, value);
+  if (draft.search) filters.set('q', draft.search);
+  const unchanged = Boolean(
+    filter &&
+      name.trim() === filter.name &&
+      belongsToOwner === filter.belongs_to_owner &&
+      weight === filter.weight &&
+      JSON.stringify([...filters].sort()) ===
+        JSON.stringify([...savedBlockParams(filter.filters ?? {})].sort()),
+  );
+  const saving = useMutation({
     mutationFn: async () => {
-      const filters = blockFilterParams(draft);
-      if (draft.search) filters.set('q', draft.search);
+      if (filter?.id) {
+        await updateSavedFilter(filter.id, {
+          name: name.trim(),
+          belongs_to_owner: belongsToOwner,
+          weight,
+          filters: savedBlockFilters(filters),
+        });
+        return filter.id;
+      }
       const result = await createSavedFilter({
         type: 'block',
         bound_to: scopeId,
@@ -55,30 +91,44 @@ export function SaveBlockFilterDialog({
       await queryClient.invalidateQueries({
         queryKey: scopeKeys.savedFilters(scopeId),
       });
+      await queryClient.invalidateQueries({
+        queryKey: scopeKeys.blocks(scopeId),
+      });
       onSaved(id);
     },
   });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const filters = blockFilterParams(draft);
+    if (readOnly || unchanged) return;
     if (!name.trim()) return setLocalError('Name is required.');
     if (!filters.size && !draft.search.trim())
       return setLocalError('Add a filter or search query before saving.');
     if (draft.values.some(({ key, value }) => !key.trim() || !value.trim()))
       return setLocalError('Fill both key and value in each value filter.');
     setLocalError('');
-    creation.mutate();
+    saving.mutate();
   }
 
   return (
-    <Modal onClose={onClose} open title="Add saved filter">
+    <Modal
+      onClose={onClose}
+      open
+      title={
+        filter
+          ? readOnly
+            ? 'View saved filter'
+            : 'Edit saved filter'
+          : 'Add saved filter'
+      }
+    >
       <form onSubmit={submit}>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           <label className="block text-sm font-medium">
             Name
             <input
               className="icn-input mt-1 w-full"
+              disabled={readOnly}
               maxLength={40}
               onChange={(event) => setName(event.target.value)}
               required
@@ -86,19 +136,21 @@ export function SaveBlockFilterDialog({
             />
             <FormFieldError
               id="filter-name-error"
-              message={getApiFieldError(creation.error, 'name')}
+              message={getApiFieldError(saving.error, 'name')}
             />
           </label>
           <BlockFilterFields
             draft={draft}
             infraId={infraId}
             onChange={setDraft}
+            readOnly={readOnly}
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               Ownership
               <select
                 className="icn-input mt-1 w-full"
+                disabled={readOnly}
                 onChange={(event) => {
                   const owner = event.target.value === 'owner';
                   setBelongsToOwner(owner);
@@ -107,13 +159,16 @@ export function SaveBlockFilterDialog({
                 value={belongsToOwner ? 'owner' : 'consumer'}
               >
                 <option value="consumer">Scope consumer</option>
-                {canOwn ? <option value="owner">Scope owner</option> : null}
+                {canOwn || belongsToOwner ? (
+                  <option value="owner">Scope owner</option>
+                ) : null}
               </select>
             </label>
             <label className="block text-sm font-medium">
               Order
               <input
                 className="icn-input mt-1 w-full"
+                disabled={readOnly}
                 max={belongsToOwner ? 999 : 1999}
                 min={belongsToOwner ? 0 : 1000}
                 onChange={(event) => setWeight(Number(event.target.value))}
@@ -123,7 +178,7 @@ export function SaveBlockFilterDialog({
               />
               <FormFieldError
                 id="filter-weight-error"
-                message={getApiFieldError(creation.error, 'weight')}
+                message={getApiFieldError(saving.error, 'weight')}
               />
             </label>
           </div>
@@ -132,7 +187,7 @@ export function SaveBlockFilterDialog({
               {localError}
             </p>
           ) : null}
-          {creation.error ? <FormErrorBanner error={creation.error} /> : null}
+          {saving.error ? <FormErrorBanner error={saving.error} /> : null}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 p-5">
           <button
@@ -140,15 +195,17 @@ export function SaveBlockFilterDialog({
             onClick={onClose}
             type="button"
           >
-            Cancel
+            {readOnly ? 'Close' : 'Cancel'}
           </button>
-          <button
-            className="icn-button-primary"
-            disabled={creation.isPending}
-            type="submit"
-          >
-            {creation.isPending ? 'Saving…' : 'Save filter'}
-          </button>
+          {!readOnly ? (
+            <button
+              className="icn-button-primary"
+              disabled={saving.isPending || unchanged}
+              type="submit"
+            >
+              {saving.isPending ? 'Saving…' : 'Save filter'}
+            </button>
+          ) : null}
         </div>
       </form>
     </Modal>

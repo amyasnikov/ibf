@@ -177,8 +177,9 @@ On a scope's Blocks tab, an advanced filter dialog edits search, template, name,
 value criteria. An API-backed multi-choice dropdown selects templates using `block_template__in` for one or more IDs.
 The Name field has is and regex modifiers. Block Values has repeatable Field name and Field value rows.
 Saved filters appear as tabs above the list, ordered by weight and name, with All and an ad-hoc Custom view.
-Each saved tab has a separate delete control; the final + control creates a filter. Editing criteria or search from
-a saved tab creates a Custom view with a save icon beside its tab. The selected view and ad-hoc criteria stay in the
+The active saved tab shows a delete X and a settings icon for viewing or editing its filter; inactive tabs hide these
+icons. The final + control creates a filter. Editing criteria or search from a saved tab creates a Custom view with a
+save icon beside its tab. The selected view and ad-hoc criteria stay in the
 URL. Sorting and page size remain separate table state.
 
 ## Common Detail Behavior

@@ -1,4 +1,4 @@
-import { Plus, Save, X } from 'lucide-react';
+import { Plus, Save, Settings, X } from 'lucide-react';
 
 export type SavedFilterTab = { id: number; name: string; canDelete?: boolean };
 
@@ -10,6 +10,7 @@ export function SavedFilterTabs({
   onAdd,
   onSaveCustom,
   onDelete,
+  onEdit,
 }: {
   items: SavedFilterTab[];
   label: string;
@@ -18,6 +19,7 @@ export function SavedFilterTabs({
   onAdd: () => void;
   onSaveCustom: () => void;
   onDelete: (id: number) => void;
+  onEdit: (id: number) => void;
 }) {
   const tab = (id: number | 'all' | 'custom', label: string) => (
     <button
@@ -45,16 +47,29 @@ export function SavedFilterTabs({
       {items.map((item) => (
         <div className="flex items-stretch" key={item.id} role="presentation">
           {tab(item.id, item.name)}
-          {item.canDelete ? (
-            <button
-              aria-label={`Delete filter ${item.name}`}
-              className="px-1 text-slate-500 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-blue-600"
-              onClick={() => onDelete(item.id)}
-              title={`Delete ${item.name}`}
-              type="button"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
+          {active === item.id ? (
+            <div className="flex flex-col justify-center gap-0.5 pr-1">
+              {item.canDelete ? (
+                <button
+                  aria-label={`Delete filter ${item.name}`}
+                  className="text-slate-500 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+                  onClick={() => onDelete(item.id)}
+                  title={`Delete ${item.name}`}
+                  type="button"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              ) : null}
+              <button
+                aria-label={`View or edit filter ${item.name}`}
+                className="text-slate-500 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+                onClick={() => onEdit(item.id)}
+                title={`View or edit ${item.name}`}
+                type="button"
+              >
+                <Settings aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
           ) : null}
         </div>
       ))}

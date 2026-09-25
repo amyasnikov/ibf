@@ -44,26 +44,48 @@ afterEach(() => {
   container.remove();
 });
 
-it('keeps each tab and its delete button as separate actions', () => {
+it('shows edit and delete actions only on the active saved tab', () => {
   const select = vi.fn();
   const remove = vi.fn();
+  const edit = vi.fn();
   const add = vi.fn();
   const save = vi.fn();
+  const render = (active: number | 'custom') =>
+    act(() =>
+      root.render(
+        <SavedFilterTabs
+          active={active}
+          label="Filters"
+          items={[{ id: 7, name: 'Production', canDelete: true }]}
+          onAdd={add}
+          onSaveCustom={save}
+          onDelete={remove}
+          onEdit={edit}
+          onSelect={select}
+        />,
+      ),
+    );
+  render('custom');
+  expect(
+    container.querySelector('[aria-label="Delete filter Production"]'),
+  ).toBeNull();
+  expect(
+    container.querySelector('[aria-label="View or edit filter Production"]'),
+  ).toBeNull();
   act(() =>
-    root.render(
-      <SavedFilterTabs
-        active="custom"
-        label="Filters"
-        items={[{ id: 7, name: 'Production', canDelete: true }]}
-        onAdd={add}
-        onSaveCustom={save}
-        onDelete={remove}
-        onSelect={select}
-      />,
-    ),
+    [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((tab) => tab.textContent === 'Production')
+      ?.click(),
   );
-  const buttons = container.querySelectorAll<HTMLButtonElement>('button');
-  act(() => buttons[1].click());
+  act(() =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Save Custom filter"]')
+      ?.click(),
+  );
+  render(7);
+  expect(
+    container.querySelector('[aria-label="Save Custom filter"]'),
+  ).toBeNull();
   act(() =>
     container
       .querySelector<HTMLButtonElement>(
@@ -73,21 +95,20 @@ it('keeps each tab and its delete button as separate actions', () => {
   );
   act(() =>
     container
-      .querySelector<HTMLButtonElement>('[aria-label="Add saved filter"]')
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="View or edit filter Production"]',
+      )
       ?.click(),
   );
   act(() =>
     container
-      .querySelector<HTMLButtonElement>('[aria-label="Save Custom filter"]')
+      .querySelector<HTMLButtonElement>('[aria-label="Add saved filter"]')
       ?.click(),
   );
-  expect(select).toHaveBeenCalledWith(7);
   expect(remove).toHaveBeenCalledWith(7);
+  expect(edit).toHaveBeenCalledWith(7);
   expect(add).toHaveBeenCalledTimes(1);
   expect(save).toHaveBeenCalledTimes(1);
-  expect(container.querySelector('[aria-selected="true"]')?.textContent).toBe(
-    'Custom',
-  );
 });
 
 it('applies and clears a draft without changing the initial value', () => {

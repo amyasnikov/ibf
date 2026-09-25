@@ -13,10 +13,12 @@ export function BlockFilterFields({
   draft,
   onChange,
   infraId,
+  readOnly = false,
 }: {
   draft: BlockFilterDraft;
   onChange: (draft: BlockFilterDraft) => void;
   infraId: number;
+  readOnly?: boolean;
 }) {
   const selectedTemplates = useQuery({
     queryKey: ['block-filter-templates', infraId, draft.templates],
@@ -33,6 +35,7 @@ export function BlockFilterFields({
         Search
         <input
           className="icn-input mt-1 w-full"
+          disabled={readOnly}
           onChange={(event) => set({ search: event.target.value })}
           value={draft.search}
         />
@@ -46,6 +49,7 @@ export function BlockFilterFields({
         </label>
         <EntityPicker
           aria-label="Block templates"
+          disabled={readOnly}
           id="block-filter-templates"
           loadOptions={async (query, page, signal) =>
             toEntityPage(
@@ -87,6 +91,7 @@ export function BlockFilterFields({
           <select
             aria-label="Name match"
             className="icn-input w-28 shrink-0"
+            disabled={readOnly}
             onChange={(event) =>
               set({ nameMode: event.target.value as 'is' | 'regex' })
             }
@@ -98,6 +103,7 @@ export function BlockFilterFields({
           <input
             className="icn-input min-w-0 flex-1"
             id="block-filter-name"
+            disabled={readOnly}
             onChange={(event) => set({ name: event.target.value })}
             value={draft.name}
           />
@@ -108,6 +114,7 @@ export function BlockFilterFields({
           Status
           <select
             className="icn-input mt-1 w-full"
+            disabled={readOnly}
             onChange={(event) => set({ status: event.target.value })}
             value={draft.status}
           >
@@ -121,6 +128,7 @@ export function BlockFilterFields({
           Requires validation
           <select
             className="icn-input mt-1 w-full"
+            disabled={readOnly}
             onChange={(event) =>
               set({ requiresValidation: event.target.value })
             }
@@ -144,6 +152,7 @@ export function BlockFilterFields({
             <input
               aria-label={`Field name ${index + 1}`}
               className="icn-input min-w-0 flex-1"
+              disabled={readOnly}
               onChange={(event) =>
                 set({
                   values: draft.values.map((item, i) =>
@@ -158,6 +167,7 @@ export function BlockFilterFields({
             <input
               aria-label={`Field value ${index + 1}`}
               className="icn-input min-w-0 flex-1"
+              disabled={readOnly}
               onChange={(event) =>
                 set({
                   values: draft.values.map((item, i) =>
@@ -172,6 +182,7 @@ export function BlockFilterFields({
             <button
               aria-label={`Remove field value ${index + 1}`}
               className="icn-button-secondary"
+              disabled={readOnly}
               onClick={() =>
                 set({ values: draft.values.filter((_, i) => i !== index) })
               }
@@ -183,6 +194,7 @@ export function BlockFilterFields({
         ))}
         <button
           className="icn-button-secondary"
+          disabled={readOnly}
           onClick={() =>
             set({ values: [...draft.values, { key: '', value: '' }] })
           }
