@@ -64,7 +64,7 @@ type dataFileService interface {
 
 type jobService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
-	GetAllPage(
+	List(
 		ctx context.Context,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[jobs.JobBrief], error)

@@ -129,7 +129,7 @@ func TestJobService_GetByIDRejectsInvalidArguments(t *testing.T) {
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
 }
 
-func TestJobService_GetAllPage(t *testing.T) {
+func TestJobService_List(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -153,7 +153,7 @@ func TestJobService_GetAllPage(t *testing.T) {
 
 	qset := &queryparams.JobQSet{}
 	qset.Update(map[string]any{"page": 2, "size": 25})
-	res, err := service.GetAllPage(ctx, qset)
+	res, err := service.List(ctx, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.True(t, res.LastPage) // page 2 * size 25 >= total 2
@@ -164,7 +164,7 @@ func TestJobService_GetAllPage(t *testing.T) {
 
 }
 
-func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
+func TestJobService_ListPropagatesRepoError(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -181,11 +181,11 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 
 	qset := &queryparams.JobQSet{}
 	qset.Update(map[string]any{"page": 1, "size": 10})
-	_, err := service.GetAllPage(ctx, qset)
+	_, err := service.List(ctx, qset)
 	assert.ErrorContains(t, err, "list failed")
 }
 
-func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
+func TestJobService_ListRejectsInvalidArguments(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -205,7 +205,7 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 
 	qset := &queryparams.JobQSet{}
 	qset.Update(map[string]any{"page": 1, "size": 10})
-	_, err := service.GetAllPage(ctx, qset)
+	_, err := service.List(ctx, qset)
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
 }
 

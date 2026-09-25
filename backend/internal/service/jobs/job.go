@@ -48,7 +48,7 @@ func (s *JobService) GetByID(ctx context.Context, caller user.User, id int64) (r
 	return res, e
 }
 
-func (s *JobService) GetAllPage(
+func (s *JobService) List(
 	ctx context.Context,
 	qset repository.QueryOptionSet,
 ) (res service.ListContainer[JobBrief], e error) {

@@ -38,7 +38,7 @@ func NewJobController(svc jobService) *JobController {
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", handler(func(c *gin.Context, caller user.User) error {
 		qset := extractQSet(c, caller, &queryparams.JobQSet{})
-		items, err := ctrl.svc.GetAllPage(c.Request.Context(), qset)
+		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
 			return err
 		}
