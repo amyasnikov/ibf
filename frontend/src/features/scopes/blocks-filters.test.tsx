@@ -275,9 +275,6 @@ it('opens delete preview without selecting the saved tab', async () => {
       )
       ?.click(),
   );
-  expect(document.querySelector('dialog')?.textContent).toContain(
-    'Delete preview',
-  );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/savedfilters/7/delete-preview',
@@ -293,6 +290,10 @@ it('opens delete preview without selecting the saved tab', async () => {
         ?.disabled,
     ).toBe(false),
   );
+  expect(document.querySelector('dialog h2')?.textContent).toBe(
+    'Confirm deleting saved filter',
+  );
+  expect(document.querySelector('dialog')?.textContent).not.toContain('Review');
   await act(async () =>
     document
       .querySelector<HTMLButtonElement>('dialog .icn-button-danger')

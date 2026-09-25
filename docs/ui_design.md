@@ -1062,6 +1062,7 @@ Current relevant API defaults and conventions:
 - Relation reads use `{id,name}` links
 - Relation writes use IDs
 - Delete preview exists for all deletable entities
+- Delete confirmation names the target type and asks for impact review only when dependencies or cascades are present.
 - Long-running operations return a Job; poll `/api/v1/jobs/:id`
 
 Current API constraints to respect:

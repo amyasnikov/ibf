@@ -159,13 +159,19 @@ export function DeletePreviewDialog({
     },
   });
   const target = preview.data?.target;
+  const impacts = [
+    preview.data?.preventing_deletion?.total ? 'dependencies' : null,
+    preview.data?.cascade_deleted?.total ? 'cascades' : null,
+  ]
+    .filter(Boolean)
+    .join(' and ');
 
   return (
     <Modal
-      description="Review dependencies and cascades before confirming."
+      description={impacts ? `Review ${impacts} before confirming.` : undefined}
       onClose={onClose}
       open={open}
-      title="Delete preview"
+      title={`Confirm deleting ${target?.entity === 'infra_scope' ? 'scope' : (target?.entity?.replaceAll('_', ' ') ?? 'item')}`}
     >
       <div className="space-y-4 p-5">
         {preview.isPending ? (
