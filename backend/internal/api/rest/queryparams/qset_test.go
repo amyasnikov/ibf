@@ -1,0 +1,212 @@
+package queryparams
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/iacinator/internal/ports/repository"
+)
+
+func querySpec(t *testing.T, qset repository.QueryOptionSet, values map[string]any) repository.QuerySpec {
+	t.Helper()
+	qset.Update(values)
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return repository.NewQuerySpec(opts...)
+}
+
+func TestQSetContracts(t *testing.T) {
+	tests := []struct {
+		name   string
+		qset   repository.QueryOptionSet
+		values map[string]any
+		search []string
+		sort   string
+		filter *repository.Filter
+	}{
+		{
+			"users",
+			&UserQSet{},
+			map[string]any{"q": "amy", "sort": "-username", "email": "amy@example.com"},
+			[]string{
+				"username",
+				"email",
+			},
+			"-username",
+			&repository.Filter{Field: "email", Op: repository.OpEq, Value: "amy@example.com"},
+		},
+		{
+			"teams",
+			&TeamQSet{},
+			map[string]any{"q": "ops", "sort": "-full_name", "short_name": "OPS"},
+			[]string{
+				"short_name",
+				"full_name",
+			},
+			"-full_name",
+			&repository.Filter{Field: "short_name", Op: repository.OpEq, Value: "OPS"},
+		},
+		{"infras", &InfraQSet{}, map[string]any{"q": "prod", "sort": "-type", "type": "terraform"},
+			[]string{"name"}, "-type", &repository.Filter{Field: "type", Op: repository.OpEq, Value: "terraform"}},
+		{"scopes", &InfraScopeQSet{}, map[string]any{"q": "prod", "sort": "-infra_id", "infra": 9},
+			[]string{"name"}, "-infra_id", &repository.Filter{Field: "infra_id", Op: repository.OpEq, Value: int64(9)}},
+		{
+			"jobs",
+			&JobQSet{},
+			map[string]any{"q": "sync", "sort": "-created_at", "status": "pending"},
+			[]string{
+				"workflow",
+			},
+			"-created_at",
+			&repository.Filter{Field: "status", Op: repository.OpEq, Value: "pending"},
+		},
+		{"data sources", &DataSourceQSet{}, map[string]any{"q": "git", "sort": "-type", "type": "git"},
+			[]string{"name"}, "-type", &repository.Filter{Field: "type", Op: repository.OpEq, Value: "git"}},
+		{"data files", &DataFileQSet{}, map[string]any{"q": "main", "sort": "-path", "path": "main.tf"},
+			[]string{"path"}, "-path", &repository.Filter{Field: "path", Op: repository.OpEq, Value: "main.tf"}},
+		{"provider types", &ProviderTypeQSet{}, map[string]any{"q": "aws", "sort": "-link", "name": "aws"},
+			[]string{"name"}, "-link", &repository.Filter{Field: "name", Op: repository.OpEq, Value: "aws"}},
+		{
+			"providers",
+			&ProviderQSet{},
+			map[string]any{"q": "aws", "sort": "-provider_type", "provider_type": 9},
+			[]string{
+				"name",
+			},
+			"-provider_type_id",
+			&repository.Filter{Field: "provider_type_id", Op: repository.OpEq, Value: int64(9)},
+		},
+		{"block templates", &BlockTemplateQSet{}, map[string]any{"q": "network", "sort": "-name", "name": "network"},
+			[]string{"name"}, "-name", &repository.Filter{Field: "name", Op: repository.OpEq, Value: "network"}},
+		{"custom filters", &CustomFilterQSet{}, map[string]any{"unknown": "ignored"}, nil, "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := querySpec(t, tt.qset, tt.values)
+			if spec.Page != 1 || spec.PageSize != 50 {
+				t.Fatalf("pagination: got %d/%d, want 1/50", spec.Page, spec.PageSize)
+			}
+			if tt.filter == nil && len(spec.Filters) != 0 ||
+				tt.filter != nil && !reflect.DeepEqual(spec.Filters, []repository.Filter{*tt.filter}) {
+				t.Fatalf("filters: got %#v, want %#v", spec.Filters, tt.filter)
+			}
+			if tt.sort == "" && len(spec.OrderBy) != 0 ||
+				tt.sort != "" && !slices.Equal(spec.OrderBy, []string{tt.sort}) {
+				t.Fatalf("order: got %v, want %q", spec.OrderBy, tt.sort)
+			}
+			if len(tt.search) == 0 && spec.Search != nil ||
+				len(tt.search) != 0 && (spec.Search == nil || !slices.Equal(spec.Search.Fields, tt.search)) {
+				t.Fatalf("search: got %#v, want fields %v", spec.Search, tt.search)
+			}
+			if len(tt.search) != 0 && spec.Search.Value != tt.values["q"] {
+				t.Fatalf("search value: got %q, want %q", spec.Search.Value, tt.values["q"])
+			}
+		})
+	}
+}
+
+func TestQSetPaginationAndFalseFilter(t *testing.T) {
+	spec := querySpec(t, &UserQSet{}, map[string]any{"page": "2", "size": float64(25), "is_superuser": false})
+	if spec.Page != 2 || spec.PageSize != 25 || !reflect.DeepEqual(spec.Filters, []repository.Filter{
+		{Field: "is_superuser", Op: repository.OpEq, Value: false},
+	}) {
+		t.Fatalf("query spec: %#v", spec)
+	}
+}
+
+func TestQSetMineUsesCaller(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		qset interface {
+			repository.QueryOptionSet
+			SetCaller(user.User)
+		}
+	}{
+		{"infras", &InfraQSet{}},
+		{"scopes", &InfraScopeQSet{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.qset.SetCaller(user.User{ID: 42})
+			spec := querySpec(t, tt.qset, map[string]any{"mine": true})
+			if spec.ComplexFilters.TeamAccess == nil || spec.ComplexFilters.TeamAccess.UserID != 42 ||
+				len(spec.Filters) != 0 {
+				t.Fatalf("mine: %#v", spec)
+			}
+		})
+	}
+}
+
+func TestBlockQSetComplexFilters(t *testing.T) {
+	qset := &BlockQSet{}
+	qset.UpdateRaw(map[string][]string{
+		"q": {"network"}, "sort": {"-updated_at"}, "filter": {"12"},
+		"values__region": {"eu-central-1", "us-east-1"},
+	})
+	spec := querySpec(t, qset, map[string]any{
+		"block_template__in":  []any{7, 8},
+		"name__regex":         `^network_[0-9]+$`,
+		"status":              "applied",
+		"requires_validation": false,
+		"values__tier":        "dev",
+	})
+	if qset.CustomFilterID() != 12 || !slices.Equal(spec.OrderBy, []string{"-updated_at"}) ||
+		spec.Search == nil || spec.Search.Value != "network" {
+		t.Fatalf("base query/filter ID: %#v, %d", spec, qset.CustomFilterID())
+	}
+	wantFilters := []repository.Filter{
+		{Field: "block_template_id", Op: repository.OpIn, Value: []int64{7, 8}},
+		{Field: "name", Op: repository.OpRegex, Value: `^network_[0-9]+$`},
+		{Field: "status", Op: repository.OpEq, Value: "applied"},
+		{Field: "requires_validation", Op: repository.OpEq, Value: false},
+	}
+	if !reflect.DeepEqual(spec.Filters, wantFilters) {
+		t.Fatalf("filters: got %#v, want %#v", spec.Filters, wantFilters)
+	}
+	wantValues := map[string][]string{"region": {"eu-central-1", "us-east-1"}, "tier": {"dev"}}
+	if spec.ComplexFilters.BlockValues == nil ||
+		!reflect.DeepEqual(spec.ComplexFilters.BlockValues.Values, wantValues) {
+		t.Fatalf("block values: got %#v, want %#v", spec.ComplexFilters.BlockValues, wantValues)
+	}
+}
+
+func TestQSetRejectsInvalidParams(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		qset   repository.QueryOptionSet
+		values map[string]any
+	}{
+		{"page", &InfraQSet{}, map[string]any{"page": 0}},
+		{"size", &TeamQSet{}, map[string]any{"size": 0}},
+		{"sort", &ProviderQSet{}, map[string]any{"sort": "drop table"}},
+		{"identity source", &UserQSet{}, map[string]any{"identity_source": "other"}},
+		{"block status", &BlockQSet{}, map[string]any{"status": "invalid"}},
+		{"number", &InfraScopeQSet{}, map[string]any{"infra": "bad"}},
+		{"boolean", &UserQSet{}, map[string]any{"is_superuser": "bad"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.qset.Update(tt.values)
+			if _, err := tt.qset.QueryOptions(); err == nil {
+				t.Fatal("expected invalid query to fail")
+			}
+		})
+	}
+}
+
+type badOpQSet struct {
+	baseQSet
+	Value string `form:"value" op:"not-a-real-op"`
+}
+
+func TestQSetPropagatesExtractionError(t *testing.T) {
+	qset := &badOpQSet{}
+	qset.Update(map[string]any{"value": "x"})
+	_, err := parseAndExtract(qset, nil)
+	if err == nil || !strings.Contains(err.Error(), "unknown filter op") {
+		t.Fatalf("expected unknown filter op error, got %v", err)
+	}
+}

@@ -33,24 +33,15 @@ func NewTeamController(svc teamService) *TeamController {
 // @Security CookieAuth
 // @Router /teams [get]
 func (ctrl *TeamController) list(r gin.IRouter) {
-	r.GET("/teams", func(c *gin.Context) {
-		var query queryparams.TeamQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+	r.GET("/teams", handler(func(c *gin.Context, caller user.User) error {
+		qset := extractQSet(c, caller, &queryparams.TeamQSet{})
+		items, err := ctrl.svc.List(c.Request.Context(), qset)
 		if err != nil {
-			handleError(c, err)
-			return
-		}
-		items, err := ctrl.svc.List(c.Request.Context(), opts...)
-		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getByID gets a team.

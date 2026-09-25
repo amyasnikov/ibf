@@ -36,24 +36,15 @@ func NewJobController(svc jobService) *JobController {
 // @Security CookieAuth
 // @Router /jobs [get]
 func (ctrl *JobController) list(r gin.IRouter) {
-	r.GET("/jobs", func(c *gin.Context) {
-		var query queryparams.JobQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			handleError(c, err)
-			return
-		}
-		opts, err := queryparams.ExtractOptions(&query)
+	r.GET("/jobs", handler(func(c *gin.Context, caller user.User) error {
+		qset := extractQSet(c, caller, &queryparams.JobQSet{})
+		items, err := ctrl.svc.GetAllPage(c.Request.Context(), qset)
 		if err != nil {
-			handleError(c, err)
-			return
-		}
-		items, err := ctrl.svc.GetAllPage(c.Request.Context(), opts...)
-		if err != nil {
-			handleError(c, err)
-			return
+			return err
 		}
 		c.JSON(http.StatusOK, items)
-	})
+		return nil
+	}))
 }
 
 // getByID gets a job.

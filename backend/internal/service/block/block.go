@@ -2,12 +2,14 @@ package block
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
+	"github.com/amyasnikov/iacinator/internal/domain/customfilter"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -40,13 +42,35 @@ func NewBlockService(
 	}
 }
 
+func (s *BlockService) resolveCustomFilter(
+	ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, scopeID int64,
+) error {
+	filterID := qset.CustomFilterID()
+	if filterID == 0 {
+		return nil
+	}
+	filter, err := uow.CustomFilterRepo().GetByID(ctx, filterID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if filter.Obj.BoundTo != scopeID || filter.Obj.Type != customfilter.BlockCustomFilterType {
+		return nil // ignore inapropriate filter
+	}
+	qset.Update(filter.Obj.Filters)
+	return nil
+}
+
 func (s *BlockService) List(
 	ctx context.Context,
 	caller user.User,
 	scopeID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[BlockBrief], e error) {
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
+		var err error
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx,
 			uow.PermissionRepo(),
@@ -55,8 +79,14 @@ func (s *BlockService) List(
 		); err != nil {
 			return err
 		}
-		var err error
-		res, err = s.list(ctx, uow, append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)...)
+		if err := s.resolveCustomFilter(ctx, uow, qset, scopeID); err != nil {
+			return err
+		}
+		opts, err := qset.QueryOptions()
+		if err != nil {
+			return err
+		}
+		res, err = s.list(ctx, uow, append(opts, repository.WithScopeID(scopeID))...)
 		return err
 	})
 	return res, e
@@ -66,8 +96,12 @@ func (s *BlockService) ListByTemplate(
 	ctx context.Context,
 	caller user.User,
 	templateID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[BlockBrief], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
 		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, templateID)
 		if err != nil {
@@ -81,10 +115,7 @@ func (s *BlockService) ListByTemplate(
 		); err != nil {
 			return err
 		}
-		res, err = s.list(
-			ctx,
-			uow,
-			append([]repository.QueryOption{repository.WithBlockTemplateID(templateID)}, opts...)...)
+		res, err = s.list(ctx, uow, append(opts, repository.WithBlockTemplateID(templateID))...)
 		return err
 	})
 	return res, e

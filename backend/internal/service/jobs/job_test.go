@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -150,7 +151,9 @@ func TestJobService_GetAllPage(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := service.GetAllPage(ctx, repository.WithPage(2), repository.WithPageSize(25))
+	qset := &queryparams.JobQSet{}
+	qset.Update(map[string]any{"page": 2, "size": 25})
+	res, err := service.GetAllPage(ctx, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.True(t, res.LastPage) // page 2 * size 25 >= total 2
@@ -176,7 +179,9 @@ func TestJobService_GetAllPagePropagatesRepoError(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.JobQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := service.GetAllPage(ctx, qset)
 	assert.ErrorContains(t, err, "list failed")
 }
 
@@ -198,7 +203,9 @@ func TestJobService_GetAllPageRejectsInvalidArguments(t *testing.T) {
 	uow := fakeJobUoW{jobRepo: repo}
 	service := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := service.GetAllPage(ctx, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.JobQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := service.GetAllPage(ctx, qset)
 	assert.ErrorContains(t, err, "failed to unmarshal job arguments")
 }
 

@@ -33,9 +33,13 @@ func (s *ProviderService) List(
 	ctx context.Context,
 	caller user.User,
 	infraID int64,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[ProviderBrief], e error) {
-	all := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append(opts, repository.WithInfraID(infraID))
 	e = s.withUoW(ctx, func(uow ProviderUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
@@ -45,11 +49,11 @@ func (s *ProviderService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.ProviderRepo().Count(ctx, all...)
+		count, err := uow.ProviderRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.ProviderRepo().GetList(ctx, all...)
+		list, err := uow.ProviderRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

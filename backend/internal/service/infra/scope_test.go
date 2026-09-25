@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -169,7 +170,9 @@ func TestInfraScopeService_List(t *testing.T) {
 		fakeScopeAuthorizer{},
 	)
 
-	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(20))
+	qset := &queryparams.InfraScopeQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 20})
+	res, err := svc.List(ctx, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, res.Total)
 	assert.Len(t, res.Items, 1)

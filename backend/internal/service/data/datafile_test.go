@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -46,7 +47,9 @@ func TestDataFileService_List(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	res, err := service.List(ctx, superuserCaller, dsID, repository.WithPage(2), repository.WithPageSize(20))
+	qset := &queryparams.DataFileQSet{}
+	qset.Update(map[string]any{"page": 2, "size": 20})
+	res, err := service.List(ctx, superuserCaller, dsID, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.True(t, res.LastPage) // page 2 * size 20 >= total 2
@@ -76,7 +79,9 @@ func TestDataFileService_ListPropagatesError(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.List(ctx, superuserCaller, 1, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.DataFileQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := service.List(ctx, superuserCaller, 1, qset)
 	assert.ErrorContains(t, err, "count failed")
 }
 

@@ -35,15 +35,8 @@ func NewBlockTemplateController(svc blockTemplateService) *BlockTemplateControll
 // @Router /infras/{id}/blocktemplates [get]
 func (ctrl *BlockTemplateController) list(r gin.IRouter) {
 	r.GET("/infras/:id/blocktemplates", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
-		var query queryparams.BlockTemplateQuery
-		if err := c.ShouldBindQuery(&query); err != nil {
-			return err
-		}
-		opts, err := queryparams.ExtractOptions(&query)
-		if err != nil {
-			return err
-		}
-		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, opts...)
+		qset := extractQSet(c, caller, &queryparams.BlockTemplateQSet{})
+		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, qset)
 		if err != nil {
 			return err
 		}

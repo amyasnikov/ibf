@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -146,7 +147,9 @@ func TestBlockService_ListUsesScopePermissionAndSharedList(t *testing.T) {
 		authorizer,
 	)
 
-	res, err := svc.List(ctx, blockCaller, 4, repository.WithPage(2), repository.WithPageSize(10))
+	qset := &queryparams.BlockQSet{}
+	qset.Update(map[string]any{"page": 2, "size": 10})
+	res, err := svc.List(ctx, blockCaller, 4, qset)
 
 	require.NoError(t, err)
 	assert.True(t, scopeAuthorized)
@@ -209,7 +212,7 @@ func TestBlockService_ListByTemplateUsesOwnerPermissionAndSharedList(t *testing.
 		authorizer,
 	)
 
-	res, err := svc.ListByTemplate(ctx, blockCaller, 10)
+	res, err := svc.ListByTemplate(ctx, blockCaller, 10, &queryparams.BlockQSet{})
 
 	require.NoError(t, err)
 	assert.True(t, ownerAuthorized)

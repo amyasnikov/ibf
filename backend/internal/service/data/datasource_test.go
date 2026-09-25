@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -69,7 +70,9 @@ func TestDataSourceService_List(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	res, err := service.List(ctx, superuserCaller, 10, repository.WithPage(3), repository.WithPageSize(50))
+	qset := &queryparams.DataSourceQSet{}
+	qset.Update(map[string]any{"page": 3, "size": 50})
+	res, err := service.List(ctx, superuserCaller, 10, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.True(t, res.LastPage) // page 3 * size 50 >= total 2
@@ -102,7 +105,9 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.List(ctx, superuserCaller, 10, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.DataSourceQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := service.List(ctx, superuserCaller, 10, qset)
 	assert.ErrorContains(t, err, "count failed")
 }
 

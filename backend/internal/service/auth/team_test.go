@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	"github.com/amyasnikov/iacinator/internal/domain/team"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -86,7 +87,9 @@ func TestTeamService_List(t *testing.T) {
 	uow := fakeTeamUoW{teamRepo: teamRepo}
 	svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	res, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.TeamQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	res, err := svc.List(ctx, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, res.Total)
 	assert.Len(t, res.Items, 2)
@@ -106,7 +109,9 @@ func TestTeamService_ListPropagatesError(t *testing.T) {
 	uow := fakeTeamUoW{teamRepo: teamRepo}
 	svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
-	_, err := svc.List(ctx, repository.WithPage(1), repository.WithPageSize(10))
+	qset := &queryparams.TeamQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 10})
+	_, err := svc.List(ctx, qset)
 	assert.ErrorContains(t, err, "count failed")
 }
 

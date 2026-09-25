@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
 	"github.com/amyasnikov/iacinator/internal/domain/user"
@@ -203,7 +204,9 @@ func TestProviderService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 		authorizer,
 	)
 
-	res, err := svc.List(ctx, providerCaller, 3, repository.WithPage(1), repository.WithPageSize(20))
+	qset := &queryparams.ProviderQSet{}
+	qset.Update(map[string]any{"page": 1, "size": 20})
+	res, err := svc.List(ctx, providerCaller, 3, qset)
 	assert.NoError(t, err)
 	assert.True(t, anyConsumerCalled)
 	assert.Len(t, res.Items, 1)

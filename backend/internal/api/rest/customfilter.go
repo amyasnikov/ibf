@@ -32,11 +32,8 @@ func NewCustomFilterController(svc customFilterService) *CustomFilterController 
 // @Router /scopes/{id}/customfilters [get]
 func (ctrl *CustomFilterController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/customfilters", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
-		opts, err := extractOptions[*queryparams.CustomFilterQuery](c, caller)
-		if err != nil {
-			return err
-		}
-		items, err := ctrl.svc.ListByScope(c.Request.Context(), caller, scopeID, opts...)
+		qset := extractQSet(c, caller, &queryparams.CustomFilterQSet{})
+		items, err := ctrl.svc.ListByScope(c.Request.Context(), caller, scopeID, qset)
 		if err != nil {
 			return err
 		}

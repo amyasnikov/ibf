@@ -18,12 +18,17 @@ import (
 	providersvc "github.com/amyasnikov/iacinator/internal/service/provider"
 )
 
+type qSet interface {
+	SetCaller(user.User)
+	UpdateRaw(map[string][]string)
+}
+
 type dataSourceService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
 		teamID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[data.DataSourceBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataSource, error)
 	Create(
@@ -43,7 +48,7 @@ type dataFileService interface {
 		ctx context.Context,
 		caller user.User,
 		datasourceId int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[data.DataFileBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataFileFull, error)
 	Create(
@@ -61,7 +66,7 @@ type jobService interface {
 	GetByID(ctx context.Context, caller user.User, id int64) (jobs.Job, error)
 	GetAllPage(
 		ctx context.Context,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[jobs.JobBrief], error)
 	Cancel(ctx context.Context, caller user.User, id int64) error
 	Delete(ctx context.Context, caller user.User, id int64) error
@@ -95,7 +100,7 @@ type userService interface {
 		caller user.User,
 		request auth.UserCreateRequest,
 	) (auth.UserCreateResponse, error)
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.UserDTO], error)
+	List(ctx context.Context, qset repository.QueryOptionSet) (service.ListContainer[auth.UserDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
@@ -103,7 +108,7 @@ type userService interface {
 }
 
 type teamService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[auth.TeamDTO], error)
+	List(ctx context.Context, qset repository.QueryOptionSet) (service.ListContainer[auth.TeamDTO], error)
 	GetByID(ctx context.Context, id int64) (auth.TeamDTO, error)
 	Create(ctx context.Context, caller user.User, request auth.TeamCreateRequest) (auth.TeamCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.TeamUpdateRequest) error
@@ -115,7 +120,7 @@ type teamService interface {
 }
 
 type infraService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraBrief], error)
+	List(ctx context.Context, qset repository.QueryOptionSet) (service.ListContainer[infsvc.InfraBrief], error)
 	GetByID(ctx context.Context, id int64) (infsvc.Infra, error)
 	Create(ctx context.Context, caller user.User, request infsvc.InfraCreateRequest) (infsvc.InfraCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request infsvc.InfraUpdateRequest) error
@@ -124,7 +129,7 @@ type infraService interface {
 }
 
 type infraScopeService interface {
-	List(ctx context.Context, opts ...repository.QueryOption) (service.ListContainer[infsvc.InfraScopeBrief], error)
+	List(ctx context.Context, qset repository.QueryOptionSet) (service.ListContainer[infsvc.InfraScopeBrief], error)
 	GetByID(ctx context.Context, id int64) (infsvc.InfraScope, error)
 	Create(
 		ctx context.Context,
@@ -143,7 +148,7 @@ type providerService interface {
 		ctx context.Context,
 		caller user.User,
 		infraID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[providersvc.ProviderBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.Provider, error)
 	Create(
@@ -167,7 +172,7 @@ type providerTypeService interface {
 		ctx context.Context,
 		caller user.User,
 		infraID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[providersvc.ProviderTypeBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (providersvc.ProviderType, error)
 	Create(
@@ -192,7 +197,7 @@ type blockTemplateService interface {
 		ctx context.Context,
 		caller user.User,
 		infraID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[blocksvc.BlockTemplateBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.BlockTemplate, error)
 	Create(
@@ -216,13 +221,13 @@ type blockService interface {
 		ctx context.Context,
 		caller user.User,
 		scopeID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[blocksvc.BlockBrief], error)
 	ListByTemplate(
 		ctx context.Context,
 		caller user.User,
 		templateID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[blocksvc.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.Block, error)
 	Create(
@@ -246,7 +251,7 @@ type customFilterService interface {
 		ctx context.Context,
 		caller user.User,
 		scopeID int64,
-		opts ...repository.QueryOption,
+		qset repository.QueryOptionSet,
 	) (service.ListContainer[customfiltersvc.CustomFilter], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (customfiltersvc.CustomFilter, error)
 	Create(

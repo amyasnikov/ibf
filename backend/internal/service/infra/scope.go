@@ -36,8 +36,12 @@ func NewInfraScopeService(
 
 func (s *InfraScopeService) List(
 	ctx context.Context,
-	opts ...repository.QueryOption,
+	qset repository.QueryOptionSet,
 ) (res service.ListContainer[InfraScopeBrief], e error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
 	e = s.withUoW(ctx, func(uow InfraScopeUoW) error {
 		count, err := uow.InfraScopeRepo().Count(ctx, opts...)
 		if err != nil {
