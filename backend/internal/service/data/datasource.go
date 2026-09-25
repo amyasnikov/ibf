@@ -43,7 +43,7 @@ func (s *DataSourceService) List(
 	if err != nil {
 		return res, err
 	}
-	opts = append([]repository.QueryOption{repository.WithTeamID(teamID)}, opts...)
+	opts = append(opts, repository.WithTeamID(teamID))
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
 		if err := s.authorizer.RequireOwner(
 			ctx,

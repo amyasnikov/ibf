@@ -36,7 +36,7 @@ func (s *Service) ListByScope(
 	if err != nil {
 		return res, err
 	}
-	opts = append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)
+	opts = append(opts, repository.WithScopeID(scopeID))
 	e = s.withUoW(ctx, func(uow CustomFilterUoW) error {
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx, uow.PermissionRepo(), caller, scopeEntity(scopeID),

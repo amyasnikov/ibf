@@ -45,7 +45,7 @@ func (s *BlockTemplateService) List(
 	if err != nil {
 		return res, err
 	}
-	allopts := append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
+	opts = append(opts, repository.WithInfraID(infraID))
 	e = s.withUoW(ctx, func(uow BlockTemplateUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
@@ -55,11 +55,11 @@ func (s *BlockTemplateService) List(
 		); err != nil {
 			return err
 		}
-		count, err := uow.BlockTemplateRepo().Count(ctx, allopts...)
+		count, err := uow.BlockTemplateRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
 		}
-		list, err := uow.BlockTemplateRepo().GetList(ctx, allopts...)
+		list, err := uow.BlockTemplateRepo().GetList(ctx, opts...)
 		if err != nil {
 			return err
 		}

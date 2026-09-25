@@ -86,7 +86,7 @@ func (s *BlockService) List(
 		if err != nil {
 			return err
 		}
-		res, err = s.list(ctx, uow, append([]repository.QueryOption{repository.WithScopeID(scopeID)}, opts...)...)
+		res, err = s.list(ctx, uow, append(opts, repository.WithScopeID(scopeID))...)
 		return err
 	})
 	return res, e
@@ -115,11 +115,7 @@ func (s *BlockService) ListByTemplate(
 		); err != nil {
 			return err
 		}
-		opts = append([]repository.QueryOption{repository.WithBlockTemplateID(templateID)}, opts...)
-		res, err = s.list(
-			ctx,
-			uow,
-			append([]repository.QueryOption{repository.WithBlockTemplateID(templateID)}, opts...)...)
+		res, err = s.list(ctx, uow, append(opts, repository.WithBlockTemplateID(templateID))...)
 		return err
 	})
 	return res, e

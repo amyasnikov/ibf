@@ -39,7 +39,7 @@ func (s *ProviderService) List(
 	if err != nil {
 		return res, err
 	}
-	opts = append([]repository.QueryOption{repository.WithInfraID(infraID)}, opts...)
+	opts = append(opts, repository.WithInfraID(infraID))
 	e = s.withUoW(ctx, func(uow ProviderUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(
 			ctx,

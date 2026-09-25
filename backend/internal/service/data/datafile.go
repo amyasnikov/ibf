@@ -38,7 +38,7 @@ func (s *DataFileService) List(
 	if err != nil {
 		return res, err
 	}
-	opts = append([]repository.QueryOption{repository.WithDataSourceID(dsID)}, opts...)
+	opts = append(opts, repository.WithDataSourceID(dsID))
 	e = s.withUoW(ctx, func(uow DataFileUoW) error {
 		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
