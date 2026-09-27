@@ -32,6 +32,64 @@ The Terraform adapter builds its approval representation from `terraform show -j
    deferred changes, completeness, Terraform versions, and action invocations.
 6. Sort resources by stable identity, preserve list order, marshal canonical JSON, and calculate its SHA-256 digest.
 
+## Plan-Apply Protocol
+
+The protocol consists of two API calls separated by a user review step.
+
+### Step 1: Schedule a diff (plan)
+
+```http
+POST /scopes/{id}/calcdiff
+Content-Type: application/json
+
+{
+  "block_ids": [1, 2]
+}
+```
+
+`block_ids` is optional; omitting it targets all blocks. The request returns a `JobResponse` for the scheduled
+`calc_diff` job. When the job completes, its output contains:
+
+```json
+{
+  "format": "tf-plan",
+  "has_diff": true,
+  "text": "...",
+  "digest": "<base64-encoded SHA-256>",
+  "dirty_block_ids": [1]
+}
+```
+
+The `digest` field is the SHA-256 hash of the canonical approval representation described above. The user reviews
+`text` (the human-readable plan) and decides whether to proceed.
+
+### Step 2: Schedule a verified apply
+
+```http
+POST /scopes/{id}/applyplanned
+Content-Type: application/json
+
+{
+  "plan_job_id": 42
+}
+```
+
+`plan_job_id` must reference a completed `calc_diff` job for the same scope. The service verifies that the plan job's
+`scope_id` matches the apply target, loads that job's output, extracts `digest`, and stores it in the apply job's args.
+When the apply worker runs, the adapter creates a fresh plan, recomputes the digest, and compares:
+
+- **Match** — the freshly created plan is applied via `terraform apply`.
+- **Mismatch** — the apply aborts with `ErrPlanDigestMismatch` (HTTP 422, "infrastructure changed since this diff was
+  calculated; calculate a new diff before applying"). No infrastructure is modified.
+
+### Key fields
+
+- `block_ids` — `calcdiff` request; limits the plan to specific blocks.
+- `digest` — diff job output; the canonical plan hash used for later comparison.
+- `plan_job_id` — `applyplanned` request; references the reviewed diff job.
+- `has_diff` — diff job output; whether any changes were detected.
+- `dirty_block_ids` — diff job output; blocks with pending changes.
+
 ## Consequences
 
 - Workers remain stateless; only a small, portable digest is persisted.
@@ -40,7 +98,7 @@ The Terraform adapter builds its approval representation from `terraform show -j
   the algorithm invalidate outstanding review digests. The risk of false negative is deliberately considered low.
 - Native binary plans are temporary and exist only for the job that creates and applies them.
 
-## Alternatives considered
+## Alternatives Considered
 
 ### Store the native plan in the job
 
