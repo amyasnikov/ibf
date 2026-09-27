@@ -271,6 +271,11 @@ it('saves a Custom view from the icon beside its tab', async () => {
 
 it('opens and updates the active saved filter', async () => {
   await renderPanel('/scopes/12/blocks?saved_filter=7');
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('[aria-label="View or edit filter New blocks"]'),
+    ).not.toBeNull(),
+  );
   await act(async () =>
     container
       .querySelector<HTMLButtonElement>(
