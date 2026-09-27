@@ -1,4 +1,4 @@
-package iac
+package terraform
 
 import (
 	"crypto/sha256"

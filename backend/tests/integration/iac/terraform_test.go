@@ -19,7 +19,7 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	dominfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
-	"github.com/amyasnikov/iacinator/internal/infra/iac"
+	tf "github.com/amyasnikov/iacinator/internal/infra/iac/terraform"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 )
 
@@ -33,7 +33,7 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 	require.NoError(t, err)
 	defer os.RemoveAll(cacheDir)
 
-	adapter, err := iac.NewTerraformAdapter(tfPath, map[string]string{"TF_PLUGIN_CACHE_DIR": cacheDir}, nil)
+	adapter, err := tf.NewTerraformAdapter(tfPath, map[string]string{"TF_PLUGIN_CACHE_DIR": cacheDir}, nil)
 	require.NoError(t, err)
 
 	pt := &provider.ProviderType{
@@ -79,7 +79,7 @@ func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {
 	tfPath := requireTerraform(t)
 	expected := errors.New("write down failed")
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	factory := iac.NewIaCAdapterFactory(
+	factory := tf.NewIaCAdapterFactory(
 		func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
 			assert.Equal(t, moduleSource, source)
 			assert.Equal(t, "network", dsPath)
@@ -101,7 +101,7 @@ func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {
 }
 
 func TestIaCAdapterFactoryRejectsUnsupportedInfra(t *testing.T) {
-	factory := iac.NewIaCAdapterFactory(nil)
+	factory := tf.NewIaCAdapterFactory(nil)
 	called := false
 
 	err := factory.WithAdapter(
@@ -124,7 +124,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
 	materialized := map[string]int{}
-	adapter, err := iac.NewTerraformAdapter(
+	adapter, err := tf.NewTerraformAdapter(
 		tfPath,
 		nil,
 		recordingFileMaterializer(t, moduleSource, moduleRoot, materialized),
@@ -227,7 +227,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 
 func TestTerraformAdapterGetDiffUpdatesScopeState(t *testing.T) {
 	tfPath := requireTerraform(t)
-	adapter, err := iac.NewTerraformAdapter(
+	adapter, err := tf.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -265,7 +265,7 @@ func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
 	tfPath := requireTerraform(t)
 	expected := errors.New("write down failed")
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	adapter, err := iac.NewTerraformAdapter(
+	adapter, err := tf.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -284,7 +284,7 @@ func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
 func TestTerraformAdapterRejectsRelativeMaterializedPath(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	adapter, err := iac.NewTerraformAdapter(
+	adapter, err := tf.NewTerraformAdapter(
 		tfPath,
 		nil,
 		func(context.Context, datasource.GenericDataSource, string) (string, error) {
@@ -308,7 +308,7 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 
 	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
 	materialized := map[string]int{}
-	adapter, err := iac.NewTerraformAdapter(
+	adapter, err := tf.NewTerraformAdapter(
 		tfPath,
 		nil,
 		recordingFileMaterializer(t, moduleSource, moduleRoot, materialized),
@@ -440,7 +440,7 @@ func recordingFileMaterializer(
 	wantSource datasource.GenericDataSource,
 	moduleRoot string,
 	materialized map[string]int,
-) iac.FileMaterializer {
+) tf.FileMaterializer {
 	t.Helper()
 	return func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
 		assert.Equal(t, wantSource, source)

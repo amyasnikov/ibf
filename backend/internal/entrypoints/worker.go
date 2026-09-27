@@ -13,7 +13,7 @@ import (
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/amyasnikov/iacinator/internal/infra/iac"
+	tf "github.com/amyasnikov/iacinator/internal/infra/iac/terraform"
 	"github.com/amyasnikov/iacinator/internal/infra/worker"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/service/data"
@@ -72,7 +72,7 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker.NewSampleWorker())
 	river.AddWorker(workers, c.buildSyncWorker(pool))
-	adapterFactory := iac.NewIaCAdapterFactory(c.fileMaterializer(pool))
+	adapterFactory := tf.NewIaCAdapterFactory(c.fileMaterializer(pool))
 	applyService := c.buildApplyService(pool, adapterFactory.WithAdapter)
 	river.AddWorker(workers, worker.NewCalcDiffWorker(applyService))
 	river.AddWorker(workers, worker.NewApplyWorker(applyService))
@@ -101,7 +101,7 @@ func (c WorkerConfig) buildApplyService(
 	return svcinfra.NewApplyService(withUoW, withUoWTX, withAdapter)
 }
 
-func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) iac.FileMaterializer {
+func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) tf.FileMaterializer {
 	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
