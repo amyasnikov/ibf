@@ -408,6 +408,14 @@ func (f fakeTerraformProviderSchemaFiller) ApplyVerified(
 	panic("ApplyVerified not implemented")
 }
 
+func (f fakeTerraformProviderSchemaFiller) Import(
+	context.Context,
+	*domaininfra.FullInfraScope,
+	[]portsiac.ImportResource,
+) ([]portsiac.ImportResult, error) {
+	panic("Import not implemented")
+}
+
 func fakeWithIaCAdapter(adapter portsiac.IaCAdapter) portsiac.WithIaCAdapter {
 	return func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 		return fn(adapter)

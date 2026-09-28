@@ -55,6 +55,56 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	}, repo.updates)
 }
 
+func TestJobLogMiddlewareCompletesPartially(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowDoImport, Status: domainjob.JobStatusPending},
+	}
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
+	})
+
+	err := m.Work(
+		context.Background(),
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowDoImport), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(ctx context.Context) error {
+			keeper := ctx.Value(keeperContextKey).(*domainjob.JobKeeper)
+			keeper.SetOutput(map[string]string{"result": "partial"})
+			keeper.MarkPartiallyCompleted()
+			return nil
+		},
+	)
+
+	assert.NoError(t, err)
+	assert.Equal(t, domainjob.JobStatusPartiallyCompleted, repo.jb.Status)
+	assert.JSONEq(t, `{"result":"partial"}`, string(repo.jb.Output))
+}
+
+func TestJobLogMiddlewarePersistsFailedOutput(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{
+		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowDoImport, Status: domainjob.JobStatusPending},
+	}
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
+	})
+
+	err := m.Work(
+		context.Background(),
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowDoImport), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(ctx context.Context) error {
+			ctx.Value(keeperContextKey).(*domainjob.JobKeeper).SetOutput(map[string]string{"result": "failed"})
+			return errors.New("boom")
+		},
+	)
+
+	assert.NoError(t, err)
+	assert.Equal(t, domainjob.JobStatusFailed, repo.jb.Status)
+	assert.JSONEq(t, `{"result":"failed"}`, string(repo.jb.Output))
+}
+
 func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	t.Parallel()
 

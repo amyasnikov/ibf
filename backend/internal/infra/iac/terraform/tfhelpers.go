@@ -263,6 +263,23 @@ func dirtyBlockIDs(scope *infra.FullInfraScope, plan *tfjson.Plan) mapset.Set[in
 	return dirty
 }
 
+func createdResourceNames(plan *tfjson.Plan) []string {
+	if plan == nil {
+		return []string{}
+	}
+	names := mapset.NewSet[string]()
+	for _, change := range plan.ResourceChanges {
+		if change == nil || change.Change == nil || change.Mode != tfjson.ManagedResourceMode ||
+			(!change.Change.Actions.Create() && !change.Change.Actions.Replace()) || change.Address == "" {
+			continue
+		}
+		names.Add(change.Address)
+	}
+	result := names.ToSlice()
+	sort.Strings(result)
+	return result
+}
+
 func rootModuleAddress(moduleAddress string) string {
 	module, ok := strings.CutPrefix(moduleAddress, "module.")
 	if !ok {

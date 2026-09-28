@@ -75,6 +75,18 @@ func TestJobComplete(t *testing.T) {
 	assert.NotNil(t, j.FinishedAt)
 }
 
+func TestJobCompletePartially(t *testing.T) {
+	t.Parallel()
+
+	j := newValidJob()
+	j.Start()
+	j.CompletePartially()
+	assert.Equal(t, JobStatusPartiallyCompleted, j.Status)
+	assert.NotNil(t, j.StartedAt)
+	assert.NotNil(t, j.FinishedAt)
+	assert.True(t, j.Terminated())
+}
+
 func TestJobFail(t *testing.T) {
 	t.Parallel()
 

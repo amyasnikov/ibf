@@ -139,12 +139,18 @@ func (m *JobKeepMiddleware) failJob(
 ) error {
 	dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
 	dbJob.Fail(cause.Error())
+	out, err := json.Marshal(keeper.Output())
+	if err != nil {
+		return fmt.Errorf("cannot marshal job output: %w", err)
+	}
+	dbJob.Output = out
 	if err := db.JobRepo().Update(
 		ctx,
 		dbJob,
 		repository.JobFieldStatus,
 		repository.JobFieldLogs,
 		repository.JobFieldFinishedAt,
+		repository.JobFieldOutput,
 	); err != nil {
 		return err
 	}
@@ -158,7 +164,11 @@ func (m *JobKeepMiddleware) completeJob(
 	keeper *jobs.JobKeeper,
 ) error {
 	dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
-	dbJob.Complete()
+	if keeper.PartiallyCompleted() {
+		dbJob.CompletePartially()
+	} else {
+		dbJob.Complete()
+	}
 	out, err := json.Marshal(keeper.Output())
 	if err != nil {
 		return fmt.Errorf("cannot marshal job output: %w", err)

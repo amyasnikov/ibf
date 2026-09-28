@@ -20,17 +20,30 @@ type DiffFormat string
 const DiffFormatTFPlan DiffFormat = "tf-plan"
 
 type Diff struct {
-	Format      DiffFormat
-	HasDiff     bool
-	Text        string
-	Digest      []byte
-	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
+	Format               DiffFormat
+	HasDiff              bool
+	Text                 string
+	Digest               []byte
+	DirtyBlocks          mapset.Set[int64] // IDs of blocks that have diff
+	CreatedResourceNames []string
+}
+
+type ImportResource struct {
+	Name string
+	ID   string
+}
+
+type ImportResult struct {
+	Resource string
+	Output   string
+	Err      error
 }
 
 type IaCAdapter interface {
 	GetDiff(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) (Diff, error)
 	Apply(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) error
 	ApplyVerified(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64, expectedDigest []byte) error
+	Import(ctx context.Context, scope *infra.FullInfraScope, resources []ImportResource) ([]ImportResult, error)
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }
 

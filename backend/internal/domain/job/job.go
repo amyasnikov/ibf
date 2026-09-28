@@ -10,11 +10,12 @@ import (
 type JobStatus string
 
 const (
-	JobStatusPending   JobStatus = "pending"
-	JobStatusRunning   JobStatus = "running"
-	JobStatusCompleted JobStatus = "completed"
-	JobStatusFailed    JobStatus = "failed"
-	JobStatusCancelled JobStatus = "cancelled"
+	JobStatusPending            JobStatus = "pending"
+	JobStatusRunning            JobStatus = "running"
+	JobStatusCompleted          JobStatus = "completed"
+	JobStatusPartiallyCompleted JobStatus = "partially_completed"
+	JobStatusFailed             JobStatus = "failed"
+	JobStatusCancelled          JobStatus = "cancelled"
 )
 
 type Workflow string
@@ -24,6 +25,8 @@ const (
 	WorkflowProviderTypeSchemaSync Workflow = "provider_type_schema_sync"
 	WorkflowCalcDiff               Workflow = "calc_diff"
 	WorkflowApplyPlanned           Workflow = "apply_planned"
+	WorkflowCalcImport             Workflow = "calc_import"
+	WorkflowDoImport               Workflow = "do_import"
 )
 
 type LogLevel string
@@ -74,6 +77,12 @@ func (j *Job) Complete() {
 	j.FinishedAt = &now
 }
 
+func (j *Job) CompletePartially() {
+	j.Status = JobStatusPartiallyCompleted
+	now := time.Now().UTC()
+	j.FinishedAt = &now
+}
+
 func (j *Job) Fail(errStr string) {
 	j.Status = JobStatusFailed
 	now := time.Now().UTC()
@@ -99,5 +108,6 @@ func (j Job) AsLink() meta.Link {
 }
 
 func (j Job) Terminated() bool {
-	return j.Status == JobStatusCompleted || j.Status == JobStatusFailed || j.Status == JobStatusCancelled
+	return j.Status == JobStatusCompleted || j.Status == JobStatusPartiallyCompleted ||
+		j.Status == JobStatusFailed || j.Status == JobStatusCancelled
 }

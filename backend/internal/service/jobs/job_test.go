@@ -321,6 +321,24 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 				uow.infraScopeRepo = fakeInfraScopeRepo{clearFunc: clear}
 			},
 		},
+		{
+			name:      "scope calc import",
+			workflow:  domainjob.WorkflowCalcImport,
+			arguments: `{"scope_id":15}`,
+			entityID:  15,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.infraScopeRepo = fakeInfraScopeRepo{clearFunc: clear}
+			},
+		},
+		{
+			name:      "scope do import",
+			workflow:  domainjob.WorkflowDoImport,
+			arguments: `{"scope_id":16}`,
+			entityID:  16,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.infraScopeRepo = fakeInfraScopeRepo{clearFunc: clear}
+			},
+		},
 	}
 
 	for _, test := range tests {

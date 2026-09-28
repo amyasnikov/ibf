@@ -28,7 +28,8 @@ func entityReleaser(job domainjob.Job) (lockReleaser, error) {
 		return func(ctx context.Context, uow JobUoW) error {
 			return joblock.Release(ctx, joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), args.ProviderTypeID, job.ID)
 		}, nil
-	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApplyPlanned:
+	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApplyPlanned,
+		domainjob.WorkflowCalcImport, domainjob.WorkflowDoImport:
 		return func(ctx context.Context, uow JobUoW) error {
 			return joblock.Release(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), args.ScopeID, job.ID)
 		}, nil

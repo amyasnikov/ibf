@@ -3,10 +3,12 @@ package terraform
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/hashicorp/terraform-exec/tfexec"
 
@@ -201,6 +203,42 @@ func (a *TerraformAdapter) ApplyVerified(
 	})
 }
 
+func (a *TerraformAdapter) Import(
+	ctx context.Context,
+	scope *infra.FullInfraScope,
+	resources []portsiac.ImportResource,
+) ([]portsiac.ImportResult, error) {
+	results := make([]portsiac.ImportResult, 0, len(resources))
+	err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
+		for _, resource := range resources {
+			var stdout, stderr bytes.Buffer
+			tf.SetStdout(&stdout)
+			tf.SetStderr(&stderr)
+			err := tf.Import(ctx, resource.Name, resource.ID)
+			output := strings.TrimSpace(strings.TrimSpace(stdout.String()) + "\n" + strings.TrimSpace(stderr.String()))
+			if output == "" && err != nil {
+				output = err.Error()
+			}
+			results = append(results, portsiac.ImportResult{
+				Resource: resource.Name,
+				Output:   output,
+				Err:      err,
+			})
+			if context.Cause(ctx) != nil {
+				state, stateErr := tf.StatePull(context.WithoutCancel(ctx))
+				if stateErr == nil {
+					scope.State = []byte(state)
+				}
+				return errors.Join(err, stateErr)
+			}
+		}
+		tf.SetStdout(nil)
+		tf.SetStderr(nil)
+		return nil
+	})
+	return results, err
+}
+
 func (a *TerraformAdapter) plan(
 	ctx context.Context,
 	tf *tfexec.Terraform,
@@ -229,11 +267,12 @@ func (a *TerraformAdapter) plan(
 		return portsiac.Diff{}, "", err
 	}
 	return portsiac.Diff{
-		Format:      portsiac.DiffFormatTFPlan,
-		HasDiff:     hasDiff,
-		Text:        text,
-		Digest:      digest,
-		DirtyBlocks: dirtyBlockIDs(scope, plan),
+		Format:               portsiac.DiffFormatTFPlan,
+		HasDiff:              hasDiff,
+		Text:                 text,
+		Digest:               digest,
+		DirtyBlocks:          dirtyBlockIDs(scope, plan),
+		CreatedResourceNames: createdResourceNames(plan),
 	}, planPath, nil
 }
 

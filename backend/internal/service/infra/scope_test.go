@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
+	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -725,6 +726,58 @@ func TestInfraScopeService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T)
 
 	assert.ErrorContains(t, err, "nope")
 	assert.False(t, ranJob)
+}
+
+func TestValidateCalcImportBlocks(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		blocks   []domainblock.Block
+		blockIDs []int64
+		wantErr  bool
+	}{
+		{
+			name:     "new blocks",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusNew}},
+			blockIDs: []int64{1},
+		},
+		{name: "empty", wantErr: true},
+		{
+			name:     "missing",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusNew}},
+			blockIDs: []int64{2},
+			wantErr:  true,
+		},
+		{
+			name:     "not new",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusApplied}},
+			blockIDs: []int64{1},
+			wantErr:  true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			scope := domaininfra.NewFullInfraScope(domaininfra.InfraScope{}, test.blocks, nil)
+
+			err := validateCalcImportBlocks(scope, test.blockIDs)
+
+			assert.Equal(t, test.wantErr, err != nil)
+		})
+	}
+}
+
+func TestValidateImportResources(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, validateImportResources([]ImportResource{{Name: "module.app.test_item.main", ID: "one"}}))
+	assert.Error(t, validateImportResources(nil))
+	assert.Error(t, validateImportResources([]ImportResource{{Name: " ", ID: "one"}}))
+	assert.Error(t, validateImportResources([]ImportResource{
+		{Name: "module.app.test_item.main", ID: "one"},
+		{Name: "module.app.test_item.main", ID: "two"},
+	}))
 }
 
 func TestInfraScopeService_ScheduleApplyPlannedRejectsLockedScope(t *testing.T) {

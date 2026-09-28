@@ -213,6 +213,12 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Contains(t, diff.Text, "module.empty_alias_block.terraform_data.item")
 	assert.Contains(t, diff.Text, "module.default_provider_block.terraform_data.item")
 	assert.True(t, diff.DirtyBlocks.Equal(mapset.NewSet[int64](1, 2, 3)))
+	assert.Equal(t, []string{
+		"module.aliased_block.terraform_data.east",
+		"module.aliased_block.terraform_data.west",
+		"module.default_provider_block.terraform_data.item",
+		"module.empty_alias_block.terraform_data.item",
+	}, diff.CreatedResourceNames)
 
 	require.NoError(t, adapter.Apply(ctx, &scope, nil))
 	require.NotEmpty(t, scope.State)
@@ -223,6 +229,39 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.False(t, diff.HasDiff)
 	assert.Contains(t, diff.Text, "No changes")
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
+}
+
+func TestTerraformAdapterImportContinuesAfterFailure(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
+
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(
+		tfPath,
+		nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}),
+	)
+	require.NoError(t, err)
+	scope := fullScopeWithSimpleBlocks(
+		moduleSource,
+		terraformProvider(10, "main-provider", builtinProviderType()),
+		[]namedValue{{name: "simple"}},
+		nil,
+	)
+
+	results, err := adapter.Import(context.Background(), &scope, []portsiac.ImportResource{
+		{Name: "module.simple.terraform_data.missing", ID: "missing"},
+		{Name: "module.simple.terraform_data.item", ID: "imported-id"},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, results, 2)
+	assert.Error(t, results[0].Err)
+	assert.NoError(t, results[1].Err)
+	assert.NotEmpty(t, results[0].Output)
+	assert.NotEmpty(t, results[1].Output)
+	assert.Contains(t, string(scope.State), "imported-id")
 }
 
 func TestTerraformAdapterGetDiffUpdatesScopeState(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -11,6 +12,29 @@ import (
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
 )
+
+func TestCreatedResourceNames(t *testing.T) {
+	t.Parallel()
+
+	plan := &tfjson.Plan{ResourceChanges: []*tfjson.ResourceChange{
+		{Address: "module.second.test_item.created", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionCreate}}},
+		{Address: "module.first.test_item.replaced", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionDelete, tfjson.ActionCreate}}},
+		{Address: "module.second.test_item.created", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionCreate}}},
+		{Address: "module.first.data.test_item.read", Mode: tfjson.DataResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionCreate}}},
+		{Address: "module.first.test_item.current", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionNoop}}},
+	}}
+
+	assert.Equal(t, []string{
+		"module.first.test_item.replaced",
+		"module.second.test_item.created",
+	}, createdResourceNames(plan))
+	assert.Empty(t, createdResourceNames(nil))
+}
 
 func TestRenderTerraformModuleResolvesDefaultsFromNullValues(t *testing.T) {
 	t.Parallel()

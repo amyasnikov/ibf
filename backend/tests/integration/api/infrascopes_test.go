@@ -280,6 +280,28 @@ func (s *InfraScopeAPISuite) TestApplyPlannedRequiresPlanJobID() {
 	s.assertScopeError(resp, "validation")
 }
 
+func (s *InfraScopeAPISuite) TestCalcImportRequiresBlockIDs() {
+	ctx := context.Background()
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/calcimport", id), map[string]any{})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertScopeError(resp, "validation")
+}
+
+func (s *InfraScopeAPISuite) TestDoImportRequiresResources() {
+	ctx := context.Background()
+	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
+
+	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/doimport", id), map[string]any{})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertScopeError(resp, "validation")
+}
+
 type scopeCreateRequest struct {
 	InfraID           int64  `json:"infra"`
 	Name              string `json:"name"`

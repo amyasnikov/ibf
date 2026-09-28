@@ -23,6 +23,12 @@ type providerTypeSchemaSyncService interface {
 type scopeApplyService interface {
 	CalcDiff(ctx context.Context, scopeID int64, blockIDs []int64) (svcinfra.DiffJobOutput, error)
 	ApplyPlanned(ctx context.Context, scopeID int64, blockIDs []int64, digest []byte) error
+	CalcImport(ctx context.Context, scopeID int64, blockIDs []int64) (svcinfra.CalcImportJobOutput, error)
+	DoImport(
+		ctx context.Context,
+		scopeID int64,
+		resources []svcinfra.ImportResource,
+	) (svcinfra.DoImportJobOutput, error)
 }
 
 type baseUoW interface {

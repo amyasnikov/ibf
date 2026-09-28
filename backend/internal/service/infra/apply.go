@@ -91,6 +91,73 @@ func (s *ApplyService) CalcDiff(ctx context.Context, scopeID int64, blockIDs []i
 	}, nil
 }
 
+func (s *ApplyService) CalcImport(
+	ctx context.Context,
+	scopeID int64,
+	blockIDs []int64,
+) (CalcImportJobOutput, error) {
+	var output CalcImportJobOutput
+	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
+		if err := validateCalcImportBlocks(scope, blockIDs); err != nil {
+			return err
+		}
+		return s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
+			diff, err := adapter.GetDiff(ctx, &scope, blockIDs)
+			if err != nil {
+				return err
+			}
+			output.Resources = make([]ImportResourceName, len(diff.CreatedResourceNames))
+			for i, name := range diff.CreatedResourceNames {
+				output.Resources[i] = ImportResourceName{Name: name}
+			}
+			return nil
+		})
+	})
+	return output, err
+}
+
+func (s *ApplyService) DoImport(
+	ctx context.Context,
+	scopeID int64,
+	resources []ImportResource,
+) (DoImportJobOutput, error) {
+	var output DoImportJobOutput
+	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
+		stateBefore := bytes.Clone(scope.State)
+		imports := make([]portsiac.ImportResource, len(resources))
+		for i, resource := range resources {
+			imports[i] = portsiac.ImportResource{Name: resource.Name, ID: resource.ID}
+		}
+		var results []portsiac.ImportResult
+		adapterErr := s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
+			var err error
+			results, err = adapter.Import(ctx, &scope, imports)
+			return err
+		})
+		output.Results = make([]ImportJobResult, len(results))
+		for i, result := range results {
+			status := ImportResultStatusCompleted
+			if result.Err != nil {
+				status = ImportResultStatusFailed
+			}
+			output.Results[i] = ImportJobResult{
+				Resource: result.Resource,
+				Status:   status,
+				Output:   result.Output,
+			}
+		}
+		if bytes.Equal(stateBefore, scope.State) {
+			return adapterErr
+		}
+		persistCtx := ctx
+		if context.Cause(ctx) != nil {
+			persistCtx = context.WithoutCancel(ctx)
+		}
+		return errors.Join(adapterErr, s.persistState(persistCtx, scope))
+	})
+	return output, err
+}
+
 func (s *ApplyService) refreshDiff(
 	ctx context.Context,
 	scope domaininfra.FullInfraScope,
