@@ -164,7 +164,7 @@ func (a *TerraformAdapter) GetImportResources(
 	ctx context.Context,
 	scope *infra.FullInfraScope,
 	blockIDs []int64,
-) ([]string, error) {
+) ([]portsiac.ResourceRef, error) {
 	if blockIDs != nil && len(blockIDs) == 0 {
 		return nil, nil
 	}
@@ -173,11 +173,11 @@ func (a *TerraformAdapter) GetImportResources(
 		return nil, err
 	}
 
-	var resources []string
+	var resources []portsiac.ResourceRef
 	if err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
 		_, _, plan, err := a.plan(ctx, tf, scope, targets)
 		if err == nil {
-			resources = createdResourceNames(plan)
+			resources = createdResourceRefs(plan)
 		}
 		return err
 	}); err != nil {

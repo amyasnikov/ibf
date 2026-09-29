@@ -584,13 +584,13 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 }
 
 type fakeIaCAdapter struct {
-	diff                portsiac.Diff
-	state               json.RawMessage
-	err                 error
-	applyVerifiedErr    error
-	applyVerifiedState  json.RawMessage
-	importResults       []portsiac.ImportResult
-	importResourceNames []string
+	diff               portsiac.Diff
+	state              json.RawMessage
+	err                error
+	applyVerifiedErr   error
+	applyVerifiedState json.RawMessage
+	importResults      []portsiac.ImportResult
+	importResources    []portsiac.ResourceRef
 }
 
 func (f fakeIaCAdapter) GetDiff(
@@ -609,12 +609,12 @@ func (f fakeIaCAdapter) GetImportResources(
 	ctx context.Context,
 	scope *domaininfra.FullInfraScope,
 	blockIDs []int64,
-) ([]string, error) {
+) ([]portsiac.ResourceRef, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	scope.State = f.state
-	return f.importResourceNames, nil
+	return f.importResources, nil
 }
 
 func (f fakeIaCAdapter) Apply(

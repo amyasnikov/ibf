@@ -104,11 +104,11 @@ func (s *ApplyService) CalcImport(
 			return err
 		}
 		return s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
-			names, err := adapter.GetImportResources(ctx, &scope, blockIDs)
+			resources, err := adapter.GetImportResources(ctx, &scope, blockIDs)
 			if err != nil {
 				return err
 			}
-			output.Resources = names
+			output.Resources = resources
 			return nil
 		})
 	})

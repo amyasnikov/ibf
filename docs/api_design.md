@@ -221,7 +221,7 @@ Completed diff output includes `format`, `text`, and `has_diff`. The current `fo
 
 Resource import uses two independent background jobs. Calc import requires
 `{"block_ids":[10,20]}` and accepts only blocks with status `new`. Its output is a sorted
-`resources` array of Terraform address strings that the targeted plan would create.
+`resources` array of `{"block":"app","resource":"module.app.aws_vpc.main"}` objects.
 Do import requires `{"import_resources":[{"name":"module.app.aws_vpc.main","id":"vpc-123"}]}`.
 It runs one Terraform import command per item, continues after command failures, and stores
 each command's `resource`, `status`, and `output` in the job output. All successes complete
