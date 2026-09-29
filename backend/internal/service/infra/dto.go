@@ -82,6 +82,19 @@ type InfraScopeApplyPlannedRequest struct {
 	PlanJobID int64 `json:"plan_job_id" binding:"required,gt=0"`
 }
 
+type InfraScopeCalcImportRequest struct {
+	BlockIDs []int64 `json:"block_ids" binding:"required,min=1,dive,gt=0"`
+}
+
+type ImportResource struct {
+	Name string `json:"name" binding:"required"`
+	ID   string `json:"id"   binding:"required"`
+}
+
+type InfraScopeDoImportRequest struct {
+	ImportResources []ImportResource `json:"import_resources" binding:"required,min=1,dive"`
+}
+
 type InfraScopeBrief struct {
 	ID              int64     `json:"id"`
 	Infra           meta.Link `json:"infra"`
@@ -99,12 +112,31 @@ type InfraScope struct {
 	State json.RawMessage `json:"state" swaggertype:"object"`
 }
 
-type DiffJobOutput struct {
+type DiffResult struct {
 	Format        portsiac.DiffFormat `json:"format"`
 	HasDiff       bool                `json:"has_diff"`
 	Text          string              `json:"text"`
 	Digest        []byte              `json:"digest"`
 	DirtyBlockIDs []int64             `json:"dirty_block_ids"`
+}
+
+type CalcImportResult struct {
+	Resources []string `json:"resources"`
+}
+
+const (
+	ImportResultStatusCompleted = "completed"
+	ImportResultStatusFailed    = "failed"
+)
+
+type ImportResult struct {
+	Resource string `json:"resource"`
+	Status   string `json:"status"`
+	Output   string `json:"output"`
+}
+
+type DoImportResult struct {
+	Results []ImportResult `json:"results"`
 }
 
 type CalcDiffArgs struct {
@@ -134,5 +166,33 @@ func (a ApplyArgs) Kind() string {
 }
 
 func (a *ApplyArgs) SetJobID(id int64) {
+	a.JobID = id
+}
+
+type CalcImportArgs struct {
+	JobID    int64   `json:"job_id,omitempty"`
+	ScopeID  int64   `json:"scope_id"`
+	BlockIDs []int64 `json:"block_ids"`
+}
+
+func (a CalcImportArgs) Kind() string {
+	return string(domainjob.WorkflowCalcImport)
+}
+
+func (a *CalcImportArgs) SetJobID(id int64) {
+	a.JobID = id
+}
+
+type DoImportArgs struct {
+	JobID           int64            `json:"job_id,omitempty"`
+	ScopeID         int64            `json:"scope_id"`
+	ImportResources []ImportResource `json:"import_resources"`
+}
+
+func (a DoImportArgs) Kind() string {
+	return string(domainjob.WorkflowDoImport)
+}
+
+func (a *DoImportArgs) SetJobID(id int64) {
 	a.JobID = id
 }

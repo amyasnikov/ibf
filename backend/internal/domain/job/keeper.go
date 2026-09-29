@@ -6,8 +6,9 @@ import (
 )
 
 type JobKeeper struct {
-	logs   []LogMessage
-	output any
+	logs               []LogMessage
+	output             any
+	partiallyCompleted bool
 }
 
 func (l *JobKeeper) log(level LogLevel, message string, extra ...any) {
@@ -29,6 +30,14 @@ func (k *JobKeeper) Output() any {
 		return map[string]string{}
 	}
 	return k.output
+}
+
+func (k *JobKeeper) MarkPartiallyCompleted() {
+	k.partiallyCompleted = true
+}
+
+func (k *JobKeeper) PartiallyCompleted() bool {
+	return k.partiallyCompleted
 }
 
 func (k *JobKeeper) LogInfo(message string, extra ...any) {

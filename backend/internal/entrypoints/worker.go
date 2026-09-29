@@ -76,6 +76,8 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	applyService := c.buildApplyService(pool, adapterFactory.WithAdapter)
 	river.AddWorker(workers, worker.NewCalcDiffWorker(applyService))
 	river.AddWorker(workers, worker.NewApplyWorker(applyService))
+	river.AddWorker(workers, worker.NewCalcImportWorker(applyService))
+	river.AddWorker(workers, worker.NewDoImportWorker(applyService))
 	river.AddWorker(workers, c.buildProviderTypeSchemaSyncWorker(pool, adapterFactory.WithAdapter))
 	return workers
 }

@@ -7,8 +7,10 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/hashicorp/terraform-exec/tfexec"
+	tfjson "github.com/hashicorp/terraform-json"
 
 	"github.com/amyasnikov/iacinator/internal/domain/datasource"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
@@ -150,12 +152,38 @@ func (a *TerraformAdapter) GetDiff(
 	var diff portsiac.Diff
 	if err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
 		var planErr error
-		diff, _, planErr = a.plan(ctx, tf, scope, targets)
+		diff, _, _, planErr = a.plan(ctx, tf, scope, targets)
 		return planErr
 	}); err != nil {
 		return portsiac.Diff{}, err
 	}
 	return diff, nil
+}
+
+func (a *TerraformAdapter) GetImportResources(
+	ctx context.Context,
+	scope *infra.FullInfraScope,
+	blockIDs []int64,
+) ([]string, error) {
+	if blockIDs != nil && len(blockIDs) == 0 {
+		return nil, nil
+	}
+	targets, err := terraformTargets(scope, blockIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	var resources []string
+	if err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
+		_, _, plan, err := a.plan(ctx, tf, scope, targets)
+		if err == nil {
+			resources = createdResourceNames(plan)
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return resources, nil
 }
 
 func (a *TerraformAdapter) Apply(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) error {
@@ -190,7 +218,7 @@ func (a *TerraformAdapter) ApplyVerified(
 		return err
 	}
 	return a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
-		diff, planPath, err := a.plan(ctx, tf, scope, targets)
+		diff, planPath, _, err := a.plan(ctx, tf, scope, targets)
 		if err != nil {
 			return err
 		}
@@ -201,12 +229,44 @@ func (a *TerraformAdapter) ApplyVerified(
 	})
 }
 
+func (a *TerraformAdapter) Import(
+	ctx context.Context,
+	scope *infra.FullInfraScope,
+	resources []portsiac.ImportResource,
+) ([]portsiac.ImportResult, error) {
+	results := make([]portsiac.ImportResult, 0, len(resources))
+	err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
+		for _, resource := range resources {
+			var stdout, stderr bytes.Buffer
+			tf.SetStdout(&stdout)
+			tf.SetStderr(&stderr)
+			err := tf.Import(ctx, resource.Name, resource.ID)
+			output := strings.TrimSpace(strings.TrimSpace(stdout.String()) + "\n" + strings.TrimSpace(stderr.String()))
+			if output == "" && err != nil {
+				output = err.Error()
+			}
+			results = append(results, portsiac.ImportResult{
+				Resource: resource.Name,
+				Output:   output,
+				Err:      err,
+			})
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+		}
+		tf.SetStdout(nil)
+		tf.SetStderr(nil)
+		return nil
+	})
+	return results, err
+}
+
 func (a *TerraformAdapter) plan(
 	ctx context.Context,
 	tf *tfexec.Terraform,
 	scope *infra.FullInfraScope,
 	targets []string,
-) (portsiac.Diff, string, error) {
+) (portsiac.Diff, string, *tfjson.Plan, error) {
 	planPath := filepath.Join(tf.WorkingDir(), "tfplan")
 	opts := []tfexec.PlanOption{tfexec.Out(planPath)}
 	for _, target := range targets {
@@ -214,19 +274,19 @@ func (a *TerraformAdapter) plan(
 	}
 	hasDiff, err := tf.Plan(ctx, opts...)
 	if err != nil {
-		return portsiac.Diff{}, "", fmt.Errorf("terraform plan: %w", err)
+		return portsiac.Diff{}, "", nil, fmt.Errorf("terraform plan: %w", err)
 	}
 	text, err := tf.ShowPlanFileRaw(ctx, planPath)
 	if err != nil {
-		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan: %w", err)
+		return portsiac.Diff{}, "", nil, fmt.Errorf("terraform show plan: %w", err)
 	}
 	plan, err := tf.ShowPlanFile(ctx, planPath, tfexec.JSONNumber(true))
 	if err != nil {
-		return portsiac.Diff{}, "", fmt.Errorf("terraform show plan json: %w", err)
+		return portsiac.Diff{}, "", nil, fmt.Errorf("terraform show plan json: %w", err)
 	}
 	digest, err := terraformPlanDigest(plan)
 	if err != nil {
-		return portsiac.Diff{}, "", err
+		return portsiac.Diff{}, "", nil, err
 	}
 	return portsiac.Diff{
 		Format:      portsiac.DiffFormatTFPlan,
@@ -234,7 +294,7 @@ func (a *TerraformAdapter) plan(
 		Text:        text,
 		Digest:      digest,
 		DirtyBlocks: dirtyBlockIDs(scope, plan),
-	}, planPath, nil
+	}, planPath, plan, nil
 }
 
 // FillProviderSchema downloads the provider (terraform init) and sets providerType.Schema

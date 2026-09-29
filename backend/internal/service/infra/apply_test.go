@@ -174,6 +174,61 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	assert.Equal(t, domainblock.BlockStatusApplied, updatedBlocks[0].Status)
 }
 
+func TestApplyServiceDoImportPersistsPartialStateAndMapsResults(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, nil)
+	fullScope.State = json.RawMessage(`{"serial":1}`)
+	var savedState json.RawMessage
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
+			},
+			updateFunc: func(
+				_ context.Context,
+				_ *int64,
+				scope domaininfra.InfraScope,
+				_ ...repository.InfraScopeField,
+			) error {
+				savedState = scope.State
+				return nil
+			},
+			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
+				return true, nil
+			},
+		},
+	}
+	failed := errors.New("not found")
+	svc := ApplyService{
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{
+				state: json.RawMessage(`{"serial":2}`),
+				importResults: []portsiac.ImportResult{
+					{Resource: "module.app.test_item.first", Output: "imported"},
+					{Resource: "module.app.test_item.second", Output: "missing", Err: failed},
+				},
+			})
+		},
+	}
+
+	output, err := svc.DoImport(ctx, scopeID, []ImportResource{
+		{Name: "module.app.test_item.first", ID: "first"},
+		{Name: "module.app.test_item.second", ID: "second"},
+	})
+
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"serial":2}`, string(savedState))
+	assert.Equal(t, DoImportResult{Results: []ImportResult{
+		{Resource: "module.app.test_item.first", Status: ImportResultStatusCompleted, Output: "imported"},
+		{Resource: "module.app.test_item.second", Status: ImportResultStatusFailed, Output: "missing"},
+	}}, output)
+}
+
 func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	t.Parallel()
 
@@ -529,11 +584,13 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 }
 
 type fakeIaCAdapter struct {
-	diff               portsiac.Diff
-	state              json.RawMessage
-	err                error
-	applyVerifiedErr   error
-	applyVerifiedState json.RawMessage
+	diff                portsiac.Diff
+	state               json.RawMessage
+	err                 error
+	applyVerifiedErr    error
+	applyVerifiedState  json.RawMessage
+	importResults       []portsiac.ImportResult
+	importResourceNames []string
 }
 
 func (f fakeIaCAdapter) GetDiff(
@@ -546,6 +603,18 @@ func (f fakeIaCAdapter) GetDiff(
 	}
 	scope.State = f.state
 	return f.diff, nil
+}
+
+func (f fakeIaCAdapter) GetImportResources(
+	ctx context.Context,
+	scope *domaininfra.FullInfraScope,
+	blockIDs []int64,
+) ([]string, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	scope.State = f.state
+	return f.importResourceNames, nil
 }
 
 func (f fakeIaCAdapter) Apply(
@@ -573,6 +642,15 @@ func (f fakeIaCAdapter) ApplyVerified(
 		return f.applyVerifiedErr
 	}
 	return f.Apply(ctx, scope, blockIDs)
+}
+
+func (f fakeIaCAdapter) Import(
+	ctx context.Context,
+	scope *domaininfra.FullInfraScope,
+	resources []portsiac.ImportResource,
+) ([]portsiac.ImportResult, error) {
+	scope.State = f.state
+	return f.importResults, f.err
 }
 
 func (f fakeIaCAdapter) FillProviderSchema(ctx context.Context, providerType *domainprovider.ProviderType) error {

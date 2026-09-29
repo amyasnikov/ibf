@@ -395,6 +395,14 @@ func (f fakeTerraformProviderSchemaFiller) GetDiff(
 	panic("GetDiff not implemented")
 }
 
+func (f fakeTerraformProviderSchemaFiller) GetImportResources(
+	context.Context,
+	*domaininfra.FullInfraScope,
+	[]int64,
+) ([]string, error) {
+	panic("GetImportResources not implemented")
+}
+
 func (f fakeTerraformProviderSchemaFiller) Apply(context.Context, *domaininfra.FullInfraScope, []int64) error {
 	panic("Apply not implemented")
 }
@@ -406,6 +414,14 @@ func (f fakeTerraformProviderSchemaFiller) ApplyVerified(
 	[]byte,
 ) error {
 	panic("ApplyVerified not implemented")
+}
+
+func (f fakeTerraformProviderSchemaFiller) Import(
+	context.Context,
+	*domaininfra.FullInfraScope,
+	[]portsiac.ImportResource,
+) ([]portsiac.ImportResult, error) {
+	panic("Import not implemented")
 }
 
 func fakeWithIaCAdapter(adapter portsiac.IaCAdapter) portsiac.WithIaCAdapter {

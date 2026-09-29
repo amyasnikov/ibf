@@ -217,6 +217,60 @@ func (ctrl *InfraScopeController) applyPlanned(r gin.IRouter) {
 	}))
 }
 
+// calcImport schedules import resource discovery.
+//
+// @Summary Schedule import resource discovery
+// @Tags scopes
+// @Accept json
+// @Produce json
+// @Param id path int true "Scope ID"
+// @Param request body infra.InfraScopeCalcImportRequest true "New blocks"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /scopes/{id}/calcimport [post]
+func (ctrl *InfraScopeController) calcImport(r gin.IRouter) {
+	r.POST("/scopes/:id/calcimport", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraScopeCalcImportRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
+			return err
+		}
+		job, err := ctrl.svc.ScheduleCalcImport(c.Request.Context(), caller, id, request.BlockIDs)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, job)
+		return nil
+	}))
+}
+
+// doImport schedules resource imports.
+//
+// @Summary Schedule resource imports
+// @Tags scopes
+// @Accept json
+// @Produce json
+// @Param id path int true "Scope ID"
+// @Param request body infra.InfraScopeDoImportRequest true "Resource imports"
+// @Success 200 {object} JobResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Router /scopes/{id}/doimport [post]
+func (ctrl *InfraScopeController) doImport(r gin.IRouter) {
+	r.POST("/scopes/:id/doimport", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		var request infra.InfraScopeDoImportRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
+			return err
+		}
+		job, err := ctrl.svc.ScheduleDoImport(c.Request.Context(), caller, id, request.ImportResources)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, job)
+		return nil
+	}))
+}
+
 func (ctrl *InfraScopeController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
@@ -226,4 +280,6 @@ func (ctrl *InfraScopeController) Register(r gin.IRouter) {
 	ctrl.deletePreview(r)
 	ctrl.calcDiff(r)
 	ctrl.applyPlanned(r)
+	ctrl.calcImport(r)
+	ctrl.doImport(r)
 }

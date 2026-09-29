@@ -219,6 +219,15 @@ to the scope. The response is the created job; poll `/api/v1/jobs/:id` for diff 
 Completed diff output includes `format`, `text`, and `has_diff`. The current `format` is
 `tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
+Resource import uses two independent background jobs. Calc import requires
+`{"block_ids":[10,20]}` and accepts only blocks with status `new`. Its output is a sorted
+`resources` array of Terraform address strings that the targeted plan would create.
+Do import requires `{"import_resources":[{"name":"module.app.aws_vpc.main","id":"vpc-123"}]}`.
+It runs one Terraform import command per item, continues after command failures, and stores
+each command's `resource`, `status`, and `output` in the job output. All successes complete
+the job, mixed results use `partially_completed`, and all failures use `failed`. Do import
+persists successful state changes but does not update block statuses.
+
 ```
 GET    /api/v1/scopes?infra=:id                 # list all visible scopes (consumer entry point)
 POST   /api/v1/scopes                            # create a scope
@@ -228,6 +237,8 @@ GET    /api/v1/scopes/:id/delete-preview         # preview deletion impact
 DELETE /api/v1/scopes/:id                        # delete scope
 POST   /api/v1/scopes/:id/calcdiff               # schedule diff calculation
 POST   /api/v1/scopes/:id/applyplanned           # schedule verified apply
+POST   /api/v1/scopes/:id/calcimport             # discover import resource addresses
+POST   /api/v1/scopes/:id/doimport               # import resource address/ID pairs
 ```
 
 
@@ -284,7 +295,8 @@ Job ownership is captured as a set of teams when the job is scheduled. A current
 team, or a superuser, may read job detail, preview deletion, cancel, or delete the job. Cancellation is
 available while the job is pending or running. Jobs can be deleted only after reaching a terminal status.
 The job list remains available without ownership filtering. `started_by` is informational and remains in
-responses even if the user is deleted; authorization does not depend on it.
+responses even if the user is deleted; authorization does not depend on it. Terminal statuses are `completed`,
+`partially_completed`, `failed`, and `cancelled`.
 
 ```
 GET    /api/v1/jobs                               # list jobs
@@ -303,4 +315,6 @@ Non-CRUD operations that trigger background work.
 POST   /api/v1/datasources/:id/sync               # pull latest files for a git data source
 POST   /api/v1/scopes/:id/calcdiff               # calc the diff
 POST   /api/v1/scopes/:id/applyplanned           # apply a verified diff job
+POST   /api/v1/scopes/:id/calcimport             # discover import resource addresses
+POST   /api/v1/scopes/:id/doimport               # import resources into state
 ```

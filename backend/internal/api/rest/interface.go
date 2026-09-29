@@ -141,6 +141,13 @@ type infraScopeService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 	ScheduleCalcDiff(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
 	ScheduleApplyPlanned(ctx context.Context, caller user.User, id int64, planJobID int64) (jobs.Job, error)
+	ScheduleCalcImport(ctx context.Context, caller user.User, id int64, blockIDs []int64) (jobs.Job, error)
+	ScheduleDoImport(
+		ctx context.Context,
+		caller user.User,
+		id int64,
+		resources []infsvc.ImportResource,
+	) (jobs.Job, error)
 }
 
 type providerService interface {

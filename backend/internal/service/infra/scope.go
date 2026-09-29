@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
+	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -319,6 +321,140 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 	return res, e
 }
 
+func (s *InfraScopeService) ScheduleCalcImport(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	blockIDs []int64,
+) (res jobs.Job, e error) {
+	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		scope, err := uow.InfraScopeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scope.Obj); err != nil {
+			return err
+		}
+		if err := validateCalcImportBlocksForSchedule(ctx, uow.BlockRepo(), id, blockIDs); err != nil {
+			return err
+		}
+		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args:       &CalcImportArgs{ScopeID: id, BlockIDs: blockIDs},
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowCalcImport, err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
+	})
+	return res, e
+}
+
+func (s *InfraScopeService) ScheduleDoImport(
+	ctx context.Context,
+	caller user.User,
+	id int64,
+	resources []ImportResource,
+) (res jobs.Job, e error) {
+	if err := validateImportResources(resources); err != nil {
+		return res, err
+	}
+	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		item, err := uow.InfraScopeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		if err != nil {
+			return err
+		}
+		jb, err := joblock.Schedule(
+			ctx,
+			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
+			uow.JobRepo(),
+			uow.JobRunner(),
+			joblock.ScheduleInput{
+				EntityID:   id,
+				StartedBy:  caller.AsLink(),
+				OwnerTeams: ownerTeams,
+				Args:       &DoImportArgs{ScopeID: id, ImportResources: resources},
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowDoImport, err)
+		}
+		res, err = jobs.MapJob(jb)
+		return err
+	})
+	return res, e
+}
+
+func validateCalcImportBlocksForSchedule(
+	ctx context.Context,
+	repo repository.BlockRepository,
+	scopeID int64,
+	blockIDs []int64,
+) error {
+	if len(blockIDs) == 0 {
+		return meta.NewEntityValErrorField("InfraScope", "block_ids", "must contain at least one block")
+	}
+	blocks, err := repo.GetList(
+		ctx,
+		repository.WithScopeID(scopeID),
+		repository.WithFilter("id", repository.OpIn, blockIDs),
+	)
+	if err != nil {
+		return err
+	}
+	blocksByID := make(map[int64]domainblock.Block, len(blocks.Items))
+	for _, block := range blocks.Items {
+		blocksByID[block.Obj.ID] = block.Obj
+	}
+	for _, blockID := range blockIDs {
+		block, ok := blocksByID[blockID]
+		if !ok {
+			return meta.NewEntityValErrorField("InfraScope", "block_ids", "must reference blocks in this scope")
+		}
+		if block.Status != domainblock.BlockStatusNew {
+			return meta.NewEntityValErrorField("InfraScope", "block_ids", "must reference only new blocks")
+		}
+	}
+	return nil
+}
+
+func validateImportResources(resources []ImportResource) error {
+	if len(resources) == 0 {
+		return meta.NewEntityValErrorField("InfraScope", "import_resources", "must contain at least one resource")
+	}
+	seen := make(map[string]struct{}, len(resources))
+	for _, resource := range resources {
+		if strings.TrimSpace(resource.Name) == "" || strings.TrimSpace(resource.ID) == "" {
+			return meta.NewEntityValErrorField("InfraScope", "import_resources", "name and id are required")
+		}
+		if _, ok := seen[resource.Name]; ok {
+			return meta.NewEntityValErrorField("InfraScope", "import_resources", "resource names must be unique")
+		}
+		seen[resource.Name] = struct{}{}
+	}
+	return nil
+}
+
 func plannedApplyArgs(
 	ctx context.Context,
 	jobsRepo repository.JobRepository,
@@ -338,7 +474,7 @@ func plannedApplyArgs(
 	if diffArgs.ScopeID != scopeID {
 		return nil, meta.NewEntityValErrorField("InfraScope", "plan_job_id", "does not belong to scope")
 	}
-	var output DiffJobOutput
+	var output DiffResult
 	if err := json.Unmarshal(planJob.Output, &output); err != nil {
 		return nil, fmt.Errorf("unmarshal diff job output: %w", err)
 	}

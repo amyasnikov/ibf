@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
+	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
 	"github.com/amyasnikov/iacinator/internal/domain/meta"
@@ -727,6 +728,150 @@ func TestInfraScopeService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T)
 	assert.False(t, ranJob)
 }
 
+func TestInfraScopeService_ScheduleCalcImportValidatesBlocks(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		blockIDs []int64
+		blocks   []domainblock.Block
+		wantErr  bool
+	}{
+		{
+			name:     "new blocks",
+			blockIDs: []int64{1, 2},
+			blocks: []domainblock.Block{
+				{ID: 1, Status: domainblock.BlockStatusNew},
+				{ID: 2, Status: domainblock.BlockStatusNew},
+			},
+		},
+		{name: "empty", wantErr: true},
+		{
+			name:     "missing",
+			blockIDs: []int64{1, 2},
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusNew}},
+			wantErr:  true,
+		},
+		{
+			name:     "not new",
+			blockIDs: []int64{1},
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusApplied}},
+			wantErr:  true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			now := time.Now().UTC()
+			queried := false
+			scheduled := false
+			items := make([]meta.WithMeta[domainblock.Block], len(test.blocks))
+			for i, block := range test.blocks {
+				items[i] = meta.NewMeta(block, now, now)
+			}
+			uow := fakeInfraScopeUoW{
+				scopeRepo: fakeInfraScopeRepo{
+					getByIDFunc: func(context.Context, int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+						return meta.NewMeta(domaininfra.InfraScope{ID: 30}, now, now), nil
+					},
+				},
+				blockRepo: fakeScopeBlockRepo{
+					getListFunc: func(
+						_ context.Context,
+						opts ...repository.QueryOption,
+					) (repository.PaginatedList[meta.WithMeta[domainblock.Block]], error) {
+						queried = true
+						spec := repository.NewQuerySpec(opts...)
+						assert.Equal(t, []repository.Filter{
+							{Field: "scope_id", Op: repository.OpEq, Value: int64(30)},
+							{Field: "id", Op: repository.OpIn, Value: test.blockIDs},
+						}, spec.Filters)
+						return repository.PaginatedList[meta.WithMeta[domainblock.Block]]{Items: items}, nil
+					},
+				},
+				jobRunner: fakeJobRunner{
+					runJobWithMetaFunc: func(
+						context.Context,
+						meta.Link,
+						[]int64,
+						portsjobrunner.JobArgs,
+					) (domainjob.Job, error) {
+						scheduled = true
+						return domainjob.Job{
+							ID:       42,
+							Workflow: domainjob.WorkflowCalcImport,
+							Status:   domainjob.JobStatusPending,
+						}, nil
+					},
+				},
+			}
+			svc := NewInfraScopeService(
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeScopeAuthorizer{},
+			)
+
+			_, err := svc.ScheduleCalcImport(context.Background(), infraScopeCaller, 30, test.blockIDs)
+
+			assert.Equal(t, test.wantErr, err != nil)
+			assert.Equal(t, len(test.blockIDs) > 0, queried)
+			assert.Equal(t, !test.wantErr, scheduled)
+		})
+	}
+}
+
+func TestValidateCalcImportBlocks(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		blocks   []domainblock.Block
+		blockIDs []int64
+		wantErr  bool
+	}{
+		{
+			name:     "new blocks",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusNew}},
+			blockIDs: []int64{1},
+		},
+		{name: "empty", wantErr: true},
+		{
+			name:     "missing",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusNew}},
+			blockIDs: []int64{2},
+			wantErr:  true,
+		},
+		{
+			name:     "not new",
+			blocks:   []domainblock.Block{{ID: 1, Status: domainblock.BlockStatusApplied}},
+			blockIDs: []int64{1},
+			wantErr:  true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			scope := domaininfra.NewFullInfraScope(domaininfra.InfraScope{}, test.blocks, nil)
+
+			err := validateCalcImportBlocks(scope, test.blockIDs)
+
+			assert.Equal(t, test.wantErr, err != nil)
+		})
+	}
+}
+
+func TestValidateImportResources(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, validateImportResources([]ImportResource{{Name: "module.app.test_item.main", ID: "one"}}))
+	assert.Error(t, validateImportResources(nil))
+	assert.Error(t, validateImportResources([]ImportResource{{Name: " ", ID: "one"}}))
+	assert.Error(t, validateImportResources([]ImportResource{
+		{Name: "module.app.test_item.main", ID: "one"},
+		{Name: "module.app.test_item.main", ID: "two"},
+	}))
+}
+
 func TestInfraScopeService_ScheduleApplyPlannedRejectsLockedScope(t *testing.T) {
 	t.Parallel()
 
@@ -846,7 +991,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 
 func completedDiffJob(id, scopeID int64, blockIDs []int64) domainjob.Job {
 	args, _ := json.Marshal(CalcDiffArgs{ScopeID: scopeID, BlockIDs: blockIDs})
-	output, _ := json.Marshal(DiffJobOutput{Digest: []byte("digest")})
+	output, _ := json.Marshal(DiffResult{Digest: []byte("digest")})
 	return domainjob.Job{
 		ID:        id,
 		Workflow:  domainjob.WorkflowCalcDiff,
