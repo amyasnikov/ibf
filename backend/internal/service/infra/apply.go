@@ -11,9 +11,11 @@ import (
 	domainblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
 	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/iacinator/internal/domain/meta"
 	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 	"github.com/amyasnikov/iacinator/internal/ports/repository"
 	"github.com/amyasnikov/iacinator/internal/service/joblock"
+	"github.com/amyasnikov/iacinator/internal/utils"
 )
 
 type ApplyService struct {
@@ -120,11 +122,9 @@ func (s *ApplyService) DoImport(
 ) (DoImportResult, error) {
 	var output DoImportResult
 	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
-		stateBefore := bytes.Clone(scope.State)
-		imports := make([]portsiac.ImportResource, len(resources))
-		for i, resource := range resources {
-			imports[i] = portsiac.ImportResource{Name: resource.Name, ID: resource.ID}
-		}
+		imports := utils.ConvertSlice(resources, func(r ImportResource) (portsiac.ImportResource, bool) {
+			return portsiac.ImportResource{Name: r.Name, ID: r.ID}, true
+		})
 		var results []portsiac.ImportResult
 		adapterErr := s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
 			var err error
@@ -142,9 +142,6 @@ func (s *ApplyService) DoImport(
 				Status:   status,
 				Output:   result.Output,
 			}
-		}
-		if bytes.Equal(stateBefore, scope.State) {
-			return adapterErr
 		}
 		return errors.Join(adapterErr, s.persistState(ctx, scope))
 	})
@@ -286,4 +283,20 @@ func scopedScopeBlocks(scope domaininfra.FullInfraScope, blockIDs []int64) ([]do
 		blocks = append(blocks, block)
 	}
 	return blocks, nil
+}
+
+func validateCalcImportBlocks(scope domaininfra.FullInfraScope, blockIDs []int64) error {
+	if len(blockIDs) == 0 {
+		return meta.NewEntityValErrorField("InfraScope", "block_ids", "must contain at least one block")
+	}
+	for _, blockID := range blockIDs {
+		block, err := scope.ResolveBlock(blockID)
+		if err != nil {
+			return meta.NewEntityValErrorField("InfraScope", "block_ids", "must reference blocks in this scope")
+		}
+		if block.Status != domainblock.BlockStatusNew {
+			return meta.NewEntityValErrorField("InfraScope", "block_ids", "must reference only new blocks")
+		}
+	}
+	return nil
 }

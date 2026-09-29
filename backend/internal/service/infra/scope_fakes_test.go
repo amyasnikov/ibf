@@ -375,6 +375,10 @@ func (f fakeScopeProviderRepo) Exist(
 }
 
 type fakeScopeBlockRepo struct {
+	getListFunc func(
+		ctx context.Context,
+		opts ...repository.QueryOption,
+	) (repository.PaginatedList[meta.WithMeta[domainblock.Block]], error)
 	updateFunc     func(ctx context.Context, scopeID int64, b domainblock.Block, fields ...repository.BlockField) error
 	bulkUpdateFunc func(ctx context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error
 }
@@ -387,6 +391,9 @@ func (f fakeScopeBlockRepo) GetList(
 	ctx context.Context,
 	opts ...repository.QueryOption,
 ) (repository.PaginatedList[meta.WithMeta[domainblock.Block]], error) {
+	if f.getListFunc != nil {
+		return f.getListFunc(ctx, opts...)
+	}
 	panic("GetList not implemented")
 }
 

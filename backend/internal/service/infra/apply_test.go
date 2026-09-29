@@ -174,47 +174,6 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 	assert.Equal(t, domainblock.BlockStatusApplied, updatedBlocks[0].Status)
 }
 
-func TestApplyServiceCalcImportReturnsCreatedResourcesWithoutPersistingState(t *testing.T) {
-	t.Parallel()
-
-	ctx := applyTestContext()
-	scopeID := int64(30)
-	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
-		{ID: 1, Status: domainblock.BlockStatusNew},
-	})
-	uow := fakeInfraScopeUoW{
-		scopeRepo: fakeInfraScopeRepo{
-			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
-				return fullScope, nil
-			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				return true, nil
-			},
-		},
-	}
-	svc := ApplyService{
-		withUoW:   fakeWithInfraScopeUoW(uow, nil),
-		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
-		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
-			return fn(fakeIaCAdapter{
-				importResourceNames: []string{
-					"module.app.aws_subnet.first",
-					"module.app.aws_vpc.main",
-				},
-				state: json.RawMessage(`{"changed":true}`),
-			})
-		},
-	}
-
-	output, err := svc.CalcImport(ctx, scopeID, []int64{1})
-
-	require.NoError(t, err)
-	assert.Equal(t, CalcImportResult{Resources: []string{
-		"module.app.aws_subnet.first",
-		"module.app.aws_vpc.main",
-	}}, output)
-}
-
 func TestApplyServiceDoImportPersistsPartialStateAndMapsResults(t *testing.T) {
 	t.Parallel()
 

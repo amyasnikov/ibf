@@ -328,14 +328,14 @@ func (s *InfraScopeService) ScheduleCalcImport(
 	blockIDs []int64,
 ) (res jobs.Job, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		scope, err := uow.InfraScopeRepo().GetFullByID(ctx, id)
+		scope, err := uow.InfraScopeRepo().GetByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scope.InfraScope); err != nil {
+		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scope.Obj); err != nil {
 			return err
 		}
-		if err := validateCalcImportBlocks(scope, blockIDs); err != nil {
+		if err := validateCalcImportBlocksForSchedule(ctx, uow.BlockRepo(), id, blockIDs); err != nil {
 			return err
 		}
 		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
@@ -405,13 +405,30 @@ func (s *InfraScopeService) ScheduleDoImport(
 	return res, e
 }
 
-func validateCalcImportBlocks(scope domaininfra.FullInfraScope, blockIDs []int64) error {
+func validateCalcImportBlocksForSchedule(
+	ctx context.Context,
+	repo repository.BlockRepository,
+	scopeID int64,
+	blockIDs []int64,
+) error {
 	if len(blockIDs) == 0 {
 		return meta.NewEntityValErrorField("InfraScope", "block_ids", "must contain at least one block")
 	}
+	blocks, err := repo.GetList(
+		ctx,
+		repository.WithScopeID(scopeID),
+		repository.WithFilter("id", repository.OpIn, blockIDs),
+	)
+	if err != nil {
+		return err
+	}
+	blocksByID := make(map[int64]domainblock.Block, len(blocks.Items))
+	for _, block := range blocks.Items {
+		blocksByID[block.Obj.ID] = block.Obj
+	}
 	for _, blockID := range blockIDs {
-		block, err := scope.ResolveBlock(blockID)
-		if err != nil {
+		block, ok := blocksByID[blockID]
+		if !ok {
 			return meta.NewEntityValErrorField("InfraScope", "block_ids", "must reference blocks in this scope")
 		}
 		if block.Status != domainblock.BlockStatusNew {
