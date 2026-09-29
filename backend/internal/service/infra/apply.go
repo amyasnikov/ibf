@@ -102,12 +102,12 @@ func (s *ApplyService) CalcImport(
 			return err
 		}
 		return s.withAdapter(scope.Infra, func(adapter portsiac.IaCAdapter) error {
-			diff, err := adapter.GetDiff(ctx, &scope, blockIDs)
+			names, err := adapter.GetImportResources(ctx, &scope, blockIDs)
 			if err != nil {
 				return err
 			}
-			output.Resources = make([]ImportResourceName, len(diff.CreatedResourceNames))
-			for i, name := range diff.CreatedResourceNames {
+			output.Resources = make([]ImportResourceName, len(names))
+			for i, name := range names {
 				output.Resources[i] = ImportResourceName{Name: name}
 			}
 			return nil

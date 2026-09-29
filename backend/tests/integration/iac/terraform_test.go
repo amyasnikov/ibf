@@ -213,12 +213,15 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 	assert.Contains(t, diff.Text, "module.empty_alias_block.terraform_data.item")
 	assert.Contains(t, diff.Text, "module.default_provider_block.terraform_data.item")
 	assert.True(t, diff.DirtyBlocks.Equal(mapset.NewSet[int64](1, 2, 3)))
+
+	resources, err := adapter.GetImportResources(ctx, &scope, nil)
+	require.NoError(t, err)
 	assert.Equal(t, []string{
 		"module.aliased_block.terraform_data.east",
 		"module.aliased_block.terraform_data.west",
 		"module.default_provider_block.terraform_data.item",
 		"module.empty_alias_block.terraform_data.item",
-	}, diff.CreatedResourceNames)
+	}, resources)
 
 	require.NoError(t, adapter.Apply(ctx, &scope, nil))
 	require.NotEmpty(t, scope.State)

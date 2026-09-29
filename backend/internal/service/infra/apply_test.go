@@ -197,10 +197,10 @@ func TestApplyServiceCalcImportReturnsCreatedResourcesWithoutPersistingState(t *
 		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
 			return fn(fakeIaCAdapter{
-				diff: portsiac.Diff{CreatedResourceNames: []string{
+				importResourceNames: []string{
 					"module.app.aws_subnet.first",
 					"module.app.aws_vpc.main",
-				}},
+				},
 				state: json.RawMessage(`{"changed":true}`),
 			})
 		},
@@ -625,12 +625,13 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 }
 
 type fakeIaCAdapter struct {
-	diff               portsiac.Diff
-	state              json.RawMessage
-	err                error
-	applyVerifiedErr   error
-	applyVerifiedState json.RawMessage
-	importResults      []portsiac.ImportResult
+	diff                portsiac.Diff
+	state               json.RawMessage
+	err                 error
+	applyVerifiedErr    error
+	applyVerifiedState  json.RawMessage
+	importResults       []portsiac.ImportResult
+	importResourceNames []string
 }
 
 func (f fakeIaCAdapter) GetDiff(
@@ -643,6 +644,18 @@ func (f fakeIaCAdapter) GetDiff(
 	}
 	scope.State = f.state
 	return f.diff, nil
+}
+
+func (f fakeIaCAdapter) GetImportResources(
+	ctx context.Context,
+	scope *domaininfra.FullInfraScope,
+	blockIDs []int64,
+) ([]string, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	scope.State = f.state
+	return f.importResourceNames, nil
 }
 
 func (f fakeIaCAdapter) Apply(
