@@ -120,12 +120,8 @@ type DiffResult struct {
 	DirtyBlockIDs []int64             `json:"dirty_block_ids"`
 }
 
-type ImportResourceName struct {
-	Name string `json:"name"`
-}
-
 type CalcImportResult struct {
-	Resources []ImportResourceName `json:"resources"`
+	Resources []string `json:"resources"`
 }
 
 const (

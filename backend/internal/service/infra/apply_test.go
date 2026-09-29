@@ -209,9 +209,9 @@ func TestApplyServiceCalcImportReturnsCreatedResourcesWithoutPersistingState(t *
 	output, err := svc.CalcImport(ctx, scopeID, []int64{1})
 
 	require.NoError(t, err)
-	assert.Equal(t, CalcImportResult{Resources: []ImportResourceName{
-		{Name: "module.app.aws_subnet.first"},
-		{Name: "module.app.aws_vpc.main"},
+	assert.Equal(t, CalcImportResult{Resources: []string{
+		"module.app.aws_subnet.first",
+		"module.app.aws_vpc.main",
 	}}, output)
 }
 

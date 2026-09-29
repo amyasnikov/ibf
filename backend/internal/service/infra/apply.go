@@ -106,10 +106,7 @@ func (s *ApplyService) CalcImport(
 			if err != nil {
 				return err
 			}
-			output.Resources = make([]ImportResourceName, len(names))
-			for i, name := range names {
-				output.Resources[i] = ImportResourceName{Name: name}
-			}
+			output.Resources = names
 			return nil
 		})
 	})
