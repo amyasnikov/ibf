@@ -17,6 +17,7 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 )
 
 const terraformStateFilename = "terraform.tfstate"
@@ -263,20 +264,32 @@ func dirtyBlockIDs(scope *infra.FullInfraScope, plan *tfjson.Plan) mapset.Set[in
 	return dirty
 }
 
-func createdResourceNames(plan *tfjson.Plan) []string {
+func createdResourceRefs(plan *tfjson.Plan) []portsiac.ResourceRef {
 	if plan == nil {
 		return nil
 	}
-	names := mapset.NewSet[string]()
+	refs := map[string]portsiac.ResourceRef{}
 	for _, change := range plan.ResourceChanges {
 		if change == nil || change.Change == nil || change.Mode != tfjson.ManagedResourceMode ||
 			(!change.Change.Actions.Create() && !change.Change.Actions.Replace()) || change.Address == "" {
 			continue
 		}
-		names.Add(change.Address)
+		block := rootModuleAddress(change.Address)
+		if block == "" {
+			continue
+		}
+		refs[change.Address] = portsiac.ResourceRef{Block: block, Resource: change.Address}
 	}
-	result := names.ToSlice()
-	sort.Strings(result)
+	result := make([]portsiac.ResourceRef, 0, len(refs))
+	for _, ref := range refs {
+		result = append(result, ref)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Block == result[j].Block {
+			return result[i].Resource < result[j].Resource
+		}
+		return result[i].Block < result[j].Block
+	})
 	return result
 }
 

@@ -399,7 +399,7 @@ func (f fakeTerraformProviderSchemaFiller) GetImportResources(
 	context.Context,
 	*domaininfra.FullInfraScope,
 	[]int64,
-) ([]string, error) {
+) ([]portsiac.ResourceRef, error) {
 	panic("GetImportResources not implemented")
 }
 

@@ -11,13 +11,18 @@ import (
 	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
 	"github.com/amyasnikov/iacinator/internal/domain/infra"
 	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
 )
 
-func TestCreatedResourceNames(t *testing.T) {
+func TestCreatedResourceRefs(t *testing.T) {
 	t.Parallel()
 
 	plan := &tfjson.Plan{ResourceChanges: []*tfjson.ResourceChange{
 		{Address: "module.second.test_item.created", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionCreate}}},
+		{Address: "module.first.test_item.replaced", Mode: tfjson.ManagedResourceMode,
+			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionDelete, tfjson.ActionCreate}}},
+		{Address: "module.first.test_item.created", Mode: tfjson.ManagedResourceMode,
 			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionCreate}}},
 		{Address: "module.first.test_item.replaced", Mode: tfjson.ManagedResourceMode,
 			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionDelete, tfjson.ActionCreate}}},
@@ -29,11 +34,12 @@ func TestCreatedResourceNames(t *testing.T) {
 			Change: &tfjson.Change{Actions: tfjson.Actions{tfjson.ActionNoop}}},
 	}}
 
-	assert.Equal(t, []string{
-		"module.first.test_item.replaced",
-		"module.second.test_item.created",
-	}, createdResourceNames(plan))
-	assert.Empty(t, createdResourceNames(nil))
+	assert.Equal(t, []portsiac.ResourceRef{
+		{Block: "first", Resource: "module.first.test_item.created"},
+		{Block: "first", Resource: "module.first.test_item.replaced"},
+		{Block: "second", Resource: "module.second.test_item.created"},
+	}, createdResourceRefs(plan))
+	assert.Empty(t, createdResourceRefs(nil))
 }
 
 func TestRenderTerraformModuleResolvesDefaultsFromNullValues(t *testing.T) {

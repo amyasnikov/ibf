@@ -121,7 +121,7 @@ type DiffResult struct {
 }
 
 type CalcImportResult struct {
-	Resources []string `json:"resources"`
+	Resources []portsiac.ResourceRef `json:"resources"`
 }
 
 const (

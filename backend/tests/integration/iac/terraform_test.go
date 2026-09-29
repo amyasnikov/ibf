@@ -216,11 +216,11 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 
 	resources, err := adapter.GetImportResources(ctx, &scope, nil)
 	require.NoError(t, err)
-	assert.Equal(t, []string{
-		"module.aliased_block.terraform_data.east",
-		"module.aliased_block.terraform_data.west",
-		"module.default_provider_block.terraform_data.item",
-		"module.empty_alias_block.terraform_data.item",
+	assert.Equal(t, []portsiac.ResourceRef{
+		{Block: "aliased_block", Resource: "module.aliased_block.terraform_data.east"},
+		{Block: "aliased_block", Resource: "module.aliased_block.terraform_data.west"},
+		{Block: "default_provider_block", Resource: "module.default_provider_block.terraform_data.item"},
+		{Block: "empty_alias_block", Resource: "module.empty_alias_block.terraform_data.item"},
 	}, resources)
 
 	require.NoError(t, adapter.Apply(ctx, &scope, nil))
