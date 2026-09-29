@@ -457,7 +457,7 @@ func plannedApplyArgs(
 	if diffArgs.ScopeID != scopeID {
 		return nil, meta.NewEntityValErrorField("InfraScope", "plan_job_id", "does not belong to scope")
 	}
-	var output DiffJobOutput
+	var output DiffResult
 	if err := json.Unmarshal(planJob.Output, &output); err != nil {
 		return nil, fmt.Errorf("unmarshal diff job output: %w", err)
 	}

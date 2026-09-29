@@ -67,7 +67,7 @@ func (s *ApplyService) ApplyPlanned(
 	)
 }
 
-func (s *ApplyService) CalcDiff(ctx context.Context, scopeID int64, blockIDs []int64) (DiffJobOutput, error) {
+func (s *ApplyService) CalcDiff(ctx context.Context, scopeID int64, blockIDs []int64) (DiffResult, error) {
 	var diff portsiac.Diff
 	err := s.withOwnedScope(
 		ctx,
@@ -78,11 +78,11 @@ func (s *ApplyService) CalcDiff(ctx context.Context, scopeID int64, blockIDs []i
 		},
 	)
 	if err != nil {
-		return DiffJobOutput{}, err
+		return DiffResult{}, err
 	}
 	dirtyBlocks := diff.DirtyBlocks.ToSlice()
 	slices.Sort(dirtyBlocks)
-	return DiffJobOutput{
+	return DiffResult{
 		Format:        diff.Format,
 		HasDiff:       diff.HasDiff,
 		Text:          diff.Text,
@@ -95,8 +95,8 @@ func (s *ApplyService) CalcImport(
 	ctx context.Context,
 	scopeID int64,
 	blockIDs []int64,
-) (CalcImportJobOutput, error) {
-	var output CalcImportJobOutput
+) (CalcImportResult, error) {
+	var output CalcImportResult
 	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
 		if err := validateCalcImportBlocks(scope, blockIDs); err != nil {
 			return err
@@ -120,8 +120,8 @@ func (s *ApplyService) DoImport(
 	ctx context.Context,
 	scopeID int64,
 	resources []ImportResource,
-) (DoImportJobOutput, error) {
-	var output DoImportJobOutput
+) (DoImportResult, error) {
+	var output DoImportResult
 	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
 		stateBefore := bytes.Clone(scope.State)
 		imports := make([]portsiac.ImportResource, len(resources))
@@ -134,13 +134,13 @@ func (s *ApplyService) DoImport(
 			results, err = adapter.Import(ctx, &scope, imports)
 			return err
 		})
-		output.Results = make([]ImportJobResult, len(results))
+		output.Results = make([]ImportResult, len(results))
 		for i, result := range results {
 			status := ImportResultStatusCompleted
 			if result.Err != nil {
 				status = ImportResultStatusFailed
 			}
-			output.Results[i] = ImportJobResult{
+			output.Results[i] = ImportResult{
 				Resource: result.Resource,
 				Status:   status,
 				Output:   result.Output,
@@ -149,11 +149,7 @@ func (s *ApplyService) DoImport(
 		if bytes.Equal(stateBefore, scope.State) {
 			return adapterErr
 		}
-		persistCtx := ctx
-		if context.Cause(ctx) != nil {
-			persistCtx = context.WithoutCancel(ctx)
-		}
-		return errors.Join(adapterErr, s.persistState(persistCtx, scope))
+		return errors.Join(adapterErr, s.persistState(ctx, scope))
 	})
 	return output, err
 }

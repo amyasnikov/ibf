@@ -16,19 +16,19 @@ func TestDoImportWorkerSetsTerminalOutcome(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		results     []svcinfra.ImportJobResult
+		results     []svcinfra.ImportResult
 		wantError   bool
 		wantPartial bool
 	}{
 		{
 			name: "completed",
-			results: []svcinfra.ImportJobResult{
+			results: []svcinfra.ImportResult{
 				{Status: svcinfra.ImportResultStatusCompleted},
 			},
 		},
 		{
 			name: "partially completed",
-			results: []svcinfra.ImportJobResult{
+			results: []svcinfra.ImportResult{
 				{Status: svcinfra.ImportResultStatusCompleted},
 				{Status: svcinfra.ImportResultStatusFailed},
 			},
@@ -36,7 +36,7 @@ func TestDoImportWorkerSetsTerminalOutcome(t *testing.T) {
 		},
 		{
 			name: "failed",
-			results: []svcinfra.ImportJobResult{
+			results: []svcinfra.ImportResult{
 				{Status: svcinfra.ImportResultStatusFailed},
 			},
 			wantError: true,
@@ -48,7 +48,7 @@ func TestDoImportWorkerSetsTerminalOutcome(t *testing.T) {
 			keeper := &domainjob.JobKeeper{}
 			ctx := context.WithValue(context.Background(), keeperContextKey, keeper)
 			worker := NewDoImportWorker(fakeScopeApplyService{
-				doImportOutput: svcinfra.DoImportJobOutput{Results: test.results},
+				doImportOutput: svcinfra.DoImportResult{Results: test.results},
 			})
 
 			err := worker.Work(ctx, &river.Job[svcinfra.DoImportArgs]{})
@@ -60,14 +60,14 @@ func TestDoImportWorkerSetsTerminalOutcome(t *testing.T) {
 }
 
 type fakeScopeApplyService struct {
-	doImportOutput svcinfra.DoImportJobOutput
+	doImportOutput svcinfra.DoImportResult
 }
 
 func (f fakeScopeApplyService) CalcDiff(
 	context.Context,
 	int64,
 	[]int64,
-) (svcinfra.DiffJobOutput, error) {
+) (svcinfra.DiffResult, error) {
 	panic("CalcDiff not implemented")
 }
 
@@ -79,7 +79,7 @@ func (f fakeScopeApplyService) CalcImport(
 	context.Context,
 	int64,
 	[]int64,
-) (svcinfra.CalcImportJobOutput, error) {
+) (svcinfra.CalcImportResult, error) {
 	panic("CalcImport not implemented")
 }
 
@@ -87,6 +87,6 @@ func (f fakeScopeApplyService) DoImport(
 	context.Context,
 	int64,
 	[]svcinfra.ImportResource,
-) (svcinfra.DoImportJobOutput, error) {
+) (svcinfra.DoImportResult, error) {
 	return f.doImportOutput, nil
 }

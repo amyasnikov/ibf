@@ -112,7 +112,7 @@ type InfraScope struct {
 	State json.RawMessage `json:"state" swaggertype:"object"`
 }
 
-type DiffJobOutput struct {
+type DiffResult struct {
 	Format        portsiac.DiffFormat `json:"format"`
 	HasDiff       bool                `json:"has_diff"`
 	Text          string              `json:"text"`
@@ -124,7 +124,7 @@ type ImportResourceName struct {
 	Name string `json:"name"`
 }
 
-type CalcImportJobOutput struct {
+type CalcImportResult struct {
 	Resources []ImportResourceName `json:"resources"`
 }
 
@@ -133,14 +133,14 @@ const (
 	ImportResultStatusFailed    = "failed"
 )
 
-type ImportJobResult struct {
+type ImportResult struct {
 	Resource string `json:"resource"`
 	Status   string `json:"status"`
 	Output   string `json:"output"`
 }
 
-type DoImportJobOutput struct {
-	Results []ImportJobResult `json:"results"`
+type DoImportResult struct {
+	Results []ImportResult `json:"results"`
 }
 
 type CalcDiffArgs struct {

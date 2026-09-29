@@ -209,7 +209,7 @@ func TestApplyServiceCalcImportReturnsCreatedResourcesWithoutPersistingState(t *
 	output, err := svc.CalcImport(ctx, scopeID, []int64{1})
 
 	require.NoError(t, err)
-	assert.Equal(t, CalcImportJobOutput{Resources: []ImportResourceName{
+	assert.Equal(t, CalcImportResult{Resources: []ImportResourceName{
 		{Name: "module.app.aws_subnet.first"},
 		{Name: "module.app.aws_vpc.main"},
 	}}, output)
@@ -264,7 +264,7 @@ func TestApplyServiceDoImportPersistsPartialStateAndMapsResults(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"serial":2}`, string(savedState))
-	assert.Equal(t, DoImportJobOutput{Results: []ImportJobResult{
+	assert.Equal(t, DoImportResult{Results: []ImportResult{
 		{Resource: "module.app.test_item.first", Status: ImportResultStatusCompleted, Output: "imported"},
 		{Resource: "module.app.test_item.second", Status: ImportResultStatusFailed, Output: "missing"},
 	}}, output)

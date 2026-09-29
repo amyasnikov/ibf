@@ -265,7 +265,7 @@ func dirtyBlockIDs(scope *infra.FullInfraScope, plan *tfjson.Plan) mapset.Set[in
 
 func createdResourceNames(plan *tfjson.Plan) []string {
 	if plan == nil {
-		return []string{}
+		return nil
 	}
 	names := mapset.NewSet[string]()
 	for _, change := range plan.ResourceChanges {

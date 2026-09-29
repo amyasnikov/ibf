@@ -3,7 +3,6 @@ package terraform
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -167,7 +166,7 @@ func (a *TerraformAdapter) GetImportResources(
 	blockIDs []int64,
 ) ([]string, error) {
 	if blockIDs != nil && len(blockIDs) == 0 {
-		return []string{}, nil
+		return nil, nil
 	}
 	targets, err := terraformTargets(scope, blockIDs)
 	if err != nil {
@@ -251,12 +250,8 @@ func (a *TerraformAdapter) Import(
 				Output:   output,
 				Err:      err,
 			})
-			if context.Cause(ctx) != nil {
-				state, stateErr := tf.StatePull(context.WithoutCancel(ctx))
-				if stateErr == nil {
-					scope.State = []byte(state)
-				}
-				return errors.Join(err, stateErr)
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
 		}
 		tf.SetStdout(nil)

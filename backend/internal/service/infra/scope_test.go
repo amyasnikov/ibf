@@ -899,7 +899,7 @@ func TestPlannedApplyArgsRejectsInvalidPlanJob(t *testing.T) {
 
 func completedDiffJob(id, scopeID int64, blockIDs []int64) domainjob.Job {
 	args, _ := json.Marshal(CalcDiffArgs{ScopeID: scopeID, BlockIDs: blockIDs})
-	output, _ := json.Marshal(DiffJobOutput{Digest: []byte("digest")})
+	output, _ := json.Marshal(DiffResult{Digest: []byte("digest")})
 	return domainjob.Job{
 		ID:        id,
 		Workflow:  domainjob.WorkflowCalcDiff,
