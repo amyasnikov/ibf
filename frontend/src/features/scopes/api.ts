@@ -7,6 +7,7 @@ import type {
   BlockUpdate,
   Infra,
   InfraBrief,
+  ImportResource,
   Job,
   ListResult,
   Provider,
@@ -240,5 +241,23 @@ export function applyScopePlan(
 ): Promise<Job> {
   return postJson<Job>(`/scopes/${scopeId}/applyplanned`, {
     plan_job_id: planJobId,
+  });
+}
+
+export function calculateScopeImport(
+  scopeId: number,
+  blockIds: number[],
+): Promise<Job> {
+  return postJson<Job>(`/scopes/${scopeId}/calcimport`, {
+    block_ids: blockIds,
+  });
+}
+
+export function importScopeResources(
+  scopeId: number,
+  resources: ImportResource[],
+): Promise<Job> {
+  return postJson<Job>(`/scopes/${scopeId}/doimport`, {
+    import_resources: resources,
   });
 }

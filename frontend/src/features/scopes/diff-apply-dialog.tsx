@@ -64,7 +64,7 @@ function DiffViewer({
   );
 }
 
-function DiffApplyDialog({
+export function DiffApplyDialog({
   controller,
   onClose,
   onRestart,

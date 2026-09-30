@@ -87,7 +87,10 @@ Primary consumer flow:
 
 The scope detail header keeps the Diff & apply action on State and Settings.
 The Blocks tab owns the same action so it can use checked blocks as
-scope; no selection means all blocks.
+scope; no selection means all blocks. Selected new Blocks also expose an
+Import action: discover their Terraform resources, collect resource IDs,
+run the import, review per-resource results grouped by Block, and optionally
+continue into the normal Diff & apply flow for the same Blocks.
 
 ## Permissions and Role Display
 

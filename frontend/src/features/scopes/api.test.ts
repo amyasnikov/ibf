@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyScopePlan,
   calculateScopeDiff,
+  calculateScopeImport,
+  importScopeResources,
   listBlocks,
   listScopes,
 } from './api';
@@ -104,6 +106,38 @@ describe('scope API', () => {
       2,
       '/api/v1/scopes/12/applyplanned',
       expect.objectContaining({ body: '{"plan_job_id":42}', method: 'POST' }),
+    );
+  });
+
+  it('discovers and imports selected Block resources', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response('{"id":44}', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await calculateScopeImport(12, [3, 7]);
+    await importScopeResources(12, [
+      { name: 'module.app.aws_vpc.main', id: 'vpc-123' },
+      { name: 'module.db.aws_db_instance.main', id: 'db-456' },
+    ]);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/scopes/12/calcimport',
+      expect.objectContaining({ body: '{"block_ids":[3,7]}', method: 'POST' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/scopes/12/doimport',
+      expect.objectContaining({
+        body: '{"import_resources":[{"name":"module.app.aws_vpc.main","id":"vpc-123"},{"name":"module.db.aws_db_instance.main","id":"db-456"}]}',
+        method: 'POST',
+      }),
     );
   });
 

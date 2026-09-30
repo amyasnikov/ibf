@@ -1,8 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 
-import type { EntityLink } from '../../api/types';
+import type { EntityLink, ImportResource } from '../../api/types';
 import { useTrackedJob } from '../jobs';
-import { applyScopePlan, calculateScopeDiff, scopeKeys } from './api';
+import {
+  applyScopePlan,
+  calculateScopeDiff,
+  calculateScopeImport,
+  importScopeResources,
+  scopeKeys,
+} from './api';
 
 export function useScopeJob(scopeId: number, lockedByJob?: EntityLink | null) {
   const tracked = useTrackedJob(lockedByJob, [scopeKeys.all]);
@@ -10,11 +16,21 @@ export function useScopeJob(scopeId: number, lockedByJob?: EntityLink | null) {
     mutationFn: (
       request:
         | { kind: 'diff'; blockIds?: number[] }
-        | { kind: 'apply_planned'; planJobId: number },
-    ) =>
-      request.kind === 'diff'
-        ? calculateScopeDiff(scopeId, request.blockIds)
-        : applyScopePlan(scopeId, request.planJobId),
+        | { kind: 'apply_planned'; planJobId: number }
+        | { kind: 'calc_import'; blockIds: number[] }
+        | { kind: 'do_import'; resources: ImportResource[] },
+    ) => {
+      switch (request.kind) {
+        case 'diff':
+          return calculateScopeDiff(scopeId, request.blockIds);
+        case 'apply_planned':
+          return applyScopePlan(scopeId, request.planJobId);
+        case 'calc_import':
+          return calculateScopeImport(scopeId, request.blockIds);
+        case 'do_import':
+          return importScopeResources(scopeId, request.resources);
+      }
+    },
     onSuccess: tracked.track,
   });
 
@@ -29,6 +45,10 @@ export function useScopeJob(scopeId: number, lockedByJob?: EntityLink | null) {
         kind: 'diff',
         blockIds: blockIds?.length ? blockIds : undefined,
       }),
+    startImportDiscovery: (blockIds: number[]) =>
+      mutation.mutateAsync({ kind: 'calc_import', blockIds }),
+    startImport: (resources: ImportResource[]) =>
+      mutation.mutateAsync({ kind: 'do_import', resources }),
   };
 }
 

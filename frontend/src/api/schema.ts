@@ -2691,6 +2691,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scopes/{id}/calcimport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule import resource discovery */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description New blocks */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCalcImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.JobResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scopes/{id}/delete-preview": {
         parameters: {
             query?: never;
@@ -2732,6 +2784,58 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scopes/{id}/doimport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule resource imports */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Resource imports */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeDoImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.JobResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -4051,6 +4155,10 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        "github_com_amyasnikov_iacinator_internal_service_infra.ImportResource": {
+            id: string;
+            name: string;
+        };
         "github_com_amyasnikov_iacinator_internal_service_infra.Infra": {
             created_at?: string;
             dedup_is_suffix?: boolean;
@@ -4118,6 +4226,9 @@ export interface components {
             name?: string;
             updated_at?: string;
         };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCalcImportRequest": {
+            block_ids: number[];
+        };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateRequest": {
             deduplicator: string;
             default_provider?: number;
@@ -4129,6 +4240,9 @@ export interface components {
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_iacinator_internal_domain_meta.Link"];
             name?: string;
+        };
+        "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeDoImportRequest": {
+            import_resources: components["schemas"]["github_com_amyasnikov_iacinator_internal_service_infra.ImportResource"][];
         };
         "github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeUpdateRequest": {
             deduplicator?: string;

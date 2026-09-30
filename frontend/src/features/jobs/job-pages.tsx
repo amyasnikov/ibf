@@ -41,12 +41,15 @@ const workflows = [
   'provider_type_schema_sync',
   'calc_diff',
   'apply_planned',
+  'calc_import',
+  'do_import',
 ] as const;
 
 const statuses = [
   'pending',
   'running',
   'completed',
+  'partially_completed',
   'failed',
   'cancelled',
 ] as const;
@@ -60,6 +63,8 @@ function statusTone(status: string | undefined): StatusTone {
   switch (status) {
     case 'completed':
       return 'success';
+    case 'partially_completed':
+      return 'warning';
     case 'error':
     case 'failed':
       return 'danger';

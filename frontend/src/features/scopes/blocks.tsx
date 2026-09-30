@@ -50,6 +50,7 @@ import {
   scopeKeys,
   updateBlock,
 } from './api';
+import { ImportBlocksButton } from './block-import-dialog';
 import { DiffApplyButton } from './diff-apply-dialog';
 import { BlockFilterFields } from './block-filter-fields';
 import {
@@ -699,7 +700,9 @@ export function ScopeBlocksPanel({
   scope: Scope;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selected, setSelected] = useState<Map<number, string>>(new Map());
+  const [selected, setSelected] = useState<
+    Map<number, { name: string; status?: string }>
+  >(new Map());
   const [localDialog, setLocalDialog] = useState<LocalBlockDialog | null>(null);
   const [deleting, setDeleting] = useState<BlockBrief>();
   const [deletingFilter, setDeletingFilter] = useState<number>();
@@ -752,9 +755,9 @@ export function ScopeBlocksPanel({
   });
   const activeTab = activeSaved?.id ?? (criteria.size || q ? 'custom' : 'all');
   const permitted = canOperate(role);
-  const selectedBlocks = [...selected.entries()].map(([id, name]) => ({
+  const selectedBlocks = [...selected.entries()].map(([id, block]) => ({
     id,
-    name,
+    ...block,
   }));
 
   function updateParams(changes: Record<string, number | string | undefined>) {
@@ -833,7 +836,10 @@ export function ScopeBlocksPanel({
             setSelected((current) => {
               const next = new Map(current);
               if (event.target.checked) {
-                next.set(block.id!, block.name || `Block #${block.id}`);
+                next.set(block.id!, {
+                  name: block.name || `Block #${block.id}`,
+                  status: block.status,
+                });
               } else {
                 next.delete(block.id!);
               }
@@ -937,6 +943,11 @@ export function ScopeBlocksPanel({
               disabled={!permitted}
               selectedBlocks={selectedBlocks}
             />
+            <ImportBlocksButton
+              controller={job}
+              disabled={!permitted}
+              selectedBlocks={selectedBlocks}
+            />
             <button
               className="icn-button-primary"
               disabled={!permitted || job.isActive}
@@ -953,7 +964,7 @@ export function ScopeBlocksPanel({
             </button>
           </div>
         }
-        description="With no selection, Diff & apply targets every Block."
+        description="Select new Blocks to import. With no selection, Diff & apply targets every Block."
         title="Blocks"
       >
         {savedFilters.isPending ? (

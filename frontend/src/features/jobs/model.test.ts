@@ -8,13 +8,17 @@ import {
 } from './model';
 
 describe('job model', () => {
-  it('handles cancelled as terminal and running as active', () => {
+  it('handles partial and cancelled jobs as terminal and running as active', () => {
     expect(isActiveJob({ status: 'running' })).toBe(true);
+    expect(isTerminalJob({ status: 'partially_completed' })).toBe(true);
     expect(isTerminalJob({ status: 'cancelled' })).toBe(true);
   });
 
   it('warns that cancelling apply does not roll back changes', () => {
     expect(jobCancellationMessage({ workflow: 'apply_planned' })).toContain(
+      'will not be rolled back',
+    );
+    expect(jobCancellationMessage({ workflow: 'do_import' })).toContain(
       'will not be rolled back',
     );
   });
@@ -23,6 +27,12 @@ describe('job model', () => {
     expect(
       jobActivityLabel({ status: 'running', workflow: 'apply_planned' }),
     ).toBe('Applying…');
+    expect(
+      jobActivityLabel({ status: 'running', workflow: 'calc_import' }),
+    ).toBe('Discovering import resources…');
+    expect(jobActivityLabel({ status: 'running', workflow: 'do_import' })).toBe(
+      'Importing resources…',
+    );
     expect(
       jobActivityLabel({
         status: 'running',

@@ -53,6 +53,8 @@ export type ScopeUpdate = Omit<
   default_provider?: number | null;
   granted_to?: number | null;
 };
+export type ImportResource =
+  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.ImportResource'>;
 
 export type Block =
   Schema<'github_com_amyasnikov_iacinator_internal_service_block.Block'>;
