@@ -820,6 +820,70 @@ func TestInfraScopeService_ScheduleCalcImportValidatesBlocks(t *testing.T) {
 	}
 }
 
+func TestInfraScopeService_ScheduleImportsRequireOwner(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		invoke func(*InfraScopeService) error
+	}{
+		{
+			name: "calc import",
+			invoke: func(svc *InfraScopeService) error {
+				_, err := svc.ScheduleCalcImport(context.Background(), infraScopeCaller, 30, []int64{1})
+				return err
+			},
+		},
+		{
+			name: "do import",
+			invoke: func(svc *InfraScopeService) error {
+				_, err := svc.ScheduleDoImport(context.Background(), infraScopeCaller, 30, []ImportResource{
+					{Name: "module.app.test_item.main", ID: "one"},
+				})
+				return err
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			now := time.Now().UTC()
+			uow := fakeInfraScopeUoW{scopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(context.Context, int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return meta.NewMeta(domaininfra.InfraScope{ID: 30}, now, now), nil
+				},
+			}}
+			svc := NewInfraScopeService(
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeScopeAuthorizer{
+					requireOwnerFunc: func(
+						context.Context,
+						repository.PermissionRepository,
+						user.User,
+						authz.Entity,
+						...authz.AuthorizerOption,
+					) error {
+						return meta.NewAuthorizationError("owner required")
+					},
+					requireScopeConsumerFunc: func(
+						context.Context,
+						repository.PermissionRepository,
+						user.User,
+						authz.Entity,
+						...authz.AuthorizerOption,
+					) error {
+						t.Fatal("consumer authorization must not be used")
+						return nil
+					},
+				},
+			)
+
+			assert.ErrorContains(t, test.invoke(svc), "owner required")
+		})
+	}
+}
+
 func TestValidateCalcImportBlocks(t *testing.T) {
 	t.Parallel()
 

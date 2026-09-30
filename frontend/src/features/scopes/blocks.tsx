@@ -945,7 +945,7 @@ export function ScopeBlocksPanel({
             />
             <ImportBlocksButton
               controller={job}
-              disabled={!permitted}
+              disabled={!canManage(role)}
               selectedBlocks={selectedBlocks}
             />
             <button

@@ -357,6 +357,15 @@ it('shows an owner filter without edit or delete access for a consumer', async (
   ).toBe(true);
 });
 
+it('disables resource import for a consumer', async () => {
+  await renderPanel('/scopes/12/blocks', 'Customer');
+  const button = [
+    ...container.querySelectorAll<HTMLButtonElement>('button'),
+  ].find((item) => item.textContent?.includes('Import selected'));
+  expect(button?.disabled).toBe(true);
+  expect(button?.title).toBe('Your role cannot import Blocks');
+});
+
 it('opens delete preview from the active saved tab', async () => {
   await renderPanel('/scopes/12/blocks?saved_filter=7');
   await vi.waitFor(() =>

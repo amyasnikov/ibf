@@ -139,6 +139,44 @@ func (s *AuthAPISuite) TestLoginNoAuthRequired() {
 	s.Equal("authentication", errResp.Category)
 }
 
+func (s *AuthAPISuite) TestInfraConsumerCannotImportResources() {
+	ctx := context.Background()
+	consumerID := s.CreateUser(ctx, "consumer", "consumer@example.com", "password123", false)
+	var ownerTeamID, consumerTeamID, infraID, scopeID int64
+	s.Require().NoError(s.Pool.QueryRow(ctx,
+		`INSERT INTO teams (short_name, full_name) VALUES ('OWN', 'Owner') RETURNING id`,
+	).Scan(&ownerTeamID))
+	s.Require().NoError(s.Pool.QueryRow(ctx,
+		`INSERT INTO teams (short_name, full_name) VALUES ('APP', 'Consumer') RETURNING id`,
+	).Scan(&consumerTeamID))
+	_, err := s.Pool.Exec(ctx, `INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)`, consumerID, consumerTeamID)
+	s.Require().NoError(err)
+	s.Require().NoError(s.Pool.QueryRow(ctx,
+		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
+		 VALUES ($1, 'core', '', 'terraform', false) RETURNING id`, ownerTeamID,
+	).Scan(&infraID))
+	s.Require().NoError(s.Pool.QueryRow(ctx,
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)
+		 VALUES ($1, 'prod', 'prd', $2) RETURNING id`, infraID, consumerTeamID,
+	).Scan(&scopeID))
+
+	client := s.LoginAs("consumer", "password123")
+	requests := []struct {
+		path string
+		body any
+	}{
+		{fmt.Sprintf("/api/v1/scopes/%d/calcimport", scopeID), map[string]any{"block_ids": []int64{1}}},
+		{fmt.Sprintf("/api/v1/scopes/%d/doimport", scopeID), map[string]any{
+			"import_resources": []map[string]string{{"name": "module.app.test_item.main", "id": "one"}},
+		}},
+	}
+	for _, request := range requests {
+		resp := s.PostJSONWithClient(client, request.path, request.body)
+		resp.Body.Close()
+		s.Equal(http.StatusForbidden, resp.StatusCode)
+	}
+}
+
 // --- User CRUD tests ---
 
 func (s *AuthAPISuite) TestCreateUserBySuperuser() {

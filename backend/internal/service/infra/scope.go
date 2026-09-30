@@ -332,7 +332,7 @@ func (s *InfraScopeService) ScheduleCalcImport(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scope.Obj); err != nil {
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, scope.Obj); err != nil {
 			return err
 		}
 		if err := validateCalcImportBlocksForSchedule(ctx, uow.BlockRepo(), id, blockIDs); err != nil {
@@ -377,7 +377,7 @@ func (s *InfraScopeService) ScheduleDoImport(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
 		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
