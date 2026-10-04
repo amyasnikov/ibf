@@ -1,4 +1,4 @@
-package auth
+package settings
 
 import domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
 
