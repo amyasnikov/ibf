@@ -29,6 +29,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 	svcprovider "github.com/amyasnikov/infrabuf/internal/service/provider"
 	svcsavedfilter "github.com/amyasnikov/infrabuf/internal/service/savedfilter"
+	"github.com/amyasnikov/infrabuf/internal/service/settings"
 	"github.com/amyasnikov/infrabuf/internal/webui"
 
 	"log/slog"
@@ -167,9 +168,9 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 }
 
 func (c WebServerConfig) addSettings(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
-	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.AuthUoW { return db.NewPgUoW(conn) })
-	write := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.AuthUoW { return db.NewPgUoW(conn) })
-	rest.NewSettingsController(auth.NewSettingsService(read, write, authorizer)).Register(r)
+	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) settings.SettingsUoW { return db.NewPgUoW(conn) })
+	write := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) settings.SettingsUoW { return db.NewPgUoW(conn) })
+	rest.NewSettingsController(settings.NewSettingsService(read, write, authorizer)).Register(r)
 }
 
 func (c WebServerConfig) addDatasources(

@@ -16,6 +16,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 	providersvc "github.com/amyasnikov/infrabuf/internal/service/provider"
 	savedfiltersvc "github.com/amyasnikov/infrabuf/internal/service/savedfilter"
+	"github.com/amyasnikov/infrabuf/internal/service/settings"
 )
 
 type qSet interface {
@@ -90,8 +91,8 @@ type authService interface {
 }
 
 type settingsService interface {
-	Get(context.Context, user.User) (auth.SettingsDTO, error)
-	Update(context.Context, user.User, auth.SettingsUpdateRequest) error
+	Get(context.Context, user.User) (settings.SettingsDTO, error)
+	Update(context.Context, user.User, settings.SettingsUpdateRequest) error
 }
 
 type userService interface {

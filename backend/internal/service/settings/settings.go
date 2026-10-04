@@ -1,4 +1,4 @@
-package auth
+package settings
 
 import (
 	"context"
@@ -8,11 +8,11 @@ import (
 )
 
 type SettingsService struct {
-	withUoW, withUoWTX withAuthUoW
+	withUoW, withUoWTX withSettingsUoW
 	authorizer         superuserAuthorizer
 }
 
-func NewSettingsService(read, write withAuthUoW, authorizer superuserAuthorizer) *SettingsService {
+func NewSettingsService(read, write withSettingsUoW, authorizer superuserAuthorizer) *SettingsService {
 	return &SettingsService{withUoW: read, withUoWTX: write, authorizer: authorizer}
 }
 
@@ -20,7 +20,7 @@ func (s *SettingsService) Get(ctx context.Context, caller user.User) (result Set
 	if authErr := s.authorizer.RequireSuperuser(ctx, caller); authErr != nil {
 		return result, authErr
 	}
-	err = s.withUoW(ctx, func(uow AuthUoW) error {
+	err = s.withUoW(ctx, func(uow SettingsUoW) error {
 		current, e := uow.SettingsRepo().Get(ctx)
 		if e != nil {
 			return e
@@ -35,7 +35,7 @@ func (s *SettingsService) Update(ctx context.Context, caller user.User, request 
 	if authErr := s.authorizer.RequireSuperuser(ctx, caller); authErr != nil {
 		return authErr
 	}
-	return s.withUoWTX(ctx, func(uow AuthUoW) error {
+	return s.withUoWTX(ctx, func(uow SettingsUoW) error {
 		current, readErr := uow.SettingsRepo().Get(ctx)
 		if readErr != nil {
 			return readErr
