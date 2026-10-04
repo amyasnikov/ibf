@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 // ASCII identifier: first character [A-Za-z_], then [A-Za-z0-9_]*.

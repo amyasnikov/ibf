@@ -6,8 +6,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	svcinfra "github.com/amyasnikov/infrabuf/internal/service/infra"
 )
 
 type CalcDiffWorker struct {

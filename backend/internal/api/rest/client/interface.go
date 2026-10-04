@@ -3,12 +3,12 @@ package client
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/infra"
-	"github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/block"
+	"github.com/amyasnikov/infrabuf/internal/service/infra"
+	"github.com/amyasnikov/infrabuf/internal/service/provider"
 )
 
 type infraService interface {

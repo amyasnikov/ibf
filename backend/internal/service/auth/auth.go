@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 var ErrInvalidCredentials = meta.NewAuthenticationError("invalid credentials")

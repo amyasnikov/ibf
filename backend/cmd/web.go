@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
 )
 
 const defaultBind = "127.0.0.1:8009"
@@ -16,7 +16,7 @@ func newWebCommand() *cobra.Command {
 		Use:   "runweb",
 		Short: "Run web server",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			viper.BindEnv("cors_origins", "ICN_CORS_ORIGINS")
+			viper.BindEnv("cors_origins", "IBF_CORS_ORIGINS")
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err

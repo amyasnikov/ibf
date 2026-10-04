@@ -3,10 +3,10 @@ package data
 import (
 	"context"
 
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type fakeDataSourceUoW struct {

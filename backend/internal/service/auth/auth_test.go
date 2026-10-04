@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/team"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/team"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 func newTestUser() user.User {

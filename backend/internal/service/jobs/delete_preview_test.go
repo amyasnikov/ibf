@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/service/authz"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 func TestJobService_DeletePreview(t *testing.T) {

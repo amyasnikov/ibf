@@ -15,11 +15,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/internal/infra/db"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
 type DataSourceAPISuite struct {
@@ -505,7 +505,7 @@ func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int
 }
 
 func (s *DataSourceAPISuite) syncTmpDir() string {
-	return filepath.Join(os.TempDir(), "iacinator_sync_test")
+	return filepath.Join(os.TempDir(), "infrabuf_sync_test")
 }
 
 func TestDataSourceAPISuite(t *testing.T) {

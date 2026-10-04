@@ -1,4 +1,4 @@
-# IaCinator
+# Infrabuf
 
 ## What it is
 
@@ -31,7 +31,7 @@ the change management of their infra with other teams/departments.
 
 ## What it is not
 
-* IaCinator automates change management. All other types of automation are out of scope.
+* Infrabuf automates change management. All other types of automation are out of scope.
 * Iacinator does not host or execute custom scripts
 * Iacinator works with infrastructure only (network, cloud, VMs and so on), generic business process automation is out
   of scope

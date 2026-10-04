@@ -6,7 +6,7 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/job"
 )
 
 type SampleArgs struct {

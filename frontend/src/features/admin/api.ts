@@ -18,11 +18,11 @@ import type {
 } from '../../api/types';
 
 type UserCreateResponse =
-  components['schemas']['github_com_amyasnikov_iacinator_internal_service_auth.UserCreateResponse'];
+  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateResponse'];
 type TeamCreateResponse =
-  components['schemas']['github_com_amyasnikov_iacinator_internal_service_auth.TeamCreateResponse'];
+  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateResponse'];
 type TeamMembersRequest =
-  components['schemas']['github_com_amyasnikov_iacinator_internal_service_auth.TeamMembersRequest'];
+  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.TeamMembersRequest'];
 type MessageResponse = components['schemas']['api_rest.MessageResponse'];
 
 export type UserListParams = {

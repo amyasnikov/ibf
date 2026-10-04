@@ -5,7 +5,7 @@
 
 ## Context
 
-IaCinator must support LDAP authentication and derive application team membership from LDAP groups while retaining
+Infrabuf must support LDAP authentication and derive application team membership from LDAP groups while retaining
 local users and teams. LDAP schemas differ, and the database-managed configuration includes a write-only bind password,
 so authentication, mapping, and partial settings updates need explicit contracts.
 
@@ -20,7 +20,7 @@ LDAP authentication binds with the service account, finds exactly one user using
 configured username and email attributes, and binds as that user to verify the password. It then rebinds as the service
 account and finds the user's groups. **A user with no selected groups cannot log in.**
 
-On each successful LDAP login, IaCinator creates a new LDAP user or updates an existing user's email, creates missing
+On each successful LDAP login, Infrabuf creates a new LDAP user or updates an existing user's email, creates missing
 teams, and reconciles that user's memberships in one transaction. The session is created only after synchronization
 succeeds. There is no background synchronization.
 
@@ -75,7 +75,7 @@ PATCH but never returned by GET. It is stored without application-level encrypti
     "enabled": true,
     "url": "ldaps://ldap.example.com:636",
     "ca_certificate": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
-    "bind_dn": "cn=svc-iacinator,ou=services,dc=example,dc=com",
+    "bind_dn": "cn=svc-infrabuf,ou=services,dc=example,dc=com",
     "bind_password": "replace-me",
     "user": {
       "base_dn": "ou=people,dc=example,dc=com",

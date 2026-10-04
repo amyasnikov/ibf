@@ -5,8 +5,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
-	svcprovider "github.com/amyasnikov/iacinator/internal/service/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/job"
+	svcprovider "github.com/amyasnikov/infrabuf/internal/service/provider"
 )
 
 type ProviderTypeSchemaSyncWorker struct {

@@ -1,6 +1,6 @@
 package auth
 
-import domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
+import domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
 
 type SettingsDTO struct {
 	LDAP LDAPSettingsDTO `json:"ldap"`

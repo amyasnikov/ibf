@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type DataFileRepository interface {

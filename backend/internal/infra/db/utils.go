@@ -8,7 +8,7 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type scannable interface {

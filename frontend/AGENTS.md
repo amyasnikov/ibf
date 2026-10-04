@@ -2,7 +2,7 @@
 
 ## Scope
 
-The frontend is a React and TypeScript SPA for the existing IaCinator Go API.
+The frontend is a React and TypeScript SPA for the existing Infrabuf Go API.
 Follow `../docs/frontend_architecture.md` for technical decisions and
 `../docs/ui_design.md` for product behaviour and visual design.
 

@@ -1,73 +1,73 @@
-dn: ou=people,dc=iacinator,dc=test
+dn: ou=people,dc=infrabuf,dc=test
 objectClass: organizationalUnit
 ou: people
 
-dn: ou=engineering,ou=people,dc=iacinator,dc=test
+dn: ou=engineering,ou=people,dc=infrabuf,dc=test
 objectClass: organizationalUnit
 ou: engineering
 
-dn: ou=operations,ou=people,dc=iacinator,dc=test
+dn: ou=operations,ou=people,dc=infrabuf,dc=test
 objectClass: organizationalUnit
 ou: operations
 
-dn: ou=groups,dc=iacinator,dc=test
+dn: ou=groups,dc=infrabuf,dc=test
 objectClass: organizationalUnit
 ou: groups
 
-dn: ou=projects,ou=groups,dc=iacinator,dc=test
+dn: ou=projects,ou=groups,dc=infrabuf,dc=test
 objectClass: organizationalUnit
 ou: projects
 
-dn: uid=alice,ou=engineering,ou=people,dc=iacinator,dc=test
+dn: uid=alice,ou=engineering,ou=people,dc=infrabuf,dc=test
 objectClass: inetOrgPerson
 uid: alice
 cn: Alice Adams
 sn: Adams
-mail: alice@iacinator.test
+mail: alice@infrabuf.test
 userPassword: password
 
-dn: uid=bob,ou=engineering,ou=people,dc=iacinator,dc=test
+dn: uid=bob,ou=engineering,ou=people,dc=infrabuf,dc=test
 objectClass: inetOrgPerson
 uid: bob
 cn: Bob Brown
 sn: Brown
-mail: bob@iacinator.test
+mail: bob@infrabuf.test
 userPassword: password
 
-dn: uid=carol,ou=operations,ou=people,dc=iacinator,dc=test
+dn: uid=carol,ou=operations,ou=people,dc=infrabuf,dc=test
 objectClass: inetOrgPerson
 uid: carol
 cn: Carol Clark
 sn: Clark
-mail: carol@iacinator.test
+mail: carol@infrabuf.test
 userPassword: password
 
-dn: uid=dave,ou=operations,ou=people,dc=iacinator,dc=test
+dn: uid=dave,ou=operations,ou=people,dc=infrabuf,dc=test
 objectClass: inetOrgPerson
 uid: dave
 cn: Dave Davis
 sn: Davis
-mail: dave@iacinator.test
+mail: dave@infrabuf.test
 userPassword: password
 
-dn: cn=iac-developers,ou=groups,dc=iacinator,dc=test
+dn: cn=iac-developers,ou=groups,dc=infrabuf,dc=test
 objectClass: groupOfNames
 cn: iac-developers
-member: uid=alice,ou=engineering,ou=people,dc=iacinator,dc=test
-member: uid=bob,ou=engineering,ou=people,dc=iacinator,dc=test
+member: uid=alice,ou=engineering,ou=people,dc=infrabuf,dc=test
+member: uid=bob,ou=engineering,ou=people,dc=infrabuf,dc=test
 
-dn: cn=iac-operators,ou=groups,dc=iacinator,dc=test
+dn: cn=iac-operators,ou=groups,dc=infrabuf,dc=test
 objectClass: groupOfNames
 cn: iac-operators
-member: uid=carol,ou=operations,ou=people,dc=iacinator,dc=test
+member: uid=carol,ou=operations,ou=people,dc=infrabuf,dc=test
 
-dn: cn=iac-platform,ou=projects,ou=groups,dc=iacinator,dc=test
+dn: cn=iac-platform,ou=projects,ou=groups,dc=infrabuf,dc=test
 objectClass: groupOfNames
 cn: iac-platform
-member: cn=iac-developers,ou=groups,dc=iacinator,dc=test
-member: cn=iac-operators,ou=groups,dc=iacinator,dc=test
+member: cn=iac-developers,ou=groups,dc=infrabuf,dc=test
+member: cn=iac-operators,ou=groups,dc=infrabuf,dc=test
 
-dn: cn=unmanaged,ou=groups,dc=iacinator,dc=test
+dn: cn=unmanaged,ou=groups,dc=infrabuf,dc=test
 objectClass: groupOfNames
 cn: unmanaged
-member: uid=dave,ou=operations,ou=people,dc=iacinator,dc=test
+member: uid=dave,ou=operations,ou=people,dc=infrabuf,dc=test

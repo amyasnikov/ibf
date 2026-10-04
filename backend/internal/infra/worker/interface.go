@@ -3,9 +3,9 @@ package worker
 import (
 	"context"
 
-	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
+	portslogger "github.com/amyasnikov/infrabuf/internal/ports/logger"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	svcinfra "github.com/amyasnikov/infrabuf/internal/service/infra"
 )
 
 type syncService interface {

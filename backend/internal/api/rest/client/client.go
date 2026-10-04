@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	restapi "github.com/amyasnikov/iacinator/internal/api/rest"
-	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/api"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	restapi "github.com/amyasnikov/infrabuf/internal/api/rest"
+	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/api"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type ApiClient struct {

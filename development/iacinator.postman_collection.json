@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "IaCinator API",
-    "description": "Postman collection for the IaCinator backend API.\n\nAuthentication is cookie-based (session_id). Use the Login request first to obtain a session cookie, which will be automatically sent with subsequent requests.",
+    "name": "Infrabuf API",
+    "description": "Postman collection for the Infrabuf backend API.\n\nAuthentication is cookie-based (session_id). Use the Login request first to obtain a session cookie, which will be automatically sent with subsequent requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

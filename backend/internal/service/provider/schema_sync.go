@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
-	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/joblock"
+	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
+	portslogger "github.com/amyasnikov/infrabuf/internal/ports/logger"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 )
 
 type ProviderTypeSchemaSyncService struct {

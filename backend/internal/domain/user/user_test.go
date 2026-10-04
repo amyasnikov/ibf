@@ -3,7 +3,7 @@ package user
 import (
 	"testing"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 
 	"github.com/stretchr/testify/assert"
 )

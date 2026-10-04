@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/infra"
-	"github.com/amyasnikov/iacinator/internal/domain/provider"
-	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
+	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	"github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
 )
 
 func TestCreatedResourceRefs(t *testing.T) {

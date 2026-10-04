@@ -3,7 +3,7 @@ package savedfilter
 import (
 	"time"
 
-	domainsavedfilter "github.com/amyasnikov/iacinator/internal/domain/savedfilter"
+	domainsavedfilter "github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
 )
 
 type CreateRequest struct {

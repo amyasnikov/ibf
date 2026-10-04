@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
 )
 
 func newAddSuperuserCommand() *cobra.Command {

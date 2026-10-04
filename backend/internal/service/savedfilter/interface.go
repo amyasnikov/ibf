@@ -3,8 +3,8 @@ package savedfilter
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
 )
 
 type SavedFilterUoW interface {

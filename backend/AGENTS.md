@@ -39,7 +39,7 @@ Run commands from `backend/` unless noted.
 - Check formatting: `golangci-lint fmt --config .golangci.yml --diff ./...`
 - Lint: `golangci-lint run --config .golangci.yml ./...`
 
-The CLI reads the database URL from `--dburl` or `ICN_DBURL`. `runweb`
+The CLI reads the database URL from `--dburl` or `IBF_DBURL`. `runweb`
 defaults to `127.0.0.1:8009`; Docker Compose binds the API to `8009`.
 
 ## Testing Policy

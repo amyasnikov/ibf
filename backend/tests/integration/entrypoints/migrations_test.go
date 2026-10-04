@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
-	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
 type MigrationSuite struct {

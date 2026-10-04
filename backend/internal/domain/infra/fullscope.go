@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/block"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 )
 
 // Infra Scope aggregate for IaC

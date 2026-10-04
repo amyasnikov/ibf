@@ -7,8 +7,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/stretchr/testify/assert"
 
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	svcinfra "github.com/amyasnikov/iacinator/internal/service/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	svcinfra "github.com/amyasnikov/infrabuf/internal/service/infra"
 )
 
 func TestDoImportWorkerSetsTerminalOutcome(t *testing.T) {

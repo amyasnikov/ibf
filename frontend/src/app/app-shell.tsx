@@ -61,7 +61,7 @@ function Sidebar({ user }: { user: CurrentUser }) {
           I
         </span>
         <span className="font-semibold tracking-tight text-slate-950">
-          IaCinator
+          Infrabuf
         </span>
       </Link>
       <nav
@@ -191,7 +191,7 @@ export function AppShell({
             <span className="grid size-7 place-items-center rounded-md bg-slate-900 text-xs text-white">
               I
             </span>
-            IaCinator
+            Infrabuf
           </Link>
           <div className="hidden lg:block" />
           <div className="flex items-center gap-3">

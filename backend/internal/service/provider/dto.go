@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
 )
 
 type ProviderTypeSchemaSyncArgs struct {

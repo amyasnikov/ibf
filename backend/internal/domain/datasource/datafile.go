@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type ContentsValidatorType string

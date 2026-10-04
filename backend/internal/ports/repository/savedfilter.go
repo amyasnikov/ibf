@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/savedfilter"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
 )
 
 type SavedFilterRepository interface {

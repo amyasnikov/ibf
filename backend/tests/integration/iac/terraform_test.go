@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	dominfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	"github.com/amyasnikov/iacinator/internal/domain/provider"
-	tf "github.com/amyasnikov/iacinator/internal/infra/iac/terraform"
-	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
+	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	dominfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	tf "github.com/amyasnikov/infrabuf/internal/infra/iac/terraform"
+	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
 )
 
 func TestFillProviderSchema_TLS(t *testing.T) {
@@ -29,7 +29,7 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 		t.Skip("terraform binary not found in PATH")
 	}
 
-	cacheDir, err := os.MkdirTemp("", "iacinator-tf-cache-*")
+	cacheDir, err := os.MkdirTemp("", "infrabuf-tf-cache-*")
 	require.NoError(t, err)
 	defer os.RemoveAll(cacheDir)
 

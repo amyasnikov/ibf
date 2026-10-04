@@ -3,15 +3,15 @@ package rest
 import (
 	_ "embed"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/auth"
-	"github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/data"
-	"github.com/amyasnikov/iacinator/internal/service/infra"
-	"github.com/amyasnikov/iacinator/internal/service/jobs"
-	"github.com/amyasnikov/iacinator/internal/service/provider"
-	"github.com/amyasnikov/iacinator/internal/service/savedfilter"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/auth"
+	"github.com/amyasnikov/infrabuf/internal/service/block"
+	"github.com/amyasnikov/infrabuf/internal/service/data"
+	"github.com/amyasnikov/infrabuf/internal/service/infra"
+	"github.com/amyasnikov/infrabuf/internal/service/jobs"
+	"github.com/amyasnikov/infrabuf/internal/service/provider"
+	"github.com/amyasnikov/infrabuf/internal/service/savedfilter"
 )
 
 //go:embed swagger.json

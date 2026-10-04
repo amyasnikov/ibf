@@ -11,7 +11,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/transport/http"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 )
 
 // GoGitCloner is a gitCloner implementation based on go-git.

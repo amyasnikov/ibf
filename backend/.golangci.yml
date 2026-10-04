@@ -38,7 +38,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/amyasnikov/iacinator
+        - github.com/amyasnikov/infrabuf
     golines:
       max-len: 120
       reformat-tags: false

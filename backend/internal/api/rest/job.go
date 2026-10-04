@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
 )
 
 type JobController struct {

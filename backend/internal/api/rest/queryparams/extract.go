@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin/binding"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 // parse raw values into a struct, validate with gin, extract all the basic query options

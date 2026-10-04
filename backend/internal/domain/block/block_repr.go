@@ -1,7 +1,7 @@
 package block
 
 import (
-	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
+	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
 )
 
 func newBlockRepr(blk Block) filevalidation.BlockRepr {

@@ -9,7 +9,7 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql/dialect"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type pgSelectQuery = bob.BaseQuery[*dialect.SelectQuery]

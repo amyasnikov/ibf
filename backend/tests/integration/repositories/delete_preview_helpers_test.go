@@ -2,7 +2,7 @@
 
 package repositories
 
-import "github.com/amyasnikov/iacinator/internal/domain/meta"
+import "github.com/amyasnikov/infrabuf/internal/domain/meta"
 
 func previewEntity(section meta.DeletePreviewSection, entity meta.EntityType) (meta.DeletePreviewEntity, bool) {
 	for _, item := range section.Entities {

@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
 )
 
 func newRunCommand() *cobra.Command {
@@ -15,7 +15,7 @@ func newRunCommand() *cobra.Command {
 		Use:   "run",
 		Short: "Run web server and job worker",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			viper.BindEnv("cors_origins", "ICN_CORS_ORIGINS")
+			viper.BindEnv("cors_origins", "IBF_CORS_ORIGINS")
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err

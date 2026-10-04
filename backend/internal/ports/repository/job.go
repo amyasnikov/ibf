@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type JobRepository interface {
