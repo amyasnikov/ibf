@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/team"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/service/authz"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/team"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 func TestUserService_DeletePreviewEmpty(t *testing.T) {

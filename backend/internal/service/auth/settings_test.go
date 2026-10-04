@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
+	domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
 )
 
 func TestSettingsMerge(t *testing.T) {

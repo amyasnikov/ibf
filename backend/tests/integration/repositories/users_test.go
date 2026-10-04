@@ -7,14 +7,14 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/infra/db"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
 type UserRepositorySuite struct {

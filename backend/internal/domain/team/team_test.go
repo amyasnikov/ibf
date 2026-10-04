@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type teamOption func(*Team)

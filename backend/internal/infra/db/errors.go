@@ -5,7 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 const postgresForeignKeyViolationCode = "23503"

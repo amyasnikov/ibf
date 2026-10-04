@@ -13,11 +13,11 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/infra"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/provider"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	"github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type InfraScopeRepository struct {

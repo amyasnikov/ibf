@@ -9,8 +9,8 @@ import (
 
 func newRootCommand() (*cobra.Command, error) {
 	root := &cobra.Command{
-		Use:   "iacinator",
-		Short: "IaCinator CLI tool",
+		Use:   "infrabuf",
+		Short: "Infrabuf CLI tool",
 	}
 
 	root.PersistentFlags().String("dburl", "", "Database connection string")

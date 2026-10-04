@@ -3,10 +3,10 @@ package auth
 import (
 	"context"
 
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
 )
 
 type AuthUoW interface {

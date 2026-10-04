@@ -5,16 +5,16 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
-	portsjobrunner "github.com/amyasnikov/iacinator/internal/ports/jobrunner"
-	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/authz"
+	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
+	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
+	portslogger "github.com/amyasnikov/infrabuf/internal/ports/logger"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 type fakeProviderTypeRepo struct {

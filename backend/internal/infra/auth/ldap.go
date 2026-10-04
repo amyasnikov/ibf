@@ -14,9 +14,9 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/go-ldap/ldap/v3"
 
-	"github.com/amyasnikov/iacinator/internal/domain/settings"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	portsauth "github.com/amyasnikov/iacinator/internal/ports/auth"
+	"github.com/amyasnikov/infrabuf/internal/domain/settings"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
 )
 
 const ldapTimeout = 10 * time.Second

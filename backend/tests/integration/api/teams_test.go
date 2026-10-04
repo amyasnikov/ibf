@@ -13,10 +13,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/iacinator/internal/domain/team"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/infra/db"
-	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+	"github.com/amyasnikov/infrabuf/internal/domain/team"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/infra/db"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
 type TeamAPISuite struct {

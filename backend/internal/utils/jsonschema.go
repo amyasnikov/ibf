@@ -7,7 +7,7 @@ import (
 
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v5"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 func ValidateAgainstSchema(schema, data json.RawMessage) ([]meta.SchemaError, error) {

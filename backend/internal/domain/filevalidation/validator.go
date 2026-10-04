@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/ports/api"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/ports/api"
 )
 
 type ValidatorType string

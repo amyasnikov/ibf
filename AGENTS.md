@@ -2,7 +2,7 @@
 
 ## Project Context
 
-IaCinator is a low-code infrastructure change-management application. It has
+Infrabuf is a low-code infrastructure change-management application. It has
 a Go backend in `backend/` and a React/TypeScript frontend in `frontend/`.
 
 ## Repository Map

@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/ports/api"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/ports/api"
 )
 
 var templateNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

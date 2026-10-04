@@ -30,20 +30,20 @@ type Schema<Name extends keyof components['schemas']> =
   components['schemas'][Name];
 
 export type ProviderCreate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateRequest'>,
   'values'
 > & { values: unknown };
 export type ProviderUpdate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderUpdateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest'>,
   'values'
 > & { values?: unknown };
 export type ProviderTypeUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeUpdateRequest'>;
 export type BlockTemplateUpdate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateUpdateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateUpdateRequest'>,
   'validator'
 > & {
-  validator?: Schema<'github_com_amyasnikov_iacinator_internal_service_block.ValidatorUpdateRequest'> | null;
+  validator?: Schema<'github_com_amyasnikov_infrabuf_internal_service_block.ValidatorUpdateRequest'> | null;
 };
 
 export type ListParams = {

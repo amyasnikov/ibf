@@ -1,4 +1,4 @@
-module github.com/amyasnikov/iacinator
+module github.com/amyasnikov/infrabuf
 
 go 1.27.1
 

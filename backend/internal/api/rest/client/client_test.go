@@ -8,14 +8,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	restapi "github.com/amyasnikov/iacinator/internal/api/rest"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/infra"
-	"github.com/amyasnikov/iacinator/internal/service/provider"
+	restapi "github.com/amyasnikov/infrabuf/internal/api/rest"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/block"
+	"github.com/amyasnikov/infrabuf/internal/service/infra"
+	"github.com/amyasnikov/infrabuf/internal/service/provider"
 )
 
 func assertSearch(t *testing.T, got *repository.SearchQuery, fields []string, value string) {

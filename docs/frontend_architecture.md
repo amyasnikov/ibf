@@ -1,8 +1,8 @@
-# IaCinator Frontend Architecture
+# Infrabuf Frontend Architecture
 
 ## Purpose and status
 
-This document fixes the technical decisions for the first IaCinator frontend.
+This document fixes the technical decisions for the first Infrabuf frontend.
 It complements [the UI design](ui_design.md), which defines the product
 experience, screens, and workflows. It is the implementation contract for
 humans and AI agents.
@@ -79,7 +79,7 @@ the existing session-cookie authentication working without CORS configuration.
 ### Production packaging
 
 `make build-prod` installs the locked frontend dependencies, builds the SPA,
-and embeds the generated files in the Go executable at `dist/iacinator`. The
+and embeds the generated files in the Go executable at `dist/infrabuf`. The
 `runweb` command serves the API and frontend from the same address. Local
 development continues to use the Vite server and its API proxy.
 

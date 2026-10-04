@@ -3,8 +3,8 @@ package auth
 import (
 	"context"
 
-	domainsettings "github.com/amyasnikov/iacinator/internal/domain/settings"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
+	domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
 )
 
 type SettingsService struct {

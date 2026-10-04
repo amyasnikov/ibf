@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"slices"
 
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/iacinator/internal/domain/provider"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/joblock"
-	"github.com/amyasnikov/iacinator/internal/service/jobs"
+	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/joblock"
+	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 )
 
 type ProviderTypeService struct {

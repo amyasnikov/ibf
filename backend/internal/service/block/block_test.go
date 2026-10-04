@@ -10,16 +10,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/amyasnikov/iacinator/internal/api/rest/queryparams"
-	domblock "github.com/amyasnikov/iacinator/internal/domain/block"
-	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/api"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/authz"
+	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
+	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/api"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 var blockCaller = user.User{ID: 1, IsSuperuser: true}

@@ -6,12 +6,12 @@ import (
 	"io/fs"
 	"path/filepath"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	domainjob "github.com/amyasnikov/iacinator/internal/domain/job"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	portslogger "github.com/amyasnikov/iacinator/internal/ports/logger"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service/joblock"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	portslogger "github.com/amyasnikov/infrabuf/internal/ports/logger"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 )
 
 type GitSyncService struct {

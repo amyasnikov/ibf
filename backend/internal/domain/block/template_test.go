@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/domain/filevalidation"
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/ports/api"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/ports/api"
 
 	"github.com/stretchr/testify/assert"
 )

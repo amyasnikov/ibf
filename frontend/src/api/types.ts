@@ -4,40 +4,40 @@ type Schema<Name extends keyof components['schemas']> =
   components['schemas'][Name];
 
 export type EntityLink =
-  Schema<'github_com_amyasnikov_iacinator_internal_domain_meta.Link'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_domain_meta.Link'>;
 export type DeletePreview = Schema<'api_rest.DeletePreviewResponse'>;
 
 export type User =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.UserDTO'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO'>;
 export type UserList = Schema<'api_rest.UserListResponse'>;
 export type UserCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.UserCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateRequest'>;
 export type UserUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.UserUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.UserUpdateRequest'>;
 export type Team =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.TeamDTO'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO'>;
 export type TeamList = Schema<'api_rest.TeamListResponse'>;
 export type TeamCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.TeamCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateRequest'>;
 export type TeamUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_auth.TeamUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_auth.TeamUpdateRequest'>;
 
 export type Infra =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.Infra'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.Infra'>;
 export type InfraBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraBrief'>;
 export type InfraList = Omit<Schema<'api_rest.InfraListResponse'>, 'items'> & {
   items?: InfraBrief[];
 };
 export type InfraCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateRequest'>;
 export type InfraUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraUpdateRequest'>;
 type GeneratedScope =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScope'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraScope'>;
 export type Scope = Omit<GeneratedScope, 'state'> & { state?: unknown };
 export type ScopeBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeBrief'>;
 export type ScopeList = Omit<
   Schema<'api_rest.InfraScopeListResponse'>,
   'items'
@@ -45,61 +45,61 @@ export type ScopeList = Omit<
   items?: ScopeBrief[];
 };
 export type ScopeCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCreateRequest'>;
 export type ScopeUpdate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.InfraScopeUpdateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeUpdateRequest'>,
   'default_provider' | 'granted_to'
 > & {
   default_provider?: number | null;
   granted_to?: number | null;
 };
 export type ImportResource =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_infra.ImportResource'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_infra.ImportResource'>;
 
 export type Block =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.Block'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.Block'>;
 export type BlockBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockBrief'>;
 export type BlockList = Omit<Schema<'api_rest.BlockListResponse'>, 'items'> & {
   items?: BlockBrief[];
 };
 export type SavedFilter =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_savedfilter.SavedFilter'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_savedfilter.SavedFilter'>;
 export type SavedFilterCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_savedfilter.CreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateRequest'>;
 export type SavedFilterUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_savedfilter.UpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_savedfilter.UpdateRequest'>;
 export type SavedFilterList = Schema<'api_rest.SavedFilterListResponse'>;
 export type BlockCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest'>;
 export type BlockUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockUpdateRequest'>;
 export type BlockTemplate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplate'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplate'>;
 export type BlockTemplateBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateBrief'>;
 export type BlockTemplateList = Omit<
   Schema<'api_rest.BlockTemplateListResponse'>,
   'items'
 > & { items?: BlockTemplateBrief[] };
 export type BlockTemplateCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateCreateRequest'>;
 type GeneratedBlockTemplateUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_block.BlockTemplateUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateUpdateRequest'>;
 export type BlockTemplateUpdate = Omit<
   GeneratedBlockTemplateUpdate,
   'validator'
 > & {
-  validator?: Schema<'github_com_amyasnikov_iacinator_internal_service_block.ValidatorUpdateRequest'> | null;
+  validator?: Schema<'github_com_amyasnikov_infrabuf_internal_service_block.ValidatorUpdateRequest'> | null;
 };
 
 type GeneratedProviderType =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderType'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderType'>;
 export type ProviderType = Omit<GeneratedProviderType, 'schema'> & {
   schema?: unknown;
 };
 export type ProviderTypeBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeBrief'>;
 export type ProviderTypeList = Omit<
   Schema<'api_rest.ProviderTypeListResponse'>,
   'items'
@@ -107,12 +107,12 @@ export type ProviderTypeList = Omit<
   items?: ProviderTypeBrief[];
 };
 export type ProviderTypeCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderTypeCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeCreateRequest'>;
 type GeneratedProvider =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.Provider'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.Provider'>;
 export type Provider = Omit<GeneratedProvider, 'values'> & { values?: unknown };
 export type ProviderBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderBrief'>;
 export type ProviderList = Omit<
   Schema<'api_rest.ProviderListResponse'>,
   'items'
@@ -120,42 +120,42 @@ export type ProviderList = Omit<
   items?: ProviderBrief[];
 };
 export type ProviderCreate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderCreateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateRequest'>,
   'values'
 > & { values: unknown };
 export type ProviderUpdate = Omit<
-  Schema<'github_com_amyasnikov_iacinator_internal_service_provider.ProviderUpdateRequest'>,
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest'>,
   'values'
 > & { values?: unknown };
 
 export type DataSource =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSource'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataSource'>;
 export type DataSourceBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataSourceBrief'>;
 export type DataSourceList = Omit<
   Schema<'api_rest.DataSourceListResponse'>,
   'items'
 > & { items?: DataSourceBrief[] };
 export type DataSourceCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataSourceCreateRequest'>;
 export type DataSourceUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataSourceUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataSourceUpdateRequest'>;
 export type DataFile =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataFileBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataFileBrief'>;
 export type DataFileFull =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataFileFull'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataFileFull'>;
 export type DataFileList = Schema<'api_rest.DataFileListResponse'>;
 export type DataFileCreate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataFileCreateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataFileCreateRequest'>;
 export type DataFileUpdate =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_data.DataFileUpdateRequest'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_data.DataFileUpdateRequest'>;
 
 export type Job = Schema<'api_rest.JobResponse'> & {
   finished_at?: string | null;
   started_at?: string | null;
 };
 export type JobBrief =
-  Schema<'github_com_amyasnikov_iacinator_internal_service_jobs.JobBrief'>;
+  Schema<'github_com_amyasnikov_infrabuf_internal_service_jobs.JobBrief'>;
 export type JobList = Omit<Schema<'api_rest.JobListResponse'>, 'items'> & {
   items?: JobBrief[];
 };

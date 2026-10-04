@@ -12,9 +12,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	domaininfra "github.com/amyasnikov/iacinator/internal/domain/infra"
-	"github.com/amyasnikov/iacinator/tests/integration/helpers"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
 type DataFileAuthAPISuite struct {

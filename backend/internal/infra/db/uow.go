@@ -7,9 +7,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
-	"github.com/amyasnikov/iacinator/internal/infra/worker"
-	"github.com/amyasnikov/iacinator/internal/ports/jobrunner"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/infra/worker"
+	"github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type PgUoW struct {

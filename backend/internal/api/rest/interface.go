@@ -5,17 +5,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/iacinator/internal/domain/meta"
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
-	"github.com/amyasnikov/iacinator/internal/service"
-	"github.com/amyasnikov/iacinator/internal/service/auth"
-	blocksvc "github.com/amyasnikov/iacinator/internal/service/block"
-	"github.com/amyasnikov/iacinator/internal/service/data"
-	infsvc "github.com/amyasnikov/iacinator/internal/service/infra"
-	"github.com/amyasnikov/iacinator/internal/service/jobs"
-	providersvc "github.com/amyasnikov/iacinator/internal/service/provider"
-	savedfiltersvc "github.com/amyasnikov/iacinator/internal/service/savedfilter"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/auth"
+	blocksvc "github.com/amyasnikov/infrabuf/internal/service/block"
+	"github.com/amyasnikov/infrabuf/internal/service/data"
+	infsvc "github.com/amyasnikov/infrabuf/internal/service/infra"
+	"github.com/amyasnikov/infrabuf/internal/service/jobs"
+	providersvc "github.com/amyasnikov/infrabuf/internal/service/provider"
+	savedfiltersvc "github.com/amyasnikov/infrabuf/internal/service/savedfilter"
 )
 
 type qSet interface {

@@ -1,4 +1,4 @@
-# IaCinator UI Design
+# Infrabuf UI Design
 
 This document describes the first frontend design for the current API only.
 It is the handoff artifact for frontend development: screen map, workflows,
@@ -43,7 +43,7 @@ interaction rules, and component inventory.
 
 All authenticated pages share the same shell:
 
-- Left sidebar with IaCinator branding and primary sections.
+- Left sidebar with Infrabuf branding and primary sections.
 - Main content area with breadcrumb, title, contextual role badge, and primary
   actions.
 - Top-right username menu with Profile and Logout.

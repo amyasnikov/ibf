@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 func (r *InfraRepository) ApplyDataSourceRefCountDelta(

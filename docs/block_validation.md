@@ -14,7 +14,7 @@ function validate(block, context) {
 
 - `block`: current block data with `id`, `name`, `template`, `scope`, and `values`.
 - `context.userContext`: custom JSON configured on the block template validator.
-- `context.client`: a scoped API client for reading existing IaCinator entities during validation.
+- `context.client`: a scoped API client for reading existing Infrabuf entities during validation.
 
 Return nothing, `null`, `false`, or another falsy value when validation passes. Return a string to reject the block with that message.
 

@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/amyasnikov/iacinator/internal/entrypoints"
+	"github.com/amyasnikov/infrabuf/internal/entrypoints"
 )
 
 const (

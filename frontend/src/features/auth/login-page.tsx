@@ -68,7 +68,7 @@ export function LoginPage() {
             I
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">
-            Sign in to IaCinator
+            Sign in to Infrabuf
           </h1>
           <p className="mt-2 text-sm text-slate-600">
             Manage infrastructure changes with confidence.

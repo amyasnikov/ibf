@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/amyasnikov/iacinator/internal/domain/user"
-	"github.com/amyasnikov/iacinator/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
 type baseQSet struct {

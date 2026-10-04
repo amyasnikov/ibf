@@ -12,11 +12,11 @@ import (
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
-	"github.com/amyasnikov/iacinator/internal/domain/infra"
-	"github.com/amyasnikov/iacinator/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 
-	portsiac "github.com/amyasnikov/iacinator/internal/ports/iac"
+	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
 )
 
 const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
@@ -33,7 +33,7 @@ type TerraformAdapter struct {
 
 func defaultTerraformEnvVars() map[string]string {
 	envVars := map[string]string{
-		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "iacinator", "tfcache"),
+		terraformPluginCacheEnv: filepath.Join(os.TempDir(), "infrabuf", "tfcache"),
 	}
 	for _, key := range []string{"HOME", "PATH", "TMPDIR"} {
 		if value, ok := os.LookupEnv(key); ok {
@@ -83,7 +83,7 @@ func (a *TerraformAdapter) withScopeProject(
 		return err
 	}
 
-	tmpDir, err := os.MkdirTemp("", "iacinator-terraform-*")
+	tmpDir, err := os.MkdirTemp("", "infrabuf-terraform-*")
 	if err != nil {
 		return err
 	}
@@ -300,7 +300,7 @@ func (a *TerraformAdapter) plan(
 // FillProviderSchema downloads the provider (terraform init) and sets providerType.Schema
 // from `terraform providers schema -json` for that provider.
 func (a *TerraformAdapter) FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error {
-	tmpDir, err := os.MkdirTemp("", "iacinator-provider-schema-*")
+	tmpDir, err := os.MkdirTemp("", "infrabuf-provider-schema-*")
 	if err != nil {
 		return err
 	}

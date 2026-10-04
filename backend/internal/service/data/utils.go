@@ -3,7 +3,7 @@ package data
 import (
 	"path/filepath"
 
-	"github.com/amyasnikov/iacinator/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 )
 
 func filemap(files []datasource.DataFile, dir string) map[string]datasource.DataFile {
