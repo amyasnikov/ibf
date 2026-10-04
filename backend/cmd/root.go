@@ -17,8 +17,8 @@ func newRootCommand() (*cobra.Command, error) {
 	if err := viper.BindPFlag("dburl", root.PersistentFlags().Lookup("dburl")); err != nil {
 		return nil, fmt.Errorf("bind dburl flag: %w", err)
 	}
-	viper.BindEnv("dburl", "ICN_DBURL")
-	viper.BindEnv("mode", "ICN_DEBUG")
+	viper.BindEnv("dburl", "IBF_DBURL")
+	viper.BindEnv("mode", "IBF_DEBUG")
 
 	root.AddCommand(
 		newRunCommand(),

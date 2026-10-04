@@ -17,7 +17,7 @@ import (
 func requireDBURL() (string, error) {
 	dbURL := strings.TrimSpace(viper.GetString("dburl"))
 	if dbURL == "" {
-		return "", errors.New("DB URL is required via --dburl or ICN_DBURL env variable")
+		return "", errors.New("DB URL is required via --dburl or IBF_DBURL env variable")
 	}
 	return dbURL, nil
 }

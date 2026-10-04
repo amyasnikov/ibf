@@ -16,7 +16,7 @@ func newWebCommand() *cobra.Command {
 		Use:   "runweb",
 		Short: "Run web server",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			viper.BindEnv("cors_origins", "ICN_CORS_ORIGINS")
+			viper.BindEnv("cors_origins", "IBF_CORS_ORIGINS")
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err
