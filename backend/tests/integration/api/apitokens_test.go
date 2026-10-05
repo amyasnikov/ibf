@@ -21,7 +21,7 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	ctx := context.Background()
 	aliceID := s.CreateUser(ctx, "alice", "alice@example.com", "password123", false)
 	bobID := s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
-	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	adminID := s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
 	alice := s.LoginAs("alice", "password123")
 	bob := s.LoginAs("bob", "password123")
 	admin := s.LoginAs("admin", "password123")
@@ -65,6 +65,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var bobsToken auth.ApiTokenCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&bobsToken))
+	resp = s.PostJSONWithClient(admin, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "z-admin-token"})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 
 	for _, tc := range []struct {
 		client *http.Client
@@ -76,12 +79,18 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	}{
 		{alice, "/api/v1/apitokens", 1, 1, true, aliceID},
 		{alice, "/api/v1/apitokens?q=bob", 0, 0, true, 0},
-		{admin, "/api/v1/apitokens?size=1&sort=name", 2, 1, false, aliceID},
-		{admin, "/api/v1/apitokens?size=1&page=2&sort=name", 2, 1, true, bobID},
+		{admin, "/api/v1/apitokens?size=1&sort=name", 3, 1, false, aliceID},
+		{admin, "/api/v1/apitokens?size=1&page=2&sort=name", 3, 1, false, bobID},
 		{admin, "/api/v1/apitokens?name=bob-token", 1, 1, true, bobID},
 		{admin, fmt.Sprintf("/api/v1/apitokens?user=%d", bobID), 1, 1, true, bobID},
 		{alice, fmt.Sprintf("/api/v1/apitokens?user=%d", aliceID), 1, 1, true, aliceID},
 		{alice, fmt.Sprintf("/api/v1/apitokens?user=%d", bobID), 0, 0, true, 0},
+		{admin, "/api/v1/apitokens?mine=true", 1, 1, true, adminID},
+		{admin, "/api/v1/apitokens?mine=false", 3, 3, true, 0},
+		{admin, "/api/v1/apitokens", 3, 3, true, 0},
+		{admin, fmt.Sprintf("/api/v1/apitokens?mine=true&user=%d", aliceID), 0, 0, true, 0},
+		{alice, "/api/v1/apitokens?mine=true", 1, 1, true, aliceID},
+		{alice, "/api/v1/apitokens?mine=false", 1, 1, true, aliceID},
 	} {
 		resp = s.GetWithClient(tc.client, tc.path)
 		defer resp.Body.Close()
@@ -96,7 +105,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		s.Len(listed.Items, tc.items)
 		s.Equal(tc.last, listed.LastPage)
 		for _, token := range listed.Items {
-			s.Equal(tc.userID, token.User.ID)
+			if tc.userID != 0 {
+				s.Equal(tc.userID, token.User.ID)
+			}
 		}
 	}
 	resp = s.DeleteWithClient(alice, fmt.Sprintf("/api/v1/apitokens/%d", bobsToken.ID))

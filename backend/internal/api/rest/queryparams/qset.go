@@ -75,11 +75,19 @@ type ApiTokenQSet struct {
 	Sort   string `form:"sort" binding:"omitempty,oneof=id -id name -name created_at -created_at expires_at -expires_at"`
 	Name   string `form:"name"`
 	UserID int64  `form:"user" field:"user_id"`
+	Mine   bool   `form:"mine" field:"-"`
 }
 
 func (s *ApiTokenQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"name"}
-	return parseAndExtract(s, nil)
+	opts, err := parseAndExtract(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.Mine {
+		opts = append(opts, repository.WithEqFilter("user_id", s.caller.ID))
+	}
+	return opts, nil
 }
 
 type UserQSet struct {
