@@ -57,7 +57,9 @@ Only the secret hash is stored. The create response uses `Cache-Control: no-stor
 
 Metadata includes `id`, `name`, `user: {id, name}`, `expires_at`, and `created_at`.
 Ordinary users can list and delete their own tokens; superusers can list and delete all tokens.
-Listing uses the standard `{total, last_page, items}` response and accepts `page`, `size`, `q`, `name`, and `sort`.
+Listing uses the standard `{total, last_page, items}` response and accepts
+`page`, `size`, `q`, `name`, `user`, and `sort`.
+The `user` parameter filters by owner ID within the caller's visible tokens.
 Sortable fields are `id`, `name`, `created_at`, and `expires_at`, with `-` for descending order.
 Tokens are ordered by creation time descending by default. Deletion immediately revokes authentication;
 deleting the owner also deletes their tokens.

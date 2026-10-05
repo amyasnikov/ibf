@@ -56,6 +56,7 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param name query string false "Name filter"
+// @Param user query int false "User ID filter"
 // @Success 200 {object} ApiTokenListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth

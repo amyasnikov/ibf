@@ -20,7 +20,7 @@ import (
 func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	ctx := context.Background()
 	aliceID := s.CreateUser(ctx, "alice", "alice@example.com", "password123", false)
-	s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
+	bobID := s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
 	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
 	alice := s.LoginAs("alice", "password123")
 	bob := s.LoginAs("bob", "password123")
@@ -72,12 +72,16 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		total  int
 		items  int
 		last   bool
+		userID int64
 	}{
-		{alice, "/api/v1/apitokens", 1, 1, true},
-		{alice, "/api/v1/apitokens?q=bob", 0, 0, true},
-		{admin, "/api/v1/apitokens?size=1&sort=name", 2, 1, false},
-		{admin, "/api/v1/apitokens?size=1&page=2&sort=name", 2, 1, true},
-		{admin, "/api/v1/apitokens?name=bob-token", 1, 1, true},
+		{alice, "/api/v1/apitokens", 1, 1, true, aliceID},
+		{alice, "/api/v1/apitokens?q=bob", 0, 0, true, 0},
+		{admin, "/api/v1/apitokens?size=1&sort=name", 2, 1, false, aliceID},
+		{admin, "/api/v1/apitokens?size=1&page=2&sort=name", 2, 1, true, bobID},
+		{admin, "/api/v1/apitokens?name=bob-token", 1, 1, true, bobID},
+		{admin, fmt.Sprintf("/api/v1/apitokens?user=%d", bobID), 1, 1, true, bobID},
+		{alice, fmt.Sprintf("/api/v1/apitokens?user=%d", aliceID), 1, 1, true, aliceID},
+		{alice, fmt.Sprintf("/api/v1/apitokens?user=%d", bobID), 0, 0, true, 0},
 	} {
 		resp = s.GetWithClient(tc.client, tc.path)
 		defer resp.Body.Close()
@@ -91,6 +95,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		s.Equal(tc.total, listed.Total)
 		s.Len(listed.Items, tc.items)
 		s.Equal(tc.last, listed.LastPage)
+		for _, token := range listed.Items {
+			s.Equal(tc.userID, token.User.ID)
+		}
 	}
 	resp = s.DeleteWithClient(alice, fmt.Sprintf("/api/v1/apitokens/%d", bobsToken.ID))
 	defer resp.Body.Close()
