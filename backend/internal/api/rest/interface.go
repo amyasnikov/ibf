@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -86,8 +87,20 @@ type expectedError interface {
 
 type authService interface {
 	Login(ctx context.Context, request auth.LoginRequest) (string, auth.LoginResponse, error)
-	Authenticate(ctx context.Context, sessionID string) (user.User, error)
+	AuthenticateSession(ctx context.Context, sessionID string) (user.User, error)
+	AuthenticateToken(ctx context.Context, token string) (user.User, error)
 	Logout(ctx context.Context, sessionID string) error
+}
+
+type apiTokenService interface {
+	Create(
+		ctx context.Context,
+		caller user.User,
+		name string,
+		expiresAt *time.Time,
+	) (auth.ApiTokenCreateResponse, error)
+	List(ctx context.Context, caller user.User) ([]auth.ApiTokenDTO, error)
+	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
 type settingsService interface {

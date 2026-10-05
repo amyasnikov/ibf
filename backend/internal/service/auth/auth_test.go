@@ -295,7 +295,7 @@ func TestAuthService_Authenticate(t *testing.T) {
 	uow := fakeAuthUoW{userRepo: userRepo, sessionRepo: sessionRepo}
 	svc := NewAuthService(fakeWithAuthUoW(uow, nil), fakeWithAuthUoW(uow, nil), nil)
 
-	got, err := svc.Authenticate(ctx, "valid-session-id")
+	got, err := svc.AuthenticateSession(ctx, "valid-session-id")
 	assert.NoError(t, err)
 	assert.Equal(t, int64(1), got.ID)
 	assert.Equal(t, "alice", got.Username)
@@ -313,7 +313,7 @@ func TestAuthService_AuthenticateSessionNotFound(t *testing.T) {
 	uow := fakeAuthUoW{userRepo: fakeUserRepo{}, sessionRepo: sessionRepo}
 	svc := NewAuthService(fakeWithAuthUoW(uow, nil), fakeWithAuthUoW(uow, nil), nil)
 
-	_, err := svc.Authenticate(ctx, "nonexistent")
+	_, err := svc.AuthenticateSession(ctx, "nonexistent")
 	assert.ErrorContains(t, err, "invalid session")
 }
 
@@ -336,7 +336,7 @@ func TestAuthService_AuthenticateExpiredSession(t *testing.T) {
 	uow := fakeAuthUoW{userRepo: fakeUserRepo{}, sessionRepo: sessionRepo}
 	svc := NewAuthService(fakeWithAuthUoW(uow, nil), fakeWithAuthUoW(uow, nil), nil)
 
-	_, err := svc.Authenticate(ctx, "expired-session")
+	_, err := svc.AuthenticateSession(ctx, "expired-session")
 	assert.ErrorContains(t, err, "session expired")
 }
 

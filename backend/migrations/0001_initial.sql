@@ -21,6 +21,17 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_user_id_idx ON sessions (user_id);
 
+CREATE TABLE api_tokens (
+    id BIGINT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    token_hash BYTEA NOT NULL,
+    expires_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_api_tokens_user_id ON api_tokens(user_id);
+
 CREATE TABLE teams (
     id BIGSERIAL PRIMARY KEY,
     short_name VARCHAR(50) NOT NULL,
@@ -247,6 +258,7 @@ CREATE INDEX dynamic_relations_dst_provider_type_id_idx
     WHERE dst_provider_type_id IS NOT NULL;
 
 -- +goose Down
+DROP TABLE IF EXISTS api_tokens;
 DROP TABLE IF EXISTS dynamic_relations;
 DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;

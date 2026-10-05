@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -14,19 +15,34 @@ const sessionCookieName = "session_id"
 
 func AuthMiddleware(authSvc authService) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if authHeader := c.GetHeader("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
+			token := strings.TrimPrefix(authHeader, "Bearer ")
+			u, err := authSvc.AuthenticateToken(c.Request.Context(), token)
+			if err != nil {
+				apiErr := NewApiError(err)
+				c.AbortWithStatusJSON(apiErr.Code, apiErr)
+				return
+			}
+			ctx := user.ContextWithUser(c.Request.Context(), u)
+			ctx = user.ContextWithAuthMethod(ctx, user.AuthMethodToken)
+			c.Request = c.Request.WithContext(ctx)
+			c.Next()
+			return
+		}
 		sessionID, err := c.Cookie(sessionCookieName)
 		if err != nil || sessionID == "" {
 			apiErr := newError(meta.ErrorKindAuthentication, "authentication required", nil)
 			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
-		u, err := authSvc.Authenticate(c.Request.Context(), sessionID)
+		u, err := authSvc.AuthenticateSession(c.Request.Context(), sessionID)
 		if err != nil {
 			apiErr := NewApiError(err)
 			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return
 		}
 		ctx := user.ContextWithUser(c.Request.Context(), u)
+		ctx = user.ContextWithAuthMethod(ctx, user.AuthMethodSession)
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	}

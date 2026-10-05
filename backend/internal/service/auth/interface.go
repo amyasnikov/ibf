@@ -13,6 +13,7 @@ type AuthUoW interface {
 	service.BaseUoW
 	UserRepo() repository.UserRepository
 	SessionRepo() repository.SessionRepository
+	ApiTokenRepo() repository.ApiTokenRepository
 	TeamRepo() repository.TeamRepository
 	SettingsRepo() repository.SettingsRepository
 }

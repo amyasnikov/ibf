@@ -144,6 +144,7 @@ func (f fakeSessionRepo) DeleteExpired(ctx context.Context) (int64, error) {
 type fakeAuthUoW struct {
 	userRepo     repository.UserRepository
 	sessionRepo  repository.SessionRepository
+	apiTokenRepo repository.ApiTokenRepository
 	teamRepo     repository.TeamRepository
 	settingsRepo repository.SettingsRepository
 }
@@ -154,6 +155,7 @@ func (u fakeAuthUoW) Rollback(ctx context.Context) error { return nil }
 
 func (u fakeAuthUoW) UserRepo() repository.UserRepository         { return u.userRepo }
 func (u fakeAuthUoW) SessionRepo() repository.SessionRepository   { return u.sessionRepo }
+func (u fakeAuthUoW) ApiTokenRepo() repository.ApiTokenRepository { return u.apiTokenRepo }
 func (u fakeAuthUoW) TeamRepo() repository.TeamRepository         { return u.teamRepo }
 func (u fakeAuthUoW) SettingsRepo() repository.SettingsRepository { return u.settingsRepo }
 

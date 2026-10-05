@@ -2,9 +2,12 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
@@ -161,7 +164,7 @@ func logExternalError(err error, username, idpName string) {
 	}
 }
 
-func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.User, error) {
+func (s *AuthService) AuthenticateSession(ctx context.Context, sessionID string) (user.User, error) {
 	var u user.User
 	err := s.withUoW(ctx, func(uow AuthUoW) error {
 		session, err := uow.SessionRepo().GetByID(ctx, sessionID)
@@ -175,6 +178,40 @@ func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.
 			return meta.NewAuthenticationError("session expired")
 		}
 		metaUser, err := uow.UserRepo().GetByID(ctx, session.UserID)
+		if err != nil {
+			return err
+		}
+		u = metaUser.Obj
+		return nil
+	})
+	return u, err
+}
+
+func (s *AuthService) AuthenticateToken(ctx context.Context, rawToken string) (user.User, error) {
+	id, private, err := user.ParseApiToken(rawToken)
+	if err != nil {
+		return user.User{}, meta.NewAuthenticationError("invalid token")
+	}
+	var u user.User
+	err = s.withUoW(ctx, func(uow AuthUoW) error {
+		token, err := uow.ApiTokenRepo().GetByID(ctx, id)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return meta.NewAuthenticationError("invalid token")
+			}
+			return err
+		}
+		privateBytes, err := base64.RawURLEncoding.DecodeString(private)
+		if err != nil {
+			return meta.NewAuthenticationError("invalid token")
+		}
+		if subtle.ConstantTimeCompare(user.HashApiTokenPrivate(privateBytes), token.TokenHash) != 1 {
+			return meta.NewAuthenticationError("invalid token")
+		}
+		if token.ExpiresAt != nil && time.Now().UTC().After(*token.ExpiresAt) {
+			return meta.NewAuthenticationError("token expired")
+		}
+		metaUser, err := uow.UserRepo().GetByID(ctx, token.UserID)
 		if err != nil {
 			return err
 		}
