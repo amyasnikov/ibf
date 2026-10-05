@@ -31,6 +31,7 @@ func NewTeamController(svc teamService) *TeamController {
 // @Success 200 {object} TeamListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams [get]
 func (ctrl *TeamController) list(r gin.IRouter) {
 	r.GET("/teams", handler(func(c *gin.Context, caller user.User) error {
@@ -53,6 +54,7 @@ func (ctrl *TeamController) list(r gin.IRouter) {
 // @Success 200 {object} auth.TeamDTO
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id} [get]
 func (ctrl *TeamController) getByID(r gin.IRouter) {
 	r.GET("/teams/:id", func(c *gin.Context) {
@@ -79,6 +81,7 @@ func (ctrl *TeamController) getByID(r gin.IRouter) {
 // @Success 201 {object} auth.TeamCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams [post]
 func (ctrl *TeamController) create(r gin.IRouter) {
 	r.POST("/teams", handler(func(c *gin.Context, caller user.User) error {
@@ -106,6 +109,7 @@ func (ctrl *TeamController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id} [patch]
 func (ctrl *TeamController) update(r gin.IRouter) {
 	r.PATCH("/teams/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -130,6 +134,7 @@ func (ctrl *TeamController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id} [delete]
 func (ctrl *TeamController) delete(r gin.IRouter) {
 	r.DELETE("/teams/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -151,6 +156,7 @@ func (ctrl *TeamController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/delete-preview [get]
 func (ctrl *TeamController) deletePreview(r gin.IRouter) {
 	r.GET("/teams/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -172,6 +178,7 @@ func (ctrl *TeamController) deletePreview(r gin.IRouter) {
 // @Success 200 {array} auth.UserDTO
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/members [get]
 func (ctrl *TeamController) listMembers(r gin.IRouter) {
 	r.GET("/teams/:id/members", func(c *gin.Context) {
@@ -199,6 +206,7 @@ func (ctrl *TeamController) listMembers(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/members [post]
 func (ctrl *TeamController) addMembers(r gin.IRouter) {
 	r.POST("/teams/:id/members", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -225,6 +233,7 @@ func (ctrl *TeamController) addMembers(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/members [delete]
 func (ctrl *TeamController) removeMembers(r gin.IRouter) {
 	r.DELETE("/teams/:id/members", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

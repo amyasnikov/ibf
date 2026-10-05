@@ -34,8 +34,8 @@ type SessionRepository interface {
 type ApiTokenRepository interface {
 	Create(ctx context.Context, token user.ApiToken) error
 	GetByID(ctx context.Context, id int64) (user.ApiToken, error)
-	ListByUserID(ctx context.Context, userID int64) ([]user.ApiToken, error)
-	ListAll(ctx context.Context) ([]user.ApiToken, error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[user.ApiToken], error)
 	Delete(ctx context.Context, id int64) error
 }
 

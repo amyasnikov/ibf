@@ -33,6 +33,7 @@ func NewInfraScopeController(svc infraScopeService) *InfraScopeController {
 // @Success 200 {object} InfraScopeListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes [get]
 func (ctrl *InfraScopeController) list(r gin.IRouter) {
 	r.GET("/scopes", handler(func(c *gin.Context, caller user.User) error {
@@ -55,6 +56,7 @@ func (ctrl *InfraScopeController) list(r gin.IRouter) {
 // @Success 200 {object} infra.InfraScope
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id} [get]
 func (ctrl *InfraScopeController) getByID(r gin.IRouter) {
 	r.GET("/scopes/:id", func(c *gin.Context) {
@@ -81,6 +83,7 @@ func (ctrl *InfraScopeController) getByID(r gin.IRouter) {
 // @Success 201 {object} infra.InfraScopeCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes [post]
 func (ctrl *InfraScopeController) create(r gin.IRouter) {
 	r.POST("/scopes", handler(func(c *gin.Context, caller user.User) error {
@@ -108,6 +111,7 @@ func (ctrl *InfraScopeController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id} [patch]
 func (ctrl *InfraScopeController) update(r gin.IRouter) {
 	r.PATCH("/scopes/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -131,6 +135,7 @@ func (ctrl *InfraScopeController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id} [delete]
 func (ctrl *InfraScopeController) delete(r gin.IRouter) {
 	r.DELETE("/scopes/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -151,6 +156,7 @@ func (ctrl *InfraScopeController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/delete-preview [get]
 func (ctrl *InfraScopeController) deletePreview(r gin.IRouter) {
 	r.GET("/scopes/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -174,6 +180,7 @@ func (ctrl *InfraScopeController) deletePreview(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/calcdiff [post]
 func (ctrl *InfraScopeController) calcDiff(r gin.IRouter) {
 	r.POST("/scopes/:id/calcdiff", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -201,6 +208,7 @@ func (ctrl *InfraScopeController) calcDiff(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/applyplanned [post]
 func (ctrl *InfraScopeController) applyPlanned(r gin.IRouter) {
 	r.POST("/scopes/:id/applyplanned", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -228,6 +236,7 @@ func (ctrl *InfraScopeController) applyPlanned(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/calcimport [post]
 func (ctrl *InfraScopeController) calcImport(r gin.IRouter) {
 	r.POST("/scopes/:id/calcimport", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -255,6 +264,7 @@ func (ctrl *InfraScopeController) calcImport(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/doimport [post]
 func (ctrl *InfraScopeController) doImport(r gin.IRouter) {
 	r.POST("/scopes/:id/doimport", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

@@ -44,6 +44,30 @@ POST   /api/v1/logout                             # logout
 ```
 
 
+## API tokens
+
+Protected endpoints accept either a session cookie or `Authorization: Bearer <token>`.
+An explicitly supplied invalid authorization header returns `401`, even with a valid session cookie.
+Tokens inherit the owner's current permissions. Browser authentication continues to use sessions.
+
+Creating tokens requires a session and creates a token for the current user. Supply `name` and optional
+`expires_at`; omitted or null expiry means the token never expires. The credential has the format
+`ibf_<positive integer ID>.<base64url secret>` and is returned only once, in the create response's `token` field.
+Only the secret hash is stored. The create response uses `Cache-Control: no-store`.
+
+Metadata includes `id`, `name`, `user: {id, name}`, `expires_at`, and `created_at`.
+Ordinary users can list and delete their own tokens; superusers can list and delete all tokens.
+Listing uses the standard `{total, last_page, items}` response and accepts `page`, `size`, `q`, `name`, and `sort`.
+Sortable fields are `id`, `name`, `created_at`, and `expires_at`, with `-` for descending order.
+Tokens are ordered by creation time descending by default. Deletion immediately revokes authentication;
+deleting the owner also deletes their tokens.
+
+```
+POST   /api/v1/apitokens                          # create token (201)
+GET    /api/v1/apitokens                          # list visible token metadata
+DELETE /api/v1/apitokens/:id                      # revoke token (204)
+```
+
 ## Users
 
 Superuser-only for create/update/delete. List is public. Team membership is managed through this API.

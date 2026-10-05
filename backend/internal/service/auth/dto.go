@@ -76,6 +76,7 @@ type TeamMembersRequest struct {
 type ApiTokenDTO struct {
 	ID        int64      `json:"id"`
 	Name      string     `json:"name"`
+	User      meta.Link  `json:"user"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	CreatedAt time.Time  `json:"created_at"`
 }

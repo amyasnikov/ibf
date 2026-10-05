@@ -19,6 +19,15 @@ var (
 	IdentitySourceLDAP  IdentitySource = "ldap"
 )
 
+// AuthMethod identifies how a user authenticated.
+type AuthMethod int
+
+const (
+	AuthMethodUndef AuthMethod = iota
+	AuthMethodSession
+	AuthMethodToken
+)
+
 type User struct {
 	ID             int64
 	Username       string
@@ -26,6 +35,7 @@ type User struct {
 	PasswordHash   string
 	IsSuperuser    bool
 	IdentitySource IdentitySource
+	AuthMethod     AuthMethod
 }
 
 func (u User) GetName() string { return u.Username }

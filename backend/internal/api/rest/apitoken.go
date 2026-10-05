@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/service/auth"
 )
@@ -26,14 +26,12 @@ func NewApiTokenController(svc apiTokenService) *ApiTokenController {
 // @Accept json
 // @Produce json
 // @Param request body auth.ApiTokenCreateRequest true "Token creation request"
-// @Success 200 {object} auth.ApiTokenCreateResponse
+// @Success 201 {object} auth.ApiTokenCreateResponse
 // @Failure default {object} ApiError
+// @Security CookieAuth
 // @Router /apitokens [post]
 func (ctrl *ApiTokenController) create(r gin.IRouter) {
 	r.POST("/apitokens", handler(func(c *gin.Context, caller user.User) error {
-		if user.AuthMethodFromContext(c.Request.Context()) != user.AuthMethodSession {
-			return meta.NewAuthorizationError("API tokens can only be created with a session")
-		}
 		var request auth.ApiTokenCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
@@ -42,7 +40,8 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, resp)
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusCreated, resp)
 		return nil
 	}))
 }
@@ -52,12 +51,20 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 // @Summary List API tokens
 // @Tags apitokens
 // @Produce json
-// @Success 200 {array} auth.ApiTokenDTO
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Search query"
+// @Param sort query string false "Sort field"
+// @Param name query string false "Name filter"
+// @Success 200 {object} ApiTokenListResponse
 // @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
 // @Router /apitokens [get]
 func (ctrl *ApiTokenController) list(r gin.IRouter) {
 	r.GET("/apitokens", handler(func(c *gin.Context, caller user.User) error {
-		tokens, err := ctrl.svc.List(c.Request.Context(), caller)
+		qset := extractQSet(c, caller, &queryparams.ApiTokenQSet{})
+		tokens, err := ctrl.svc.List(c.Request.Context(), caller, qset)
 		if err != nil {
 			return err
 		}
@@ -72,15 +79,17 @@ func (ctrl *ApiTokenController) list(r gin.IRouter) {
 // @Tags apitokens
 // @Produce json
 // @Param id path int true "Token ID"
-// @Success 200 {object} MessageResponse
+// @Success 204
 // @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
 // @Router /apitokens/{id} [delete]
 func (ctrl *ApiTokenController) delete(r gin.IRouter) {
 	r.DELETE("/apitokens/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
 		if err := ctrl.svc.Delete(c.Request.Context(), caller, id); err != nil {
 			return err
 		}
-		c.JSON(http.StatusOK, MessageResponse{Message: "deleted"})
+		c.Status(http.StatusNoContent)
 		return nil
 	}))
 }

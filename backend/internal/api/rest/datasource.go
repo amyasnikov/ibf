@@ -35,6 +35,7 @@ func NewDataSourceController(svc dataSourceService) *DataSourceController {
 // @Success 200 {object} DataSourceListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/datasources [get]
 func (ctrl *DataSourceController) list(r gin.IRouter) {
 	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
@@ -57,6 +58,7 @@ func (ctrl *DataSourceController) list(r gin.IRouter) {
 // @Success 200 {object} data.DataSource
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id} [get]
 func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 	r.GET("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -80,6 +82,7 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 // @Success 201 {object} data.DataSourceCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /teams/{id}/datasources [post]
 func (ctrl *DataSourceController) create(r gin.IRouter) {
 	r.POST("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
@@ -107,6 +110,7 @@ func (ctrl *DataSourceController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id} [patch]
 func (ctrl *DataSourceController) update(r gin.IRouter) {
 	r.PATCH("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -131,6 +135,7 @@ func (ctrl *DataSourceController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id} [delete]
 func (ctrl *DataSourceController) delete(r gin.IRouter) {
 	r.DELETE("/datasources/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -152,6 +157,7 @@ func (ctrl *DataSourceController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id}/delete-preview [get]
 func (ctrl *DataSourceController) deletePreview(r gin.IRouter) {
 	r.GET("/datasources/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -173,6 +179,7 @@ func (ctrl *DataSourceController) deletePreview(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id}/sync [post]
 func (ctrl *DataSourceController) scheduleSync(r gin.IRouter) {
 	r.POST("/datasources/:id/sync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

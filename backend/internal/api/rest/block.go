@@ -38,6 +38,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/blocks [get]
 func (ctrl *BlockController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
@@ -70,6 +71,7 @@ func (ctrl *BlockController) listByScope(r gin.IRouter) {
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocktemplates/{id}/blocks [get]
 func (ctrl *BlockController) listByTemplate(r gin.IRouter) {
 	r.GET("/blocktemplates/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, templateID int64) error {
@@ -92,6 +94,7 @@ func (ctrl *BlockController) listByTemplate(r gin.IRouter) {
 // @Success 200 {object} block.Block
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocks/{id} [get]
 func (ctrl *BlockController) getByID(r gin.IRouter) {
 	r.GET("/blocks/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -115,6 +118,7 @@ func (ctrl *BlockController) getByID(r gin.IRouter) {
 // @Success 201 {object} block.BlockCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/blocks [post]
 func (ctrl *BlockController) create(r gin.IRouter) {
 	r.POST("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
@@ -142,6 +146,7 @@ func (ctrl *BlockController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocks/{id} [patch]
 func (ctrl *BlockController) update(r gin.IRouter) {
 	r.PATCH("/blocks/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -165,6 +170,7 @@ func (ctrl *BlockController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocks/{id} [delete]
 func (ctrl *BlockController) delete(r gin.IRouter) {
 	r.DELETE("/blocks/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -185,6 +191,7 @@ func (ctrl *BlockController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocks/{id}/delete-preview [get]
 func (ctrl *BlockController) deletePreview(r gin.IRouter) {
 	r.GET("/blocks/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

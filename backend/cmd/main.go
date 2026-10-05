@@ -11,13 +11,15 @@ import (
 // @title Infrabuf API
 // @version 0.1.0
 // @description API for low-code infrastructure change management.
-// @description Protected endpoints use the session_id cookie returned by POST /api/v1/login.
+// @description Protected endpoints accept the session_id cookie or an API token in the Authorization: Bearer header.
 // @BasePath /api/v1
 // @Accept json
 // @Produce json
 // @securityDefinitions.apikey CookieAuth
 // @in cookie
 // @name session_id
+
+// @securityDefinitions.bearerauth BearerAuth
 func main() {
 	root, err := newRootCommand()
 	if err != nil {

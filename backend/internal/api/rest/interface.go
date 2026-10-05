@@ -99,7 +99,11 @@ type apiTokenService interface {
 		name string,
 		expiresAt *time.Time,
 	) (auth.ApiTokenCreateResponse, error)
-	List(ctx context.Context, caller user.User) ([]auth.ApiTokenDTO, error)
+	List(
+		ctx context.Context,
+		caller user.User,
+		qset repository.QueryOptionSet,
+	) (service.ListContainer[auth.ApiTokenDTO], error)
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
 

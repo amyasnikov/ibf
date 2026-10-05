@@ -34,6 +34,7 @@ func NewDataFileController(svc dataFileService) *DataFileController {
 // @Success 200 {object} DataFileListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id}/files [get]
 func (ctrl *DataFileController) list(r gin.IRouter) {
 	r.GET("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
@@ -56,6 +57,7 @@ func (ctrl *DataFileController) list(r gin.IRouter) {
 // @Success 200 {object} data.DataFileFull
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /files/{id} [get]
 func (ctrl *DataFileController) getByID(r gin.IRouter) {
 	r.GET("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -79,6 +81,7 @@ func (ctrl *DataFileController) getByID(r gin.IRouter) {
 // @Success 201 {object} data.DataFileCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /datasources/{id}/files [post]
 func (ctrl *DataFileController) create(r gin.IRouter) {
 	r.POST("/datasources/:id/files", handlerWithId(func(c *gin.Context, caller user.User, datasourceID int64) error {
@@ -106,6 +109,7 @@ func (ctrl *DataFileController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /files/{id} [patch]
 func (ctrl *DataFileController) update(r gin.IRouter) {
 	r.PATCH("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -130,6 +134,7 @@ func (ctrl *DataFileController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /files/{id} [delete]
 func (ctrl *DataFileController) delete(r gin.IRouter) {
 	r.DELETE("/files/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -151,6 +156,7 @@ func (ctrl *DataFileController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /files/{id}/delete-preview [get]
 func (ctrl *DataFileController) deletePreview(r gin.IRouter) {
 	r.GET("/files/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

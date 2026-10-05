@@ -70,6 +70,17 @@ func (s *baseQSet) SavedFilterID() int64 {
 	return res
 }
 
+type ApiTokenQSet struct {
+	baseQSet
+	Sort string `form:"sort" binding:"omitempty,oneof=id -id name -name created_at -created_at expires_at -expires_at"`
+	Name string `form:"name"`
+}
+
+func (s *ApiTokenQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"name"}
+	return parseAndExtract(s, nil)
+}
+
 type UserQSet struct {
 	baseQSet
 	Sort           string `form:"sort" binding:"omitempty,oneof=username -username email -email created_at -created_at updated_at -updated_at id -id"`

@@ -18,6 +18,7 @@ import (
 var OpenAPISpec []byte
 
 type UserListResponse = service.ListContainer[auth.UserDTO]
+type ApiTokenListResponse = service.ListContainer[auth.ApiTokenDTO]
 type TeamListResponse = service.ListContainer[auth.TeamDTO]
 type InfraListResponse = service.ListContainer[infra.InfraBrief]
 type InfraScopeListResponse = service.ListContainer[infra.InfraScopeBrief]
