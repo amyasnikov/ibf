@@ -91,11 +91,18 @@ function PreviewSection({
   );
 }
 
+type ConfirmationTarget = Omit<
+  NonNullable<DeletePreview['target']>,
+  'entity'
+> & {
+  entity?: string;
+};
+
 function DeletePreviewTarget({
   target,
   onNavigate,
 }: {
-  target: DeletePreview['target'];
+  target: ConfirmationTarget | undefined;
   onNavigate: () => void;
 }) {
   const label = target?.name || `${target?.entity ?? 'entity'} #${target?.id}`;
@@ -138,7 +145,7 @@ export function DeletePreviewDialog({
   open: boolean;
   path: string;
   preview?: boolean;
-  target?: DeletePreview['target'];
+  target?: ConfirmationTarget;
   invalidate?: readonly (readonly unknown[])[];
   onClose: () => void;
   onDeleted?: () => void;
@@ -162,7 +169,9 @@ export function DeletePreviewDialog({
       onDeleted?.();
     },
   });
-  const data = previewEnabled
+  const data:
+    | (Omit<DeletePreview, 'target'> & { target?: ConfirmationTarget })
+    | undefined = previewEnabled
     ? preview.data
     : { target: confirmationTarget, can_delete: true };
   const target = data?.target;

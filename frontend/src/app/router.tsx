@@ -37,6 +37,7 @@ import {
   ScopeSettingsPage,
   ScopeStatePage,
 } from '../features/scopes';
+import { ApiTokensPage } from '../features/api-tokens/token-page';
 import { PlaceholderPage } from '../pages/placeholder-page';
 
 export const router = createBrowserRouter([
@@ -49,6 +50,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'profile', element: <ProfilePage /> },
+      { path: 'api-tokens', element: <ApiTokensPage /> },
+      { path: 'admin/api-tokens', element: <ApiTokensPage admin /> },
       { path: 'settings', element: <Navigate replace to="ldap" /> },
       { path: 'settings/ldap', element: <LDAPSettingsPage /> },
       { path: 'scopes', element: <ScopeListPage /> },

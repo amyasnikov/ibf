@@ -201,7 +201,8 @@ Detail pages use the same pattern:
 
 ## Delete Preview Modal
 
-Users, data files, and saved filters show a confirmation with the already loaded target and call `DELETE` on confirm.
+Users, data files, saved filters, and API tokens show a confirmation with the already loaded target.
+They call `DELETE` on confirm.
 They do not fetch a delete preview. The backend checks permissions and validation on `DELETE`.
 
 Other deletes use:
@@ -903,6 +904,22 @@ Logs:
 - Monospace timeline.
 - Levels: `info`, `warning`, `error`.
 - Show `extra` as collapsible YAML/JSON, YAML by default.
+
+## API Tokens
+
+Routes: `/api-tokens` for personal tokens and `/admin/api-tokens` for superuser administration.
+
+- The user menu links to personal API tokens. Personal requests always use `mine=true`, including for superusers.
+- Superusers see API Tokens in the Admin sidebar and can manage all tokens or create one for another user.
+- Tables show ID, name, creation time, expiry, and deletion actions. Administration also shows the owner.
+- Name search sits above the table. The filters modal provides exact name and an admin-only owner picker.
+- Search, filters, sorting, and pagination are URL-backed. Lists default to 50 rows, newest first.
+- Clicking a token name opens read-only metadata. Existing token values are never displayed.
+- Creation asks for name and optional local expiry; blank expiry means no expiration.
+  Administration also asks for an owner, defaulting to the current user.
+- The newly created credential is shown once with a Copy button. Save it before closing the dialog.
+- Deletion uses confirmation only, never a delete-preview request. Deleting immediately revokes the token.
+- Browser authentication continues to use session cookies.
 
 ## Admin
 

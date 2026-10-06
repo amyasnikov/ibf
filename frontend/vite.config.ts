@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': {
+      '^/api/': {
         target: process.env.IBF_API_PROXY_TARGET ?? 'http://127.0.0.1:8009',
         changeOrigin: true,
       },

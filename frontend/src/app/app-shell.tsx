@@ -5,6 +5,7 @@ import {
   Database,
   FileClock,
   Home,
+  KeyRound,
   Layers3,
   Settings,
   ShieldCheck,
@@ -21,6 +22,7 @@ type NavigationItem = {
   icon: LucideIcon;
   label: string;
   to: string;
+  superuserOnly?: boolean;
 };
 
 const home: NavigationItem = { label: 'Home', to: '/', icon: Home };
@@ -46,6 +48,12 @@ const navigation: { label: string; items: NavigationItem[] }[] = [
     items: [
       { label: 'Users', to: '/admin/users', icon: Users },
       { label: 'Teams', to: '/admin/teams', icon: ShieldCheck },
+      {
+        label: 'API Tokens',
+        to: '/admin/api-tokens',
+        icon: KeyRound,
+        superuserOnly: true,
+      },
     ],
   },
 ];
@@ -88,27 +96,29 @@ function Sidebar({ user }: { user: CurrentUser }) {
               {group.label}
             </h2>
             <ul className="mt-2 space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.to}>
-                    <NavLink
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
-                          isActive
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-                        }`
-                      }
-                      end={item.to === '/'}
-                      to={item.to}
-                    >
-                      <Icon aria-hidden="true" className="size-4" />
-                      {item.label}
-                    </NavLink>
-                  </li>
-                );
-              })}
+              {group.items
+                .filter((item) => !item.superuserOnly || user.is_superuser)
+                .map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.to}>
+                      <NavLink
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
+                            isActive
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                          }`
+                        }
+                        end={item.to === '/'}
+                        to={item.to}
+                      >
+                        <Icon aria-hidden="true" className="size-4" />
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  );
+                })}
             </ul>
           </section>
         ))}
@@ -158,12 +168,25 @@ function UserMenu({ user }: { user: CurrentUser }) {
             <p className="truncate text-xs text-slate-500">{user.email}</p>
           ) : null}
         </div>
-        <div className="py-1">
+        <div
+          className="py-1"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('a')) {
+              event.currentTarget.closest('details')?.removeAttribute('open');
+            }
+          }}
+        >
           <Link
             className="block rounded-md px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
             to="/profile"
           >
             Profile
+          </Link>
+          <Link
+            className="block rounded-md px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
+            to="/api-tokens"
+          >
+            API tokens
           </Link>
           <LogoutButton />
         </div>

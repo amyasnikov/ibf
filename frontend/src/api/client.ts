@@ -90,14 +90,17 @@ function isApiErrorPayload(value: unknown): value is ApiErrorPayload {
   return typeof value === 'object' && value !== null && 'detail' in value;
 }
 
-async function readResponseBody(response: Response): Promise<unknown> {
+async function readResponseBody(
+  response: Response,
+  decode: (body: string) => unknown = JSON.parse,
+): Promise<unknown> {
   const body = await response.text();
   if (body === '') {
     return undefined;
   }
 
   try {
-    return JSON.parse(body) as unknown;
+    return decode(body);
   } catch {
     return body;
   }
@@ -125,6 +128,7 @@ export function getApiErrorMessage(error: unknown): string {
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
+  decode?: (body: string) => unknown,
 ): Promise<T> {
   if (!path.startsWith('/')) {
     throw new Error('API paths must start with /.');
@@ -151,7 +155,10 @@ export async function apiRequest<T>(
     });
   }
 
-  const body = await readResponseBody(response);
+  const body = await readResponseBody(
+    response,
+    response.ok ? decode : undefined,
+  );
   if (!response.ok) {
     if (isApiErrorPayload(body)) {
       throw new ApiRequestError({
