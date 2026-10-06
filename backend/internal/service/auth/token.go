@@ -36,9 +36,7 @@ func (s *TokenService) Create(
 	e = s.withUoWTX(ctx, func(uow TokenUoW) error {
 		for attempt := 0; attempt <= 3; attempt++ {
 			generated := user.GenerateToken()
-			token.ID = generated.ID
-			token.TokenHash = generated.Hash()
-			token.CreatedAt = time.Now().UTC()
+			token.SetNew(generated)
 			err := uow.ApiTokenRepo().Create(ctx, token)
 			if errors.Is(err, repository.ErrIDCollision) {
 				continue

@@ -45,6 +45,12 @@ func (t ApiToken) IsExpired() bool {
 	return t.ExpiresAt != nil && time.Now().UTC().After(*t.ExpiresAt)
 }
 
+func (t *ApiToken) SetNew(generated GeneratedToken) {
+	t.ID = generated.ID
+	t.TokenHash = generated.Hash()
+	t.CreatedAt = time.Now().UTC()
+}
+
 type GeneratedToken struct {
 	ID     int64
 	Secret string
