@@ -50,10 +50,11 @@ Protected endpoints accept either a session cookie or `Authorization: Bearer <to
 An explicitly supplied invalid authorization header returns `401`, even with a valid session cookie.
 Tokens inherit the owner's current permissions. Browser authentication continues to use sessions.
 
-Creating tokens requires a session and creates a token for the current user. Supply `name` and optional
+Creating tokens accepts session or bearer authentication and creates a token for the current user.
+Supply `name` and optional
 `expires_at`; omitted or null expiry means the token never expires. The credential has the format
 `ibf_<positive integer ID>.<base64url secret>` and is returned only once, in the create response's `token` field.
-Only the secret hash is stored. The create response uses `Cache-Control: no-store`.
+Only the secret hash is stored.
 
 Metadata includes `id`, `name`, `user: {id, name}`, `expires_at`, and `created_at`.
 Ordinary users can list and delete their own tokens; superusers can list and delete all tokens.

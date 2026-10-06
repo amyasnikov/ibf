@@ -33,7 +33,7 @@ func TestTokenService_Create(t *testing.T) {
 	}{
 		{name: "success", wantCalls: 1},
 		{name: "three retries succeed", collisions: 3, wantCalls: 4},
-		{name: "retries exhausted", collisions: 4, wantCalls: 4, wantErr: repository.ErrApiTokenIDCollision},
+		{name: "retries exhausted", collisions: 4, wantCalls: 4, wantErr: repository.ErrIDCollision},
 		{name: "other error is not retried", writeErr: writeErr, wantErr: writeErr, wantCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,7 +46,7 @@ func TestTokenService_Create(t *testing.T) {
 				require.False(t, ids[token.ID], "each retry needs a fresh ID")
 				ids[token.ID] = true
 				if calls <= tc.collisions {
-					return repository.ErrApiTokenIDCollision
+					return repository.ErrIDCollision
 				}
 				saved = token
 				return tc.writeErr
@@ -54,7 +54,7 @@ func TestTokenService_Create(t *testing.T) {
 			uow := fakeAuthUoW{apiTokenRepo: repo}
 			withUoW := func(ctx context.Context, fn func(TokenUoW) error) error { return fn(uow) }
 			svc := NewTokenService(withUoW, withUoW)
-			caller := user.User{ID: 1, Username: "alice", AuthMethod: user.AuthMethodSession}
+			caller := user.User{ID: 1, Username: "alice"}
 			got, err := svc.Create(context.Background(), caller, "integration", nil)
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Equal(t, tc.wantCalls, calls)
@@ -74,17 +74,13 @@ func TestTokenService_Create(t *testing.T) {
 	}
 }
 
-func TestTokenService_CreateRequiresSessionAndValidName(t *testing.T) {
+func TestTokenService_CreateRequiresValidName(t *testing.T) {
 	withUoW := func(context.Context, func(TokenUoW) error) error {
 		t.Fatal("invalid requests must not reach persistence")
 		return nil
 	}
 	svc := NewTokenService(withUoW, withUoW)
-	_, err := svc.Create(context.Background(), user.User{AuthMethod: user.AuthMethodToken}, "token", nil)
-	var authErr meta.SimpleError
-	require.ErrorAs(t, err, &authErr)
-	assert.Equal(t, meta.ErrorKindAuthorization, authErr.Kind)
-	_, err = svc.Create(context.Background(), user.User{AuthMethod: user.AuthMethodSession}, "", nil)
+	_, err := svc.Create(context.Background(), user.User{}, "", nil)
 	var validationErr meta.EntityValidationError
 	require.ErrorAs(t, err, &validationErr)
 }

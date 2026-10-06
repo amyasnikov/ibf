@@ -29,7 +29,6 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	resp := s.PostJSONWithClient(alice, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "alice-token"})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
-	s.Equal("no-store", resp.Header.Get("Cache-Control"))
 	var created auth.ApiTokenCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	parsed, err := user.ParseToken(created.Token)
@@ -56,9 +55,20 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnauthorized, resp.StatusCode)
 	resp = s.apiTokenRequest(http.DefaultClient, http.MethodPost, "/api/v1/apitokens", header,
-		auth.ApiTokenCreateRequest{Name: "nested"})
+		auth.ApiTokenCreateRequest{Name: "replacement"})
 	defer resp.Body.Close()
-	s.Equal(http.StatusForbidden, resp.StatusCode)
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var replacement auth.ApiTokenCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&replacement))
+	s.Equal(aliceID, replacement.User.ID)
+	replacementHeader := "Bearer " + replacement.Token
+	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/v1/users/me", replacementHeader, nil)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	resp = s.apiTokenRequest(http.DefaultClient, http.MethodDelete,
+		fmt.Sprintf("/api/v1/apitokens/%d", replacement.ID), replacementHeader, nil)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
 	resp = s.PostJSONWithClient(bob, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "bob-token"})
 	defer resp.Body.Close()

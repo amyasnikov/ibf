@@ -3,6 +3,6 @@ package repository
 import "errors"
 
 var (
-	ErrNotFound            = errors.New("repository entity not found")
-	ErrApiTokenIDCollision = errors.New("API token ID collision")
+	ErrNotFound    = errors.New("repository entity not found")
+	ErrIDCollision = errors.New("ID collision")
 )

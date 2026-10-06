@@ -19,7 +19,6 @@ func NewApiTokenController(svc apiTokenService) *ApiTokenController {
 }
 
 // create creates a new API token for the current user.
-// Only session-authenticated users can create tokens.
 //
 // @Summary Create API token
 // @Tags apitokens
@@ -29,6 +28,7 @@ func NewApiTokenController(svc apiTokenService) *ApiTokenController {
 // @Success 201 {object} auth.ApiTokenCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /apitokens [post]
 func (ctrl *ApiTokenController) create(r gin.IRouter) {
 	r.POST("/apitokens", handler(func(c *gin.Context, caller user.User) error {
@@ -40,7 +40,6 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 		if err != nil {
 			return err
 		}
-		c.Header("Cache-Control", "no-store")
 		c.JSON(http.StatusCreated, resp)
 		return nil
 	}))

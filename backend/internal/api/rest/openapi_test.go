@@ -43,7 +43,7 @@ func TestEmbeddedOpenAPISpec(t *testing.T) {
 		}
 	}
 	security := spec.Paths["/apitokens"]["post"].Security
-	if len(security) != 1 || len(security[0]) != 1 || security[0]["CookieAuth"] == nil {
-		t.Fatalf("token creation must require session authentication: %v", security)
+	if len(security) != 2 || len(security[0]) != 1 || len(security[1]) != 1 {
+		t.Fatalf("token creation must accept session or bearer authentication: %v", security)
 	}
 }

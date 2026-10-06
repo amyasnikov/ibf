@@ -29,9 +29,6 @@ func (s *TokenService) Create(
 	name string,
 	expiresAt *time.Time,
 ) (res ApiTokenCreateResponse, e error) {
-	if caller.AuthMethod != user.AuthMethodSession {
-		return res, meta.NewAuthorizationError("API tokens can only be created with a session")
-	}
 	token := user.ApiToken{Name: name, User: caller.AsLink(), ExpiresAt: expiresAt}
 	if err := token.Validate(); err != nil {
 		return res, err
@@ -43,7 +40,7 @@ func (s *TokenService) Create(
 			token.TokenHash = generated.Hash()
 			token.CreatedAt = time.Now().UTC()
 			err := uow.ApiTokenRepo().Create(ctx, token)
-			if errors.Is(err, repository.ErrApiTokenIDCollision) {
+			if errors.Is(err, repository.ErrIDCollision) {
 				continue
 			}
 			if err != nil {
@@ -52,7 +49,7 @@ func (s *TokenService) Create(
 			res = ApiTokenCreateResponse{ApiTokenDTO: mapApiTokenDTO(token), Token: generated.RawToken()}
 			return nil
 		}
-		return repository.ErrApiTokenIDCollision
+		return repository.ErrIDCollision
 	})
 	return res, e
 }

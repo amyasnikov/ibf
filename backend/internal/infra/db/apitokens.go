@@ -27,7 +27,7 @@ func (r *ApiTokenRepository) Create(ctx context.Context, token user.ApiToken) er
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		return repository.ErrApiTokenIDCollision
+		return repository.ErrIDCollision
 	}
 	return nil
 }
