@@ -29,7 +29,7 @@ func (s *SessionRepositorySuite) TestApiTokenCollisionKeepsTransactionUsable() {
 	s.Require().NoError(uow.Begin(ctx))
 	defer uow.Rollback(ctx)
 	token.Name = "collision"
-	s.ErrorIs(repo.Create(ctx, token), repository.ErrApiTokenIDCollision)
+	s.ErrorIs(repo.Create(ctx, token), repository.ErrIDCollision)
 	token.ID = user.GenerateToken().ID
 	s.Require().NoError(repo.Create(ctx, token))
 	s.Require().NoError(uow.Commit(ctx))
@@ -44,7 +44,7 @@ func (s *SessionRepositorySuite) TestApiTokenCollisionKeepsTransactionUsable() {
 	token.User.ID = -1
 	err = repo.Create(ctx, token)
 	s.Require().Error(err)
-	s.NotErrorIs(err, repository.ErrApiTokenIDCollision)
+	s.NotErrorIs(err, repository.ErrIDCollision)
 	s.Require().NoError(uow.UserRepo().Delete(ctx, userID))
 	_, err = repo.GetByID(ctx, generated.ID)
 	s.ErrorIs(err, repository.ErrNotFound)
