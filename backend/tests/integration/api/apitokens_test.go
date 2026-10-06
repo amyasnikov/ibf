@@ -134,6 +134,61 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 }
 
+func (s *AuthAPISuite) TestApiTokenDetail() {
+	ctx := context.Background()
+	aliceID := s.CreateUser(ctx, "alice", "alice@example.com", "password123", false)
+	s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
+	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	alice := s.LoginAs("alice", "password123")
+	bob := s.LoginAs("bob", "password123")
+	admin := s.LoginAs("admin", "password123")
+	expiresAt := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	resp := s.PostJSONWithClient(alice, "/api/v1/apitokens", auth.ApiTokenCreateRequest{
+		Name: "integration", ExpiresAt: &expiresAt,
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created auth.ApiTokenCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	path := fmt.Sprintf("/api/v1/apitokens/%d", created.ID)
+	for _, tc := range []struct {
+		client *http.Client
+		path   string
+		status int
+	}{
+		{alice, path, http.StatusOK},
+		{admin, path, http.StatusOK},
+		{bob, path, http.StatusForbidden},
+		{http.DefaultClient, path, http.StatusUnauthorized},
+		{alice, fmt.Sprintf("/api/v1/apitokens/%d", user.GenerateToken().ID), http.StatusNotFound},
+		{alice, "/api/v1/apitokens/invalid", http.StatusBadRequest},
+	} {
+		resp = s.GetWithClient(tc.client, tc.path)
+		defer resp.Body.Close()
+		s.Require().Equal(tc.status, resp.StatusCode)
+		if tc.status != http.StatusOK {
+			continue
+		}
+		body, err := io.ReadAll(resp.Body)
+		s.Require().NoError(err)
+		s.NotContains(string(body), created.Token)
+		s.NotContains(string(body), `"token"`)
+		s.NotContains(string(body), `"token_hash"`)
+		var got auth.ApiTokenDTO
+		s.Require().NoError(json.Unmarshal(body, &got))
+		s.Equal(created.ID, got.ID)
+		s.Equal("integration", got.Name)
+		s.Equal(aliceID, got.User.ID)
+		s.Equal("alice", got.User.Name)
+		s.Require().NotNil(got.ExpiresAt)
+		s.True(expiresAt.Equal(*got.ExpiresAt))
+		s.WithinDuration(created.CreatedAt, got.CreatedAt, time.Microsecond)
+	}
+	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, path, "Bearer "+created.Token, nil)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+}
+
 func (s *AuthAPISuite) TestApiTokenInvalidCredentialsAndValidation() {
 	s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
 	client := s.LoginAs("alice", "password123")

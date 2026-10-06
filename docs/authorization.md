@@ -20,7 +20,7 @@ Read permission rules implemented in the code:
 All entity REST routes are protected by authentication middleware unless auth is disabled. The rules below describe the additional read authorization checks after authentication.
 
 - API tokens: creation accepts session or bearer authentication and creates a token for the caller.
-  Owners can list and delete their own tokens; superusers can list and delete all tokens.
+  Owners can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
   Bearer authentication inherits the owner's current permissions. Token secrets are returned only at creation.
 
 - Users: list and get-by-id are available to any authenticated user.

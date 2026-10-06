@@ -57,7 +57,7 @@ Supply `name` and optional
 Only the secret hash is stored.
 
 Metadata includes `id`, `name`, `user: {id, name}`, `expires_at`, and `created_at`.
-Ordinary users can list and delete their own tokens; superusers can list and delete all tokens.
+Ordinary users can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
 Listing uses the standard `{total, last_page, items}` response and accepts
 `page`, `size`, `q`, `name`, `user`, `mine`, and `sort`.
 The `user` parameter filters by owner ID within the caller's visible tokens.
@@ -70,6 +70,7 @@ deleting the owner also deletes their tokens.
 ```
 POST   /api/v1/apitokens                          # create token (201)
 GET    /api/v1/apitokens                          # list visible token metadata
+GET    /api/v1/apitokens/:id                      # read token metadata
 DELETE /api/v1/apitokens/:id                      # revoke token (204)
 ```
 

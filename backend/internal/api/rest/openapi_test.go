@@ -36,7 +36,7 @@ func TestEmbeddedOpenAPISpec(t *testing.T) {
 	if bearer.Type != "http" || bearer.Scheme != "bearer" {
 		t.Fatal("embedded OpenAPI spec is missing bearer authentication")
 	}
-	for _, path := range []string{"/users/me", "/apitokens"} {
+	for _, path := range []string{"/users/me", "/apitokens", "/apitokens/{id}"} {
 		security := spec.Paths[path]["get"].Security
 		if len(security) != 2 || len(security[0]) != 1 || len(security[1]) != 1 {
 			t.Fatalf("%s must accept session or bearer authentication: %v", path, security)

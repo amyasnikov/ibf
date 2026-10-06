@@ -74,6 +74,28 @@ func (ctrl *ApiTokenController) list(r gin.IRouter) {
 	}))
 }
 
+// getByID gets API token metadata. Owner or superuser only.
+//
+// @Summary Get API token
+// @Tags apitokens
+// @Produce json
+// @Param id path int true "Token ID"
+// @Success 200 {object} auth.ApiTokenDTO
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
+// @Router /apitokens/{id} [get]
+func (ctrl *ApiTokenController) getByID(r gin.IRouter) {
+	r.GET("/apitokens/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, item)
+		return nil
+	}))
+}
+
 // delete removes an API token. Owner or superuser only.
 //
 // @Summary Delete API token
@@ -98,5 +120,6 @@ func (ctrl *ApiTokenController) delete(r gin.IRouter) {
 func (ctrl *ApiTokenController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.list(r)
+	ctrl.getByID(r)
 	ctrl.delete(r)
 }

@@ -83,6 +83,21 @@ func (s *TokenService) List(
 	return res, e
 }
 
+func (s *TokenService) GetByID(ctx context.Context, caller user.User, id int64) (res ApiTokenDTO, e error) {
+	e = s.withUoW(ctx, func(uow TokenUoW) error {
+		token, err := uow.ApiTokenRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !caller.IsSuperuser && token.User.ID != caller.ID {
+			return meta.NewAuthorizationError("only the token owner or a superuser can view this token")
+		}
+		res = mapApiTokenDTO(token)
+		return nil
+	})
+	return res, e
+}
+
 func (s *TokenService) Delete(ctx context.Context, caller user.User, id int64) error {
 	return s.withUoWTX(ctx, func(uow TokenUoW) error {
 		token, err := uow.ApiTokenRepo().GetByID(ctx, id)

@@ -104,6 +104,7 @@ type apiTokenService interface {
 		caller user.User,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[auth.ApiTokenDTO], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (auth.ApiTokenDTO, error)
 	Delete(ctx context.Context, caller user.User, id int64) error
 }
 
