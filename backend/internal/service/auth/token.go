@@ -35,7 +35,10 @@ func (s *TokenService) Create(
 	if tokenReq.UserID == nil {
 		tokenReq.UserID = &caller.ID
 	}
-	token := user.ApiToken{Name: tokenReq.Name, User: meta.Link{ID: *tokenReq.UserID}, ExpiresAt: tokenReq.ExpiresAt}
+	token := user.ApiToken{
+		Name: tokenReq.Name, User: meta.Link{ID: *tokenReq.UserID},
+		ReadOnly: tokenReq.ReadOnly, ExpiresAt: tokenReq.ExpiresAt,
+	}
 	if err := token.Validate(); err != nil {
 		return res, err
 	}
@@ -120,6 +123,7 @@ func (s *TokenService) Delete(ctx context.Context, caller user.User, id int64) e
 func mapApiTokenDTO(t user.ApiToken) ApiTokenDTO {
 	return ApiTokenDTO{
 		ID:        t.ID,
+		ReadOnly:  t.ReadOnly,
 		Name:      t.Name,
 		User:      t.User,
 		ExpiresAt: t.ExpiresAt,

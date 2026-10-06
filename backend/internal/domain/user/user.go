@@ -26,6 +26,7 @@ type User struct {
 	PasswordHash   string
 	IsSuperuser    bool
 	IdentitySource IdentitySource
+	ReadOnly       bool // comes from token
 }
 
 func (u User) GetName() string { return u.Username }

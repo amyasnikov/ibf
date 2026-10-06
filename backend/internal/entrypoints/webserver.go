@@ -87,6 +87,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	protected := r.Group("/api/v1")
 	if !c.DisableAuth {
 		protected.Use(rest.AuthMiddleware(authSvc))
+		protected.Use(rest.ReadOnlyMiddleware())
 	} else {
 		protected.Use(rest.MockAuthMiddleware())
 	}

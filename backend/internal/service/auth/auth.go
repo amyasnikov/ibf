@@ -209,6 +209,7 @@ func (s *AuthService) AuthenticateToken(ctx context.Context, rawToken string) (u
 			return err
 		}
 		u = metaUser.Obj
+		u.ReadOnly = token.ReadOnly
 		return nil
 	})
 	return u, err

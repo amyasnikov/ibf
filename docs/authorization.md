@@ -21,7 +21,9 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - API tokens: creation accepts session or bearer authentication and creates a token for the caller.
   Owners can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
-  Bearer authentication inherits the owner's current permissions. Token secrets are returned only at creation.
+  Bearer authentication inherits the owner's current permissions. Tokens created with `read_only=true` reject
+  protected `POST`, `PATCH`, `PUT`, and `DELETE` requests, including for superusers.
+  Session authentication is unaffected. Token secrets are returned only at creation.
 
 - Users: list and get-by-id are available to any authenticated user.
 

@@ -19,9 +19,9 @@ type ApiTokenRepository struct {
 
 func (r *ApiTokenRepository) Create(ctx context.Context, token user.ApiToken) error {
 	cmdTag, err := r.db.getExec().Exec(ctx,
-		`INSERT INTO api_tokens (id, user_id, name, token_hash, expires_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
-		token.ID, token.User.ID, token.Name, token.TokenHash, token.ExpiresAt, token.CreatedAt,
+		`INSERT INTO api_tokens (id, user_id, name, token_hash, read_only, expires_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
+		token.ID, token.User.ID, token.Name, token.TokenHash, token.ReadOnly, token.ExpiresAt, token.CreatedAt,
 	)
 	if err != nil {
 		return err
@@ -34,7 +34,7 @@ func (r *ApiTokenRepository) Create(ctx context.Context, token user.ApiToken) er
 
 func (r *ApiTokenRepository) GetByID(ctx context.Context, id int64) (user.ApiToken, error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT t.id, t.user_id, u.username, t.name, t.token_hash, t.expires_at, t.created_at
+		`SELECT t.id, t.user_id, u.username, t.name, t.token_hash, t.read_only, t.expires_at, t.created_at
 		 FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.id = $1`, id,
 	)
 	return scanApiToken(row)
@@ -59,7 +59,16 @@ func (r *ApiTokenRepository) GetList(
 ) (repository.PaginatedList[user.ApiToken], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
-		sm.Columns("t.id", "t.user_id", "u.username", "t.name", "t.token_hash", "t.expires_at", "t.created_at"),
+		sm.Columns(
+			"t.id",
+			"t.user_id",
+			"u.username",
+			"t.name",
+			"t.token_hash",
+			"t.read_only",
+			"t.expires_at",
+			"t.created_at",
+		),
 		sm.From("api_tokens").As("t"),
 		sm.InnerJoin("users").As("u").OnEQ(psql.Quote("u", "id"), psql.Quote("t", "user_id")),
 	)
@@ -101,7 +110,7 @@ func (r *ApiTokenRepository) Delete(ctx context.Context, id int64) error {
 func scanApiToken(row scannable) (user.ApiToken, error) {
 	var token user.ApiToken
 	if err := row.Scan(&token.ID, &token.User.ID, &token.User.Name, &token.Name,
-		&token.TokenHash, &token.ExpiresAt, &token.CreatedAt); err != nil {
+		&token.TokenHash, &token.ReadOnly, &token.ExpiresAt, &token.CreatedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return user.ApiToken{}, repository.ErrNotFound
 		}

@@ -3884,12 +3884,15 @@ export interface components {
         "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest": {
             expires_at?: string;
             name: string;
+            read_only?: boolean;
+            user_id?: number;
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse": {
             created_at?: string;
             expires_at?: string;
             id?: number;
             name?: string;
+            read_only?: boolean;
             token?: string;
             user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
         };
@@ -3898,6 +3901,7 @@ export interface components {
             expires_at?: string;
             id?: number;
             name?: string;
+            read_only?: boolean;
             user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.LoginRequest": {
