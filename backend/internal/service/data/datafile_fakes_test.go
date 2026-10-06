@@ -22,10 +22,9 @@ type fakeDataFileRepo struct {
 		dataSourceID int64,
 		path string,
 	) (meta.WithMeta[datasource.DataFile], error)
-	createFunc           func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
-	updateFunc           func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error
-	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
-	deleteFunc           func(ctx context.Context, id int64) error
+	createFunc func(ctx context.Context, datasourceId int64, datafile datasource.DataFile) (meta.WithMeta[datasource.DataFile], error)
+	updateFunc func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error
+	deleteFunc func(ctx context.Context, id int64) error
 }
 
 func (f fakeDataFileRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -120,13 +119,6 @@ func (f fakeDataFileRepo) Update(
 		return f.updateFunc(ctx, datafile, fields...)
 	}
 	panic("Update not implemented")
-}
-
-func (f fakeDataFileRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	if f.getDeletePreviewFunc != nil {
-		return f.getDeletePreviewFunc(ctx, id)
-	}
-	panic("GetDeletePreview not implemented")
 }
 
 func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {

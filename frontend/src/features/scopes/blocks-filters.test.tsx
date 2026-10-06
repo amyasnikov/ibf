@@ -90,14 +90,6 @@ beforeEach(() => {
       });
       return Promise.resolve(response({ id: 9 }));
     }
-    if (path.includes('/savedfilters/7/delete-preview')) {
-      return Promise.resolve(
-        response({
-          target: { entity: 'saved_filter', id: 7, name: 'New blocks' },
-          can_delete: true,
-        }),
-      );
-    }
     if (path.includes('/savedfilters')) {
       return Promise.resolve(
         response({
@@ -366,7 +358,7 @@ it('disables resource import for a consumer', async () => {
   expect(button?.title).toBe('Your role cannot import Blocks');
 });
 
-it('opens delete preview from the active saved tab', async () => {
+it('confirms deletion from the active saved tab without fetching a preview', async () => {
   await renderPanel('/scopes/12/blocks?saved_filter=7');
   await vi.waitFor(() =>
     expect(
@@ -380,11 +372,9 @@ it('opens delete preview from the active saved tab', async () => {
       )
       ?.click(),
   );
-  await vi.waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/savedfilters/7/delete-preview',
-      expect.anything(),
-    ),
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    '/api/v1/savedfilters/7/delete-preview',
+    expect.anything(),
   );
   expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
     '?saved_filter=7',
@@ -398,6 +388,7 @@ it('opens delete preview from the active saved tab', async () => {
   expect(document.querySelector('dialog h2')?.textContent).toBe(
     'Confirm deleting saved filter',
   );
+  expect(document.querySelector('dialog')?.textContent).toContain('New blocks');
   expect(document.querySelector('dialog')?.textContent).not.toContain('Review');
   await act(async () =>
     document

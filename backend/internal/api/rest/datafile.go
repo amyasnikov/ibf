@@ -147,33 +147,10 @@ func (ctrl *DataFileController) delete(r gin.IRouter) {
 	}))
 }
 
-// deletePreview previews data file deletion.
-//
-// @Summary Preview data file deletion
-// @Tags files
-// @Produce json
-// @Param id path int true "File ID"
-// @Success 200 {object} DeletePreviewResponse
-// @Failure default {object} ApiError
-// @Security CookieAuth
-// @Security BearerAuth
-// @Router /files/{id}/delete-preview [get]
-func (ctrl *DataFileController) deletePreview(r gin.IRouter) {
-	r.GET("/files/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
-		if err != nil {
-			return err
-		}
-		c.JSON(http.StatusOK, preview)
-		return nil
-	}))
-}
-
 func (ctrl *DataFileController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
-	ctrl.deletePreview(r)
 }

@@ -9,37 +9,8 @@ import (
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
-
-func TestUserService_DeletePreviewEmpty(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	now := time.Now().UTC()
-	repo := fakeUserRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
-			assert.Equal(t, int64(10), id)
-			return meta.NewMeta(user.User{ID: id, Username: "alice"}, now, now), nil
-		},
-	}
-	uow := fakeUserUoW{userRepo: repo}
-	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
-
-	res, err := svc.DeletePreview(ctx, user.User{ID: 1, IsSuperuser: true}, 10)
-	assert.NoError(t, err)
-	assert.Equal(t, meta.DeletePreviewTarget{
-		Entity: meta.EntityTypeUser,
-		ID:     10,
-		Name:   "alice",
-	}, res.Target)
-	assert.True(t, res.CanDelete)
-	assert.Equal(t, 0, res.PreventingDeletion.Total)
-	assert.Empty(t, res.PreventingDeletion.Entities)
-	assert.Equal(t, 0, res.CascadeDeleted.Total)
-	assert.Empty(t, res.CascadeDeleted.Entities)
-}
 
 func TestTeamService_DeletePreview(t *testing.T) {
 	t.Parallel()

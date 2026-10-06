@@ -61,7 +61,6 @@ type dataFileService interface {
 	) (data.DataFileCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request data.DataFileUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
-	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type jobService interface {
@@ -123,7 +122,6 @@ type userService interface {
 	GetByID(ctx context.Context, id int64) (auth.UserDTO, error)
 	Update(ctx context.Context, caller user.User, id int64, request auth.UserUpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
-	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
 type teamService interface {
@@ -287,5 +285,4 @@ type savedFilterService interface {
 	) (savedfiltersvc.CreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request savedfiltersvc.UpdateRequest) error
 	Delete(ctx context.Context, caller user.User, id int64) error
-	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }

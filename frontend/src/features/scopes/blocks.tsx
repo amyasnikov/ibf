@@ -1116,6 +1116,13 @@ export function ScopeBlocksPanel({
           }}
           open
           path={`/savedfilters/${deletingFilter}`}
+          preview={false}
+          target={{
+            entity: 'saved_filter',
+            id: deletingFilter,
+            name: savedFilters.data?.find((item) => item.id === deletingFilter)
+              ?.name,
+          }}
         />
       ) : null}
       {localDialog?.type === 'create' ? (

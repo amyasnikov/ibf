@@ -4,6 +4,174 @@
  */
 
 export interface paths {
+    "/apitokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List API tokens */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Search query */
+                    q?: string;
+                    /** @description Sort field */
+                    sort?: string;
+                    /** @description Name filter */
+                    name?: string;
+                    /** @description User ID filter */
+                    user?: number;
+                    /** @description Only tokens owned by the caller */
+                    mine?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiTokenListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create API token */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Token creation request */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apitokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get API token */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Token ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete API token */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Token ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/{id}": {
         parameters: {
             query?: never;
@@ -800,53 +968,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/files/{id}/delete-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview data file deletion */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description File ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/infras": {
@@ -2230,53 +2351,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/savedfilters/{id}/delete-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview saved-filter deletion */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Saved filter ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/scopes": {
         parameters: {
             query?: never;
@@ -2946,7 +3020,7 @@ export interface paths {
             /** @description Partial application settings */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.SettingsUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.SettingsUpdateRequest"];
                 };
             };
             responses: {
@@ -3679,53 +3753,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/users/{id}/delete-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview user deletion */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description User ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.DeletePreviewResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3735,6 +3762,11 @@ export interface components {
             code?: number;
             detail?: string;
             extra?: unknown;
+        };
+        "api_rest.ApiTokenListResponse": {
+            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO"][];
+            last_page?: boolean;
+            total?: number;
         };
         "api_rest.BlockListResponse": {
             items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockBrief"][];
@@ -3811,7 +3843,7 @@ export interface components {
             total?: number;
         };
         "api_rest.SettingsResponse": {
-            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPSettingsDTO"];
+            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsDTO"];
         };
         "api_rest.TeamListResponse": {
             items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO"][];
@@ -3849,50 +3881,24 @@ export interface components {
         };
         /** @enum {string} */
         "github_com_amyasnikov_infrabuf_internal_domain_savedfilter.SavedFilterType": "block";
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPSettingsDTO": {
-            bind_dn?: string;
-            ca_certificate?: string;
-            enabled?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPTeamSettingsDTO"];
-            url?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPUserSettingsDTO"];
+        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest": {
+            expires_at?: string;
+            name: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPSettingsUpdateRequest": {
-            bind_dn?: string;
-            bind_password?: string;
-            ca_certificate?: string;
-            enabled?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPTeamSettingsUpdateRequest"];
-            url?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPUserSettingsUpdateRequest"];
+        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse": {
+            created_at?: string;
+            expires_at?: string;
+            id?: number;
+            name?: string;
+            token?: string;
+            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPTeamSettingsDTO": {
-            base_dn?: string;
-            filter?: string;
-            match_regex?: string;
-            name_attribute?: string;
-            recursive?: boolean;
-            regex_applies_to?: string;
-        };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPTeamSettingsUpdateRequest": {
-            base_dn?: string;
-            filter?: string;
-            match_regex?: string;
-            name_attribute?: string;
-            recursive?: boolean;
-            regex_applies_to?: string;
-        };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPUserSettingsDTO": {
-            base_dn?: string;
-            email_attribute?: string;
-            filter?: string;
-            username_attribute?: string;
-        };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LDAPUserSettingsUpdateRequest": {
-            base_dn?: string;
-            email_attribute?: string;
-            filter?: string;
-            username_attribute?: string;
+        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO": {
+            created_at?: string;
+            expires_at?: string;
+            id?: number;
+            name?: string;
+            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.LoginRequest": {
             password: string;
@@ -3907,9 +3913,6 @@ export interface components {
             teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"][];
             updated_at?: string;
             username?: string;
-        };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.SettingsUpdateRequest": {
-            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LDAPSettingsUpdateRequest"];
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateRequest": {
             full_name: string;
@@ -4375,6 +4378,54 @@ export interface components {
             filters?: Record<string, never>;
             name?: string;
             weight?: number;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsDTO": {
+            bind_dn?: string;
+            ca_certificate?: string;
+            enabled?: boolean;
+            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsDTO"];
+            url?: string;
+            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsDTO"];
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsUpdateRequest": {
+            bind_dn?: string;
+            bind_password?: string;
+            ca_certificate?: string;
+            enabled?: boolean;
+            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsUpdateRequest"];
+            url?: string;
+            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsUpdateRequest"];
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsDTO": {
+            base_dn?: string;
+            filter?: string;
+            match_regex?: string;
+            name_attribute?: string;
+            recursive?: boolean;
+            regex_applies_to?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsUpdateRequest": {
+            base_dn?: string;
+            filter?: string;
+            match_regex?: string;
+            name_attribute?: string;
+            recursive?: boolean;
+            regex_applies_to?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsDTO": {
+            base_dn?: string;
+            email_attribute?: string;
+            filter?: string;
+            username_attribute?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsUpdateRequest": {
+            base_dn?: string;
+            email_attribute?: string;
+            filter?: string;
+            username_attribute?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_settings.SettingsUpdateRequest": {
+            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsUpdateRequest"];
         };
         "service.OptionalInt64": Record<string, never>;
     };

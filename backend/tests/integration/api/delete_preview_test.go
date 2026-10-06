@@ -66,13 +66,6 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 		label      string
 	}{
 		{
-			name:       "user",
-			path:       fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID),
-			entityType: meta.EntityTypeUser,
-			id:         s.ids.userID,
-			label:      "alice",
-		},
-		{
 			name:       "team",
 			path:       fmt.Sprintf("/api/v1/teams/%d/delete-preview", s.ids.teamID),
 			entityType: meta.EntityTypeTeam,
@@ -99,13 +92,6 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 			entityType: meta.EntityTypeDataSource,
 			id:         s.ids.dataSourceID,
 			label:      "modules",
-		},
-		{
-			name:       "data file",
-			path:       fmt.Sprintf("/api/v1/files/%d/delete-preview", s.ids.dataFileID),
-			entityType: meta.EntityTypeDataFile,
-			id:         s.ids.dataFileID,
-			label:      "main.tf",
 		},
 		{
 			name:       "provider type",
@@ -155,14 +141,16 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 	}
 }
 
-func (s *DeletePreviewAPISuite) TestUserDeletePreviewIsEmpty() {
-	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID))
-
-	s.True(got.CanDelete)
-	s.Equal(0, got.PreventingDeletion.Total)
-	s.Empty(got.PreventingDeletion.Entities)
-	s.Equal(0, got.CascadeDeleted.Total)
-	s.Empty(got.CascadeDeleted.Entities)
+func (s *DeletePreviewAPISuite) TestAlwaysEmptyPreviewRoutesAreAbsent() {
+	for _, path := range []string{
+		fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID),
+		fmt.Sprintf("/api/v1/files/%d/delete-preview", s.ids.dataFileID),
+		"/api/v1/savedfilters/1/delete-preview",
+	} {
+		resp := s.http.get(path)
+		resp.Body.Close()
+		s.Equal(http.StatusNotFound, resp.StatusCode, path)
+	}
 }
 
 func (s *DeletePreviewAPISuite) TestDataSourceDeletePreviewShowsBlockersAndCascades() {

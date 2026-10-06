@@ -189,28 +189,6 @@ func (ctrl *UserController) delete(r gin.IRouter) {
 	}))
 }
 
-// deletePreview previews user deletion.
-//
-// @Summary Preview user deletion
-// @Tags users
-// @Produce json
-// @Param id path int true "User ID"
-// @Success 200 {object} DeletePreviewResponse
-// @Failure default {object} ApiError
-// @Security CookieAuth
-// @Security BearerAuth
-// @Router /users/{id}/delete-preview [get]
-func (ctrl *UserController) deletePreview(r gin.IRouter) {
-	r.GET("/users/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
-		if err != nil {
-			return err
-		}
-		c.JSON(http.StatusOK, preview)
-		return nil
-	}))
-}
-
 func (ctrl *UserController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.getMe(r)
@@ -218,5 +196,4 @@ func (ctrl *UserController) Register(r gin.IRouter) {
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
-	ctrl.deletePreview(r)
 }

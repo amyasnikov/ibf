@@ -34,7 +34,7 @@ interaction rules, and component inventory.
   multiple teams, resources from all teams should be at hand, with team shown as
   metadata where needed.
 - Tables use server pagination, filtering, and sorting. Default page size is 50.
-- Destructive actions always call delete preview before delete.
+- Destructive actions require confirmation; types with deletion impacts fetch a preview before delete.
 - Entity editing happens inline on the detail screen after pressing a gear icon.
   Avoid separate edit screens unless the thing being edited is naturally an
   editor surface, such as a data file.
@@ -193,7 +193,7 @@ Detail pages use the same pattern:
 - Read mode by default.
 - Gear icon enables inline editing for fields supported by `PATCH`.
 - Save and Cancel appear only while editing.
-- Delete button opens delete-preview modal first.
+- Delete button opens a confirmation modal first.
 - Relation links navigate to related entity detail screens.
 - Every detail view shows Created and Last updated near the header, using
   smaller text and lower visual weight than the title, status, and primary
@@ -201,7 +201,10 @@ Detail pages use the same pattern:
 
 ## Delete Preview Modal
 
-All deletes use:
+Users, data files, and saved filters show a confirmation with the already loaded target and call `DELETE` on confirm.
+They do not fetch a delete preview. The backend checks permissions and validation on `DELETE`.
+
+Other deletes use:
 
 1. `GET .../:id/delete-preview`
 2. Show target, `can_delete`, preventing entities, and cascade entities.
@@ -720,7 +723,7 @@ Local data source:
 
 - Create file enabled.
 - Edit file enabled.
-- Delete file enabled through delete preview.
+- Delete file requires confirmation without a preview request.
 
 Git data source:
 

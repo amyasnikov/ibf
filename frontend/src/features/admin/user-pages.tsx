@@ -771,6 +771,8 @@ export function UserDetailPage() {
         onDeleted={() => navigate('/admin/users', { replace: true })}
         open={deleteOpen}
         path={`/users/${id}`}
+        preview={false}
+        target={{ entity: 'user', id, name: item.username }}
       />
     </>
   );
