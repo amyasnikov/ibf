@@ -36,7 +36,7 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		resp, err := ctrl.svc.Create(c.Request.Context(), caller, request.Name, request.ExpiresAt)
+		resp, err := ctrl.svc.Create(c.Request.Context(), caller, request)
 		if err != nil {
 			return err
 		}

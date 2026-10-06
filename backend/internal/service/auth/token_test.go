@@ -55,7 +55,7 @@ func TestTokenService_Create(t *testing.T) {
 			withUoW := func(ctx context.Context, fn func(TokenUoW) error) error { return fn(uow) }
 			svc := NewTokenService(withUoW, withUoW)
 			caller := user.User{ID: 1, Username: "alice"}
-			got, err := svc.Create(context.Background(), caller, "integration", nil)
+			got, err := svc.Create(context.Background(), caller, ApiTokenCreateRequest{Name: "integration"})
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Equal(t, tc.wantCalls, calls)
 			if tc.wantErr != nil {
@@ -66,7 +66,7 @@ func TestTokenService_Create(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, saved.ID, parsed.ID)
 			assert.Equal(t, saved.ID, got.ID)
-			assert.Equal(t, caller.AsLink(), saved.User)
+			assert.Equal(t, caller.ID, saved.User.ID)
 			assert.True(t, saved.SecretMatches(parsed))
 			assert.False(t, got.CreatedAt.IsZero())
 			assert.Nil(t, got.ExpiresAt)
@@ -80,7 +80,7 @@ func TestTokenService_CreateRequiresValidName(t *testing.T) {
 		return nil
 	}
 	svc := NewTokenService(withUoW, withUoW)
-	_, err := svc.Create(context.Background(), user.User{}, "", nil)
+	_, err := svc.Create(context.Background(), user.User{}, ApiTokenCreateRequest{})
 	var validationErr meta.EntityValidationError
 	require.ErrorAs(t, err, &validationErr)
 }

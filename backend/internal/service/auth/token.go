@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
@@ -26,10 +25,17 @@ func NewTokenService(withReadUoW, withWriteUoW withTokenUoW) *TokenService {
 func (s *TokenService) Create(
 	ctx context.Context,
 	caller user.User,
-	name string,
-	expiresAt *time.Time,
+	tokenReq ApiTokenCreateRequest,
 ) (res ApiTokenCreateResponse, e error) {
-	token := user.ApiToken{Name: name, User: caller.AsLink(), ExpiresAt: expiresAt}
+	if tokenReq.UserID != nil && !caller.IsSuperuser && tokenReq.UserID != &caller.ID {
+		return res, meta.NewAuthorizationError(
+			"creation of API Tokens for another user is restricted to superusers only",
+		)
+	}
+	if tokenReq.UserID == nil {
+		tokenReq.UserID = &caller.ID
+	}
+	token := user.ApiToken{Name: tokenReq.Name, User: meta.Link{ID: *tokenReq.UserID}, ExpiresAt: tokenReq.ExpiresAt}
 	if err := token.Validate(); err != nil {
 		return res, err
 	}

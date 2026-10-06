@@ -2,7 +2,6 @@ package rest
 
 import (
 	"context"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -95,8 +94,7 @@ type apiTokenService interface {
 	Create(
 		ctx context.Context,
 		caller user.User,
-		name string,
-		expiresAt *time.Time,
+		tokenReq auth.ApiTokenCreateRequest,
 	) (auth.ApiTokenCreateResponse, error)
 	List(
 		ctx context.Context,

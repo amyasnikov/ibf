@@ -83,6 +83,7 @@ type ApiTokenDTO struct {
 
 type ApiTokenCreateRequest struct {
 	Name      string     `json:"name" binding:"required"`
+	UserID    *int64     `json:"user_id"`
 	ExpiresAt *time.Time `json:"expires_at"`
 }
 

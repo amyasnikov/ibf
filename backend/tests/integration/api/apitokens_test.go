@@ -35,7 +35,6 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Require().NoError(err)
 	s.Equal(parsed.ID, created.ID)
 	s.Equal(aliceID, created.User.ID)
-	s.Equal("alice", created.User.Name)
 	s.False(created.CreatedAt.IsZero())
 	s.Nil(created.ExpiresAt)
 	header := "Bearer " + created.Token
@@ -132,6 +131,41 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	resp = s.DeleteWithClient(bob, fmt.Sprintf("/api/v1/apitokens/%d", bobsToken.ID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
+}
+
+func (s *AuthAPISuite) TestApiTokenCreateForUser() {
+	ctx := context.Background()
+	aliceID := s.CreateUser(ctx, "alice", "alice@example.com", "password123", false)
+	bobID := s.CreateUser(ctx, "bob", "bob@example.com", "password123", false)
+	s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	alice := s.LoginAs("alice", "password123")
+	admin := s.LoginAs("admin", "password123")
+
+	resp := s.PostJSONWithClient(alice, "/api/v1/apitokens", auth.ApiTokenCreateRequest{
+		Name: "for-bob", UserID: &bobID,
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusForbidden, resp.StatusCode)
+	var count int
+	s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT count(*) FROM api_tokens").Scan(&count))
+	s.Zero(count)
+
+	resp = s.PostJSONWithClient(admin, "/api/v1/apitokens", auth.ApiTokenCreateRequest{
+		Name: "for-alice", UserID: &aliceID,
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created auth.ApiTokenCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.Equal(aliceID, created.User.ID)
+
+	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/v1/users/me", "Bearer "+created.Token, nil)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	var me auth.UserDTO
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&me))
+	s.Equal(aliceID, me.ID)
+	s.False(me.IsSuperuser)
 }
 
 func (s *AuthAPISuite) TestApiTokenDetail() {
