@@ -33,6 +33,7 @@ func NewProviderController(svc providerService) *ProviderController {
 // @Success 200 {object} ProviderListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id}/providers [get]
 func (ctrl *ProviderController) list(r gin.IRouter) {
 	r.GET("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
@@ -55,6 +56,7 @@ func (ctrl *ProviderController) list(r gin.IRouter) {
 // @Success 200 {object} provider.Provider
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /providers/{id} [get]
 func (ctrl *ProviderController) getByID(r gin.IRouter) {
 	r.GET("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -78,6 +80,7 @@ func (ctrl *ProviderController) getByID(r gin.IRouter) {
 // @Success 201 {object} provider.ProviderCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id}/providers [post]
 func (ctrl *ProviderController) create(r gin.IRouter) {
 	r.POST("/infras/:id/providers", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
@@ -105,6 +108,7 @@ func (ctrl *ProviderController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /providers/{id} [patch]
 func (ctrl *ProviderController) update(r gin.IRouter) {
 	r.PATCH("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -128,6 +132,7 @@ func (ctrl *ProviderController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /providers/{id} [delete]
 func (ctrl *ProviderController) delete(r gin.IRouter) {
 	r.DELETE("/providers/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -148,6 +153,7 @@ func (ctrl *ProviderController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /providers/{id}/delete-preview [get]
 func (ctrl *ProviderController) deletePreview(r gin.IRouter) {
 	r.GET("/providers/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

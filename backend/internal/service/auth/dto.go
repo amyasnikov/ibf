@@ -72,3 +72,21 @@ type TeamUpdateRequest struct {
 type TeamMembersRequest struct {
 	UserIDs []int64 `json:"users" binding:"required,min=1"`
 }
+
+type ApiTokenDTO struct {
+	ID        int64      `json:"id"`
+	Name      string     `json:"name"`
+	User      meta.Link  `json:"user"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+type ApiTokenCreateRequest struct {
+	Name      string     `json:"name" binding:"required"`
+	ExpiresAt *time.Time `json:"expires_at"`
+}
+
+type ApiTokenCreateResponse struct {
+	ApiTokenDTO
+	Token string `json:"token"`
+}

@@ -29,6 +29,7 @@ func NewSavedFilterController(svc savedFilterService) *SavedFilterController {
 // @Success 200 {object} SavedFilterListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /scopes/{id}/savedfilters [get]
 func (ctrl *SavedFilterController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/savedfilters", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
@@ -51,6 +52,7 @@ func (ctrl *SavedFilterController) listByScope(r gin.IRouter) {
 // @Success 200 {object} savedfilter.SavedFilter
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /savedfilters/{id} [get]
 func (ctrl *SavedFilterController) getByID(r gin.IRouter) {
 	r.GET("/savedfilters/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -73,6 +75,7 @@ func (ctrl *SavedFilterController) getByID(r gin.IRouter) {
 // @Success 201 {object} savedfilter.CreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /savedfilters [post]
 func (ctrl *SavedFilterController) create(r gin.IRouter) {
 	r.POST("/savedfilters", handler(func(c *gin.Context, caller user.User) error {
@@ -100,6 +103,7 @@ func (ctrl *SavedFilterController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /savedfilters/{id} [patch]
 func (ctrl *SavedFilterController) update(r gin.IRouter) {
 	r.PATCH("/savedfilters/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -123,6 +127,7 @@ func (ctrl *SavedFilterController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /savedfilters/{id} [delete]
 func (ctrl *SavedFilterController) delete(r gin.IRouter) {
 	r.DELETE("/savedfilters/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -143,6 +148,7 @@ func (ctrl *SavedFilterController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /savedfilters/{id}/delete-preview [get]
 func (ctrl *SavedFilterController) deletePreview(r gin.IRouter) {
 	r.GET("/savedfilters/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

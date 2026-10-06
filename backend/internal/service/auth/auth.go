@@ -161,7 +161,7 @@ func logExternalError(err error, username, idpName string) {
 	}
 }
 
-func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.User, error) {
+func (s *AuthService) AuthenticateSession(ctx context.Context, sessionID string) (user.User, error) {
 	var u user.User
 	err := s.withUoW(ctx, func(uow AuthUoW) error {
 		session, err := uow.SessionRepo().GetByID(ctx, sessionID)
@@ -175,6 +175,36 @@ func (s *AuthService) Authenticate(ctx context.Context, sessionID string) (user.
 			return meta.NewAuthenticationError("session expired")
 		}
 		metaUser, err := uow.UserRepo().GetByID(ctx, session.UserID)
+		if err != nil {
+			return err
+		}
+		u = metaUser.Obj
+		return nil
+	})
+	return u, err
+}
+
+func (s *AuthService) AuthenticateToken(ctx context.Context, rawToken string) (user.User, error) {
+	parsed, err := user.ParseToken(rawToken)
+	if err != nil {
+		return user.User{}, meta.NewAuthenticationError("invalid token")
+	}
+	var u user.User
+	err = s.withUoW(ctx, func(uow AuthUoW) error {
+		token, err := uow.ApiTokenRepo().GetByID(ctx, parsed.ID)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return meta.NewAuthenticationError("invalid token")
+			}
+			return err
+		}
+		if !token.SecretMatches(parsed) {
+			return meta.NewAuthenticationError("invalid token")
+		}
+		if token.IsExpired() {
+			return meta.NewAuthenticationError("token expired")
+		}
+		metaUser, err := uow.UserRepo().GetByID(ctx, token.User.ID)
 		if err != nil {
 			return err
 		}

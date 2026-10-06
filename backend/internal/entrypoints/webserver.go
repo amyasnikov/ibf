@@ -104,6 +104,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
 	c.addBlocks(protected, pool, authorizer)
+	c.addApiTokens(protected, pool)
 	webui.Register(r)
 	return c.run(ctx, r)
 }
@@ -165,6 +166,18 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 		})
 	}
 	return auth.NewAuthService(withReadUoW, withWriteUoW, providers)
+}
+
+func (c WebServerConfig) addApiTokens(r gin.IRouter, pool *pgxpool.Pool) {
+	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.TokenUoW {
+		return db.NewPgUoW(conn)
+	})
+	withWriteUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) auth.TokenUoW {
+		return db.NewPgUoW(conn)
+	})
+	svc := auth.NewTokenService(withReadUoW, withWriteUoW)
+	ctrl := rest.NewApiTokenController(svc)
+	ctrl.Register(r)
 }
 
 func (c WebServerConfig) addSettings(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {

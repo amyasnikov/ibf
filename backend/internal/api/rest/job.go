@@ -34,6 +34,7 @@ func NewJobController(svc jobService) *JobController {
 // @Success 200 {object} JobListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /jobs [get]
 func (ctrl *JobController) list(r gin.IRouter) {
 	r.GET("/jobs", handler(func(c *gin.Context, caller user.User) error {
@@ -56,6 +57,7 @@ func (ctrl *JobController) list(r gin.IRouter) {
 // @Success 200 {object} JobResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /jobs/{id} [get]
 func (ctrl *JobController) getByID(r gin.IRouter) {
 	r.GET("/jobs/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -76,6 +78,7 @@ func (ctrl *JobController) getByID(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /jobs/{id} [delete]
 func (ctrl *JobController) delete(r gin.IRouter) {
 	r.DELETE("/jobs/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -97,6 +100,7 @@ func (ctrl *JobController) delete(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /jobs/{id}/cancel [post]
 func (ctrl *JobController) cancel(r gin.IRouter) {
 	r.POST("/jobs/:id/cancel", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -117,6 +121,7 @@ func (ctrl *JobController) cancel(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /jobs/{id}/delete-preview [get]
 func (ctrl *JobController) deletePreview(r gin.IRouter) {
 	r.GET("/jobs/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

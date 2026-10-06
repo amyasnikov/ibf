@@ -33,6 +33,7 @@ func NewInfraController(svc infraService) *InfraController {
 // @Success 200 {object} InfraListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras [get]
 func (ctrl *InfraController) list(r gin.IRouter) {
 	r.GET("/infras", handler(func(c *gin.Context, caller user.User) error {
@@ -55,6 +56,7 @@ func (ctrl *InfraController) list(r gin.IRouter) {
 // @Success 200 {object} infra.Infra
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id} [get]
 func (ctrl *InfraController) getByID(r gin.IRouter) {
 	r.GET("/infras/:id", func(c *gin.Context) {
@@ -81,6 +83,7 @@ func (ctrl *InfraController) getByID(r gin.IRouter) {
 // @Success 201 {object} infra.InfraCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras [post]
 func (ctrl *InfraController) create(r gin.IRouter) {
 	r.POST("/infras", handler(func(c *gin.Context, caller user.User) error {
@@ -108,6 +111,7 @@ func (ctrl *InfraController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id} [patch]
 func (ctrl *InfraController) update(r gin.IRouter) {
 	r.PATCH("/infras/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -132,6 +136,7 @@ func (ctrl *InfraController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id} [delete]
 func (ctrl *InfraController) delete(r gin.IRouter) {
 	r.DELETE("/infras/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -153,6 +158,7 @@ func (ctrl *InfraController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id}/delete-preview [get]
 func (ctrl *InfraController) deletePreview(r gin.IRouter) {
 	r.GET("/infras/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

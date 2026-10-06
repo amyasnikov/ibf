@@ -13,11 +13,19 @@ type AuthUoW interface {
 	service.BaseUoW
 	UserRepo() repository.UserRepository
 	SessionRepo() repository.SessionRepository
+	ApiTokenRepo() repository.ApiTokenRepository
 	TeamRepo() repository.TeamRepository
 	SettingsRepo() repository.SettingsRepository
 }
 
 type withAuthUoW func(context.Context, func(AuthUoW) error) error
+
+type TokenUoW interface {
+	service.BaseUoW
+	ApiTokenRepo() repository.ApiTokenRepository
+}
+
+type withTokenUoW func(context.Context, func(TokenUoW) error) error
 
 type UserUoW interface {
 	service.BaseUoW

@@ -137,6 +137,12 @@ func (u *PgUoW) SessionRepo() repository.SessionRepository {
 	}
 }
 
+func (u *PgUoW) ApiTokenRepo() repository.ApiTokenRepository {
+	return &ApiTokenRepository{
+		db: u.proxy,
+	}
+}
+
 func (u *PgUoW) PermissionRepo() repository.PermissionRepository {
 	return &PermissionRepository{
 		db: u.proxy,

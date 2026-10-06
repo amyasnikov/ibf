@@ -31,6 +31,14 @@ type SessionRepository interface {
 	DeleteExpired(ctx context.Context) (int64, error)
 }
 
+type ApiTokenRepository interface {
+	Create(ctx context.Context, token user.ApiToken) error
+	GetByID(ctx context.Context, id int64) (user.ApiToken, error)
+	Count(ctx context.Context, opts ...QueryOption) (int, error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[user.ApiToken], error)
+	Delete(ctx context.Context, id int64) error
+}
+
 type TeamRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[team.Team]], error)

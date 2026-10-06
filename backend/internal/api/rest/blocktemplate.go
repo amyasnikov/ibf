@@ -32,6 +32,7 @@ func NewBlockTemplateController(svc blockTemplateService) *BlockTemplateControll
 // @Success 200 {object} BlockTemplateListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id}/blocktemplates [get]
 func (ctrl *BlockTemplateController) list(r gin.IRouter) {
 	r.GET("/infras/:id/blocktemplates", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
@@ -54,6 +55,7 @@ func (ctrl *BlockTemplateController) list(r gin.IRouter) {
 // @Success 200 {object} block.BlockTemplate
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocktemplates/{id} [get]
 func (ctrl *BlockTemplateController) getByID(r gin.IRouter) {
 	r.GET("/blocktemplates/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -77,6 +79,7 @@ func (ctrl *BlockTemplateController) getByID(r gin.IRouter) {
 // @Success 201 {object} block.BlockTemplateCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /infras/{id}/blocktemplates [post]
 func (ctrl *BlockTemplateController) create(r gin.IRouter) {
 	r.POST("/infras/:id/blocktemplates", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
@@ -104,6 +107,7 @@ func (ctrl *BlockTemplateController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocktemplates/{id} [patch]
 func (ctrl *BlockTemplateController) update(r gin.IRouter) {
 	r.PATCH("/blocktemplates/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -127,6 +131,7 @@ func (ctrl *BlockTemplateController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocktemplates/{id} [delete]
 func (ctrl *BlockTemplateController) delete(r gin.IRouter) {
 	r.DELETE("/blocktemplates/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -147,6 +152,7 @@ func (ctrl *BlockTemplateController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /blocktemplates/{id}/delete-preview [get]
 func (ctrl *BlockTemplateController) deletePreview(r gin.IRouter) {
 	r.GET("/blocktemplates/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {

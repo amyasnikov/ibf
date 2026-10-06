@@ -34,6 +34,7 @@ func NewUserController(svc userService) *UserController {
 // @Success 200 {object} UserListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users [get]
 func (ctrl *UserController) list(r gin.IRouter) {
 	r.GET("/users", handler(func(c *gin.Context, caller user.User) error {
@@ -55,6 +56,7 @@ func (ctrl *UserController) list(r gin.IRouter) {
 // @Success 200 {object} auth.UserDTO
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users/me [get]
 func (ctrl *UserController) getMe(r gin.IRouter) {
 	r.GET("/users/me", handler(func(c *gin.Context, caller user.User) error {
@@ -76,6 +78,7 @@ func (ctrl *UserController) getMe(r gin.IRouter) {
 // @Success 200 {object} auth.UserDTO
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users/{id} [get]
 func (ctrl *UserController) getByID(r gin.IRouter) {
 	r.GET("/users/:id", func(c *gin.Context) {
@@ -102,6 +105,7 @@ func (ctrl *UserController) getByID(r gin.IRouter) {
 // @Success 201 {object} auth.UserCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users [post]
 func (ctrl *UserController) create(r gin.IRouter) {
 	r.POST("/users", func(c *gin.Context) {
@@ -136,6 +140,7 @@ func (ctrl *UserController) create(r gin.IRouter) {
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users/{id} [patch]
 func (ctrl *UserController) update(r gin.IRouter) {
 	r.PATCH("/users/:id", func(c *gin.Context) {
@@ -171,6 +176,7 @@ func (ctrl *UserController) update(r gin.IRouter) {
 // @Success 204
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users/{id} [delete]
 func (ctrl *UserController) delete(r gin.IRouter) {
 	r.DELETE("/users/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
@@ -192,6 +198,7 @@ func (ctrl *UserController) delete(r gin.IRouter) {
 // @Success 200 {object} DeletePreviewResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
+// @Security BearerAuth
 // @Router /users/{id}/delete-preview [get]
 func (ctrl *UserController) deletePreview(r gin.IRouter) {
 	r.GET("/users/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
