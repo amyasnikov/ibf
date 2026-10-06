@@ -209,6 +209,8 @@ export function DataFilePage() {
         }
         open={deleteOpen}
         path={`/files/${fileId}`}
+        preview={false}
+        target={{ entity: 'data_file', id: fileId, name: file.data?.path }}
       />
     </>
   );

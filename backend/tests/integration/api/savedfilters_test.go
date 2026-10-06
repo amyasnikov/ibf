@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
@@ -47,7 +46,7 @@ func (s *SavedFilterAPISuite) SetupTest() {
 	s.http = newHTTPHelpers(&s.Suite, s.BaseURL)
 }
 
-func (s *SavedFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
+func (s *SavedFilterAPISuite) TestCRUDOrderingPagination() {
 	zetaID := s.createFilter("zeta", true, 5)
 	alphaID := s.createFilter("alpha", true, 5)
 	s.createFilter("consumer", false, 1000)
@@ -78,16 +77,6 @@ func (s *SavedFilterAPISuite) TestCRUDOrderingPaginationAndDeletePreview() {
 	s.False(got.BelongsToOwner)
 	s.Equal(uint16(1001), got.Weight)
 	s.JSONEq(`{"status":"changed"}`, string(got.Filters))
-
-	resp = s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d/delete-preview", alphaID))
-	defer resp.Body.Close()
-	s.Equal(http.StatusOK, resp.StatusCode)
-	var preview meta.DeletePreview
-	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&preview))
-	s.True(preview.CanDelete)
-	s.Equal(meta.EntityTypeSavedFilter, preview.Target.Entity)
-	s.Zero(preview.PreventingDeletion.Total)
-	s.Zero(preview.CascadeDeleted.Total)
 
 	resp = s.http.delete(fmt.Sprintf("/api/v1/savedfilters/%d", zetaID))
 	resp.Body.Close()

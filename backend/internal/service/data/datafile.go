@@ -224,43 +224,6 @@ func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64
 	})
 }
 
-func (s *DataFileService) DeletePreview(
-	ctx context.Context,
-	caller user.User,
-	id int64,
-) (res meta.DeletePreview, e error) {
-	e = s.withUoW(ctx, func(uow DataFileUoW) error {
-		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, datafile.Obj); err != nil {
-			return err
-		}
-		ds, err := uow.DataSourceRepo().GetByDataFileID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.checkDataSource(ds.Obj); err != nil {
-			return err
-		}
-		impact, err := uow.DataFileRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeDataFile,
-				ID:     datafile.Obj.ID,
-				Name:   datafile.Obj.Path,
-			},
-			impact,
-		)
-		return nil
-	})
-	return res, e
-}
-
 func mapDataFilesBrief(items []meta.WithMeta[datasource.DataFile]) []DataFileBrief {
 	res := make([]DataFileBrief, len(items))
 	for i, item := range items {

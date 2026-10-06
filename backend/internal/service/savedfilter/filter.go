@@ -168,27 +168,6 @@ func (s *Service) Delete(ctx context.Context, caller user.User, id int64) error 
 	})
 }
 
-func (s *Service) DeletePreview(
-	ctx context.Context,
-	caller user.User,
-	id int64,
-) (res meta.DeletePreview, e error) {
-	e = s.withUoW(ctx, func(uow SavedFilterUoW) error {
-		item, err := uow.SavedFilterRepo().GetByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.authorizeManage(ctx, uow, caller, item.Obj); err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(meta.DeletePreviewTarget{
-			Entity: meta.EntityTypeSavedFilter, ID: item.Obj.ID, Name: item.Obj.Name,
-		}, meta.NewDeletePreviewImpact(nil, nil))
-		return nil
-	})
-	return res, e
-}
-
 func (s *Service) authorizeManage(
 	ctx context.Context,
 	uow SavedFilterUoW,

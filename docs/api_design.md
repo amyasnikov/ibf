@@ -23,7 +23,8 @@ Swagger UI: `/api/v1/swagger/index.html`
 - Dependent entities: `GET /api/v1/<parent>/:id/<children>` for listing within parent context
 - Individual entity: `GET`, `PATCH`, `DELETE` on `/api/v1/<entities>/:id`
 - Create: `POST` to the same path as the list endpoint
-- Delete preview: `GET /api/v1/<entities>/:id/delete-preview`
+- Delete preview: `GET /api/v1/<entities>/:id/delete-preview`, except users, files, and saved filters.
+  These types have no deletion impacts; existence, permissions, and validation are checked on `DELETE`.
 - Custom actions: `POST /api/v1/<entities>/:id/<action>`
 - Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
   (for example, `"team": 10`), while read payloads and create responses expose relation links
@@ -84,7 +85,6 @@ POST   /api/v1/users                              # create user
 GET    /api/v1/users/me                           # read current user
 GET    /api/v1/users/:id                          # read user
 PATCH  /api/v1/users/:id                          # update user
-GET    /api/v1/users/:id/delete-preview           # preview deletion impact
 DELETE /api/v1/users/:id                          # delete user
 ```
 
@@ -150,7 +150,6 @@ GET    /api/v1/datasources/:id/files              # list files in a data source
 POST   /api/v1/datasources/:id/files              # create file in a data source
 GET    /api/v1/files/:id                          # read file
 PATCH  /api/v1/files/:id                          # update file
-GET    /api/v1/files/:id/delete-preview           # preview deletion impact
 DELETE /api/v1/files/:id                          # delete file
 ```
 
@@ -316,7 +315,6 @@ GET    /api/v1/scopes/:id/savedfilters             # list saved filters in a sco
 POST   /api/v1/savedfilters                        # create a saved filter
 GET    /api/v1/savedfilters/:id                    # read a saved filter
 PATCH  /api/v1/savedfilters/:id                    # update a saved filter
-GET    /api/v1/savedfilters/:id/delete-preview     # preview deletion impact
 DELETE /api/v1/savedfilters/:id                    # delete a saved filter
 ```
 

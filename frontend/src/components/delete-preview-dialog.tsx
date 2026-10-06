@@ -129,12 +129,16 @@ function DeletePreviewTarget({
 export function DeletePreviewDialog({
   open,
   path,
+  preview: previewEnabled = true,
+  target: confirmationTarget,
   invalidate = [],
   onClose,
   onDeleted,
 }: {
   open: boolean;
   path: string;
+  preview?: boolean;
+  target?: DeletePreview['target'];
   invalidate?: readonly (readonly unknown[])[];
   onClose: () => void;
   onDeleted?: () => void;
@@ -143,7 +147,7 @@ export function DeletePreviewDialog({
   const preview = useQuery({
     queryKey: ['delete-preview', path],
     queryFn: () => apiRequest<DeletePreview>(`${path}/delete-preview`),
-    enabled: open,
+    enabled: open && previewEnabled,
     retry: false,
   });
   const deletion = useMutation({
@@ -158,10 +162,13 @@ export function DeletePreviewDialog({
       onDeleted?.();
     },
   });
-  const target = preview.data?.target;
+  const data = previewEnabled
+    ? preview.data
+    : { target: confirmationTarget, can_delete: true };
+  const target = data?.target;
   const impacts = [
-    preview.data?.preventing_deletion?.total ? 'dependencies' : null,
-    preview.data?.cascade_deleted?.total ? 'cascades' : null,
+    data?.preventing_deletion?.total ? 'dependencies' : null,
+    data?.cascade_deleted?.total ? 'cascades' : null,
   ]
     .filter(Boolean)
     .join(' and ');
@@ -174,31 +181,31 @@ export function DeletePreviewDialog({
       title={`Confirm deleting ${target?.entity === 'infra_scope' ? 'scope' : (target?.entity?.replaceAll('_', ' ') ?? 'item')}`}
     >
       <div className="space-y-4 p-5">
-        {preview.isPending ? (
+        {previewEnabled && preview.isPending ? (
           <p className="text-sm text-slate-600" role="status">
             Loading deletion impact…
           </p>
         ) : null}
-        {preview.error ? (
+        {previewEnabled && preview.error ? (
           <ApiErrorBanner
             error={preview.error}
             onRetry={() => void preview.refetch()}
           />
         ) : null}
-        {preview.data ? (
+        {data ? (
           <>
             <DeletePreviewTarget onNavigate={onClose} target={target} />
             <PreviewSection
               onNavigate={onClose}
-              section={preview.data.preventing_deletion}
+              section={data.preventing_deletion}
               title="Prevents deletion"
             />
             <PreviewSection
               onNavigate={onClose}
-              section={preview.data.cascade_deleted}
+              section={data.cascade_deleted}
               title="Deleted with this item"
             />
-            {!preview.data.can_delete ? (
+            {!data.can_delete ? (
               <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">
                 This item cannot be deleted until the preventing relationships
                 are removed.
@@ -218,7 +225,7 @@ export function DeletePreviewDialog({
         </button>
         <button
           className="icn-button-danger"
-          disabled={!preview.data?.can_delete || deletion.isPending}
+          disabled={!data?.can_delete || deletion.isPending}
           onClick={() => deletion.mutate()}
           type="button"
         >

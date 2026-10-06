@@ -357,10 +357,6 @@ func (f fakeDataFileRepo) Update(
 	panic("Update not implemented")
 }
 
-func (f fakeDataFileRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	panic("GetDeletePreview not implemented")
-}
-
 func (f fakeDataFileRepo) Delete(ctx context.Context, id int64) error {
 	panic("Delete not implemented")
 }

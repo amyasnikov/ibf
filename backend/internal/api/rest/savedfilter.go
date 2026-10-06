@@ -139,33 +139,10 @@ func (ctrl *SavedFilterController) delete(r gin.IRouter) {
 	}))
 }
 
-// deletePreview previews saved-filter deletion.
-//
-// @Summary Preview saved-filter deletion
-// @Tags savedfilters
-// @Produce json
-// @Param id path int true "Saved filter ID"
-// @Success 200 {object} DeletePreviewResponse
-// @Failure default {object} ApiError
-// @Security CookieAuth
-// @Security BearerAuth
-// @Router /savedfilters/{id}/delete-preview [get]
-func (ctrl *SavedFilterController) deletePreview(r gin.IRouter) {
-	r.GET("/savedfilters/:id/delete-preview", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		preview, err := ctrl.svc.DeletePreview(c.Request.Context(), caller, id)
-		if err != nil {
-			return err
-		}
-		c.JSON(http.StatusOK, preview)
-		return nil
-	}))
-}
-
 func (ctrl *SavedFilterController) Register(r gin.IRouter) {
 	ctrl.listByScope(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)
 	ctrl.delete(r)
-	ctrl.deletePreview(r)
 }
