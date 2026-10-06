@@ -74,18 +74,18 @@ type TeamMembersRequest struct {
 }
 
 type ApiTokenDTO struct {
-	ReadOnly  bool       `json:"read_only"`
 	ID        int64      `json:"id"`
 	Name      string     `json:"name"`
 	User      meta.Link  `json:"user"`
+	ReadOnly  bool       `json:"read_only"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 
 type ApiTokenCreateRequest struct {
-	ReadOnly  bool       `json:"read_only"`
 	Name      string     `json:"name" binding:"required"`
 	UserID    *int64     `json:"user_id"`
+	ReadOnly  bool       `json:"read_only"`
 	ExpiresAt *time.Time `json:"expires_at"`
 }
 

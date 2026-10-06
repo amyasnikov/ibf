@@ -36,8 +36,10 @@ func (s *TokenService) Create(
 		tokenReq.UserID = &caller.ID
 	}
 	token := user.ApiToken{
-		Name: tokenReq.Name, User: meta.Link{ID: *tokenReq.UserID},
-		ReadOnly: tokenReq.ReadOnly, ExpiresAt: tokenReq.ExpiresAt,
+		Name:      tokenReq.Name,
+		User:      meta.Link{ID: *tokenReq.UserID},
+		ReadOnly:  tokenReq.ReadOnly,
+		ExpiresAt: tokenReq.ExpiresAt,
 	}
 	if err := token.Validate(); err != nil {
 		return res, err
