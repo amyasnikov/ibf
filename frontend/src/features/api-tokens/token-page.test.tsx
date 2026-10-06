@@ -32,7 +32,7 @@ vi.mock('../../components/entity-picker', () => ({
     onValueChange: (value?: number) => void;
   }) => (
     <select
-      aria-label="Owner"
+      aria-label="User"
       value={value ?? ''}
       onChange={(event) =>
         onValueChange(Number(event.target.value) || undefined)
@@ -169,7 +169,8 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
   await render(false, true, '?mine=false&user=2');
   expect(fetchMock.mock.calls[0][0]).toContain('mine=true');
   expect(fetchMock.mock.calls[0][0]).not.toContain('user=2');
-  expect(container.textContent).toContain(id);
+  expect(container.querySelector('th')?.textContent).toBe('Name');
+  expect(container.querySelector('table')?.textContent).not.toContain(id);
   await click('integration');
   expect(document.body.textContent).toContain('API token details');
   expect(document.body.textContent).not.toContain(secret);
@@ -200,6 +201,9 @@ it('hides admin token navigation and blocks direct access for ordinary users', a
 
 it('keeps search, exact-name filters, sort, and page size in the URL', async () => {
   await render(true, true, '?page=3&user=2');
+  expect(
+    container.querySelector('table a[href="/admin/users/1"]')?.textContent,
+  ).toBe('alice');
   expect(fetchMock.mock.calls[0][0]).not.toContain('mine=');
   await act(async () => input('input[name="q"]', 'prod'));
   await submit('form');
@@ -238,7 +242,7 @@ it.each([false, true])(
       input('input[name="name"]', 'new token');
       if (admin) {
         const picker = document.querySelector<HTMLSelectElement>(
-          '[aria-label="Owner"]',
+          '[aria-label="User"]',
         )!;
         picker.value = '2';
         picker.dispatchEvent(new Event('change', { bubbles: true }));
@@ -303,7 +307,7 @@ it('renders empty and API-error states and retries the list', async () => {
   expect(container.textContent).toContain('Access denied');
 });
 
-it('converts local expiry to an API timestamp and shows field validation errors', async () => {
+it('expires after the selected local date and shows field validation errors', async () => {
   await render();
   await click('Create API token');
   fetchMock.mockImplementation((_path: string, init?: RequestInit) =>
@@ -318,14 +322,24 @@ it('converts local expiry to an API timestamp and shows field validation errors'
   );
   await act(async () => {
     input('input[name="name"]', 'bad');
-    input('input[name="expires_at"]', '2027-01-02T12:30');
+    button('Choose expiration date').click();
   });
+  await click('Next month');
+  const now = new Date();
+  const selected = new Date(now.getFullYear(), now.getMonth() + 1, 2);
+  await click(
+    new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(selected),
+  );
   await submit('dialog form');
   const [, request] = fetchMock.mock.calls.find(
     ([, init]) => init?.method === 'POST',
   )!;
   expect(JSON.parse(request.body).expires_at).toBe(
-    new Date('2027-01-02T12:30').toISOString(),
+    new Date(selected.getFullYear(), selected.getMonth(), 3).toISOString(),
   );
   expect(document.body.textContent).toContain('Name rejected');
 });

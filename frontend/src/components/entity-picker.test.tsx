@@ -337,7 +337,7 @@ describe('EntityPicker', () => {
     expect(picker.dropdown_content.querySelector('.no-results')).not.toBeNull();
   });
 
-  it('mounts the dropdown on the owning dialog to escape scroll clipping', () => {
+  it('anchors the dropdown to the viewport so it escapes the owning dialog border', () => {
     const dialog = document.createElement('dialog');
     const scroll = document.createElement('div');
     scroll.style.overflowY = 'auto';
@@ -356,6 +356,18 @@ describe('EntityPicker', () => {
 
     const select = scroll.querySelector('select') as SelectWithPicker;
     expect(select.tomselect.dropdown.parentElement).toBe(dialog);
+    vi.spyOn(select.tomselect.control, 'getBoundingClientRect').mockReturnValue(
+      {
+        bottom: 400,
+        left: 50,
+        width: 300,
+      } as DOMRect,
+    );
+    act(() => select.tomselect.open());
+    expect(select.tomselect.dropdown.style.position).toBe('fixed');
+    expect(select.tomselect.dropdown.style.top).toBe('400px');
+    expect(select.tomselect.dropdown.style.left).toBe('50px');
+    expect(select.tomselect.dropdown.style.width).toBe('300px');
     act(() => dialogRoot.unmount());
     dialog.remove();
   });

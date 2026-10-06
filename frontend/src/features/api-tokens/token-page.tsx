@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getApiFieldError } from '../../api/client';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
@@ -25,6 +25,7 @@ import {
 import { listUsers, getUser } from '../admin/api';
 import { positiveInt } from '../admin/params';
 import { useCurrentUser } from '../auth/use-current-user';
+import { ExpiryPicker } from './expiry-picker';
 import {
   createToken,
   getToken,
@@ -34,10 +35,12 @@ import {
   type TokenCreate,
 } from './api';
 
-function OwnerPicker({
+function UserPicker({
   value,
   onChange,
+  required = false,
 }: {
+  required?: boolean;
   value?: number;
   onChange: (value: number | undefined) => void;
 }) {
@@ -48,7 +51,8 @@ function OwnerPicker({
   });
   return (
     <EntityPicker
-      aria-label="Owner"
+      aria-label="User"
+      required={required}
       value={value}
       onValueChange={onChange}
       selectedOption={
@@ -59,7 +63,7 @@ function OwnerPicker({
             }
           : undefined
       }
-      queryKey={['users', 'token-owner-picker']}
+      queryKey={['users', 'token-user-picker']}
       loadOptions={async (q, page, signal) =>
         toEntityPage(
           await listUsers({ q, page, size: ENTITY_PICKER_PAGE_SIZE }, signal),
@@ -108,7 +112,7 @@ function CreateTokenDialog({
     const expiry = String(form.get('expires_at') ?? '');
     mutation.mutate({
       name: String(form.get('name')).trim(),
-      expires_at: expiry ? new Date(expiry).toISOString() : null,
+      expires_at: expiry || null,
       ...(admin ? { user_id: owner } : {}),
     });
   }
@@ -165,7 +169,13 @@ function CreateTokenDialog({
           <fieldset className="space-y-4 p-5" disabled={mutation.isPending}>
             {mutation.error ? <FormErrorBanner error={mutation.error} /> : null}
             <label className="block">
-              <span className="icn-label">Name</span>
+              <span className="icn-label">
+                Name
+                <span className="text-red-600" aria-hidden="true">
+                  {' '}
+                  *
+                </span>
+              </span>
               <input
                 className="icn-input"
                 autoFocus
@@ -180,29 +190,23 @@ function CreateTokenDialog({
                 message={getApiFieldError(mutation.error, 'name')}
               />
             </label>
-            <label className="block">
-              <span className="icn-label">Expires at</span>
-              <input
-                className="icn-input"
-                type="datetime-local"
-                name="expires_at"
-                aria-describedby="token-expiry-help token-expiry-error"
-              />
-              <span
-                id="token-expiry-help"
-                className="mt-1 block text-xs text-slate-500"
-              >
-                Leave blank for no expiration. Times use your local timezone.
-              </span>
+            <div>
+              <ExpiryPicker />
               <FormFieldError
                 id="token-expiry-error"
                 message={getApiFieldError(mutation.error, 'expires_at')}
               />
-            </label>
+            </div>
             {admin ? (
               <div>
-                <span className="icn-label">Owner</span>
-                <OwnerPicker value={owner} onChange={setOwner} />
+                <span className="icn-label">
+                  User
+                  <span className="text-red-600" aria-hidden="true">
+                    {' '}
+                    *
+                  </span>
+                </span>
+                <UserPicker required value={owner} onChange={setOwner} />
                 <FormFieldError
                   id="token-owner-error"
                   message={getApiFieldError(mutation.error, 'user_id')}
@@ -259,7 +263,7 @@ function TokenDetails({ id, onClose }: { id: string; onClose: () => void }) {
             { label: 'ID', value: token.data.id },
             { label: 'Name', value: token.data.name },
             {
-              label: 'Owner',
+              label: 'User',
               value: token.data.user?.name || `#${token.data.user?.id}`,
             },
             { label: 'Created', value: formatDate(token.data.created_at) },
@@ -346,12 +350,6 @@ function TokenManagement({
   }
   const columns: TableColumn<ApiToken>[] = [
     {
-      key: 'id',
-      label: 'ID',
-      sortKey: 'id',
-      render: (token) => <span className="font-mono text-xs">{token.id}</span>,
-    },
-    {
       key: 'name',
       label: 'Name',
       sortKey: 'name',
@@ -369,9 +367,15 @@ function TokenManagement({
       ? [
           {
             key: 'owner',
-            label: 'Owner',
+            label: 'User',
             render: (token: ApiToken) =>
-              token.user?.name || `#${token.user?.id}`,
+              token.user?.id ? (
+                <Link className="icn-link" to={`/admin/users/${token.user.id}`}>
+                  {token.user.name || `#${token.user.id}`}
+                </Link>
+              ) : (
+                '—'
+              ),
           },
         ]
       : []),
@@ -525,8 +529,8 @@ function TokenManagement({
               </label>
               {admin ? (
                 <div>
-                  <span className="icn-label">Owner</span>
-                  <OwnerPicker
+                  <span className="icn-label">User</span>
+                  <UserPicker
                     value={draft.owner}
                     onChange={(value) => setDraft({ ...draft, owner: value })}
                   />

@@ -241,12 +241,11 @@ function enableAnchoredDropdownPosition(
   const position = () => {
     if (!picker.isOpen) return;
     const controlRect = picker.control.getBoundingClientRect();
-    const parentRect = parent.getBoundingClientRect();
     Object.assign(picker.dropdown.style, {
-      position: 'absolute',
+      position: 'fixed',
       width: `${controlRect.width}px`,
-      top: `${controlRect.bottom - parentRect.top + parent.scrollTop}px`,
-      left: `${controlRect.left - parentRect.left + parent.scrollLeft}px`,
+      top: `${controlRect.bottom}px`,
+      left: `${controlRect.left}px`,
       right: 'auto',
       bottom: 'auto',
       marginTop: '0.25rem',
