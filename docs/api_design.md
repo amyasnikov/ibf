@@ -62,7 +62,8 @@ Read-only bearer tokens receive `403` for protected `POST`, `PATCH`, `PUT`, and 
 This includes token creation and revocation. Session authentication retains the owner's normal permissions.
 Ordinary users can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
 Listing uses the standard `{total, last_page, items}` response and accepts
-`page`, `size`, `q`, `name`, `user`, `mine`, and `sort`.
+`page`, `size`, `q`, `name`, `user`, `mine`, `read_only`, and `sort`.
+`read_only=true` selects read-only tokens; `read_only=false` selects writable tokens. Omission selects both.
 The `user` parameter filters by owner ID within the caller's visible tokens.
 `mine=true` limits results to the caller's own tokens, including for superusers.
 `mine=false` or omitting `mine` adds no filter. `mine` and `user` filters combine when both are supplied.

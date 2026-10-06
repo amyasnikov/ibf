@@ -57,6 +57,7 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 // @Param name query string false "Name filter"
 // @Param user query int false "User ID filter"
 // @Param mine query bool false "Only tokens owned by the caller"
+// @Param read_only query bool false "Read-only token filter"
 // @Success 200 {object} ApiTokenListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth

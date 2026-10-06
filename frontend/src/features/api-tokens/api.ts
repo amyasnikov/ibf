@@ -30,6 +30,7 @@ export type TokenListParams = {
   q?: string;
   name?: string;
   user?: number;
+  read_only?: boolean;
 };
 export const tokenKeys = {
   all: ['api-tokens'] as const,

@@ -911,11 +911,14 @@ Routes: `/api-tokens` for personal tokens and `/admin/api-tokens` for superuser 
 
 - The user menu links to personal API tokens. Personal requests always use `mine=true`, including for superusers.
 - Superusers see API Tokens in the Admin sidebar and can manage all tokens or create one for another user.
-- Tables show name first, then creation time, expiry, and deletion actions. Administration also shows the user.
-- Name search sits above the table. The filters modal provides exact name and an admin-only user picker.
+- Tables show name first, then read-only status, creation time, expiry, and deletion actions.
+  Administration also shows the user.
+- Name search sits above the table. The filters modal provides exact name, Read only (All/Yes/No),
+  and an admin-only user picker.
 - Search, filters, sorting, and pagination are URL-backed. Lists default to 50 rows, newest first.
 - Clicking a token name opens read-only metadata. Existing token values are never displayed.
-- Creation asks for name and an editable expiration date with an English popup calendar.
+- Creation asks for name, a Read only checkbox (unchecked by default), and an editable expiration date
+  with an English popup calendar. Token details show whether the token is read only.
   Expiration defaults to Never expires; the popup includes that option.
   Tokens remain valid through the selected local date.
   Administration also asks for a user, defaulting to the current user. Name and user are marked as required.

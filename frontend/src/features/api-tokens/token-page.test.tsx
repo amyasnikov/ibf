@@ -49,7 +49,7 @@ let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 const id = '9223372036854775807';
-const raw = `{"id":${id},"name":"integration","user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
+const raw = `{"id":${id},"name":"integration","read_only":true,"user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
 const secret = `ibf_${id}.secret`;
 function Probe() {
   return <output>{useLocation().search}</output>;
@@ -173,6 +173,10 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
   expect(container.querySelector('table')?.textContent).not.toContain(id);
   await click('integration');
   expect(document.body.textContent).toContain('API token details');
+  const readOnlyLabel = Array.from(document.querySelectorAll('dt')).find(
+    (item) => item.textContent === 'Read only',
+  );
+  expect(readOnlyLabel?.nextElementSibling?.textContent).toBe('Yes');
   expect(document.body.textContent).not.toContain(secret);
   await click('Close');
   await click('Delete integration');
@@ -190,6 +194,30 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
     fetchMock.mock.calls.some(([path]) => path.includes('delete-preview')),
   ).toBe(false);
 });
+
+it.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  'shows read-only status with admin=%s, readOnly=%s',
+  async (admin, readOnly) => {
+    const token = raw.replace('"read_only":true', `"read_only":${readOnly}`);
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(`{"items":[${token}],"total":1,"last_page":true}`),
+      ),
+    );
+    await render(admin, admin);
+    const headers = Array.from(container.querySelectorAll('th'));
+    const index = headers.findIndex((item) => item.textContent === 'Read only');
+    expect(index).toBeGreaterThan(-1);
+    expect(container.querySelectorAll('tbody tr td')[index]?.textContent).toBe(
+      readOnly ? 'Yes' : 'No',
+    );
+  },
+);
 
 it('hides admin token navigation and blocks direct access for ordinary users', async () => {
   await render(true);
@@ -228,9 +256,14 @@ it('keeps search, exact-name filters, sort, and page size in the URL', async () 
   expect(container.querySelector('output')?.textContent).toContain('size=25');
 });
 
-it.each([false, true])(
-  'creates with admin=%s and clears the one-time credential',
-  async (admin) => {
+it.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  'creates with admin=%s, readOnly=%s and clears the one-time credential',
+  async (admin, readOnly) => {
     const copy = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -240,6 +273,11 @@ it.each([false, true])(
     await click('Create API token');
     await act(async () => {
       input('input[name="name"]', 'new token');
+      const checkbox = document.querySelector<HTMLInputElement>(
+        'input[name="read_only"]',
+      )!;
+      expect(checkbox.checked).toBe(false);
+      if (readOnly) checkbox.click();
       if (admin) {
         const picker = document.querySelector<HTMLSelectElement>(
           '[aria-label="User"]',
@@ -255,6 +293,7 @@ it.each([false, true])(
     expect(JSON.parse(request.body)).toEqual({
       name: 'new token',
       expires_at: null,
+      read_only: readOnly,
       ...(admin ? { user_id: 2 } : {}),
     });
     expect(
@@ -282,8 +321,42 @@ it.each([false, true])(
     await click('Create API token');
     expect(document.body.textContent).not.toContain('Save this token now');
     expect(
+      document.querySelector<HTMLInputElement>('input[name="read_only"]')
+        ?.checked,
+    ).toBe(false);
+    expect(
       document.querySelector<HTMLInputElement>('input[name="name"]')?.value,
     ).toBe('');
+  },
+);
+
+it.each([false, true])(
+  'filters read-only tokens with admin=%s',
+  async (admin) => {
+    await render(admin, admin, '?page=3&read_only=true');
+    expect(fetchMock.mock.calls[0][0]).toContain('read_only=true');
+    await click('Filters');
+    const select = document.querySelector<HTMLSelectElement>('dialog select')!;
+    expect(select.value).toBe('true');
+    await act(async () => {
+      select.value = 'false';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await click('Apply');
+    expect(container.querySelector('output')?.textContent).toContain(
+      'read_only=false',
+    );
+    expect(container.querySelector('output')?.textContent).toContain('page=1');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('read_only=false');
+    await click('Filters');
+    expect(
+      document.querySelector<HTMLSelectElement>('dialog select')?.value,
+    ).toBe('false');
+    await click('Clear');
+    expect(container.querySelector('output')?.textContent).not.toContain(
+      'read_only=',
+    );
+    expect(fetchMock.mock.calls.at(-1)?.[0]).not.toContain('read_only=');
   },
 );
 

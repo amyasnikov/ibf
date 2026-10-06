@@ -29,6 +29,8 @@ export interface paths {
                     user?: number;
                     /** @description Only tokens owned by the caller */
                     mine?: boolean;
+                    /** @description Read-only token filter */
+                    read_only?: boolean;
                 };
                 header?: never;
                 path?: never;

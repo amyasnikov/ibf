@@ -16,6 +16,7 @@ import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import { Modal } from '../../components/modal';
 import { DetailGrid, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
+import { StatusBadge } from '../../components/status-badge';
 import {
   Pagination,
   SearchForm,
@@ -113,6 +114,7 @@ function CreateTokenDialog({
     mutation.mutate({
       name: String(form.get('name')).trim(),
       expires_at: expiry || null,
+      read_only: form.has('read_only'),
       ...(admin ? { user_id: owner } : {}),
     });
   }
@@ -197,6 +199,14 @@ function CreateTokenDialog({
                 message={getApiFieldError(mutation.error, 'expires_at')}
               />
             </div>
+            <label className="flex items-center gap-2 text-sm text-slate-800">
+              <input
+                className="size-4 rounded border-slate-300"
+                name="read_only"
+                type="checkbox"
+              />
+              Read only
+            </label>
             {admin ? (
               <div>
                 <span className="icn-label">
@@ -262,6 +272,7 @@ function TokenDetails({ id, onClose }: { id: string; onClose: () => void }) {
           items={[
             { label: 'ID', value: token.data.id },
             { label: 'Name', value: token.data.name },
+            { label: 'Read only', value: token.data.read_only ? 'Yes' : 'No' },
             {
               label: 'User',
               value: token.data.user?.name || `#${token.data.user?.id}`,
@@ -330,13 +341,26 @@ function TokenManagement({
     : '-created_at';
   const q = params.get('q') ?? '';
   const name = params.get('name') ?? '';
+  const readOnly = params.get('read_only') ?? '';
   const owner = admin
     ? positiveInt(params.get('user'), 0) || undefined
     : undefined;
   const tokens = useQuery({
     queryKey: tokenKeys.list(admin, params.toString()),
     queryFn: ({ signal }) =>
-      listTokens({ page, size, sort, q, name, user: owner }, admin, signal),
+      listTokens(
+        {
+          page,
+          size,
+          sort,
+          q,
+          name,
+          user: owner,
+          read_only: readOnly === '' ? undefined : readOnly === 'true',
+        },
+        admin,
+        signal,
+      ),
   });
   function update(values: Record<string, string | number | undefined>) {
     setParams((current) => {
@@ -379,6 +403,15 @@ function TokenManagement({
           },
         ]
       : []),
+    {
+      key: 'read_only',
+      label: 'Read only',
+      render: (token) => (
+        <StatusBadge tone={token.read_only ? 'info' : 'neutral'}>
+          {token.read_only ? 'Yes' : 'No'}
+        </StatusBadge>
+      ),
+    },
     {
       key: 'created',
       label: 'Created',
@@ -513,8 +546,12 @@ function TokenManagement({
       {filtering ? (
         <FilterDialog
           title="Filter API tokens"
-          initial={{ name, owner }}
-          empty={{ name: '', owner: undefined as number | undefined }}
+          initial={{ name, owner, readOnly }}
+          empty={{
+            name: '',
+            owner: undefined as number | undefined,
+            readOnly: '',
+          }}
           fields={(draft, setDraft) => (
             <>
               <label className="block">
@@ -526,6 +563,20 @@ function TokenManagement({
                     setDraft({ ...draft, name: event.target.value })
                   }
                 />
+              </label>
+              <label className="block">
+                <span className="icn-label">Read only</span>
+                <select
+                  className="icn-input"
+                  value={draft.readOnly}
+                  onChange={(event) =>
+                    setDraft({ ...draft, readOnly: event.target.value })
+                  }
+                >
+                  <option value="">All</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
               </label>
               {admin ? (
                 <div>
@@ -541,6 +592,7 @@ function TokenManagement({
           onApply={(draft) => {
             update({
               name: draft.name,
+              read_only: draft.readOnly,
               user: admin ? draft.owner : undefined,
               page: 1,
             });

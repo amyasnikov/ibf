@@ -70,7 +70,7 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
-	resp = s.PostJSONWithClient(bob, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "bob-token"})
+	resp = s.PostJSONWithClient(bob, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "bob-token", ReadOnly: true})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var bobsToken auth.ApiTokenCreateResponse
@@ -89,6 +89,14 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	}{
 		{alice, "/api/v1/apitokens", 1, 1, true, aliceID},
 		{alice, "/api/v1/apitokens?q=bob", 0, 0, true, 0},
+		{admin, "/api/v1/apitokens?read_only=true", 1, 1, true, bobID},
+		{admin, "/api/v1/apitokens?read_only=false", 2, 2, true, 0},
+		{admin, "/api/v1/apitokens?read_only=false&size=1&sort=name", 2, 1, false, aliceID},
+		{admin, "/api/v1/apitokens?read_only=true&mine=true", 0, 0, true, 0},
+		{admin, fmt.Sprintf("/api/v1/apitokens?read_only=true&user=%d", bobID), 1, 1, true, bobID},
+		{alice, "/api/v1/apitokens?read_only=true", 0, 0, true, 0},
+		{alice, "/api/v1/apitokens?read_only=false", 1, 1, true, aliceID},
+		{bob, "/api/v1/apitokens?read_only=true&name=bob-token", 1, 1, true, bobID},
 		{admin, "/api/v1/apitokens?size=1&sort=name", 3, 1, false, aliceID},
 		{admin, "/api/v1/apitokens?size=1&page=2&sort=name", 3, 1, false, bobID},
 		{admin, "/api/v1/apitokens?name=bob-token", 1, 1, true, bobID},
@@ -115,6 +123,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		s.Len(listed.Items, tc.items)
 		s.Equal(tc.last, listed.LastPage)
 		for _, token := range listed.Items {
+			if strings.Contains(tc.path, "read_only=") {
+				s.Equal(strings.Contains(tc.path, "read_only=true"), token.ReadOnly)
+			}
 			if tc.userID != 0 {
 				s.Equal(tc.userID, token.User.ID)
 			}
