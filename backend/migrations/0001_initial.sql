@@ -26,6 +26,7 @@ CREATE TABLE api_tokens (
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     token_hash BYTEA NOT NULL,
+    read_only BOOLEAN NOT NULL DEFAULT FALSE,
     expires_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

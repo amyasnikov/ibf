@@ -52,12 +52,14 @@ An explicitly supplied invalid authorization header returns `401`, even with a v
 Tokens inherit the owner's current permissions. Browser authentication continues to use sessions.
 
 Creating tokens accepts session or bearer authentication and creates a token for the current user.
-Supply `name` and optional
+Supply `name`, optional `read_only` (defaults to `false`), and optional
 `expires_at`; omitted or null expiry means the token never expires. The credential has the format
 `ibf_<positive integer ID>.<base64url secret>` and is returned only once, in the create response's `token` field.
 Only the secret hash is stored.
 
-Metadata includes `id`, `name`, `user: {id, name}`, `expires_at`, and `created_at`.
+Metadata includes `id`, `name`, `user: {id, name}`, `read_only`, `expires_at`, and `created_at`.
+Read-only bearer tokens receive `403` for protected `POST`, `PATCH`, `PUT`, and `DELETE` requests, even for superusers.
+This includes token creation and revocation. Session authentication retains the owner's normal permissions.
 Ordinary users can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
 Listing uses the standard `{total, last_page, items}` response and accepts
 `page`, `size`, `q`, `name`, `user`, `mine`, and `sort`.

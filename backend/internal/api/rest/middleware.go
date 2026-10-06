@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
@@ -57,6 +58,23 @@ func MockAuthMiddleware() gin.HandlerFunc {
 		}
 		ctx := user.ContextWithUser(c.Request.Context(), mockUser)
 		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	}
+}
+
+func ReadOnlyMiddleware() gin.HandlerFunc {
+	rwMethods := mapset.NewSet("POST", "PATCH", "PUT", "DELETE")
+
+	return func(c *gin.Context) {
+		caller, ok := user.UserFromContext(c.Request.Context())
+		if !ok {
+			c.Next()
+		}
+		if caller.ReadOnly && rwMethods.Contains(c.Request.Method) {
+			err := NewApiError(meta.NewAuthorizationError("write operations are prohibited"))
+			c.AbortWithStatusJSON(err.Code, err)
+			return
+		}
 		c.Next()
 	}
 }

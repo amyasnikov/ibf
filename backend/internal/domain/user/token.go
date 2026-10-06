@@ -26,6 +26,7 @@ type ApiToken struct {
 	ID        int64
 	Name      string
 	User      meta.Link
+	ReadOnly  bool
 	TokenHash []byte
 	ExpiresAt *time.Time
 	CreatedAt time.Time

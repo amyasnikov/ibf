@@ -26,13 +26,15 @@ func TestTokenService_Create(t *testing.T) {
 	writeErr := errors.New("write failed")
 	for _, tc := range []struct {
 		name       string
+		readOnly   bool
 		collisions int
 		writeErr   error
 		wantErr    error
 		wantCalls  int
 	}{
 		{name: "success", wantCalls: 1},
-		{name: "three retries succeed", collisions: 3, wantCalls: 4},
+		{name: "read only", readOnly: true, wantCalls: 1},
+		{name: "three retries succeed", readOnly: true, collisions: 3, wantCalls: 4},
 		{name: "retries exhausted", collisions: 4, wantCalls: 4, wantErr: repository.ErrIDCollision},
 		{name: "other error is not retried", writeErr: writeErr, wantErr: writeErr, wantCalls: 1},
 	} {
@@ -55,7 +57,11 @@ func TestTokenService_Create(t *testing.T) {
 			withUoW := func(ctx context.Context, fn func(TokenUoW) error) error { return fn(uow) }
 			svc := NewTokenService(withUoW, withUoW)
 			caller := user.User{ID: 1, Username: "alice"}
-			got, err := svc.Create(context.Background(), caller, ApiTokenCreateRequest{Name: "integration"})
+			got, err := svc.Create(
+				context.Background(),
+				caller,
+				ApiTokenCreateRequest{Name: "integration", ReadOnly: tc.readOnly},
+			)
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Equal(t, tc.wantCalls, calls)
 			if tc.wantErr != nil {
@@ -66,6 +72,8 @@ func TestTokenService_Create(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, saved.ID, parsed.ID)
 			assert.Equal(t, saved.ID, got.ID)
+			assert.Equal(t, tc.readOnly, saved.ReadOnly)
+			assert.Equal(t, tc.readOnly, got.ReadOnly)
 			assert.Equal(t, caller.ID, saved.User.ID)
 			assert.True(t, saved.SecretMatches(parsed))
 			assert.False(t, got.CreatedAt.IsZero())

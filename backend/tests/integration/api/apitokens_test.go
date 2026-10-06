@@ -37,6 +37,7 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Equal(aliceID, created.User.ID)
 	s.False(created.CreatedAt.IsZero())
 	s.Nil(created.ExpiresAt)
+	s.False(created.ReadOnly)
 	header := "Bearer " + created.Token
 
 	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/v1/users/me", header, nil)
@@ -250,6 +251,60 @@ func (s *AuthAPISuite) TestApiTokenInvalidCredentialsAndValidation() {
 	resp = s.GetWithClient(client, "/api/v1/apitokens?sort=token_hash")
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+}
+
+func (s *AuthAPISuite) TestReadOnlyApiToken() {
+	ctx := context.Background()
+	for _, superuser := range []bool{false, true} {
+		username := fmt.Sprintf("user-%t", superuser)
+		userID := s.CreateUser(ctx, username, username+"@example.com", "password123", superuser)
+		client := s.LoginAs(username, "password123")
+		resp := s.PostJSONWithClient(client, "/api/v1/apitokens", auth.ApiTokenCreateRequest{
+			Name: "read-only", ReadOnly: true,
+		})
+		defer resp.Body.Close()
+		s.Require().Equal(http.StatusCreated, resp.StatusCode)
+		var created auth.ApiTokenCreateResponse
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+		s.True(created.ReadOnly)
+		header := "Bearer " + created.Token
+		path := fmt.Sprintf("/api/v1/apitokens/%d", created.ID)
+
+		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, path, header, nil)
+		defer resp.Body.Close()
+		s.Require().Equal(http.StatusOK, resp.StatusCode)
+		var detail auth.ApiTokenDTO
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&detail))
+		s.True(detail.ReadOnly)
+
+		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/v1/apitokens?mine=true", header, nil)
+		defer resp.Body.Close()
+		s.Require().Equal(http.StatusOK, resp.StatusCode)
+		var listed service.ListContainer[auth.ApiTokenDTO]
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&listed))
+		s.Require().Len(listed.Items, 1)
+		s.True(listed.Items[0].ReadOnly)
+
+		for _, write := range []struct {
+			method string
+			path   string
+			body   any
+		}{
+			{http.MethodPost, "/api/v1/apitokens", auth.ApiTokenCreateRequest{Name: "escalation"}},
+			{http.MethodPatch, fmt.Sprintf("/api/v1/users/%d", userID), map[string]string{"email": "changed@example.com"}},
+			{http.MethodDelete, path, nil},
+		} {
+			resp = s.apiTokenRequest(client, write.method, write.path, header, write.body)
+			defer resp.Body.Close()
+			s.Equal(http.StatusForbidden, resp.StatusCode, write.method)
+		}
+		resp = s.DeleteWithClient(client, path)
+		defer resp.Body.Close()
+		s.Require().Equal(http.StatusNoContent, resp.StatusCode)
+		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, path, header, nil)
+		defer resp.Body.Close()
+		s.Equal(http.StatusUnauthorized, resp.StatusCode)
+	}
 }
 
 func (s *AuthAPISuite) apiTokenRequest(
