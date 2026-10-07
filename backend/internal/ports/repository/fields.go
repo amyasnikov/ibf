@@ -19,8 +19,9 @@ var (
 	UserFieldPassword    UserField = "password_hash"
 	UserFieldIsSuperuser UserField = "is_superuser"
 
-	TeamFieldShortName TeamField = "short_name"
-	TeamFieldFullName  TeamField = "full_name"
+	TeamFieldShortName        TeamField = "short_name"
+	TeamFieldFullName         TeamField = "full_name"
+	TeamFieldAllowCreateInfra TeamField = "allow_create_infra"
 
 	DataFileFieldPath     DataFileField = "path"
 	DataFileFieldData     DataFileField = "data"
@@ -80,6 +81,7 @@ var AllUserUpdateFields []UserField = []UserField{
 var AllTeamUpdateFields []TeamField = []TeamField{
 	TeamFieldShortName,
 	TeamFieldFullName,
+	TeamFieldAllowCreateInfra,
 }
 
 var AllDataFileUpdateFields []DataFileField = []DataFileField{

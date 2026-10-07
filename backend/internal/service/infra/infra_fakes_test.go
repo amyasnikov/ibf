@@ -112,6 +112,7 @@ func (f fakeInfraRepo) ApplyDataSourceRefCountDelta(
 }
 
 type fakeInfraUoW struct {
+	teamRepo       repository.TeamRepository
 	infraRepo      repository.InfraRepository
 	permissionRepo repository.PermissionRepository
 }
@@ -119,6 +120,10 @@ type fakeInfraUoW struct {
 func (u fakeInfraUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeInfraUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeInfraUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeInfraUoW) TeamRepo() repository.TeamRepository {
+	return u.teamRepo
+}
 
 func (u fakeInfraUoW) InfraRepo() repository.InfraRepository {
 	return u.infraRepo

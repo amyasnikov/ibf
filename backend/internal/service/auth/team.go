@@ -38,9 +38,10 @@ func (s *TeamService) Create(
 	}
 	e = s.withUoWTX(ctx, func(uow TeamUoW) error {
 		t := team.Team{
-			ShortName:      request.ShortName,
-			FullName:       request.FullName,
-			IdentitySource: user.IdentitySourceLocal,
+			ShortName:        request.ShortName,
+			FullName:         request.FullName,
+			IdentitySource:   user.IdentitySourceLocal,
+			AllowCreateInfra: request.AllowCreateInfra,
 		}
 		if err := t.Validate(); err != nil {
 			return err
@@ -119,6 +120,10 @@ func (s *TeamService) Update(
 		if request.FullName != nil {
 			t.FullName = *request.FullName
 			changes = append(changes, repository.TeamFieldFullName)
+		}
+		if request.AllowCreateInfra != nil {
+			t.AllowCreateInfra = *request.AllowCreateInfra
+			changes = append(changes, repository.TeamFieldAllowCreateInfra)
 		}
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Team", "no changes to update")
@@ -220,13 +225,14 @@ func (s *TeamService) RemoveMembers(
 
 func mapTeamDTO(item meta.WithMeta[team.Team]) TeamDTO {
 	return TeamDTO{
-		ID:             item.Obj.ID,
-		ShortName:      item.Obj.ShortName,
-		FullName:       item.Obj.FullName,
-		IdentitySource: string(item.Obj.IdentitySource),
-		ExternalID:     item.Obj.ExternalID,
-		CreatedAt:      item.CreatedAt,
-		UpdatedAt:      item.UpdatedAt,
+		ID:               item.Obj.ID,
+		ShortName:        item.Obj.ShortName,
+		FullName:         item.Obj.FullName,
+		IdentitySource:   string(item.Obj.IdentitySource),
+		ExternalID:       item.Obj.ExternalID,
+		AllowCreateInfra: item.Obj.AllowCreateInfra,
+		CreatedAt:        item.CreatedAt,
+		UpdatedAt:        item.UpdatedAt,
 	}
 }
 

@@ -63,8 +63,9 @@ var userFieldResolver fieldResolver[user.User, repository.UserField] = fieldReso
 
 var teamFieldResolver fieldResolver[team.Team, repository.TeamField] = fieldResolver[team.Team, repository.TeamField]{
 	extractMapping: map[repository.TeamField]func(team.Team) (any, error){
-		repository.TeamFieldShortName: withNilError(func(t team.Team) any { return t.ShortName }),
-		repository.TeamFieldFullName:  withNilError(func(t team.Team) any { return t.FullName }),
+		repository.TeamFieldShortName:        withNilError(func(t team.Team) any { return t.ShortName }),
+		repository.TeamFieldFullName:         withNilError(func(t team.Team) any { return t.FullName }),
+		repository.TeamFieldAllowCreateInfra: withNilError(func(t team.Team) any { return t.AllowCreateInfra }),
 	},
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/team"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service/authz"
@@ -35,7 +36,11 @@ func TestInfraService_Create(t *testing.T) {
 			return meta.NewMeta(i, now, now, meta.RelatedField{FieldName: "Team", ID: teamID}), nil
 		},
 	}
-	uow := fakeInfraUoW{infraRepo: repo}
+	uow := fakeInfraUoW{infraRepo: repo, teamRepo: fakeScopeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, AllowCreateInfra: true}}, nil
+		},
+	}}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
@@ -56,7 +61,11 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	uow := fakeInfraUoW{infraRepo: fakeInfraRepo{}}
+	uow := fakeInfraUoW{infraRepo: fakeInfraRepo{}, teamRepo: fakeScopeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, AllowCreateInfra: true}}, nil
+		},
+	}}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
@@ -374,4 +383,32 @@ func TestInfraService_DeletePropagatesError(t *testing.T) {
 
 	err := svc.Delete(ctx, infraSuperuserCaller, 1)
 	assert.ErrorContains(t, err, "delete failed")
+}
+
+func TestInfraService_CreateTeamRestrictions(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		repoErr error
+	}{
+		{name: "disabled"},
+		{name: "missing", repoErr: repository.ErrNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			uow := fakeInfraUoW{infraRepo: fakeInfraRepo{}, teamRepo: fakeScopeTeamRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+					assert.Equal(t, int64(42), id)
+					return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, ShortName: "PLAT"}}, tc.repoErr
+				},
+			}}
+			svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
+			_, err := svc.Create(context.Background(), infraSuperuserCaller, InfraCreateRequest{TeamID: 42})
+			if tc.repoErr != nil {
+				assert.ErrorIs(t, err, tc.repoErr)
+			} else {
+				assert.IsType(t, meta.NewAuthorizationError(""), err)
+				assert.ErrorContains(t, err, "members of PLAT are not allowed to create infra")
+			}
+		})
+	}
 }

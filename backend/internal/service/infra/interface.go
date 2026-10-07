@@ -14,6 +14,7 @@ type InfraUoW interface {
 	service.BaseUoW
 	InfraRepo() repository.InfraRepository
 	PermissionRepo() repository.PermissionRepository
+	TeamRepo() repository.TeamRepository
 }
 
 type withInfraUoW func(context.Context, func(InfraUoW) error) error
