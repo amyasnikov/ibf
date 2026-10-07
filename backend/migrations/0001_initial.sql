@@ -39,6 +39,7 @@ CREATE TABLE teams (
     full_name VARCHAR(255) NOT NULL,
     identity_source varchar(64) NOT NULL DEFAULT 'local',
     external_id TEXT NOT NULL DEFAULT '',
+    allow_create_infra BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT teams_short_name_uniq UNIQUE (short_name)

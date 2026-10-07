@@ -15,11 +15,12 @@ import (
 var shortNameRegexp = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 
 type Team struct {
-	ID             int64
-	ShortName      string
-	FullName       string
-	IdentitySource user.IdentitySource
-	ExternalID     string
+	ID               int64
+	ShortName        string
+	FullName         string
+	IdentitySource   user.IdentitySource
+	ExternalID       string
+	AllowCreateInfra bool
 }
 
 func (t Team) GetID() int64             { return t.ID }

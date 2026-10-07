@@ -95,6 +95,9 @@ DELETE /api/v1/users/:id                          # delete user
 ## Teams
 
 List is public.
+Team create payloads accept `allow_create_infra` (defaults to `false`); list and detail responses include it.
+Team PATCH accepts `allow_create_infra`, including `false`; omission preserves the current value.
+New LDAP-synchronized teams also default to `false`. Only superusers can create, update, or delete teams.
 Team membership writes use `{"users": [1, 2]}`.
 Delete returns `409 Conflict` if the team deletion would delete a data source used by a block template.
 
@@ -116,6 +119,7 @@ DELETE /api/v1/teams/:id/members                  # delete existing user(s) from
 
 Top-level, owned by a Team. List is public.
 Create and update payloads use `team` for the owning team ID.
+Creation by non-superusers requires the owning team to have `allow_create_infra=true`. Superusers bypass this setting.
 
 ```
 GET    /api/v1/infras                             # list all infras

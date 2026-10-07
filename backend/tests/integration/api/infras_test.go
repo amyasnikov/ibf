@@ -483,7 +483,7 @@ func (s *InfraAPISuite) createTeam() int64 {
 func (s *InfraAPISuite) createTeamNamed(shortName, fullName string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		"INSERT INTO teams (short_name, full_name) VALUES ($1, $2) RETURNING id",
+		"INSERT INTO teams (short_name, full_name, allow_create_infra) VALUES ($1, $2, true) RETURNING id",
 		shortName,
 		fullName,
 	)
@@ -499,4 +499,17 @@ func (s *InfraAPISuite) addUserToTeam(userID, teamID int64) {
 
 func TestInfraAPISuite(t *testing.T) {
 	suite.Run(t, new(InfraAPISuite))
+}
+
+func (s *InfraAPISuite) TestCreateInfraSuperuserWithTeamCreationDisabled() {
+	_, err := s.Pool.Exec(s.Ctx, "UPDATE teams SET allow_create_infra = false WHERE id = $1", s.teamID)
+	s.Require().NoError(err)
+	resp := s.http.postJSON("/api/v1/infras", infraCreateRequest{
+		TeamID: s.teamID, Name: "core", Executable: "/usr/bin/terraform", Type: "terraform", DedupLength: 3,
+	})
+	defer resp.Body.Close()
+	s.Equal(http.StatusCreated, resp.StatusCode)
+	var count int
+	s.Require().NoError(s.Pool.QueryRow(s.Ctx, "SELECT count(*) FROM infras").Scan(&count))
+	s.Equal(1, count)
 }

@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ func TestTeamService_Create(t *testing.T) {
 	teamRepo := fakeTeamRepo{
 		createFunc: func(ctx context.Context, tm team.Team) (meta.WithMeta[team.Team], error) {
 			assert.Equal(t, user.IdentitySourceLocal, tm.IdentitySource)
+			assert.True(t, tm.AllowCreateInfra)
 			tm.ID = 10
 			return meta.NewMeta(tm, now, now), nil
 		},
@@ -35,8 +37,9 @@ func TestTeamService_Create(t *testing.T) {
 	svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
 
 	resp, err := svc.Create(ctx, teamSuperuserCaller, TeamCreateRequest{
-		ShortName: "PLAT",
-		FullName:  "Platform Engineering",
+		ShortName:        "PLAT",
+		FullName:         "Platform Engineering",
+		AllowCreateInfra: true,
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), resp.ID)
@@ -45,9 +48,11 @@ func TestTeamService_Create(t *testing.T) {
 
 func TestMapTeamDTOExternalIdentity(t *testing.T) {
 	dto := mapTeamDTO(meta.WithMeta[team.Team]{Obj: team.Team{
-		IdentitySource: user.IdentitySourceLDAP,
-		ExternalID:     "cn=platform,ou=groups",
+		IdentitySource:   user.IdentitySourceLDAP,
+		ExternalID:       "cn=platform,ou=groups",
+		AllowCreateInfra: true,
 	}})
+	assert.True(t, dto.AllowCreateInfra)
 	assert.Equal(t, "ldap", dto.IdentitySource)
 	assert.Equal(t, "cn=platform,ou=groups", dto.ExternalID)
 }
@@ -402,4 +407,29 @@ func TestTeamService_RemoveMembersTeamNotFound(t *testing.T) {
 
 	err := svc.RemoveMembers(ctx, teamSuperuserCaller, 999, TeamMembersRequest{UserIDs: []int64{1}})
 	assert.ErrorContains(t, err, "team not found")
+}
+
+func TestTeamService_UpdateAllowCreateInfra(t *testing.T) {
+	t.Parallel()
+	for _, allowed := range []bool{true, false} {
+		t.Run(fmt.Sprint(allowed), func(t *testing.T) {
+			tm := team.Team{ID: 1, ShortName: "PLAT", FullName: "Platform", AllowCreateInfra: !allowed}
+			repo := fakeTeamRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+					return meta.WithMeta[team.Team]{Obj: tm}, nil
+				},
+				updateFunc: func(ctx context.Context, updated team.Team, fields ...repository.TeamField) error {
+					tm.AllowCreateInfra = allowed
+					assert.Equal(t, tm, updated)
+					assert.Equal(t, []repository.TeamField{repository.TeamFieldAllowCreateInfra}, fields)
+					return nil
+				},
+			}
+			uow := fakeTeamUoW{teamRepo: repo}
+			svc := NewTeamService(fakeWithTeamUoW(uow, nil), fakeWithTeamUoW(uow, nil), authz.NewAuthorizer(false))
+			assert.NoError(t, svc.Update(context.Background(), teamSuperuserCaller, tm.ID, TeamUpdateRequest{
+				AllowCreateInfra: &allowed,
+			}))
+		})
+	}
 }

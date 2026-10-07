@@ -56,6 +56,7 @@ func (r *TeamRepository) GetList(
 			"full_name",
 			"identity_source",
 			"external_id",
+			"allow_create_infra",
 			"created_at",
 			"updated_at",
 		),
@@ -94,7 +95,7 @@ func (r *TeamRepository) GetList(
 
 func (r *TeamRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT id, short_name, full_name, identity_source, external_id, created_at, updated_at
+		`SELECT id, short_name, full_name, identity_source, external_id, allow_create_infra, created_at, updated_at
 		 FROM teams WHERE id = $1`, id,
 	)
 	return scanTeam(row)
@@ -105,10 +106,10 @@ func (r *TeamRepository) Create(
 	t team.Team,
 ) (meta.WithMeta[team.Team], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO teams (short_name, full_name, identity_source, external_id)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO teams (short_name, full_name, identity_source, external_id, allow_create_infra)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, created_at, updated_at`,
-		t.ShortName, t.FullName, t.IdentitySource, t.ExternalID,
+		t.ShortName, t.FullName, t.IdentitySource, t.ExternalID, t.AllowCreateInfra,
 	)
 	var metaTeam meta.WithMeta[team.Team]
 	if err := row.Scan(&t.ID, &metaTeam.CreatedAt, &metaTeam.UpdatedAt); err != nil {
@@ -321,16 +322,19 @@ func (r *TeamRepository) BulkCreate(ctx context.Context, teams []team.Team) erro
 func (r *TeamRepository) createBatch(ctx context.Context, teams []team.Team) error {
 	shortNames, fullNames := make([]string, len(teams)), make([]string, len(teams))
 	sources, externalIDs := make([]string, len(teams)), make([]string, len(teams))
+	allowCreateInfra := make([]bool, len(teams))
 	for i := range teams {
 		teams[i].ID = 0
+		allowCreateInfra[i] = teams[i].AllowCreateInfra
 		shortNames[i], fullNames[i] = teams[i].ShortName, teams[i].FullName
 		sources[i], externalIDs[i] = string(teams[i].IdentitySource), teams[i].ExternalID
 	}
-	rows, err := r.db.getExec().Query(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id)
-		SELECT short_name, full_name, identity_source, external_id
-		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) WITH ORDINALITY
-			AS input(short_name, full_name, identity_source, external_id, ordinal)
-		ORDER BY ordinal ON CONFLICT DO NOTHING RETURNING id`, shortNames, fullNames, sources, externalIDs)
+	rows, err := r.db.getExec().
+		Query(ctx, `INSERT INTO teams (short_name, full_name, identity_source, external_id, allow_create_infra)
+		SELECT short_name, full_name, identity_source, external_id, allow_create_infra
+		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::boolean[]) WITH ORDINALITY
+			AS input(short_name, full_name, identity_source, external_id, allow_create_infra, ordinal)
+		ORDER BY ordinal ON CONFLICT DO NOTHING RETURNING id`, shortNames, fullNames, sources, externalIDs, allowCreateInfra)
 	if err != nil {
 		return err
 	}
@@ -411,7 +415,7 @@ func scanTeam(row scannable) (meta.WithMeta[team.Team], error) {
 	var t team.Team
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(
-		&t.ID, &t.ShortName, &t.FullName, &t.IdentitySource, &t.ExternalID,
+		&t.ID, &t.ShortName, &t.FullName, &t.IdentitySource, &t.ExternalID, &t.AllowCreateInfra,
 		&createdAt, &updatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

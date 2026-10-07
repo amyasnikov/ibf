@@ -108,7 +108,7 @@ func (s *TeamRepositorySuite) TestBulkCreateExternalIdentity() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.TeamRepository) {
 		teams := []team.Team{
-			{ShortName: "LOCAL1", FullName: "Local One", IdentitySource: "local"},
+			{ShortName: "LOCAL1", FullName: "Local One", IdentitySource: "local", AllowCreateInfra: true},
 			{ShortName: "LOCAL2", FullName: "Local Two", IdentitySource: "local"},
 			{ShortName: "LDAP", FullName: "LDAP Team", IdentitySource: "ldap", ExternalID: "group-id"},
 		}
@@ -118,11 +118,16 @@ func (s *TeamRepositorySuite) TestBulkCreateExternalIdentity() {
 			got, err := repo.GetByID(ctx, want.ID)
 			s.Require().NoError(err)
 			s.Equal(want.ExternalID, got.Obj.ExternalID)
+			s.Equal(want.AllowCreateInfra, got.Obj.AllowCreateInfra)
 		}
 		existingID := teams[2].ID
 		teams[2].ID = 0
+		teams[2].AllowCreateInfra = true
 		s.Require().NoError(repo.BulkCreate(ctx, teams[2:]))
 		s.Equal(existingID, teams[2].ID)
+		existing, err := repo.GetByID(ctx, existingID)
+		s.Require().NoError(err)
+		s.False(existing.Obj.AllowCreateInfra)
 	})
 }
 

@@ -2,10 +2,10 @@ package infra
 
 import (
 	"context"
+	"fmt"
 
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
@@ -70,11 +70,20 @@ func (s *InfraService) Create(
 	request InfraCreateRequest,
 ) (res InfraCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow InfraUoW) error {
+		uteam, err := uow.TeamRepo().GetByID(ctx, request.TeamID)
+		if err != nil {
+			return err
+		}
+		if !uteam.Obj.AllowCreateInfra && !caller.IsSuperuser {
+			return meta.NewAuthorizationError(
+				fmt.Sprintf("members of %s are not allowed to create infra", uteam.Obj.ShortName),
+			)
+		}
 		if err := s.authorizer.RequireOwner(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
-			team.Team{ID: request.TeamID},
+			uteam.Obj,
 		); err != nil {
 			return err
 		}

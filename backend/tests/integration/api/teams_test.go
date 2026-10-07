@@ -71,6 +71,7 @@ func (s *TeamAPISuite) TestCreateTeamHappyPath() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
 	s.NotZero(got.ID)
 	s.Equal("PLAT", got.ShortName)
+	s.False(s.fetchTeam(got.ID).AllowCreateInfra)
 }
 
 func (s *TeamAPISuite) TestGetTeamByID() {
@@ -223,13 +224,15 @@ func (s *TeamAPISuite) TestRemoveMembersUsesUsersField() {
 }
 
 type teamCreateRequest struct {
-	ShortName string `json:"short_name"`
-	FullName  string `json:"full_name"`
+	AllowCreateInfra bool   `json:"allow_create_infra"`
+	ShortName        string `json:"short_name"`
+	FullName         string `json:"full_name"`
 }
 
 type teamUpdateRequest struct {
-	ShortName *string `json:"short_name,omitempty"`
-	FullName  *string `json:"full_name,omitempty"`
+	AllowCreateInfra *bool   `json:"allow_create_infra,omitempty"`
+	ShortName        *string `json:"short_name,omitempty"`
+	FullName         *string `json:"full_name,omitempty"`
 }
 
 type teamCreateResponse struct {
@@ -238,11 +241,12 @@ type teamCreateResponse struct {
 }
 
 type teamResponse struct {
-	ID        int64     `json:"id"`
-	ShortName string    `json:"short_name"`
-	FullName  string    `json:"full_name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	AllowCreateInfra bool      `json:"allow_create_infra"`
+	ID               int64     `json:"id"`
+	ShortName        string    `json:"short_name"`
+	FullName         string    `json:"full_name"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 func (s *TeamAPISuite) fetchTeam(id int64) teamResponse {
@@ -350,4 +354,36 @@ func strPtr(value string) *string {
 
 func TestTeamAPISuite(t *testing.T) {
 	suite.Run(t, new(TeamAPISuite))
+}
+
+func (s *TeamAPISuite) TestAllowCreateInfraCRUD() {
+	resp := s.http.postJSON("/api/v1/teams", teamCreateRequest{
+		ShortName: "PLAT", FullName: "Platform", AllowCreateInfra: true,
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created teamCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	s.True(s.fetchTeam(created.ID).AllowCreateInfra)
+	listed := s.fetchTeamsPage(1, 10)
+	s.Require().Len(listed.Items, 1)
+	s.True(listed.Items[0].AllowCreateInfra)
+
+	unchanged := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", created.ID), teamUpdateRequest{
+		FullName: strPtr("Updated Platform"),
+	})
+	unchanged.Body.Close()
+	s.Require().Equal(http.StatusOK, unchanged.StatusCode)
+	s.True(s.fetchTeam(created.ID).AllowCreateInfra)
+
+	for _, allowed := range []bool{false, true} {
+		updated := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", created.ID), teamUpdateRequest{
+			AllowCreateInfra: &allowed,
+		})
+		updated.Body.Close()
+		s.Require().Equal(http.StatusOK, updated.StatusCode)
+		got := s.fetchTeam(created.ID)
+		s.Equal(allowed, got.AllowCreateInfra)
+		s.Equal("Updated Platform", got.FullName)
+	}
 }

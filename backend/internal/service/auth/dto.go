@@ -45,18 +45,20 @@ type UserUpdateRequest struct {
 }
 
 type TeamDTO struct {
-	ID             int64     `json:"id"`
-	ShortName      string    `json:"short_name"`
-	FullName       string    `json:"full_name"`
-	IdentitySource string    `json:"identity_source"`
-	ExternalID     string    `json:"external_id"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID               int64     `json:"id"`
+	ShortName        string    `json:"short_name"`
+	FullName         string    `json:"full_name"`
+	IdentitySource   string    `json:"identity_source"`
+	ExternalID       string    `json:"external_id"`
+	AllowCreateInfra bool      `json:"allow_create_infra"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type TeamCreateRequest struct {
-	ShortName string `json:"short_name" binding:"required"`
-	FullName  string `json:"full_name"  binding:"required"`
+	ShortName        string `json:"short_name" binding:"required"`
+	FullName         string `json:"full_name"  binding:"required"`
+	AllowCreateInfra bool   `json:"allow_create_infra"`
 }
 
 type TeamCreateResponse struct {
@@ -65,8 +67,9 @@ type TeamCreateResponse struct {
 }
 
 type TeamUpdateRequest struct {
-	ShortName *string `json:"short_name"`
-	FullName  *string `json:"full_name"`
+	ShortName        *string `json:"short_name"`
+	FullName         *string `json:"full_name"`
+	AllowCreateInfra *bool   `json:"allow_create_infra"`
 }
 
 type TeamMembersRequest struct {
