@@ -3,8 +3,8 @@
 ## Requirements
 
 Users are either superusers or members of some team where permissions apply.
-Superusers bypass membership checks. Infra creation requires the owning team to have `allow_create_infra=true`,
-including for superusers. Only superusers can change this team setting; new teams default to `false`.
+Superusers bypass membership checks. Infra creation requires the owning team to have `allow_create_infra=true`.
+Only superusers can change this team setting; new teams default to `false`.
 
 Team is a group of users (a user typically should be in one team only but exceptions may apply) and the main subject of permissions.
 

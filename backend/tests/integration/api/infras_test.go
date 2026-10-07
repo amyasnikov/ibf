@@ -501,15 +501,15 @@ func TestInfraAPISuite(t *testing.T) {
 	suite.Run(t, new(InfraAPISuite))
 }
 
-func (s *InfraAPISuite) TestCreateInfraTeamNotAllowed() {
+func (s *InfraAPISuite) TestCreateInfraSuperuserWithTeamCreationDisabled() {
 	_, err := s.Pool.Exec(s.Ctx, "UPDATE teams SET allow_create_infra = false WHERE id = $1", s.teamID)
 	s.Require().NoError(err)
 	resp := s.http.postJSON("/api/v1/infras", infraCreateRequest{
 		TeamID: s.teamID, Name: "core", Executable: "/usr/bin/terraform", Type: "terraform", DedupLength: 3,
 	})
 	defer resp.Body.Close()
-	s.Equal(http.StatusForbidden, resp.StatusCode)
+	s.Equal(http.StatusCreated, resp.StatusCode)
 	var count int
 	s.Require().NoError(s.Pool.QueryRow(s.Ctx, "SELECT count(*) FROM infras").Scan(&count))
-	s.Zero(count)
+	s.Equal(1, count)
 }

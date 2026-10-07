@@ -74,7 +74,7 @@ func (s *InfraService) Create(
 		if err != nil {
 			return err
 		}
-		if !uteam.Obj.AllowCreateInfra {
+		if !uteam.Obj.AllowCreateInfra && !caller.IsSuperuser {
 			return meta.NewAuthorizationError(
 				fmt.Sprintf("members of %s are not allowed to create infra", uteam.Obj.ShortName),
 			)

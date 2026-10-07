@@ -119,7 +119,7 @@ DELETE /api/v1/teams/:id/members                  # delete existing user(s) from
 
 Top-level, owned by a Team. List is public.
 Create and update payloads use `team` for the owning team ID.
-Creation requires the owning team to have `allow_create_infra=true`, including for superusers.
+Creation by non-superusers requires the owning team to have `allow_create_infra=true`. Superusers bypass this setting.
 
 ```
 GET    /api/v1/infras                             # list all infras

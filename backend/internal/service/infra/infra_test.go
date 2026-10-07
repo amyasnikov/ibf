@@ -19,7 +19,7 @@ import (
 
 var infraSuperuserCaller = user.User{ID: 1, IsSuperuser: true}
 
-func TestInfraService_Create(t *testing.T) {
+func TestInfraService_CreateSuperuserWithTeamCreationDisabled(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -38,7 +38,7 @@ func TestInfraService_Create(t *testing.T) {
 	}
 	uow := fakeInfraUoW{infraRepo: repo, teamRepo: fakeScopeTeamRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
-			return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, AllowCreateInfra: true}}, nil
+			return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, AllowCreateInfra: false}}, nil
 		},
 	}}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
@@ -402,7 +402,7 @@ func TestInfraService_CreateTeamRestrictions(t *testing.T) {
 				},
 			}}
 			svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
-			_, err := svc.Create(context.Background(), infraSuperuserCaller, InfraCreateRequest{TeamID: 42})
+			_, err := svc.Create(context.Background(), user.User{ID: 2}, InfraCreateRequest{TeamID: 42})
 			if tc.repoErr != nil {
 				assert.ErrorIs(t, err, tc.repoErr)
 			} else {
