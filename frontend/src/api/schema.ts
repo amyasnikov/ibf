@@ -3921,6 +3921,7 @@ export interface components {
             username?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateRequest": {
+            allow_create_infra?: boolean;
             full_name: string;
             short_name: string;
         };
@@ -3929,6 +3930,7 @@ export interface components {
             short_name?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO": {
+            allow_create_infra?: boolean;
             created_at?: string;
             external_id?: string;
             full_name?: string;
@@ -3941,6 +3943,7 @@ export interface components {
             users: number[];
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.TeamUpdateRequest": {
+            allow_create_infra?: boolean;
             full_name?: string;
             short_name?: string;
         };

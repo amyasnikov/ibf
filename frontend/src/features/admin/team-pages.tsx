@@ -53,6 +53,7 @@ function CreateTeamDialog({
 }) {
   const [shortName, setShortName] = useState('');
   const [fullName, setFullName] = useState('');
+  const [allowCreateInfra, setAllowCreateInfra] = useState(false);
   const mutation = useMutation({
     mutationFn: (body: TeamCreate) => createTeam(body),
     onSuccess: (created) => onCreated(created.id),
@@ -61,8 +62,9 @@ function CreateTeamDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     mutation.mutate({
-      short_name: shortName.trim().toUpperCase(),
+      short_name: shortName,
       full_name: fullName.trim(),
+      allow_create_infra: allowCreateInfra,
     });
   }
 
@@ -80,17 +82,11 @@ function CreateTeamDialog({
             <span className="icn-label">Short name</span>
             <input
               autoFocus
-              className="icn-input uppercase"
+              className="icn-input"
               disabled={mutation.isPending}
-              maxLength={8}
               onChange={(event) => setShortName(event.target.value)}
-              pattern="[A-Za-z]+"
-              required
               value={shortName}
             />
-            <span className="mt-1 block text-xs text-slate-500">
-              1–8 uppercase English letters.
-            </span>
           </label>
           <label className="block">
             <span className="icn-label">Full name</span>
@@ -102,6 +98,16 @@ function CreateTeamDialog({
               required
               value={fullName}
             />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate-800">
+            <input
+              checked={allowCreateInfra}
+              className="size-4 rounded border-slate-300"
+              disabled={mutation.isPending}
+              onChange={(event) => setAllowCreateInfra(event.target.checked)}
+              type="checkbox"
+            />
+            Allow creating infra
           </label>
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
@@ -295,6 +301,7 @@ export function TeamDetailPage() {
   const [editing, setEditing] = useState(false);
   const [shortName, setShortName] = useState('');
   const [fullName, setFullName] = useState('');
+  const [allowCreateInfra, setAllowCreateInfra] = useState(false);
   const [formError, setFormError] = useState<string>();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [addUserID, setAddUserID] = useState<number>();
@@ -381,6 +388,7 @@ export function TeamDetailPage() {
   function beginEditing() {
     setShortName(item.short_name ?? '');
     setFullName(item.full_name ?? '');
+    setAllowCreateInfra(item.allow_create_infra ?? false);
     setFormError(undefined);
     setEditing(true);
   }
@@ -388,12 +396,14 @@ export function TeamDetailPage() {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body: TeamUpdate = {};
-    const nextShortName = shortName.trim().toUpperCase();
     const nextFullName = fullName.trim();
-    if (nextShortName !== (item.short_name ?? '')) {
-      body.short_name = nextShortName;
+    if (shortName !== (item.short_name ?? '')) {
+      body.short_name = shortName;
     }
     if (nextFullName !== (item.full_name ?? '')) body.full_name = nextFullName;
+    if (allowCreateInfra !== (item.allow_create_infra ?? false)) {
+      body.allow_create_infra = allowCreateInfra;
+    }
     if (Object.keys(body).length === 0) {
       setFormError('Change at least one field before saving.');
       return;
@@ -526,12 +536,9 @@ export function TeamDetailPage() {
                 <label className="block">
                   <span className="icn-label">Short name</span>
                   <input
-                    className="icn-input uppercase"
+                    className="icn-input"
                     disabled={updateMutation.isPending}
-                    maxLength={8}
                     onChange={(event) => setShortName(event.target.value)}
-                    pattern="[A-Za-z]+"
-                    required
                     value={shortName}
                   />
                 </label>
@@ -545,6 +552,18 @@ export function TeamDetailPage() {
                     required
                     value={fullName}
                   />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-slate-800">
+                  <input
+                    checked={allowCreateInfra}
+                    className="size-4 rounded border-slate-300"
+                    disabled={updateMutation.isPending}
+                    onChange={(event) =>
+                      setAllowCreateInfra(event.target.checked)
+                    }
+                    type="checkbox"
+                  />
+                  Allow creating infra
                 </label>
               </div>
               <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
@@ -580,6 +599,10 @@ export function TeamDetailPage() {
                   ),
                 },
                 { label: 'Full name', value: item.full_name },
+                {
+                  label: 'Allow creating infra',
+                  value: item.allow_create_infra ? 'Yes' : 'No',
+                },
                 {
                   label: 'External ID',
                   value: item.external_id ? (
