@@ -1000,6 +1000,7 @@ Sections:
 Membership is manageable from both team detail and user detail.
 Team create, update, delete, and membership writes are superuser-only.
 Team short names are submitted as entered; validation is handled by the backend.
+Team creation and editing highlight invalid fields and show API field errors beneath their controls.
 Team creation and editing include an "Allow creating infra" checkbox, unchecked by default for new teams.
 Team details show its current value. Superusers can create infra regardless of this flag.
 

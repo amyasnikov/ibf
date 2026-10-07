@@ -154,3 +154,71 @@ it.each([
     expect(JSON.parse(request[1].body).short_name).toBe(shortName);
   },
 );
+
+it.each([
+  ['/admin/teams', 'Create team', 'POST'],
+  ['/admin/teams/8', 'Edit', 'PATCH'],
+])(
+  'shows API errors beside the invalid team field on %s',
+  async (path, action, method) => {
+    await render(path);
+    await act(async () => button(action).click());
+    const inputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('form input'),
+    );
+    const shortName = inputs.find(
+      (input) => input.closest('label')?.textContent?.trim() === 'Short name',
+    )!;
+    const fullName = inputs.find(
+      (input) => input.closest('label')?.textContent?.trim() === 'Full name',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(shortName, ' invalid ');
+      shortName.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        Response.json(
+          {
+            category: 'validation',
+            detail: 'Team validation failed',
+            extra: {
+              field_errors: [
+                {
+                  field_name: 'short_name',
+                  error_message: 'Must start with a letter',
+                },
+              ],
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    await act(async () =>
+      shortName.form!.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === method),
+    ).toBe(true);
+    expect(shortName.getAttribute('aria-invalid')).toBe('true');
+    expect(fullName.getAttribute('aria-invalid')).toBe('false');
+    const error = document.getElementById(
+      shortName.getAttribute('aria-describedby')!,
+    );
+    expect(error?.textContent).toBe('Must start with a letter');
+    expect(error?.parentElement).toBe(shortName.parentElement);
+    expect(document.body.textContent).not.toContain('Team validation failed');
+    expect(document.body.textContent).not.toContain(
+      'Please correct the highlighted details',
+    );
+  },
+);

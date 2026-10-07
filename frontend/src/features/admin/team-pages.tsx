@@ -10,6 +10,7 @@ import {
 
 import type { Team, TeamCreate, TeamUpdate, User } from '../../api/types';
 import { currentUserQueryKey } from '../../api/auth';
+import { getApiFieldError } from '../../api/client';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import {
@@ -18,6 +19,7 @@ import {
   toEntityPage,
 } from '../../components/entity-picker';
 import { formatDate } from '../../components/format';
+import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import { Modal } from '../../components/modal';
 import { PageHeader } from '../../components/page-header';
 import { DetailGrid, PageContent, Panel } from '../../components/page';
@@ -59,6 +61,13 @@ function CreateTeamDialog({
     onSuccess: (created) => onCreated(created.id),
   });
 
+  const shortNameError = getApiFieldError(mutation.error, 'short_name');
+  const fullNameError = getApiFieldError(mutation.error, 'full_name');
+  const allowCreateInfraError = getApiFieldError(
+    mutation.error,
+    'allow_create_infra',
+  );
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     mutation.mutate({
@@ -77,20 +86,32 @@ function CreateTeamDialog({
     >
       <form onSubmit={submit}>
         <div className="space-y-4 p-5">
-          {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
+          {mutation.error ? <FormErrorBanner error={mutation.error} /> : null}
           <label className="block">
             <span className="icn-label">Short name</span>
             <input
+              aria-describedby={
+                shortNameError ? 'create-team-short-name-error' : undefined
+              }
+              aria-invalid={Boolean(shortNameError)}
               autoFocus
               className="icn-input"
               disabled={mutation.isPending}
               onChange={(event) => setShortName(event.target.value)}
               value={shortName}
             />
+            <FormFieldError
+              id="create-team-short-name-error"
+              message={shortNameError}
+            />
           </label>
           <label className="block">
             <span className="icn-label">Full name</span>
             <input
+              aria-describedby={
+                fullNameError ? 'create-team-full-name-error' : undefined
+              }
+              aria-invalid={Boolean(fullNameError)}
               className="icn-input"
               disabled={mutation.isPending}
               maxLength={255}
@@ -98,17 +119,31 @@ function CreateTeamDialog({
               required
               value={fullName}
             />
+            <FormFieldError
+              id="create-team-full-name-error"
+              message={fullNameError}
+            />
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-800">
             <input
+              aria-describedby={
+                allowCreateInfraError
+                  ? 'create-team-allow-create-infra-error'
+                  : undefined
+              }
+              aria-invalid={Boolean(allowCreateInfraError)}
               checked={allowCreateInfra}
-              className="size-4 rounded border-slate-300"
+              className="size-4 rounded border-slate-300 aria-invalid:border-red-500 aria-invalid:ring-1 aria-invalid:ring-red-500"
               disabled={mutation.isPending}
               onChange={(event) => setAllowCreateInfra(event.target.checked)}
               type="checkbox"
             />
             Allow creating infra
           </label>
+          <FormFieldError
+            id="create-team-allow-create-infra-error"
+            message={allowCreateInfraError}
+          />
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
           <button
@@ -376,6 +411,12 @@ export function TeamDetailPage() {
     );
   }
 
+  const shortNameError = getApiFieldError(updateMutation.error, 'short_name');
+  const fullNameError = getApiFieldError(updateMutation.error, 'full_name');
+  const allowCreateInfraError = getApiFieldError(
+    updateMutation.error,
+    'allow_create_infra',
+  );
   const item = team.data;
   const canViewDataSources =
     superuser ||
@@ -531,20 +572,32 @@ export function TeamDetailPage() {
                   </p>
                 ) : null}
                 {updateMutation.error ? (
-                  <ApiErrorBanner error={updateMutation.error} />
+                  <FormErrorBanner error={updateMutation.error} />
                 ) : null}
                 <label className="block">
                   <span className="icn-label">Short name</span>
                   <input
+                    aria-describedby={
+                      shortNameError ? 'team-short-name-error' : undefined
+                    }
+                    aria-invalid={Boolean(shortNameError)}
                     className="icn-input"
                     disabled={updateMutation.isPending}
                     onChange={(event) => setShortName(event.target.value)}
                     value={shortName}
                   />
+                  <FormFieldError
+                    id="team-short-name-error"
+                    message={shortNameError}
+                  />
                 </label>
                 <label className="block">
                   <span className="icn-label">Full name</span>
                   <input
+                    aria-describedby={
+                      fullNameError ? 'team-full-name-error' : undefined
+                    }
+                    aria-invalid={Boolean(fullNameError)}
                     className="icn-input"
                     disabled={updateMutation.isPending}
                     maxLength={255}
@@ -552,11 +605,21 @@ export function TeamDetailPage() {
                     required
                     value={fullName}
                   />
+                  <FormFieldError
+                    id="team-full-name-error"
+                    message={fullNameError}
+                  />
                 </label>
                 <label className="flex items-center gap-2 text-sm text-slate-800">
                   <input
+                    aria-describedby={
+                      allowCreateInfraError
+                        ? 'team-allow-create-infra-error'
+                        : undefined
+                    }
+                    aria-invalid={Boolean(allowCreateInfraError)}
                     checked={allowCreateInfra}
-                    className="size-4 rounded border-slate-300"
+                    className="size-4 rounded border-slate-300 aria-invalid:border-red-500 aria-invalid:ring-1 aria-invalid:ring-red-500"
                     disabled={updateMutation.isPending}
                     onChange={(event) =>
                       setAllowCreateInfra(event.target.checked)
@@ -565,6 +628,10 @@ export function TeamDetailPage() {
                   />
                   Allow creating infra
                 </label>
+                <FormFieldError
+                  id="team-allow-create-infra-error"
+                  message={allowCreateInfraError}
+                />
               </div>
               <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
                 <button
