@@ -1,0 +1,80 @@
+{{ define "main" }}
+<article class="docs-home">
+  <header class="docs-hero">
+    <span class="docs-eyebrow">INFRABUF / USER DOCUMENTATION</span>
+    <h1>Infrastructure buffet.<br><span>Serve yourself.</span></h1>
+    <div class="docs-lead">{{ .Content }}</div>
+    <a class="docs-button" href="{{ ref . "guide/getting-started/quick-start.md" }}">Get started <span aria-hidden="true">→</span></a>
+    <span class="docs-hero-note">Prepare infrastructure. Provision blocks. Review and apply.</span>
+  </header>
+
+  <section class="docs-overview" aria-labelledby="overview-title">
+    <div class="docs-section-heading">
+      <h2 id="overview-title">How Infrabuf works</h2>
+    </div>
+    {{ $workflow := resources.Get "images/flow_main.png" }}
+    <a href="{{ $workflow.RelPermalink }}" title="Open the workflow illustration at full size">
+      <img src="{{ $workflow.RelPermalink }}"
+           alt="Owners write Terraform modules, build UI forms and define boundaries: vlan is an integer from 100 to 250, and description is a string with at least 5 characters. They define available cloud, server, or network providers and share access with consumers. Consumers fill in vlan = 100 and description = email, review a diff with red removals and green additions, and apply the changes."
+           decoding="async">
+    </a>
+  </section>
+
+  <section class="docs-start" aria-labelledby="start-title">
+    <div class="docs-section-heading">
+      <h2 id="start-title">Find your starting point</h2>
+      <span>From a fresh instance to your first applied change.</span>
+    </div>
+    <div class="docs-cards">
+      <a class="docs-card" href="{{ ref . "guide/getting-started/installation.md" }}">
+        <span class="docs-card-icon" aria-hidden="true">↗</span>
+        <span class="docs-card-label">INSTALLATION</span>
+        <h3>Run your own instance</h3>
+        <p>Build Infrabuf, connect PostgreSQL, and create your first administrator account.</p>
+        <span class="docs-card-link">Install Infrabuf <span aria-hidden="true">→</span></span>
+      </a>
+      <a class="docs-card" href="{{ ref . "guide/getting-started/quick-start.md" }}">
+        <span class="docs-card-icon" aria-hidden="true">↗</span>
+        <span class="docs-card-label">QUICKSTART</span>
+        <h3>Your first infrastructure change</h3>
+        <p>Prepare an infrastructure and scope, then provision a block, review its diff, and apply it.</p>
+        <span class="docs-card-link">Follow the guide <span aria-hidden="true">→</span></span>
+      </a>
+      <a class="docs-card" href="{{ ref . "guide/getting-started/concepts.md" }}">
+        <span class="docs-card-icon docs-card-icon-teal" aria-hidden="true">≋</span>
+        <span class="docs-card-label">THE ESSENTIALS</span>
+        <h3>Understand the building blocks</h3>
+        <p>See how teams, data sources, providers, templates, scopes, and blocks fit together.</p>
+        <span class="docs-card-link">Explore the concepts <span aria-hidden="true">→</span></span>
+      </a>
+      <a class="docs-card" href="{{ ref . "guide/getting-started/quick-start.md" }}#create-a-block">
+        <span class="docs-card-icon docs-card-icon-teal" aria-hidden="true">↗</span>
+        <span class="docs-card-label">ALREADY HAVE ACCESS?</span>
+        <h3>Use your team's scope</h3>
+        <p>Start at the block creation step of the quick start, or find the consumer articles in the sidebar.</p>
+        <span class="docs-card-link">Start provisioning <span aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </section>
+
+  <section class="docs-reference" aria-labelledby="reference-title">
+    <div class="docs-section-heading">
+      <h2 id="reference-title">Guides and reference</h2>
+    </div>
+    <ul>
+      <li><a href="{{ ref . "guide/getting-started/_index.md" }}">Getting started</a> — installation,
+        a complete walkthrough, and the entity model.</li>
+      <li><a href="{{ ref . "guide/preparing-infrastructure/_index.md" }}">Preparing infrastructure for consumers</a>
+        — infrastructures, data sources, providers, scopes, templates, and form fields.</li>
+      <li><a href="{{ ref . "guide/using-infrastructure/_index.md" }}">Using infrastructure</a>
+        — provisioning blocks, diff/apply, custom filters, and jobs.</li>
+      <li><a href="{{ ref . "guide/advanced/_index.md" }}">Advanced topics and integrations</a>
+        — validation, the validation API client, module relationships, API access, and permissions.</li>
+      <li><a href="{{ ref . "guide/administration/_index.md" }}">Administration and operations</a>
+        — deployment, configuration, authentication, scaling, backups, and upgrades.</li>
+    </ul>
+    <p>Getting started is available in full. The other sections currently contain article titles;
+      their detailed guides and reference material will be added next.</p>
+  </section>
+</article>
+{{ end }}

@@ -1,0 +1,30 @@
+baseURL: https://example.org/
+locale: en
+title: Infrabuf User Guide
+
+module:
+  mounts:
+    - source: assets
+      target: assets
+    - source: flow_main.png
+      target: assets/images/flow_main.png
+  proxy: https://proxy.golang.org,direct
+  imports:
+    - path: github.com/alex-shpak/hugo-book
+
+disableKinds:
+  - taxonomy
+  - term
+
+menu:
+  before:
+    - name: Introduction
+      pageRef: /
+      weight: 1
+
+params:
+  BookTheme: light
+  BookSection: guide
+  BookToC: true
+  BookSearch: true
+  BookComments: false
