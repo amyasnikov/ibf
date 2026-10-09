@@ -82,8 +82,7 @@ a.docs-card:hover { border-color: #9dbaf7; box-shadow: 0 8px 24px #12213b09; }
 .docs-card p { margin: 0 0 1.4rem; color: #64748b; font-size: 0.83rem; line-height: 1.7; }
 .docs-card-link { margin-top: auto; font-size: 0.8rem; font-weight: 600; color: #1d4ed8; }
 .docs-card-link > span { margin-left: 0.5rem; }
-.docs-reference { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid #e3e8f0; }
-.docs-reference p { margin: 0; color: #64748b; font-size: 0.76rem; line-height: 1.7; }
+.docs-reference { margin-top: 3rem; }
 
 @media (max-width: 75rem) and (min-width: 56.01rem) {
   .book-page { padding: 3rem 2rem; }

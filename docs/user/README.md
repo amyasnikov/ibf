@@ -2,7 +2,7 @@
 
 This is a [Hugo](https://gohugo.io/) site using [Hugo Book](https://github.com/alex-shpak/hugo-book).
 The site has left navigation and search, article content, and a page table of contents on the right.
-The main page and Getting started section are complete. Other sections contain title-only articles for future work.
+The guide covers getting started, infrastructure preparation and use, advanced integrations, and administration.
 Developer documentation stays in the parent `docs/` directory.
 
 ## Preview

@@ -139,13 +139,13 @@ State tracks managed resources; saved blocks define what you want.
 
 | Block status | Meaning |
 | --- | --- |
-| New | The block has not yet been applied. |
+| New | New block not yet reconciled to a clean plan. |
 | Changed | The block has pending changes. |
-| Applied | The block has been applied and has no currently recorded pending changes. |
+| Applied | The latest reconciliation recorded no pending changes. |
 
 A recorded status is not a continuous check of external infrastructure. Calculate a new diff when you need to see the
-current proposed changes. Blocks can also be marked as requiring validation, for example after their template changes;
-this is separate from their apply status.
+current proposed changes. A diff can mark a block Applied when it finds no changes, even without an apply job.
+The `requires_validation` flag is separate from apply status; successful block validation clears it.
 
 ## Jobs and filters
 
@@ -159,7 +159,7 @@ When applying selected blocks, review the plan: IaC dependencies can affect the 
 
 ## Example: an infrastructure buffet
 
-The `platform` team prepares an infrastructure with a provider, a data source, and a `Generated name` template.
+The `platform` team prepares an infrastructure with a provider, a data source, and a `generated_name` template.
 It creates a `sandbox` scope and grants it to the `app` team.
 
 The `app` team chooses that template, fills in `prefix`, and saves a block. A diff shows what the module will change.

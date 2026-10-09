@@ -79,7 +79,7 @@ Open the infrastructure's **Providers** tab and create a provider:
 Open **Data Sources** and choose **Create data source**:
 
 - **Owning team:** `platform`.
-- **Name:** `Quick start modules`.
+- **Name:** `quick-start-modules`.
 - **Type:** `Local`.
 
 A local data source stores files in Infrabuf and lets you create and edit them in the UI. You do not need to create a
@@ -121,8 +121,8 @@ Return to the infrastructure's **Block Templates** tab and choose **Create Block
 
 | Setting | Value |
 | --- | --- |
-| Name | `Generated name` |
-| IaC data source | `Quick start modules` |
+| Name | `generated_name` |
+| IaC data source | `quick-start-modules` |
 | Module directory | `modules/pet` |
 | Use JavaScript validator | Leave disabled. |
 
@@ -164,7 +164,7 @@ If you created a separate consumer account, sign in with it now.
 On the scope's **Blocks** page, choose **Add Block**:
 
 - **Name:** `demo`.
-- **Block Template:** `Generated name`.
+- **Block Template:** `generated_name`.
 - **Name prefix:** `demo`.
 
 Save the block. With the configured scope prefix, its stored name is `appdemo`.
@@ -206,7 +206,8 @@ configuration; applying changes the managed resources.
 ## What to read next
 
 Read [Core concepts and entity relationships]({{< relref "concepts.md" >}}) to understand the objects you just created.
-The sidebar also contains the planned owner guides, consumer guides, advanced references, and administration articles.
-Those articles are currently title-only placeholders.
+Continue with [Preparing infrastructure](../../preparing-infrastructure/) to build reusable templates, or
+[Using infrastructure](../../using-infrastructure/) for block workflows, filters, and jobs.
+[Advanced topics](../../advanced/) and [Administration](../../administration/) provide the deeper references.
 
 [random-pet]: https://registry.terraform.io/providers/hashicorp/random/3.6.3/docs/resources/pet
