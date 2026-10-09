@@ -76,7 +76,12 @@ func TestUnmarshalFieldsRejectsNullAndEmptyInput(t *testing.T) {
 			_, err := UnmarshalFields(test.data)
 
 			require.Error(t, err)
-			meta.AssertValidationErrorContains(t, err, "form_fields: invalid schema", "$: must be a JSON array")
+			meta.AssertValidationErrorContains(
+				t,
+				err,
+				"form_fields: invalid schema",
+				"$: must be a JSON array",
+			)
 		})
 	}
 }
@@ -87,7 +92,12 @@ func TestUnmarshalFieldsInvalidType(t *testing.T) {
 	_, err := UnmarshalFields([]byte(`[{"name":"region","type":"nope"}]`))
 
 	require.Error(t, err)
-	meta.AssertValidationErrorContains(t, err, "form_fields: invalid schema", "$[0].type: invalid field type")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"form_fields: invalid schema",
+		"$[0].type: invalid field type",
+	)
 }
 
 func TestUnmarshalFieldsMissingType(t *testing.T) {
@@ -96,5 +106,10 @@ func TestUnmarshalFieldsMissingType(t *testing.T) {
 	_, err := UnmarshalFields([]byte(`[{"name":"region"}]`))
 
 	require.Error(t, err)
-	meta.AssertValidationErrorContains(t, err, "form_fields: invalid schema", "$[0].type: type is required for a field")
+	meta.AssertValidationErrorContains(
+		t,
+		err,
+		"form_fields: invalid schema",
+		"$[0].type: type is required for a field",
+	)
 }

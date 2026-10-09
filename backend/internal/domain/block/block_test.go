@@ -445,8 +445,9 @@ func TestBlockValidateValues(t *testing.T) {
 			template: newValidTemplate(
 				withTemplateFields(StringField{Name: "region", Mode: FieldModeRequired}),
 			),
-			values:  map[string]any{},
-			wantErr: "Block validation failed. values: invalid schema; $.region: field is required;",
+			values: map[string]any{},
+			wantErr: "Block validation failed. values: invalid schema. " +
+				"Schema Errors: $.region: field is required.",
 		},
 		{
 			name: "unknown value is discarded",
@@ -471,8 +472,8 @@ func TestBlockValidateValues(t *testing.T) {
 				"region": "",
 				"count":  1.0,
 			},
-			wantErr: "Block validation failed. values: invalid schema; " +
-				"$.region: field is required; $.count: value must be greater than or equal to min;",
+			wantErr: "Block validation failed. values: invalid schema. " +
+				"Schema Errors: $.region: field is required; $.count: value must be greater than or equal to min.",
 		},
 		{
 			name: "unexpected value validation error",
@@ -480,7 +481,7 @@ func TestBlockValidateValues(t *testing.T) {
 				fakeBlockField{name: "region", err: errors.New("boom")},
 			)),
 			values:  map[string]any{"region": "eu-central-1"},
-			wantErr: "Block validation failed. unexpected error during region field validation: boom;",
+			wantErr: "Block validation failed. unexpected error during region field validation: boom.",
 		},
 	}
 

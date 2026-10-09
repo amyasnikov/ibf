@@ -56,7 +56,26 @@ func (e FieldError) AsValidationError(entity string) EntityValidationError {
 }
 
 func (e FieldError) Error() string {
-	return fmt.Sprintf("%s has invalid value", e.FieldName)
+	b := strings.Builder{}
+	b.WriteString(e.FieldName)
+	if e.ErrorMessage != "" {
+		fmt.Fprintf(&b, ": %s.", e.ErrorMessage)
+	} else {
+		b.WriteString(".")
+	}
+	if len(e.SchemaErrors) > 0 {
+		b.WriteString(" Schema Errors: ")
+	}
+	for i, se := range e.SchemaErrors {
+		b.WriteString(se.Error())
+		if i != len(e.SchemaErrors)-1 {
+			b.WriteString("; ")
+		}
+	}
+	if len(e.SchemaErrors) > 0 {
+		b.WriteString(".")
+	}
+	return b.String()
 }
 
 type EntityValidationError struct {
@@ -90,10 +109,23 @@ func NewEntityValErrorField(entity, fieldName, errorMessage string) EntityValida
 }
 
 func (e EntityValidationError) Error() string {
-	if e.Entity == "" {
-		return "validation failed"
+	b := strings.Builder{}
+	fmt.Fprintf(&b, "%s validation failed. ", e.Entity)
+	allErrors := make([]string, 0, len(e.FieldErrors)+len(e.GeneralErrors))
+	for _, fe := range e.FieldErrors {
+		allErrors = append(allErrors, fe.Error())
 	}
-	return fmt.Sprintf("%s validation failed", e.Entity)
+	allErrors = append(allErrors, e.GeneralErrors...)
+	for i, anyErr := range allErrors {
+		b.WriteString(anyErr)
+		if !strings.HasSuffix(anyErr, ".") {
+			b.WriteString(".")
+		}
+		if i != len(allErrors)-1 {
+			b.WriteString(" ")
+		}
+	}
+	return b.String()
 }
 
 func (e EntityValidationError) Err() error {

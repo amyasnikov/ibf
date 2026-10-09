@@ -225,21 +225,22 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		{
 			name:    "nil fields",
 			fields:  nil,
-			wantErr: "BlockTemplate validation failed. form_fields: must not be null;",
+			wantErr: "BlockTemplate validation failed. form_fields: must not be null.",
 		},
 		{
 			name:   "field schema error",
 			fields: []Field{StringField{Name: "bad-name"}},
-			wantErr: "BlockTemplate validation failed. form_fields: invalid schema; " +
-				"$.[?(@.name == 'bad-name')]: name must start with an ASCII letter or underscore " +
-				"and contain only ASCII letters, digits, and underscores;",
+			wantErr: "BlockTemplate validation failed. form_fields: invalid schema. " +
+				"Schema Errors: $.[?(@.name == 'bad-name')]: name must start with an ASCII letter or underscore " +
+				"and contain only ASCII letters, digits, and underscores.",
 		},
 		{
 			name: "unexpected field validation error",
 			fields: []Field{
 				fakeTemplateField{name: "region", err: errors.New("boom")},
 			},
-			wantErr: "BlockTemplate validation failed. region: unexpected error during fields validation: boom;",
+			wantErr: "BlockTemplate validation failed. region: unexpected error during " +
+				"fields validation: boom.",
 		},
 		{
 			name: "duplicate field names",
@@ -247,7 +248,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 				StringField{Name: "region"},
 				NumberField{Name: "region"},
 			},
-			wantErr: "BlockTemplate validation failed. region: duplicate field name;",
+			wantErr: "BlockTemplate validation failed. region: duplicate field name.",
 		},
 	}
 

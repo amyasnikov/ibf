@@ -84,7 +84,12 @@ func TestBlockTemplateRequestsRejectInvalidFormFields(t *testing.T) {
 			err := json.Unmarshal([]byte(test.payload), test.target)
 
 			require.Error(t, err)
-			meta.AssertValidationErrorContains(t, err, "form_fields: invalid schema", "$: must be a JSON array")
+			meta.AssertValidationErrorContains(
+				t,
+				err,
+				"form_fields: invalid schema",
+				"$: must be a JSON array",
+			)
 		})
 	}
 }
