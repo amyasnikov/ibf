@@ -6,7 +6,7 @@ weight: 2
 # Quick start: your first infrastructure change
 
 This walkthrough starts with an empty Infrabuf instance. You will prepare an infrastructure as its owner, grant a scope
-to a consumer team, and use a form to provision, review, and apply a block.
+to a consumer team, and use a form to provision, review, and apply a block of resources.
 
 The example uses HashiCorp's [Random provider][random-pet] to generate a name. It needs no cloud account or
 credentials and makes no changes to external infrastructure.
@@ -17,8 +17,8 @@ You will still use the same provider, module, form, diff, and apply workflow use
 You need:
 
 - A running Infrabuf instance and a superuser account for the initial setup.
-- Terraform installed at a known absolute path on the worker machine.
-- Worker access to the Terraform provider registry to download `hashicorp/random` version `3.6.3`.
+- Terraform installed at a known absolute path.
+- Network access to the Terraform provider registry to download `hashicorp/random` version `3.6.3`.
 
 See [Installation]({{< relref "installation.md" >}}) if you need an instance.
 
@@ -82,8 +82,7 @@ Open **Data Sources** and choose **Create data source**:
 - **Name:** `quick-start-modules`.
 - **Type:** `Local`.
 
-A local data source stores files in Infrabuf and lets you create and edit them in the UI. You do not need to create a
-folder on the worker's filesystem.
+A local data source stores files in Infrabuf's DB and lets you create and edit them in the UI.
 
 Open the source and choose **Create file**. Use `modules/pet/main.tf` as the **Path**, and paste this into
 **Initial contents**:
