@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -21,16 +22,18 @@ func newAddSuperuserCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			username := getValue(cmd, "username")
-			email := getValue(cmd, "email")
-			password := getSecretValue(cmd, "password")
+			migrate, err := cmd.Flags().GetBool("migrate")
+			if err != nil {
+				return err
+			}
 			ctx, cancel := signalContext()
 			defer cancel()
 			cfg := entrypoints.AddSuperuserConfig{
-				DBString: dbURL,
-				Username: username,
-				Email:    email,
-				Password: password,
+				DBString:    dbURL,
+				GetUsername: withExit(ctx, func() string { fmt.Println(); return getValue(cmd, "username") }),
+				GetEmail:    withExit(ctx, func() string { return getValue(cmd, "email") }),
+				GetPassword: withExit(ctx, func() string { return getSecretValue(cmd, "password") }),
+				Migrate:     migrate,
 			}
 			return cfg.Run(ctx)
 		},
@@ -39,6 +42,7 @@ func newAddSuperuserCommand() *cobra.Command {
 	cmd.Flags().String("username", "", "Superuser username")
 	cmd.Flags().String("email", "", "Superuser email")
 	cmd.Flags().String("password", "", "Superuser password")
+	cmd.Flags().Bool("migrate", false, "Apply database migrations")
 	return cmd
 }
 
@@ -66,4 +70,23 @@ func getSecretValue(cmd *cobra.Command, varname string) (res string) {
 		}
 	}
 	return
+}
+
+// exit at Ctrl-C or similar while waiting for input
+func withExit(ctx context.Context, fn func() string) func() string {
+	return func() string {
+		ch := make(chan string)
+		go func() {
+			ch <- fn()
+			close(ch)
+		}()
+		select {
+		case <-ctx.Done():
+			fmt.Println()
+			os.Exit(1)
+		case val := <-ch:
+			return val
+		}
+		return ""
+	}
 }

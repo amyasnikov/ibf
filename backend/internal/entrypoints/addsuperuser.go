@@ -14,13 +14,20 @@ import (
 )
 
 type AddSuperuserConfig struct {
-	DBString string
-	Username string
-	Email    string
-	Password string
+	DBString    string
+	GetUsername func() string
+	GetEmail    func() string
+	GetPassword func() string
+	Migrate     bool
 }
 
 func (c AddSuperuserConfig) Run(ctx context.Context) error {
+	if c.Migrate {
+		migration := MigrationConfig{Command: CommandUp, DbString: c.DBString}
+		if err := migration.Migrate(ctx); err != nil {
+			return fmt.Errorf("migrate database: %w", err)
+		}
+	}
 	pool, err := pgxpool.New(ctx, c.DBString)
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)
@@ -30,9 +37,9 @@ func (c AddSuperuserConfig) Run(ctx context.Context) error {
 	svc := c.buildUserService(pool)
 	caller := user.User{IsSuperuser: true}
 	request := auth.UserCreateRequest{
-		Username:    c.Username,
-		Email:       c.Email,
-		Password:    c.Password,
+		Username:    c.GetUsername(),
+		Email:       c.GetEmail(),
+		Password:    c.GetPassword(),
 		IsSuperuser: true,
 	}
 	res, err := svc.Create(ctx, caller, request)

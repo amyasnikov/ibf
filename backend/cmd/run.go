@@ -35,10 +35,6 @@ func newRunCommand() *cobra.Command {
 			if maxParallel <= 0 {
 				return fmt.Errorf("maxparallel must be greater than zero")
 			}
-			noMigrate, err := cmd.Flags().GetBool("no-migrate")
-			if err != nil {
-				return err
-			}
 
 			ctx, cancel := signalContext()
 			defer cancel()
@@ -58,7 +54,6 @@ func newRunCommand() *cobra.Command {
 						TmpDir:        os.TempDir(),
 					},
 				},
-				SkipMigration: noMigrate,
 			}
 			return cfg.Run(ctx)
 		},
@@ -66,6 +61,5 @@ func newRunCommand() *cobra.Command {
 
 	cmd.Flags().String("bind", defaultBind, "Host and port to bind to")
 	cmd.Flags().Int("maxparallel", defaultMaxParallel, "Max concurrent jobs")
-	cmd.Flags().Bool("no-migrate", false, "Skip pending database migrations")
 	return cmd
 }
