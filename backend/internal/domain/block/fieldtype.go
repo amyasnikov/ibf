@@ -22,6 +22,8 @@ const (
 	FieldTypeString   FieldType = "string"
 	FieldTypeNumber   FieldType = "number"
 	FieldTypeBoolean  FieldType = "boolean"
+	FieldTypeObject   FieldType = "object"
+	FieldTypeArray    FieldType = "array"
 	FieldTypeProvider FieldType = "provider"
 	FieldTypeBlock    FieldType = "block"
 )
@@ -29,6 +31,24 @@ const (
 func (t FieldType) IsValid() bool {
 	switch t {
 	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean, FieldTypeProvider, FieldTypeBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+func (t FieldType) IsValidObjSubtype() bool {
+	switch t {
+	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean:
+		return true
+	default:
+		return false
+	}
+}
+
+func (t FieldType) IsValidArraySubtype() bool {
+	switch t {
+	case FieldTypeString, FieldTypeNumber, FieldTypeObject:
 		return true
 	default:
 		return false
@@ -190,6 +210,13 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 	return meta.SchemaError{
 		Path:    f.nameAsFieldPath(),
 		Message: message,
+	}
+}
+
+func (f BaseField) subTypeSchemaError(shemaField, fieldName, message string) meta.SchemaError {
+	return meta.SchemaError{
+		Message: message,
+		Path:    fmt.Sprintf("$.[?(@.name == '%s')].%s.[?(@.name == '%s')]", shemaField, f.Name, fieldName),
 	}
 }
 
@@ -633,5 +660,165 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 }
 
 func (f BlockField) GetDefault() any {
+	return nil
+}
+
+// Object field
+
+type ObjectField struct {
+	BaseField
+	Schema []Field `json:"schema"`
+}
+
+func (f ObjectField) getSchemaMap() map[string]Field {
+	schemaMap := make(map[string]Field, len(f.Schema))
+	for _, field := range f.Schema {
+		schemaMap[field.GetName()] = field
+	}
+	return schemaMap
+}
+
+func (f ObjectField) GetType() FieldType {
+	return FieldTypeObject
+}
+
+func (f ObjectField) GetDefault() any {
+	return map[string]any{}
+}
+
+func (f ObjectField) Validate() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	return validateSchema(f.Schema, func(field, msg string) meta.SchemaError {
+		return f.subTypeSchemaError("schema", field, msg)
+	})
+}
+
+func (f ObjectField) ValidateValue(value any) (any, error) {
+	val, ok := value.(map[string]any)
+	if !ok {
+		return value, f.schemaValueError("the value must be an object")
+	}
+	errs := []meta.SchemaError{}
+	schemaMap := f.getSchemaMap()
+	for fieldName, fieldValue := range val {
+		if field, ok := schemaMap[fieldName]; ok {
+			fieldValue, err := field.ValidateValue(fieldValue)
+			if err != nil {
+				if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+					schemaErr.PrependPath(f.GetName())
+					errs = append(errs, schemaErr)
+					continue
+				}
+				return nil, err
+			}
+			val[fieldName] = fieldValue
+		} else {
+			delete(val, fieldName)
+		}
+	}
+	if len(errs) > 0 {
+		return nil, multiSchemaError{errors: errs}
+	}
+	return val, nil
+}
+
+// Array Field
+
+type ArrayField struct {
+	BaseField
+	ItemType        FieldType `json:"item_type"`
+	ItemObjectShema []Field   `json:"object_schema,omitempty"` // for ItemType object only
+}
+
+func (f ArrayField) GetType() FieldType {
+	return FieldTypeArray
+}
+
+func (f ArrayField) GetDefault() any {
+	return []any{}
+}
+
+func (f ArrayField) Validate() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	if !f.ItemType.IsValidArraySubtype() {
+		return f.schemaFieldError("this array type is not supported")
+	}
+	if f.ItemObjectShema != nil && f.ItemType != FieldTypeObject {
+		return f.schemaFieldError("object schema is supported for item type object only")
+	}
+
+	return validateSchema(f.ItemObjectShema, func(field, msg string) meta.SchemaError {
+		return f.subTypeSchemaError("object_schema", field, msg)
+	})
+}
+
+func (f ArrayField) ValidateValue(value any) (any, error) {
+	val, ok := value.([]any)
+	if !ok {
+		return value, f.schemaValueError("the value must be an array")
+	}
+	var field Field
+	switch f.ItemType {
+	case FieldTypeString:
+		field = StringField{Name: "item", Mode: FieldModeRequired}
+	case FieldTypeNumber:
+		field = NumberField{Name: "item", Mode: FieldModeRequired}
+	case FieldTypeObject:
+		field = ObjectField{Name: "item", Mode: FieldModeRequired, Schema: f.ItemObjectShema}
+	default:
+		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
+	}
+	errs := []meta.SchemaError{}
+	for i, itemVal := range val {
+		itemVal, err := field.ValidateValue(itemVal)
+		if err == nil {
+			val[i] = itemVal
+			continue
+		}
+		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+			schemaErr.PrependPath(fmt.Sprintf("%s.%d", f.Name, i))
+			errs = append(errs, schemaErr)
+			continue
+		}
+		if multiErr, ok := errors.AsType[multiSchemaError](err); ok {
+			for _, serr := range multiErr.errors {
+				serr.PrependPath(fmt.Sprintf("%s.%d", f.Name, i))
+				errs = append(errs, serr)
+			}
+			continue
+		}
+		return nil, err
+	}
+	if len(errs) > 0 {
+		return nil, multiSchemaError{errors: errs}
+	}
+	return val, nil
+}
+
+func validateSchema(schema []Field, schemaErrFactory func(string, string) meta.SchemaError) error {
+	errs := []meta.SchemaError{}
+	for _, field := range schema {
+		if !field.GetType().IsValidObjSubtype() {
+			msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
+			errs = append(errs, schemaErrFactory(field.GetName(), msg))
+			continue
+		}
+		if err := field.Validate(); err != nil {
+			if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+				errs = append(errs, schemaErr)
+				continue
+			}
+			return err
+		}
+	}
+	if len(errs) > 0 {
+		return multiSchemaError{
+			errors: errs,
+		}
+	}
 	return nil
 }

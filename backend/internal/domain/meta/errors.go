@@ -20,11 +20,18 @@ const (
 // JSON schema validation error
 type SchemaError struct {
 	Message string `json:"message"`
-	Path    string `json:"path"` // slash-separated path to the field
+	Path    string `json:"path"`
 }
 
 func (e SchemaError) Error() string {
 	return fmt.Sprintf("%s: %s", e.Path, e.Message)
+}
+
+func (e *SchemaError) PrependPath(prefix string) {
+	if !strings.HasSuffix(prefix, ".") {
+		prefix += "."
+	}
+	e.Path = strings.Replace(e.Path, "$.", fmt.Sprintf("$.%s", prefix), 1)
 }
 
 type FieldError struct {

@@ -83,6 +83,10 @@ func (b *Block) validateValuesViaFields() error {
 			schemaErrors = append(schemaErrors, schemaError)
 			continue
 		}
+		if multiSchemaErr, ok := errors.AsType[multiSchemaError](err); ok {
+			schemaErrors = append(schemaErrors, multiSchemaErr.errors...)
+			continue
+		}
 		return fmt.Errorf("unexpected error during %s field validation: %w", bf.Field.GetName(), err)
 	}
 	if len(schemaErrors) > 0 {

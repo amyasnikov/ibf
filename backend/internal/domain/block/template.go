@@ -62,6 +62,10 @@ func (b *BlockTemplate) validateFields() error {
 				schemaErrors = append(schemaErrors, se)
 				continue
 			}
+			if mse, ok := errors.AsType[multiSchemaError](err); ok {
+				schemaErrors = append(schemaErrors, mse.errors...)
+				continue
+			}
 			return meta.NewFieldError(
 				field.GetName(),
 				fmt.Sprintf("unexpected error during fields validation: %v", err),

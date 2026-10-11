@@ -115,6 +115,10 @@ func unmarshalFieldByType(fieldType domainblock.FieldType, data []byte) (domainb
 		return unmarshalConcreteField[domainblock.ProviderField](data)
 	case domainblock.FieldTypeBlock:
 		return unmarshalConcreteField[domainblock.BlockField](data)
+	case domainblock.FieldTypeArray:
+		return unmarshalConcreteField[domainblock.ArrayField](data)
+	case domainblock.FieldTypeObject:
+		return unmarshalConcreteField[domainblock.ObjectField](data)
 	default:
 		panic(fmt.Sprintf("unsupported field type: %s", fieldType))
 	}
