@@ -112,7 +112,6 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 			t.Parallel()
 
 			field := BaseField{Name: tt.name}
-			assert.Equal(t, tt.wantValuePath, valuePath(tt.name))
 			assert.Equal(t, tt.wantValuePath, field.nameAsValuePath())
 			assert.Equal(t, tt.wantFieldPath, field.nameAsFieldPath())
 		})

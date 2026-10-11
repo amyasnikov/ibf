@@ -1,8 +1,10 @@
 package meta
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -19,19 +21,42 @@ const (
 
 // JSON schema validation error
 type SchemaError struct {
-	Message string `json:"message"`
-	Path    string `json:"path"`
+	Message  string
+	backPath []string
+}
+
+func NewSchemaError(message string, path ...string) SchemaError {
+	slices.Reverse(path)
+	return SchemaError{Message: message, backPath: path}
 }
 
 func (e SchemaError) Error() string {
-	return fmt.Sprintf("%s: %s", e.Path, e.Message)
+	return fmt.Sprintf("%s: %s", e.Path(), e.Message)
 }
 
-func (e *SchemaError) PrependPath(prefix string) {
-	if !strings.HasSuffix(prefix, ".") {
-		prefix += "."
+func (e *SchemaError) PrependPath(prefix ...string) {
+	for _, item := range slices.Backward(prefix) {
+		e.backPath = append(e.backPath, item)
 	}
-	e.Path = strings.Replace(e.Path, "$.", fmt.Sprintf("$.%s", prefix), 1)
+}
+
+func (e SchemaError) Path() string {
+	items := []string{"$"}
+	for _, item := range slices.Backward(e.backPath) {
+		items = append(items, item)
+	}
+	return strings.Join(items, ".")
+}
+
+func (e SchemaError) MarshalJSON() ([]byte, error) {
+	err := struct {
+		Message string `json:"message"`
+		Path    string `json:"path"`
+	}{
+		Message: e.Message,
+		Path:    e.Path(),
+	}
+	return json.Marshal(err)
 }
 
 type FieldError struct {

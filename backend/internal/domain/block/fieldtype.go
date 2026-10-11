@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -176,48 +177,45 @@ func (f BaseField) IsInternal() bool {
 }
 
 func (f BaseField) nameAsValuePath() string {
-	return valuePath(f.Name)
+	if fieldNameRegexp.MatchString(f.Name) {
+		return f.Name
+	}
+	quotedName, _ := json.Marshal(f.Name)
+	return fmt.Sprintf(`[%s]`, quotedName)
 }
 
 func (f BaseField) nameAsFieldPath() string {
-	return fmt.Sprintf("$.[?(@.name == '%s')]", f.Name)
+	return fmt.Sprintf("[?(@.name == '%s')]", f.Name)
 }
 
 func (f BaseField) validateName() error {
 	if f.Name == "" {
-		return meta.SchemaError{
-			Path:    "$",
-			Message: "name is required for a field",
-		}
+		return meta.NewSchemaError("name is required for a field")
 	}
 	if !fieldNameRegexp.MatchString(f.Name) {
-		return meta.SchemaError{
-			Path:    f.nameAsFieldPath(),
-			Message: "name must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
-		}
+		return meta.NewSchemaError(
+			"name must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
+			f.nameAsFieldPath(),
+		)
 	}
 	return nil
 }
 
 func (f BaseField) schemaValueError(message string) meta.SchemaError {
-	return meta.SchemaError{
-		Path:    f.nameAsValuePath(),
-		Message: message,
-	}
+	return meta.NewSchemaError(message, f.nameAsValuePath())
 }
 
 func (f BaseField) schemaFieldError(message string) meta.SchemaError {
-	return meta.SchemaError{
-		Path:    f.nameAsFieldPath(),
-		Message: message,
-	}
+	return meta.NewSchemaError(message, f.nameAsFieldPath())
 }
 
 func (f BaseField) subTypeSchemaError(shemaField, fieldName, message string) meta.SchemaError {
-	return meta.SchemaError{
-		Message: message,
-		Path:    fmt.Sprintf("$.[?(@.name == '%s')].%s.[?(@.name == '%s')]", shemaField, f.Name, fieldName),
-	}
+	return meta.NewSchemaError(
+		message,
+		fmt.Sprintf("[?(@.name == '%s')]", shemaField),
+		f.nameAsValuePath(),
+		fmt.Sprintf("[?(@.name == '%s')]", fieldName),
+	)
 }
 
 // String field
@@ -628,34 +626,22 @@ func validateForeignKey(field BaseField, value any, path string) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if field.IsRequired() {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "field is required",
-			}
+			return nil, meta.NewSchemaError("field is required", path)
 		}
 		return nil, nil
 	case int64:
 		if v <= 0 {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "value must be a positive integer",
-			}
+			return nil, meta.NewSchemaError("value must be a positive integer", path)
 		}
 		return value, nil
 	case json.Number:
 		id, err := v.Int64()
 		if err != nil || id <= 0 {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "value must be a positive integer",
-			}
+			return nil, meta.NewSchemaError("value must be a positive integer", path)
 		}
 		return id, nil
 	default:
-		return nil, meta.SchemaError{
-			Path:    path,
-			Message: "value must be a positive integer",
-		}
+		return nil, meta.NewSchemaError("value must be a positive integer", path)
 	}
 }
 
@@ -780,13 +766,13 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 			continue
 		}
 		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-			schemaErr.PrependPath(fmt.Sprintf("%s.%d", f.Name, i))
+			schemaErr.PrependPath(f.Name, strconv.Itoa(i))
 			errs = append(errs, schemaErr)
 			continue
 		}
 		if multiErr, ok := errors.AsType[multiSchemaError](err); ok {
 			for _, serr := range multiErr.errors {
-				serr.PrependPath(fmt.Sprintf("%s.%d", f.Name, i))
+				serr.PrependPath(f.Name, strconv.Itoa(i))
 				errs = append(errs, serr)
 			}
 			continue
