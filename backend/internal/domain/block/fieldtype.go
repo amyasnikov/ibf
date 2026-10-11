@@ -695,30 +695,6 @@ func (f ObjectField) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func (f *ObjectField) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		BaseField
-		Schema []json.RawMessage `json:"schema"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	f.BaseField = raw.BaseField
-	if raw.Schema == nil {
-		return nil
-	}
-	schema := make([]Field, 0, len(raw.Schema))
-	for _, rawField := range raw.Schema {
-		field, err := UnmarshalField(rawField)
-		if err != nil {
-			return err
-		}
-		schema = append(schema, field)
-	}
-	f.Schema = schema
-	return nil
-}
-
 func (f ObjectField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
@@ -789,32 +765,6 @@ func (f ArrayField) MarshalJSON() ([]byte, error) {
 		ItemObjectShema: f.ItemObjectShema,
 		Type:            f.GetType(),
 	})
-}
-
-func (f *ArrayField) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		BaseField
-		ItemType        FieldType         `json:"item_type"`
-		ItemObjectShema []json.RawMessage `json:"object_schema,omitempty"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	f.BaseField = raw.BaseField
-	f.ItemType = raw.ItemType
-	if raw.ItemObjectShema == nil {
-		return nil
-	}
-	schema := make([]Field, 0, len(raw.ItemObjectShema))
-	for _, rawField := range raw.ItemObjectShema {
-		field, err := UnmarshalField(rawField)
-		if err != nil {
-			return err
-		}
-		schema = append(schema, field)
-	}
-	f.ItemObjectShema = schema
-	return nil
 }
 
 func (f ArrayField) Validate() error {

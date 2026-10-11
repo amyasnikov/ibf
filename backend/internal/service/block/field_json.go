@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
@@ -55,7 +56,7 @@ func unmarshalFieldPayloads(rawFields []json.RawMessage) ([]domainblock.Field, [
 	fields := make([]domainblock.Field, 0, len(rawFields))
 	schemaErrors := []meta.SchemaError{}
 	for i, rawField := range rawFields {
-		field, err := domainblock.UnmarshalField(rawField)
+		field, err := UnmarshalField(rawField)
 		if err != nil {
 			schemaError, ok := errors.AsType[meta.SchemaError](err)
 			if !ok {
@@ -67,6 +68,108 @@ func unmarshalFieldPayloads(rawFields []json.RawMessage) ([]domainblock.Field, [
 		fields = append(fields, field)
 	}
 	return fields, schemaErrors, nil
+}
+
+func UnmarshalField(data []byte) (domainblock.Field, error) {
+	fieldType, err := unmarshalFieldType(data)
+	if err != nil {
+		return nil, err
+	}
+	return unmarshalFieldByType(fieldType, data)
+}
+
+func unmarshalFieldType(data []byte) (domainblock.FieldType, error) {
+	var header struct {
+		Type domainblock.FieldType `json:"type"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return "", err
+	}
+	if header.Type == "" {
+		return "", meta.NewSchemaError("type is required for a field", "type")
+	}
+	if !header.Type.IsValid() {
+		return "", meta.NewSchemaError("invalid field type", "type")
+	}
+	return header.Type, nil
+}
+
+func unmarshalFieldByType(fieldType domainblock.FieldType, data []byte) (domainblock.Field, error) {
+	switch fieldType {
+	case domainblock.FieldTypeString:
+		return unmarshalConcreteField[domainblock.StringField](data)
+	case domainblock.FieldTypeNumber:
+		return unmarshalConcreteField[domainblock.NumberField](data)
+	case domainblock.FieldTypeBoolean:
+		return unmarshalConcreteField[domainblock.BooleanField](data)
+	case domainblock.FieldTypeProvider:
+		return unmarshalConcreteField[domainblock.ProviderField](data)
+	case domainblock.FieldTypeBlock:
+		return unmarshalConcreteField[domainblock.BlockField](data)
+	case domainblock.FieldTypeArray:
+		return unmarshalArrayField(data)
+	case domainblock.FieldTypeObject:
+		return unmarshalObjectField(data)
+	default:
+		panic(fmt.Sprintf("unsupported field type: %s", fieldType))
+	}
+}
+
+func unmarshalObjectField(data []byte) (domainblock.Field, error) {
+	var raw struct {
+		domainblock.BaseField
+		Schema []json.RawMessage `json:"schema"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	var schema []domainblock.Field
+	if raw.Schema != nil {
+		schema = make([]domainblock.Field, 0, len(raw.Schema))
+		for _, rawField := range raw.Schema {
+			field, err := UnmarshalField(rawField)
+			if err != nil {
+				return nil, err
+			}
+			schema = append(schema, field)
+		}
+	}
+	return domainblock.ObjectField{BaseField: raw.BaseField, Schema: schema}, nil
+}
+
+func unmarshalArrayField(data []byte) (domainblock.Field, error) {
+	var raw struct {
+		domainblock.BaseField
+		ItemType        domainblock.FieldType `json:"item_type"`
+		ItemObjectShema []json.RawMessage     `json:"object_schema,omitempty"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	var schema []domainblock.Field
+	if raw.ItemObjectShema != nil {
+		schema = make([]domainblock.Field, 0, len(raw.ItemObjectShema))
+		for _, rawField := range raw.ItemObjectShema {
+			field, err := UnmarshalField(rawField)
+			if err != nil {
+				return nil, err
+			}
+			schema = append(schema, field)
+		}
+	}
+	return domainblock.ArrayField{
+		BaseField:       raw.BaseField,
+		ItemType:        raw.ItemType,
+		ItemObjectShema: schema,
+	}, nil
+}
+
+func unmarshalConcreteField[T domainblock.Field](data []byte) (domainblock.Field, error) {
+	var field T
+	if err := json.Unmarshal(data, &field); err != nil {
+		return nil, err
+	}
+	return field, nil
 }
 
 func indexedFieldSchemaError(index int, schemaError meta.SchemaError) meta.SchemaError {
