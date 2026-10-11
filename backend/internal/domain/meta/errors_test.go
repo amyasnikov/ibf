@@ -1,11 +1,71 @@
 package meta
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func TestSchemaErrorPath(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  SchemaError
+		want string
+	}{
+		{name: "no path", err: NewSchemaError("msg"), want: "$"},
+		{name: "single segment", err: NewSchemaError("msg", "region"), want: "$.region"},
+		{name: "multiple segments", err: NewSchemaError("msg", "config", "region"), want: "$.config.region"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.err.Path())
+			assert.Equal(t, tt.want+": msg", tt.err.Error())
+		})
+	}
+}
+
+func TestSchemaErrorPrependPath(t *testing.T) {
+	t.Parallel()
+
+	err := NewSchemaError("msg", "region")
+	err.PrependPath("config", "0")
+	assert.Equal(t, "$.config.0.region", err.Path())
+
+	err = NewSchemaError("msg")
+	err.PrependPath("config")
+	assert.Equal(t, "$.config", err.Path())
+}
+
+func TestSchemaErrorDropFirstPathSegment(t *testing.T) {
+	t.Parallel()
+
+	err := NewSchemaError("msg", "item", "region")
+	err.DropFirstPathSegment()
+	assert.Equal(t, "$.region", err.Path())
+
+	err = NewSchemaError("msg", "item")
+	err.DropFirstPathSegment()
+	assert.Equal(t, "$", err.Path())
+
+	err = NewSchemaError("msg")
+	err.DropFirstPathSegment()
+	assert.Equal(t, "$", err.Path())
+}
+
+func TestSchemaErrorMarshalJSON(t *testing.T) {
+	t.Parallel()
+
+	data, err := json.Marshal(NewSchemaError("value must be a string", "region"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"message":"value must be a string","path":"$.region"}`, string(data))
+}
 
 func TestFieldError(t *testing.T) {
 	t.Parallel()
@@ -20,8 +80,8 @@ func TestFieldErrorWithSchemaErrors(t *testing.T) {
 	t.Parallel()
 
 	err := NewFieldSchemaError("values", []SchemaError{
-		{Path: "$.region", Message: "field is required"},
-		{Path: "$.count", Message: "value must be a number"},
+		NewSchemaError("field is required", "region"),
+		NewSchemaError("value must be a number", "count"),
 	})
 	assert.Equal(
 		t,
@@ -32,8 +92,8 @@ func TestFieldErrorWithSchemaErrors(t *testing.T) {
 	assert.Equal(t, "values", err.FieldName)
 	assert.Equal(t, "invalid schema", err.ErrorMessage)
 	assert.Equal(t, []SchemaError{
-		{Path: "$.region", Message: "field is required"},
-		{Path: "$.count", Message: "value must be a number"},
+		NewSchemaError("field is required", "region"),
+		NewSchemaError("value must be a number", "count"),
 	}, err.SchemaErrors)
 }
 

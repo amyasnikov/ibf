@@ -40,6 +40,15 @@ func (e *SchemaError) PrependPath(prefix ...string) {
 	}
 }
 
+// DropFirstPathSegment removes the first segment from the path.
+// Useful when re-rooting a sub-error under a new parent, e.g. when the
+// error's own field name segment is not part of the re-rooted path.
+func (e *SchemaError) DropFirstPathSegment() {
+	if len(e.backPath) > 0 {
+		e.backPath = e.backPath[:len(e.backPath)-1]
+	}
+}
+
 func (e SchemaError) Path() string {
 	items := []string{"$"}
 	for _, item := range slices.Backward(e.backPath) {

@@ -41,7 +41,7 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 		var found bool
 		for _, e := range got {
 			msg := strings.ToLower(e.Message)
-			if e.Path == "" && (strings.Contains(msg, "name") || strings.Contains(msg, "required")) {
+			if e.Path() == "$" && (strings.Contains(msg, "name") || strings.Contains(msg, "required")) {
 				found = true
 				break
 			}
@@ -56,7 +56,7 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 		require.NotEmpty(t, got)
 		var pathMatch bool
 		for _, e := range got {
-			if e.Path == "/name" {
+			if e.Path() == "$.name" {
 				pathMatch = true
 				break
 			}

@@ -31,7 +31,13 @@ const (
 
 func (t FieldType) IsValid() bool {
 	switch t {
-	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean, FieldTypeProvider, FieldTypeBlock:
+	case FieldTypeString,
+		FieldTypeNumber,
+		FieldTypeBoolean,
+		FieldTypeObject,
+		FieldTypeArray,
+		FieldTypeProvider,
+		FieldTypeBlock:
 		return true
 	default:
 		return false
@@ -185,7 +191,11 @@ func (f BaseField) nameAsValuePath() string {
 }
 
 func (f BaseField) nameAsFieldPath() string {
-	return fmt.Sprintf("[?(@.name == '%s')]", f.Name)
+	return nameFieldPath(f.Name)
+}
+
+func nameFieldPath(name string) string {
+	return fmt.Sprintf("[?(@.name == '%s')]", name)
 }
 
 func (f BaseField) validateName() error {
@@ -209,13 +219,14 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 	return meta.NewSchemaError(message, f.nameAsFieldPath())
 }
 
-func (f BaseField) subTypeSchemaError(shemaField, fieldName, message string) meta.SchemaError {
-	return meta.NewSchemaError(
-		message,
-		fmt.Sprintf("[?(@.name == '%s')]", shemaField),
+// schemaPathPrefix returns the path segments that locate this field's
+// sub-schema inside the form_fields JSON array,
+// e.g. $. [?(@.name == 'schema')].config
+func (f BaseField) schemaPathPrefix(schemaField string) []string {
+	return []string{
+		fmt.Sprintf("[?(@.name == '%s')]", schemaField),
 		f.nameAsValuePath(),
-		fmt.Sprintf("[?(@.name == '%s')]", fieldName),
-	)
+	}
 }
 
 // String field
@@ -672,16 +683,56 @@ func (f ObjectField) GetDefault() any {
 	return map[string]any{}
 }
 
+func (f ObjectField) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		BaseField
+		Schema []Field   `json:"schema"`
+		Type   FieldType `json:"type"`
+	}{
+		BaseField: f.BaseField,
+		Schema:    f.Schema,
+		Type:      f.GetType(),
+	})
+}
+
+func (f *ObjectField) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		BaseField
+		Schema []json.RawMessage `json:"schema"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	f.BaseField = raw.BaseField
+	if raw.Schema == nil {
+		return nil
+	}
+	schema := make([]Field, 0, len(raw.Schema))
+	for _, rawField := range raw.Schema {
+		field, err := UnmarshalField(rawField)
+		if err != nil {
+			return err
+		}
+		schema = append(schema, field)
+	}
+	f.Schema = schema
+	return nil
+}
+
 func (f ObjectField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
-	return validateSchema(f.Schema, func(field, msg string) meta.SchemaError {
-		return f.subTypeSchemaError("schema", field, msg)
-	})
+	return validateSchema(f.Schema, f.schemaPathPrefix("schema"))
 }
 
 func (f ObjectField) ValidateValue(value any) (any, error) {
+	if value == nil {
+		if f.IsRequired() {
+			return nil, f.schemaValueError("field is required")
+		}
+		return nil, nil
+	}
 	val, ok := value.(map[string]any)
 	if !ok {
 		return value, f.schemaValueError("the value must be an object")
@@ -726,6 +777,46 @@ func (f ArrayField) GetDefault() any {
 	return []any{}
 }
 
+func (f ArrayField) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		BaseField
+		ItemType        FieldType `json:"item_type"`
+		ItemObjectShema []Field   `json:"object_schema,omitempty"`
+		Type            FieldType `json:"type"`
+	}{
+		BaseField:       f.BaseField,
+		ItemType:        f.ItemType,
+		ItemObjectShema: f.ItemObjectShema,
+		Type:            f.GetType(),
+	})
+}
+
+func (f *ArrayField) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		BaseField
+		ItemType        FieldType         `json:"item_type"`
+		ItemObjectShema []json.RawMessage `json:"object_schema,omitempty"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	f.BaseField = raw.BaseField
+	f.ItemType = raw.ItemType
+	if raw.ItemObjectShema == nil {
+		return nil
+	}
+	schema := make([]Field, 0, len(raw.ItemObjectShema))
+	for _, rawField := range raw.ItemObjectShema {
+		field, err := UnmarshalField(rawField)
+		if err != nil {
+			return err
+		}
+		schema = append(schema, field)
+	}
+	f.ItemObjectShema = schema
+	return nil
+}
+
 func (f ArrayField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
@@ -737,12 +828,16 @@ func (f ArrayField) Validate() error {
 		return f.schemaFieldError("object schema is supported for item type object only")
 	}
 
-	return validateSchema(f.ItemObjectShema, func(field, msg string) meta.SchemaError {
-		return f.subTypeSchemaError("object_schema", field, msg)
-	})
+	return validateSchema(f.ItemObjectShema, f.schemaPathPrefix("object_schema"))
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {
+	if value == nil {
+		if f.IsRequired() {
+			return nil, f.schemaValueError("field is required")
+		}
+		return nil, nil
+	}
 	val, ok := value.([]any)
 	if !ok {
 		return value, f.schemaValueError("the value must be an array")
@@ -766,12 +861,14 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 			continue
 		}
 		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+			schemaErr.DropFirstPathSegment()
 			schemaErr.PrependPath(f.Name, strconv.Itoa(i))
 			errs = append(errs, schemaErr)
 			continue
 		}
 		if multiErr, ok := errors.AsType[multiSchemaError](err); ok {
 			for _, serr := range multiErr.errors {
+				serr.DropFirstPathSegment()
 				serr.PrependPath(f.Name, strconv.Itoa(i))
 				errs = append(errs, serr)
 			}
@@ -785,21 +882,25 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 	return val, nil
 }
 
-func validateSchema(schema []Field, schemaErrFactory func(string, string) meta.SchemaError) error {
+func validateSchema(schema []Field, parentPath []string) error {
 	errs := []meta.SchemaError{}
 	for _, field := range schema {
+		var err error
 		if !field.GetType().IsValidObjSubtype() {
 			msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
-			errs = append(errs, schemaErrFactory(field.GetName(), msg))
+			err = meta.NewSchemaError(msg, nameFieldPath(field.GetName()))
+		} else {
+			err = field.Validate()
+		}
+		if err == nil {
 			continue
 		}
-		if err := field.Validate(); err != nil {
-			if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-				errs = append(errs, schemaErr)
-				continue
-			}
-			return err
+		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+			schemaErr.PrependPath(parentPath...)
+			errs = append(errs, schemaErr)
+			continue
 		}
+		return err
 	}
 	if len(errs) > 0 {
 		return multiSchemaError{

@@ -2,9 +2,13 @@ package block
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 func TestFieldType(t *testing.T) {
@@ -18,6 +22,8 @@ func TestFieldType(t *testing.T) {
 		{fieldType: FieldTypeString, wantValid: true, wantText: "string"},
 		{fieldType: FieldTypeNumber, wantValid: true, wantText: "number"},
 		{fieldType: FieldTypeBoolean, wantValid: true, wantText: "boolean"},
+		{fieldType: FieldTypeObject, wantValid: true, wantText: "object"},
+		{fieldType: FieldTypeArray, wantValid: true, wantText: "array"},
 		{fieldType: FieldTypeProvider, wantValid: true, wantText: "provider"},
 		{fieldType: FieldTypeBlock, wantValid: true, wantText: "block"},
 		{fieldType: FieldType("unknown"), wantValid: false, wantText: "unknown"},
@@ -39,6 +45,14 @@ func TestParseFieldType(t *testing.T) {
 	fieldType, err := ParseFieldType("string")
 	assert.NoError(t, err)
 	assert.Equal(t, FieldTypeString, fieldType)
+
+	fieldType, err = ParseFieldType("object")
+	assert.NoError(t, err)
+	assert.Equal(t, FieldTypeObject, fieldType)
+
+	fieldType, err = ParseFieldType("array")
+	assert.NoError(t, err)
+	assert.Equal(t, FieldTypeArray, fieldType)
 
 	_, err = ParseFieldType("nope")
 	assert.ErrorContains(t, err, "invalid field type")
@@ -100,11 +114,11 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 		wantValuePath string
 		wantFieldPath string
 	}{
-		{name: "region", wantValuePath: "$.region", wantFieldPath: "$.[?(@.name == 'region')]"},
-		{name: "_region1", wantValuePath: "$._region1", wantFieldPath: "$.[?(@.name == '_region1')]"},
-		{name: "region name", wantValuePath: `$["region name"]`, wantFieldPath: "$.[?(@.name == 'region name')]"},
-		{name: "region-name", wantValuePath: `$["region-name"]`, wantFieldPath: "$.[?(@.name == 'region-name')]"},
-		{name: `region"name`, wantValuePath: `$["region\"name"]`, wantFieldPath: `$.[?(@.name == 'region"name')]`},
+		{name: "region", wantValuePath: "region", wantFieldPath: "[?(@.name == 'region')]"},
+		{name: "_region1", wantValuePath: "_region1", wantFieldPath: "[?(@.name == '_region1')]"},
+		{name: "region name", wantValuePath: `["region name"]`, wantFieldPath: "[?(@.name == 'region name')]"},
+		{name: "region-name", wantValuePath: `["region-name"]`, wantFieldPath: "[?(@.name == 'region-name')]"},
+		{name: `region"name`, wantValuePath: `["region\"name"]`, wantFieldPath: `[?(@.name == 'region"name')]`},
 	}
 
 	for _, tt := range tests {
@@ -938,5 +952,337 @@ func TestBlockFieldValidateValue(t *testing.T) {
 			}
 			assert.ErrorContains(t, err, tt.wantErrText)
 		})
+	}
+}
+
+func TestObjectFieldGetTypeAndGetDefault(t *testing.T) {
+	t.Parallel()
+
+	field := ObjectField{BaseField: BaseField{Name: "config", Mode: FieldModeOptional}}
+	assert.Equal(t, FieldTypeObject, field.GetType())
+	assert.Equal(t, map[string]any{}, field.GetDefault())
+}
+
+func assertSchemaErrorPath(t *testing.T, err error, wantPath string) {
+	t.Helper()
+	assert.Equal(t, wantPath, requireSchemaError(t, err).Path())
+}
+
+// requireSchemaError unwraps a single SchemaError from err, which may be
+// either a bare meta.SchemaError or a multiSchemaError with one entry.
+func requireSchemaError(t *testing.T, err error) meta.SchemaError {
+	t.Helper()
+	if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+		return schemaErr
+	}
+	multiErr, ok := errors.AsType[multiSchemaError](err)
+	require.True(t, ok, "expected SchemaError or multiSchemaError, got %v", err)
+	require.Len(t, multiErr.errors, 1)
+	return multiErr.errors[0]
+}
+
+func TestObjectFieldValidate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("valid", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config", Mode: FieldModeOptional},
+			Schema: []Field{
+				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+				NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional}},
+			},
+		}
+		assert.NoError(t, field.Validate())
+	})
+
+	t.Run("sub-field of invalid type", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config"},
+			Schema: []Field{
+				ProviderField{BaseField: BaseField{Name: "cloud", Mode: FieldModeRequired}, ProviderTypeID: 1},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'schema')].config.[?(@.name == 'cloud')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "field of type provider cannot be a part of Object Field", multiErr.errors[0].Message)
+	})
+
+	t.Run("sub-field with invalid name", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config"},
+			Schema: []Field{
+				StringField{BaseField: BaseField{Name: "bad-name"}},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'schema')].config.[?(@.name == 'bad-name')]",
+			multiErr.errors[0].Path(),
+		)
+	})
+}
+
+func TestObjectFieldValidateValue(t *testing.T) {
+	t.Parallel()
+
+	field := ObjectField{
+		BaseField: BaseField{Name: "config", Mode: FieldModeRequired},
+		Schema: []Field{
+			StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+			NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional}},
+		},
+	}
+
+	t.Run("valid", func(t *testing.T) {
+		t.Parallel()
+		got, err := field.ValidateValue(map[string]any{
+			"region":   "eu-central-1",
+			"replicas": 3,
+			"unknown":  "dropped",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{
+			"region":   "eu-central-1",
+			"replicas": float64(3),
+		}, got)
+	})
+
+	t.Run("required nil", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue(nil)
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.config")
+		assert.ErrorContains(t, err, "field is required")
+	})
+
+	t.Run("optional nil", func(t *testing.T) {
+		t.Parallel()
+		optionalField := field
+		optionalField.Mode = FieldModeOptional
+		got, err := optionalField.ValidateValue(nil)
+		assert.NoError(t, err)
+		assert.Nil(t, got)
+	})
+
+	t.Run("wrong type", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue("config")
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.config")
+		assert.ErrorContains(t, err, "the value must be an object")
+	})
+
+	t.Run("sub-field error", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue(map[string]any{"region": 1})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.config.region")
+		assert.ErrorContains(t, err, "value must be a string")
+	})
+
+	t.Run("multiple sub-field errors", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue(map[string]any{"region": 1, "replicas": "x"})
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 2)
+		paths := []string{multiErr.errors[0].Path(), multiErr.errors[1].Path()}
+		assert.ElementsMatch(t, []string{"$.config.region", "$.config.replicas"}, paths)
+	})
+}
+
+func TestArrayFieldGetTypeAndGetDefault(t *testing.T) {
+	t.Parallel()
+
+	field := ArrayField{BaseField: BaseField{Name: "tags", Mode: FieldModeOptional}}
+	assert.Equal(t, FieldTypeArray, field.GetType())
+	assert.Equal(t, []any{}, field.GetDefault())
+}
+
+func TestArrayFieldValidate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("valid string items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{BaseField: BaseField{Name: "tags"}, ItemType: FieldTypeString}
+		assert.NoError(t, field.Validate())
+	})
+
+	t.Run("valid number items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{BaseField: BaseField{Name: "replicas"}, ItemType: FieldTypeNumber}
+		assert.NoError(t, field.Validate())
+	})
+
+	t.Run("valid object items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "instances"},
+			ItemType:  FieldTypeObject,
+			ItemObjectShema: []Field{
+				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+			},
+		}
+		assert.NoError(t, field.Validate())
+	})
+
+	t.Run("unsupported item type", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{BaseField: BaseField{Name: "tags"}, ItemType: FieldTypeBoolean}
+		err := field.Validate()
+		assert.ErrorContains(t, err, "this array type is not supported")
+	})
+
+	t.Run("object schema with non-object item type", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField:       BaseField{Name: "tags"},
+			ItemType:        FieldTypeString,
+			ItemObjectShema: []Field{StringField{BaseField: BaseField{Name: "name"}}},
+		}
+		err := field.Validate()
+		assert.ErrorContains(t, err, "object schema is supported for item type object only")
+	})
+
+	t.Run("sub-field of invalid type in object schema", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "instances"},
+			ItemType:  FieldTypeObject,
+			ItemObjectShema: []Field{
+				BlockField{
+					BaseField:       BaseField{Name: "net", Mode: FieldModeRequired},
+					BlockTemplateID: 1,
+					BlockAccessor:   "vpc",
+				},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'object_schema')].instances.[?(@.name == 'net')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "field of type block cannot be a part of Object Field", multiErr.errors[0].Message)
+	})
+}
+
+func TestArrayFieldValidateValue(t *testing.T) {
+	t.Parallel()
+
+	stringField := ArrayField{
+		BaseField: BaseField{Name: "tags", Mode: FieldModeRequired},
+		ItemType:  FieldTypeString,
+	}
+
+	t.Run("valid string items", func(t *testing.T) {
+		t.Parallel()
+		got, err := stringField.ValidateValue([]any{"a", "b"})
+		require.NoError(t, err)
+		assert.Equal(t, []any{"a", "b"}, got)
+	})
+
+	t.Run("required nil", func(t *testing.T) {
+		t.Parallel()
+		_, err := stringField.ValidateValue(nil)
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.tags")
+		assert.ErrorContains(t, err, "field is required")
+	})
+
+	t.Run("optional nil", func(t *testing.T) {
+		t.Parallel()
+		optionalField := stringField
+		optionalField.Mode = FieldModeOptional
+		got, err := optionalField.ValidateValue(nil)
+		assert.NoError(t, err)
+		assert.Nil(t, got)
+	})
+
+	t.Run("wrong type", func(t *testing.T) {
+		t.Parallel()
+		_, err := stringField.ValidateValue("tags")
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.tags")
+		assert.ErrorContains(t, err, "the value must be an array")
+	})
+
+	t.Run("wrong item type", func(t *testing.T) {
+		t.Parallel()
+		_, err := stringField.ValidateValue([]any{"a", 1})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.tags.1")
+		assert.ErrorContains(t, err, "value must be a string")
+	})
+
+	t.Run("multiple item errors", func(t *testing.T) {
+		t.Parallel()
+		_, err := stringField.ValidateValue([]any{"", 1})
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 2)
+		assert.Equal(t, "$.tags.0", multiErr.errors[0].Path())
+		assert.Equal(t, "$.tags.1", multiErr.errors[1].Path())
+	})
+
+	t.Run("valid number items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired},
+			ItemType:  FieldTypeNumber,
+		}
+		got, err := field.ValidateValue([]any{1, 2.5})
+		require.NoError(t, err)
+		assert.Equal(t, []any{float64(1), 2.5}, got)
+	})
+
+	t.Run("valid object items", func(t *testing.T) {
+		t.Parallel()
+		field := objectItemsField()
+		got, err := field.ValidateValue([]any{
+			map[string]any{"name": "a"},
+			map[string]any{"name": "b", "unknown": "dropped"},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []any{
+			map[string]any{"name": "a"},
+			map[string]any{"name": "b"},
+		}, got)
+	})
+
+	t.Run("object item sub-field error", func(t *testing.T) {
+		t.Parallel()
+		field := objectItemsField()
+		_, err := field.ValidateValue([]any{map[string]any{"name": 1}})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.instances.0.name")
+		assert.ErrorContains(t, err, "value must be a string")
+	})
+}
+
+func objectItemsField() ArrayField {
+	return ArrayField{
+		BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
+		ItemType:  FieldTypeObject,
+		ItemObjectShema: []Field{
+			StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+		},
 	}
 }

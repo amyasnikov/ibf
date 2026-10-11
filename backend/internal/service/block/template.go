@@ -274,10 +274,9 @@ func (s *BlockTemplateService) validate(
 	fillErrors := func(ids mapset.Set[int64], entity string, parentEntity string, parentID int64) {
 		missing := ids.ToSlice()
 		slices.Sort(missing)
-		schemaErrors = append(schemaErrors, meta.SchemaError{
-			Message: fmt.Sprintf("%s not found under the parent %s (%d): %v", entity, parentEntity, parentID, missing),
-			Path:    "$",
-		})
+		schemaErrors = append(schemaErrors, meta.NewSchemaError(
+			fmt.Sprintf("%s not found under the parent %s (%d): %v", entity, parentEntity, parentID, missing),
+		))
 	}
 	providerTypeIDs := mapset.NewSet[int64]()
 	blockTemplateIDs := mapset.NewSet[int64]()
@@ -346,10 +345,7 @@ func (s *BlockTemplateService) checkCircularDependencies(
 	ids := circularIDs.ToSlice()
 	slices.Sort(ids)
 	return meta.NewFieldSchemaError("form_fields", []meta.SchemaError{
-		{
-			Message: fmt.Sprintf("circular dependency detected through block templates: %v", ids),
-			Path:    "$",
-		},
+		meta.NewSchemaError(fmt.Sprintf("circular dependency detected through block templates: %v", ids)),
 	}).AsValidationError("BlockTemplate")
 }
 
