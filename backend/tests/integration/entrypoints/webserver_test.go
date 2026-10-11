@@ -1,6 +1,6 @@
 //go:build integration
 
-package entrypoints
+package entrypoints_test
 
 import (
 	"context"

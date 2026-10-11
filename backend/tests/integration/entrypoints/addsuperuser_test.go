@@ -1,6 +1,6 @@
 //go:build integration
 
-package entrypoints
+package entrypoints_test
 
 import (
 	"errors"
@@ -25,10 +25,10 @@ func (s *AddSuperuserSuite) SetupTest() {
 
 func (s *AddSuperuserSuite) TestRunCreatesSuperuser() {
 	cfg := entrypoints.AddSuperuserConfig{
-		DBString: s.DBURL,
-		Username: "admin",
-		Email:    "admin@test.com",
-		Password: "securepassword123",
+		DBString:    s.DBURL,
+		GetUsername: func() string { return "admin" },
+		GetEmail:    func() string { return "admin@test.com" },
+		GetPassword: func() string { return "securepassword123" },
 	}
 	err := cfg.Run(s.Ctx)
 	s.Require().NoError(err)
@@ -45,19 +45,19 @@ func (s *AddSuperuserSuite) TestRunCreatesSuperuser() {
 
 func (s *AddSuperuserSuite) TestRunDuplicateUsernameReturnsError() {
 	cfg := entrypoints.AddSuperuserConfig{
-		DBString: s.DBURL,
-		Username: "admin",
-		Email:    "admin@test.com",
-		Password: "securepassword123",
+		DBString:    s.DBURL,
+		GetUsername: func() string { return "admin" },
+		GetEmail:    func() string { return "admin@test.com" },
+		GetPassword: func() string { return "securepassword123" },
 	}
 	err := cfg.Run(s.Ctx)
 	s.Require().NoError(err)
 
 	cfgDup := entrypoints.AddSuperuserConfig{
-		DBString: s.DBURL,
-		Username: "admin",
-		Email:    "other@test.com",
-		Password: "securepassword123",
+		DBString:    s.DBURL,
+		GetUsername: func() string { return "admin" },
+		GetEmail:    func() string { return "other@test.com" },
+		GetPassword: func() string { return "securepassword123" },
 	}
 	err = cfgDup.Run(s.Ctx)
 	s.Require().Error(err)
