@@ -219,13 +219,10 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 	return meta.NewSchemaError(message, f.nameAsFieldPath())
 }
 
-// schemaPathPrefix returns the path segments that locate this field's
-// sub-schema inside the form_fields JSON array,
-// e.g. $. [?(@.name == 'schema')].config
 func (f BaseField) schemaPathPrefix(schemaField string) []string {
 	return []string{
-		fmt.Sprintf("[?(@.name == '%s')]", schemaField),
-		f.nameAsValuePath(),
+		f.nameAsFieldPath(),
+		schemaField,
 	}
 }
 

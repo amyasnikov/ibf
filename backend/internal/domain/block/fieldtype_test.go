@@ -1010,7 +1010,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'schema')].config.[?(@.name == 'cloud')]",
+			"$.[?(@.name == 'config')].schema.[?(@.name == 'cloud')]",
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "field of type provider cannot be a part of Object Field", multiErr.errors[0].Message)
@@ -1030,7 +1030,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'schema')].config.[?(@.name == 'bad-name')]",
+			"$.[?(@.name == 'config')].schema.[?(@.name == 'bad-name')]",
 			multiErr.errors[0].Path(),
 		)
 	})
@@ -1177,7 +1177,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'object_schema')].instances.[?(@.name == 'net')]",
+			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'net')]",
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "field of type block cannot be a part of Object Field", multiErr.errors[0].Message)
