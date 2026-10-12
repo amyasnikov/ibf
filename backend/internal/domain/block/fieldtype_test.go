@@ -960,7 +960,7 @@ func TestObjectFieldGetTypeAndGetDefault(t *testing.T) {
 
 	field := ObjectField{BaseField: BaseField{Name: "config", Mode: FieldModeOptional}}
 	assert.Equal(t, FieldTypeObject, field.GetType())
-	assert.Equal(t, map[string]any{}, field.GetDefault())
+	assert.Nil(t, field.GetDefault())
 }
 
 func assertSchemaErrorPath(t *testing.T, err error, wantPath string) {
@@ -1165,7 +1165,7 @@ func TestArrayFieldGetTypeAndGetDefault(t *testing.T) {
 
 	field := ArrayField{BaseField: BaseField{Name: "tags", Mode: FieldModeOptional}}
 	assert.Equal(t, FieldTypeArray, field.GetType())
-	assert.Equal(t, []any{}, field.GetDefault())
+	assert.Nil(t, field.GetDefault())
 }
 
 func TestArrayFieldValidate(t *testing.T) {

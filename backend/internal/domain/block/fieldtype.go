@@ -669,7 +669,7 @@ func (f ObjectField) GetType() FieldType {
 }
 
 func (f ObjectField) GetDefault() any {
-	return map[string]any{}
+	return nil
 }
 
 func (f ObjectField) MarshalJSON() ([]byte, error) {
@@ -738,7 +738,7 @@ func (f ArrayField) GetType() FieldType {
 }
 
 func (f ArrayField) GetDefault() any {
-	return []any{}
+	return nil
 }
 
 func (f ArrayField) MarshalJSON() ([]byte, error) {
