@@ -85,8 +85,7 @@ type SchemaError struct {
 }
 
 func NewSchemaError(message string, path ...PathSegment) SchemaError {
-	backPath := make([]PathSegment, len(path))
-	copy(backPath, path)
+	backPath := slices.Clone(path)
 	slices.Reverse(backPath)
 	return SchemaError{Message: message, backPath: backPath}
 }

@@ -1181,6 +1181,25 @@ func TestObjectFieldValidateValue(t *testing.T) {
 		paths := []string{multiErr.errors[0].Path(), multiErr.errors[1].Path()}
 		assert.ElementsMatch(t, []string{"$.config.region", "$.config.replicas"}, paths)
 	})
+
+	t.Run("multi-error from nested field", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config", Mode: FieldModeRequired},
+			Schema: []Field{
+				ArrayField{
+					BaseField: BaseField{Name: "items", Mode: FieldModeRequired},
+					ItemType:  FieldTypeString,
+				},
+			},
+		}
+		_, err := field.ValidateValue(map[string]any{"items": []any{1, false}})
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 2)
+		assert.Equal(t, "$.config.items[0]", multiErr.errors[0].Path())
+		assert.Equal(t, "$.config.items[1]", multiErr.errors[1].Path())
+	})
 }
 
 func TestArrayFieldGetTypeAndGetDefault(t *testing.T) {
@@ -1417,6 +1436,26 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		require.Error(t, err)
 		assertSchemaErrorPath(t, err, "$.instances[1].name")
 		assert.ErrorContains(t, err, "field is required")
+	})
+
+	t.Run("multiple object item errors", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
+			ItemType:  FieldTypeObject,
+			ItemObjectShema: []Field{
+				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+				NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired}},
+			},
+		}
+		_, err := field.ValidateValue([]any{map[string]any{"name": 1, "replicas": "many"}})
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 2)
+		assert.ElementsMatch(t, []string{
+			"$.instances[0].name",
+			"$.instances[0].replicas",
+		}, []string{multiErr.errors[0].Path(), multiErr.errors[1].Path()})
 	})
 }
 

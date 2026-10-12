@@ -85,6 +85,10 @@ func (f fakeTemplateField) ValidateValue(value any) (any, error) {
 	return value, nil
 }
 
+func (f fakeTemplateField) validateValueAt(value any, _ []meta.PathSegment) (any, error) {
+	return f.ValidateValue(value)
+}
+
 type fakeTemplateValidator struct {
 	err error
 }

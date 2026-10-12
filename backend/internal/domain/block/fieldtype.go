@@ -111,6 +111,7 @@ type Field interface {
 	GetDefault() any
 	Validate() error
 	ValidateValue(value any) (any, error)
+	validateValueAt(value any, path []meta.PathSegment) (any, error)
 }
 
 type RelationField interface {
@@ -204,8 +205,8 @@ func (f BaseField) validateName() error {
 	return nil
 }
 
-func (f BaseField) schemaValueError(message string) meta.SchemaError {
-	return meta.NewSchemaError(message, f.nameAsValuePath())
+func (f BaseField) schemaValueErrorAt(message string, path []meta.PathSegment) meta.SchemaError {
+	return meta.NewSchemaError(message, path...)
 }
 
 func (f BaseField) schemaFieldError(message string) meta.SchemaError {
@@ -323,25 +324,29 @@ func (f StringField) validateRegex() error {
 }
 
 func (f StringField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f StringField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case string:
 		if f.IsRequired() && v == "" {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		if len(f.Choices) > 0 && !slices.Contains(f.Choices, v) {
-			return nil, f.schemaValueError("value must be one of choices")
+			return nil, f.schemaValueErrorAt("value must be one of choices", path)
 		}
 		if f.Regex != "" && !regexp.MustCompile(f.Regex).MatchString(v) {
-			return nil, f.schemaValueError("value does not match regex")
+			return nil, f.schemaValueErrorAt("value does not match regex", path)
 		}
 		return value, nil
 	default:
-		return nil, f.schemaValueError("value must be a string")
+		return nil, f.schemaValueErrorAt("value must be a string", path)
 	}
 }
 
@@ -414,11 +419,15 @@ func (f NumberField) validateInternal() error {
 }
 
 func (f NumberField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f NumberField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	var n float64
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case float64:
@@ -431,16 +440,16 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 		var err error
 		n, err = v.Float64()
 		if err != nil {
-			return nil, f.schemaValueError("value must be a number")
+			return nil, f.schemaValueErrorAt("value must be a number", path)
 		}
 	default:
-		return nil, f.schemaValueError("value must be a number")
+		return nil, f.schemaValueErrorAt("value must be a number", path)
 	}
 	if f.Min != nil && n < *f.Min {
-		return nil, f.schemaValueError("value must be greater than or equal to min")
+		return nil, f.schemaValueErrorAt("value must be greater than or equal to min", path)
 	}
 	if f.Max != nil && n > *f.Max {
-		return nil, f.schemaValueError("value must be less than or equal to max")
+		return nil, f.schemaValueErrorAt("value must be less than or equal to max", path)
 	}
 	return n, nil
 }
@@ -480,16 +489,20 @@ func (f BooleanField) Validate() error {
 }
 
 func (f BooleanField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f BooleanField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	switch value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case bool:
 		return value, nil
 	default:
-		return nil, f.schemaValueError("value must be a boolean")
+		return nil, f.schemaValueErrorAt("value must be a boolean", path)
 	}
 }
 
@@ -549,7 +562,11 @@ func (f ProviderField) Validate() error {
 }
 
 func (f ProviderField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ProviderField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	return validateForeignKey(f.BaseField, value, path)
 }
 
 func (f ProviderField) GetRelationID() int64 {
@@ -620,29 +637,33 @@ func (f BlockField) GetRelationID() int64 {
 }
 
 func (f BlockField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
 }
 
-func validateForeignKey(field BaseField, value any, path meta.PathSegment) (any, error) {
+func (f BlockField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	return validateForeignKey(f.BaseField, value, path)
+}
+
+func validateForeignKey(field BaseField, value any, path []meta.PathSegment) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if field.IsRequired() {
-			return nil, meta.NewSchemaError("field is required", path)
+			return nil, field.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case int64:
 		if v <= 0 {
-			return nil, meta.NewSchemaError("value must be a positive integer", path)
+			return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 		}
 		return value, nil
 	case json.Number:
 		id, err := v.Int64()
 		if err != nil || id <= 0 {
-			return nil, meta.NewSchemaError("value must be a positive integer", path)
+			return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 		}
 		return id, nil
 	default:
-		return nil, meta.NewSchemaError("value must be a positive integer", path)
+		return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 	}
 }
 
@@ -688,24 +709,29 @@ func (f ObjectField) Validate() error {
 }
 
 func (f ObjectField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	if value == nil {
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	}
 	val, ok := value.(map[string]any)
 	if !ok {
-		return value, f.schemaValueError("the value must be an object")
+		return value, f.schemaValueErrorAt("the value must be an object", path)
 	}
 	errs := []meta.SchemaError{}
 	validatedValues := make(map[string]any, len(f.Schema))
 	for _, field := range f.Schema {
-		fieldValue, err := field.ValidateValue(val[field.GetName()])
+		path = append(path, meta.KeySegment(field.GetName()))
+		fieldValue, err := field.validateValueAt(val[field.GetName()], path)
+		path = path[:len(path)-1]
 		if err != nil {
-			if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-				schemaErr.PrependPath(f.nameAsValuePath())
-				errs = append(errs, schemaErr)
+			if schemaErrs, ok := asSchemaErrors(err); ok {
+				errs = append(errs, schemaErrs...)
 				continue
 			}
 			return nil, err
@@ -766,46 +792,45 @@ func (f ArrayField) Validate() error {
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	if value == nil {
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	}
 	val, ok := value.([]any)
 	if !ok {
-		return value, f.schemaValueError("the value must be an array")
+		return value, f.schemaValueErrorAt("the value must be an array", path)
 	}
 	var field Field
 	switch f.ItemType {
 	case FieldTypeString:
-		field = StringField{Name: "item", Mode: FieldModeRequired}
+		field = StringField{Mode: FieldModeRequired}
 	case FieldTypeNumber:
-		field = NumberField{Name: "item", Mode: FieldModeRequired}
+		field = NumberField{Mode: FieldModeRequired}
 	case FieldTypeObject:
-		field = ObjectField{Name: "item", Mode: FieldModeRequired, Schema: f.ItemObjectShema}
+		field = ObjectField{
+			Mode:   FieldModeRequired,
+			Schema: f.ItemObjectShema,
+		}
 	default:
 		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
 	}
 	errs := []meta.SchemaError{}
 	for i, itemVal := range val {
-		itemVal, err := field.ValidateValue(itemVal)
+		path = append(path, meta.IndexSegment(i))
+		itemVal, err := field.validateValueAt(itemVal, path)
+		path = path[:len(path)-1]
 		if err == nil {
 			val[i] = itemVal
 			continue
 		}
-		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-			schemaErr.DropFirstPathSegment()
-			schemaErr.PrependPath(f.nameAsValuePath(), meta.IndexSegment(i))
-			errs = append(errs, schemaErr)
-			continue
-		}
-		if multiErr, ok := errors.AsType[multiSchemaError](err); ok {
-			for _, serr := range multiErr.errors {
-				serr.DropFirstPathSegment()
-				serr.PrependPath(f.nameAsValuePath(), meta.IndexSegment(i))
-				errs = append(errs, serr)
-			}
+		if schemaErrs, ok := asSchemaErrors(err); ok {
+			errs = append(errs, schemaErrs...)
 			continue
 		}
 		return nil, err

@@ -91,6 +91,10 @@ func (f fakeBlockField) ValidateValue(any) (any, error) {
 	return nil, f.err
 }
 
+func (f fakeBlockField) validateValueAt(value any, _ []meta.PathSegment) (any, error) {
+	return f.ValidateValue(value)
+}
+
 type fakeBlockValidator struct {
 	err    error
 	repr   *filevalidation.BlockRepr
