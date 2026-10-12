@@ -76,7 +76,7 @@ Objects group scalar fields under one value. Their `schema` must contain at leas
 ```
 
 The corresponding Block value is a JSON object, such as `{"settings":{"region":"eu-west-1","enabled":true}}`.
-An object must be non-null when required, and its required subfields must also be supplied.
+A required object must be non-null and contain at least one property; its required subfields must also be supplied.
 
 Arrays use `item_type` set to `string`, `number`, `boolean`, or `object`. Object items require a non-empty
 `object_schema`:
@@ -94,9 +94,9 @@ Arrays use `item_type` set to `string`, `number`, `boolean`, or `object`. Object
 }
 ```
 
-Array values are ordered JSON arrays. A required array must be non-null but may be empty (`[]`). Object and array
-subfields support only string, number, and boolean types with `required` or `optional` modes. They cannot be internal,
-secret, provider, block, or further nested container fields.
+Array values are ordered JSON arrays. A required array must be non-null and contain at least one item; optional arrays
+may be empty (`[]`). Object and array subfields support only string, number, and boolean types with `required` or
+`optional` modes. They cannot be internal, secret, provider, block, or further nested container fields.
 
 ## Provider
 

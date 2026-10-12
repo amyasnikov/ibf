@@ -1139,6 +1139,16 @@ func TestObjectFieldValidateValue(t *testing.T) {
 		assert.ErrorContains(t, err, "field is required")
 	})
 
+	t.Run("required empty object", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue(map[string]any{})
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		paths := []string{multiErr.errors[0].Path(), multiErr.errors[1].Path()}
+		assert.ElementsMatch(t, []string{"$.config", "$.config.region"}, paths)
+		assert.ErrorContains(t, err, "the object must not be empty")
+	})
+
 	t.Run("optional nil", func(t *testing.T) {
 		t.Parallel()
 		optionalField := field
@@ -1146,6 +1156,20 @@ func TestObjectFieldValidateValue(t *testing.T) {
 		got, err := optionalField.ValidateValue(nil)
 		assert.NoError(t, err)
 		assert.Nil(t, got)
+	})
+
+	t.Run("optional empty object", func(t *testing.T) {
+		t.Parallel()
+		optionalField := ObjectField{
+			BaseField: BaseField{Name: "config", Mode: FieldModeOptional},
+			Schema: []Field{
+				StringField{Name: "region", Mode: FieldModeOptional},
+				NumberField{Name: "replicas", Mode: FieldModeOptional},
+			},
+		}
+		got, err := optionalField.ValidateValue(map[string]any{})
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"region": nil, "replicas": nil}, got)
 	})
 
 	t.Run("wrong type", func(t *testing.T) {
@@ -1382,6 +1406,14 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		assert.ErrorContains(t, err, "field is required")
 	})
 
+	t.Run("required empty array", func(t *testing.T) {
+		t.Parallel()
+		_, err := stringField.ValidateValue([]any{})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.tags")
+		assert.ErrorContains(t, err, "the array must not be empty")
+	})
+
 	t.Run("optional nil", func(t *testing.T) {
 		t.Parallel()
 		optionalField := stringField
@@ -1389,6 +1421,15 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		got, err := optionalField.ValidateValue(nil)
 		assert.NoError(t, err)
 		assert.Nil(t, got)
+	})
+
+	t.Run("optional empty array", func(t *testing.T) {
+		t.Parallel()
+		optionalField := stringField
+		optionalField.Mode = FieldModeOptional
+		got, err := optionalField.ValidateValue([]any{})
+		require.NoError(t, err)
+		assert.Equal(t, []any{}, got)
 	})
 
 	t.Run("wrong type", func(t *testing.T) {
@@ -1482,8 +1523,11 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := objectItemsField()
 		_, err := field.ValidateValue([]any{map[string]any{"name": "a"}, map[string]any{}})
-		require.Error(t, err)
-		assertSchemaErrorPath(t, err, "$.instances[1].name")
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		paths := []string{multiErr.errors[0].Path(), multiErr.errors[1].Path()}
+		assert.ElementsMatch(t, []string{"$.instances[1]", "$.instances[1].name"}, paths)
+		assert.ErrorContains(t, err, "the object must not be empty")
 		assert.ErrorContains(t, err, "field is required")
 	})
 

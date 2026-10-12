@@ -402,7 +402,8 @@ and `boolean` fields. They cannot be internal or secret. Object schemas cannot
 contain further objects or arrays. Arrays can contain scalar items or objects
 with scalar subfields. Values remain JSON objects and arrays in the existing
 Block API payload; do not use a YAML editor for these generated fields. Optional
-containers can be left unset, while required arrays may be submitted empty.
+containers can be left unset or empty; required objects and arrays must contain
+at least one property or item.
 
 For block relation selects, first use available scope block
 list data and client-filter by `block_template`. If this becomes slow, add

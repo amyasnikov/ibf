@@ -724,6 +724,9 @@ func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, e
 		return value, f.schemaValueErrorAt("the value must be an object", path)
 	}
 	errs := []meta.SchemaError{}
+	if f.IsRequired() && len(val) == 0 {
+		errs = append(errs, f.schemaValueErrorAt("the object must not be empty", path))
+	}
 	validatedValues := make(map[string]any, len(f.Schema))
 	for _, field := range f.Schema {
 		path = append(path, meta.KeySegment(field.GetName()))
@@ -806,6 +809,10 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	if !ok {
 		return value, f.schemaValueErrorAt("the value must be an array", path)
 	}
+	errs := []meta.SchemaError{}
+	if f.IsRequired() && len(val) == 0 {
+		errs = append(errs, f.schemaValueErrorAt("the array must not be empty", path))
+	}
 	var field Field
 	switch f.ItemType {
 	case FieldTypeString:
@@ -822,7 +829,6 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	default:
 		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
 	}
-	errs := []meta.SchemaError{}
 	validatedValues := slices.Clone(val)
 	for i, itemVal := range val {
 		path = append(path, meta.IndexSegment(i))
