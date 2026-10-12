@@ -996,6 +996,13 @@ func TestObjectFieldValidate(t *testing.T) {
 		assert.NoError(t, field.Validate())
 	})
 
+	t.Run("empty schema", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{BaseField: BaseField{Name: "config"}}
+		err := field.Validate()
+		assert.ErrorContains(t, err, "schema must not be empty")
+	})
+
 	t.Run("sub-field of invalid type", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
@@ -1164,6 +1171,19 @@ func TestArrayFieldValidate(t *testing.T) {
 		}
 		err := field.Validate()
 		assert.ErrorContains(t, err, "object schema is supported for item type object only")
+	})
+
+	t.Run("object items without object schema", func(t *testing.T) {
+		t.Parallel()
+		for _, schema := range [][]Field{nil, {}} {
+			field := ArrayField{
+				BaseField:       BaseField{Name: "instances"},
+				ItemType:        FieldTypeObject,
+				ItemObjectShema: schema,
+			}
+			err := field.Validate()
+			assert.ErrorContains(t, err, "object schema must not be empty for item type object")
+		}
 	})
 
 	t.Run("sub-field of invalid type in object schema", func(t *testing.T) {

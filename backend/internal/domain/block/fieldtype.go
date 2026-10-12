@@ -688,6 +688,9 @@ func (f ObjectField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
+	if len(f.Schema) == 0 {
+		return f.schemaFieldError("schema must not be empty")
+	}
 	return validateSchema(f.Schema, f.schemaPathPrefix("schema"))
 }
 
@@ -761,6 +764,9 @@ func (f ArrayField) Validate() error {
 	}
 	if f.ItemObjectShema != nil && f.ItemType != FieldTypeObject {
 		return f.schemaFieldError("object schema is supported for item type object only")
+	}
+	if f.ItemType == FieldTypeObject && len(f.ItemObjectShema) == 0 {
+		return f.schemaFieldError("object schema must not be empty for item type object")
 	}
 
 	return validateSchema(f.ItemObjectShema, f.schemaPathPrefix("object_schema"))
