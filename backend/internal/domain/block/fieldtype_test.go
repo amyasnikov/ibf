@@ -1292,7 +1292,7 @@ func TestArrayFieldValidate(t *testing.T) {
 			`$[?(@.name == "instances")].object_schema[?(@.name == "computed")]`,
 			multiErr.errors[0].Path(),
 		)
-		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
+		assert.Equal(t, "internal field cannot be a part of Array Field", multiErr.errors[0].Message)
 	})
 
 	t.Run("duplicate sub-field names in object schema", func(t *testing.T) {
@@ -1339,7 +1339,23 @@ func TestArrayFieldValidate(t *testing.T) {
 			`$[?(@.name == "instances")].object_schema[?(@.name == "net")]`,
 			multiErr.errors[0].Path(),
 		)
-		assert.Equal(t, "field of type block cannot be a part of Object Field", multiErr.errors[0].Message)
+		assert.Equal(t, "field of type block cannot be a part of Array Field", multiErr.errors[0].Message)
+	})
+
+	t.Run("secret sub-field in object schema", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			Name:     "instances",
+			ItemType: FieldTypeObject,
+			ItemObjectSchema: []Field{
+				StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(t, "secret field cannot be a part of Array Field", multiErr.errors[0].Message)
 	})
 }
 

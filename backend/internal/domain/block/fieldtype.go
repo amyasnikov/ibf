@@ -705,7 +705,7 @@ func (f ObjectField) Validate() error {
 	if len(f.Schema) == 0 {
 		return f.schemaFieldError("schema must not be empty")
 	}
-	return validateSchema(f.Schema, f.schemaPathPrefix("schema"))
+	return validateSchema(f.Schema, f.schemaPathPrefix("schema"), "Object Field")
 }
 
 func (f ObjectField) ValidateValue(value any) (any, error) {
@@ -788,7 +788,7 @@ func (f ArrayField) Validate() error {
 		return f.schemaFieldError("object schema must not be empty for item type object")
 	}
 
-	return validateSchema(f.ItemObjectSchema, f.schemaPathPrefix("object_schema"))
+	return validateSchema(f.ItemObjectSchema, f.schemaPathPrefix("object_schema"), "Array Field")
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {
@@ -844,12 +844,12 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	return validatedValues, nil
 }
 
-func validateSchema(schema []Field, parentPath []meta.PathSegment) error {
+func validateSchema(schema []Field, parentPath []meta.PathSegment, containerName string) error {
 	errs := []meta.SchemaError{}
 	seen := mapset.NewSet[string]()
 	for _, field := range schema {
 		name := field.GetName()
-		err := validateSubField(field)
+		err := validateSubField(field, containerName)
 		if err == nil && seen.Contains(name) {
 			err = meta.NewSchemaError("duplicate field name", meta.PropertySegment("name", name))
 		}
@@ -876,20 +876,20 @@ func validateSchema(schema []Field, parentPath []meta.PathSegment) error {
 // schema. Sub-fields support neither internal mode (locked/computed values are
 // a top-level concept) nor secrets (masking is implemented for top-level
 // fields only).
-func validateSubField(field Field) error {
+func validateSubField(field Field, containerName string) error {
 	if !field.GetType().IsValidObjSubtype() {
-		msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
+		msg := fmt.Sprintf("field of type %s cannot be a part of %s", field.GetType(), containerName)
 		return meta.NewSchemaError(msg, meta.PropertySegment("name", field.GetName()))
 	}
 	if field.GetMode() == FieldModeInternal {
 		return meta.NewSchemaError(
-			"internal field cannot be a part of Object Field",
+			fmt.Sprintf("internal field cannot be a part of %s", containerName),
 			meta.PropertySegment("name", field.GetName()),
 		)
 	}
 	if stringField, ok := field.(StringField); ok && stringField.Secret {
 		return meta.NewSchemaError(
-			"secret field cannot be a part of Object Field",
+			fmt.Sprintf("secret field cannot be a part of %s", containerName),
 			meta.PropertySegment("name", field.GetName()),
 		)
 	}
