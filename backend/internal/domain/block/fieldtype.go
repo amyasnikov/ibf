@@ -664,14 +664,6 @@ type ObjectField struct {
 	Schema []Field `json:"schema"`
 }
 
-func (f ObjectField) getSchemaMap() map[string]Field {
-	schemaMap := make(map[string]Field, len(f.Schema))
-	for _, field := range f.Schema {
-		schemaMap[field.GetName()] = field
-	}
-	return schemaMap
-}
-
 func (f ObjectField) GetType() FieldType {
 	return FieldTypeObject
 }
@@ -711,27 +703,23 @@ func (f ObjectField) ValidateValue(value any) (any, error) {
 		return value, f.schemaValueError("the value must be an object")
 	}
 	errs := []meta.SchemaError{}
-	schemaMap := f.getSchemaMap()
-	for fieldName, fieldValue := range val {
-		if field, ok := schemaMap[fieldName]; ok {
-			fieldValue, err := field.ValidateValue(fieldValue)
-			if err != nil {
-				if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-					schemaErr.PrependPath(f.GetName())
-					errs = append(errs, schemaErr)
-					continue
-				}
-				return nil, err
+	validatedValues := make(map[string]any, len(f.Schema))
+	for _, field := range f.Schema {
+		fieldValue, err := field.ValidateValue(val[field.GetName()])
+		if err != nil {
+			if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+				schemaErr.PrependPath(f.GetName())
+				errs = append(errs, schemaErr)
+				continue
 			}
-			val[fieldName] = fieldValue
-		} else {
-			delete(val, fieldName)
+			return nil, err
 		}
+		validatedValues[field.GetName()] = fieldValue
 	}
 	if len(errs) > 0 {
 		return nil, multiSchemaError{errors: errs}
 	}
-	return val, nil
+	return validatedValues, nil
 }
 
 // Array Field

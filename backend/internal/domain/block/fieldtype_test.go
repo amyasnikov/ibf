@@ -1094,6 +1094,14 @@ func TestObjectFieldValidateValue(t *testing.T) {
 		assert.ErrorContains(t, err, "value must be a string")
 	})
 
+	t.Run("missing required sub-field", func(t *testing.T) {
+		t.Parallel()
+		_, err := field.ValidateValue(map[string]any{"replicas": 3})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.config.region")
+		assert.ErrorContains(t, err, "field is required")
+	})
+
 	t.Run("multiple sub-field errors", func(t *testing.T) {
 		t.Parallel()
 		_, err := field.ValidateValue(map[string]any{"region": 1, "replicas": "x"})
@@ -1274,6 +1282,15 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		require.Error(t, err)
 		assertSchemaErrorPath(t, err, "$.instances.0.name")
 		assert.ErrorContains(t, err, "value must be a string")
+	})
+
+	t.Run("object item missing required sub-field", func(t *testing.T) {
+		t.Parallel()
+		field := objectItemsField()
+		_, err := field.ValidateValue([]any{map[string]any{"name": "a"}, map[string]any{}})
+		require.Error(t, err)
+		assertSchemaErrorPath(t, err, "$.instances.1.name")
+		assert.ErrorContains(t, err, "field is required")
 	})
 }
 
