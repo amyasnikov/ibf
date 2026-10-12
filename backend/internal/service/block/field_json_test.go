@@ -107,8 +107,8 @@ func TestUnmarshalFieldsContainerTypes(t *testing.T) {
 
 	objectArrayField, ok := fields[2].(domainblock.ArrayField)
 	require.True(t, ok)
-	require.Len(t, objectArrayField.ItemObjectShema, 1)
-	assert.Equal(t, "name", objectArrayField.ItemObjectShema[0].GetName())
+	require.Len(t, objectArrayField.ItemObjectSchema, 1)
+	assert.Equal(t, "name", objectArrayField.ItemObjectSchema[0].GetName())
 }
 
 func TestUnmarshalFieldsInvalidType(t *testing.T) {

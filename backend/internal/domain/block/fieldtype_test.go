@@ -1230,7 +1230,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		field := ArrayField{
 			BaseField: BaseField{Name: "instances"},
 			ItemType:  FieldTypeObject,
-			ItemObjectShema: []Field{
+			ItemObjectSchema: []Field{
 				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
 			},
 		}
@@ -1247,9 +1247,9 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("object schema with non-object item type", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField:       BaseField{Name: "tags"},
-			ItemType:        FieldTypeString,
-			ItemObjectShema: []Field{StringField{BaseField: BaseField{Name: "name"}}},
+			BaseField:        BaseField{Name: "tags"},
+			ItemType:         FieldTypeString,
+			ItemObjectSchema: []Field{StringField{BaseField: BaseField{Name: "name"}}},
 		}
 		err := field.Validate()
 		assert.ErrorContains(t, err, "object schema is supported for item type object only")
@@ -1259,9 +1259,9 @@ func TestArrayFieldValidate(t *testing.T) {
 		t.Parallel()
 		for _, schema := range [][]Field{nil, {}} {
 			field := ArrayField{
-				BaseField:       BaseField{Name: "instances"},
-				ItemType:        FieldTypeObject,
-				ItemObjectShema: schema,
+				BaseField:        BaseField{Name: "instances"},
+				ItemType:         FieldTypeObject,
+				ItemObjectSchema: schema,
 			}
 			err := field.Validate()
 			assert.ErrorContains(t, err, "object schema must not be empty for item type object")
@@ -1273,7 +1273,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		field := ArrayField{
 			BaseField: BaseField{Name: "instances"},
 			ItemType:  FieldTypeObject,
-			ItemObjectShema: []Field{
+			ItemObjectSchema: []Field{
 				NumberField{BaseField: BaseField{Name: "computed", Mode: FieldModeInternal}},
 			},
 		}
@@ -1294,7 +1294,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		field := ArrayField{
 			BaseField: BaseField{Name: "instances"},
 			ItemType:  FieldTypeObject,
-			ItemObjectShema: []Field{
+			ItemObjectSchema: []Field{
 				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
 				BooleanField{BaseField: BaseField{Name: "name"}},
 			},
@@ -1316,7 +1316,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		field := ArrayField{
 			BaseField: BaseField{Name: "instances"},
 			ItemType:  FieldTypeObject,
-			ItemObjectShema: []Field{
+			ItemObjectSchema: []Field{
 				BlockField{
 					BaseField:       BaseField{Name: "net", Mode: FieldModeRequired},
 					BlockTemplateID: 1,
@@ -1459,7 +1459,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		field := ArrayField{
 			BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
 			ItemType:  FieldTypeObject,
-			ItemObjectShema: []Field{
+			ItemObjectSchema: []Field{
 				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
 				NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired}},
 			},
@@ -1479,7 +1479,7 @@ func objectItemsField() ArrayField {
 	return ArrayField{
 		BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
 		ItemType:  FieldTypeObject,
-		ItemObjectShema: []Field{
+		ItemObjectSchema: []Field{
 			StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
 		},
 	}

@@ -748,8 +748,8 @@ func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, e
 
 type ArrayField struct {
 	BaseField
-	ItemType        FieldType `json:"item_type"`
-	ItemObjectShema []Field   `json:"object_schema,omitempty"` // for ItemType object only
+	ItemType         FieldType `json:"item_type"`
+	ItemObjectSchema []Field   `json:"object_schema,omitempty"` // for ItemType object only
 }
 
 func (f ArrayField) GetType() FieldType {
@@ -763,14 +763,14 @@ func (f ArrayField) GetDefault() any {
 func (f ArrayField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		ItemType        FieldType `json:"item_type"`
-		ItemObjectShema []Field   `json:"object_schema,omitempty"`
-		Type            FieldType `json:"type"`
+		ItemType         FieldType `json:"item_type"`
+		ItemObjectSchema []Field   `json:"object_schema,omitempty"`
+		Type             FieldType `json:"type"`
 	}{
-		BaseField:       f.BaseField,
-		ItemType:        f.ItemType,
-		ItemObjectShema: f.ItemObjectShema,
-		Type:            f.GetType(),
+		BaseField:        f.BaseField,
+		ItemType:         f.ItemType,
+		ItemObjectSchema: f.ItemObjectSchema,
+		Type:             f.GetType(),
 	})
 }
 
@@ -781,14 +781,14 @@ func (f ArrayField) Validate() error {
 	if !f.ItemType.IsValidArraySubtype() {
 		return f.schemaFieldError("this array type is not supported")
 	}
-	if f.ItemObjectShema != nil && f.ItemType != FieldTypeObject {
+	if f.ItemObjectSchema != nil && f.ItemType != FieldTypeObject {
 		return f.schemaFieldError("object schema is supported for item type object only")
 	}
-	if f.ItemType == FieldTypeObject && len(f.ItemObjectShema) == 0 {
+	if f.ItemType == FieldTypeObject && len(f.ItemObjectSchema) == 0 {
 		return f.schemaFieldError("object schema must not be empty for item type object")
 	}
 
-	return validateSchema(f.ItemObjectShema, f.schemaPathPrefix("object_schema"))
+	return validateSchema(f.ItemObjectSchema, f.schemaPathPrefix("object_schema"))
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {
@@ -815,7 +815,7 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	case FieldTypeObject:
 		field = ObjectField{
 			Mode:   FieldModeRequired,
-			Schema: f.ItemObjectShema,
+			Schema: f.ItemObjectSchema,
 		}
 	default:
 		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
