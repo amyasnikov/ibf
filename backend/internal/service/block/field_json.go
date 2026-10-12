@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -86,10 +85,10 @@ func unmarshalFieldType(data []byte) (domainblock.FieldType, error) {
 		return "", err
 	}
 	if header.Type == "" {
-		return "", meta.NewSchemaError("type is required for a field", "type")
+		return "", meta.NewSchemaError("type is required for a field", meta.KeySegment("type"))
 	}
 	if !header.Type.IsValid() {
-		return "", meta.NewSchemaError("invalid field type", "type")
+		return "", meta.NewSchemaError("invalid field type", meta.KeySegment("type"))
 	}
 	return header.Type, nil
 }
@@ -173,6 +172,6 @@ func unmarshalConcreteField[T domainblock.Field](data []byte) (domainblock.Field
 }
 
 func indexedFieldSchemaError(index int, schemaError meta.SchemaError) meta.SchemaError {
-	schemaError.PrependPath(strconv.Itoa(index))
+	schemaError.PrependPath(meta.IndexSegment(index))
 	return schemaError
 }

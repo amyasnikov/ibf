@@ -18,8 +18,32 @@ func TestSchemaErrorPath(t *testing.T) {
 		want string
 	}{
 		{name: "no path", err: NewSchemaError("msg"), want: "$"},
-		{name: "single segment", err: NewSchemaError("msg", "region"), want: "$.region"},
-		{name: "multiple segments", err: NewSchemaError("msg", "config", "region"), want: "$.config.region"},
+		{name: "single key", err: NewSchemaError("msg", KeySegment("region")), want: "$.region"},
+		{
+			name: "multiple keys",
+			err:  NewSchemaError("msg", KeySegment("config"), KeySegment("region")),
+			want: "$.config.region",
+		},
+		{
+			name: "index",
+			err:  NewSchemaError("msg", KeySegment("tags"), IndexSegment(1)),
+			want: "$.tags[1]",
+		},
+		{
+			name: "key requiring quotes",
+			err:  NewSchemaError("msg", KeySegment("region name")),
+			want: `$["region name"]`,
+		},
+		{
+			name: "filter",
+			err:  NewSchemaError("msg", FilterSegment("[?(@.name == 'region')]")),
+			want: "$.[?(@.name == 'region')]",
+		},
+		{
+			name: "property",
+			err:  NewSchemaError("msg", PropertySegment("name", "region")),
+			want: "$.[?(@.name == 'region')]",
+		},
 	}
 
 	for _, tt := range tests {
@@ -34,23 +58,23 @@ func TestSchemaErrorPath(t *testing.T) {
 func TestSchemaErrorPrependPath(t *testing.T) {
 	t.Parallel()
 
-	err := NewSchemaError("msg", "region")
-	err.PrependPath("config", "0")
-	assert.Equal(t, "$.config.0.region", err.Path())
+	err := NewSchemaError("msg", KeySegment("region"))
+	err.PrependPath(KeySegment("config"), IndexSegment(0))
+	assert.Equal(t, "$.config[0].region", err.Path())
 
 	err = NewSchemaError("msg")
-	err.PrependPath("config")
+	err.PrependPath(KeySegment("config"))
 	assert.Equal(t, "$.config", err.Path())
 }
 
 func TestSchemaErrorDropFirstPathSegment(t *testing.T) {
 	t.Parallel()
 
-	err := NewSchemaError("msg", "item", "region")
+	err := NewSchemaError("msg", KeySegment("item"), KeySegment("region"))
 	err.DropFirstPathSegment()
 	assert.Equal(t, "$.region", err.Path())
 
-	err = NewSchemaError("msg", "item")
+	err = NewSchemaError("msg", KeySegment("item"))
 	err.DropFirstPathSegment()
 	assert.Equal(t, "$", err.Path())
 
@@ -62,7 +86,7 @@ func TestSchemaErrorDropFirstPathSegment(t *testing.T) {
 func TestSchemaErrorMarshalJSON(t *testing.T) {
 	t.Parallel()
 
-	data, err := json.Marshal(NewSchemaError("value must be a string", "region"))
+	data, err := json.Marshal(NewSchemaError("value must be a string", KeySegment("region")))
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"message":"value must be a string","path":"$.region"}`, string(data))
 }
@@ -80,8 +104,8 @@ func TestFieldErrorWithSchemaErrors(t *testing.T) {
 	t.Parallel()
 
 	err := NewFieldSchemaError("values", []SchemaError{
-		NewSchemaError("field is required", "region"),
-		NewSchemaError("value must be a number", "count"),
+		NewSchemaError("field is required", KeySegment("region")),
+		NewSchemaError("value must be a number", KeySegment("count")),
 	})
 	assert.Equal(
 		t,
@@ -92,8 +116,8 @@ func TestFieldErrorWithSchemaErrors(t *testing.T) {
 	assert.Equal(t, "values", err.FieldName)
 	assert.Equal(t, "invalid schema", err.ErrorMessage)
 	assert.Equal(t, []SchemaError{
-		NewSchemaError("field is required", "region"),
-		NewSchemaError("value must be a number", "count"),
+		NewSchemaError("field is required", KeySegment("region")),
+		NewSchemaError("value must be a number", KeySegment("count")),
 	}, err.SchemaErrors)
 }
 

@@ -60,10 +60,20 @@ func flattenValidationErrorLeaves(ve *jsonschema.ValidationError) []meta.SchemaE
 }
 
 // instanceLocationSegments converts a JSON pointer instance location
-// (e.g. "/properties/name") into SchemaError path segments (e.g. "properties", "name").
-func instanceLocationSegments(location string) []string {
+// (e.g. "/properties/name") into SchemaError path key segments, unescaping
+// JSON pointer escapes (~0 and ~1).
+func instanceLocationSegments(location string) []meta.PathSegment {
 	if location == "" {
 		return nil
 	}
-	return strings.Split(strings.TrimPrefix(location, "/"), "/")
+	raw := strings.Split(strings.TrimPrefix(location, "/"), "/")
+	segments := make([]meta.PathSegment, 0, len(raw))
+	for _, s := range raw {
+		segments = append(segments, meta.KeySegment(unescapeJSONPointer(s)))
+	}
+	return segments
+}
+
+func unescapeJSONPointer(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~")
 }

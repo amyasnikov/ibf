@@ -65,6 +65,21 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 	})
 }
 
+func TestValidateAgainstSchema_escapedJSONPointer(t *testing.T) {
+	schema := json.RawMessage(`{
+		"type": "object",
+		"properties": {
+			"a/b": { "type": "string" }
+		}
+	}`)
+	data := json.RawMessage(`{"a/b": 1}`)
+
+	got, err := ValidateAgainstSchema(schema, data)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, `$["a/b"]`, got[0].Path())
+}
+
 func TestValidateAgainstSchema_invalidSchemaJSON(t *testing.T) {
 	schema := json.RawMessage(`not json`)
 	data := json.RawMessage(`{}`)

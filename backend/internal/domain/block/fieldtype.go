@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -184,20 +183,12 @@ func (f BaseField) IsInternal() bool {
 	return f.Mode == FieldModeInternal
 }
 
-func (f BaseField) nameAsValuePath() string {
-	if fieldNameRegexp.MatchString(f.Name) {
-		return f.Name
-	}
-	quotedName, _ := json.Marshal(f.Name)
-	return fmt.Sprintf(`[%s]`, quotedName)
+func (f BaseField) nameAsValuePath() meta.PathSegment {
+	return meta.KeySegment(f.Name)
 }
 
-func (f BaseField) nameAsFieldPath() string {
-	return nameFieldPath(f.Name)
-}
-
-func nameFieldPath(name string) string {
-	return fmt.Sprintf("[?(@.name == '%s')]", name)
+func (f BaseField) nameAsFieldPath() meta.PathSegment {
+	return meta.PropertySegment("name", f.Name)
 }
 
 func (f BaseField) validateName() error {
@@ -221,10 +212,10 @@ func (f BaseField) schemaFieldError(message string) meta.SchemaError {
 	return meta.NewSchemaError(message, f.nameAsFieldPath())
 }
 
-func (f BaseField) schemaPathPrefix(schemaField string) []string {
-	return []string{
+func (f BaseField) schemaPathPrefix(schemaField string) []meta.PathSegment {
+	return []meta.PathSegment{
 		f.nameAsFieldPath(),
-		schemaField,
+		meta.KeySegment(schemaField),
 	}
 }
 
@@ -632,7 +623,7 @@ func (f BlockField) ValidateValue(value any) (any, error) {
 	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
 }
 
-func validateForeignKey(field BaseField, value any, path string) (any, error) {
+func validateForeignKey(field BaseField, value any, path meta.PathSegment) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if field.IsRequired() {
@@ -713,7 +704,7 @@ func (f ObjectField) ValidateValue(value any) (any, error) {
 		fieldValue, err := field.ValidateValue(val[field.GetName()])
 		if err != nil {
 			if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
-				schemaErr.PrependPath(f.GetName())
+				schemaErr.PrependPath(f.nameAsValuePath())
 				errs = append(errs, schemaErr)
 				continue
 			}
@@ -805,14 +796,14 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 		}
 		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
 			schemaErr.DropFirstPathSegment()
-			schemaErr.PrependPath(f.Name, strconv.Itoa(i))
+			schemaErr.PrependPath(f.nameAsValuePath(), meta.IndexSegment(i))
 			errs = append(errs, schemaErr)
 			continue
 		}
 		if multiErr, ok := errors.AsType[multiSchemaError](err); ok {
 			for _, serr := range multiErr.errors {
 				serr.DropFirstPathSegment()
-				serr.PrependPath(f.Name, strconv.Itoa(i))
+				serr.PrependPath(f.nameAsValuePath(), meta.IndexSegment(i))
 				errs = append(errs, serr)
 			}
 			continue
@@ -825,14 +816,14 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 	return val, nil
 }
 
-func validateSchema(schema []Field, parentPath []string) error {
+func validateSchema(schema []Field, parentPath []meta.PathSegment) error {
 	errs := []meta.SchemaError{}
 	seen := mapset.NewSet[string]()
 	for _, field := range schema {
 		name := field.GetName()
 		err := validateSubField(field)
 		if err == nil && seen.Contains(name) {
-			err = meta.NewSchemaError("duplicate field name", nameFieldPath(name))
+			err = meta.NewSchemaError("duplicate field name", meta.PropertySegment("name", name))
 		}
 		seen.Add(name)
 		if err == nil {
@@ -860,13 +851,19 @@ func validateSchema(schema []Field, parentPath []string) error {
 func validateSubField(field Field) error {
 	if !field.GetType().IsValidObjSubtype() {
 		msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
-		return meta.NewSchemaError(msg, nameFieldPath(field.GetName()))
+		return meta.NewSchemaError(msg, meta.PropertySegment("name", field.GetName()))
 	}
 	if field.GetMode() == FieldModeInternal {
-		return meta.NewSchemaError("internal field cannot be a part of Object Field", nameFieldPath(field.GetName()))
+		return meta.NewSchemaError(
+			"internal field cannot be a part of Object Field",
+			meta.PropertySegment("name", field.GetName()),
+		)
 	}
 	if stringField, ok := field.(StringField); ok && stringField.Secret {
-		return meta.NewSchemaError("secret field cannot be a part of Object Field", nameFieldPath(field.GetName()))
+		return meta.NewSchemaError(
+			"secret field cannot be a part of Object Field",
+			meta.PropertySegment("name", field.GetName()),
+		)
 	}
 	return field.Validate()
 }

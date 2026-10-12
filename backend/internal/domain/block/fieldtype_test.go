@@ -114,11 +114,11 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 		wantValuePath string
 		wantFieldPath string
 	}{
-		{name: "region", wantValuePath: "region", wantFieldPath: "[?(@.name == 'region')]"},
-		{name: "_region1", wantValuePath: "_region1", wantFieldPath: "[?(@.name == '_region1')]"},
-		{name: "region name", wantValuePath: `["region name"]`, wantFieldPath: "[?(@.name == 'region name')]"},
-		{name: "region-name", wantValuePath: `["region-name"]`, wantFieldPath: "[?(@.name == 'region-name')]"},
-		{name: `region"name`, wantValuePath: `["region\"name"]`, wantFieldPath: `[?(@.name == 'region"name')]`},
+		{name: "region", wantValuePath: "$.region", wantFieldPath: "$.[?(@.name == 'region')]"},
+		{name: "_region1", wantValuePath: "$._region1", wantFieldPath: "$.[?(@.name == '_region1')]"},
+		{name: "region name", wantValuePath: `$["region name"]`, wantFieldPath: "$.[?(@.name == 'region name')]"},
+		{name: "region-name", wantValuePath: `$["region-name"]`, wantFieldPath: "$.[?(@.name == 'region-name')]"},
+		{name: `region"name`, wantValuePath: `$["region\"name"]`, wantFieldPath: `$.[?(@.name == 'region"name')]`},
 	}
 
 	for _, tt := range tests {
@@ -126,8 +126,10 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 			t.Parallel()
 
 			field := BaseField{Name: tt.name}
-			assert.Equal(t, tt.wantValuePath, field.nameAsValuePath())
-			assert.Equal(t, tt.wantFieldPath, field.nameAsFieldPath())
+			valueErr := meta.NewSchemaError("msg", field.nameAsValuePath())
+			assert.Equal(t, tt.wantValuePath, valueErr.Path())
+			fieldErr := meta.NewSchemaError("msg", field.nameAsFieldPath())
+			assert.Equal(t, tt.wantFieldPath, fieldErr.Path())
 		})
 	}
 }
@@ -1360,7 +1362,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		_, err := stringField.ValidateValue([]any{"a", 1})
 		require.Error(t, err)
-		assertSchemaErrorPath(t, err, "$.tags.1")
+		assertSchemaErrorPath(t, err, "$.tags[1]")
 		assert.ErrorContains(t, err, "value must be a string")
 	})
 
@@ -1370,8 +1372,8 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		multiErr, ok := errors.AsType[multiSchemaError](err)
 		require.True(t, ok)
 		require.Len(t, multiErr.errors, 2)
-		assert.Equal(t, "$.tags.0", multiErr.errors[0].Path())
-		assert.Equal(t, "$.tags.1", multiErr.errors[1].Path())
+		assert.Equal(t, "$.tags[0]", multiErr.errors[0].Path())
+		assert.Equal(t, "$.tags[1]", multiErr.errors[1].Path())
 	})
 
 	t.Run("valid number items", func(t *testing.T) {
@@ -1404,7 +1406,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		field := objectItemsField()
 		_, err := field.ValidateValue([]any{map[string]any{"name": 1}})
 		require.Error(t, err)
-		assertSchemaErrorPath(t, err, "$.instances.0.name")
+		assertSchemaErrorPath(t, err, "$.instances[0].name")
 		assert.ErrorContains(t, err, "value must be a string")
 	})
 
@@ -1413,7 +1415,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		field := objectItemsField()
 		_, err := field.ValidateValue([]any{map[string]any{"name": "a"}, map[string]any{}})
 		require.Error(t, err)
-		assertSchemaErrorPath(t, err, "$.instances.1.name")
+		assertSchemaErrorPath(t, err, "$.instances[1].name")
 		assert.ErrorContains(t, err, "field is required")
 	})
 }

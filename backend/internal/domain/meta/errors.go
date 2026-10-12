@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -19,13 +21,70 @@ const (
 	ErrorKindConflict        ErrorKind = "conflict"
 )
 
+// ASCII identifier: first character [A-Za-z_], then [A-Za-z0-9_]*.
+var pathKeyRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+type segmentKind int
+
+const (
+	segmentKey segmentKind = iota
+	segmentIndex
+	segmentFilter
+)
+
+// PathSegment is a single segment of a SchemaError path. The kind determines
+// how the segment is rendered: keys as `.name` (or `["name"]` when the name
+// is not a plain identifier), indices as `[i]`, and filters verbatim.
+type PathSegment struct {
+	kind  segmentKind
+	value string
+}
+
+// KeySegment addresses an object property by name.
+func KeySegment(name string) PathSegment {
+	return PathSegment{kind: segmentKey, value: name}
+}
+
+// IndexSegment addresses an array element by index.
+func IndexSegment(index int) PathSegment {
+	return PathSegment{kind: segmentIndex, value: strconv.Itoa(index)}
+}
+
+// FilterSegment addresses array items matching a JSONPath filter expression,
+// e.g. `[?(@.name == 'region')]`.
+func FilterSegment(filter string) PathSegment {
+	return PathSegment{kind: segmentFilter, value: filter}
+}
+
+// PropertySegment addresses array items whose property equals the given
+// value, e.g. `[?(@.name == 'region')]`.
+func PropertySegment(property, value string) PathSegment {
+	return FilterSegment(fmt.Sprintf("[?(@.%s == '%s')]", property, value))
+}
+
+func (s PathSegment) render(b *strings.Builder) {
+	switch s.kind {
+	case segmentIndex:
+		fmt.Fprintf(b, "[%s]", s.value)
+	case segmentFilter:
+		fmt.Fprintf(b, ".%s", s.value)
+	default:
+		if pathKeyRegexp.MatchString(s.value) {
+			fmt.Fprintf(b, ".%s", s.value)
+			return
+		}
+		quoted, _ := json.Marshal(s.value)
+		fmt.Fprintf(b, "[%s]", quoted)
+	}
+}
+
 // JSON schema validation error
 type SchemaError struct {
 	Message  string
-	backPath []string
+	backPath []PathSegment
 }
 
-func NewSchemaError(message string, path ...string) SchemaError {
+func NewSchemaError(message string, path ...PathSegment) SchemaError {
 	slices.Reverse(path)
 	return SchemaError{Message: message, backPath: path}
 }
@@ -34,7 +93,7 @@ func (e SchemaError) Error() string {
 	return fmt.Sprintf("%s: %s", e.Path(), e.Message)
 }
 
-func (e *SchemaError) PrependPath(prefix ...string) {
+func (e *SchemaError) PrependPath(prefix ...PathSegment) {
 	for _, item := range slices.Backward(prefix) {
 		e.backPath = append(e.backPath, item)
 	}
@@ -50,11 +109,12 @@ func (e *SchemaError) DropFirstPathSegment() {
 }
 
 func (e SchemaError) Path() string {
-	items := []string{"$"}
+	b := strings.Builder{}
+	b.WriteString("$")
 	for _, item := range slices.Backward(e.backPath) {
-		items = append(items, item)
+		item.render(&b)
 	}
-	return strings.Join(items, ".")
+	return b.String()
 }
 
 func (e SchemaError) MarshalJSON() ([]byte, error) {

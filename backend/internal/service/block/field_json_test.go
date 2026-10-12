@@ -121,7 +121,7 @@ func TestUnmarshalFieldsInvalidType(t *testing.T) {
 		t,
 		err,
 		"form_fields: invalid schema",
-		"$.0.type: invalid field type",
+		"$[0].type: invalid field type",
 	)
 }
 
@@ -135,6 +135,6 @@ func TestUnmarshalFieldsMissingType(t *testing.T) {
 		t,
 		err,
 		"form_fields: invalid schema",
-		"$.0.type: type is required for a field",
+		"$[0].type: type is required for a field",
 	)
 }
