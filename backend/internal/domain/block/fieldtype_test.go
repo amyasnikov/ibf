@@ -378,7 +378,7 @@ func TestStringFieldValidateValueChoices(t *testing.T) {
 	assert.Equal(t, "small", value)
 
 	_, err = field.ValidateValue("medium")
-	assert.ErrorContains(t, err, "value must be one of choices")
+	assert.ErrorContains(t, err, "value must be one of choices: small, large")
 }
 
 func TestStringFieldValidateValue(t *testing.T) {
@@ -425,7 +425,7 @@ func TestStringFieldValidateValue(t *testing.T) {
 				Regex:     "^[a-z]+-[a-z]+-[0-9]+$",
 			},
 			value:       "EU",
-			wantErrText: "value does not match regex",
+			wantErrText: "value does not match the regex: ^[a-z]+-[a-z]+-[0-9]+$",
 		},
 		{
 			name:        "wrong type",
@@ -646,7 +646,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 				Min:       new(float64(2)),
 			},
 			value:       1.0,
-			wantErrText: "value must be greater than or equal to min",
+			wantErrText: "value must be greater than or equal to 2",
 		},
 		{
 			name: "above max",
@@ -655,7 +655,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 				Max:       new(float64(2)),
 			},
 			value:       3.0,
-			wantErrText: "value must be less than or equal to max",
+			wantErrText: "value must be less than or equal to 2",
 		},
 	}
 

@@ -339,10 +339,10 @@ func (f StringField) validateValueAt(value any, path []meta.PathSegment) (any, e
 			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		if len(f.Choices) > 0 && !slices.Contains(f.Choices, v) {
-			return nil, f.schemaValueErrorAt("value must be one of choices", path)
+			return nil, f.schemaValueErrorAt("value must be one of choices: "+strings.Join(f.Choices, ", "), path)
 		}
 		if f.Regex != "" && !regexp.MustCompile(f.Regex).MatchString(v) {
-			return nil, f.schemaValueErrorAt("value does not match regex", path)
+			return nil, f.schemaValueErrorAt(fmt.Sprintf("value does not match the regex: %s", f.Regex), path)
 		}
 		return value, nil
 	default:
@@ -446,10 +446,10 @@ func (f NumberField) validateValueAt(value any, path []meta.PathSegment) (any, e
 		return nil, f.schemaValueErrorAt("value must be a number", path)
 	}
 	if f.Min != nil && n < *f.Min {
-		return nil, f.schemaValueErrorAt("value must be greater than or equal to min", path)
+		return nil, f.schemaValueErrorAt(fmt.Sprintf("value must be greater than or equal to %g", *f.Min), path)
 	}
 	if f.Max != nil && n > *f.Max {
-		return nil, f.schemaValueErrorAt("value must be less than or equal to max", path)
+		return nil, f.schemaValueErrorAt(fmt.Sprintf("value must be less than or equal to %g", *f.Max), path)
 	}
 	return n, nil
 }

@@ -395,7 +395,7 @@ func TestBlockValidateAfter(t *testing.T) {
 			t,
 			err,
 			"values: invalid schema",
-			"$.count: value must be greater than or equal to min",
+			"$.count: value must be greater than or equal to 2",
 		)
 	})
 
@@ -477,7 +477,7 @@ func TestBlockValidateValues(t *testing.T) {
 				"count":  1.0,
 			},
 			wantErr: "Block validation failed. values: invalid schema. " +
-				"Schema Errors: $.region: field is required; $.count: value must be greater than or equal to min.",
+				"Schema Errors: $.region: field is required; $.count: value must be greater than or equal to 2.",
 		},
 		{
 			name: "unexpected value validation error",
