@@ -2,7 +2,7 @@
 
 Blocks can depend on other blocks and providers.
 
-To model and validate that, we need block templates to be able to depend on other block templates and provider types respectively.
+To model and validate that, block templates need to be able to depend on other block templates and provider types.
 
 BlockTemplate has a field called form_fields.
 Here is the example of this field been filled with all possible field types:
@@ -27,6 +27,31 @@ Here is the example of this field been filled with all possible field types:
         "verbose_name": "Simple Boolean Field",
         "type": "boolean",
         "mode":"internal"  // not displayed to the user; functional validation can fill it
+    },
+
+    {
+        "name": "settings",
+        "type": "object",
+        "mode": "optional",
+        "schema": [
+            {"name": "region", "type": "string", "mode": "required"},
+            {"name": "enabled", "type": "boolean", "mode": "optional"}
+        ]
+    },
+    {
+        "name": "tags",
+        "type": "array",
+        "mode": "optional",
+        "item_type": "string"
+    },
+    {
+        "name": "nodes",
+        "type": "array",
+        "mode": "optional",
+        "item_type": "object",
+        "object_schema": [
+            {"name": "size", "type": "number", "mode": "required"}
+        ]
     },
 
     // most important part: relations
@@ -54,6 +79,9 @@ and block values matching this form
 {
     "simple_string": "abc",
     "simple_numeric": 10,
+    "settings": {"region": "eu-west-1", "enabled": true},
+    "tags": ["app", "private"],
+    "nodes": [{"size": 3}],
     "sample_provider": 41,  // Provider ID, provider type of this provider must have id=10
     "sample_block_relation": 56  // Block ID, block template of this block must have id=123
 }
@@ -65,7 +93,8 @@ Here is the algorithm:
 
 1. simple types are passed as is
 2. Providers are resolved via DB and stored separately
-3. Blocks are turned into reference expressions using specific backend. For terraform it will be something like module.block_template_name.accessor_value
+3. Blocks are turned into reference expressions using a specific backend. For Terraform, this looks like
+   `module.block_template_name.accessor_value`.
 4. Both values and providers go through block template functional validation.
    This validation may alter data or add values for internal fields.
 5. Final values are passed to the infra backend (e.g. terraform)
@@ -73,7 +102,8 @@ Here is the algorithm:
 
 ## Deletions and DB integrity
 
-To keep db integrity and avoid references to non-existent objects DynamicRelations table is introduced. It is populated each time the following entities get created/updated
+To keep DB integrity and avoid references to non-existent objects, the DynamicRelations table is introduced. It is
+populated each time the following entities are created or updated:
 1. Block template with reference to provider type
 2. Block template with reference to another block template
 3. Block with reference to provider

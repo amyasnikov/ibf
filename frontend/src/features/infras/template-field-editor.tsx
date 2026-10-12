@@ -3,15 +3,20 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 
 import type {
+  ArrayItemType,
   FieldMode,
   FieldType,
   BlockTemplateField,
+  FormField,
+  ScalarFieldType,
 } from '../../api/template-fields';
 import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
   duplicateFieldNames,
+  fieldSchemasValid,
   newBlockTemplateField,
+  newSubField,
 } from '../../api/template-fields';
 import {
   ENTITY_PICKER_PAGE_SIZE,
@@ -25,8 +30,16 @@ const fieldTypes: { label: string; value: FieldType }[] = [
   { label: 'String', value: 'string' },
   { label: 'Number', value: 'number' },
   { label: 'Boolean', value: 'boolean' },
+  { label: 'Object', value: 'object' },
+  { label: 'Array', value: 'array' },
   { label: 'Provider', value: 'provider' },
   { label: 'Block', value: 'block' },
+];
+
+const scalarFieldTypes: { label: string; value: ScalarFieldType }[] = [
+  { label: 'String', value: 'string' },
+  { label: 'Number', value: 'number' },
+  { label: 'Boolean', value: 'boolean' },
 ];
 
 const fieldModes: { label: string; value: FieldMode }[] = [
@@ -53,6 +66,7 @@ function optionalNumber(value: string): number | undefined {
 export function TemplateFieldEditor(props: EditorProps) {
   const [addedIndex, setAddedIndex] = useState<number>();
   const duplicates = duplicateFieldNames(props.fields);
+  const validSchemas = fieldSchemasValid(props.fields);
 
   function replace(index: number, field: BlockTemplateField) {
     props.onChange(props.fields.map((item, i) => (i === index ? field : item)));
@@ -108,6 +122,12 @@ export function TemplateFieldEditor(props: EditorProps) {
       {duplicates.size > 0 ? (
         <p className="text-sm text-red-700" role="alert">
           Field names must be unique: {[...duplicates].join(', ')}.
+        </p>
+      ) : null}
+      {!validSchemas ? (
+        <p className="text-sm text-red-700" role="alert">
+          Object schemas and arrays of objects must each contain at least one
+          uniquely named subfield.
         </p>
       ) : null}
     </section>
@@ -179,7 +199,9 @@ function FieldCard(props: FieldCardProps) {
           currentTemplateId={props.currentTemplateId}
           field={props.field}
           infraId={props.infraId}
-          onPatch={patch}
+          onPatch={(value) =>
+            props.onChange({ ...props.field, ...value, mode: props.field.mode })
+          }
         />
       </fieldset>
     </details>
@@ -409,9 +431,9 @@ function MetadataControls(props: CommonControlsProps) {
 
 type TypeOptionsProps = {
   currentTemplateId?: number;
-  field: BlockTemplateField;
+  field: FormField;
   infraId: number;
-  onPatch: (value: Partial<BlockTemplateField>) => void;
+  onPatch: (value: Partial<FormField>) => void;
 };
 
 function TypeOptions(props: TypeOptionsProps) {
@@ -422,6 +444,15 @@ function TypeOptions(props: TypeOptionsProps) {
     controls = <NumberOptions {...options} />;
   else if (props.field.type === 'boolean')
     controls = <BooleanOptions {...options} />;
+  else if (props.field.type === 'object')
+    controls = (
+      <NestedSchemaEditor
+        fields={props.field.schema ?? []}
+        onChange={(schema) => props.onPatch({ schema })}
+      />
+    );
+  else if (props.field.type === 'array')
+    controls = <ArrayOptions field={props.field} onPatch={props.onPatch} />;
   if (props.field.type === 'provider') {
     controls = <ProviderOptions {...options} infraId={props.infraId} />;
   } else if (props.field.type === 'block') {
@@ -446,6 +477,231 @@ function TypeOptions(props: TypeOptionsProps) {
 }
 
 type OptionsProps = Pick<TypeOptionsProps, 'field' | 'onPatch'>;
+
+function NestedSchemaEditor({
+  fields,
+  onChange,
+}: {
+  fields: FormField[];
+  onChange: (fields: FormField[]) => void;
+}) {
+  const duplicates = duplicateFieldNames(fields);
+  const replace = (index: number, field: FormField) =>
+    onChange(fields.map((item, i) => (i === index ? field : item)));
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-slate-600">
+        Nested fields support strings, numbers, and booleans. They cannot be
+        internal or secret fields.
+      </p>
+      {fields.length === 0 ? (
+        <p className="rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-600">
+          Add at least one subfield.
+        </p>
+      ) : null}
+      {fields.map((field, index) => (
+        <NestedFieldEditor
+          duplicateName={duplicates.has(field.name)}
+          field={field}
+          index={index}
+          key={index}
+          onMove={(offset) => {
+            const next = [...fields];
+            [next[index], next[index + offset]] = [
+              next[index + offset],
+              next[index],
+            ];
+            onChange(next);
+          }}
+          onChange={(next) => replace(index, next)}
+          onDelete={() => onChange(fields.filter((_, i) => i !== index))}
+          total={fields.length}
+        />
+      ))}
+      {duplicates.size > 0 ? (
+        <p className="text-sm text-red-700" role="alert">
+          Subfield names must be unique: {[...duplicates].join(', ')}.
+        </p>
+      ) : null}
+      <button
+        className="icn-button-secondary"
+        onClick={() => onChange([...fields, newSubField()])}
+        type="button"
+      >
+        <Plus aria-hidden="true" className="size-4" /> Add subfield
+      </button>
+    </div>
+  );
+}
+
+function NestedFieldEditor({
+  field,
+  index,
+  duplicateName,
+  onMove,
+  onChange,
+  onDelete,
+  total,
+}: {
+  field: FormField;
+  index: number;
+  duplicateName: boolean;
+  onMove: (offset: -1 | 1) => void;
+  onChange: (field: FormField) => void;
+  onDelete: () => void;
+  total: number;
+}) {
+  const patch = (value: Partial<FormField>) => onChange({ ...field, ...value });
+  const replaceType = (type: ScalarFieldType) =>
+    onChange({
+      ...newSubField(type),
+      name: field.name,
+      mode: field.mode === 'required' ? 'required' : 'optional',
+      verbose_name: field.verbose_name,
+      description: field.description,
+    });
+  const options: OptionsProps = { field, onPatch: patch };
+  return (
+    <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+      <div className="grid gap-3 md:grid-cols-12">
+        <label className="md:col-span-4">
+          <span className="icn-label">Subfield name</span>
+          <input
+            aria-invalid={duplicateName}
+            className="icn-input font-mono"
+            onChange={(event) => patch({ name: event.target.value })}
+            pattern="[A-Za-z_][A-Za-z0-9_]*"
+            required
+            value={field.name}
+          />
+        </label>
+        <label className="md:col-span-2">
+          <span className="icn-label">Type</span>
+          <select
+            className="icn-input"
+            onChange={(event) =>
+              replaceType(event.target.value as ScalarFieldType)
+            }
+            value={field.type}
+          >
+            {scalarFieldTypes.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="md:col-span-2">
+          <span className="icn-label">Mode</span>
+          <select
+            className="icn-input"
+            onChange={(event) => patch({ mode: event.target.value })}
+            value={field.mode === 'required' ? 'required' : 'optional'}
+          >
+            <option value="required">Required</option>
+            <option value="optional">Optional</option>
+          </select>
+        </label>
+        <div className="flex items-end gap-1 md:col-span-4">
+          <button
+            aria-label={`Move subfield ${index + 1} up`}
+            className="icn-button-secondary size-9 p-0"
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+            type="button"
+          >
+            <ArrowUp aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            aria-label={`Move subfield ${index + 1} down`}
+            className="icn-button-secondary size-9 p-0"
+            disabled={index === total - 1}
+            onClick={() => onMove(1)}
+            type="button"
+          >
+            <ArrowDown aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            aria-label={`Delete subfield ${index + 1}`}
+            className="icn-button-secondary size-9 p-0 text-red-700"
+            onClick={onDelete}
+            type="button"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label>
+          <span className="icn-label">Verbose name (optional)</span>
+          <input
+            className="icn-input"
+            onChange={(event) =>
+              patch({ verbose_name: optionalText(event.target.value) })
+            }
+            value={field.verbose_name ?? ''}
+          />
+        </label>
+        <label>
+          <span className="icn-label">Description (optional)</span>
+          <input
+            className="icn-input"
+            onChange={(event) =>
+              patch({ description: optionalText(event.target.value) })
+            }
+            value={field.description ?? ''}
+          />
+        </label>
+      </div>
+      {field.type === 'string' ? <StringOptions {...options} /> : null}
+      {field.type === 'number' ? <NumberOptions {...options} /> : null}
+      {field.type === 'boolean' ? <BooleanOptions {...options} /> : null}
+    </div>
+  );
+}
+
+function ArrayOptions({ field, onPatch }: OptionsProps) {
+  const itemType: ArrayItemType = field.item_type ?? 'string';
+  const itemTypes: { label: string; value: ArrayItemType }[] = [
+    ...scalarFieldTypes,
+    { label: 'Object', value: 'object' },
+  ];
+  return (
+    <div className="space-y-3">
+      <label className="block max-w-xs">
+        <span className="icn-label">Item type</span>
+        <select
+          className="icn-input"
+          onChange={(event) => {
+            const nextType = event.target.value as ArrayItemType;
+            onPatch({
+              item_type: nextType,
+              object_schema:
+                nextType === 'object'
+                  ? field.object_schema?.length
+                    ? field.object_schema
+                    : [newSubField()]
+                  : undefined,
+            });
+          }}
+          value={itemType}
+        >
+          {itemTypes.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {itemType === 'object' ? (
+        <NestedSchemaEditor
+          fields={field.object_schema ?? []}
+          onChange={(object_schema) => onPatch({ object_schema })}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 function StringOptions({ field, onPatch }: OptionsProps) {
   return (
@@ -756,6 +1012,23 @@ function fieldDetails(field: BlockTemplateField): [string, string][] {
     if (field.max !== undefined) details.push(['Maximum', String(field.max)]);
   } else if (field.type === 'boolean' && typeof field.default === 'boolean') {
     details.push(['Default', String(field.default)]);
+  } else if (field.type === 'object') {
+    details.push([
+      'Subfields',
+      (field.schema ?? [])
+        .map((subfield) => subfield.verbose_name || subfield.name)
+        .join(', '),
+    ]);
+  } else if (field.type === 'array') {
+    details.push(['Item type', field.item_type ?? 'string']);
+    if (field.item_type === 'object') {
+      details.push([
+        'Object subfields',
+        (field.object_schema ?? [])
+          .map((subfield) => subfield.verbose_name || subfield.name)
+          .join(', '),
+      ]);
+    }
   } else if (field.type === 'provider') {
     details.push(['Provider type', `#${field.provider_type}`]);
     if (field.provider_alias)

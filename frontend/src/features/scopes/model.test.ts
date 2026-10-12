@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Infra, Scope, User } from '../../api/types';
+import type { FormField } from '../../api/template-fields';
 import {
   blockStatusTone,
   blockValuesFor,
@@ -30,7 +31,7 @@ describe('scopeRole', () => {
 });
 
 describe('formFields', () => {
-  it('keeps supported generated fields and rejects malformed entries', () => {
+  it('rejects a template containing malformed fields rather than dropping them', () => {
     expect(
       formFields([
         { name: 'region', type: 'string', choices: ['eu', 'us'] },
@@ -38,9 +39,26 @@ describe('formFields', () => {
         { name: 'bad', type: 'unsupported' },
         null,
       ]),
+    ).toBeNull();
+  });
+
+  it('accepts nested object and array form fields', () => {
+    expect(
+      formFields([
+        {
+          name: 'config',
+          type: 'object',
+          schema: [{ name: 'region', type: 'string', mode: 'required' }],
+        },
+        { name: 'tags', type: 'array', item_type: 'string' },
+      ]),
     ).toEqual([
-      { name: 'region', type: 'string', choices: ['eu', 'us'] },
-      { name: 'replicas', type: 'number', min: 1, max: 5 },
+      {
+        name: 'config',
+        type: 'object',
+        schema: [{ name: 'region', type: 'string', mode: 'required' }],
+      },
+      { name: 'tags', type: 'array', item_type: 'string' },
     ]);
   });
 });
@@ -100,7 +118,7 @@ describe('blockValuesFor', () => {
   });
 
   it('sends explicit secret values and nulls while editing', () => {
-    const fields = [
+    const fields: FormField[] = [
       {
         name: 'token',
         type: 'string' as const,
@@ -117,10 +135,73 @@ describe('blockValuesFor', () => {
     });
   });
 
+  it('normalizes required nested booleans and object array items', () => {
+    expect(
+      blockValuesFor(
+        [
+          {
+            name: 'config',
+            type: 'object',
+            mode: 'required',
+            schema: [{ name: 'enabled', type: 'boolean', mode: 'required' }],
+          },
+          {
+            name: 'nodes',
+            type: 'array',
+            mode: 'optional',
+            item_type: 'object',
+            object_schema: [
+              { name: 'enabled', type: 'boolean', mode: 'required' },
+            ],
+          },
+        ],
+        { nodes: [{}] },
+      ),
+    ).toEqual({ config: { enabled: false }, nodes: [{ enabled: false }] });
+  });
+
+  it('keeps required empty arrays and distinguishes optional empty from unset', () => {
+    const fields: FormField[] = [
+      {
+        name: 'required_tags',
+        type: 'array',
+        mode: 'required',
+        item_type: 'string',
+      },
+      {
+        name: 'optional_tags',
+        type: 'array',
+        mode: 'optional',
+        item_type: 'string',
+      },
+    ];
+
+    expect(blockValuesFor(fields, {})).toEqual({ required_tags: [] });
+    expect(blockValuesFor(fields, { optional_tags: [] })).toEqual({
+      required_tags: [],
+      optional_tags: [],
+    });
+  });
+
   it('recognizes unchanged primitive value maps regardless of key order', () => {
     expect(
       sameBlockValues({ name: 'a', count: 2 }, { count: 2, name: 'a' }),
     ).toBe(true);
+  });
+
+  it('compares nested JSON values structurally', () => {
+    expect(
+      sameBlockValues(
+        { config: { region: 'eu', tags: ['a', 'b'] } },
+        { config: { tags: ['a', 'b'], region: 'eu' } },
+      ),
+    ).toBe(true);
+    expect(
+      sameBlockValues(
+        { config: { tags: ['a', 'b'] } },
+        { config: { tags: ['b', 'a'] } },
+      ),
+    ).toBe(false);
   });
 });
 

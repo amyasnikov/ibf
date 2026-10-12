@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowDown,
+  ArrowUp,
   Eye,
   EyeOff,
   Pencil,
@@ -94,6 +96,15 @@ function RequiredMark() {
   return <span className="text-red-600"> *</span>;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function controlId(path: string) {
+  const relativePath = path.startsWith('$.') ? path.slice(2) : path;
+  return `block-field-${relativePath.replaceAll(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
 function secretPath(name: string) {
   return `/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
 }
@@ -174,9 +185,11 @@ function RelationPicker(props: RelationPickerProps) {
 }
 
 function FieldControl({
+  ariaLabel,
   currentBlockId,
   disabled,
   field,
+  getSchemaError,
   id,
   infraId,
   invalid,
@@ -185,11 +198,14 @@ function FieldControl({
   scopeId,
   secretEdit,
   secretDefined,
+  schemaPath,
   value,
 }: {
+  ariaLabel?: string;
   currentBlockId?: number;
   disabled: boolean;
   field: FormField;
+  getSchemaError: (path: string) => string | undefined;
   id: string;
   infraId: number;
   invalid: boolean;
@@ -198,6 +214,7 @@ function FieldControl({
   scopeId: number;
   secretEdit: boolean;
   secretDefined: boolean;
+  schemaPath: string;
   value: unknown;
 }) {
   const [showSecret, setShowSecret] = useState(false);
@@ -313,6 +330,43 @@ function FieldControl({
       </label>
     );
   }
+  if (field.type === 'object') {
+    return (
+      <ObjectFieldControl
+        disabled={disabled}
+        field={field}
+        getSchemaError={getSchemaError}
+        id={id}
+        infraId={infraId}
+        invalid={invalid}
+        label={ariaLabel ?? field.verbose_name ?? field.name}
+        onChange={onChange}
+        errorId={errorId}
+        scopeId={scopeId}
+        schemaPath={schemaPath}
+        value={value}
+      />
+    );
+  }
+  if (field.type === 'array') {
+    return (
+      <ArrayFieldControl
+        currentBlockId={currentBlockId}
+        disabled={disabled}
+        field={field}
+        getSchemaError={getSchemaError}
+        id={id}
+        infraId={infraId}
+        invalid={invalid}
+        label={ariaLabel ?? field.verbose_name ?? field.name}
+        onChange={onChange}
+        errorId={errorId}
+        scopeId={scopeId}
+        schemaPath={schemaPath}
+        value={value}
+      />
+    );
+  }
   return (
     <RelationPicker
       aria-describedby={errorId}
@@ -328,6 +382,376 @@ function FieldControl({
       value={value}
     />
   );
+}
+
+function SchemaValueControl({
+  currentBlockId,
+  disabled,
+  field,
+  getSchemaError,
+  infraId,
+  onChange,
+  scopeId,
+  schemaPath,
+  value,
+}: {
+  currentBlockId?: number;
+  disabled: boolean;
+  field: FormField;
+  getSchemaError: (path: string) => string | undefined;
+  infraId: number;
+  onChange: (value: unknown) => void;
+  scopeId: number;
+  schemaPath: string;
+  value: unknown;
+}) {
+  const id = controlId(schemaPath);
+  const error = getSchemaError(schemaPath);
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <label className="icn-label" htmlFor={id}>
+        {field.verbose_name || field.name}
+        {field.mode === 'required' ? <RequiredMark /> : null}
+      </label>
+      <FieldControl
+        currentBlockId={currentBlockId}
+        disabled={disabled}
+        errorId={error ? errorId : undefined}
+        field={field}
+        getSchemaError={getSchemaError}
+        id={id}
+        infraId={infraId}
+        invalid={Boolean(error)}
+        onChange={onChange}
+        scopeId={scopeId}
+        schemaPath={schemaPath}
+        secretDefined={false}
+        secretEdit={false}
+        value={value}
+      />
+      {field.description ? (
+        <p className="mt-1 text-xs text-slate-500">{field.description}</p>
+      ) : null}
+      <FormFieldError id={errorId} message={error} />
+    </div>
+  );
+}
+
+function ObjectFieldControl({
+  disabled,
+  field,
+  getSchemaError,
+  id,
+  infraId,
+  invalid,
+  label,
+  onChange,
+  errorId,
+  scopeId,
+  schemaPath,
+  value,
+}: {
+  disabled: boolean;
+  field: FormField;
+  getSchemaError: (path: string) => string | undefined;
+  id: string;
+  infraId: number;
+  invalid: boolean;
+  label: string;
+  onChange: (value: unknown) => void;
+  errorId?: string;
+  scopeId: number;
+  schemaPath: string;
+  value: unknown;
+}) {
+  const schema = field.schema ?? [];
+  const objectValue = isRecord(value) ? value : {};
+  const configured = isRecord(value);
+  if (!configured && field.mode !== 'required') {
+    return (
+      <div
+        aria-describedby={errorId}
+        aria-invalid={invalid}
+        aria-label={label}
+        className="space-y-2"
+        id={id}
+        role="group"
+      >
+        {disabled ? (
+          <p className="text-sm text-slate-500">Not set</p>
+        ) : (
+          <button
+            className="icn-button-secondary"
+            onClick={() => onChange({})}
+            type="button"
+          >
+            Configure object
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div
+      aria-describedby={errorId}
+      aria-invalid={invalid}
+      aria-label={label}
+      className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3"
+      id={id}
+      role="group"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          Object values
+        </span>
+        {!disabled && field.mode !== 'required' ? (
+          <button
+            className="icn-button-secondary px-2 py-1 text-xs"
+            onClick={() => onChange(undefined)}
+            type="button"
+          >
+            Leave unset
+          </button>
+        ) : null}
+      </div>
+      {schema.map((child) => {
+        const path = `${schemaPath}.${child.name}`;
+        const childValue = blockFieldValue(child, objectValue);
+        return (
+          <SchemaValueControl
+            currentBlockId={undefined}
+            disabled={disabled || field.mode === 'internal'}
+            field={child}
+            getSchemaError={getSchemaError}
+            infraId={infraId}
+            key={child.name}
+            onChange={(next) => {
+              const updated = { ...objectValue };
+              if (next === undefined) delete updated[child.name];
+              else updated[child.name] = next;
+              onChange(updated);
+            }}
+            scopeId={scopeId}
+            schemaPath={path}
+            value={childValue}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function ArrayFieldControl({
+  currentBlockId,
+  disabled,
+  field,
+  getSchemaError,
+  id,
+  infraId,
+  invalid,
+  label,
+  onChange,
+  errorId,
+  scopeId,
+  schemaPath,
+  value,
+}: {
+  currentBlockId?: number;
+  disabled: boolean;
+  field: FormField;
+  getSchemaError: (path: string) => string | undefined;
+  id: string;
+  infraId: number;
+  invalid: boolean;
+  label: string;
+  onChange: (value: unknown) => void;
+  errorId?: string;
+  scopeId: number;
+  schemaPath: string;
+  value: unknown;
+}) {
+  const items = Array.isArray(value) ? value : [];
+  const isSet = Array.isArray(value);
+  const itemType = field.item_type ?? 'string';
+  if (!isSet && field.mode !== 'required') {
+    return (
+      <div
+        aria-describedby={errorId}
+        aria-invalid={invalid}
+        aria-label={label}
+        className="space-y-2"
+        id={id}
+        role="group"
+      >
+        {disabled ? (
+          <p className="text-sm text-slate-500">Not set</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="icn-button-secondary"
+              onClick={() => onChange([])}
+              type="button"
+            >
+              Set empty array
+            </button>
+            <button
+              className="icn-button-secondary"
+              onClick={() => onChange([newArrayItem(itemType)])}
+              type="button"
+            >
+              Add first item
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  function replace(index: number, next: unknown) {
+    onChange(items.map((item, i) => (i === index ? next : item)));
+  }
+  function move(index: number, offset: -1 | 1) {
+    const next = [...items];
+    [next[index], next[index + offset]] = [next[index + offset], next[index]];
+    onChange(next);
+  }
+  return (
+    <div
+      aria-describedby={errorId}
+      aria-invalid={invalid}
+      aria-label={label}
+      className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3"
+      id={id}
+      role="group"
+    >
+      {items.length === 0 ? (
+        <p className="text-sm text-slate-500">Empty array</p>
+      ) : null}
+      {items.map((item, index) => {
+        const path = `${schemaPath}[${index}]`;
+        const objectItem = itemType === 'object';
+        const itemField: FormField = objectItem
+          ? {
+              name: `${field.name}_${index}`,
+              type: 'object',
+              mode: 'required',
+              schema: field.object_schema,
+            }
+          : {
+              name: `${field.name}_${index}`,
+              type: itemType,
+              mode: 'required',
+            };
+        return (
+          <div
+            className="space-y-3 rounded-md border border-slate-200 bg-white p-3"
+            key={index}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-slate-800">
+                Item {index + 1}
+              </span>
+              {!disabled ? (
+                <div className="flex gap-1">
+                  <button
+                    aria-label={`Move item ${index + 1} up`}
+                    className="icn-button-secondary size-8 p-0"
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                    type="button"
+                  >
+                    <ArrowUp aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    aria-label={`Move item ${index + 1} down`}
+                    className="icn-button-secondary size-8 p-0"
+                    disabled={index === items.length - 1}
+                    onClick={() => move(index, 1)}
+                    type="button"
+                  >
+                    <ArrowDown aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    aria-label={`Remove item ${index + 1}`}
+                    className="icn-button-secondary size-8 p-0 text-red-700"
+                    onClick={() =>
+                      onChange(items.filter((_, i) => i !== index))
+                    }
+                    type="button"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            {objectItem ? (
+              <>
+                <FieldControl
+                  ariaLabel={`Item ${index + 1}`}
+                  currentBlockId={currentBlockId}
+                  disabled={disabled}
+                  errorId={`${controlId(path)}-error`}
+                  field={itemField}
+                  getSchemaError={getSchemaError}
+                  id={controlId(path)}
+                  infraId={infraId}
+                  invalid={Boolean(getSchemaError(path))}
+                  onChange={(next) => replace(index, next)}
+                  scopeId={scopeId}
+                  schemaPath={path}
+                  secretDefined={false}
+                  secretEdit={false}
+                  value={item}
+                />
+                <FormFieldError
+                  id={`${controlId(path)}-error`}
+                  message={getSchemaError(path)}
+                />
+              </>
+            ) : (
+              <SchemaValueControl
+                currentBlockId={currentBlockId}
+                disabled={disabled}
+                field={itemField}
+                getSchemaError={getSchemaError}
+                infraId={infraId}
+                onChange={(next) => replace(index, next)}
+                scopeId={scopeId}
+                schemaPath={path}
+                value={item}
+              />
+            )}
+          </div>
+        );
+      })}
+      {!disabled ? (
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="icn-button-secondary"
+            onClick={() => onChange([...items, newArrayItem(itemType)])}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-4" /> Add item
+          </button>
+          {field.mode !== 'required' ? (
+            <button
+              className="icn-button-secondary"
+              onClick={() => onChange(undefined)}
+              type="button"
+            >
+              Leave unset
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function newArrayItem(itemType: string): unknown {
+  if (itemType === 'object') return {};
+  if (itemType === 'boolean') return false;
+  return undefined;
 }
 
 function BlockFormDialog({
@@ -360,7 +784,8 @@ function BlockFormDialog({
     queryFn: () => getTemplate(effectiveTemplateId!),
     enabled: effectiveTemplateId !== undefined,
   });
-  const fields = formFields(template.data?.form_fields);
+  const parsedFields = formFields(template.data?.form_fields);
+  const fields = parsedFields ?? [];
   const nextValues = blockValuesFor(fields, values, block !== undefined);
   const dirty =
     !block ||
@@ -369,6 +794,11 @@ function BlockFormDialog({
   const save = useMutation({
     mutationFn: () => {
       if (!effectiveTemplateId) throw new Error('Select a Block Template.');
+      if (!parsedFields) {
+        throw new Error(
+          'This Block Template contains unsupported form fields.',
+        );
+      }
       if (block?.id) {
         const body: BlockUpdate = {};
         if (name !== (block.name ?? '')) body.name = name;
@@ -478,6 +908,15 @@ function BlockFormDialog({
               Loading generated fields…
             </p>
           ) : null}
+          {template.data && !parsedFields ? (
+            <p
+              className="rounded-md bg-red-50 p-3 text-sm text-red-800"
+              role="alert"
+            >
+              This Block Template contains unsupported form fields. Block values
+              cannot be safely edited with this version of Infrabuf.
+            </p>
+          ) : null}
           {fields.map((field) => {
             const internal = field.mode === 'internal';
             const secretEdit =
@@ -491,8 +930,11 @@ function BlockFormDialog({
             const secretDefined = block?.defined_secrets?.includes(
               secretPath(field.name),
             );
-            const message = getApiFieldError(save.error, 'values', field.name);
-            const fieldId = `block-field-${field.name}`;
+            const schemaPath = `$.${field.name}`;
+            const getSchemaError = (path: string) =>
+              getApiFieldError(save.error, 'values', path);
+            const message = getSchemaError(schemaPath);
+            const fieldId = controlId(schemaPath);
             const errorId = `${fieldId}-error`;
             return (
               <div key={field.name}>
@@ -519,6 +961,7 @@ function BlockFormDialog({
                       currentBlockId={block?.id}
                       disabled={internal || fieldsDisabled}
                       field={field}
+                      getSchemaError={getSchemaError}
                       id={fieldId}
                       infraId={infraId}
                       invalid={Boolean(message)}
@@ -530,6 +973,7 @@ function BlockFormDialog({
                         }))
                       }
                       scopeId={scopeId}
+                      schemaPath={schemaPath}
                       secretEdit={secretEdit}
                       secretDefined={secretDefined === true}
                       value={value}
@@ -560,7 +1004,7 @@ function BlockFormDialog({
               </div>
             );
           })}
-          {template.data && fields.length === 0 ? (
+          {template.data && parsedFields && fields.length === 0 ? (
             <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-600">
               This template has no configurable fields.
             </p>
@@ -606,6 +1050,7 @@ function BlockFormDialog({
                   save.isPending ||
                   !effectiveTemplateId ||
                   template.isPending ||
+                  !parsedFields ||
                   !dirty
                 }
                 type="submit"

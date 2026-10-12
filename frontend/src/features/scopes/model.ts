@@ -60,6 +60,27 @@ export function blockFieldValue(
     : value;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizedObjectValue(
+  schema: FormField[] | undefined,
+  value: unknown,
+): Record<string, unknown> {
+  const source = isRecord(value) ? value : {};
+  return Object.fromEntries(
+    (schema ?? []).flatMap((field) => {
+      const child = Object.prototype.hasOwnProperty.call(source, field.name)
+        ? source[field.name]
+        : field.type === 'boolean' && field.mode === 'required'
+          ? false
+          : undefined;
+      return child === undefined ? [] : [[field.name, child]];
+    }),
+  );
+}
+
 export function blockValuesFor(
   fields: FormField[],
   draft: Record<string, unknown>,
@@ -72,8 +93,33 @@ export function blockValuesFor(
         ? draft[field.name]
         : field.type === 'boolean' && field.mode === 'required'
           ? false
-          : undefined;
-      return value === undefined ? [] : [[field.name, value]];
+          : field.type === 'array' && field.mode === 'required'
+            ? []
+            : field.type === 'object' && field.mode === 'required'
+              ? normalizedObjectValue(field.schema, {})
+              : undefined;
+      if (value === undefined) return [];
+      if (field.type === 'object') {
+        return [
+          [
+            field.name,
+            value === null ? null : normalizedObjectValue(field.schema, value),
+          ],
+        ];
+      }
+      if (field.type === 'array' && Array.isArray(value)) {
+        return [
+          [
+            field.name,
+            field.item_type === 'object'
+              ? value.map((item) =>
+                  normalizedObjectValue(field.object_schema, item),
+                )
+              : value,
+          ],
+        ];
+      }
+      return [[field.name, value]];
     }),
   );
 }
@@ -82,8 +128,33 @@ export function sameBlockValues(
   left: Record<string, unknown>,
   right: Record<string, unknown>,
 ) {
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every((key) => Object.is(left[key], right[key]));
+  return sameJsonValue(left, right);
+}
+
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => sameJsonValue(item, right[index]))
+    );
+  }
+  if (isRecord(left) || isRecord(right)) {
+    if (!isRecord(left) || !isRecord(right)) return false;
+    const leftKeys = Object.keys(left);
+    const rightKeys = Object.keys(right);
+    return (
+      leftKeys.length === rightKeys.length &&
+      leftKeys.every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(right, key) &&
+          sameJsonValue(left[key], right[key]),
+      )
+    );
+  }
+  return false;
 }
 
 export function blockStatusTone(status: string | undefined): StatusTone {

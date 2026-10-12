@@ -61,9 +61,11 @@ export function getApiFieldError(
   );
 
   if (schemaPath) {
-    const schemaError = direct?.schema_errors?.find(
-      (item) =>
-        item.path === `$.${schemaPath}` || item.path === `$["${schemaPath}"]`,
+    const expectedPaths = schemaPath.startsWith('$')
+      ? [schemaPath]
+      : [`$.${schemaPath}`, `$[${JSON.stringify(schemaPath)}]`];
+    const schemaError = direct?.schema_errors?.find((item) =>
+      expectedPaths.includes(item.path ?? ''),
     );
     return schemaError ? schemaError.message || 'invalid value' : undefined;
   }

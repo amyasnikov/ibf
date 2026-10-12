@@ -124,7 +124,17 @@ describe('validation errors', () => {
           {
             field_name: 'values',
             error_message: 'invalid schema',
-            schema_errors: [{ path: '$.region', message: 'must be a string' }],
+            schema_errors: [
+              { path: '$.region', message: 'must be a string' },
+              {
+                path: '$.config.enabled',
+                message: 'field is required',
+              },
+              {
+                path: '$.nodes[1].name',
+                message: 'value must be a string',
+              },
+            ],
           },
         ],
         general_errors: [],
@@ -136,6 +146,12 @@ describe('validation errors', () => {
       'must be a string',
     );
     expect(getApiFieldError(error, 'values', 'replicas')).toBeUndefined();
+    expect(getApiFieldError(error, 'values', '$.config.enabled')).toBe(
+      'field is required',
+    );
+    expect(getApiFieldError(error, 'values', '$.nodes[1].name')).toBe(
+      'value must be a string',
+    );
     expect(hasApiFieldErrors(error)).toBe(true);
     expect(getApiGeneralErrors(error)).toEqual([]);
   });

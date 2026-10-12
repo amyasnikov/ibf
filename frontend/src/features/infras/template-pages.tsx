@@ -7,6 +7,7 @@ import type { BlockTemplate, BlockTemplateCreate } from '../../api/types';
 import {
   duplicateFieldNames,
   blockTemplateFields,
+  fieldSchemasValid,
   type BlockTemplateField,
 } from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -207,6 +208,7 @@ function TemplateForm({
   const valid =
     parsedFields !== null &&
     duplicateFieldNames(formFields).size === 0 &&
+    fieldSchemasValid(formFields) &&
     (!validatorEnabled ||
       (contextValid && isObject(validatorContext) && validatorFileReady)) &&
     !iacFiles.isPending &&
@@ -224,6 +226,7 @@ function TemplateForm({
         if (
           parsedFields === null ||
           duplicateFieldNames(formFields).size > 0 ||
+          !fieldSchemasValid(formFields) ||
           (validatorEnabled &&
             (!contextValid ||
               !isObject(validatorContext) ||
