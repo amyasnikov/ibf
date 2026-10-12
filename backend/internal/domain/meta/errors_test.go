@@ -36,13 +36,13 @@ func TestSchemaErrorPath(t *testing.T) {
 		},
 		{
 			name: "filter",
-			err:  NewSchemaError("msg", FilterSegment("[?(@.name == 'region')]")),
-			want: "$.[?(@.name == 'region')]",
+			err:  NewSchemaError("msg", FilterSegment(`[?(@.name == "region")]`)),
+			want: `$[?(@.name == "region")]`,
 		},
 		{
 			name: "property",
 			err:  NewSchemaError("msg", PropertySegment("name", "region")),
-			want: "$.[?(@.name == 'region')]",
+			want: `$[?(@.name == "region")]`,
 		},
 	}
 

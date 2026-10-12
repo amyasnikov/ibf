@@ -59,7 +59,7 @@ func FilterSegment(filter string) PathSegment {
 // PropertySegment addresses array items whose property equals the given
 // value, e.g. `[?(@.name == 'region')]`.
 func PropertySegment(property, value string) PathSegment {
-	return FilterSegment(fmt.Sprintf("[?(@.%s == '%s')]", property, value))
+	return FilterSegment(fmt.Sprintf(`[?(@.%s == %q)]`, property, value))
 }
 
 func (s PathSegment) render(b *strings.Builder) {
@@ -67,7 +67,7 @@ func (s PathSegment) render(b *strings.Builder) {
 	case segmentIndex:
 		fmt.Fprintf(b, "[%s]", s.value)
 	case segmentFilter:
-		fmt.Fprintf(b, ".%s", s.value)
+		b.WriteString(s.value)
 	default:
 		if pathKeyRegexp.MatchString(s.value) {
 			fmt.Fprintf(b, ".%s", s.value)
@@ -85,8 +85,10 @@ type SchemaError struct {
 }
 
 func NewSchemaError(message string, path ...PathSegment) SchemaError {
-	slices.Reverse(path)
-	return SchemaError{Message: message, backPath: path}
+	backPath := make([]PathSegment, len(path))
+	copy(backPath, path)
+	slices.Reverse(backPath)
+	return SchemaError{Message: message, backPath: backPath}
 }
 
 func (e SchemaError) Error() string {

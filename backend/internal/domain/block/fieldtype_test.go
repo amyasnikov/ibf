@@ -114,11 +114,11 @@ func TestBaseFieldNameAsPath(t *testing.T) {
 		wantValuePath string
 		wantFieldPath string
 	}{
-		{name: "region", wantValuePath: "$.region", wantFieldPath: "$.[?(@.name == 'region')]"},
-		{name: "_region1", wantValuePath: "$._region1", wantFieldPath: "$.[?(@.name == '_region1')]"},
-		{name: "region name", wantValuePath: `$["region name"]`, wantFieldPath: "$.[?(@.name == 'region name')]"},
-		{name: "region-name", wantValuePath: `$["region-name"]`, wantFieldPath: "$.[?(@.name == 'region-name')]"},
-		{name: `region"name`, wantValuePath: `$["region\"name"]`, wantFieldPath: `$.[?(@.name == 'region"name')]`},
+		{name: "region", wantValuePath: "$.region", wantFieldPath: `$[?(@.name == "region")]`},
+		{name: "_region1", wantValuePath: "$._region1", wantFieldPath: `$[?(@.name == "_region1")]`},
+		{name: "region name", wantValuePath: `$["region name"]`, wantFieldPath: `$[?(@.name == "region name")]`},
+		{name: "region-name", wantValuePath: `$["region-name"]`, wantFieldPath: `$[?(@.name == "region-name")]`},
+		{name: "region'name", wantValuePath: `$["region'name"]`, wantFieldPath: `$[?(@.name == "region'name")]`},
 	}
 
 	for _, tt := range tests {
@@ -1019,7 +1019,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'config')].schema.[?(@.name == 'cloud')]",
+			`$[?(@.name == "config")].schema[?(@.name == "cloud")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "field of type provider cannot be a part of Object Field", multiErr.errors[0].Message)
@@ -1039,7 +1039,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'config')].schema.[?(@.name == 'computed')]",
+			`$[?(@.name == "config")].schema[?(@.name == "computed")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
@@ -1059,7 +1059,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'config')].schema.[?(@.name == 'token')]",
+			`$[?(@.name == "config")].schema[?(@.name == "token")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "secret field cannot be a part of Object Field", multiErr.errors[0].Message)
@@ -1080,7 +1080,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'config')].schema.[?(@.name == 'region')]",
+			`$[?(@.name == "config")].schema[?(@.name == "region")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "duplicate field name", multiErr.errors[0].Message)
@@ -1100,7 +1100,7 @@ func TestObjectFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'config')].schema.[?(@.name == 'bad-name')]",
+			`$[?(@.name == "config")].schema[?(@.name == "bad-name")]`,
 			multiErr.errors[0].Path(),
 		)
 	})
@@ -1264,7 +1264,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'computed')]",
+			`$[?(@.name == "instances")].object_schema[?(@.name == "computed")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
@@ -1286,7 +1286,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'name')]",
+			`$[?(@.name == "instances")].object_schema[?(@.name == "name")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "duplicate field name", multiErr.errors[0].Message)
@@ -1311,7 +1311,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		require.Len(t, multiErr.errors, 1)
 		assert.Equal(
 			t,
-			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'net')]",
+			`$[?(@.name == "instances")].object_schema[?(@.name == "net")]`,
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "field of type block cannot be a part of Object Field", multiErr.errors[0].Message)

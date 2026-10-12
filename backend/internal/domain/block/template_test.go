@@ -231,7 +231,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 			name:   "field schema error",
 			fields: []Field{StringField{Name: "bad-name"}},
 			wantErr: "BlockTemplate validation failed. form_fields: invalid schema. " +
-				"Schema Errors: $.[?(@.name == 'bad-name')]: name must start with an ASCII letter or underscore " +
+				`Schema Errors: $[?(@.name == "bad-name")]: name must start with an ASCII letter or underscore ` +
 				"and contain only ASCII letters, digits, and underscores.",
 		},
 		{
