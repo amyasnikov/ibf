@@ -843,7 +843,7 @@ function BlockFormDialog({
           {save.error ? <FormErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
           <label>
-            <span className="icn-label">
+            <span className="icn-label text-base font-semibold text-slate-950">
               Name
               <RequiredMark />
             </span>
@@ -858,7 +858,7 @@ function BlockFormDialog({
             <FormFieldError id="block-name-error" message={nameError} />
           </label>
           <label htmlFor="block-template-picker">
-            <span className="icn-label">
+            <span className="icn-label text-base font-semibold text-slate-950">
               Block Template
               <RequiredMark />
             </span>
@@ -937,7 +937,10 @@ function BlockFormDialog({
             const errorId = `${fieldId}-error`;
             return (
               <div key={field.name}>
-                <label className="icn-label" htmlFor={fieldId}>
+                <label
+                  className="icn-label text-base font-semibold text-slate-950"
+                  htmlFor={fieldId}
+                >
                   {field.verbose_name || field.name}
                   {field.mode === 'required' ? <RequiredMark /> : null}
                   {internal ? ' (locked)' : ''}
