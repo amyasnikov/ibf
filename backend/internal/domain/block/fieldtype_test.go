@@ -1063,6 +1063,27 @@ func TestObjectFieldValidate(t *testing.T) {
 		assert.Equal(t, "secret field cannot be a part of Object Field", multiErr.errors[0].Message)
 	})
 
+	t.Run("duplicate sub-field names", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config"},
+			Schema: []Field{
+				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+				NumberField{BaseField: BaseField{Name: "region"}},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'config')].schema.[?(@.name == 'region')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "duplicate field name", multiErr.errors[0].Message)
+	})
+
 	t.Run("sub-field with invalid name", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
@@ -1245,6 +1266,28 @@ func TestArrayFieldValidate(t *testing.T) {
 			multiErr.errors[0].Path(),
 		)
 		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
+	})
+
+	t.Run("duplicate sub-field names in object schema", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "instances"},
+			ItemType:  FieldTypeObject,
+			ItemObjectShema: []Field{
+				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+				BooleanField{BaseField: BaseField{Name: "name"}},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'name')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "duplicate field name", multiErr.errors[0].Message)
 	})
 
 	t.Run("sub-field of invalid type in object schema", func(t *testing.T) {

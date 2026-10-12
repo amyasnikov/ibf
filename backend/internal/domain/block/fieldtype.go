@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
@@ -825,8 +827,14 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 
 func validateSchema(schema []Field, parentPath []string) error {
 	errs := []meta.SchemaError{}
+	seen := mapset.NewSet[string]()
 	for _, field := range schema {
+		name := field.GetName()
 		err := validateSubField(field)
+		if err == nil && seen.Contains(name) {
+			err = meta.NewSchemaError("duplicate field name", nameFieldPath(name))
+		}
+		seen.Add(name)
 		if err == nil {
 			continue
 		}
