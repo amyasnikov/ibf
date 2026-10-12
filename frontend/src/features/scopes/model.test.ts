@@ -86,7 +86,7 @@ describe('blockValuesFor', () => {
     ).toEqual({});
   });
 
-  it('preserves explicit nulls and initializes required booleans to false', () => {
+  it('preserves explicit nulls and leaves unset booleans unselected', () => {
     expect(
       blockValuesFor(
         [
@@ -95,7 +95,12 @@ describe('blockValuesFor', () => {
         ],
         { optional: null },
       ),
-    ).toEqual({ optional: null, enabled: false });
+    ).toEqual({ optional: null });
+    expect(
+      blockValuesFor([{ name: 'enabled', type: 'boolean', mode: 'required' }], {
+        enabled: false,
+      }),
+    ).toEqual({ enabled: false });
   });
 
   it('omits empty string secrets while editing, including defaults', () => {
@@ -135,7 +140,7 @@ describe('blockValuesFor', () => {
     });
   });
 
-  it('normalizes required nested booleans and object array items', () => {
+  it('leaves missing required nested booleans unset for backend validation', () => {
     expect(
       blockValuesFor(
         [
@@ -157,7 +162,7 @@ describe('blockValuesFor', () => {
         ],
         { nodes: [{}] },
       ),
-    ).toEqual({ config: { enabled: false }, nodes: [{ enabled: false }] });
+    ).toEqual({ config: {}, nodes: [{}] });
   });
 
   it('keeps required empty arrays and distinguishes optional empty from unset', () => {

@@ -169,7 +169,7 @@ export function updateSavedFilter(
 
 export function createBlock(
   scopeId: number,
-  body: BlockCreate,
+  body: Partial<BlockCreate>,
 ): Promise<unknown> {
   return postJson(`/scopes/${scopeId}/blocks`, body);
 }

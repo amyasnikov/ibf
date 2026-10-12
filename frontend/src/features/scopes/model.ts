@@ -50,14 +50,9 @@ export function blockFieldValue(
   field: FormField,
   draft: Record<string, unknown>,
 ) {
-  const value = Object.prototype.hasOwnProperty.call(draft, field.name)
+  return Object.prototype.hasOwnProperty.call(draft, field.name)
     ? draft[field.name]
     : undefined;
-  return value === undefined &&
-    field.type === 'boolean' &&
-    field.mode === 'required'
-    ? false
-    : value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -73,9 +68,7 @@ function normalizedObjectValue(
     (schema ?? []).flatMap((field) => {
       const child = Object.prototype.hasOwnProperty.call(source, field.name)
         ? source[field.name]
-        : field.type === 'boolean' && field.mode === 'required'
-          ? false
-          : undefined;
+        : undefined;
       return child === undefined ? [] : [[field.name, child]];
     }),
   );
@@ -91,13 +84,11 @@ export function blockValuesFor(
       if (editing && field.secret && draft[field.name] === undefined) return [];
       const value = Object.prototype.hasOwnProperty.call(draft, field.name)
         ? draft[field.name]
-        : field.type === 'boolean' && field.mode === 'required'
-          ? false
-          : field.type === 'array' && field.mode === 'required'
-            ? []
-            : field.type === 'object' && field.mode === 'required'
-              ? normalizedObjectValue(field.schema, {})
-              : undefined;
+        : field.type === 'array' && field.mode === 'required'
+          ? []
+          : field.type === 'object' && field.mode === 'required'
+            ? normalizedObjectValue(field.schema, {})
+            : undefined;
       if (value === undefined) return [];
       if (field.type === 'object') {
         return [

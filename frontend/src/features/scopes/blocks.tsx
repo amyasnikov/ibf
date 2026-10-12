@@ -87,7 +87,6 @@ type RelationPickerProps = {
   id: string;
   infraId: number;
   onChange: (value: unknown) => void;
-  required: boolean;
   scopeId: number;
   value: unknown;
 };
@@ -146,8 +145,7 @@ async function loadRelationOptions(
 }
 
 function RelationPicker(props: RelationPickerProps) {
-  const { disabled, field, id, infraId, onChange, required, scopeId, value } =
-    props;
+  const { disabled, field, id, infraId, onChange, scopeId, value } = props;
   const selected =
     typeof value === 'number' ? value : Number(value) || undefined;
   const providerType =
@@ -173,7 +171,6 @@ function RelationPicker(props: RelationPickerProps) {
         field.type === 'provider' ? infraId : scopeId,
         providerType ?? blockTemplate ?? 0,
       ]}
-      required={required}
       selectedOption={
         selected
           ? { value: selected, label: `${label} #${selected}` }
@@ -218,7 +215,6 @@ function FieldControl({
   value: unknown;
 }) {
   const [showSecret, setShowSecret] = useState(false);
-  const required = field.mode === 'required' && !secretEdit;
   if (field.type === 'string') {
     return field.choices?.length ? (
       <select
@@ -228,7 +224,6 @@ function FieldControl({
         disabled={disabled}
         id={id}
         onChange={(event) => onChange(event.target.value)}
-        required={required}
         value={typeof value === 'string' ? value : ''}
       >
         <option value="">Select a value</option>
@@ -258,7 +253,6 @@ function FieldControl({
                 : 'Enter a value'
               : undefined
           }
-          required={required}
           type={showSecret ? 'text' : 'password'}
           value={typeof value === 'string' ? value : ''}
         />
@@ -284,7 +278,6 @@ function FieldControl({
         disabled={disabled}
         id={id}
         onChange={(event) => onChange(event.target.value || undefined)}
-        required={required}
         type="text"
         value={typeof value === 'string' ? value : ''}
       />
@@ -298,14 +291,11 @@ function FieldControl({
         className="icn-input"
         disabled={disabled}
         id={id}
-        max={field.max}
-        min={field.min}
         onChange={(event) =>
           onChange(
             event.target.value === '' ? undefined : Number(event.target.value),
           )
         }
-        required={required}
         step="any"
         type="number"
         value={typeof value === 'number' ? value : ''}
@@ -314,20 +304,25 @@ function FieldControl({
   }
   if (field.type === 'boolean') {
     return (
-      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-        <input
-          aria-describedby={errorId}
-          aria-invalid={invalid}
-          aria-label={field.verbose_name || field.name}
-          checked={value === true}
-          className="size-4 rounded border-slate-300"
-          disabled={disabled}
-          id={id}
-          onChange={(event) => onChange(event.target.checked)}
-          type="checkbox"
-        />
-        Enabled
-      </label>
+      <select
+        aria-describedby={errorId}
+        aria-invalid={invalid}
+        className="icn-input"
+        disabled={disabled}
+        id={id}
+        onChange={(event) =>
+          onChange(
+            event.target.value === ''
+              ? undefined
+              : event.target.value === 'true',
+          )
+        }
+        value={value === true ? 'true' : value === false ? 'false' : ''}
+      >
+        <option value="">Select a value</option>
+        <option value="true">True</option>
+        <option value="false">False</option>
+      </select>
     );
   }
   if (field.type === 'object') {
@@ -377,7 +372,6 @@ function FieldControl({
       id={id}
       infraId={infraId}
       onChange={onChange}
-      required={required}
       scopeId={scopeId}
       value={value}
     />
@@ -750,7 +744,6 @@ function ArrayFieldControl({
 
 function newArrayItem(itemType: string): unknown {
   if (itemType === 'object') return {};
-  if (itemType === 'boolean') return false;
   return undefined;
 }
 
@@ -786,6 +779,7 @@ function BlockFormDialog({
   });
   const parsedFields = formFields(template.data?.form_fields);
   const fields = parsedFields ?? [];
+  const unsupportedTemplateSchema = Boolean(template.data && !parsedFields);
   const nextValues = blockValuesFor(fields, values, block !== undefined);
   const dirty =
     !block ||
@@ -793,8 +787,7 @@ function BlockFormDialog({
     !sameBlockValues(nextValues, block.values ?? {});
   const save = useMutation({
     mutationFn: () => {
-      if (!effectiveTemplateId) throw new Error('Select a Block Template.');
-      if (!parsedFields) {
+      if (effectiveTemplateId !== undefined && !parsedFields) {
         throw new Error(
           'This Block Template contains unsupported form fields.',
         );
@@ -807,9 +800,11 @@ function BlockFormDialog({
         }
         return updateBlock(block.id, body);
       }
-      const body: BlockCreate = {
+      const body: Partial<BlockCreate> = {
         name,
-        block_template: effectiveTemplateId,
+        ...(effectiveTemplateId === undefined
+          ? {}
+          : { block_template: effectiveTemplateId }),
         values: nextValues,
       };
       return createBlock(scopeId, body);
@@ -826,6 +821,7 @@ function BlockFormDialog({
   });
   const fieldsDisabled = readOnly || save.isPending;
   const nameError = getApiFieldError(save.error, 'name');
+  const templateError = getApiFieldError(save.error, 'block_template');
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -857,7 +853,6 @@ function BlockFormDialog({
               className="icn-input"
               disabled={fieldsDisabled}
               onChange={(event) => setName(event.target.value)}
-              required
               value={name}
             />
             <FormFieldError id="block-name-error" message={nameError} />
@@ -868,6 +863,10 @@ function BlockFormDialog({
               <RequiredMark />
             </span>
             <EntityPicker
+              aria-describedby={
+                templateError ? 'block-template-error' : undefined
+              }
+              aria-invalid={Boolean(templateError)}
               disabled={block !== undefined || fieldsDisabled}
               id="block-template-picker"
               loadOptions={async (query, page, signal) =>
@@ -891,7 +890,6 @@ function BlockFormDialog({
               }}
               placeholder="Select a template"
               queryKey={['infras', infraId, 'block-templates', 'block-form']}
-              required
               selectedOption={
                 block?.block_template?.id
                   ? {
@@ -902,13 +900,14 @@ function BlockFormDialog({
               }
               value={effectiveTemplateId}
             />
+            <FormFieldError id="block-template-error" message={templateError} />
           </label>
           {template.isPending && effectiveTemplateId ? (
             <p className="text-sm text-slate-600" role="status">
               Loading generated fields…
             </p>
           ) : null}
-          {template.data && !parsedFields ? (
+          {unsupportedTemplateSchema ? (
             <p
               className="rounded-md bg-red-50 p-3 text-sm text-red-800"
               role="alert"
@@ -1048,9 +1047,8 @@ function BlockFormDialog({
                 className="icn-button-primary"
                 disabled={
                   save.isPending ||
-                  !effectiveTemplateId ||
-                  template.isPending ||
-                  !parsedFields ||
+                  (effectiveTemplateId !== undefined && template.isPending) ||
+                  (effectiveTemplateId !== undefined && !parsedFields) ||
                   !dirty
                 }
                 type="submit"

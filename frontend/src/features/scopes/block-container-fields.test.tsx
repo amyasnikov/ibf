@@ -19,11 +19,13 @@ import {
   vi,
 } from 'vitest';
 
+import { ApiRequestError } from '../../api/client';
 import type { Scope } from '../../api/types';
 import type { ScopeJobController } from './job-controller';
 import { ScopeBlocksPanel } from './blocks';
 
 const apiMocks = vi.hoisted(() => ({
+  createBlock: vi.fn(),
   getBlock: vi.fn(),
   getTemplate: vi.fn(),
   listBlocks: vi.fn(),
@@ -47,17 +49,31 @@ vi.mock('../../components/entity-picker', () => ({
   EntityPicker: ({
     disabled,
     id,
+    onValueChange,
     selectedOption,
     value,
   }: {
     disabled?: boolean;
     id?: string;
+    onValueChange?: (value: number | undefined) => void;
     selectedOption?: { label: string; value: number };
     value?: number;
   }) => (
-    <select disabled={disabled} id={id} value={value ?? ''}>
+    <select
+      disabled={disabled}
+      id={id}
+      onChange={(event) =>
+        onValueChange?.(
+          event.target.value === '' ? undefined : Number(event.target.value),
+        )
+      }
+      value={value ?? ''}
+    >
+      <option value="">Select a template</option>
       {selectedOption ? (
         <option value={selectedOption.value}>{selectedOption.label}</option>
+      ) : id === 'block-template-picker' ? (
+        <option value={12}>Application</option>
       ) : null}
     </select>
   ),
@@ -106,19 +122,26 @@ beforeEach(() => {
     name: 'application',
     block_template: { id: 12, name: 'Application' },
     values: {
-      config: { region: 'eu-west-1' },
+      region: 'eu-central-1',
+      config: { region: 'eu-west-1', enabled: true },
+      enabled: false,
       tags: ['frontend'],
       nodes: [{ name: 'web', enabled: true }],
     },
   });
   apiMocks.getTemplate.mockResolvedValue({
     form_fields: [
+      { name: 'region', type: 'string', mode: 'required' },
       {
         name: 'config',
         type: 'object',
         mode: 'required',
-        schema: [{ name: 'region', type: 'string', mode: 'required' }],
+        schema: [
+          { name: 'region', type: 'string', mode: 'required' },
+          { name: 'enabled', type: 'boolean', mode: 'required' },
+        ],
       },
+      { name: 'enabled', type: 'boolean', mode: 'required' },
       {
         name: 'tags',
         type: 'array',
@@ -138,6 +161,7 @@ beforeEach(() => {
     ],
   });
   apiMocks.updateBlock.mockResolvedValue({});
+  apiMocks.createBlock.mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -157,6 +181,35 @@ function setInput(selector: string, value: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
+}
+
+function setSelect(id: string, value: string) {
+  const select = document.getElementById(id) as HTMLSelectElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLSelectElement.prototype,
+      'value',
+    )?.set?.call(select, value);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+async function renderScopeBlocks(job: ScopeJobController, scope: Scope) {
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter
+          future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+          initialEntries={['/scopes/3/blocks']}
+        >
+          <ScopeBlocksPanel infraId={2} job={job} role="Owner" scope={scope} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  });
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('application'),
+  );
 }
 
 describe('Block container fields', () => {
@@ -199,10 +252,28 @@ describe('Block container fields', () => {
         document.getElementById('block-field-config-region'),
       ).not.toBeNull(),
     );
+    const topLevelBoolean = document.getElementById(
+      'block-field-enabled',
+    ) as HTMLSelectElement;
+    const nestedConfigBoolean = document.getElementById(
+      'block-field-config-enabled',
+    ) as HTMLSelectElement;
+    const nestedBoolean = document.getElementById(
+      'block-field-nodes-0--enabled',
+    ) as HTMLSelectElement;
+    expect(topLevelBoolean.tagName).toBe('SELECT');
+    expect(nestedConfigBoolean.tagName).toBe('SELECT');
+    expect(nestedBoolean.tagName).toBe('SELECT');
+    expect(
+      [...topLevelBoolean.options].map((option) => option.textContent),
+    ).toEqual(['Select a value', 'True', 'False']);
 
     setInput('block-field-config-region', 'us-west-2');
+    setSelect('block-field-config-enabled', 'false');
+    setSelect('block-field-enabled', 'true');
     setInput('block-field-tags-0-', 'api');
     setInput('block-field-nodes-0--name', 'web');
+    setSelect('block-field-nodes-0--enabled', 'false');
     const addItemButtons = [...document.body.querySelectorAll('button')].filter(
       (button) => button.textContent?.includes('Add item'),
     );
@@ -219,15 +290,183 @@ describe('Block container fields', () => {
       vi.waitFor(() =>
         expect(apiMocks.updateBlock).toHaveBeenCalledWith(9, {
           values: {
-            config: { region: 'us-west-2' },
+            region: 'eu-central-1',
+            config: { region: 'us-west-2', enabled: false },
+            enabled: true,
             tags: ['api'],
-            nodes: [
-              { name: 'web', enabled: true },
-              { name: 'worker', enabled: false },
-            ],
+            nodes: [{ name: 'web', enabled: false }, { name: 'worker' }],
           },
         }),
       ),
+    );
+  });
+
+  it('submits top-level and nested invalid values and maps backend JSONPath errors', async () => {
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    const scope: Scope = { id: 3, name: 'development' };
+    apiMocks.updateBlock.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 422,
+        category: 'validation',
+        detail: 'Block validation failed.',
+        extra: {
+          field_errors: [
+            {
+              field_name: 'values',
+              error_message: 'invalid schema',
+              schema_errors: [
+                { path: '$.region', message: 'field is required' },
+                { path: '$.config.region', message: 'field is required' },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await renderScopeBlocks(job, scope);
+    act(() => {
+      document.body
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Edit application"]',
+        )
+        ?.click();
+    });
+    await vi.waitFor(() =>
+      expect(
+        document.getElementById('block-field-config-region'),
+      ).not.toBeNull(),
+    );
+
+    setInput('block-field-region', '');
+    setInput('block-field-config-region', '');
+    act(() => {
+      [...document.body.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Save Block'))
+        ?.click();
+    });
+    await act(async () =>
+      vi.waitFor(() =>
+        expect(apiMocks.updateBlock).toHaveBeenCalledWith(9, {
+          values: {
+            config: { enabled: true },
+            enabled: false,
+            tags: ['frontend'],
+            nodes: [{ name: 'web', enabled: true }],
+          },
+        }),
+      ),
+    );
+
+    expect(
+      document.getElementById('block-field-region-error')?.textContent,
+    ).toBe('field is required');
+    expect(
+      document.getElementById('block-field-config-region-error')?.textContent,
+    ).toBe('field is required');
+  });
+
+  it('leaves top-level and nested boolean fields unselected on a new Block', async () => {
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    const scope: Scope = { id: 3, name: 'development' };
+    await renderScopeBlocks(job, scope);
+    act(() => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Add Block'))
+        ?.click();
+    });
+    setSelect('block-template-picker', '12');
+    await vi.waitFor(() =>
+      expect(
+        document.getElementById('block-field-config-enabled'),
+      ).not.toBeNull(),
+    );
+    const addFirstItemButtons = [
+      ...document.body.querySelectorAll('button'),
+    ].filter((button) => button.textContent?.includes('Add first item'));
+    expect(addFirstItemButtons).toHaveLength(2);
+    act(() => addFirstItemButtons[1].click());
+    await vi.waitFor(() =>
+      expect(
+        document.getElementById('block-field-nodes-0--enabled'),
+      ).not.toBeNull(),
+    );
+
+    expect(
+      (document.getElementById('block-field-enabled') as HTMLSelectElement)
+        .value,
+    ).toBe('');
+    expect(
+      (
+        document.getElementById(
+          'block-field-config-enabled',
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe('');
+    expect(
+      (
+        document.getElementById(
+          'block-field-nodes-0--enabled',
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe('');
+  });
+
+  it('submits missing name and template fields for backend validation', async () => {
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    const scope: Scope = { id: 3, name: 'development' };
+    apiMocks.createBlock.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 422,
+        category: 'validation',
+        detail: 'Request validation failed.',
+        extra: {
+          field_errors: [
+            { field_name: 'name', error_message: 'field is required' },
+            {
+              field_name: 'block_template',
+              error_message: 'field is required',
+            },
+          ],
+        },
+      }),
+    );
+    await renderScopeBlocks(job, scope);
+    act(() => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Add Block'))
+        ?.click();
+    });
+    act(() => {
+      [...document.body.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Save Block'))
+        ?.click();
+    });
+    await act(async () =>
+      vi.waitFor(() =>
+        expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+          name: '',
+          values: {},
+        }),
+      ),
+    );
+
+    expect(document.getElementById('block-name-error')?.textContent).toBe(
+      'field is required',
+    );
+    expect(document.getElementById('block-template-error')?.textContent).toBe(
+      'field is required',
     );
   });
 });

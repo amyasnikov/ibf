@@ -386,7 +386,8 @@ Generated field controls:
 
 - `string`: text input, or select if `choices` exists.
 - `number`: number input.
-- `boolean`: checkbox/toggle.
+- `boolean`: dropdown with True, False, and an unselected state so backend
+  validation can report a missing required value.
 - `provider`: searchable provider select scoped to the same infra and filtered
   by `provider_type`.
 - `block`: searchable block select scoped to the same scope and
