@@ -122,16 +122,9 @@ func unmarshalObjectField(data []byte) (domainblock.Field, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	var schema []domainblock.Field
-	if raw.Schema != nil {
-		schema = make([]domainblock.Field, 0, len(raw.Schema))
-		for _, rawField := range raw.Schema {
-			field, err := UnmarshalField(rawField)
-			if err != nil {
-				return nil, err
-			}
-			schema = append(schema, field)
-		}
+	schema, err := unmarshalFieldSchema(raw.Schema)
+	if err != nil {
+		return nil, err
 	}
 	return domainblock.ObjectField{BaseField: raw.BaseField, Schema: schema}, nil
 }
@@ -145,22 +138,31 @@ func unmarshalArrayField(data []byte) (domainblock.Field, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	var schema []domainblock.Field
-	if raw.ItemObjectSchema != nil {
-		schema = make([]domainblock.Field, 0, len(raw.ItemObjectSchema))
-		for _, rawField := range raw.ItemObjectSchema {
-			field, err := UnmarshalField(rawField)
-			if err != nil {
-				return nil, err
-			}
-			schema = append(schema, field)
-		}
+	schema, err := unmarshalFieldSchema(raw.ItemObjectSchema)
+	if err != nil {
+		return nil, err
 	}
 	return domainblock.ArrayField{
 		BaseField:        raw.BaseField,
 		ItemType:         raw.ItemType,
 		ItemObjectSchema: schema,
 	}, nil
+}
+
+func unmarshalFieldSchema(rawSchema []json.RawMessage) ([]domainblock.Field, error) {
+	if rawSchema == nil {
+		return nil, nil
+	}
+
+	schema := make([]domainblock.Field, 0, len(rawSchema))
+	for _, rawField := range rawSchema {
+		field, err := UnmarshalField(rawField)
+		if err != nil {
+			return nil, err
+		}
+		schema = append(schema, field)
+	}
+	return schema, nil
 }
 
 func unmarshalConcreteField[T domainblock.Field](data []byte) (domainblock.Field, error) {
