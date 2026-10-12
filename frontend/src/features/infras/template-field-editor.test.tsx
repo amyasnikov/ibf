@@ -8,7 +8,10 @@ import {
   newBlockTemplateField,
   type BlockTemplateField,
 } from '../../api/template-fields';
-import { TemplateFieldEditor } from './template-field-editor';
+import {
+  TemplateFieldEditor,
+  TemplateFieldsView,
+} from './template-field-editor';
 
 vi.mock('./api', () => ({}));
 
@@ -117,5 +120,50 @@ describe('TemplateFieldEditor container fields', () => {
       }),
     ]);
     expect(container.textContent).toContain('Add subfield');
+  });
+
+  it('shows nested schemas and field constraints in the read-only summary', () => {
+    const fields: BlockTemplateField[] = [
+      {
+        ...newBlockTemplateField('object', { name: 'jopa' }),
+        schema: [
+          {
+            name: 'param1',
+            verbose_name: 'Parameter 1',
+            description: 'The deployment region.',
+            type: 'string',
+            mode: 'required',
+            default: 'eu-west-1',
+            choices: ['eu-west-1', 'us-east-1'],
+          },
+        ],
+      },
+      {
+        ...newBlockTemplateField('array', { name: 'jopa3' }),
+        item_type: 'object',
+        object_schema: [
+          {
+            name: 'param2',
+            type: 'number',
+            mode: 'optional',
+            min: 2,
+            max: 6,
+          },
+        ],
+      },
+    ];
+    act(() => root.render(<TemplateFieldsView fields={fields} />));
+
+    expect(container.textContent).toContain('Object subfields');
+    expect(container.textContent).toContain('Parameter 1');
+    expect(container.textContent).toContain('param1');
+    expect(container.textContent).toContain('The deployment region.');
+    expect(container.textContent).toContain('Default: eu-west-1');
+    expect(container.textContent).toContain('Choices: eu-west-1, us-east-1');
+    expect(container.textContent).toContain('items: objects');
+    expect(container.textContent).not.toContain('Item type');
+    expect(container.textContent).toContain('Object item schema');
+    expect(container.textContent).toContain('Minimum: 2');
+    expect(container.textContent).toContain('Maximum: 6');
   });
 });

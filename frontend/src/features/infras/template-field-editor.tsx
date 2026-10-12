@@ -997,7 +997,7 @@ function RelationSelect(props: RelationSelectProps) {
   );
 }
 
-function fieldDetails(field: BlockTemplateField): [string, string][] {
+function fieldDetails(field: FormField): [string, string][] {
   const details: [string, string][] = [];
   if (field.type === 'string') {
     if (typeof field.default === 'string')
@@ -1012,23 +1012,6 @@ function fieldDetails(field: BlockTemplateField): [string, string][] {
     if (field.max !== undefined) details.push(['Maximum', String(field.max)]);
   } else if (field.type === 'boolean' && typeof field.default === 'boolean') {
     details.push(['Default', String(field.default)]);
-  } else if (field.type === 'object') {
-    details.push([
-      'Subfields',
-      (field.schema ?? [])
-        .map((subfield) => subfield.verbose_name || subfield.name)
-        .join(', '),
-    ]);
-  } else if (field.type === 'array') {
-    details.push(['Item type', field.item_type ?? 'string']);
-    if (field.item_type === 'object') {
-      details.push([
-        'Object subfields',
-        (field.object_schema ?? [])
-          .map((subfield) => subfield.verbose_name || subfield.name)
-          .join(', '),
-      ]);
-    }
   } else if (field.type === 'provider') {
     details.push(['Provider type', `#${field.provider_type}`]);
     if (field.provider_alias)
@@ -1073,6 +1056,18 @@ function FieldSummary({
   index: number;
 }) {
   const details = fieldDetails(field);
+  const subfields =
+    field.type === 'object'
+      ? field.schema
+      : field.type === 'array' && field.item_type === 'object'
+        ? field.object_schema
+        : undefined;
+  const subfieldsTitle =
+    field.type === 'object' ? 'Object subfields' : 'Object item schema';
+  const arrayItemType =
+    field.type === 'array' ? (field.item_type ?? 'string') : undefined;
+  const arrayItemLabel =
+    arrayItemType === 'object' ? 'objects' : `${arrayItemType}s`;
   return (
     <article className="relative rounded-lg border-2 border-blue-300 py-4 pr-4 pl-16">
       <span className="absolute top-4 left-4 rounded bg-blue-50 px-2 py-1 font-mono text-xs font-semibold text-blue-800">
@@ -1085,10 +1080,15 @@ function FieldSummary({
           </h3>
           <code className="text-xs text-slate-500">{field.name}</code>
         </div>
-        <div className="flex gap-1.5 text-xs font-medium">
+        <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           <span className="rounded bg-blue-50 px-2 py-1 text-blue-800">
             {field.type}
           </span>
+          {arrayItemType ? (
+            <span className="rounded bg-violet-50 px-2 py-1 text-violet-800">
+              items: {arrayItemLabel}
+            </span>
+          ) : null}
           <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">
             {field.mode}
           </span>
@@ -1103,6 +1103,79 @@ function FieldSummary({
         <p className="mt-3 text-sm text-slate-600">{field.description}</p>
       ) : null}
       {details.length ? <FieldDetailList details={details} /> : null}
+      {subfields?.length ? (
+        <NestedFieldSummary fields={subfields} title={subfieldsTitle} />
+      ) : null}
+    </article>
+  );
+}
+
+function NestedFieldSummary({
+  fields,
+  title,
+}: {
+  fields: FormField[];
+  title: string;
+}) {
+  return (
+    <section className="mt-3 border-t border-slate-200 pt-2">
+      <div className="flex items-center gap-2">
+        <h4 className="text-xs font-semibold text-slate-600">{title}</h4>
+        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+          {fields.length}
+        </span>
+      </div>
+      <div className="mt-1 divide-y divide-slate-200/80">
+        {fields.map((field) => (
+          <NestedFieldSummaryItem field={field} key={field.name} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function NestedFieldSummaryItem({ field }: { field: FormField }) {
+  const details = fieldDetails(field);
+  const verboseName =
+    field.verbose_name && field.verbose_name !== field.name
+      ? field.verbose_name
+      : undefined;
+  return (
+    <article className="py-1.5 first:pt-1 last:pb-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1">
+        <div className="min-w-0">
+          <span className="font-medium text-slate-800">
+            {verboseName ?? field.name}
+          </span>
+          {verboseName ? (
+            <code className="ml-1 text-xs text-slate-500">{field.name}</code>
+          ) : null}
+        </div>
+        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-800">
+          {field.type}
+        </span>
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+          {field.mode ?? 'optional'}
+        </span>
+        {details.length ? (
+          <div className="col-span-full flex flex-wrap gap-1.5">
+            {details.map(([label, value]) => (
+              <span
+                className="max-w-full rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-600"
+                key={label}
+              >
+                <span className="font-medium">{label}:</span>{' '}
+                <span className="break-all">{value}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {field.description ? (
+          <p className="col-span-full text-xs text-slate-500">
+            {field.description}
+          </p>
+        ) : null}
+      </div>
     </article>
   );
 }
