@@ -386,12 +386,23 @@ Generated field controls:
 
 - `string`: text input, or select if `choices` exists.
 - `number`: number input.
-- `boolean`: checkbox/toggle.
+- `boolean`: dropdown with True, False, and an unselected state so backend
+  validation can report a missing required value.
 - `provider`: searchable provider select scoped to the same infra and filtered
   by `provider_type`.
 - `block`: searchable block select scoped to the same scope and
   filtered by `block_template`.
+- `object`: a nested fieldset with generated controls for its scalar subfields.
+- `array`: ordered repeatable items with add, remove, and move controls; object
+  items use a nested fieldset.
 - `internal`: visible but UI-locked for MVP.
+
+Object subfields and object array-item subfields support only `string`, `number`,
+and `boolean` fields. They cannot be internal or secret. Object schemas cannot
+contain further objects or arrays. Arrays can contain scalar items or objects
+with scalar subfields. Values remain JSON objects and arrays in the existing
+Block API payload; do not use a YAML editor for these generated fields. Optional
+containers can be left unset, while required arrays may be submitted empty.
 
 For block relation selects, first use available scope block
 list data and client-filter by `block_template`. If this becomes slow, add
@@ -599,20 +610,26 @@ Visual form editing:
   choices. Regular expressions and choices are mutually exclusive.
 - `number` fields support optional default, minimum, and maximum values.
 - `boolean` fields support an optional true/false default.
+- `object` fields define a non-empty schema of string, number, and boolean
+  subfields.
+- `array` fields select string, number, boolean, or object items; object items
+  define a non-empty schema of scalar subfields.
 - `provider` fields select a provider type and optionally set a provider alias.
 - `block` fields select another block template and require a block accessor.
 - Relation options use provider types and block templates from the same
   infra. A template cannot select itself as a block relation.
 - Internal fields remain visible in this editor and read-only template details,
   but are locked in generated block forms.
-- Nested and array fields are not currently supported. They require a future
-  backend domain and API design before being added to the visual editor.
+- Object and array fields follow the generated-control behavior described in
+  the Scope Blocks section above.
 
 Supported field types:
 
 - `string`
 - `number`
 - `boolean`
+- `object`
+- `array`
 - `provider`
 - `block`
 
@@ -1073,6 +1090,7 @@ Domain components:
 - Scope role badge
 - Block status badge
 - Block generated form
+- Nested object and repeatable array field controls
 - Block selection toolbar
 - Infra setup checklist
 - Provider schema inspector

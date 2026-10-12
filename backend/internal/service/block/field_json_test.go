@@ -86,6 +86,31 @@ func TestUnmarshalFieldsRejectsNullAndEmptyInput(t *testing.T) {
 	}
 }
 
+func TestUnmarshalFieldsContainerTypes(t *testing.T) {
+	t.Parallel()
+
+	fields, err := UnmarshalFields([]byte(`[
+		{"name":"config","mode":"optional","type":"object","schema":[{"name":"region","type":"string","mode":"required"}]},
+		{"name":"tags","mode":"required","type":"array","item_type":"string"},
+		{"name":"instances","mode":"optional","type":"array","item_type":"object","object_schema":[{"name":"name","type":"string","mode":"required"}]}
+	]`))
+	require.NoError(t, err)
+	require.Len(t, fields, 3)
+	assert.IsType(t, domainblock.ObjectField{}, fields[0])
+	assert.IsType(t, domainblock.ArrayField{}, fields[1])
+	assert.IsType(t, domainblock.ArrayField{}, fields[2])
+
+	objectField, ok := fields[0].(domainblock.ObjectField)
+	require.True(t, ok)
+	require.Len(t, objectField.Schema, 1)
+	assert.Equal(t, "region", objectField.Schema[0].GetName())
+
+	objectArrayField, ok := fields[2].(domainblock.ArrayField)
+	require.True(t, ok)
+	require.Len(t, objectArrayField.ItemObjectSchema, 1)
+	assert.Equal(t, "name", objectArrayField.ItemObjectSchema[0].GetName())
+}
+
 func TestUnmarshalFieldsInvalidType(t *testing.T) {
 	t.Parallel()
 

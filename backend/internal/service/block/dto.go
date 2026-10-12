@@ -224,10 +224,7 @@ func unmarshalBlockValues(data []byte) (map[string]any, error) {
 
 func blockValuesObjectError() error {
 	return meta.NewFieldSchemaError("values", []meta.SchemaError{
-		{
-			Path:    "$",
-			Message: "must be a JSON object",
-		},
+		meta.NewSchemaError("must be a JSON object"),
 	}).AsValidationError("Block")
 }
 

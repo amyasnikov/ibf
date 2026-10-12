@@ -14,7 +14,7 @@ Names start with a letter or `_`, then contain letters, digits, or `_`.
 | Property | Meaning |
 | --- | --- |
 | `name` | Stored value key and, for ordinary/block fields, the Terraform module input name. |
-| `type` | `string`, `number`, `boolean`, `provider`, or `block`. |
+| `type` | `string`, `number`, `boolean`, `object`, `array`, `provider`, or `block`. |
 | `mode` | `required`, `optional`, or `internal`. |
 | `verbose_name` | Optional display label. |
 | `description` | Optional explanation for the user. |
@@ -58,6 +58,45 @@ when an integer is required. Internal numbers cannot declare bounds. Booleans su
 Defaults are used when rendering a missing ordinary value for Terraform; they need not appear in stored block values.
 A required value must still be submitted even if the field has a default. With no value or default, an optional
 ordinary field is omitted from the module arguments, allowing the Terraform variable's own default to apply.
+
+## Object and array
+
+Objects group scalar fields under one value. Their `schema` must contain at least one subfield:
+
+```json
+{
+  "name": "settings",
+  "type": "object",
+  "mode": "required",
+  "schema": [
+    {"name": "region", "type": "string", "mode": "required"},
+    {"name": "enabled", "type": "boolean", "mode": "optional"}
+  ]
+}
+```
+
+The corresponding Block value is a JSON object, such as `{"settings":{"region":"eu-west-1","enabled":true}}`.
+An object must be non-null when required, and its required subfields must also be supplied.
+
+Arrays use `item_type` set to `string`, `number`, `boolean`, or `object`. Object items require a non-empty
+`object_schema`:
+
+```json
+{
+  "name": "instances",
+  "type": "array",
+  "mode": "optional",
+  "item_type": "object",
+  "object_schema": [
+    {"name": "name", "type": "string", "mode": "required"},
+    {"name": "enabled", "type": "boolean", "mode": "optional"}
+  ]
+}
+```
+
+Array values are ordered JSON arrays. A required array must be non-null but may be empty (`[]`). Object and array
+subfields support only string, number, and boolean types with `required` or `optional` modes. They cannot be internal,
+secret, provider, block, or further nested container fields.
 
 ## Provider
 

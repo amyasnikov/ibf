@@ -41,7 +41,7 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 		var found bool
 		for _, e := range got {
 			msg := strings.ToLower(e.Message)
-			if e.Path == "" && (strings.Contains(msg, "name") || strings.Contains(msg, "required")) {
+			if e.Path() == "$" && (strings.Contains(msg, "name") || strings.Contains(msg, "required")) {
 				found = true
 				break
 			}
@@ -56,13 +56,28 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 		require.NotEmpty(t, got)
 		var pathMatch bool
 		for _, e := range got {
-			if e.Path == "/name" {
+			if e.Path() == "$.name" {
 				pathMatch = true
 				break
 			}
 		}
 		assert.True(t, pathMatch, "expected an error at /name, got %#v", got)
 	})
+}
+
+func TestValidateAgainstSchema_escapedJSONPointer(t *testing.T) {
+	schema := json.RawMessage(`{
+		"type": "object",
+		"properties": {
+			"a/b": { "type": "string" }
+		}
+	}`)
+	data := json.RawMessage(`{"a/b": 1}`)
+
+	got, err := ValidateAgainstSchema(schema, data)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, `$["a/b"]`, got[0].Path())
 }
 
 func TestValidateAgainstSchema_invalidSchemaJSON(t *testing.T) {

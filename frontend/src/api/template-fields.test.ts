@@ -4,6 +4,7 @@ import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
   duplicateFieldNames,
+  fieldSchemasValid,
   newBlockTemplateField,
   blockTemplateFields,
 } from './template-fields';
@@ -69,7 +70,80 @@ describe('blockTemplateFields', () => {
     expect(blockTemplateFields([{ name: 'region', type: 'string' }])).toEqual([
       { name: 'region', type: 'string', mode: 'optional' },
     ]);
-    expect(blockTemplateFields([{ name: 'future', type: 'array' }])).toBeNull();
+    expect(
+      blockTemplateFields([{ name: 'future', type: 'future' }]),
+    ).toBeNull();
+  });
+
+  it('parses object and array schemas with scalar subfields', () => {
+    expect(
+      blockTemplateFields([
+        {
+          name: 'settings',
+          type: 'object',
+          mode: 'required',
+          schema: [{ name: 'region', type: 'string', mode: 'required' }],
+        },
+        {
+          name: 'instances',
+          type: 'array',
+          item_type: 'object',
+          object_schema: [
+            { name: 'size', type: 'number' },
+            { name: 'enabled', type: 'boolean', mode: 'required' },
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        name: 'settings',
+        type: 'object',
+        mode: 'required',
+        schema: [{ name: 'region', type: 'string', mode: 'required' }],
+      },
+      {
+        name: 'instances',
+        type: 'array',
+        item_type: 'object',
+        mode: 'optional',
+        object_schema: [
+          { name: 'size', type: 'number', mode: 'optional' },
+          { name: 'enabled', type: 'boolean', mode: 'required' },
+        ],
+      },
+    ]);
+  });
+
+  it('rejects invalid or unsupported nested schemas instead of dropping fields', () => {
+    expect(
+      blockTemplateFields([
+        {
+          name: 'settings',
+          type: 'object',
+          schema: [{ name: 'network', type: 'block', mode: 'required' }],
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      blockTemplateFields([
+        {
+          name: 'instances',
+          type: 'array',
+          item_type: 'object',
+          object_schema: [{ name: 'nested', type: 'object', schema: [] }],
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      blockTemplateFields([
+        {
+          name: 'items',
+          type: 'array',
+          item_type: 'string',
+          object_schema: [{ name: 'name', type: 'string' }],
+        },
+      ]),
+    ).toBeNull();
   });
 
   it('treats an empty string as no default value', () => {
@@ -158,6 +232,44 @@ describe('block template field changes', () => {
         newBlockTemplateField('number', { name: 'region' }),
       ]),
     ]).toEqual(['region']);
+  });
+
+  it('creates editable object and array field schemas', () => {
+    expect(newBlockTemplateField('object')).toMatchObject({
+      type: 'object',
+      schema: [{ name: '', type: 'string', mode: 'required' }],
+    });
+    expect(newBlockTemplateField('array')).toMatchObject({
+      type: 'array',
+      item_type: 'string',
+    });
+  });
+
+  it('requires non-empty, unique nested schemas', () => {
+    expect(
+      fieldSchemasValid([
+        {
+          name: 'settings',
+          type: 'object',
+          mode: 'required',
+          schema: [
+            { name: 'region', type: 'string' },
+            { name: 'region', type: 'boolean' },
+          ],
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      fieldSchemasValid([
+        {
+          name: 'instances',
+          type: 'array',
+          mode: 'optional',
+          item_type: 'object',
+          object_schema: [],
+        },
+      ]),
+    ).toBe(false);
   });
 
   it('keeps secret only for string fields', () => {

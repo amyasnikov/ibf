@@ -210,6 +210,8 @@ DELETE /api/v1/providers/:id                      # delete provider
 Dependent on Infra.
 `form_fields` must be a JSON array. Use `[]` for templates with no form fields; `null` is invalid.
 Only string fields support the optional `secret` flag.
+Object fields declare scalar subfields in `schema`; arrays declare `item_type` and use `object_schema` for object
+items. Nested schemas support only string, number, and boolean fields, without internal modes or secrets.
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
 Omit `validator` or set it to `null` for templates without a validator.
 `iac.path` is a local relative directory within its data source; use `.` for the data source root.

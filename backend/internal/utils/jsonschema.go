@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v5"
 
@@ -46,10 +47,7 @@ func flattenValidationErrorLeaves(ve *jsonschema.ValidationError) []meta.SchemaE
 		}
 		if len(v.Causes) == 0 {
 			if v.Message != "" {
-				out = append(out, meta.SchemaError{
-					Path:    v.InstanceLocation,
-					Message: v.Message,
-				})
+				out = append(out, meta.NewSchemaError(v.Message, instanceLocationSegments(v.InstanceLocation)...))
 			}
 			return
 		}
@@ -59,4 +57,23 @@ func flattenValidationErrorLeaves(ve *jsonschema.ValidationError) []meta.SchemaE
 	}
 	walk(ve)
 	return out
+}
+
+// instanceLocationSegments converts a JSON pointer instance location
+// (e.g. "/properties/name") into SchemaError path key segments, unescaping
+// JSON pointer escapes (~0 and ~1).
+func instanceLocationSegments(location string) []meta.PathSegment {
+	if location == "" {
+		return nil
+	}
+	raw := strings.Split(strings.TrimPrefix(location, "/"), "/")
+	segments := make([]meta.PathSegment, 0, len(raw))
+	for _, s := range raw {
+		segments = append(segments, meta.KeySegment(unescapeJSONPointer(s)))
+	}
+	return segments
+}
+
+func unescapeJSONPointer(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~")
 }

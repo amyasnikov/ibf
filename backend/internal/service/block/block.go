@@ -414,16 +414,13 @@ func (s *BlockService) checkRelationsExist(
 		if missing := newIDs.Difference(existingIDs); missing.Cardinality() > 0 {
 			ids := missing.ToSlice()
 			slices.Sort(ids)
-			schemaErrors = append(schemaErrors, meta.SchemaError{
-				Message: fmt.Sprintf(
-					"%s not found under the parent %s (%d): %v",
-					entity,
-					parentEntity,
-					parentID,
-					ids,
-				),
-				Path: "$",
-			})
+			schemaErrors = append(schemaErrors, meta.NewSchemaError(fmt.Sprintf(
+				"%s not found under the parent %s (%d): %v",
+				entity,
+				parentEntity,
+				parentID,
+				ids,
+			)))
 		}
 	}
 	checkMissing(blockIDs, existingBlockIDs, "blocks", "scope", blk.Scope.ID)
@@ -462,10 +459,7 @@ func (s *BlockService) checkCircularDependencies(
 	ids := circularIDs.ToSlice()
 	slices.Sort(ids)
 	return meta.NewFieldSchemaError("values", []meta.SchemaError{
-		{
-			Message: fmt.Sprintf("circular dependency detected through blocks: %v", ids),
-			Path:    "$",
-		},
+		meta.NewSchemaError(fmt.Sprintf("circular dependency detected through blocks: %v", ids)),
 	}).AsValidationError("Block")
 }
 

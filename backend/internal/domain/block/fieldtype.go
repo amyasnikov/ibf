@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
@@ -22,13 +24,39 @@ const (
 	FieldTypeString   FieldType = "string"
 	FieldTypeNumber   FieldType = "number"
 	FieldTypeBoolean  FieldType = "boolean"
+	FieldTypeObject   FieldType = "object"
+	FieldTypeArray    FieldType = "array"
 	FieldTypeProvider FieldType = "provider"
 	FieldTypeBlock    FieldType = "block"
 )
 
 func (t FieldType) IsValid() bool {
 	switch t {
-	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean, FieldTypeProvider, FieldTypeBlock:
+	case FieldTypeString,
+		FieldTypeNumber,
+		FieldTypeBoolean,
+		FieldTypeObject,
+		FieldTypeArray,
+		FieldTypeProvider,
+		FieldTypeBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+func (t FieldType) IsValidObjSubtype() bool {
+	switch t {
+	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean:
+		return true
+	default:
+		return false
+	}
+}
+
+func (t FieldType) IsValidArraySubtype() bool {
+	switch t {
+	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean, FieldTypeObject:
 		return true
 	default:
 		return false
@@ -83,6 +111,7 @@ type Field interface {
 	GetDefault() any
 	Validate() error
 	ValidateValue(value any) (any, error)
+	validateValueAt(value any, path []meta.PathSegment) (any, error)
 }
 
 type RelationField interface {
@@ -155,41 +184,39 @@ func (f BaseField) IsInternal() bool {
 	return f.Mode == FieldModeInternal
 }
 
-func (f BaseField) nameAsValuePath() string {
-	return valuePath(f.Name)
+func (f BaseField) nameAsValuePath() meta.PathSegment {
+	return meta.KeySegment(f.Name)
 }
 
-func (f BaseField) nameAsFieldPath() string {
-	return fmt.Sprintf("$.[?(@.name == '%s')]", f.Name)
+func (f BaseField) nameAsFieldPath() meta.PathSegment {
+	return meta.PropertySegment("name", f.Name)
 }
 
 func (f BaseField) validateName() error {
 	if f.Name == "" {
-		return meta.SchemaError{
-			Path:    "$",
-			Message: "name is required for a field",
-		}
+		return meta.NewSchemaError("name is required for a field")
 	}
 	if !fieldNameRegexp.MatchString(f.Name) {
-		return meta.SchemaError{
-			Path:    f.nameAsFieldPath(),
-			Message: "name must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
-		}
+		return meta.NewSchemaError(
+			"name must start with an ASCII letter or underscore and contain only ASCII letters, digits, and underscores",
+			f.nameAsFieldPath(),
+		)
 	}
 	return nil
 }
 
-func (f BaseField) schemaValueError(message string) meta.SchemaError {
-	return meta.SchemaError{
-		Path:    f.nameAsValuePath(),
-		Message: message,
-	}
+func (f BaseField) schemaValueErrorAt(message string, path []meta.PathSegment) meta.SchemaError {
+	return meta.NewSchemaError(message, path...)
 }
 
 func (f BaseField) schemaFieldError(message string) meta.SchemaError {
-	return meta.SchemaError{
-		Path:    f.nameAsFieldPath(),
-		Message: message,
+	return meta.NewSchemaError(message, f.nameAsFieldPath())
+}
+
+func (f BaseField) schemaPathPrefix(schemaField string) []meta.PathSegment {
+	return []meta.PathSegment{
+		f.nameAsFieldPath(),
+		meta.KeySegment(schemaField),
 	}
 }
 
@@ -297,25 +324,29 @@ func (f StringField) validateRegex() error {
 }
 
 func (f StringField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f StringField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case string:
 		if f.IsRequired() && v == "" {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		if len(f.Choices) > 0 && !slices.Contains(f.Choices, v) {
-			return nil, f.schemaValueError("value must be one of choices")
+			return nil, f.schemaValueErrorAt("value must be one of choices", path)
 		}
 		if f.Regex != "" && !regexp.MustCompile(f.Regex).MatchString(v) {
-			return nil, f.schemaValueError("value does not match regex")
+			return nil, f.schemaValueErrorAt("value does not match regex", path)
 		}
 		return value, nil
 	default:
-		return nil, f.schemaValueError("value must be a string")
+		return nil, f.schemaValueErrorAt("value must be a string", path)
 	}
 }
 
@@ -388,11 +419,15 @@ func (f NumberField) validateInternal() error {
 }
 
 func (f NumberField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f NumberField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	var n float64
 	switch v := value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case float64:
@@ -405,16 +440,16 @@ func (f NumberField) ValidateValue(value any) (any, error) {
 		var err error
 		n, err = v.Float64()
 		if err != nil {
-			return nil, f.schemaValueError("value must be a number")
+			return nil, f.schemaValueErrorAt("value must be a number", path)
 		}
 	default:
-		return nil, f.schemaValueError("value must be a number")
+		return nil, f.schemaValueErrorAt("value must be a number", path)
 	}
 	if f.Min != nil && n < *f.Min {
-		return nil, f.schemaValueError("value must be greater than or equal to min")
+		return nil, f.schemaValueErrorAt("value must be greater than or equal to min", path)
 	}
 	if f.Max != nil && n > *f.Max {
-		return nil, f.schemaValueError("value must be less than or equal to max")
+		return nil, f.schemaValueErrorAt("value must be less than or equal to max", path)
 	}
 	return n, nil
 }
@@ -454,16 +489,20 @@ func (f BooleanField) Validate() error {
 }
 
 func (f BooleanField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f BooleanField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
 	switch value.(type) {
 	case nil:
 		if f.IsRequired() {
-			return nil, f.schemaValueError("field is required")
+			return nil, f.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case bool:
 		return value, nil
 	default:
-		return nil, f.schemaValueError("value must be a boolean")
+		return nil, f.schemaValueErrorAt("value must be a boolean", path)
 	}
 }
 
@@ -523,7 +562,11 @@ func (f ProviderField) Validate() error {
 }
 
 func (f ProviderField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ProviderField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	return validateForeignKey(f.BaseField, value, path)
 }
 
 func (f ProviderField) GetRelationID() int64 {
@@ -594,44 +637,261 @@ func (f BlockField) GetRelationID() int64 {
 }
 
 func (f BlockField) ValidateValue(value any) (any, error) {
-	return validateForeignKey(f.BaseField, value, f.nameAsValuePath())
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
 }
 
-func validateForeignKey(field BaseField, value any, path string) (any, error) {
+func (f BlockField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	return validateForeignKey(f.BaseField, value, path)
+}
+
+func validateForeignKey(field BaseField, value any, path []meta.PathSegment) (any, error) {
 	switch v := value.(type) {
 	case nil:
 		if field.IsRequired() {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "field is required",
-			}
+			return nil, field.schemaValueErrorAt("field is required", path)
 		}
 		return nil, nil
 	case int64:
 		if v <= 0 {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "value must be a positive integer",
-			}
+			return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 		}
 		return value, nil
 	case json.Number:
 		id, err := v.Int64()
 		if err != nil || id <= 0 {
-			return nil, meta.SchemaError{
-				Path:    path,
-				Message: "value must be a positive integer",
-			}
+			return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 		}
 		return id, nil
 	default:
-		return nil, meta.SchemaError{
-			Path:    path,
-			Message: "value must be a positive integer",
-		}
+		return nil, field.schemaValueErrorAt("value must be a positive integer", path)
 	}
 }
 
 func (f BlockField) GetDefault() any {
 	return nil
+}
+
+// Object field
+
+type ObjectField struct {
+	BaseField
+	Schema []Field `json:"schema"`
+}
+
+func (f ObjectField) GetType() FieldType {
+	return FieldTypeObject
+}
+
+func (f ObjectField) GetDefault() any {
+	return nil
+}
+
+func (f ObjectField) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		BaseField
+		Schema []Field   `json:"schema"`
+		Type   FieldType `json:"type"`
+	}{
+		BaseField: f.BaseField,
+		Schema:    f.Schema,
+		Type:      f.GetType(),
+	})
+}
+
+func (f ObjectField) Validate() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	if len(f.Schema) == 0 {
+		return f.schemaFieldError("schema must not be empty")
+	}
+	return validateSchema(f.Schema, f.schemaPathPrefix("schema"), "Object Field")
+}
+
+func (f ObjectField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	if value == nil {
+		if f.IsRequired() {
+			return nil, f.schemaValueErrorAt("field is required", path)
+		}
+		return nil, nil
+	}
+	val, ok := value.(map[string]any)
+	if !ok {
+		return value, f.schemaValueErrorAt("the value must be an object", path)
+	}
+	errs := []meta.SchemaError{}
+	validatedValues := make(map[string]any, len(f.Schema))
+	for _, field := range f.Schema {
+		path = append(path, meta.KeySegment(field.GetName()))
+		fieldValue, err := field.validateValueAt(val[field.GetName()], path)
+		path = path[:len(path)-1]
+		if err != nil {
+			if schemaErrs, ok := asSchemaErrors(err); ok {
+				errs = append(errs, schemaErrs...)
+				continue
+			}
+			return nil, err
+		}
+		validatedValues[field.GetName()] = fieldValue
+	}
+	if len(errs) > 0 {
+		return nil, multiSchemaError{errors: errs}
+	}
+	return validatedValues, nil
+}
+
+// Array Field
+
+type ArrayField struct {
+	BaseField
+	ItemType         FieldType `json:"item_type"`
+	ItemObjectSchema []Field   `json:"object_schema,omitempty"` // for ItemType object only
+}
+
+func (f ArrayField) GetType() FieldType {
+	return FieldTypeArray
+}
+
+func (f ArrayField) GetDefault() any {
+	return nil
+}
+
+func (f ArrayField) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		BaseField
+		ItemType         FieldType `json:"item_type"`
+		ItemObjectSchema []Field   `json:"object_schema,omitempty"`
+		Type             FieldType `json:"type"`
+	}{
+		BaseField:        f.BaseField,
+		ItemType:         f.ItemType,
+		ItemObjectSchema: f.ItemObjectSchema,
+		Type:             f.GetType(),
+	})
+}
+
+func (f ArrayField) Validate() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	if !f.ItemType.IsValidArraySubtype() {
+		return f.schemaFieldError("this array type is not supported")
+	}
+	if f.ItemObjectSchema != nil && f.ItemType != FieldTypeObject {
+		return f.schemaFieldError("object schema is supported for item type object only")
+	}
+	if f.ItemType == FieldTypeObject && len(f.ItemObjectSchema) == 0 {
+		return f.schemaFieldError("object schema must not be empty for item type object")
+	}
+
+	return validateSchema(f.ItemObjectSchema, f.schemaPathPrefix("object_schema"), "Array Field")
+}
+
+func (f ArrayField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	if value == nil {
+		if f.IsRequired() {
+			return nil, f.schemaValueErrorAt("field is required", path)
+		}
+		return nil, nil
+	}
+	val, ok := value.([]any)
+	if !ok {
+		return value, f.schemaValueErrorAt("the value must be an array", path)
+	}
+	var field Field
+	switch f.ItemType {
+	case FieldTypeString:
+		field = StringField{Mode: FieldModeRequired}
+	case FieldTypeNumber:
+		field = NumberField{Mode: FieldModeRequired}
+	case FieldTypeBoolean:
+		field = BooleanField{Mode: FieldModeRequired}
+	case FieldTypeObject:
+		field = ObjectField{
+			Mode:   FieldModeRequired,
+			Schema: f.ItemObjectSchema,
+		}
+	default:
+		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
+	}
+	errs := []meta.SchemaError{}
+	validatedValues := slices.Clone(val)
+	for i, itemVal := range val {
+		path = append(path, meta.IndexSegment(i))
+		itemVal, err := field.validateValueAt(itemVal, path)
+		path = path[:len(path)-1]
+		if err == nil {
+			validatedValues[i] = itemVal
+			continue
+		}
+		if schemaErrs, ok := asSchemaErrors(err); ok {
+			errs = append(errs, schemaErrs...)
+			continue
+		}
+		return nil, err
+	}
+	if len(errs) > 0 {
+		return nil, multiSchemaError{errors: errs}
+	}
+	return validatedValues, nil
+}
+
+func validateSchema(schema []Field, parentPath []meta.PathSegment, containerName string) error {
+	errs := []meta.SchemaError{}
+	seen := mapset.NewSet[string]()
+	for _, field := range schema {
+		name := field.GetName()
+		err := validateSubField(field, containerName)
+		if err == nil && seen.Contains(name) {
+			err = meta.NewSchemaError("duplicate field name", meta.PropertySegment("name", name))
+		}
+		seen.Add(name)
+		if err == nil {
+			continue
+		}
+		if schemaErr, ok := errors.AsType[meta.SchemaError](err); ok {
+			schemaErr.PrependPath(parentPath...)
+			errs = append(errs, schemaErr)
+			continue
+		}
+		return err
+	}
+	if len(errs) > 0 {
+		return multiSchemaError{
+			errors: errs,
+		}
+	}
+	return nil
+}
+
+// validateSubField checks that a field is allowed inside a container field's
+// schema. Sub-fields support neither internal mode (locked/computed values are
+// a top-level concept) nor secrets (masking is implemented for top-level
+// fields only).
+func validateSubField(field Field, containerName string) error {
+	if !field.GetType().IsValidObjSubtype() {
+		msg := fmt.Sprintf("field of type %s cannot be a part of %s", field.GetType(), containerName)
+		return meta.NewSchemaError(msg, meta.PropertySegment("name", field.GetName()))
+	}
+	if field.GetMode() == FieldModeInternal {
+		return meta.NewSchemaError(
+			fmt.Sprintf("internal field cannot be a part of %s", containerName),
+			meta.PropertySegment("name", field.GetName()),
+		)
+	}
+	if stringField, ok := field.(StringField); ok && stringField.Secret {
+		return meta.NewSchemaError(
+			fmt.Sprintf("secret field cannot be a part of %s", containerName),
+			meta.PropertySegment("name", field.GetName()),
+		)
+	}
+	return field.Validate()
 }
