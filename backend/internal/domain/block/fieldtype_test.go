@@ -1401,9 +1401,25 @@ func TestArrayFieldValidateValue(t *testing.T) {
 			BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired},
 			ItemType:  FieldTypeNumber,
 		}
-		got, err := field.ValidateValue([]any{1, 2.5})
+		input := []any{1, 2.5}
+		got, err := field.ValidateValue(input)
 		require.NoError(t, err)
 		assert.Equal(t, []any{float64(1), 2.5}, got)
+		assert.Equal(t, []any{1, 2.5}, input)
+	})
+
+	t.Run("failed validation does not mutate input", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired},
+			ItemType:  FieldTypeNumber,
+		}
+		input := []any{1, "invalid"}
+
+		_, err := field.ValidateValue(input)
+
+		require.Error(t, err)
+		assert.Equal(t, []any{1, "invalid"}, input)
 	})
 
 	t.Run("valid object items", func(t *testing.T) {

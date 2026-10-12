@@ -821,12 +821,13 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
 	}
 	errs := []meta.SchemaError{}
+	validatedValues := slices.Clone(val)
 	for i, itemVal := range val {
 		path = append(path, meta.IndexSegment(i))
 		itemVal, err := field.validateValueAt(itemVal, path)
 		path = path[:len(path)-1]
 		if err == nil {
-			val[i] = itemVal
+			validatedValues[i] = itemVal
 			continue
 		}
 		if schemaErrs, ok := asSchemaErrors(err); ok {
@@ -838,7 +839,7 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	if len(errs) > 0 {
 		return nil, multiSchemaError{errors: errs}
 	}
-	return val, nil
+	return validatedValues, nil
 }
 
 func validateSchema(schema []Field, parentPath []meta.PathSegment) error {

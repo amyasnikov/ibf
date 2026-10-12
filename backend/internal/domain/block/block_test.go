@@ -506,6 +506,29 @@ func TestBlockValidateValues(t *testing.T) {
 			meta.AssertValidationErrorContains(t, err, test.wantErr)
 		})
 	}
+
+	t.Run("failed validation preserves nested input values", func(t *testing.T) {
+		t.Parallel()
+
+		block := newValidBlock(
+			withBlockTemplate(newValidTemplate(withTemplateFields(
+				objectItemsField(),
+				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+			))),
+			withBlockValues(map[string]any{
+				"instances": []any{map[string]any{"name": "node-1", "unknown": "preserved"}},
+				"region":    "",
+			}),
+		)
+
+		err := block.Validate()
+
+		assert.Error(t, err)
+		assert.Equal(t, map[string]any{
+			"instances": []any{map[string]any{"name": "node-1", "unknown": "preserved"}},
+			"region":    "",
+		}, block.Values)
+	})
 }
 
 func TestBlockGetBoundRelationFields(t *testing.T) {
