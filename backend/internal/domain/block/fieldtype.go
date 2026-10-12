@@ -826,13 +826,7 @@ func (f ArrayField) ValidateValue(value any) (any, error) {
 func validateSchema(schema []Field, parentPath []string) error {
 	errs := []meta.SchemaError{}
 	for _, field := range schema {
-		var err error
-		if !field.GetType().IsValidObjSubtype() {
-			msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
-			err = meta.NewSchemaError(msg, nameFieldPath(field.GetName()))
-		} else {
-			err = field.Validate()
-		}
+		err := validateSubField(field)
 		if err == nil {
 			continue
 		}
@@ -849,4 +843,22 @@ func validateSchema(schema []Field, parentPath []string) error {
 		}
 	}
 	return nil
+}
+
+// validateSubField checks that a field is allowed inside a container field's
+// schema. Sub-fields support neither internal mode (locked/computed values are
+// a top-level concept) nor secrets (masking is implemented for top-level
+// fields only).
+func validateSubField(field Field) error {
+	if !field.GetType().IsValidObjSubtype() {
+		msg := fmt.Sprintf("field of type %s cannot be a part of Object Field", field.GetType())
+		return meta.NewSchemaError(msg, nameFieldPath(field.GetName()))
+	}
+	if field.GetMode() == FieldModeInternal {
+		return meta.NewSchemaError("internal field cannot be a part of Object Field", nameFieldPath(field.GetName()))
+	}
+	if stringField, ok := field.(StringField); ok && stringField.Secret {
+		return meta.NewSchemaError("secret field cannot be a part of Object Field", nameFieldPath(field.GetName()))
+	}
+	return field.Validate()
 }

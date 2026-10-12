@@ -1023,6 +1023,46 @@ func TestObjectFieldValidate(t *testing.T) {
 		assert.Equal(t, "field of type provider cannot be a part of Object Field", multiErr.errors[0].Message)
 	})
 
+	t.Run("internal sub-field", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config"},
+			Schema: []Field{
+				StringField{BaseField: BaseField{Name: "computed", Mode: FieldModeInternal}},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'config')].schema.[?(@.name == 'computed')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
+	})
+
+	t.Run("secret sub-field", func(t *testing.T) {
+		t.Parallel()
+		field := ObjectField{
+			BaseField: BaseField{Name: "config"},
+			Schema: []Field{
+				StringField{BaseField: BaseField{Name: "token", Mode: FieldModeOptional}, Secret: true},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'config')].schema.[?(@.name == 'token')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "secret field cannot be a part of Object Field", multiErr.errors[0].Message)
+	})
+
 	t.Run("sub-field with invalid name", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
@@ -1184,6 +1224,27 @@ func TestArrayFieldValidate(t *testing.T) {
 			err := field.Validate()
 			assert.ErrorContains(t, err, "object schema must not be empty for item type object")
 		}
+	})
+
+	t.Run("internal sub-field in object schema", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			BaseField: BaseField{Name: "instances"},
+			ItemType:  FieldTypeObject,
+			ItemObjectShema: []Field{
+				NumberField{BaseField: BaseField{Name: "computed", Mode: FieldModeInternal}},
+			},
+		}
+		err := field.Validate()
+		multiErr, ok := errors.AsType[multiSchemaError](err)
+		require.True(t, ok)
+		require.Len(t, multiErr.errors, 1)
+		assert.Equal(
+			t,
+			"$.[?(@.name == 'instances')].object_schema.[?(@.name == 'computed')]",
+			multiErr.errors[0].Path(),
+		)
+		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
 	})
 
 	t.Run("sub-field of invalid type in object schema", func(t *testing.T) {
