@@ -56,7 +56,7 @@ func (t FieldType) IsValidObjSubtype() bool {
 
 func (t FieldType) IsValidArraySubtype() bool {
 	switch t {
-	case FieldTypeString, FieldTypeNumber, FieldTypeObject:
+	case FieldTypeString, FieldTypeNumber, FieldTypeBoolean, FieldTypeObject:
 		return true
 	default:
 		return false
@@ -812,6 +812,8 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 		field = StringField{Mode: FieldModeRequired}
 	case FieldTypeNumber:
 		field = NumberField{Mode: FieldModeRequired}
+	case FieldTypeBoolean:
+		field = BooleanField{Mode: FieldModeRequired}
 	case FieldTypeObject:
 		field = ObjectField{
 			Mode:   FieldModeRequired,

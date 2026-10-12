@@ -960,7 +960,7 @@ func TestBlockFieldValidateValue(t *testing.T) {
 func TestObjectFieldGetTypeAndGetDefault(t *testing.T) {
 	t.Parallel()
 
-	field := ObjectField{BaseField: BaseField{Name: "config", Mode: FieldModeOptional}}
+	field := ObjectField{Name: "config", Mode: FieldModeOptional}
 	assert.Equal(t, FieldTypeObject, field.GetType())
 	assert.Nil(t, field.GetDefault())
 }
@@ -989,10 +989,10 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config", Mode: FieldModeOptional},
+			Name: "config", Mode: FieldModeOptional,
 			Schema: []Field{
-				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-				NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional}},
+				StringField{Name: "region", Mode: FieldModeRequired},
+				NumberField{Name: "replicas", Mode: FieldModeOptional},
 			},
 		}
 		assert.NoError(t, field.Validate())
@@ -1000,7 +1000,7 @@ func TestObjectFieldValidate(t *testing.T) {
 
 	t.Run("empty schema", func(t *testing.T) {
 		t.Parallel()
-		field := ObjectField{BaseField: BaseField{Name: "config"}}
+		field := ObjectField{Name: "config"}
 		err := field.Validate()
 		assert.ErrorContains(t, err, "schema must not be empty")
 	})
@@ -1008,9 +1008,9 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("sub-field of invalid type", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config"},
+			Name: "config",
 			Schema: []Field{
-				ProviderField{BaseField: BaseField{Name: "cloud", Mode: FieldModeRequired}, ProviderTypeID: 1},
+				ProviderField{Name: "cloud", Mode: FieldModeRequired, ProviderTypeID: 1},
 			},
 		}
 		err := field.Validate()
@@ -1028,9 +1028,9 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("internal sub-field", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config"},
+			Name: "config",
 			Schema: []Field{
-				StringField{BaseField: BaseField{Name: "computed", Mode: FieldModeInternal}},
+				StringField{Name: "computed", Mode: FieldModeInternal},
 			},
 		}
 		err := field.Validate()
@@ -1048,9 +1048,9 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("secret sub-field", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config"},
+			Name: "config",
 			Schema: []Field{
-				StringField{BaseField: BaseField{Name: "token", Mode: FieldModeOptional}, Secret: true},
+				StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
 			},
 		}
 		err := field.Validate()
@@ -1068,10 +1068,10 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("duplicate sub-field names", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config"},
+			Name: "config",
 			Schema: []Field{
-				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-				NumberField{BaseField: BaseField{Name: "region"}},
+				StringField{Name: "region", Mode: FieldModeRequired},
+				NumberField{Name: "region"},
 			},
 		}
 		err := field.Validate()
@@ -1089,9 +1089,9 @@ func TestObjectFieldValidate(t *testing.T) {
 	t.Run("sub-field with invalid name", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config"},
+			Name: "config",
 			Schema: []Field{
-				StringField{BaseField: BaseField{Name: "bad-name"}},
+				StringField{Name: "bad-name"},
 			},
 		}
 		err := field.Validate()
@@ -1110,10 +1110,10 @@ func TestObjectFieldValidateValue(t *testing.T) {
 	t.Parallel()
 
 	field := ObjectField{
-		BaseField: BaseField{Name: "config", Mode: FieldModeRequired},
+		Name: "config", Mode: FieldModeRequired,
 		Schema: []Field{
-			StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
-			NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional}},
+			StringField{Name: "region", Mode: FieldModeRequired},
+			NumberField{Name: "replicas", Mode: FieldModeOptional},
 		},
 	}
 
@@ -1185,11 +1185,11 @@ func TestObjectFieldValidateValue(t *testing.T) {
 	t.Run("multi-error from nested field", func(t *testing.T) {
 		t.Parallel()
 		field := ObjectField{
-			BaseField: BaseField{Name: "config", Mode: FieldModeRequired},
+			Name: "config", Mode: FieldModeRequired,
 			Schema: []Field{
 				ArrayField{
-					BaseField: BaseField{Name: "items", Mode: FieldModeRequired},
-					ItemType:  FieldTypeString,
+					Name: "items", Mode: FieldModeRequired,
+					ItemType: FieldTypeString,
 				},
 			},
 		}
@@ -1205,7 +1205,7 @@ func TestObjectFieldValidateValue(t *testing.T) {
 func TestArrayFieldGetTypeAndGetDefault(t *testing.T) {
 	t.Parallel()
 
-	field := ArrayField{BaseField: BaseField{Name: "tags", Mode: FieldModeOptional}}
+	field := ArrayField{Name: "tags", Mode: FieldModeOptional}
 	assert.Equal(t, FieldTypeArray, field.GetType())
 	assert.Nil(t, field.GetDefault())
 }
@@ -1215,23 +1215,29 @@ func TestArrayFieldValidate(t *testing.T) {
 
 	t.Run("valid string items", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{BaseField: BaseField{Name: "tags"}, ItemType: FieldTypeString}
+		field := ArrayField{Name: "tags", ItemType: FieldTypeString}
 		assert.NoError(t, field.Validate())
 	})
 
 	t.Run("valid number items", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{BaseField: BaseField{Name: "replicas"}, ItemType: FieldTypeNumber}
+		field := ArrayField{Name: "replicas", ItemType: FieldTypeNumber}
+		assert.NoError(t, field.Validate())
+	})
+
+	t.Run("valid boolean items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{Name: "flags", ItemType: FieldTypeBoolean}
 		assert.NoError(t, field.Validate())
 	})
 
 	t.Run("valid object items", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "instances"},
-			ItemType:  FieldTypeObject,
+			Name:     "instances",
+			ItemType: FieldTypeObject,
 			ItemObjectSchema: []Field{
-				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+				StringField{Name: "name", Mode: FieldModeRequired},
 			},
 		}
 		assert.NoError(t, field.Validate())
@@ -1239,7 +1245,7 @@ func TestArrayFieldValidate(t *testing.T) {
 
 	t.Run("unsupported item type", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{BaseField: BaseField{Name: "tags"}, ItemType: FieldTypeBoolean}
+		field := ArrayField{Name: "tags", ItemType: FieldTypeArray}
 		err := field.Validate()
 		assert.ErrorContains(t, err, "this array type is not supported")
 	})
@@ -1247,9 +1253,9 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("object schema with non-object item type", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField:        BaseField{Name: "tags"},
+			Name:             "tags",
 			ItemType:         FieldTypeString,
-			ItemObjectSchema: []Field{StringField{BaseField: BaseField{Name: "name"}}},
+			ItemObjectSchema: []Field{StringField{Name: "name"}},
 		}
 		err := field.Validate()
 		assert.ErrorContains(t, err, "object schema is supported for item type object only")
@@ -1259,7 +1265,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		t.Parallel()
 		for _, schema := range [][]Field{nil, {}} {
 			field := ArrayField{
-				BaseField:        BaseField{Name: "instances"},
+				Name:             "instances",
 				ItemType:         FieldTypeObject,
 				ItemObjectSchema: schema,
 			}
@@ -1271,10 +1277,10 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("internal sub-field in object schema", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "instances"},
-			ItemType:  FieldTypeObject,
+			Name:     "instances",
+			ItemType: FieldTypeObject,
 			ItemObjectSchema: []Field{
-				NumberField{BaseField: BaseField{Name: "computed", Mode: FieldModeInternal}},
+				NumberField{Name: "computed", Mode: FieldModeInternal},
 			},
 		}
 		err := field.Validate()
@@ -1292,11 +1298,11 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("duplicate sub-field names in object schema", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "instances"},
-			ItemType:  FieldTypeObject,
+			Name:     "instances",
+			ItemType: FieldTypeObject,
 			ItemObjectSchema: []Field{
-				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
-				BooleanField{BaseField: BaseField{Name: "name"}},
+				StringField{Name: "name", Mode: FieldModeRequired},
+				BooleanField{Name: "name"},
 			},
 		}
 		err := field.Validate()
@@ -1314,11 +1320,11 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("sub-field of invalid type in object schema", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "instances"},
-			ItemType:  FieldTypeObject,
+			Name:     "instances",
+			ItemType: FieldTypeObject,
 			ItemObjectSchema: []Field{
 				BlockField{
-					BaseField:       BaseField{Name: "net", Mode: FieldModeRequired},
+					Name: "net", Mode: FieldModeRequired,
 					BlockTemplateID: 1,
 					BlockAccessor:   "vpc",
 				},
@@ -1341,8 +1347,8 @@ func TestArrayFieldValidateValue(t *testing.T) {
 	t.Parallel()
 
 	stringField := ArrayField{
-		BaseField: BaseField{Name: "tags", Mode: FieldModeRequired},
-		ItemType:  FieldTypeString,
+		Name: "tags", Mode: FieldModeRequired,
+		ItemType: FieldTypeString,
 	}
 
 	t.Run("valid string items", func(t *testing.T) {
@@ -1398,8 +1404,8 @@ func TestArrayFieldValidateValue(t *testing.T) {
 	t.Run("valid number items", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired},
-			ItemType:  FieldTypeNumber,
+			Name: "replicas", Mode: FieldModeRequired,
+			ItemType: FieldTypeNumber,
 		}
 		input := []any{1, 2.5}
 		got, err := field.ValidateValue(input)
@@ -1408,11 +1414,22 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		assert.Equal(t, []any{1, 2.5}, input)
 	})
 
+	t.Run("valid boolean items", func(t *testing.T) {
+		t.Parallel()
+		field := ArrayField{
+			Name: "flags", Mode: FieldModeRequired,
+			ItemType: FieldTypeBoolean,
+		}
+		got, err := field.ValidateValue([]any{true, false})
+		require.NoError(t, err)
+		assert.Equal(t, []any{true, false}, got)
+	})
+
 	t.Run("failed validation does not mutate input", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired},
-			ItemType:  FieldTypeNumber,
+			Name: "replicas", Mode: FieldModeRequired,
+			ItemType: FieldTypeNumber,
 		}
 		input := []any{1, "invalid"}
 
@@ -1457,11 +1474,11 @@ func TestArrayFieldValidateValue(t *testing.T) {
 	t.Run("multiple object item errors", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
-			ItemType:  FieldTypeObject,
+			Name: "instances", Mode: FieldModeRequired,
+			ItemType: FieldTypeObject,
 			ItemObjectSchema: []Field{
-				StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
-				NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeRequired}},
+				StringField{Name: "name", Mode: FieldModeRequired},
+				NumberField{Name: "replicas", Mode: FieldModeRequired},
 			},
 		}
 		_, err := field.ValidateValue([]any{map[string]any{"name": 1, "replicas": "many"}})
@@ -1477,10 +1494,10 @@ func TestArrayFieldValidateValue(t *testing.T) {
 
 func objectItemsField() ArrayField {
 	return ArrayField{
-		BaseField: BaseField{Name: "instances", Mode: FieldModeRequired},
-		ItemType:  FieldTypeObject,
+		Name: "instances", Mode: FieldModeRequired,
+		ItemType: FieldTypeObject,
 		ItemObjectSchema: []Field{
-			StringField{BaseField: BaseField{Name: "name", Mode: FieldModeRequired}},
+			StringField{Name: "name", Mode: FieldModeRequired},
 		},
 	}
 }

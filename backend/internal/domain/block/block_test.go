@@ -513,7 +513,7 @@ func TestBlockValidateValues(t *testing.T) {
 		block := newValidBlock(
 			withBlockTemplate(newValidTemplate(withTemplateFields(
 				objectItemsField(),
-				StringField{BaseField: BaseField{Name: "region", Mode: FieldModeRequired}},
+				StringField{Name: "region", Mode: FieldModeRequired},
 			))),
 			withBlockValues(map[string]any{
 				"instances": []any{map[string]any{"name": "node-1", "unknown": "preserved"}},
