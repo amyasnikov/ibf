@@ -176,7 +176,7 @@ Every list screen uses the same table pattern:
 "Preserve" means browser back/forward, reload, and shared URLs keep the same
 table view.
 
-On a scope's Blocks tab, an advanced filter dialog edits search, template, name, status, validation, and block
+On a scope's Blocks tab, an advanced filter dialog edits search, template, name, status, and block
 value criteria. An API-backed multi-choice dropdown selects templates using `block_template__in` for one or more IDs.
 The Name field has is and regex modifiers. Block Values has repeatable Field name and Field value rows.
 Saved filters appear as tabs above the list, ordered by weight and name, with All and an ad-hoc Custom view.
@@ -357,7 +357,6 @@ Columns:
 - Name
 - Status: `new`, `applied`, `changed`
 - Block Template
-- Requires validation
 
 Actions:
 

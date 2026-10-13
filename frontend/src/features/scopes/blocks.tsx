@@ -1327,16 +1327,6 @@ export function ScopeBlocksPanel({
       ),
     },
     {
-      key: 'validation',
-      label: 'Validation',
-      render: (block) =>
-        block.requires_validation ? (
-          <StatusBadge tone="warning">Required</StatusBadge>
-        ) : (
-          <StatusBadge tone="success">Ready</StatusBadge>
-        ),
-    },
-    {
       key: 'actions',
       label: 'Actions',
       className: 'text-right',

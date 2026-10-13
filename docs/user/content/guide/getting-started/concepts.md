@@ -145,7 +145,6 @@ State tracks managed resources; saved blocks define what you want.
 
 A recorded status is not a continuous check of external infrastructure. Calculate a new diff when you need to see the
 current proposed changes. A diff can mark a block Applied when it finds no changes, even without an apply job.
-The `requires_validation` flag is separate from apply status; successful block validation clears it.
 
 ## Jobs and filters
 

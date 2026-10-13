@@ -124,21 +124,6 @@ export function BlockFilterFields({
             <option value="changed">Changed</option>
           </select>
         </label>
-        <label className="block text-sm font-medium">
-          Requires validation
-          <select
-            className="icn-input mt-1 w-full"
-            disabled={readOnly}
-            onChange={(event) =>
-              set({ requiresValidation: event.target.value })
-            }
-            value={draft.requiresValidation}
-          >
-            <option value="">Any</option>
-            <option value="true">Yes</option>
-            <option value="false">No</option>
-          </select>
-        </label>
       </div>
       <section aria-labelledby="block-filter-values" className="space-y-3">
         <h3

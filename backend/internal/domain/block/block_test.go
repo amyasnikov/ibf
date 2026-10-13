@@ -56,12 +56,6 @@ func withBlockValues(values map[string]any) blockOption {
 	}
 }
 
-func withBlockRequiresValidation(requiresValidation bool) blockOption {
-	return func(b *Block) {
-		b.RequiresValidation = requiresValidation
-	}
-}
-
 type fakeBlockField struct {
 	name string
 	err  error
@@ -333,7 +327,6 @@ func TestBlockValidateAfter(t *testing.T) {
 
 		validator := &fakeBlockValidator{}
 		block := newValidBlock(
-			withBlockRequiresValidation(true),
 			withBlockTemplate(newValidTemplate(
 				withTemplateFields(
 					StringField{Name: "region", Mode: FieldModeRequired},
@@ -356,7 +349,6 @@ func TestBlockValidateAfter(t *testing.T) {
 
 		err = block.ValidateAfter(context.Background())
 		assert.NoError(t, err)
-		assert.False(t, block.RequiresValidation)
 		if assert.NotNil(t, validator.repr) {
 			assert.Equal(t, "network-prod_1", validator.repr.Name)
 		}

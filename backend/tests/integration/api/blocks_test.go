@@ -281,24 +281,21 @@ func (s *BlockAPISuite) TestListBlocksByScopePaginationAndSearch() {
 	s.Require().Len(filtered.Items, 2)
 }
 
-func (s *BlockAPISuite) TestListBlocksByStatusAndRequiresValidation() {
+func (s *BlockAPISuite) TestListBlocksByStatus() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	appliedValidID := s.createBlockViaRepo(ctx, "applied-valid", tmpl, map[string]any{})
-	appliedInvalidID := s.createBlockViaRepo(ctx, "applied-invalid", tmpl, map[string]any{})
-	newInvalidID := s.createBlockViaRepo(ctx, "new-invalid", tmpl, map[string]any{})
-	s.setBlockStatus(ctx, appliedValidID, domblock.BlockStatusApplied)
-	s.setBlockStatus(ctx, appliedInvalidID, domblock.BlockStatusApplied)
-	s.setBlockRequiresValidation(ctx, appliedInvalidID, true)
-	s.setBlockRequiresValidation(ctx, newInvalidID, true)
+	firstAppliedID := s.createBlockViaRepo(ctx, "first-applied", tmpl, map[string]any{})
+	secondAppliedID := s.createBlockViaRepo(ctx, "second-applied", tmpl, map[string]any{})
+	_ = s.createBlockViaRepo(ctx, "new-block", tmpl, map[string]any{})
+	s.setBlockStatus(ctx, firstAppliedID, domblock.BlockStatusApplied)
+	s.setBlockStatus(ctx, secondAppliedID, domblock.BlockStatusApplied)
 
 	filtered := s.fetchBlocksQuery(url.Values{
-		"status":              {string(domblock.BlockStatusApplied)},
-		"requires_validation": {"false"},
+		"status": {string(domblock.BlockStatusApplied)},
 	})
-	s.Equal(1, filtered.Total)
-	s.Require().Len(filtered.Items, 1)
-	s.Equal(appliedValidID, filtered.Items[0].ID)
+	s.Equal(2, filtered.Total)
+	s.Require().Len(filtered.Items, 2)
+	s.ElementsMatch([]int64{firstAppliedID, secondAppliedID}, []int64{filtered.Items[0].ID, filtered.Items[1].ID})
 }
 
 func (s *BlockAPISuite) TestListBlocksByValues() {
@@ -400,16 +397,15 @@ type blockCreateResponse struct {
 }
 
 type blockResponse struct {
-	ID                 int64                `json:"id"`
-	Name               string               `json:"name"`
-	Scope              jsonLink             `json:"scope"`
-	BlockTemplate      jsonLink             `json:"block_template"`
-	Values             json.RawMessage      `json:"values"`
-	DefinedSecrets     []string             `json:"defined_secrets"`
-	Status             domblock.BlockStatus `json:"status"`
-	RequiresValidation bool                 `json:"requires_validation"`
-	CreatedAt          time.Time            `json:"created_at"`
-	UpdatedAt          time.Time            `json:"updated_at"`
+	ID             int64                `json:"id"`
+	Name           string               `json:"name"`
+	Scope          jsonLink             `json:"scope"`
+	BlockTemplate  jsonLink             `json:"block_template"`
+	Values         json.RawMessage      `json:"values"`
+	DefinedSecrets []string             `json:"defined_secrets"`
+	Status         domblock.BlockStatus `json:"status"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
 }
 
 func (s *BlockAPISuite) fetchBlock(id int64) blockResponse {
@@ -501,11 +497,6 @@ func (s *BlockAPISuite) createBlockViaRepo(
 
 func (s *BlockAPISuite) setBlockStatus(ctx context.Context, id int64, status domblock.BlockStatus) {
 	_, err := s.Pool.Exec(ctx, "UPDATE blocks SET status = $1 WHERE id = $2", string(status), id)
-	s.Require().NoError(err)
-}
-
-func (s *BlockAPISuite) setBlockRequiresValidation(ctx context.Context, id int64, requiresValidation bool) {
-	_, err := s.Pool.Exec(ctx, "UPDATE blocks SET requires_validation = $1 WHERE id = $2", requiresValidation, id)
 	s.Require().NoError(err)
 }
 

@@ -29,7 +29,6 @@ Use `GET /api/v1/scopes/{scope_id}/blocks` with these query parameters:
 | `block_template` | One template ID. |
 | `block_template__in` | One of several template IDs; repeat the parameter. |
 | `status` | `new`, `changed`, or `applied`. |
-| `requires_validation` | `true` or `false`; omit to include both. |
 | `values__KEY` | Exact textual match for a top-level stored value; repeat for alternatives. |
 | `saved_filter` | ID of a block filter bound to this scope. |
 | `sort` | `name`, `created_at`, `updated_at`, or `id`; prefix `-` for descending. |

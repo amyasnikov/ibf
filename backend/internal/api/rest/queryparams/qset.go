@@ -233,14 +233,13 @@ func (s *BlockTemplateQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type BlockQSet struct {
 	baseQSet
-	Sort               string  `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
-	BlockTemplateID    int64   `form:"block_template" field:"block_template_id"`
-	BlockTemplateIn    []int64 `form:"block_template__in" field:"block_template_id" op:"in"`
-	Name               string  `form:"name"`
-	NameRegex          string  `form:"name__regex" field:"name" op:"regex"`
-	Status             string  `form:"status" binding:"omitempty,oneof=new applied changed"`
-	RequiresValidation *bool   `form:"requires_validation"`
-	values             map[string][]string
+	Sort            string  `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	BlockTemplateID int64   `form:"block_template" field:"block_template_id"`
+	BlockTemplateIn []int64 `form:"block_template__in" field:"block_template_id" op:"in"`
+	Name            string  `form:"name"`
+	NameRegex       string  `form:"name__regex" field:"name" op:"regex"`
+	Status          string  `form:"status" binding:"omitempty,oneof=new applied changed"`
+	values          map[string][]string
 }
 
 func (s *BlockQSet) fillValues() {

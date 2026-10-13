@@ -22,13 +22,12 @@ const (
 )
 
 type Block struct {
-	ID                 int64
-	Name               string
-	Template           BlockTemplate
-	Scope              ScopeLink
-	Values             map[string]any
-	Status             BlockStatus
-	RequiresValidation bool
+	ID       int64
+	Name     string
+	Template BlockTemplate
+	Scope    ScopeLink
+	Values   map[string]any
+	Status   BlockStatus
 }
 
 func (b Block) GetID() int64             { return b.ID }
@@ -50,7 +49,6 @@ func (b *Block) ValidateAfter(ctx context.Context) error {
 	if err := b.validateValuesViaFields(); err != nil {
 		errs.AddError(err)
 	}
-	b.RequiresValidation = false
 	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }

@@ -195,7 +195,6 @@ CREATE TABLE blocks (
     block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(32) NOT NULL DEFAULT 'new',
-    requires_validation BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name)

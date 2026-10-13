@@ -33,7 +33,6 @@ are separate from form validation errors.
 
 These are recorded statuses, not continuous monitoring. A diff can mark a new or changed block `applied` when it
 finds no changes, even without an apply job. Calculate a fresh diff to assess current infrastructure.
-`requires_validation` is a separate flag; a successful block validation clears it.
 
 Renaming a block changes its Terraform module address. Review the resulting plan carefully: resources can be
 proposed for removal and creation rather than simply renamed.

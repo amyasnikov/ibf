@@ -66,10 +66,9 @@ var (
 	BlockTemplateFieldIaCDataSource       BlockTemplateField = "iac_data_source_id"
 	BlockTemplateFieldIaCPath             BlockTemplateField = "iac_path"
 
-	BlockFieldName               BlockField = "name"
-	BlockFieldValues             BlockField = "values"
-	BlockFieldStatus             BlockField = "status"
-	BlockFieldRequiresValidation BlockField = "requires_validation"
+	BlockFieldName   BlockField = "name"
+	BlockFieldValues BlockField = "values"
+	BlockFieldStatus BlockField = "status"
 )
 
 var AllUserUpdateFields []UserField = []UserField{
@@ -139,5 +138,4 @@ var AllBlockUpdateFields []BlockField = []BlockField{
 	BlockFieldName,
 	BlockFieldValues,
 	BlockFieldStatus,
-	BlockFieldRequiresValidation,
 }

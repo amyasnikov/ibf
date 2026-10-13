@@ -474,8 +474,6 @@ export interface paths {
                     name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
-                    /** @description Requires validation filter */
-                    requires_validation?: boolean;
                 };
                 header?: never;
                 path: {
@@ -2640,8 +2638,6 @@ export interface paths {
                     name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
-                    /** @description Requires validation filter */
-                    requires_validation?: boolean;
                 };
                 header?: never;
                 path: {
@@ -3978,7 +3974,6 @@ export interface components {
             defined_secrets?: string[];
             id?: number;
             name?: string;
-            requires_validation?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
             updated_at?: string;
@@ -3991,7 +3986,6 @@ export interface components {
             created_at?: string;
             id?: number;
             name?: string;
-            requires_validation?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
             updated_at?: string;

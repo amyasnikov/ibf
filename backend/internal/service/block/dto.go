@@ -186,14 +186,13 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 }
 
 type BlockBrief struct {
-	ID                 int64                   `json:"id"`
-	Name               string                  `json:"name"`
-	Scope              meta.Link               `json:"scope"`
-	BlockTemplate      meta.Link               `json:"block_template"`
-	Status             domainblock.BlockStatus `json:"status"`
-	RequiresValidation bool                    `json:"requires_validation"`
-	CreatedAt          time.Time               `json:"created_at"`
-	UpdatedAt          time.Time               `json:"updated_at"`
+	ID            int64                   `json:"id"`
+	Name          string                  `json:"name"`
+	Scope         meta.Link               `json:"scope"`
+	BlockTemplate meta.Link               `json:"block_template"`
+	Status        domainblock.BlockStatus `json:"status"`
+	CreatedAt     time.Time               `json:"created_at"`
+	UpdatedAt     time.Time               `json:"updated_at"`
 }
 
 type Block struct {

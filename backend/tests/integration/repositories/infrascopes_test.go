@@ -484,8 +484,8 @@ func (s *InfraScopeRepositorySuite) insertBlockTemplate(ctx context.Context, dat
 func (s *InfraScopeRepositorySuite) insertBlock(ctx context.Context, scopeID int64, blockTemplateID int64) int64 {
 	row := s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO blocks (name, scope_id, block_template_id, values, requires_validation)
-		 VALUES ($1, $2, $3, '{}'::jsonb, false)
+		`INSERT INTO blocks (name, scope_id, block_template_id, values)
+		 VALUES ($1, $2, $3, '{}'::jsonb)
 		 RETURNING id`,
 		"network",
 		scopeID,

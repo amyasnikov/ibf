@@ -249,9 +249,6 @@ func (s *BlockService) Update(
 		if err := s.validate(ctx, uow, scope.Obj.Infra.ID, &blk); err != nil {
 			return err
 		}
-		if blk.RequiresValidation != item.Obj.RequiresValidation {
-			changes = append(changes, repository.BlockFieldRequiresValidation)
-		}
 		if previousStatus == domainblock.BlockStatusApplied {
 			blk.Status = domainblock.BlockStatusChanged
 			changes = append(changes, repository.BlockFieldStatus)
@@ -473,14 +470,13 @@ func mapBlocks(items []meta.WithMeta[domainblock.Block]) []BlockBrief {
 
 func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 	return BlockBrief{
-		ID:                 item.Obj.ID,
-		Name:               item.Obj.Name,
-		Scope:              item.Obj.Scope.AsLink(),
-		BlockTemplate:      item.Obj.Template.AsLink(),
-		Status:             item.Obj.Status,
-		RequiresValidation: item.Obj.RequiresValidation,
-		CreatedAt:          item.CreatedAt,
-		UpdatedAt:          item.UpdatedAt,
+		ID:            item.Obj.ID,
+		Name:          item.Obj.Name,
+		Scope:         item.Obj.Scope.AsLink(),
+		BlockTemplate: item.Obj.Template.AsLink(),
+		Status:        item.Obj.Status,
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
 	}
 }
 

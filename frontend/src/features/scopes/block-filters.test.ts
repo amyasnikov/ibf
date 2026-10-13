@@ -17,7 +17,7 @@ describe('block filter URL conversion', () => {
     expect(single.getAll('block_template__in')).toEqual(['7']);
 
     const source = new URLSearchParams(
-      'block_template__in=7&block_template__in=9&status=changed&requires_validation=false' +
+      'block_template__in=7&block_template__in=9&status=changed' +
         '&values__region=eu&values__region=us&values__tier=prod',
     );
     const result = blockFilterParams(blockFilterDraft(source));

@@ -148,11 +148,10 @@ func TestBlockQSetComplexFilters(t *testing.T) {
 		"values__region": {"eu-central-1", "us-east-1"},
 	})
 	spec := querySpec(t, qset, map[string]any{
-		"block_template__in":  []any{7, 8},
-		"name__regex":         `^network_[0-9]+$`,
-		"status":              "applied",
-		"requires_validation": false,
-		"values__tier":        "dev",
+		"block_template__in": []any{7, 8},
+		"name__regex":        `^network_[0-9]+$`,
+		"status":             "applied",
+		"values__tier":       "dev",
 	})
 	if qset.SavedFilterID() != 12 || !slices.Equal(spec.OrderBy, []string{"-updated_at"}) ||
 		spec.Search == nil || spec.Search.Value != "network" {
@@ -162,7 +161,6 @@ func TestBlockQSetComplexFilters(t *testing.T) {
 		{Field: "block_template_id", Op: repository.OpIn, Value: []int64{7, 8}},
 		{Field: "name", Op: repository.OpRegex, Value: `^network_[0-9]+$`},
 		{Field: "status", Op: repository.OpEq, Value: "applied"},
-		{Field: "requires_validation", Op: repository.OpEq, Value: false},
 	}
 	if !reflect.DeepEqual(spec.Filters, wantFilters) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, wantFilters)

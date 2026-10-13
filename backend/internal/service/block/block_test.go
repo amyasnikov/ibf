@@ -373,7 +373,6 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	assert.Equal(t, "prd_router", created.Name)
 	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
 	assert.Equal(t, domblock.BlockStatusNew, created.Status)
-	assert.False(t, created.RequiresValidation)
 }
 
 func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *testing.T) {
