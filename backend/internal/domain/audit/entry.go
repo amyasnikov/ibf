@@ -16,29 +16,15 @@ const (
 	ActionExecute Action = "execute"
 )
 
-type EntityLink struct {
-	EntityType meta.EntityType `json:"entity_type"`
-	ID         int64           `json:"id"`
-	Name       string          `json:"name"`
-}
-
-func (l EntityLink) MarshalJSON() ([]byte, error) {
-	if l.ID == 0 {
-		return []byte("null"), nil
-	}
-	type alias EntityLink
-	return json.Marshal(alias(l))
-}
-
 type Brief struct {
-	ID        int64      `json:"id"`
-	CreatedAt time.Time  `json:"created_at"`
-	Actor     meta.Link  `json:"actor"`
-	Object    EntityLink `json:"object"`
-	Context   EntityLink `json:"context"`
-	Action    Action     `json:"action"`
-	Workflow  string     `json:"workflow,omitempty"`
-	Job       meta.Link  `json:"job"`
+	ID        int64           `json:"id"`
+	CreatedAt time.Time       `json:"created_at"`
+	Actor     meta.Link       `json:"actor"`
+	Object    meta.EntityLink `json:"object"`
+	Context   meta.EntityLink `json:"context"`
+	Action    Action          `json:"action"`
+	Workflow  string          `json:"workflow,omitempty"`
+	Job       meta.Link       `json:"job"`
 }
 
 type Diff struct {

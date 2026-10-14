@@ -34,6 +34,20 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*alias)(l))
 }
 
+type EntityLink struct {
+	EntityType EntityType `json:"entity_type"`
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+}
+
+func (l EntityLink) MarshalJSON() ([]byte, error) {
+	if l.ID == 0 {
+		return []byte("null"), nil
+	}
+	type alias EntityLink
+	return json.Marshal(alias(l))
+}
+
 type WithMeta[T any] struct {
 	Obj               T
 	CreatedAt         time.Time

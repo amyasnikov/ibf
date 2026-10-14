@@ -22,8 +22,8 @@ func recordScopeExecution(
 	return uow.AuditRepo().Create(ctx, audit.Entry{
 		Brief: audit.Brief{
 			Actor:   caller.AsLink(),
-			Object:  audit.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
-			Context: audit.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
+			Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
+			Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
 			Action:  audit.ActionExecute, Workflow: string(jb.Workflow), Job: jb.AsLink(),
 		},
 		Diff:    audit.Diff{After: after, RedactedChanges: []string{}},

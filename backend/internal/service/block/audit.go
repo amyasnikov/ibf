@@ -55,8 +55,8 @@ func recordBlockAudit(
 	return uow.AuditRepo().Create(ctx, domainaudit.Entry{
 		Brief: domainaudit.Brief{
 			Actor:   caller.AsLink(),
-			Object:  domainaudit.EntityLink{EntityType: meta.EntityTypeBlock, ID: b.ID, Name: b.Name},
-			Context: domainaudit.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
+			Object:  meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: b.ID, Name: b.Name},
+			Context: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
 			Action:  action,
 		},
 		Diff: diff, ScopeID: b.Scope.ID, ReadAccess: access,
