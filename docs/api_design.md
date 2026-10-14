@@ -62,7 +62,7 @@ Search covers object/context/actor names, workflow, and job name, never diff con
 Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
 The scope route always limits results to that scope, including entries for deleted blocks.
 
-Detail responses add `diff`: JSON with `before`, `after`, and `redacted_changes`.
+Detail responses add `diff`: JSON with `before`, `after`, and `secret_changes`.
 Block snapshots include name, scope/template links, status, and values with template-marked secrets removed.
 Create has `before: null`; delete has `after: null`. Secret changes are represented by JSON Pointer paths such as
 `/values/token`, without secret values or hashes. Workflow `after` contains selected parameters: plan job and block IDs

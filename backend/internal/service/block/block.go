@@ -198,7 +198,7 @@ func (s *BlockService) Create(
 			return err
 		}
 		return recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			After: after, RedactedChanges: blockSecretChanges(domainblock.Block{}, item.Obj),
+			After: after, SecretChanges: blockSecretChanges(domainblock.Block{}, item.Obj),
 		})
 	})
 	return res, e
@@ -272,7 +272,7 @@ func (s *BlockService) Update(
 			return err
 		}
 		return recordBlockAudit(ctx, uow, caller, blk, domainaudit.ActionUpdate, domainaudit.Diff{
-			Before: before, After: after, RedactedChanges: blockSecretChanges(item.Obj, blk),
+			Before: before, After: after, SecretChanges: blockSecretChanges(item.Obj, blk),
 		})
 	})
 }
@@ -304,7 +304,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 			return err
 		}
 		if err := recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-			Before: before, RedactedChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
+			Before: before, SecretChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
 		}); err != nil {
 			return err
 		}

@@ -28,9 +28,9 @@ type Brief struct {
 }
 
 type Diff struct {
-	Before          json.RawMessage `json:"before" swaggertype:"object"`
-	After           json.RawMessage `json:"after" swaggertype:"object"`
-	RedactedChanges []string        `json:"redacted_changes"`
+	Before        json.RawMessage `json:"before" swaggertype:"object"`
+	After         json.RawMessage `json:"after" swaggertype:"object"`
+	SecretChanges []string        `json:"secret_changes"`
 }
 
 type ReadAccess struct {

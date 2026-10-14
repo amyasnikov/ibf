@@ -67,7 +67,7 @@ func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
 	s.Equal("null", string(created.Diff.Before))
-	s.Equal([]string{"/values/token"}, created.Diff.RedactedChanges)
+	s.Equal([]string{"/values/token"}, created.Diff.SecretChanges)
 	s.Contains(string(created.Diff.After), `"region":"eu"`)
 	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
 	path := fmt.Sprintf("/api/v1/blocks/%d", blockID)
@@ -79,18 +79,18 @@ func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
 	s.Contains(string(updated.Diff.Before), `"status":"applied"`)
 	s.Contains(string(updated.Diff.After), `"name":"prd_renamed"`)
 	s.Contains(string(updated.Diff.After), `"status":"changed"`)
-	s.Empty(updated.Diff.RedactedChanges)
+	s.Empty(updated.Diff.SecretChanges)
 
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
 		"values": map[string]any{"region": "us", "token": "replacement-private"},
 	}), http.StatusOK)
 	replaced := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
-	s.Equal([]string{"/values/token"}, replaced.Diff.RedactedChanges)
+	s.Equal([]string{"/values/token"}, replaced.Diff.SecretChanges)
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
 		"values": map[string]any{"region": "us", "token": nil},
 	}), http.StatusOK)
 	cleared := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 4).Items[0].ID)
-	s.Equal([]string{"/values/token"}, cleared.Diff.RedactedChanges)
+	s.Equal([]string{"/values/token"}, cleared.Diff.SecretChanges)
 	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
 	deleted := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 5).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deleted.Action)
@@ -237,7 +237,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"before"`, `"after"`, `"redacted_changes"`} {
+	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"before"`, `"after"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.Brief]

@@ -26,7 +26,7 @@ func recordScopeExecution(
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
 			Action:  audit.ActionExecute, Workflow: string(jb.Workflow), Job: jb.AsLink(),
 		},
-		Diff:    audit.Diff{After: after, RedactedChanges: []string{}},
+		Diff:    audit.Diff{After: after, SecretChanges: []string{}},
 		ScopeID: scope.ID, ReadAccess: audit.ReadAccess{TeamIDs: ownerTeams},
 	})
 }

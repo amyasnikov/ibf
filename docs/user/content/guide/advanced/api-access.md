@@ -88,4 +88,4 @@ the default order is newest first by creation time.
 Use `GET /api/v1/auditentries/{id}` to inspect the before/after snapshots or workflow parameters.
 Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
 recorded with the entry grants access. History preserves object names even after rename or deletion.
-Secret values are omitted; `redacted_changes` identifies changed secret fields without exposing their contents.
+Secret values are omitted; `secret_changes` identifies changed secret fields without exposing their contents.
