@@ -1,0 +1,110 @@
+package db
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/stephenafamo/bob"
+	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/sm"
+
+	"github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+)
+
+type AuditRepository struct {
+	db *connProxy
+}
+
+const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
+	a.object_type, a.object_id, a.object_name,
+	COALESCE(a.context_type, ''), COALESCE(a.context_id, 0), COALESCE(a.context_name, ''),
+	a.action, COALESCE(a.operation, ''), COALESCE(a.job_id, 0), COALESCE(a.job_name, '')`
+
+func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
+	diff, err := json.Marshal(entry.Diff)
+	if err != nil {
+		return err
+	}
+	access, err := json.Marshal(entry.ReadAccess)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
+		(actor_id, actor_name, object_type, object_id, object_name,
+		 context_type, context_id, context_name, action, operation, job_id, job_name,
+		 scope_id, diff, read_access)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, 0), NULLIF($8, ''),
+		 $9, NULLIF($10, ''), NULLIF($11, 0), NULLIF($12, ''), NULLIF($13, 0), $14, $15)`,
+		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
+		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
+		entry.Operation, entry.Job.ID, entry.Job.Name, entry.ScopeID, diff, access,
+	)
+	return err
+}
+
+func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(sm.Columns(psql.F("count", psql.Raw("*"))), sm.From("audit_entries AS a"))
+	applyFiltersAndSearch(q, spec, "a")
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	var count int
+	err = r.db.getExec().QueryRow(ctx, query, args...).Scan(&count)
+	return count, err
+}
+
+func (r *AuditRepository) GetList(
+	ctx context.Context, opts ...repository.QueryOption,
+) (repository.PaginatedList[audit.Brief], error) {
+	spec := repository.NewQuerySpec(opts...)
+	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From("audit_entries AS a"))
+	applyFiltersAndSearch(q, spec, "a")
+	applyOrder(q, spec.OrderBy, "-created_at", "a")
+	applyPagination(q, spec.Page, spec.PageSize)
+	query, args, err := bob.Build(ctx, q)
+	if err != nil {
+		return repository.PaginatedList[audit.Brief]{}, err
+	}
+	rows, err := r.db.getExec().Query(ctx, query, args...)
+	if err != nil {
+		return repository.PaginatedList[audit.Brief]{}, err
+	}
+	defer rows.Close()
+	items := []audit.Brief{}
+	for rows.Next() {
+		var entry audit.Brief
+		if err := rows.Scan(auditBriefDest(&entry)...); err != nil {
+			return repository.PaginatedList[audit.Brief]{}, err
+		}
+		items = append(items, entry)
+	}
+	return repository.PaginatedList[audit.Brief]{Page: spec.Page, PageSize: spec.PageSize, Items: items}, rows.Err()
+}
+
+func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {
+	var entry audit.Entry
+	dest := append(auditBriefDest(&entry.Brief), &entry.ScopeID, &entry.Diff, &entry.ReadAccess)
+	err := r.db.getExec().QueryRow(ctx,
+		"SELECT "+auditBriefColumns+", COALESCE(a.scope_id, 0), a.diff, a.read_access FROM audit_entries a WHERE a.id = $1",
+		id,
+	).
+		Scan(dest...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return entry, repository.ErrNotFound
+	}
+	return entry, err
+}
+
+func auditBriefDest(entry *audit.Brief) []any {
+	return []any{
+		&entry.ID, &entry.CreatedAt, &entry.Actor.ID, &entry.Actor.Name,
+		&entry.Object.EntityType, &entry.Object.ID, &entry.Object.Name,
+		&entry.Context.EntityType, &entry.Context.ID, &entry.Context.Name,
+		&entry.Action, &entry.Operation, &entry.Job.ID, &entry.Job.Name,
+	}
+}

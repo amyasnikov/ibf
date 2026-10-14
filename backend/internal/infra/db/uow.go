@@ -149,6 +149,10 @@ func (u *PgUoW) PermissionRepo() repository.PermissionRepository {
 	}
 }
 
+func (u *PgUoW) AuditRepo() repository.AuditRepository {
+	return &AuditRepository{db: u.proxy}
+}
+
 func (u *PgUoW) SettingsRepo() repository.SettingsRepository {
 	return &SettingsRepository{
 		db: u.proxy,

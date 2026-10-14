@@ -37,6 +37,40 @@ Swagger UI: `/api/v1/swagger/index.html`
   return JSON request paths in `extra.field_errors[].field_name`.
 
 
+## Audit history
+
+Audit history records explicit block create/update/delete and accepted manual planned-apply/import requests.
+Each workflow request produces one entry linked to its job, including requests that target the whole scope.
+Completion, failure, and retries remain in job history. Other entity changes, calculation workflows, cancellation,
+worker changes, and cascading block deletions are not audited.
+
+```
+GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
+GET /api/v1/auditentries              # superusers only
+GET /api/v1/auditentries/:id          # object-specific authorization, including diff
+```
+
+Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `diff`, optional `operation`, and a nullable
+`job` link. Lists omit `diff`.
+Object/context links have `entity_type`, `id`, and `name`; names are captured when the action occurs.
+Block entries use the block as their object and its scope as context. Workflow entries use the scope as their object,
+the infra as context, action `execute`, and operation `apply_planned` or `do_import`.
+
+Lists use `{total, last_page, items}` and contain metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
+`object`, `context_type`, `context`, `actor`, `action`, `operation`, and `job`.
+Search covers object/context/actor names, operation, and job name, never diff content.
+Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
+The scope route always limits results to that scope, including entries for deleted blocks.
+
+Detail responses add `diff`: JSON with `before`, `after`, and `redacted_changes`.
+Block snapshots include name, scope/template links, status, and values with template-marked secrets removed.
+Create has `before: null`; delete has `after: null`. Secret changes are represented by JSON Pointer paths such as
+`/values/token`, without secret values or hashes. Workflow `after` contains selected parameters: plan job and block IDs
+for apply, or import resource names/IDs for import. Job output, logs, state, and plan digests are not included.
+
+Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
+scopes, users, and jobs. Existing development databases need a fresh initial migration to pick up the added table.
+
 ## Auth
 
 ```

@@ -3,6 +3,7 @@ package infra
 import (
 	"context"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
@@ -190,6 +191,14 @@ type fakeInfraScopeUoW struct {
 	jobRunner      portsjobrunner.JobRunner
 	jobRepo        repository.JobRepository
 }
+
+type fakeScopeAuditRepo struct {
+	repository.AuditRepository
+}
+
+func (fakeScopeAuditRepo) Create(context.Context, domainaudit.Entry) error { return nil }
+
+func (fakeInfraScopeUoW) AuditRepo() repository.AuditRepository { return fakeScopeAuditRepo{} }
 
 func (u fakeInfraScopeUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeInfraScopeUoW) Commit(ctx context.Context) error   { return nil }

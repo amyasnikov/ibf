@@ -75,3 +75,17 @@ The worker verifies the plan again before applying; changed plans require a new 
 
 Job detail permissions use the teams recorded when scheduling. A read-only token can inspect an accessible job but
 cannot schedule or cancel it. See [jobs](../../using-infrastructure/jobs/) for status meanings and recovery.
+
+## Audit history
+
+Block creation, updates, and deletion leave audit entries. Accepted import and apply requests each leave one entry
+linked to their job, whether the request targets selected blocks or the whole scope.
+
+Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
+Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
+the default order is newest first by creation time.
+
+Use `GET /api/v1/auditentries/{id}` to inspect the before/after snapshots or workflow parameters.
+Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
+recorded with the entry grants access. History preserves object names even after rename or deletion.
+Secret values are omitted; `redacted_changes` identifies changed secret fields without exposing their contents.

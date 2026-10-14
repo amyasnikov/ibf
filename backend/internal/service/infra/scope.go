@@ -315,6 +315,13 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowApplyPlanned, err)
 		}
+		parameters := struct {
+			PlanJobID int64   `json:"plan_job_id"`
+			BlockIDs  []int64 `json:"block_ids"`
+		}{PlanJobID: planJobID, BlockIDs: args.BlockIDs}
+		if err := recordScopeExecution(ctx, uow, caller, item.Obj, jb, ownerTeams, parameters); err != nil {
+			return err
+		}
 		res, err = jobs.MapJob(jb)
 		return err
 	})
@@ -398,6 +405,10 @@ func (s *InfraScopeService) ScheduleDoImport(
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowDoImport, err)
+		}
+		parameters := InfraScopeDoImportRequest{ImportResources: resources}
+		if err := recordScopeExecution(ctx, uow, caller, item.Obj, jb, ownerTeams, parameters); err != nil {
+			return err
 		}
 		res, err = jobs.MapJob(jb)
 		return err

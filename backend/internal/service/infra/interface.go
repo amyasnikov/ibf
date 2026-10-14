@@ -21,6 +21,7 @@ type withInfraUoW func(context.Context, func(InfraUoW) error) error
 
 type InfraScopeUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
 	InfraScopeRepo() repository.InfraScopeRepository
 	BlockRepo() repository.BlockRepository
 	InfraRepo() repository.InfraRepository

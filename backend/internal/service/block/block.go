@@ -8,6 +8,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -192,7 +193,13 @@ func (s *BlockService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		return nil
+		after, err := blockAuditSnapshot(item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
+			After: after, RedactedChanges: blockSecretChanges(domainblock.Block{}, item.Obj),
+		})
 	})
 	return res, e
 }
@@ -217,6 +224,10 @@ func (s *BlockService) Update(
 			return err
 		}
 
+		before, err := blockAuditSnapshot(item.Obj)
+		if err != nil {
+			return err
+		}
 		blk := item.Obj
 		previousStatus := blk.Status
 		changes := []repository.BlockField{}
@@ -253,7 +264,16 @@ func (s *BlockService) Update(
 			blk.Status = domainblock.BlockStatusChanged
 			changes = append(changes, repository.BlockFieldStatus)
 		}
-		return uow.BlockRepo().Update(ctx, scope.Obj.ID, blk, changes...)
+		if err := uow.BlockRepo().Update(ctx, scope.Obj.ID, blk, changes...); err != nil {
+			return err
+		}
+		after, err := blockAuditSnapshot(blk)
+		if err != nil {
+			return err
+		}
+		return recordBlockAudit(ctx, uow, caller, blk, domainaudit.ActionUpdate, domainaudit.Diff{
+			Before: before, After: after, RedactedChanges: blockSecretChanges(item.Obj, blk),
+		})
 	})
 }
 
@@ -277,6 +297,15 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 			uow.JobRepo(),
 			item.Obj.Scope.ID,
 		); err != nil {
+			return err
+		}
+		before, err := blockAuditSnapshot(item.Obj)
+		if err != nil {
+			return err
+		}
+		if err := recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
+			Before: before, RedactedChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
+		}); err != nil {
 			return err
 		}
 		return uow.BlockRepo().Delete(ctx, id)

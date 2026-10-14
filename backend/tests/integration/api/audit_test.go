@@ -1,0 +1,290 @@
+//go:build integration
+
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/service/audit"
+	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+)
+
+type AuditAPISuite struct {
+	helpers.AuthAPISuite
+	ownerTeamID, consumerTeamID                int64
+	ownerID, consumerID                        int64
+	infraID, scopeID, otherScopeID, templateID int64
+	owner, consumer, outsider, admin           *http.Client
+}
+
+func (s *AuditAPISuite) SetupTest() {
+	s.TruncateTables("audit_entries", "teams", "users", "jobs")
+	s.ownerTeamID = s.insertID(`INSERT INTO teams (short_name, full_name) VALUES ('OWN', 'Owner') RETURNING id`)
+	s.consumerTeamID = s.insertID(`INSERT INTO teams (short_name, full_name) VALUES ('CON', 'Consumer') RETURNING id`)
+	s.ownerID = s.CreateUser(s.Ctx, "owner", "owner@example.com", "password123", false)
+	s.consumerID = s.CreateUser(s.Ctx, "consumer", "consumer@example.com", "password123", false)
+	s.CreateUser(s.Ctx, "outsider", "outsider@example.com", "password123", false)
+	s.CreateUser(s.Ctx, "admin", "admin@example.com", "password123", true)
+	s.exec(`INSERT INTO team_users (user_id, team_id) VALUES ($1, $2), ($3, $4)`,
+		s.ownerID, s.ownerTeamID, s.consumerID, s.consumerTeamID)
+	s.infraID = s.insertID(`INSERT INTO infras (team_id, name) VALUES ($1, 'core') RETURNING id`, s.ownerTeamID)
+	s.scopeID = s.insertID(`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)
+		VALUES ($1, 'prod', 'prd_', $2) RETURNING id`, s.infraID, s.consumerTeamID)
+	s.otherScopeID = s.insertID(`INSERT INTO infra_scopes (infra_id, name, deduplicator)
+		VALUES ($1, 'other', 'oth_') RETURNING id`, s.infraID)
+	dsID := s.insertID(
+		`INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, 'modules', 'local', '{}') RETURNING id`,
+		s.ownerTeamID,
+	)
+	s.templateID = s.insertID(
+		`INSERT INTO block_templates (infra_id, name, form_fields, iac_data_source_id, iac_path, validator_type)
+		VALUES ($1, 'network', '[{"type":"string","name":"region","mode":"optional"},
+		{"type":"string","name":"token","mode":"optional","secret":true}]', $2, 'modules/network', 'none') RETURNING id`,
+		s.infraID,
+		dsID,
+	)
+	s.owner = s.LoginAs("owner", "password123")
+	s.consumer = s.LoginAs("consumer", "password123")
+	s.outsider = s.LoginAs("outsider", "password123")
+	s.admin = s.LoginAs("admin", "password123")
+}
+
+func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
+	blockID := s.createBlock(s.scopeID, "network")
+	entries := s.list(s.consumer, s.scopePath(), 1)
+	created := s.detail(s.consumer, entries.Items[0].ID)
+	s.Equal(s.ownerID, created.Actor.ID)
+	s.Equal("owner", created.Actor.Name)
+	s.Equal(domainaudit.ActionCreate, created.Action)
+	s.Equal(domainaudit.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
+	s.Equal(domainaudit.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
+	s.Equal("null", string(created.Diff.Before))
+	s.Equal([]string{"/values/token"}, created.Diff.RedactedChanges)
+	s.Contains(string(created.Diff.After), `"region":"eu"`)
+	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
+	path := fmt.Sprintf("/api/v1/blocks/%d", blockID)
+	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
+		"name": "renamed", "values": map[string]any{"region": "us"},
+	}), http.StatusOK)
+	updated := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 2).Items[0].ID)
+	s.Contains(string(updated.Diff.Before), `"name":"prd_network"`)
+	s.Contains(string(updated.Diff.Before), `"status":"applied"`)
+	s.Contains(string(updated.Diff.After), `"name":"prd_renamed"`)
+	s.Contains(string(updated.Diff.After), `"status":"changed"`)
+	s.Empty(updated.Diff.RedactedChanges)
+
+	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
+		"values": map[string]any{"region": "us", "token": "replacement-private"},
+	}), http.StatusOK)
+	replaced := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
+	s.Equal([]string{"/values/token"}, replaced.Diff.RedactedChanges)
+	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
+		"values": map[string]any{"region": "us", "token": nil},
+	}), http.StatusOK)
+	cleared := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 4).Items[0].ID)
+	s.Equal([]string{"/values/token"}, cleared.Diff.RedactedChanges)
+	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
+	deleted := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 5).Items[0].ID)
+	s.Equal(domainaudit.ActionDelete, deleted.Action)
+	s.NotEmpty(deleted.Diff.Before)
+	s.Equal("null", string(deleted.Diff.After))
+	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
+
+	var stored string
+	s.Require().NoError(s.Pool.QueryRow(s.Ctx, `SELECT string_agg(diff::text, '') FROM audit_entries`).Scan(&stored))
+	s.NotContains(stored, "initial-private")
+	s.NotContains(stored, "replacement-private")
+	for _, entry := range s.list(s.admin, "/api/v1/auditentries", 5).Items {
+		payload, err := json.Marshal(s.detail(s.admin, entry.ID))
+		s.Require().NoError(err)
+		s.NotContains(string(payload), "initial-private")
+		s.NotContains(string(payload), "replacement-private")
+	}
+	s.exec(`UPDATE audit_entries SET created_at = created_at + INTERVAL '1 hour' WHERE id = $1`, created.ID)
+	page := s.list(s.admin, "/api/v1/auditentries?size=2", 5)
+	s.Len(page.Items, 2)
+	s.False(page.LastPage)
+	s.Equal(created.ID, page.Items[0].ID)
+	s.list(
+		s.admin,
+		fmt.Sprintf(
+			"/api/v1/auditentries?action=delete&object=%d&actor=%d&context=%d&object_type=block&context_type=infra_scope",
+			blockID,
+			s.ownerID,
+			s.scopeID,
+		),
+		1,
+	)
+	s.list(s.admin, "/api/v1/auditentries?q=prd_renamed", 4)
+}
+
+func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
+	blockID := s.createBlock(s.scopeID, "network")
+	s.createBlock(s.otherScopeID, "other")
+	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	s.list(s.owner, s.scopePath(), 1)
+	s.list(s.admin, "/api/v1/auditentries", 2)
+	s.check(s.GetNoAuth("/api/v1/auditentries"), http.StatusUnauthorized)
+	s.check(s.GetNoAuth(s.scopePath()), http.StatusUnauthorized)
+	s.check(s.GetNoAuth(fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusUnauthorized)
+	s.check(s.GetWithClient(s.consumer, "/api/v1/auditentries"), http.StatusForbidden)
+	s.check(s.GetWithClient(s.outsider, s.scopePath()), http.StatusForbidden)
+	s.check(
+		s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID)),
+		http.StatusForbidden,
+	)
+	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 0)
+
+	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
+	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/blocks/%d", blockID)), http.StatusNoContent)
+	s.detail(s.consumer, entry.ID)
+	s.exec(`DELETE FROM team_users WHERE user_id = $1`, s.consumerID)
+	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.exec(`INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)`, s.consumerID, s.consumerTeamID)
+	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
+	s.check(s.GetWithClient(s.consumer, s.scopePath()), http.StatusNotFound)
+	s.exec(`DELETE FROM users WHERE id = $1`, s.ownerID)
+	got := s.detail(s.consumer, entry.ID)
+	s.Equal("owner", got.Actor.Name)
+	s.Equal("prod", got.Context.Name)
+	s.detail(s.admin, entry.ID)
+	s.check(s.GetWithClient(s.admin, "/api/v1/auditentries/999999"), http.StatusNotFound)
+}
+
+func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
+	for i, blockIDs := range [][]int64{{11, 12}, {}} {
+		args, err := json.Marshal(map[string]any{"scope_id": s.scopeID, "block_ids": blockIDs})
+		s.Require().NoError(err)
+		planID := s.insertID(
+			`INSERT INTO jobs (workflow, status, river_job_id, arguments, output, started_by, owner_teams)
+			VALUES ('calc_diff', 'completed', $1, $2, '{"digest":"AQID"}', 'owner', $3) RETURNING id`,
+			-int64(i+1),
+			args,
+			[]int64{s.ownerTeamID, s.consumerTeamID},
+		)
+		resp := s.PostJSONWithClient(s.consumer, fmt.Sprintf("/api/v1/scopes/%d/applyplanned", s.scopeID),
+			map[string]any{"plan_job_id": planID})
+		var jb struct {
+			ID int64 `json:"id"`
+		}
+		s.Require().Equal(http.StatusOK, resp.StatusCode)
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
+		resp.Body.Close()
+		entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), i+1).Items[0].ID)
+		s.Equal(domainaudit.ActionExecute, entry.Action)
+		s.Equal("apply_planned", entry.Operation)
+		s.Equal(jb.ID, entry.Job.ID)
+		s.Equal(s.consumerID, entry.Actor.ID)
+		s.Equal(meta.EntityTypeInfraScope, entry.Object.EntityType)
+		s.Equal(s.scopeID, entry.Object.ID)
+		s.Equal(meta.EntityTypeInfra, entry.Context.EntityType)
+		s.Equal(s.infraID, entry.Context.ID)
+		s.JSONEq(fmt.Sprintf(`{"plan_job_id":%d,"block_ids":%s}`, planID, mustJSON(blockIDs)), string(entry.Diff.After))
+		s.NotContains(string(entry.Diff.After), "digest")
+		s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
+	}
+	resp := s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.scopeID), map[string]any{
+		"import_resources": []map[string]string{{"name": "aws_vpc.network", "id": "vpc-123"}},
+	})
+	var jb struct {
+		ID int64 `json:"id"`
+	}
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
+	resp.Body.Close()
+	entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
+	s.Equal("do_import", entry.Operation)
+	s.Equal(jb.ID, entry.Job.ID)
+	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.After))
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?action=execute&operation=do_import&job=%d", jb.ID), 1)
+	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
+	s.Equal(jb.ID, s.detail(s.consumer, entry.ID).Job.ID)
+	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
+	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
+	s.Equal("prod", s.detail(s.consumer, entry.ID).Object.Name)
+	s.Equal("core", s.detail(s.consumer, entry.ID).Context.Name)
+	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+}
+
+func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {
+	resp := s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/blocks", scopeID), map[string]any{
+		"name": name, "block_template": s.templateID,
+		"values": map[string]any{"region": "eu", "token": "initial-private"},
+	})
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	return created.ID
+}
+
+func (s *AuditAPISuite) list(client *http.Client, path string, total int) listResponse[domainaudit.Brief] {
+	resp := s.GetWithClient(client, path)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	payload, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"before"`, `"after"`, `"redacted_changes"`} {
+		s.NotContains(string(payload), field)
+	}
+	var result listResponse[domainaudit.Brief]
+	s.Require().NoError(json.Unmarshal(payload, &result))
+	s.Equal(total, result.Total)
+	return result
+}
+
+func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
+	resp := s.GetWithClient(client, fmt.Sprintf("/api/v1/auditentries/%d", id))
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	payload, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.NotContains(string(payload), `"read_access"`)
+	s.NotContains(string(payload), `"team_ids"`)
+	var result audit.Entry
+	s.Require().NoError(json.Unmarshal(payload, &result))
+	return result
+}
+
+func (s *AuditAPISuite) scopePath() string {
+	return fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.scopeID)
+}
+
+func (s *AuditAPISuite) check(resp *http.Response, status int) {
+	defer resp.Body.Close()
+	s.Require().Equal(status, resp.StatusCode)
+}
+
+func (s *AuditAPISuite) insertID(query string, args ...any) int64 {
+	var id int64
+	s.Require().NoError(s.Pool.QueryRow(s.Ctx, query, args...).Scan(&id))
+	return id
+}
+
+func (s *AuditAPISuite) exec(query string, args ...any) {
+	_, err := s.Pool.Exec(s.Ctx, query, args...)
+	s.Require().NoError(err)
+}
+
+func mustJSON(value any) string {
+	data, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
+func TestAuditAPISuite(t *testing.T) { suite.Run(t, new(AuditAPISuite)) }

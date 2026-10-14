@@ -23,6 +23,7 @@ type withBlockTemplateUoW func(context.Context, func(BlockTemplateUoW) error) er
 
 type BlockUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
 	BlockRepo() repository.BlockRepository
 	BlockTemplateRepo() repository.BlockTemplateRepository
 	PermissionRepo() repository.PermissionRepository

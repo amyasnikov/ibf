@@ -3,8 +3,10 @@ package rest
 import (
 	_ "embed"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/auth"
 	"github.com/amyasnikov/infrabuf/internal/service/block"
 	"github.com/amyasnikov/infrabuf/internal/service/data"
@@ -16,6 +18,9 @@ import (
 
 //go:embed swagger.json
 var OpenAPISpec []byte
+
+type AuditListResponse = service.ListContainer[domainaudit.Brief]
+type AuditEntryResponse = audit.Entry
 
 type UserListResponse = service.ListContainer[auth.UserDTO]
 type ApiTokenListResponse = service.ListContainer[auth.ApiTokenDTO]

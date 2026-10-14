@@ -58,3 +58,10 @@ All entity REST routes are protected by authentication middleware unless auth is
 - Saved filters: list and get-by-id use the same scope-consumer permission as blocks. Owner filters can only be
   created and managed by the infra owner. Consumer filters can be created and managed by either the infra owner or the
   scope consumer. Only the infra owner can transfer a filter to owner control.
+
+- Audit history: the global list is restricted to superusers. A scope's list requires infra ownership or membership
+  in the scope consumer team; superusers bypass this check. Lists expose metadata only, never diffs or parameters.
+  Block-entry detail follows current block-read permissions; scope execution detail requires current infra ownership
+  or scope-consumer membership. When the object no longer exists, current membership in a reader team recorded with
+  that entry grants access; superusers also retain access. A live-object denial never falls back to historical teams.
+  Deleted scopes cannot be listed through their scope route, but their history remains in the global list.
