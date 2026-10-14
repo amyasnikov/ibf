@@ -15,7 +15,7 @@ func recordScopeExecution(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
 	jb job.Job, ownerTeams []int64, parameters any,
 ) error {
-	after, err := json.Marshal(parameters)
+	params, err := json.Marshal(parameters)
 	if err != nil {
 		return err
 	}
@@ -26,7 +26,7 @@ func recordScopeExecution(
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
 			Action:  audit.ActionExecute, Workflow: string(jb.Workflow), Job: jb.AsLink(),
 		},
-		Diff:    audit.Diff{After: after, SecretChanges: []string{}},
+		Diff:    audit.Diff{Changes: []audit.Change{}, Parameters: params, SecretChanges: []string{}},
 		ScopeID: scope.ID, ReadAccess: audit.ReadAccess{TeamIDs: ownerTeams},
 	})
 }

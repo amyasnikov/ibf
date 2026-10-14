@@ -62,11 +62,34 @@ Search covers object/context/actor names, workflow, and job name, never diff con
 Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
 The scope route always limits results to that scope, including entries for deleted blocks.
 
-Detail responses add `diff`: JSON with `before`, `after`, and `secret_changes`.
-Block snapshots include name, scope/template links, status, and values with template-marked secrets removed.
-Create has `before: null`; delete has `after: null`. Secret changes are represented by JSON Pointer paths such as
-`/values/token`, without secret values or hashes. Workflow `after` contains selected parameters: plan job and block IDs
-for apply, or import resource names/IDs for import. Job output, logs, state, and plan digests are not included.
+Detail responses add `diff` with `changes` and `secret_changes`, both always arrays.
+`changes` contains JSON Patch operations extended with an `old` value for audit display:
+
+```json
+{
+  "changes": [{"op": "replace", "path": "/values/region", "old": "eu", "value": "us"}],
+  "secret_changes": ["/values/token"]
+}
+```
+
+Only `add`, `remove`, and `replace` operations are emitted, in application order.
+Add includes `value`, remove includes `old`, and replace includes both. These fields accept arbitrary JSON,
+including objects, arrays, scalars, and explicit `null`; an absent field differs from an explicit `null`.
+Paths use JSON Pointer escaping. Arrays use indexed differences, including `/-` for appends.
+
+Patches compare name, scope/template links, status, and sanitized values; unchanged fields are omitted.
+Creation compares an empty object to the block, producing additions; deletion produces removals with old values.
+Template-marked secrets are removed before comparison. `secret_changes` contains only changed secret paths,
+without values or hashes. Omitted secrets are preserved and do not produce a change marker.
+
+Workflow entries have empty `changes` and `secret_changes` arrays and a `parameters` object containing plan job
+and block IDs for apply, or import resource names/IDs for import.
+Job output, logs, state, and plan digests are excluded.
+Block entries omit `parameters`. Lists expose none of these diff fields and never search their contents.
+
+Only new entries use this format; existing snapshot-format entries are not migrated or deleted.
+Their metadata remains readable in lists, but authorized detail requests return `409 Conflict` with an unsupported
+legacy snapshot format message.
 
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
 scopes, users, and jobs. Existing development databases need a fresh initial migration to pick up the added table.

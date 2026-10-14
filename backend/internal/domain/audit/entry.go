@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"bytes"
 	"encoding/json"
 	"time"
 
@@ -27,10 +28,38 @@ type Brief struct {
 	Job       meta.Link       `json:"job"`
 }
 
+type Change struct {
+	Op   string `json:"op" enums:"add,remove,replace"`
+	Path string `json:"path"`
+	// Old is any JSON value, including null; present for remove and replace.
+	Old any `json:"old,omitempty"`
+	// Value is any JSON value, including null; present for add and replace.
+	Value any `json:"value,omitempty"`
+}
+
+func (c Change) MarshalJSON() ([]byte, error) {
+	// Presence follows the operation so null and zero values survive serialization.
+	fields := map[string]any{"op": c.Op, "path": c.Path}
+	if c.Op != "add" {
+		fields["old"] = c.Old
+	}
+	if c.Op != "remove" {
+		fields["value"] = c.Value
+	}
+	return json.Marshal(fields)
+}
+
+func (c *Change) UnmarshalJSON(data []byte) error {
+	type change Change
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode((*change)(c))
+}
+
 type Diff struct {
-	Before        json.RawMessage `json:"before" swaggertype:"object"`
-	After         json.RawMessage `json:"after" swaggertype:"object"`
+	Changes       []Change        `json:"changes"`
 	SecretChanges []string        `json:"secret_changes"`
+	Parameters    json.RawMessage `json:"parameters,omitempty" swaggertype:"object"`
 }
 
 type ReadAccess struct {

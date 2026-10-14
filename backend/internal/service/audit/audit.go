@@ -84,6 +84,9 @@ func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res 
 		if err := s.authorizeEntry(ctx, uow, caller, entry); err != nil {
 			return err
 		}
+		if entry.Diff.Changes == nil {
+			return meta.NewConflictError("audit entry uses an unsupported legacy snapshot format")
+		}
 		res = Entry{Brief: entry.Brief, Diff: entry.Diff}
 		return nil
 	})

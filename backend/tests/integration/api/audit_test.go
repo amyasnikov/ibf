@@ -57,7 +57,7 @@ func (s *AuditAPISuite) SetupTest() {
 	s.admin = s.LoginAs("admin", "password123")
 }
 
-func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
+func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	blockID := s.createBlock(s.scopeID, "network")
 	entries := s.list(s.consumer, s.scopePath(), 1)
 	created := s.detail(s.consumer, entries.Items[0].ID)
@@ -66,19 +66,48 @@ func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
 	s.Equal(domainaudit.ActionCreate, created.Action)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
-	s.Equal("null", string(created.Diff.Before))
+	s.Len(created.Diff.Changes, 5)
+	for _, change := range created.Diff.Changes {
+		s.Equal("add", change.Op)
+		s.Empty(change.Old)
+	}
 	s.Equal([]string{"/values/token"}, created.Diff.SecretChanges)
-	s.Contains(string(created.Diff.After), `"region":"eu"`)
+	s.JSONEq(`{"region":"eu"}`, mustJSON(s.change(created, "/values").Value))
+	s.Equal(`"prd_network"`, mustJSON(s.change(created, "/name").Value))
 	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
 	path := fmt.Sprintf("/api/v1/blocks/%d", blockID)
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
 		"name": "renamed", "values": map[string]any{"region": "us"},
 	}), http.StatusOK)
 	updated := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 2).Items[0].ID)
-	s.Contains(string(updated.Diff.Before), `"name":"prd_network"`)
-	s.Contains(string(updated.Diff.Before), `"status":"applied"`)
-	s.Contains(string(updated.Diff.After), `"name":"prd_renamed"`)
-	s.Contains(string(updated.Diff.After), `"status":"changed"`)
+	s.Len(updated.Diff.Changes, 3)
+	s.Equal(
+		domainaudit.Change{
+			Op:    "replace",
+			Path:  "/name",
+			Old:   "prd_network",
+			Value: "prd_renamed",
+		},
+		s.change(updated, "/name"),
+	)
+	s.Equal(
+		domainaudit.Change{
+			Op:    "replace",
+			Path:  "/status",
+			Old:   "applied",
+			Value: "changed",
+		},
+		s.change(updated, "/status"),
+	)
+	s.Equal(
+		domainaudit.Change{
+			Op:    "replace",
+			Path:  "/values/region",
+			Old:   "eu",
+			Value: "us",
+		},
+		s.change(updated, "/values/region"),
+	)
 	s.Empty(updated.Diff.SecretChanges)
 
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
@@ -86,16 +115,23 @@ func (s *AuditAPISuite) TestBlockCUDSnapshotsAndSecrets() {
 	}), http.StatusOK)
 	replaced := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
 	s.Equal([]string{"/values/token"}, replaced.Diff.SecretChanges)
+	s.Empty(replaced.Diff.Changes)
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
 		"values": map[string]any{"region": "us", "token": nil},
 	}), http.StatusOK)
 	cleared := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 4).Items[0].ID)
 	s.Equal([]string{"/values/token"}, cleared.Diff.SecretChanges)
+	s.Empty(cleared.Diff.Changes)
 	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
 	deleted := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 5).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deleted.Action)
-	s.NotEmpty(deleted.Diff.Before)
-	s.Equal("null", string(deleted.Diff.After))
+	s.Len(deleted.Diff.Changes, 5)
+	for _, change := range deleted.Diff.Changes {
+		s.Equal("remove", change.Op)
+		s.Empty(change.Value)
+	}
+	s.Equal(`"prd_renamed"`, mustJSON(s.change(deleted, "/name").Old))
+	s.JSONEq(`{"region":"us"}`, mustJSON(s.change(deleted, "/values").Old))
 	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
 
 	var stored string
@@ -182,6 +218,10 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		resp.Body.Close()
 		entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), i+1).Items[0].ID)
 		s.Equal(domainaudit.ActionExecute, entry.Action)
+		s.NotNil(entry.Diff.Changes)
+		s.Empty(entry.Diff.Changes)
+		s.NotNil(entry.Diff.SecretChanges)
+		s.Empty(entry.Diff.SecretChanges)
 		s.Equal("apply_planned", entry.Workflow)
 		s.Equal(jb.ID, entry.Job.ID)
 		s.Equal(s.consumerID, entry.Actor.ID)
@@ -189,8 +229,11 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Equal(s.scopeID, entry.Object.ID)
 		s.Equal(meta.EntityTypeInfra, entry.Context.EntityType)
 		s.Equal(s.infraID, entry.Context.ID)
-		s.JSONEq(fmt.Sprintf(`{"plan_job_id":%d,"block_ids":%s}`, planID, mustJSON(blockIDs)), string(entry.Diff.After))
-		s.NotContains(string(entry.Diff.After), "digest")
+		s.JSONEq(
+			fmt.Sprintf(`{"plan_job_id":%d,"block_ids":%s}`, planID, mustJSON(blockIDs)),
+			string(entry.Diff.Parameters),
+		)
+		s.NotContains(string(entry.Diff.Parameters), "digest")
 		s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
 	}
 	resp := s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.scopeID), map[string]any{
@@ -204,8 +247,10 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	resp.Body.Close()
 	entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
 	s.Equal("do_import", entry.Workflow)
+	s.NotNil(entry.Diff.Changes)
+	s.Empty(entry.Diff.Changes)
 	s.Equal(jb.ID, entry.Job.ID)
-	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.After))
+	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.Parameters))
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?action=execute&workflow=do_import&job=%d", jb.ID), 1)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(jb.ID, s.detail(s.consumer, entry.ID).Job.ID)
@@ -237,7 +282,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"before"`, `"after"`, `"secret_changes"`} {
+	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.Brief]
@@ -254,9 +299,57 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
 	s.Require().NoError(err)
 	s.NotContains(string(payload), `"read_access"`)
 	s.NotContains(string(payload), `"team_ids"`)
+	s.NotContains(string(payload), `"before"`)
+	s.NotContains(string(payload), `"after"`)
 	var result audit.Entry
 	s.Require().NoError(json.Unmarshal(payload, &result))
 	return result
+}
+
+func (s *AuditAPISuite) TestLegacyDetailsReturnConflictAfterAuthorization() {
+	s.createBlock(s.scopeID, "network")
+	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	s.exec(
+		`UPDATE audit_entries SET diff = '{"before":null,"after":{"name":"old"},"secret_changes":[]}' WHERE id = $1`,
+		entry.ID,
+	)
+	s.list(s.consumer, s.scopePath(), 1)
+	path := fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)
+	s.check(s.GetWithClient(s.outsider, path), http.StatusForbidden)
+	resp := s.GetWithClient(s.consumer, path)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusConflict, resp.StatusCode)
+	payload, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.Contains(string(payload), "unsupported legacy snapshot format")
+}
+
+func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
+	s.createBlock(s.scopeID, "network")
+	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	changes, err := domainaudit.BuildChanges(
+		json.RawMessage(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
+		json.RawMessage(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
+	)
+	s.Require().NoError(err)
+	diff := domainaudit.Diff{Changes: changes, SecretChanges: []string{}}
+	s.exec(`UPDATE audit_entries SET diff = $1 WHERE id = $2`, mustJSON(diff), entry.ID)
+	payload := mustJSON(s.detail(s.consumer, entry.ID).Diff)
+	s.JSONEq(mustJSON(diff), payload)
+	s.Contains(payload, `"old":9223372036854775806`)
+	s.Contains(payload, `"value":9223372036854775807`)
+	s.Contains(payload, `"old":null`)
+	s.Contains(payload, `"value":false`)
+}
+
+func (s *AuditAPISuite) change(entry audit.Entry, path string) domainaudit.Change {
+	for _, change := range entry.Diff.Changes {
+		if change.Path == path {
+			return change
+		}
+	}
+	s.Require().FailNow("missing audit change", path)
+	return domainaudit.Change{}
 }
 
 func (s *AuditAPISuite) scopePath() string {

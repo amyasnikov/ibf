@@ -85,7 +85,11 @@ Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}
 Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
 the default order is newest first by creation time.
 
-Use `GET /api/v1/auditentries/{id}` to inspect the before/after snapshots or workflow parameters.
+Use `GET /api/v1/auditentries/{id}` to inspect changed fields or workflow parameters.
+`diff.changes` contains JSON Patch operations: additions have `value`, removals have `old`, and replacements have both.
+Paths identify fields, including array indexes; unchanged fields are omitted. Explicit `null` is retained.
+Workflow entries have empty changes and include scheduling inputs in `diff.parameters`.
 Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
 recorded with the entry grants access. History preserves object names even after rename or deletion.
 Secret values are omitted; `secret_changes` identifies changed secret fields without exposing their contents.
+Entries written in the older snapshot format remain in lists, but opening their details returns `409 Conflict`.

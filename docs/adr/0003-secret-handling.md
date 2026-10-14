@@ -32,8 +32,9 @@ PATCH requests use these semantics for each secret:
 
 Block template string fields marked as `secret` follow the same read, update, and presence-reporting behavior.
 
-Block audit snapshots omit template-marked secret values before persistence. Secret creation, replacement, and clearing
-are recorded only as JSON Pointer change markers; neither secret contents nor hashes enter the audit table.
+Block audit patches are computed from temporary snapshots with template-marked secret values omitted. Only changed
+non-secret fields are persisted, using JSON Patch operations with old values. Secret creation, replacement, and clearing
+are recorded only as `secret_changes` JSON Pointer paths; neither secret contents nor hashes enter the audit table.
 Audit lists expose metadata only, and detail responses enforce object-specific read permissions.
 Import/apply audit entries contain selected scheduling parameters, not job logs/output, state, or plan digests.
 

@@ -93,6 +93,7 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 // @Produce json
 // @Param id path int true "Audit entry ID"
 // @Success 200 {object} AuditEntryResponse
+// @Failure 409 {object} ApiError "Unsupported legacy snapshot format"
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Security BearerAuth
