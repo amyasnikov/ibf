@@ -32,7 +32,7 @@ func NewAuditController(svc auditService) *AuditController {
 // @Param context query int false "Context ID"
 // @Param actor query int false "Actor user ID"
 // @Param action query string false "Action: create, update, delete, execute"
-// @Param operation query string false "Workflow operation"
+// @Param workflow query string false "Workflow name"
 // @Param job query int false "Job ID"
 // @Success 200 {object} AuditListResponse
 // @Failure default {object} ApiError
@@ -67,7 +67,7 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Param context query int false "Context ID"
 // @Param actor query int false "Actor user ID"
 // @Param action query string false "Action: create, update, delete, execute"
-// @Param operation query string false "Workflow operation"
+// @Param workflow query string false "Workflow name"
 // @Param job query int false "Job ID"
 // @Success 200 {object} AuditListResponse
 // @Failure default {object} ApiError

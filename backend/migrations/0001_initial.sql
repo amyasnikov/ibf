@@ -270,7 +270,7 @@ CREATE TABLE audit_entries (
     context_id BIGINT,
     context_name TEXT,
     action VARCHAR(16) NOT NULL CHECK (action IN ('create', 'update', 'delete', 'execute')),
-    operation VARCHAR(64),
+    workflow VARCHAR(64),
     job_id BIGINT,
     job_name TEXT,
     scope_id BIGINT,

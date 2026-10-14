@@ -37,7 +37,7 @@ type Brief struct {
 	Object    EntityLink `json:"object"`
 	Context   EntityLink `json:"context"`
 	Action    Action     `json:"action"`
-	Operation string     `json:"operation,omitempty"`
+	Workflow  string     `json:"workflow,omitempty"`
 	Job       meta.Link  `json:"job"`
 }
 

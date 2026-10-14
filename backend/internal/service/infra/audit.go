@@ -24,7 +24,7 @@ func recordScopeExecution(
 			Actor:   caller.AsLink(),
 			Object:  audit.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
 			Context: audit.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
-			Action:  audit.ActionExecute, Operation: string(jb.Workflow), Job: jb.AsLink(),
+			Action:  audit.ActionExecute, Workflow: string(jb.Workflow), Job: jb.AsLink(),
 		},
 		Diff:    audit.Diff{After: after, RedactedChanges: []string{}},
 		ScopeID: scope.ID, ReadAccess: audit.ReadAccess{TeamIDs: ownerTeams},

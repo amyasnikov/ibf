@@ -21,7 +21,7 @@ type AuditRepository struct {
 const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
 	a.object_type, a.object_id, a.object_name,
 	COALESCE(a.context_type, ''), COALESCE(a.context_id, 0), COALESCE(a.context_name, ''),
-	a.action, COALESCE(a.operation, ''), COALESCE(a.job_id, 0), COALESCE(a.job_name, '')`
+	a.action, COALESCE(a.workflow, ''), COALESCE(a.job_id, 0), COALESCE(a.job_name, '')`
 
 func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	diff, err := json.Marshal(entry.Diff)
@@ -34,13 +34,13 @@ func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	}
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
 		(actor_id, actor_name, object_type, object_id, object_name,
-		 context_type, context_id, context_name, action, operation, job_id, job_name,
+		 context_type, context_id, context_name, action, workflow, job_id, job_name,
 		 scope_id, diff, read_access)
 		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, 0), NULLIF($8, ''),
 		 $9, NULLIF($10, ''), NULLIF($11, 0), NULLIF($12, ''), NULLIF($13, 0), $14, $15)`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
 		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
-		entry.Operation, entry.Job.ID, entry.Job.Name, entry.ScopeID, diff, access,
+		entry.Workflow, entry.Job.ID, entry.Job.Name, entry.ScopeID, diff, access,
 	)
 	return err
 }
@@ -105,6 +105,6 @@ func auditBriefDest(entry *audit.Brief) []any {
 		&entry.ID, &entry.CreatedAt, &entry.Actor.ID, &entry.Actor.Name,
 		&entry.Object.EntityType, &entry.Object.ID, &entry.Object.Name,
 		&entry.Context.EntityType, &entry.Context.ID, &entry.Context.Name,
-		&entry.Action, &entry.Operation, &entry.Job.ID, &entry.Job.Name,
+		&entry.Action, &entry.Workflow, &entry.Job.ID, &entry.Job.Name,
 	}
 }
