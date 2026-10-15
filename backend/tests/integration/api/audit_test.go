@@ -299,29 +299,9 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
 	s.Require().NoError(err)
 	s.NotContains(string(payload), `"read_access"`)
 	s.NotContains(string(payload), `"team_ids"`)
-	s.NotContains(string(payload), `"before"`)
-	s.NotContains(string(payload), `"after"`)
 	var result audit.Entry
 	s.Require().NoError(json.Unmarshal(payload, &result))
 	return result
-}
-
-func (s *AuditAPISuite) TestLegacyDetailsReturnConflictAfterAuthorization() {
-	s.createBlock(s.scopeID, "network")
-	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
-	s.exec(
-		`UPDATE audit_entries SET diff = '{"before":null,"after":{"name":"old"},"secret_changes":[]}' WHERE id = $1`,
-		entry.ID,
-	)
-	s.list(s.consumer, s.scopePath(), 1)
-	path := fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)
-	s.check(s.GetWithClient(s.outsider, path), http.StatusForbidden)
-	resp := s.GetWithClient(s.consumer, path)
-	defer resp.Body.Close()
-	s.Require().Equal(http.StatusConflict, resp.StatusCode)
-	payload, err := io.ReadAll(resp.Body)
-	s.Require().NoError(err)
-	s.Contains(string(payload), "unsupported legacy snapshot format")
 }
 
 func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {

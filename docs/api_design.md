@@ -87,10 +87,6 @@ and block IDs for apply, or import resource names/IDs for import.
 Job output, logs, state, and plan digests are excluded.
 Block entries omit `parameters`. Lists expose none of these diff fields and never search their contents.
 
-Only new entries use this format; existing snapshot-format entries are not migrated or deleted.
-Their metadata remains readable in lists, but authorized detail requests return `409 Conflict` with an unsupported
-legacy snapshot format message.
-
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
 scopes, users, and jobs. Existing development databases need a fresh initial migration to pick up the added table.
 

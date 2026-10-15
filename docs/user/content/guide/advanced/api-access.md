@@ -92,4 +92,3 @@ Workflow entries have empty changes and include scheduling inputs in `diff.param
 Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
 recorded with the entry grants access. History preserves object names even after rename or deletion.
 Secret values are omitted; `secret_changes` identifies changed secret fields without exposing their contents.
-Entries written in the older snapshot format remain in lists, but opening their details returns `409 Conflict`.
