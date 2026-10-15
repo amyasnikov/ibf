@@ -299,6 +299,16 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
 	s.Require().NoError(err)
 	s.NotContains(string(payload), `"read_access"`)
 	s.NotContains(string(payload), `"team_ids"`)
+	var raw struct {
+		Diff struct {
+			Changes []map[string]json.RawMessage `json:"changes"`
+		} `json:"diff"`
+	}
+	s.Require().NoError(json.Unmarshal(payload, &raw))
+	for _, change := range raw.Diff.Changes {
+		s.Contains(change, "old")
+		s.Contains(change, "value")
+	}
 	var result audit.Entry
 	s.Require().NoError(json.Unmarshal(payload, &result))
 	return result

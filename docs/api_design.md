@@ -73,8 +73,9 @@ Detail responses add `diff` with `changes` and `secret_changes`, both always arr
 ```
 
 Only `add`, `remove`, and `replace` operations are emitted, in application order.
-Add includes `value`, remove includes `old`, and replace includes both. These fields accept arbitrary JSON,
-including objects, arrays, scalars, and explicit `null`; an absent field differs from an explicit `null`.
+Every operation includes both `old` and `value`. Add uses `old: null`; remove uses `value: null`.
+Both fields accept arbitrary JSON, including objects, arrays, scalars, and explicit `null`.
+The operation distinguishes an absent property from a property whose value is `null`.
 Paths use JSON Pointer escaping. Arrays use indexed differences, including `/-` for appends.
 
 Patches compare name, scope/template links, status, and sanitized values; unchanged fields are omitted.

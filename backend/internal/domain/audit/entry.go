@@ -29,24 +29,10 @@ type Brief struct {
 }
 
 type Change struct {
-	Op   string `json:"op" enums:"add,remove,replace"`
-	Path string `json:"path"`
-	// Old is any JSON value, including null; present for remove and replace.
-	Old any `json:"old,omitempty"`
-	// Value is any JSON value, including null; present for add and replace.
-	Value any `json:"value,omitempty"`
-}
-
-func (c Change) MarshalJSON() ([]byte, error) {
-	// Presence follows the operation so null and zero values survive serialization.
-	fields := map[string]any{"op": c.Op, "path": c.Path}
-	if c.Op != "add" {
-		fields["old"] = c.Old
-	}
-	if c.Op != "remove" {
-		fields["value"] = c.Value
-	}
-	return json.Marshal(fields)
+	Op    string `json:"op" enums:"add,remove,replace"`
+	Path  string `json:"path"`
+	Old   any    `json:"old"`   // null for add
+	Value any    `json:"value"` // null for remove
 }
 
 func (c *Change) UnmarshalJSON(data []byte) error {

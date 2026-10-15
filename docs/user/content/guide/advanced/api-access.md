@@ -86,7 +86,8 @@ Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support 
 the default order is newest first by creation time.
 
 Use `GET /api/v1/auditentries/{id}` to inspect changed fields or workflow parameters.
-`diff.changes` contains JSON Patch operations: additions have `value`, removals have `old`, and replacements have both.
+`diff.changes` contains JSON Patch operations with both `old` and `value` keys.
+Additions use `old: null`; removals use `value: null`; replacements contain the previous and new values.
 Paths identify fields, including array indexes; unchanged fields are omitted. Explicit `null` is retained.
 Workflow entries have empty changes and include scheduling inputs in `diff.parameters`.
 Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team

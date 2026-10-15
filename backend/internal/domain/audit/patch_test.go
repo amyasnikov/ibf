@@ -13,18 +13,18 @@ func TestBuildChanges(t *testing.T) {
 	}{
 		{"nested", `{"values":{"region":"eu","same":true}}`, `{"values":{"region":"us","same":true}}`,
 			`[{"op":"replace","path":"/values/region","old":"eu","value":"us"}]`},
-		{"add null", `{}`, `{"a":null}`, `[{"op":"add","path":"/a","value":null}]`},
-		{"remove null", `{"a":null}`, `{}`, `[{"op":"remove","path":"/a","old":null}]`},
+		{"add null", `{}`, `{"a":null}`, `[{"op":"add","path":"/a","old":null,"value":null}]`},
+		{"remove null", `{"a":null}`, `{}`, `[{"op":"remove","path":"/a","old":null,"value":null}]`},
 		{"replace null", `{"a":null}`, `{"a":false}`, `[{"op":"replace","path":"/a","old":null,"value":false}]`},
 		{"replace with null", `{"a":0}`, `{"a":null}`, `[{"op":"replace","path":"/a","old":0,"value":null}]`},
 		{"empty string", `{"a":false}`, `{"a":""}`, `[{"op":"replace","path":"/a","old":false,"value":""}]`},
 		{"arrays", `{"a":[1,2]}`, `{"a":[1,3,4]}`,
-			`[{"op":"replace","path":"/a/1","old":2,"value":3},{"op":"add","path":"/a/-","value":4}]`},
+			`[{"op":"replace","path":"/a/1","old":2,"value":3},{"op":"add","path":"/a/-","old":null,"value":4}]`},
 		{"array removal", `{"a":[1,2,3]}`, `{"a":[1]}`,
-			`[{"op":"remove","path":"/a/1","old":2},{"op":"remove","path":"/a/1","old":3}]`},
+			`[{"op":"remove","path":"/a/1","old":2,"value":null},{"op":"remove","path":"/a/1","old":3,"value":null}]`},
 		{"large integer", `{"id":9223372036854775806}`, `{"id":9223372036854775807}`,
 			`[{"op":"replace","path":"/id","old":9223372036854775806,"value":9223372036854775807}]`},
-		{"escaped pointer", `{"a/b~c":1}`, `{}`, `[{"op":"remove","path":"/a~1b~0c","old":1}]`},
+		{"escaped pointer", `{"a/b~c":1}`, `{}`, `[{"op":"remove","path":"/a~1b~0c","old":1,"value":null}]`},
 		{"unchanged", `{"a":null}`, `{"a":null}`, `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
