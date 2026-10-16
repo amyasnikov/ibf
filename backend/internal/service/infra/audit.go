@@ -20,12 +20,10 @@ func recordScopeExecution(
 		return err
 	}
 	return uow.AuditRepo().Create(ctx, audit.Entry{
-		BriefEntry: audit.BriefEntry{
-			Actor:   caller.AsLink(),
-			Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
-			Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
-			Action:  audit.ActionExecute, Job: jb.AsLink(),
-		},
+		Actor:   caller.AsLink(),
+		Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
+		Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
+		Action:  audit.ActionExecute, Job: jb.AsLink(),
 		Diff:       audit.Diff{Changes: []audit.Change{}, Parameters: params, SecretChanges: []string{}},
 		OwnerTeams: ownerTeams,
 	})

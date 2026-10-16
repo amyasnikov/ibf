@@ -1161,7 +1161,7 @@ func TestObjectFieldValidateValue(t *testing.T) {
 	t.Run("optional empty object", func(t *testing.T) {
 		t.Parallel()
 		optionalField := ObjectField{
-			BaseField: BaseField{Name: "config", Mode: FieldModeOptional},
+			Name: "config", Mode: FieldModeOptional,
 			Schema: []Field{
 				StringField{Name: "region", Mode: FieldModeOptional},
 				NumberField{Name: "replicas", Mode: FieldModeOptional},
