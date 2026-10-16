@@ -96,6 +96,6 @@ The workflow name is available in `job.name`.
 Deleting a block also records related deletions from its delete preview in the same audit entry.
 These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
 and `value: null`.
-Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
-recorded with the entry grants access. History preserves object names even after rename or deletion.
+Detail access requires current membership in any team recorded with the entry; superusers bypass this check.
+History preserves object names even after rename or deletion.
 Secret values are omitted; `secret_changes` identifies changed fields using paths such as `/block/123/values/token`.

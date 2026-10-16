@@ -2,11 +2,9 @@ package audit
 
 import (
 	"context"
-	"errors"
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
@@ -79,33 +77,11 @@ func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res 
 		if err != nil {
 			return err
 		}
-		if err := s.authorizeEntry(ctx, uow, caller, entry); err != nil {
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.OwnerTeams...); err != nil {
 			return err
 		}
 		res = entry
 		return nil
 	})
 	return res, err
-}
-
-func (s *Service) authorizeEntry(ctx context.Context, uow UoW, caller user.User, entry domainaudit.Entry) error {
-	var entity authz.Entity
-	var err error
-	switch entry.Object.EntityType {
-	case meta.EntityTypeBlock:
-		item, readErr := uow.BlockRepo().GetByID(ctx, entry.Object.ID)
-		entity, err = item.Obj, readErr
-	case meta.EntityTypeInfraScope:
-		item, readErr := uow.InfraScopeRepo().GetByID(ctx, entry.Object.ID)
-		entity, err = item.Obj, readErr
-	default:
-		return meta.NewAuthorizationError("unsupported audit object type")
-	}
-	if errors.Is(err, repository.ErrNotFound) {
-		return s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.OwnerTeams...)
-	}
-	if err != nil {
-		return err
-	}
-	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, entity)
 }

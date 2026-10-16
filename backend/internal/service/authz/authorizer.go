@@ -17,7 +17,7 @@ func NewAuthorizer(disabled bool) *Authorizer {
 	return &Authorizer{disabled: disabled}
 }
 
-func ScopeOwnerTeams(
+func ScopeAccessTeams(
 	ctx context.Context,
 	repo repository.PermissionRepository,
 	scopeID int64,

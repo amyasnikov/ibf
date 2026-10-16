@@ -10,8 +10,6 @@ import (
 type UoW interface {
 	service.BaseUoW
 	AuditRepo() repository.AuditRepository
-	BlockRepo() repository.BlockRepository
-	InfraScopeRepo() repository.InfraScopeRepository
 	PermissionRepo() repository.PermissionRepository
 }
 

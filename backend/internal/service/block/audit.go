@@ -49,7 +49,7 @@ func recordBlockAudit(
 	ctx context.Context, uow BlockUoW, caller user.User, b domainblock.Block,
 	action domainaudit.AuditAction, diff domainaudit.Diff,
 ) error {
-	ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), b.Scope.ID)
+	ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), b.Scope.ID)
 	if err != nil {
 		return err
 	}

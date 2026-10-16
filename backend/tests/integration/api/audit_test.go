@@ -212,7 +212,7 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 0)
 
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
-	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.detail(s.consumer, entry.ID)
 	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/blocks/%d", blockID)), http.StatusNoContent)
 	s.detail(s.consumer, entry.ID)
 	s.exec(`DELETE FROM team_users WHERE user_id = $1`, s.consumerID)
@@ -318,7 +318,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, s.detail(s.consumer, entry.ID).Job)
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
-	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+	s.detail(s.consumer, entry.ID)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
 	s.Equal("prod", s.detail(s.consumer, entry.ID).Object.Name)
 	s.Equal("core", s.detail(s.consumer, entry.ID).Context.Name)

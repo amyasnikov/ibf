@@ -48,7 +48,7 @@ caused by deleting a parent scope, template, or infra are not audited.
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
 GET /api/v1/auditentries              # superusers only
-GET /api/v1/auditentries/:id          # object-specific authorization, including diff
+GET /api/v1/auditentries/:id          # membership in a recorded reader team; superusers bypass; includes diff
 ```
 
 Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `diff`, and a nullable
@@ -102,6 +102,7 @@ Block entries omit `parameters`. Lists expose none of these diff fields and neve
 
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
 scopes, users, and jobs. Captured reader teams are stored internally as an `owner_teams` array and omitted from the API.
+Detail access requires current membership in any recorded reader team; superusers bypass this check.
 Existing development databases need a fresh initial migration to pick up the audit table schema.
 
 ## Auth

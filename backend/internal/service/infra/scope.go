@@ -251,7 +251,7 @@ func (s *InfraScopeService) ScheduleCalcDiff(
 		); err != nil {
 			return err
 		}
-		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -297,7 +297,7 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
-		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -346,7 +346,7 @@ func (s *InfraScopeService) ScheduleCalcImport(
 		if err := validateCalcImportBlocksForSchedule(ctx, uow.BlockRepo(), id, blockIDs); err != nil {
 			return err
 		}
-		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -388,7 +388,7 @@ func (s *InfraScopeService) ScheduleDoImport(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
