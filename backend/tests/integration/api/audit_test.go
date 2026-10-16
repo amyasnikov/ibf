@@ -192,6 +192,10 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	blockID := s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	var teamIDs []int64
+	s.Require().
+		NoError(s.Pool.QueryRow(s.Ctx, `SELECT team_ids FROM audit_entries WHERE id = $1`, entry.ID).Scan(&teamIDs))
+	s.ElementsMatch([]int64{s.ownerTeamID, s.consumerTeamID}, teamIDs)
 	s.list(s.owner, s.scopePath(), 1)
 	s.list(s.admin, "/api/v1/auditentries", 2)
 	s.check(s.GetNoAuth("/api/v1/auditentries"), http.StatusUnauthorized)
@@ -308,7 +312,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
+	for _, field := range []string{`"diff"`, `"team_ids"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.BriefEntry]
@@ -323,7 +327,6 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	s.NotContains(string(payload), `"read_access"`)
 	s.NotContains(string(payload), `"team_ids"`)
 	var raw struct {
 		Diff struct {

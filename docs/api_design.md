@@ -96,7 +96,8 @@ Job output, logs, state, and plan digests are excluded.
 Block entries omit `parameters`. Lists expose none of these diff fields and never search their contents.
 
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
-scopes, users, and jobs. Existing development databases need a fresh initial migration to pick up the added table.
+scopes, users, and jobs. Captured reader teams are stored internally as a `team_ids` array and omitted from the API.
+Existing development databases need a fresh initial migration to pick up the audit table schema.
 
 ## Auth
 

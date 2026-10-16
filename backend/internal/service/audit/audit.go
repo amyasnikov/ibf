@@ -104,7 +104,7 @@ func (s *Service) authorizeEntry(ctx context.Context, uow UoW, caller user.User,
 		return meta.NewAuthorizationError("unsupported audit object type")
 	}
 	if errors.Is(err, repository.ErrNotFound) {
-		return s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.ReadAccess.TeamIDs...)
+		return s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.TeamIDs...)
 	}
 	if err != nil {
 		return err
@@ -112,21 +112,21 @@ func (s *Service) authorizeEntry(ctx context.Context, uow UoW, caller user.User,
 	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, entity)
 }
 
-func ScopeReadAccess(
+func ScopeReaderTeamIDs(
 	ctx context.Context, repo repository.PermissionRepository, scopeID int64,
-) (domainaudit.ReadAccess, error) {
+) ([]int64, error) {
 	owner, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
 	if err != nil {
-		return domainaudit.ReadAccess{}, err
+		return nil, err
 	}
 	consumer, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
 	if err != nil {
-		return domainaudit.ReadAccess{}, err
+		return nil, err
 	}
 	ids := []int64{owner}
 	if consumer != 0 {
 		ids = append(ids, consumer)
 	}
 	slices.Sort(ids)
-	return domainaudit.ReadAccess{TeamIDs: slices.Compact(ids)}, nil
+	return slices.Compact(ids), nil
 }

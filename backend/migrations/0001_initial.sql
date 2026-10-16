@@ -275,7 +275,7 @@ CREATE TABLE audit_entries (
     job_name TEXT,
     scope_id BIGINT,
     diff JSONB NOT NULL,
-    read_access JSONB NOT NULL
+    team_ids BIGINT[] NOT NULL
 );
 
 CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);

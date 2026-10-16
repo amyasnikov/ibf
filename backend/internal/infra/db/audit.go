@@ -28,19 +28,15 @@ func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	if err != nil {
 		return err
 	}
-	access, err := json.Marshal(entry.ReadAccess)
-	if err != nil {
-		return err
-	}
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
 		(actor_id, actor_name, object_type, object_id, object_name,
 		 context_type, context_id, context_name, action, workflow, job_id, job_name,
-		 scope_id, diff, read_access)
+		 scope_id, diff, team_ids)
 		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), NULLIF($7, 0), NULLIF($8, ''),
 		 $9, NULLIF($10, ''), NULLIF($11, 0), NULLIF($12, ''), NULLIF($13, 0), $14, $15)`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
 		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
-		entry.Workflow, entry.Job.ID, entry.Job.Name, entry.ScopeID, diff, access,
+		entry.Workflow, entry.Job.ID, entry.Job.Name, entry.ScopeID, diff, entry.TeamIDs,
 	)
 	return err
 }
@@ -92,9 +88,9 @@ func (r *AuditRepository) GetList(
 
 func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {
 	var entry audit.Entry
-	dest := append(auditBriefDest(&entry.BriefEntry), &entry.ScopeID, &entry.Diff, &entry.ReadAccess)
+	dest := append(auditBriefDest(&entry.BriefEntry), &entry.ScopeID, &entry.Diff, &entry.TeamIDs)
 	err := r.db.getExec().QueryRow(ctx,
-		"SELECT "+auditBriefColumns+", COALESCE(a.scope_id, 0), a.diff, a.read_access FROM audit_entries a WHERE a.id = $1",
+		"SELECT "+auditBriefColumns+", COALESCE(a.scope_id, 0), a.diff, a.team_ids FROM audit_entries a WHERE a.id = $1",
 		id,
 	).
 		Scan(dest...)

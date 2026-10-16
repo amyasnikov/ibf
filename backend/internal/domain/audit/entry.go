@@ -48,13 +48,9 @@ type Diff struct {
 	Parameters    json.RawMessage `json:"parameters,omitempty" swaggertype:"object"`
 }
 
-type ReadAccess struct {
-	TeamIDs []int64 `json:"team_ids"`
-}
-
 type Entry struct {
 	BriefEntry
-	Diff       Diff       `json:"diff"`
-	ScopeID    int64      `json:"-"`
-	ReadAccess ReadAccess `json:"-"`
+	Diff    Diff    `json:"diff"`
+	ScopeID int64   `json:"-"`
+	TeamIDs []int64 `json:"-"`
 }

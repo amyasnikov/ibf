@@ -49,7 +49,7 @@ func recordBlockAudit(
 	ctx context.Context, uow BlockUoW, caller user.User, b domainblock.Block,
 	action domainaudit.AuditAction, diff domainaudit.Diff,
 ) error {
-	access, err := audit.ScopeReadAccess(ctx, uow.PermissionRepo(), b.Scope.ID)
+	teamIDs, err := audit.ScopeReaderTeamIDs(ctx, uow.PermissionRepo(), b.Scope.ID)
 	if err != nil {
 		return err
 	}
@@ -63,6 +63,6 @@ func recordBlockAudit(
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
 			Action:  action,
 		},
-		Diff: diff, ScopeID: b.Scope.ID, ReadAccess: access,
+		Diff: diff, ScopeID: b.Scope.ID, TeamIDs: teamIDs,
 	})
 }
