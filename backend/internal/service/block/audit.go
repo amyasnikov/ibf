@@ -12,7 +12,7 @@ import (
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/audit"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 func blockAuditSnapshot(b domainblock.Block) (json.RawMessage, error) {
@@ -29,8 +29,8 @@ func blockSecretChanges(before, after domainblock.Block) []string {
 	names := map[string]bool{}
 	for _, fields := range [][]domainblock.Field{before.Template.FormFields, after.Template.FormFields} {
 		for _, field := range fields {
-			if field, ok := field.(domainblock.StringField); ok && field.Secret {
-				names[field.Name] = true
+			if domainblock.IsSecretField(field) {
+				names[field.GetName()] = true
 			}
 		}
 	}
@@ -49,7 +49,7 @@ func recordBlockAudit(
 	ctx context.Context, uow BlockUoW, caller user.User, b domainblock.Block,
 	action domainaudit.AuditAction, diff domainaudit.Diff,
 ) error {
-	ownerTeams, err := audit.ScopeReaderTeamIDs(ctx, uow.PermissionRepo(), b.Scope.ID)
+	ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), b.Scope.ID)
 	if err != nil {
 		return err
 	}

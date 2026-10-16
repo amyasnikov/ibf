@@ -128,7 +128,7 @@ func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
 func (b Block) GetSafeValues() map[string]any {
 	result := make(map[string]any, len(b.Values))
 	for bf := range b.GetBoundFields() {
-		if !isSecretField(bf.Field) {
+		if !IsSecretField(bf.Field) {
 			result[bf.Field.GetName()] = bf.Value
 		}
 	}
@@ -139,7 +139,7 @@ func (b Block) GetSafeValues() map[string]any {
 func (b Block) GetDefinedSecrets() []string {
 	result := []string{}
 	for bf := range b.GetBoundFields() {
-		if isSecretField(bf.Field) && bf.Value != nil {
+		if IsSecretField(bf.Field) && bf.Value != nil {
 			result = append(result, "/"+bf.Field.GetName())
 		}
 	}
@@ -154,7 +154,7 @@ func (b *Block) UpdateValues(newValues map[string]any) bool {
 	for bf := range b.GetBoundFields() {
 		fieldName := bf.Field.GetName()
 		newValue, newPresent := newValues[fieldName]
-		if isSecretField(bf.Field) && !newPresent {
+		if IsSecretField(bf.Field) && !newPresent {
 			result[fieldName] = bf.Value
 			continue
 		}
@@ -167,7 +167,7 @@ func (b *Block) UpdateValues(newValues map[string]any) bool {
 	return changes
 }
 
-func isSecretField(field Field) bool {
+func IsSecretField(field Field) bool {
 	stringField, ok := field.(StringField)
 	return ok && stringField.Secret
 }

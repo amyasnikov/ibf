@@ -15,6 +15,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 )
@@ -250,7 +251,7 @@ func (s *InfraScopeService) ScheduleCalcDiff(
 		); err != nil {
 			return err
 		}
-		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -296,7 +297,7 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
-		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -345,7 +346,7 @@ func (s *InfraScopeService) ScheduleCalcImport(
 		if err := validateCalcImportBlocksForSchedule(ctx, uow.BlockRepo(), id, blockIDs); err != nil {
 			return err
 		}
-		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -387,7 +388,7 @@ func (s *InfraScopeService) ScheduleDoImport(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		ownerTeams, err := scopeJobOwnerTeams(ctx, uow.PermissionRepo(), id)
+		ownerTeams, err := authz.ScopeOwnerTeams(ctx, uow.PermissionRepo(), id)
 		if err != nil {
 			return err
 		}
@@ -498,25 +499,6 @@ func plannedApplyArgs(
 		PlanJobID: planJob.ID,
 		Digest:    output.Digest,
 	}, nil
-}
-
-func scopeJobOwnerTeams(
-	ctx context.Context,
-	repo repository.PermissionRepository,
-	scopeID int64,
-) ([]int64, error) {
-	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
-	if err != nil {
-		return nil, err
-	}
-	consumerTeamID, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
-	if err != nil {
-		return nil, err
-	}
-	if consumerTeamID == 0 || consumerTeamID == ownerTeamID {
-		return []int64{ownerTeamID}, nil
-	}
-	return []int64{ownerTeamID, consumerTeamID}, nil
 }
 
 func mapInfraScopes(items []meta.WithMeta[domaininfra.InfraScope]) []InfraScopeBrief {

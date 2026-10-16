@@ -17,6 +17,25 @@ func NewAuthorizer(disabled bool) *Authorizer {
 	return &Authorizer{disabled: disabled}
 }
 
+func ScopeOwnerTeams(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	scopeID int64,
+) ([]int64, error) {
+	ownerTeamID, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
+	if err != nil {
+		return nil, err
+	}
+	consumerTeamID, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
+	if err != nil {
+		return nil, err
+	}
+	if consumerTeamID == 0 || consumerTeamID == ownerTeamID {
+		return []int64{ownerTeamID}, nil
+	}
+	return []int64{ownerTeamID, consumerTeamID}, nil
+}
+
 func (a *Authorizer) RequireSuperuser(ctx context.Context, caller user.User) error {
 	if a.disabled {
 		return nil

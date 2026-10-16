@@ -233,42 +233,7 @@ func (s *BlockService) Update(
 			return err
 		}
 		blk := item.Obj
-		previousStatus := blk.Status
-		changes := []repository.BlockField{}
-		if request.Name != nil && *request.Name != blk.Name {
-			blk.Name = *request.Name
-			changes = append(changes, repository.BlockFieldName)
-		}
-		if request.Values != nil {
-			if changed := blk.UpdateValues(*request.Values); changed {
-				changes = append(changes, repository.BlockFieldValues)
-			}
-		}
-		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
-		}
-
-		if err := joblock.RejectInfraScopeLocked(
-			ctx,
-			uow.InfraScopeRepo(),
-			uow.JobRepo(),
-			blk.Scope.ID,
-		); err != nil {
-			return err
-		}
-		scope, err := uow.InfraScopeRepo().GetByID(ctx, blk.Scope.ID)
-		if err != nil {
-			return err
-		}
-		blk.Scope = scopeLinkFromInfraScope(scope.Obj)
-		if err := s.validate(ctx, uow, scope.Obj.Infra.ID, &blk); err != nil {
-			return err
-		}
-		if previousStatus == domainblock.BlockStatusApplied {
-			blk.Status = domainblock.BlockStatusChanged
-			changes = append(changes, repository.BlockFieldStatus)
-		}
-		if err := uow.BlockRepo().Update(ctx, scope.Obj.ID, blk, changes...); err != nil {
+		if err := s.updateBlock(ctx, uow, &blk, request); err != nil {
 			return err
 		}
 		after, err := blockAuditSnapshot(blk)
@@ -283,6 +248,41 @@ func (s *BlockService) Update(
 			Changes: auditChanges, SecretChanges: blockSecretChanges(item.Obj, blk),
 		})
 	})
+}
+
+func (s *BlockService) updateBlock(
+	ctx context.Context, uow BlockUoW, blk *domainblock.Block, request BlockUpdateRequest,
+) error {
+	previousStatus := blk.Status
+	changes := []repository.BlockField{}
+	if request.Name != nil && *request.Name != blk.Name {
+		blk.Name = *request.Name
+		changes = append(changes, repository.BlockFieldName)
+	}
+	if request.Values != nil {
+		if changed := blk.UpdateValues(*request.Values); changed {
+			changes = append(changes, repository.BlockFieldValues)
+		}
+	}
+	if len(changes) == 0 {
+		return meta.NewEntityValErrorGeneral("Block", "no changes to update")
+	}
+	if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), blk.Scope.ID); err != nil {
+		return err
+	}
+	scope, err := uow.InfraScopeRepo().GetByID(ctx, blk.Scope.ID)
+	if err != nil {
+		return err
+	}
+	blk.Scope = scopeLinkFromInfraScope(scope.Obj)
+	if err := s.validate(ctx, uow, scope.Obj.Infra.ID, blk); err != nil {
+		return err
+	}
+	if previousStatus == domainblock.BlockStatusApplied {
+		blk.Status = domainblock.BlockStatusChanged
+		changes = append(changes, repository.BlockFieldStatus)
+	}
+	return uow.BlockRepo().Update(ctx, scope.Obj.ID, *blk, changes...)
 }
 
 func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) error {

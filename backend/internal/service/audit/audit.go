@@ -3,7 +3,6 @@ package audit
 import (
 	"context"
 	"errors"
-	"slices"
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -110,23 +109,4 @@ func (s *Service) authorizeEntry(ctx context.Context, uow UoW, caller user.User,
 		return err
 	}
 	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, entity)
-}
-
-func ScopeReaderTeamIDs(
-	ctx context.Context, repo repository.PermissionRepository, scopeID int64,
-) ([]int64, error) {
-	owner, err := repo.GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
-	if err != nil {
-		return nil, err
-	}
-	consumer, err := repo.GetConsumerTeamID(ctx, meta.EntityTypeInfraScope, scopeID)
-	if err != nil {
-		return nil, err
-	}
-	ids := []int64{owner}
-	if consumer != 0 {
-		ids = append(ids, consumer)
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids), nil
 }
