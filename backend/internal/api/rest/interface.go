@@ -10,7 +10,6 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
-	"github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/auth"
 	blocksvc "github.com/amyasnikov/infrabuf/internal/service/block"
 	"github.com/amyasnikov/infrabuf/internal/service/data"
@@ -38,7 +37,7 @@ type auditService interface {
 		scopeID int64,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[domainaudit.BriefEntry], error)
-	GetByID(ctx context.Context, caller user.User, id int64) (audit.Entry, error)
+	GetByID(ctx context.Context, caller user.User, id int64) (domainaudit.Entry, error)
 }
 
 type dataSourceService interface {

@@ -273,13 +273,12 @@ CREATE TABLE audit_entries (
     workflow VARCHAR(64),
     job_id BIGINT,
     job_name TEXT,
-    scope_id BIGINT,
     diff JSONB NOT NULL,
     team_ids BIGINT[] NOT NULL
 );
 
 CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);
-CREATE INDEX audit_entries_scope_created_at_idx ON audit_entries (scope_id, created_at DESC);
+CREATE INDEX audit_entries_context_idx ON audit_entries (context_type, context_id);
 CREATE INDEX audit_entries_object_idx ON audit_entries (object_type, object_id);
 
 -- +goose Down

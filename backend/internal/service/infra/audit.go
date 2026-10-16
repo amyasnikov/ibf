@@ -27,6 +27,6 @@ func recordScopeExecution(
 			Action:  audit.ActionExecute, Workflow: string(jb.Workflow), Job: jb.AsLink(),
 		},
 		Diff:    audit.Diff{Changes: []audit.Change{}, Parameters: params, SecretChanges: []string{}},
-		ScopeID: scope.ID, TeamIDs: ownerTeams,
+		TeamIDs: ownerTeams,
 	})
 }

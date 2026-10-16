@@ -62,6 +62,7 @@ Lists use `{total, last_page, items}` and contain metadata only. They accept `pa
 Search covers object/context/actor names, workflow, and job name, never diff content.
 Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
 The scope route always limits results to that scope, including entries for deleted blocks.
+It matches the captured scope context for block changes or the scope object for workflow entries.
 
 Detail responses add `diff` with `changes` and `secret_changes`, both always arrays.
 `changes` contains JSON Patch operations extended with an `old` value for audit display:

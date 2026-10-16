@@ -46,7 +46,7 @@ func (s *Service) ListByScope(
 	if err != nil {
 		return res, err
 	}
-	opts = append(opts, repository.WithScopeID(scopeID))
+	opts = append(opts, repository.WithAuditScope(scopeID))
 	err = s.withUoW(ctx, func(uow UoW) error {
 		scope, err := uow.InfraScopeRepo().GetByID(ctx, scopeID)
 		if err != nil {
@@ -75,7 +75,7 @@ func list(
 	return service.NewListContainer(count, items.Page, items.PageSize, items.Items), nil
 }
 
-func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res Entry, err error) {
+func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res domainaudit.Entry, err error) {
 	err = s.withUoW(ctx, func(uow UoW) error {
 		entry, err := uow.AuditRepo().GetByID(ctx, id)
 		if err != nil {
@@ -84,7 +84,7 @@ func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res 
 		if err := s.authorizeEntry(ctx, uow, caller, entry); err != nil {
 			return err
 		}
-		res = Entry{BriefEntry: entry.BriefEntry, Diff: entry.Diff}
+		res = entry
 		return nil
 	})
 	return res, err

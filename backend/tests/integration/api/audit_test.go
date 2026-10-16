@@ -13,7 +13,6 @@ import (
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
@@ -282,6 +281,28 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Equal(jb.ID, entry.Job.ID)
 	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.Parameters))
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?action=execute&workflow=do_import&job=%d", jb.ID), 1)
+	s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
+	s.createBlock(s.scopeID, "network")
+	s.createBlock(s.otherScopeID, "other")
+	s.check(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.otherScopeID), map[string]any{
+		"import_resources": []map[string]string{{"name": "aws_vpc.other", "id": "vpc-other"}},
+	}), http.StatusOK)
+	history := s.list(s.consumer, s.scopePath(), 4)
+	s.Len(history.Items, 4)
+	for _, item := range history.Items {
+		if item.Object.EntityType == meta.EntityTypeInfraScope {
+			s.Equal(s.scopeID, item.Object.ID)
+		} else {
+			s.Equal(s.scopeID, item.Context.ID)
+		}
+	}
+	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 2)
+	s.Len(otherHistory.Items, 2)
+	page := s.list(s.consumer, s.scopePath()+"?object_type=infra_scope&size=1", 3)
+	s.Len(page.Items, 1)
+	s.False(page.LastPage)
+	s.list(s.consumer, s.scopePath()+"?context_type=infra_scope", 1)
+	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(jb.ID, s.detail(s.consumer, entry.ID).Job.ID)
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
@@ -321,7 +342,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	return result
 }
 
-func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
+func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry {
 	resp := s.GetWithClient(client, fmt.Sprintf("/api/v1/auditentries/%d", id))
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
@@ -338,7 +359,7 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) audit.Entry {
 		s.Contains(change, "old")
 		s.Contains(change, "value")
 	}
-	var result audit.Entry
+	var result domainaudit.Entry
 	s.Require().NoError(json.Unmarshal(payload, &result))
 	return result
 }
@@ -362,7 +383,7 @@ func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.Contains(payload, `"value":false`)
 }
 
-func (s *AuditAPISuite) change(entry audit.Entry, path string) domainaudit.Change {
+func (s *AuditAPISuite) change(entry domainaudit.Entry, path string) domainaudit.Change {
 	for _, change := range entry.Diff.Changes {
 		if change.Path == path {
 			return change

@@ -12,3 +12,9 @@ type AuditRepository interface {
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[audit.BriefEntry], error)
 	GetByID(ctx context.Context, id int64) (audit.Entry, error)
 }
+
+func WithAuditScope(scopeID int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.ComplexFilters.AuditScopeID = &scopeID
+	}
+}

@@ -63,6 +63,6 @@ func recordBlockAudit(
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
 			Action:  action,
 		},
-		Diff: diff, ScopeID: b.Scope.ID, TeamIDs: teamIDs,
+		Diff: diff, TeamIDs: teamIDs,
 	})
 }
