@@ -31,13 +31,13 @@ type auditService interface {
 		ctx context.Context,
 		caller user.User,
 		qset repository.QueryOptionSet,
-	) (service.ListContainer[domainaudit.Brief], error)
+	) (service.ListContainer[domainaudit.BriefEntry], error)
 	ListByScope(
 		ctx context.Context,
 		caller user.User,
 		scopeID int64,
 		qset repository.QueryOptionSet,
-	) (service.ListContainer[domainaudit.Brief], error)
+	) (service.ListContainer[domainaudit.BriefEntry], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (audit.Entry, error)
 }
 

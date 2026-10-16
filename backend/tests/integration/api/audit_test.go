@@ -302,7 +302,7 @@ func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {
 	return created.ID
 }
 
-func (s *AuditAPISuite) list(client *http.Client, path string, total int) listResponse[domainaudit.Brief] {
+func (s *AuditAPISuite) list(client *http.Client, path string, total int) listResponse[domainaudit.BriefEntry] {
 	resp := s.GetWithClient(client, path)
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
@@ -311,7 +311,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	for _, field := range []string{`"diff"`, `"read_access"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
-	var result listResponse[domainaudit.Brief]
+	var result listResponse[domainaudit.BriefEntry]
 	s.Require().NoError(json.Unmarshal(payload, &result))
 	s.Equal(total, result.Total)
 	return result

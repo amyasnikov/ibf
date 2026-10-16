@@ -20,7 +20,7 @@ func recordScopeExecution(
 		return err
 	}
 	return uow.AuditRepo().Create(ctx, audit.Entry{
-		Brief: audit.Brief{
+		BriefEntry: audit.BriefEntry{
 			Actor:   caller.AsLink(),
 			Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},

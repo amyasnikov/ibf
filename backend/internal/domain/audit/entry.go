@@ -8,22 +8,22 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
-type Action string
+type AuditAction string
 
 const (
-	ActionCreate  Action = "create"
-	ActionUpdate  Action = "update"
-	ActionDelete  Action = "delete"
-	ActionExecute Action = "execute"
+	ActionCreate  AuditAction = "create"
+	ActionUpdate  AuditAction = "update"
+	ActionDelete  AuditAction = "delete"
+	ActionExecute AuditAction = "execute"
 )
 
-type Brief struct {
+type BriefEntry struct {
 	ID        int64           `json:"id"`
 	CreatedAt time.Time       `json:"created_at"`
 	Actor     meta.Link       `json:"actor"`
 	Object    meta.EntityLink `json:"object"`
 	Context   meta.EntityLink `json:"context"`
-	Action    Action          `json:"action"`
+	Action    AuditAction     `json:"action"`
 	Workflow  string          `json:"workflow,omitempty"`
 	Job       meta.Link       `json:"job"`
 }
@@ -53,7 +53,7 @@ type ReadAccess struct {
 }
 
 type Entry struct {
-	Brief
+	BriefEntry
 	Diff       Diff       `json:"diff"`
 	ScopeID    int64      `json:"-"`
 	ReadAccess ReadAccess `json:"-"`

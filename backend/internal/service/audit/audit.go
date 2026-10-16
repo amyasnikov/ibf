@@ -24,7 +24,7 @@ func NewService(read withUoW, authorizer *authz.Authorizer) *Service {
 
 func (s *Service) List(
 	ctx context.Context, caller user.User, qset repository.QueryOptionSet,
-) (res service.ListContainer[domainaudit.Brief], err error) {
+) (res service.ListContainer[domainaudit.BriefEntry], err error) {
 	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
 		return res, err
 	}
@@ -41,7 +41,7 @@ func (s *Service) List(
 
 func (s *Service) ListByScope(
 	ctx context.Context, caller user.User, scopeID int64, qset repository.QueryOptionSet,
-) (res service.ListContainer[domainaudit.Brief], err error) {
+) (res service.ListContainer[domainaudit.BriefEntry], err error) {
 	opts, err := qset.QueryOptions()
 	if err != nil {
 		return res, err
@@ -63,14 +63,14 @@ func (s *Service) ListByScope(
 
 func list(
 	ctx context.Context, repo repository.AuditRepository, opts []repository.QueryOption,
-) (service.ListContainer[domainaudit.Brief], error) {
+) (service.ListContainer[domainaudit.BriefEntry], error) {
 	count, err := repo.Count(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[domainaudit.Brief]{}, err
+		return service.ListContainer[domainaudit.BriefEntry]{}, err
 	}
 	items, err := repo.GetList(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[domainaudit.Brief]{}, err
+		return service.ListContainer[domainaudit.BriefEntry]{}, err
 	}
 	return service.NewListContainer(count, items.Page, items.PageSize, items.Items), nil
 }
@@ -84,7 +84,7 @@ func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res 
 		if err := s.authorizeEntry(ctx, uow, caller, entry); err != nil {
 			return err
 		}
-		res = Entry{Brief: entry.Brief, Diff: entry.Diff}
+		res = Entry{BriefEntry: entry.BriefEntry, Diff: entry.Diff}
 		return nil
 	})
 	return res, err

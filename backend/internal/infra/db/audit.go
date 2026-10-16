@@ -60,7 +60,7 @@ func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 
 func (r *AuditRepository) GetList(
 	ctx context.Context, opts ...repository.QueryOption,
-) (repository.PaginatedList[audit.Brief], error) {
+) (repository.PaginatedList[audit.BriefEntry], error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From("audit_entries AS a"))
 	applyFiltersAndSearch(q, spec, "a")
@@ -68,27 +68,31 @@ func (r *AuditRepository) GetList(
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return repository.PaginatedList[audit.Brief]{}, err
+		return repository.PaginatedList[audit.BriefEntry]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return repository.PaginatedList[audit.Brief]{}, err
+		return repository.PaginatedList[audit.BriefEntry]{}, err
 	}
 	defer rows.Close()
-	items := []audit.Brief{}
+	items := []audit.BriefEntry{}
 	for rows.Next() {
-		var entry audit.Brief
+		var entry audit.BriefEntry
 		if err := rows.Scan(auditBriefDest(&entry)...); err != nil {
-			return repository.PaginatedList[audit.Brief]{}, err
+			return repository.PaginatedList[audit.BriefEntry]{}, err
 		}
 		items = append(items, entry)
 	}
-	return repository.PaginatedList[audit.Brief]{Page: spec.Page, PageSize: spec.PageSize, Items: items}, rows.Err()
+	return repository.PaginatedList[audit.BriefEntry]{
+		Page:     spec.Page,
+		PageSize: spec.PageSize,
+		Items:    items,
+	}, rows.Err()
 }
 
 func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {
 	var entry audit.Entry
-	dest := append(auditBriefDest(&entry.Brief), &entry.ScopeID, &entry.Diff, &entry.ReadAccess)
+	dest := append(auditBriefDest(&entry.BriefEntry), &entry.ScopeID, &entry.Diff, &entry.ReadAccess)
 	err := r.db.getExec().QueryRow(ctx,
 		"SELECT "+auditBriefColumns+", COALESCE(a.scope_id, 0), a.diff, a.read_access FROM audit_entries a WHERE a.id = $1",
 		id,
@@ -100,7 +104,7 @@ func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, e
 	return entry, err
 }
 
-func auditBriefDest(entry *audit.Brief) []any {
+func auditBriefDest(entry *audit.BriefEntry) []any {
 	return []any{
 		&entry.ID, &entry.CreatedAt, &entry.Actor.ID, &entry.Actor.Name,
 		&entry.Object.EntityType, &entry.Object.ID, &entry.Object.Name,

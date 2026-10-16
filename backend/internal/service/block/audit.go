@@ -47,7 +47,7 @@ func blockSecretChanges(before, after domainblock.Block) []string {
 
 func recordBlockAudit(
 	ctx context.Context, uow BlockUoW, caller user.User, b domainblock.Block,
-	action domainaudit.Action, diff domainaudit.Diff,
+	action domainaudit.AuditAction, diff domainaudit.Diff,
 ) error {
 	access, err := audit.ScopeReadAccess(ctx, uow.PermissionRepo(), b.Scope.ID)
 	if err != nil {
@@ -57,7 +57,7 @@ func recordBlockAudit(
 		diff.SecretChanges[i] = fmt.Sprintf("/block/%d%s", b.ID, path)
 	}
 	return uow.AuditRepo().Create(ctx, domainaudit.Entry{
-		Brief: domainaudit.Brief{
+		BriefEntry: domainaudit.BriefEntry{
 			Actor:   caller.AsLink(),
 			Object:  meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: b.ID, Name: b.Name},
 			Context: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},

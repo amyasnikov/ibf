@@ -9,6 +9,6 @@ import (
 type AuditRepository interface {
 	Create(ctx context.Context, entry audit.Entry) error
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
-	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[audit.Brief], error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[audit.BriefEntry], error)
 	GetByID(ctx context.Context, id int64) (audit.Entry, error)
 }
