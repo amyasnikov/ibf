@@ -197,7 +197,7 @@ func (s *BlockService) Create(
 		if err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges([]byte(`{}`), after)
+		changes, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", item.Obj.ID), nil, after)
 		if err != nil {
 			return err
 		}
@@ -275,7 +275,7 @@ func (s *BlockService) Update(
 		if err != nil {
 			return err
 		}
-		auditChanges, err := domainaudit.BuildChanges(before, after)
+		auditChanges, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", blk.ID), before, after)
 		if err != nil {
 			return err
 		}
@@ -311,10 +311,15 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		if err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(before, []byte(`{}`))
+		changes, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", item.Obj.ID), before, nil)
 		if err != nil {
 			return err
 		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
 		if err := recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
 			Changes: changes, SecretChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
 		}); err != nil {
@@ -342,21 +347,25 @@ func (s *BlockService) DeletePreview(
 		); err != nil {
 			return err
 		}
-		impact, err := uow.BlockRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeBlock,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *BlockService) deletePreview(
+	ctx context.Context,
+	uow BlockUoW,
+	blk domainblock.Block,
+) (meta.DeletePreview, error) {
+	impact, err := uow.BlockRepo().GetDeletePreview(ctx, blk.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeBlock, ID: blk.ID, Name: blk.Name},
+		impact,
+	), nil
 }
 
 func (s *BlockService) list(

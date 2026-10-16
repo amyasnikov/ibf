@@ -41,8 +41,9 @@ Swagger UI: `/api/v1/swagger/index.html`
 
 Audit history records explicit block create/update/delete and accepted manual planned-apply/import requests.
 Each workflow request produces one entry linked to its job, including requests that target the whole scope.
-Completion, failure, and retries remain in job history. Other entity changes, calculation workflows, cancellation,
-worker changes, and cascading block deletions are not audited.
+Completion, failure, and retries remain in job history. Related blocks deleted by an explicit block deletion appear
+in that deletion entry. Other entity changes, calculation workflows, cancellation, worker changes, and block deletions
+caused by deleting a parent scope, template, or infra are not audited.
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
@@ -67,8 +68,8 @@ Detail responses add `diff` with `changes` and `secret_changes`, both always arr
 
 ```json
 {
-  "changes": [{"op": "replace", "path": "/values/region", "old": "eu", "value": "us"}],
-  "secret_changes": ["/values/token"]
+  "changes": [{"op": "replace", "path": "/block/123/values/region", "old": "eu", "value": "us"}],
+  "secret_changes": ["/block/123/values/token"]
 }
 ```
 
@@ -79,8 +80,14 @@ The operation distinguishes an absent property from a property whose value is `n
 Paths use JSON Pointer escaping. Arrays use indexed differences, including `/-` for appends.
 
 Patches compare name, scope/template links, status, and sanitized values; unchanged fields are omitted.
-Creation compares an empty object to the block, producing additions; deletion produces removals with old values.
-Template-marked secrets are removed before comparison. `secret_changes` contains only changed secret paths,
+Creation produces exactly one `add` at `/<entity_type>/<id>`, with the sanitized object in `value` and `old: null`.
+Deletion produces exactly one `remove` at the same path, with the sanitized object in `old` and `value: null`.
+Updates produce field-level changes below that object path, such as `/block/123/name` or `/block/123/values/region`.
+Deletion also includes a `remove` operation for each related object in the delete preview's cascade section.
+Its path is `/<entity_type>/<id>`, `old` contains `{entity_type, id, name}`, and `value` is `null`.
+These operations include transitive dependencies and contain only object links; blockers are excluded.
+Related deletions share the target's audit entry.
+Template-marked secrets are removed before comparison. `secret_changes` contains entity-prefixed secret paths,
 without values or hashes. Omitted secrets are preserved and do not produce a change marker.
 
 Workflow entries have empty `changes` and `secret_changes` arrays and a `parameters` object containing plan job

@@ -11,24 +11,31 @@ func TestBuildChanges(t *testing.T) {
 	for _, tc := range []struct {
 		name, before, after, want string
 	}{
+		{"entity added", "", `{"name":"network","values":{"region":"eu"}}`,
+			`[{"op":"add","path":"/block/1","old":null,"value":{"name":"network","values":{"region":"eu"}}}]`},
+		{"entity deleted", `{"name":"network","values":{"region":"eu"}}`, "",
+			`[{"op":"remove","path":"/block/1","old":{"name":"network","values":{"region":"eu"}},"value":null}]`},
+		{"empty entity added", "", `{}`, `[{"op":"add","path":"/block/1","old":null,"value":{}}]`},
+		{"empty entity deleted", `{}`, "", `[{"op":"remove","path":"/block/1","old":{},"value":null}]`},
+		{"absent entity", "", "", `[]`},
 		{"nested", `{"values":{"region":"eu","same":true}}`, `{"values":{"region":"us","same":true}}`,
-			`[{"op":"replace","path":"/values/region","old":"eu","value":"us"}]`},
-		{"add null", `{}`, `{"a":null}`, `[{"op":"add","path":"/a","old":null,"value":null}]`},
-		{"remove null", `{"a":null}`, `{}`, `[{"op":"remove","path":"/a","old":null,"value":null}]`},
-		{"replace null", `{"a":null}`, `{"a":false}`, `[{"op":"replace","path":"/a","old":null,"value":false}]`},
-		{"replace with null", `{"a":0}`, `{"a":null}`, `[{"op":"replace","path":"/a","old":0,"value":null}]`},
-		{"empty string", `{"a":false}`, `{"a":""}`, `[{"op":"replace","path":"/a","old":false,"value":""}]`},
+			`[{"op":"replace","path":"/block/1/values/region","old":"eu","value":"us"}]`},
+		{"add null", `{}`, `{"a":null}`, `[{"op":"add","path":"/block/1/a","old":null,"value":null}]`},
+		{"remove null", `{"a":null}`, `{}`, `[{"op":"remove","path":"/block/1/a","old":null,"value":null}]`},
+		{"replace null", `{"a":null}`, `{"a":false}`, `[{"op":"replace","path":"/block/1/a","old":null,"value":false}]`},
+		{"replace with null", `{"a":0}`, `{"a":null}`, `[{"op":"replace","path":"/block/1/a","old":0,"value":null}]`},
+		{"empty string", `{"a":false}`, `{"a":""}`, `[{"op":"replace","path":"/block/1/a","old":false,"value":""}]`},
 		{"arrays", `{"a":[1,2]}`, `{"a":[1,3,4]}`,
-			`[{"op":"replace","path":"/a/1","old":2,"value":3},{"op":"add","path":"/a/-","old":null,"value":4}]`},
+			`[{"op":"replace","path":"/block/1/a/1","old":2,"value":3},{"op":"add","path":"/block/1/a/-","old":null,"value":4}]`},
 		{"array removal", `{"a":[1,2,3]}`, `{"a":[1]}`,
-			`[{"op":"remove","path":"/a/1","old":2,"value":null},{"op":"remove","path":"/a/1","old":3,"value":null}]`},
+			`[{"op":"remove","path":"/block/1/a/1","old":2,"value":null},{"op":"remove","path":"/block/1/a/1","old":3,"value":null}]`},
 		{"large integer", `{"id":9223372036854775806}`, `{"id":9223372036854775807}`,
-			`[{"op":"replace","path":"/id","old":9223372036854775806,"value":9223372036854775807}]`},
-		{"escaped pointer", `{"a/b~c":1}`, `{}`, `[{"op":"remove","path":"/a~1b~0c","old":1,"value":null}]`},
+			`[{"op":"replace","path":"/block/1/id","old":9223372036854775806,"value":9223372036854775807}]`},
+		{"escaped pointer", `{"a/b~c":1}`, `{}`, `[{"op":"remove","path":"/block/1/a~1b~0c","old":1,"value":null}]`},
 		{"unchanged", `{"a":null}`, `{"a":null}`, `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			changes, err := BuildChanges(json.RawMessage(tc.before), json.RawMessage(tc.after))
+			changes, err := BuildChanges("/block/1", json.RawMessage(tc.before), json.RawMessage(tc.after))
 			require.NoError(t, err)
 			data, err := json.Marshal(changes)
 			require.NoError(t, err)
@@ -49,7 +56,7 @@ func TestBuildChanges(t *testing.T) {
 
 func TestBuildChangesInvalidJSON(t *testing.T) {
 	for _, docs := range [][2]string{{`{`, `{}`}, {`{}`, `{`}} {
-		_, err := BuildChanges(json.RawMessage(docs[0]), json.RawMessage(docs[1]))
+		_, err := BuildChanges("/block/1", json.RawMessage(docs[0]), json.RawMessage(docs[1]))
 		require.Error(t, err)
 	}
 }

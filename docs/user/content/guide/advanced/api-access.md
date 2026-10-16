@@ -88,8 +88,13 @@ the default order is newest first by creation time.
 Use `GET /api/v1/auditentries/{id}` to inspect changed fields or workflow parameters.
 `diff.changes` contains JSON Patch operations with both `old` and `value` keys.
 Additions use `old: null`; removals use `value: null`; replacements contain the previous and new values.
-Paths identify fields, including array indexes; unchanged fields are omitted. Explicit `null` is retained.
+Adding or deleting one entity produces one change at `/<entity_type>/<id>`.
+Updates produce field-level changes below that path, such as `/block/123/values/region`.
+Unchanged fields are omitted. Explicit `null` is retained.
 Workflow entries have empty changes and include scheduling inputs in `diff.parameters`.
+Deleting a block also records related deletions from its delete preview in the same audit entry.
+These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
+and `value: null`.
 Detail access follows block-read or scope-consumer permissions. For a deleted object, current membership in a team
 recorded with the entry grants access. History preserves object names even after rename or deletion.
-Secret values are omitted; `secret_changes` identifies changed secret fields without exposing their contents.
+Secret values are omitted; `secret_changes` identifies changed fields using paths such as `/block/123/values/token`.

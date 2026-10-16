@@ -59,6 +59,7 @@ func (s *AuditAPISuite) SetupTest() {
 
 func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	blockID := s.createBlock(s.scopeID, "network")
+	objectPath := fmt.Sprintf("/block/%d", blockID)
 	entries := s.list(s.consumer, s.scopePath(), 1)
 	created := s.detail(s.consumer, entries.Items[0].ID)
 	s.Equal(s.ownerID, created.Actor.ID)
@@ -66,14 +67,14 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal(domainaudit.ActionCreate, created.Action)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
-	s.Len(created.Diff.Changes, 5)
-	for _, change := range created.Diff.Changes {
-		s.Equal("add", change.Op)
-		s.Empty(change.Old)
-	}
-	s.Equal([]string{"/values/token"}, created.Diff.SecretChanges)
-	s.JSONEq(`{"region":"eu"}`, mustJSON(s.change(created, "/values").Value))
-	s.Equal(`"prd_network"`, mustJSON(s.change(created, "/name").Value))
+	s.Require().Len(created.Diff.Changes, 1)
+	createdChange := s.change(created, objectPath)
+	s.Equal("add", createdChange.Op)
+	s.Nil(createdChange.Old)
+	s.Equal([]string{objectPath + "/values/token"}, created.Diff.SecretChanges)
+	s.JSONEq(fmt.Sprintf(`{"name":"prd_network","scope":{"id":%d,"name":"prod"},
+		"block_template":{"id":%d,"name":"network"},"status":"new","values":{"region":"eu"}}`,
+		s.scopeID, s.templateID), mustJSON(createdChange.Value))
 	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
 	path := fmt.Sprintf("/api/v1/blocks/%d", blockID)
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
@@ -84,29 +85,29 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal(
 		domainaudit.Change{
 			Op:    "replace",
-			Path:  "/name",
+			Path:  objectPath + "/name",
 			Old:   "prd_network",
 			Value: "prd_renamed",
 		},
-		s.change(updated, "/name"),
+		s.change(updated, objectPath+"/name"),
 	)
 	s.Equal(
 		domainaudit.Change{
 			Op:    "replace",
-			Path:  "/status",
+			Path:  objectPath + "/status",
 			Old:   "applied",
 			Value: "changed",
 		},
-		s.change(updated, "/status"),
+		s.change(updated, objectPath+"/status"),
 	)
 	s.Equal(
 		domainaudit.Change{
 			Op:    "replace",
-			Path:  "/values/region",
+			Path:  objectPath + "/values/region",
 			Old:   "eu",
 			Value: "us",
 		},
-		s.change(updated, "/values/region"),
+		s.change(updated, objectPath+"/values/region"),
 	)
 	s.Empty(updated.Diff.SecretChanges)
 
@@ -114,24 +115,24 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 		"values": map[string]any{"region": "us", "token": "replacement-private"},
 	}), http.StatusOK)
 	replaced := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
-	s.Equal([]string{"/values/token"}, replaced.Diff.SecretChanges)
+	s.Equal([]string{objectPath + "/values/token"}, replaced.Diff.SecretChanges)
 	s.Empty(replaced.Diff.Changes)
 	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
 		"values": map[string]any{"region": "us", "token": nil},
 	}), http.StatusOK)
 	cleared := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 4).Items[0].ID)
-	s.Equal([]string{"/values/token"}, cleared.Diff.SecretChanges)
+	s.Equal([]string{objectPath + "/values/token"}, cleared.Diff.SecretChanges)
 	s.Empty(cleared.Diff.Changes)
 	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
 	deleted := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 5).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deleted.Action)
-	s.Len(deleted.Diff.Changes, 5)
-	for _, change := range deleted.Diff.Changes {
-		s.Equal("remove", change.Op)
-		s.Empty(change.Value)
-	}
-	s.Equal(`"prd_renamed"`, mustJSON(s.change(deleted, "/name").Old))
-	s.JSONEq(`{"region":"us"}`, mustJSON(s.change(deleted, "/values").Old))
+	s.Require().Len(deleted.Diff.Changes, 1)
+	deletedChange := s.change(deleted, objectPath)
+	s.Equal("remove", deletedChange.Op)
+	s.Nil(deletedChange.Value)
+	s.JSONEq(fmt.Sprintf(`{"name":"prd_renamed","scope":{"id":%d,"name":"prod"},
+		"block_template":{"id":%d,"name":"network"},"status":"changed","values":{"region":"us"}}`,
+		s.scopeID, s.templateID), mustJSON(deletedChange.Old))
 	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
 
 	var stored string
@@ -160,6 +161,31 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 		1,
 	)
 	s.list(s.admin, "/api/v1/auditentries?q=prd_renamed", 4)
+}
+
+func (s *AuditAPISuite) TestDeleteIncludesRelatedDeletions() {
+	root := s.createBlock(s.scopeID, "root")
+	child := s.createBlock(s.scopeID, "child")
+	grandchild := s.createBlock(s.scopeID, "grandchild")
+	unrelated := s.createBlock(s.scopeID, "unrelated")
+	s.exec(`INSERT INTO dynamic_relations (type, src_block_id, dst_block_id)
+		VALUES ('block-block', $1, $2), ('block-block', $3, $1)`, child, root, grandchild)
+
+	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/blocks/%d", root)), http.StatusNoContent)
+	entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 5).Items[0].ID)
+	s.Equal(root, entry.Object.ID)
+	s.Equal(domainaudit.ActionDelete, entry.Action)
+	s.Len(entry.Diff.Changes, 3)
+	for id, name := range map[int64]string{child: "prd_child", grandchild: "prd_grandchild"} {
+		change := s.change(entry, fmt.Sprintf("/block/%d", id))
+		s.Equal("remove", change.Op)
+		s.Nil(change.Value)
+		s.JSONEq(mustJSON(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: id, Name: name}), mustJSON(change.Old))
+		s.check(s.GetWithClient(s.owner, fmt.Sprintf("/api/v1/blocks/%d", id)), http.StatusNotFound)
+	}
+	s.check(s.GetWithClient(s.owner, fmt.Sprintf("/api/v1/blocks/%d", unrelated)), http.StatusOK)
+	s.list(s.consumer, s.scopePath()+"?action=delete", 1)
+	s.NotContains(mustJSON(entry), "initial-private")
 }
 
 func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
@@ -318,6 +344,7 @@ func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.createBlock(s.scopeID, "network")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
 	changes, err := domainaudit.BuildChanges(
+		fmt.Sprintf("/block/%d", entry.Object.ID),
 		json.RawMessage(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
 		json.RawMessage(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
 	)

@@ -835,6 +835,9 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 	blk.Values["token"] = "secret"
 	authCalls := 0
 	blockRepo := fakeBlockRepo{
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.NewDeletePreviewImpact(nil, nil), nil
+		},
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
 			assert.Equal(t, int64(20), id)
 			return metaBlock(blk, time.Now().UTC()), nil

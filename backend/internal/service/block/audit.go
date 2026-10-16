@@ -3,6 +3,7 @@ package block
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -51,6 +52,9 @@ func recordBlockAudit(
 	access, err := audit.ScopeReadAccess(ctx, uow.PermissionRepo(), b.Scope.ID)
 	if err != nil {
 		return err
+	}
+	for i, path := range diff.SecretChanges {
+		diff.SecretChanges[i] = fmt.Sprintf("/block/%d%s", b.ID, path)
 	}
 	return uow.AuditRepo().Create(ctx, domainaudit.Entry{
 		Brief: domainaudit.Brief{
