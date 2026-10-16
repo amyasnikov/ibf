@@ -251,9 +251,8 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Empty(entry.Diff.Changes)
 		s.NotNil(entry.Diff.SecretChanges)
 		s.Empty(entry.Diff.SecretChanges)
-		s.Equal("apply_planned", entry.Workflow)
 		s.Equal(jb.ID, entry.Job.ID)
-		s.Equal(entry.Workflow, entry.Job.Name)
+		s.Equal("apply_planned", entry.Job.Name)
 		s.Equal(s.consumerID, entry.Actor.ID)
 		s.Equal(meta.EntityTypeInfraScope, entry.Object.EntityType)
 		s.Equal(s.scopeID, entry.Object.ID)
@@ -276,7 +275,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
 	resp.Body.Close()
 	entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
-	s.Equal("do_import", entry.Workflow)
+	s.Equal("do_import", entry.Job.Name)
 	s.NotNil(entry.Diff.Changes)
 	s.Empty(entry.Diff.Changes)
 	s.Equal(jb.ID, entry.Job.ID)
@@ -339,7 +338,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
+	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`, `"workflow"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.BriefEntry]
@@ -355,6 +354,7 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
 	s.NotContains(string(payload), `"owner_teams"`)
+	s.NotContains(string(payload), `"workflow"`)
 	var raw struct {
 		Diff struct {
 			Changes []map[string]json.RawMessage `json:"changes"`

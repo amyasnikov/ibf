@@ -92,6 +92,7 @@ Adding or deleting one entity produces one change at `/<entity_type>/<id>`.
 Updates produce field-level changes below that path, such as `/block/123/values/region`.
 Unchanged fields are omitted. Explicit `null` is retained.
 Workflow entries have empty changes and include scheduling inputs in `diff.parameters`.
+The workflow name is available in `job.name`.
 Deleting a block also records related deletions from its delete preview in the same audit entry.
 These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
 and `value: null`.

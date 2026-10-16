@@ -22,7 +22,7 @@ type AuditRepository struct {
 const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
 	a.object_type, a.object_id, a.object_name,
 	a.context_type, a.context_id, a.context_name,
-	a.action, a.workflow, a.job_id`
+	a.action, a.job_name, a.job_id`
 
 func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	diff, err := json.Marshal(entry.Diff)
@@ -31,13 +31,13 @@ func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	}
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
 		(actor_id, actor_name, object_type, object_id, object_name,
-		 context_type, context_id, context_name, action, workflow, job_id,
+		 context_type, context_id, context_name, action, job_name, job_id,
 		 diff, owner_teams)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
 		 $9, $10, $11, $12, $13)`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
 		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
-		entry.Workflow, entry.Job.ID, diff, entry.OwnerTeams,
+		entry.Job.Name, entry.Job.ID, diff, entry.OwnerTeams,
 	)
 	return err
 }
@@ -80,7 +80,6 @@ func (r *AuditRepository) GetList(
 		if err := rows.Scan(auditBriefDest(&entry)...); err != nil {
 			return repository.PaginatedList[audit.BriefEntry]{}, err
 		}
-		entry.Job.Name = entry.Workflow
 		items = append(items, entry)
 	}
 	return repository.PaginatedList[audit.BriefEntry]{
@@ -101,7 +100,6 @@ func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, e
 	if errors.Is(err, pgx.ErrNoRows) {
 		return entry, repository.ErrNotFound
 	}
-	entry.Job.Name = entry.Workflow
 	return entry, err
 }
 
@@ -121,6 +119,6 @@ func auditBriefDest(entry *audit.BriefEntry) []any {
 		&entry.ID, &entry.CreatedAt, &entry.Actor.ID, &entry.Actor.Name,
 		&entry.Object.EntityType, &entry.Object.ID, &entry.Object.Name,
 		&entry.Context.EntityType, &entry.Context.ID, &entry.Context.Name,
-		&entry.Action, &entry.Workflow, &entry.Job.ID,
+		&entry.Action, &entry.Job.Name, &entry.Job.ID,
 	}
 }

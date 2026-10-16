@@ -88,12 +88,12 @@ type AuditQSet struct {
 	ContextID   int64  `form:"context" field:"context_id" binding:"min=0"`
 	ActorID     int64  `form:"actor" field:"actor_id" binding:"min=0"`
 	Action      string `form:"action" binding:"omitempty,oneof=create update delete execute"`
-	Workflow    string `form:"workflow"`
+	Workflow    string `form:"workflow" field:"job_name"`
 	JobID       int64  `form:"job" field:"job_id" binding:"min=0"`
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
-	s.searchFields = []string{"object_name", "context_name", "actor_name", "workflow"}
+	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
 	return parseAndExtract(s, nil)
 }
 

@@ -51,16 +51,16 @@ GET /api/v1/auditentries              # superusers only
 GET /api/v1/auditentries/:id          # object-specific authorization, including diff
 ```
 
-Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `diff`, optional `workflow`, and a nullable
+Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `diff`, and a nullable
 `job` link. Lists omit `diff`.
 Object/context links have `entity_type`, `id`, and `name`; names are captured when the action occurs.
 Block entries use the block as their object and its scope as context. Workflow entries use the scope as their object,
-the infra as context, action `execute`, and workflow `apply_planned` or `do_import`.
-The job link uses the captured workflow as its name, including after the job is deleted.
+the infra as context, action `execute`, and job name `apply_planned` or `do_import`.
+The job link preserves its captured name, including after the job is deleted.
 
 Lists use `{total, last_page, items}` and contain metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
 `object`, `context_type`, `context`, `actor`, `action`, `workflow`, and `job`.
-Search covers object/context/actor names and workflow, never diff content.
+The `workflow` filter matches the job name. Search covers object/context/actor and job names, never diff content.
 Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
 The scope route always limits results to that scope, including entries for deleted blocks.
 It matches the captured scope context for block changes or the scope object for workflow entries.

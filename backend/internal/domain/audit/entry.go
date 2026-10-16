@@ -24,7 +24,6 @@ type BriefEntry struct {
 	Object    meta.EntityLink `json:"object"`
 	Context   meta.EntityLink `json:"context"`
 	Action    AuditAction     `json:"action"`
-	Workflow  string          `json:"workflow,omitempty"`
 	Job       meta.Link       `json:"job"`
 }
 
