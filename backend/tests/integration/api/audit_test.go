@@ -368,7 +368,7 @@ func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.createBlock(s.scopeID, "network")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
 	changes, err := domainaudit.BuildChanges(
-		fmt.Sprintf("/block/%d", entry.Object.ID),
+		entry.Object.EntityType, entry.Object.ID,
 		json.RawMessage(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
 		json.RawMessage(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
 	)

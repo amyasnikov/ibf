@@ -28,6 +28,7 @@ type BriefEntry struct {
 	Job       meta.Link       `json:"job"`
 }
 
+// Change holds Go values in Old and Value; callers must not pre-encode them as JSON.
 type Change struct {
 	Op    string `json:"op" enums:"add,remove,replace"`
 	Path  string `json:"path"`

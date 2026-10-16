@@ -3,25 +3,38 @@ package audit
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 
 	"github.com/wI2L/jsondiff"
+
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
-func BuildChanges(path string, before, after json.RawMessage) ([]Change, error) {
+func BuildChanges(entityType meta.EntityType, entityID int64, before, after json.RawMessage) ([]Change, error) {
+	path := fmt.Sprintf("/%s/%d", entityType, entityID)
+	unmarshal := func(data []byte, value any) error {
+		decoder := json.NewDecoder(bytes.NewReader(data))
+		decoder.UseNumber()
+		return decoder.Decode(value)
+	}
 	if len(before) == 0 && len(after) == 0 {
 		return []Change{}, nil
 	}
 	if len(before) == 0 {
-		return []Change{{Op: "add", Path: path, Value: after}}, nil
+		var value any
+		if err := unmarshal(after, &value); err != nil {
+			return nil, err
+		}
+		return []Change{{Op: "add", Path: path, Value: value}}, nil
 	}
 	if len(after) == 0 {
-		return []Change{{Op: "remove", Path: path, Old: before}}, nil
+		var old any
+		if err := unmarshal(before, &old); err != nil {
+			return nil, err
+		}
+		return []Change{{Op: "remove", Path: path, Old: old}}, nil
 	}
-	patch, err := jsondiff.CompareJSON(before, after, jsondiff.UnmarshalFunc(func(data []byte, value any) error {
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.UseNumber()
-		return decoder.Decode(value)
-	}))
+	patch, err := jsondiff.CompareJSON(before, after, jsondiff.UnmarshalFunc(unmarshal))
 	if err != nil {
 		return nil, err
 	}

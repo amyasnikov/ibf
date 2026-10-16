@@ -197,7 +197,7 @@ func (s *BlockService) Create(
 		if err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", item.Obj.ID), nil, after)
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, nil, after)
 		if err != nil {
 			return err
 		}
@@ -275,7 +275,7 @@ func (s *BlockService) Update(
 		if err != nil {
 			return err
 		}
-		auditChanges, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", blk.ID), before, after)
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlock, blk.ID, before, after)
 		if err != nil {
 			return err
 		}
@@ -311,7 +311,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		if err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(fmt.Sprintf("/block/%d", item.Obj.ID), before, nil)
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, before, nil)
 		if err != nil {
 			return err
 		}

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 func TestBuildChanges(t *testing.T) {
@@ -35,7 +37,7 @@ func TestBuildChanges(t *testing.T) {
 		{"unchanged", `{"a":null}`, `{"a":null}`, `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			changes, err := BuildChanges("/block/1", json.RawMessage(tc.before), json.RawMessage(tc.after))
+			changes, err := BuildChanges(meta.EntityTypeBlock, 1, json.RawMessage(tc.before), json.RawMessage(tc.after))
 			require.NoError(t, err)
 			data, err := json.Marshal(changes)
 			require.NoError(t, err)
@@ -55,8 +57,22 @@ func TestBuildChanges(t *testing.T) {
 }
 
 func TestBuildChangesInvalidJSON(t *testing.T) {
-	for _, docs := range [][2]string{{`{`, `{}`}, {`{}`, `{`}} {
-		_, err := BuildChanges("/block/1", json.RawMessage(docs[0]), json.RawMessage(docs[1]))
+	for _, docs := range [][2]string{{`{`, `{}`}, {`{}`, `{`}, {`{`, ""}, {"", `{`}} {
+		_, err := BuildChanges(meta.EntityTypeBlock, 1, json.RawMessage(docs[0]), json.RawMessage(docs[1]))
 		require.Error(t, err)
 	}
+}
+
+func TestBuildChangesEntityValuesAreDecoded(t *testing.T) {
+	snapshot := json.RawMessage(`{"id":9223372036854775807,"values":[null,false,0,""]}`)
+	want := map[string]any{
+		"id":     json.Number("9223372036854775807"),
+		"values": []any{nil, false, json.Number("0"), ""},
+	}
+	added, err := BuildChanges(meta.EntityTypeInfraScope, 9223372036854775807, nil, snapshot)
+	require.NoError(t, err)
+	require.Equal(t, []Change{{Op: "add", Path: "/infra_scope/9223372036854775807", Value: want}}, added)
+	removed, err := BuildChanges(meta.EntityTypeInfraScope, 9223372036854775807, snapshot, nil)
+	require.NoError(t, err)
+	require.Equal(t, []Change{{Op: "remove", Path: "/infra_scope/9223372036854775807", Old: want}}, removed)
 }
