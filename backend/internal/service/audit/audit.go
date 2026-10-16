@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -47,11 +48,9 @@ func (s *Service) ListByScope(
 	}
 	opts = append(opts, repository.WithAuditScope(scopeID))
 	err = s.withUoW(ctx, func(uow UoW) error {
-		scope, err := uow.InfraScopeRepo().GetByID(ctx, scopeID)
-		if err != nil {
-			return err
-		}
-		if err := s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, scope.Obj); err != nil {
+		if err := s.authorizer.RequireScopeConsumer(
+			ctx, uow.PermissionRepo(), caller, infra.InfraScope{ID: scopeID},
+		); err != nil {
 			return err
 		}
 		res, err = list(ctx, uow.AuditRepo(), opts)

@@ -65,6 +65,8 @@ Sortable fields are `id` and `created_at`, with `-` for descending order; the de
 The scope route always limits results to that scope, including entries for deleted blocks.
 It matches `context_type=infra_scope` and `context_id` equal to the scope ID. Workflow entries have infra context
 and are available through the global list.
+Scope access uses the same permission lookup as the scope's block list, without a separate existence check.
+Regular users receive 404 for a missing scope; superusers can list retained entries after scope deletion.
 
 Detail responses add `diff` with `changes` and `secret_changes`, both always arrays.
 `changes` contains JSON Patch operations extended with an `old` value for audit display:
