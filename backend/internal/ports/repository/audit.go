@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type AuditRepository interface {
@@ -15,6 +16,7 @@ type AuditRepository interface {
 
 func WithAuditScope(scopeID int64) QueryOption {
 	return func(qs *QuerySpec) {
-		qs.ComplexFilters.AuditScopeID = &scopeID
+		WithEqFilter("context_id", scopeID)(qs)
+		WithEqFilter("context_type", meta.EntityTypeInfraScope)(qs)
 	}
 }

@@ -245,7 +245,12 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Require().Equal(http.StatusOK, resp.StatusCode)
 		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
 		resp.Body.Close()
-		entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), i+1).Items[0].ID)
+		entries := s.list(
+			s.admin,
+			fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", s.scopeID),
+			i+1,
+		)
+		entry := s.detail(s.consumer, entries.Items[0].ID)
 		s.Equal(domainaudit.ActionExecute, entry.Action)
 		s.NotNil(entry.Diff.Changes)
 		s.Empty(entry.Diff.Changes)
@@ -274,7 +279,8 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
 	resp.Body.Close()
-	entry := s.detail(s.consumer, s.list(s.consumer, s.scopePath(), 3).Items[0].ID)
+	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", s.scopeID), 3)
+	entry := s.detail(s.consumer, entries.Items[0].ID)
 	s.Equal("do_import", entry.Job.Name)
 	s.NotNil(entry.Diff.Changes)
 	s.Empty(entry.Diff.Changes)
@@ -292,21 +298,19 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.check(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.otherScopeID), map[string]any{
 		"import_resources": []map[string]string{{"name": "aws_vpc.other", "id": "vpc-other"}},
 	}), http.StatusOK)
-	history := s.list(s.consumer, s.scopePath(), 4)
-	s.Len(history.Items, 4)
+	history := s.list(s.consumer, s.scopePath(), 1)
+	s.Len(history.Items, 1)
 	for _, item := range history.Items {
-		if item.Object.EntityType == meta.EntityTypeInfraScope {
-			s.Equal(s.scopeID, item.Object.ID)
-		} else {
-			s.Equal(s.scopeID, item.Context.ID)
-		}
+		s.Equal(meta.EntityTypeInfraScope, item.Context.EntityType)
+		s.Equal(s.scopeID, item.Context.ID)
 	}
-	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 2)
-	s.Len(otherHistory.Items, 2)
-	page := s.list(s.consumer, s.scopePath()+"?object_type=infra_scope&size=1", 3)
+	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 1)
+	s.Len(otherHistory.Items, 1)
+	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
 	s.Len(page.Items, 1)
-	s.False(page.LastPage)
+	s.True(page.LastPage)
 	s.list(s.consumer, s.scopePath()+"?context_type=infra_scope", 1)
+	s.list(s.consumer, s.scopePath()+"?context_type=infra", 0)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, s.detail(s.consumer, entry.ID).Job)
