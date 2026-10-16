@@ -104,7 +104,7 @@ func (s *Service) authorizeEntry(ctx context.Context, uow UoW, caller user.User,
 		return meta.NewAuthorizationError("unsupported audit object type")
 	}
 	if errors.Is(err, repository.ErrNotFound) {
-		return s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.TeamIDs...)
+		return s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.OwnerTeams...)
 	}
 	if err != nil {
 		return err

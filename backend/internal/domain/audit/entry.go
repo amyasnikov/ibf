@@ -51,6 +51,6 @@ type Diff struct {
 
 type Entry struct {
 	BriefEntry
-	Diff    Diff    `json:"diff"`
-	TeamIDs []int64 `json:"-"`
+	Diff       Diff    `json:"diff"`
+	OwnerTeams []int64 `json:"-"`
 }

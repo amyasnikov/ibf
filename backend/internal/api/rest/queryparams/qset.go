@@ -93,7 +93,7 @@ type AuditQSet struct {
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
-	s.searchFields = []string{"object_name", "context_name", "actor_name", "workflow", "job_name"}
+	s.searchFields = []string{"object_name", "context_name", "actor_name", "workflow"}
 	return parseAndExtract(s, nil)
 }
 

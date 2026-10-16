@@ -191,10 +191,10 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	blockID := s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
-	var teamIDs []int64
+	var ownerTeams []int64
 	s.Require().
-		NoError(s.Pool.QueryRow(s.Ctx, `SELECT team_ids FROM audit_entries WHERE id = $1`, entry.ID).Scan(&teamIDs))
-	s.ElementsMatch([]int64{s.ownerTeamID, s.consumerTeamID}, teamIDs)
+		NoError(s.Pool.QueryRow(s.Ctx, `SELECT owner_teams FROM audit_entries WHERE id = $1`, entry.ID).Scan(&ownerTeams))
+	s.ElementsMatch([]int64{s.ownerTeamID, s.consumerTeamID}, ownerTeams)
 	s.list(s.owner, s.scopePath(), 1)
 	s.list(s.admin, "/api/v1/auditentries", 2)
 	s.check(s.GetNoAuth("/api/v1/auditentries"), http.StatusUnauthorized)
@@ -253,6 +253,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Empty(entry.Diff.SecretChanges)
 		s.Equal("apply_planned", entry.Workflow)
 		s.Equal(jb.ID, entry.Job.ID)
+		s.Equal(entry.Workflow, entry.Job.Name)
 		s.Equal(s.consumerID, entry.Actor.ID)
 		s.Equal(meta.EntityTypeInfraScope, entry.Object.EntityType)
 		s.Equal(s.scopeID, entry.Object.ID)
@@ -280,7 +281,12 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Empty(entry.Diff.Changes)
 	s.Equal(jb.ID, entry.Job.ID)
 	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.Parameters))
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?action=execute&workflow=do_import&job=%d", jb.ID), 1)
+	filtered := s.list(
+		s.admin,
+		fmt.Sprintf("/api/v1/auditentries?action=execute&workflow=do_import&job=%d&q=do_import", jb.ID),
+		1,
+	)
+	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, filtered.Items[0].Job)
 	s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
 	s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
@@ -304,7 +310,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.list(s.consumer, s.scopePath()+"?context_type=infra_scope", 1)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
-	s.Equal(jb.ID, s.detail(s.consumer, entry.ID).Job.ID)
+	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, s.detail(s.consumer, entry.ID).Job)
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
 	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
@@ -333,7 +339,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"team_ids"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
+	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.BriefEntry]
@@ -348,7 +354,7 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	s.NotContains(string(payload), `"team_ids"`)
+	s.NotContains(string(payload), `"owner_teams"`)
 	var raw struct {
 		Diff struct {
 			Changes []map[string]json.RawMessage `json:"changes"`

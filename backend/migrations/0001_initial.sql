@@ -266,15 +266,14 @@ CREATE TABLE audit_entries (
     object_type VARCHAR(64) NOT NULL,
     object_id BIGINT NOT NULL,
     object_name TEXT NOT NULL,
-    context_type VARCHAR(64),
-    context_id BIGINT,
-    context_name TEXT,
-    action VARCHAR(16) NOT NULL CHECK (action IN ('create', 'update', 'delete', 'execute')),
-    workflow VARCHAR(64),
-    job_id BIGINT,
-    job_name TEXT,
+    context_type VARCHAR(64) NOT NULL,
+    context_id BIGINT NOT NULL,
+    context_name TEXT NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    workflow VARCHAR(64) NOT NULL,
+    job_id BIGINT NOT NULL,
     diff JSONB NOT NULL,
-    team_ids BIGINT[] NOT NULL
+    owner_teams BIGINT[] NOT NULL
 );
 
 CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);

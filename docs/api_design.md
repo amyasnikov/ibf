@@ -56,10 +56,11 @@ Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `dif
 Object/context links have `entity_type`, `id`, and `name`; names are captured when the action occurs.
 Block entries use the block as their object and its scope as context. Workflow entries use the scope as their object,
 the infra as context, action `execute`, and workflow `apply_planned` or `do_import`.
+The job link uses the captured workflow as its name, including after the job is deleted.
 
 Lists use `{total, last_page, items}` and contain metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
 `object`, `context_type`, `context`, `actor`, `action`, `workflow`, and `job`.
-Search covers object/context/actor names, workflow, and job name, never diff content.
+Search covers object/context/actor names and workflow, never diff content.
 Sortable fields are `id` and `created_at`, with `-` for descending order; the default is `created_at DESC`.
 The scope route always limits results to that scope, including entries for deleted blocks.
 It matches the captured scope context for block changes or the scope object for workflow entries.
@@ -97,7 +98,7 @@ Job output, logs, state, and plan digests are excluded.
 Block entries omit `parameters`. Lists expose none of these diff fields and never search their contents.
 
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
-scopes, users, and jobs. Captured reader teams are stored internally as a `team_ids` array and omitted from the API.
+scopes, users, and jobs. Captured reader teams are stored internally as an `owner_teams` array and omitted from the API.
 Existing development databases need a fresh initial migration to pick up the audit table schema.
 
 ## Auth
