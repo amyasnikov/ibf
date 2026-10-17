@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
@@ -15,19 +14,18 @@ import (
 )
 
 func blockSecretChanges(before, after domainblock.Block) []string {
-	names := map[string]bool{}
+	secretNames := map[string]bool{}
 	for _, fields := range [][]domainblock.Field{before.Template.FormFields, after.Template.FormFields} {
 		for _, field := range fields {
 			if domainblock.IsSecretField(field) {
-				names[field.GetName()] = true
+				secretNames[field.GetName()] = true
 			}
 		}
 	}
 	changes := []string{}
-	for name := range names {
+	for name := range secretNames {
 		if !reflect.DeepEqual(before.Values[name], after.Values[name]) {
-			path := strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
-			changes = append(changes, "/values/"+path)
+			changes = append(changes, "/values/"+name)
 		}
 	}
 	slices.Sort(changes)

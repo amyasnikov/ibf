@@ -84,7 +84,8 @@ Both fields accept arbitrary JSON, including objects, arrays, scalars, and expli
 The operation distinguishes an absent property from a property whose value is `null`.
 Paths use JSON Pointer escaping. Arrays use indexed differences, including `/-` for appends.
 
-Patches compare name, scope/template links, status, and sanitized values; unchanged fields are omitted.
+Patches compare name, scope/template links, and sanitized values; unchanged fields are omitted.
+Block status is system-managed and excluded from patches.
 Creation produces exactly one `add` at `/<entity_type>/<id>`, with the sanitized object in `value` and `old: null`.
 Deletion produces exactly one `remove` at the same path, with the sanitized object in `old` and `value: null`.
 Updates produce field-level changes below that object path, such as `/block/123/name` or `/block/123/values/region`.

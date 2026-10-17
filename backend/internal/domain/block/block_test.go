@@ -167,7 +167,6 @@ func TestBlockSnapshot(t *testing.T) {
 		"name": "network-prod_1",
 		"scope": {"id": 3, "name": "prod"},
 		"block_template": {"id": 1, "name": "network"},
-		"status": "applied",
 		"values": {"region": "eu-central-1"}
 	}`, string(data))
 }

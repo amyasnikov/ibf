@@ -141,13 +141,11 @@ func (b Block) Snapshot() any {
 		Name     string         `json:"name"`
 		Scope    meta.Link      `json:"scope"`
 		Template meta.Link      `json:"block_template"`
-		Status   BlockStatus    `json:"status"`
 		Values   map[string]any `json:"values"`
 	}{
 		Name:     b.Name,
 		Scope:    b.Scope.AsLink(),
 		Template: b.Template.AsLink(),
-		Status:   b.Status,
 		Values:   b.GetSafeValues(),
 	}
 }
