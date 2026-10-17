@@ -44,10 +44,11 @@ func recordBlockAudit(
 		diff.SecretChanges[i] = fmt.Sprintf("/block/%d%s", b.ID, path)
 	}
 	return uow.AuditRepo().Create(ctx, domainaudit.Entry{
-		Actor:   caller.AsLink(),
-		Object:  meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: b.ID, Name: b.Name},
-		Context: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
-		Action:  action,
-		Diff:    diff, OwnerTeams: ownerTeams,
+		Actor:      caller.AsLink(),
+		Object:     meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: b.ID, Name: b.Name},
+		Context:    meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: b.Scope.ID, Name: b.Scope.Name},
+		Action:     action,
+		Diff:       &diff,
+		OwnerTeams: ownerTeams,
 	})
 }

@@ -270,9 +270,9 @@ CREATE TABLE audit_entries (
     context_id BIGINT NOT NULL,
     context_name TEXT NOT NULL,
     action VARCHAR(16) NOT NULL,
-    job_name VARCHAR(64) NOT NULL,
-    job_id BIGINT NOT NULL,
-    diff JSONB NOT NULL,
+    job_name VARCHAR(64),
+    job_id BIGINT,
+    details JSONB NOT NULL,
     owner_teams BIGINT[] NOT NULL
 );
 

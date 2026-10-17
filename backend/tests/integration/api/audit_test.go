@@ -67,6 +67,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal(domainaudit.ActionCreate, created.Action)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
+	s.Nil(created.Job)
 	s.Require().Len(created.Diff.Changes, 1)
 	createdChange := s.change(created, objectPath)
 	s.Equal("add", createdChange.Op)
@@ -127,7 +128,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
 
 	var stored string
-	s.Require().NoError(s.Pool.QueryRow(s.Ctx, `SELECT string_agg(diff::text, '') FROM audit_entries`).Scan(&stored))
+	s.Require().NoError(s.Pool.QueryRow(s.Ctx, `SELECT string_agg(details::text, '') FROM audit_entries`).Scan(&stored))
 	s.NotContains(stored, "initial-private")
 	s.NotContains(stored, "replacement-private")
 	for _, entry := range s.list(s.admin, "/api/v1/auditentries", 5).Items {
@@ -247,12 +248,9 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		)
 		entry := s.detail(s.consumer, entries.Items[0].ID)
 		s.Equal(domainaudit.ActionExecute, entry.Action)
-		s.NotNil(entry.Diff.Changes)
-		s.Empty(entry.Diff.Changes)
-		s.NotNil(entry.Diff.SecretChanges)
-		s.Empty(entry.Diff.SecretChanges)
+		s.Nil(entry.Diff)
 		s.Equal(jb.ID, entry.Job.ID)
-		s.Equal("apply_planned", entry.Job.Name)
+		s.Equal("apply_planned", entry.Job.Workflow)
 		s.Equal(s.consumerID, entry.Actor.ID)
 		s.Equal(meta.EntityTypeInfraScope, entry.Object.EntityType)
 		s.Equal(s.scopeID, entry.Object.ID)
@@ -260,9 +258,9 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Equal(s.infraID, entry.Context.ID)
 		s.JSONEq(
 			fmt.Sprintf(`{"plan_job_id":%d,"block_ids":%s}`, planID, mustJSON(blockIDs)),
-			string(entry.Diff.Parameters),
+			string(entry.Job.Arguments),
 		)
-		s.NotContains(string(entry.Diff.Parameters), "digest")
+		s.NotContains(string(entry.Job.Arguments), "digest")
 		s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
 	}
 	resp := s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.scopeID), map[string]any{
@@ -276,17 +274,16 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	resp.Body.Close()
 	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", s.scopeID), 3)
 	entry := s.detail(s.consumer, entries.Items[0].ID)
-	s.Equal("do_import", entry.Job.Name)
-	s.NotNil(entry.Diff.Changes)
-	s.Empty(entry.Diff.Changes)
+	s.Equal("do_import", entry.Job.Workflow)
+	s.Nil(entry.Diff)
 	s.Equal(jb.ID, entry.Job.ID)
-	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Diff.Parameters))
+	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Job.Arguments))
 	filtered := s.list(
 		s.admin,
 		fmt.Sprintf("/api/v1/auditentries?action=execute&workflow=do_import&job=%d&q=do_import", jb.ID),
 		1,
 	)
-	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, filtered.Items[0].Job)
+	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, filtered.Items[0].Job)
 	s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
 	s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
@@ -308,7 +305,10 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.list(s.consumer, s.scopePath()+"?context_type=infra", 0)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
-	s.Equal(meta.Link{ID: jb.ID, Name: "do_import"}, s.detail(s.consumer, entry.ID).Job)
+	s.Equal(
+		&domainaudit.Job{ID: jb.ID, Workflow: "do_import", Arguments: entry.Job.Arguments},
+		s.detail(s.consumer, entry.ID).Job,
+	)
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
 	s.detail(s.consumer, entry.ID)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
@@ -337,7 +337,7 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"parameters"`, `"secret_changes"`, `"workflow"`} {
+	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"arguments"`, `"secret_changes"`} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.BriefEntry]
@@ -353,7 +353,6 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
 	s.NotContains(string(payload), `"owner_teams"`)
-	s.NotContains(string(payload), `"workflow"`)
 	var raw struct {
 		Diff struct {
 			Changes []map[string]json.RawMessage `json:"changes"`
@@ -385,7 +384,7 @@ func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	)
 	s.Require().NoError(err)
 	diff := domainaudit.Diff{Changes: changes, SecretChanges: []string{}}
-	s.exec(`UPDATE audit_entries SET diff = $1 WHERE id = $2`, mustJSON(diff), entry.ID)
+	s.exec(`UPDATE audit_entries SET details = $1 WHERE id = $2`, mustJSON(diff), entry.ID)
 	payload := mustJSON(s.detail(s.consumer, entry.ID).Diff)
 	s.JSONEq(mustJSON(diff), payload)
 	s.Contains(payload, `"old":9223372036854775806`)
@@ -405,7 +404,7 @@ func (s *AuditAPISuite) TestCreatedEntryReadsBackWithJSONNumbers() {
 func (s *AuditAPISuite) TestStoredChangeValuesReadBackAsJSONNumbers() {
 	s.createBlock(s.scopeID, "network")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
-	s.exec(`UPDATE audit_entries SET diff = $1 WHERE id = $2`,
+	s.exec(`UPDATE audit_entries SET details = $1 WHERE id = $2`,
 		`{"changes":[{"op":"replace","path":"/block/1/a","old":{"n":1.5},`+
 			`"value":{"id":9007199254740993,"arr":[2,"s",null],"flag":true}}],"secret_changes":[]}`,
 		entry.ID)

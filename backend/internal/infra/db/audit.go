@@ -24,19 +24,20 @@ const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
 	a.action, a.job_name, a.job_id`
 
 func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
-	diff, err := json.Marshal(entry.Diff)
+	details, err := auditDetails(entry)
 	if err != nil {
 		return err
 	}
+	jobWorkflow, jobID := auditJobColumns(entry.Job)
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
 		(actor_id, actor_name, object_type, object_id, object_name,
 		 context_type, context_id, context_name, action, job_name, job_id,
-		 diff, owner_teams)
+		 details, owner_teams)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
 		 $9, $10, $11, $12, $13)`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
 		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
-		entry.Job.Name, entry.Job.ID, diff, entry.OwnerTeams,
+		jobWorkflow, jobID, details, entry.OwnerTeams,
 	)
 	return err
 }
@@ -73,11 +74,11 @@ func (r *AuditRepository) GetList(
 	defer rows.Close()
 	items := []audit.BriefEntry{}
 	for rows.Next() {
-		var entry audit.BriefEntry
-		if err := rows.Scan(auditBriefDest(&entry)...); err != nil {
+		var row auditBriefRow
+		if err := rows.Scan(row.dest()...); err != nil {
 			return repository.PaginatedList[audit.BriefEntry]{}, err
 		}
-		items = append(items, entry)
+		items = append(items, row.briefEntry())
 	}
 	return repository.PaginatedList[audit.BriefEntry]{
 		Page:     spec.Page,
@@ -87,24 +88,78 @@ func (r *AuditRepository) GetList(
 }
 
 func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {
-	var entry audit.Entry
-	dest := append(auditBriefDest(&entry.BriefEntry), &entry.Diff, &entry.OwnerTeams)
+	var (
+		row        auditBriefRow
+		details    []byte
+		ownerTeams []int64
+	)
 	err := r.db.getExec().QueryRow(ctx,
-		"SELECT "+auditBriefColumns+", a.diff, a.owner_teams FROM audit_entries a WHERE a.id = $1",
+		"SELECT "+auditBriefColumns+", a.details, a.owner_teams FROM audit_entries a WHERE a.id = $1",
 		id,
-	).
-		Scan(dest...)
+	).Scan(append(row.dest(), &details, &ownerTeams)...)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return entry, repository.ErrNotFound
+		return audit.Entry{}, repository.ErrNotFound
 	}
-	return entry, err
+	if err != nil {
+		return audit.Entry{}, err
+	}
+	entry := audit.Entry{BriefEntry: row.briefEntry(), OwnerTeams: ownerTeams}
+	if err := setAuditDetails(&entry, details); err != nil {
+		return audit.Entry{}, err
+	}
+	return entry, nil
 }
 
-func auditBriefDest(entry *audit.BriefEntry) []any {
+type auditBriefRow struct {
+	entry       audit.BriefEntry
+	jobWorkflow *string
+	jobID       *int64
+}
+
+func (row *auditBriefRow) dest() []any {
+	entry := &row.entry
 	return []any{
 		&entry.ID, &entry.CreatedAt, &entry.Actor.ID, &entry.Actor.Name,
 		&entry.Object.EntityType, &entry.Object.ID, &entry.Object.Name,
 		&entry.Context.EntityType, &entry.Context.ID, &entry.Context.Name,
-		&entry.Action, &entry.Job.Name, &entry.Job.ID,
+		&entry.Action, &row.jobWorkflow, &row.jobID,
 	}
+}
+
+func (row *auditBriefRow) briefEntry() audit.BriefEntry {
+	entry := row.entry
+	entry.Job = auditJob(row.jobID, row.jobWorkflow)
+	return entry
+}
+
+func auditJob(jobID *int64, jobWorkflow *string) *audit.Job {
+	if jobID == nil {
+		return nil
+	}
+	return &audit.Job{ID: *jobID, Workflow: *jobWorkflow}
+}
+
+func auditJobColumns(job *audit.Job) (*string, *int64) {
+	if job == nil {
+		return nil, nil
+	}
+	return &job.Workflow, &job.ID
+}
+
+// auditDetails stores job arguments for workflow entries and the diff for all other entries.
+func auditDetails(entry audit.Entry) ([]byte, error) {
+	var value any = entry.Diff
+	if entry.Job != nil {
+		value = entry.Job.Arguments
+	}
+	return json.Marshal(value)
+}
+
+func setAuditDetails(entry *audit.Entry, details []byte) error {
+	if entry.Job != nil {
+		entry.Job.Arguments = details
+		return nil
+	}
+	entry.Diff = &audit.Diff{}
+	return json.Unmarshal(details, entry.Diff)
 }

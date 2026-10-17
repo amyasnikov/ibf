@@ -48,15 +48,15 @@ caused by deleting a parent scope, template, or infra are not audited.
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
 GET /api/v1/auditentries              # superusers only
-GET /api/v1/auditentries/:id          # membership in a recorded reader team; superusers bypass; includes diff
+GET /api/v1/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
 ```
 
-Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, `diff`, and a nullable
-`job` link. Lists omit `diff`.
+Entries contain `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` object with `id`
+and `workflow`.
 Object/context links have `entity_type`, `id`, and `name`; names are captured when the action occurs.
 Block entries use the block as their object and its scope as context. Workflow entries use the scope as their object,
 the infra as context, action `execute`, and job name `apply_planned` or `do_import`.
-The job link preserves its captured name, including after the job is deleted.
+The job's `workflow` is captured with the entry and survives job deletion.
 
 Lists use `{total, last_page, items}` and contain metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
 `object`, `context_type`, `context`, `actor`, `action`, `workflow`, and `job`.
@@ -68,7 +68,7 @@ and are available through the global list.
 Scope access uses the same permission lookup as the scope's block list, without a separate existence check.
 Regular users receive 404 for a missing scope; superusers can list retained entries after scope deletion.
 
-Detail responses add `diff` with `changes` and `secret_changes`, both always arrays.
+Block entry details add `diff` with `changes` and `secret_changes`, both always arrays.
 `changes` contains JSON Patch operations extended with an `old` value for audit display:
 
 ```json
@@ -96,10 +96,10 @@ Related deletions share the target's audit entry.
 Template-marked secrets are removed before comparison. `secret_changes` contains entity-prefixed secret paths,
 without values or hashes. Omitted secrets are preserved and do not produce a change marker.
 
-Workflow entries have empty `changes` and `secret_changes` arrays and a `parameters` object containing plan job
-and block IDs for apply, or import resource names/IDs for import.
+Workflow entries omit `diff`. Their `job.arguments` object contains plan job and block IDs for apply, or import
+resource names/IDs for import.
 Job output, logs, state, and plan digests are excluded.
-Block entries omit `parameters`. Lists expose none of these diff fields and never search their contents.
+Block entries omit `job`. Lists expose neither `diff` nor `job.arguments` and never search their contents.
 
 Writes and scheduling commit atomically with audit entries. Audit history survives deletion of referenced objects,
 scopes, users, and jobs. Captured reader teams are stored internally as an `owner_teams` array and omitted from the API.

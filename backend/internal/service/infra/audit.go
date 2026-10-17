@@ -15,7 +15,7 @@ func recordScopeExecution(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
 	jb job.Job, ownerTeams []int64, parameters any,
 ) error {
-	params, err := json.Marshal(parameters)
+	arguments, err := json.Marshal(parameters)
 	if err != nil {
 		return err
 	}
@@ -23,8 +23,12 @@ func recordScopeExecution(
 		Actor:   caller.AsLink(),
 		Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
 		Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
-		Action:  audit.ActionExecute, Job: jb.AsLink(),
-		Diff:       audit.Diff{Changes: []audit.Change{}, Parameters: params, SecretChanges: []string{}},
+		Action:  audit.ActionExecute,
+		Job: &audit.Job{
+			ID:        jb.ID,
+			Workflow:  string(jb.Workflow),
+			Arguments: arguments,
+		},
 		OwnerTeams: ownerTeams,
 	})
 }

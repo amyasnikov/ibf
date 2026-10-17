@@ -17,6 +17,12 @@ const (
 	ActionExecute AuditAction = "execute"
 )
 
+type Job struct {
+	ID        int64           `json:"id"`
+	Workflow  string          `json:"workflow"`
+	Arguments json.RawMessage `json:"arguments,omitempty" swaggertype:"object"`
+}
+
 type BriefEntry struct {
 	ID        int64           `json:"id"`
 	CreatedAt time.Time       `json:"created_at"`
@@ -24,7 +30,7 @@ type BriefEntry struct {
 	Object    meta.EntityLink `json:"object"`
 	Context   meta.EntityLink `json:"context"`
 	Action    AuditAction     `json:"action"`
-	Job       meta.Link       `json:"job"`
+	Job       *Job            `json:"job,omitempty"`
 }
 
 // Change holds Go values in Old and Value; callers must not pre-encode them as JSON.
@@ -43,13 +49,12 @@ func (c *Change) UnmarshalJSON(data []byte) error {
 }
 
 type Diff struct {
-	Changes       []Change        `json:"changes"`
-	SecretChanges []string        `json:"secret_changes"`
-	Parameters    json.RawMessage `json:"parameters,omitempty" swaggertype:"object"`
+	Changes       []Change `json:"changes"`
+	SecretChanges []string `json:"secret_changes"`
 }
 
 type Entry struct {
 	BriefEntry
-	Diff       Diff    `json:"diff"`
+	Diff       *Diff   `json:"diff,omitempty"`
 	OwnerTeams []int64 `json:"-"`
 }
