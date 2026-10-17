@@ -2,6 +2,7 @@ package block
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -145,6 +146,30 @@ func TestBlockGetSafeValues(t *testing.T) {
 	)
 
 	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.GetSafeValues())
+}
+
+func TestBlockSnapshot(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region"},
+			StringField{Name: "token", Secret: true},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1", "token": "secret"}),
+	)
+	block.Scope = ScopeLink{ID: 3, Name: "prod"}
+	block.Status = BlockStatusApplied
+
+	data, err := json.Marshal(block.Snapshot())
+	assert.NoError(t, err)
+	assert.JSONEq(t, `{
+		"name": "network-prod_1",
+		"scope": {"id": 3, "name": "prod"},
+		"block_template": {"id": 1, "name": "network"},
+		"status": "applied",
+		"values": {"region": "eu-central-1"}
+	}`, string(data))
 }
 
 func TestBlockGetDefinedSecrets(t *testing.T) {
@@ -389,6 +414,32 @@ func TestBlockValidateAfter(t *testing.T) {
 			"values: invalid schema",
 			"$.count: value must be greater than or equal to 2",
 		)
+	})
+
+	t.Run("validator mutations do not change the source values", func(t *testing.T) {
+		t.Parallel()
+
+		source := map[string]any{"region": "eu-central-1", "count": 3.0}
+		block := newValidBlock(
+			withBlockTemplate(newValidTemplate(
+				withTemplateFields(
+					StringField{Name: "region", Mode: FieldModeRequired},
+					NumberField{Name: "count"},
+				),
+				withTemplateValidator(&fakeBlockValidator{
+					mutate: func(repr *filevalidation.BlockRepr) {
+						repr.Values["count"] = 1.0
+					},
+				}),
+			)),
+			withBlockValues(source),
+		)
+
+		err := block.ValidateAfter(context.Background())
+
+		assert.NoError(t, err)
+		assert.Equal(t, 1.0, block.Values["count"])
+		assert.Equal(t, 3.0, source["count"])
 	})
 
 	t.Run("returns template validator errors", func(t *testing.T) {

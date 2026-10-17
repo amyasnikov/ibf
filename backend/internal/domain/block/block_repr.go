@@ -1,6 +1,8 @@
 package block
 
 import (
+	"maps"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
 )
 
@@ -10,6 +12,6 @@ func newBlockRepr(blk Block) filevalidation.BlockRepr {
 		Name:     blk.Name,
 		Template: blk.Template.AsLink(),
 		Scope:    blk.Scope.AsLink(),
-		Values:   blk.Values,
+		Values:   maps.Clone(blk.Values),
 	}
 }

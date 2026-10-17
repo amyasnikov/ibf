@@ -10,31 +10,24 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
-func BuildChanges(entityType meta.EntityType, entityID int64, before, after json.RawMessage) ([]Change, error) {
+// BuildChanges returns the changes between two snapshots. A nil snapshot stands for an absent entity.
+func BuildChanges(entityType meta.EntityType, entityID int64, before, after snapshoter) ([]Change, error) {
 	path := fmt.Sprintf("/%s/%d", entityType, entityID)
+	switch {
+	case before == nil && after == nil:
+		return []Change{}, nil
+	case before == nil:
+		return []Change{{Op: "add", Path: path, Value: after.Snapshot()}}, nil
+	case after == nil:
+		return []Change{{Op: "remove", Path: path, Old: before.Snapshot()}}, nil
+	}
+	// UseNumber keeps large integers exact in the diff values.
 	unmarshal := func(data []byte, value any) error {
 		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.UseNumber()
 		return decoder.Decode(value)
 	}
-	if len(before) == 0 && len(after) == 0 {
-		return []Change{}, nil
-	}
-	if len(before) == 0 {
-		var value any
-		if err := unmarshal(after, &value); err != nil {
-			return nil, err
-		}
-		return []Change{{Op: "add", Path: path, Value: value}}, nil
-	}
-	if len(after) == 0 {
-		var old any
-		if err := unmarshal(before, &old); err != nil {
-			return nil, err
-		}
-		return []Change{{Op: "remove", Path: path, Old: old}}, nil
-	}
-	patch, err := jsondiff.CompareJSON(before, after, jsondiff.UnmarshalFunc(unmarshal))
+	patch, err := jsondiff.Compare(before.Snapshot(), after.Snapshot(), jsondiff.UnmarshalFunc(unmarshal))
 	if err != nil {
 		return nil, err
 	}

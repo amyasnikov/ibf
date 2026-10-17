@@ -13,6 +13,7 @@ import (
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/infra/db"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
 
@@ -377,13 +378,19 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 	return result
 }
 
+type rawSnapshot string
+
+func (s rawSnapshot) Snapshot() any {
+	return json.RawMessage(s)
+}
+
 func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.createBlock(s.scopeID, "network")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
 	changes, err := domainaudit.BuildChanges(
 		entry.Object.EntityType, entry.Object.ID,
-		json.RawMessage(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
-		json.RawMessage(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
+		rawSnapshot(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
+		rawSnapshot(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
 	)
 	s.Require().NoError(err)
 	diff := domainaudit.Diff{Changes: changes, SecretChanges: []string{}}
@@ -394,6 +401,40 @@ func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.Contains(payload, `"value":9223372036854775807`)
 	s.Contains(payload, `"old":null`)
 	s.Contains(payload, `"value":false`)
+}
+
+func (s *AuditAPISuite) TestCreatedEntryReadsBackWithJSONNumbers() {
+	s.createBlock(s.scopeID, "network")
+	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	value := s.entryFromRepo(entry.ID).Diff.Changes[0].Value.(map[string]any)
+	scope := value["scope"].(map[string]any)
+	s.Equal(json.Number(fmt.Sprint(s.scopeID)), scope["id"])
+}
+
+func (s *AuditAPISuite) TestStoredChangeValuesReadBackAsJSONNumbers() {
+	s.createBlock(s.scopeID, "network")
+	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
+	s.exec(`UPDATE audit_entries SET diff = $1 WHERE id = $2`,
+		`{"changes":[{"op":"replace","path":"/block/1/a","old":{"n":1.5},`+
+			`"value":{"id":9007199254740993,"arr":[2,"s",null],"flag":true}}],"secret_changes":[]}`,
+		entry.ID)
+	got := s.entryFromRepo(entry.ID)
+	s.Require().Len(got.Diff.Changes, 1)
+	s.Equal(map[string]any{"n": json.Number("1.5")}, got.Diff.Changes[0].Old)
+	s.Equal(map[string]any{
+		"id":   json.Number("9007199254740993"),
+		"arr":  []any{json.Number("2"), "s", nil},
+		"flag": true,
+	}, got.Diff.Changes[0].Value)
+}
+
+func (s *AuditAPISuite) entryFromRepo(id int64) domainaudit.Entry {
+	conn, err := s.Pool.Acquire(s.Ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+	entry, err := db.NewPgUoW(conn).AuditRepo().GetByID(s.Ctx, id)
+	s.Require().NoError(err)
+	return entry
 }
 
 func (s *AuditAPISuite) change(entry domainaudit.Entry, path string) domainaudit.Change {

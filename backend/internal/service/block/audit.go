@@ -2,7 +2,6 @@ package block
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -14,16 +13,6 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
-
-func blockAuditSnapshot(b domainblock.Block) (json.RawMessage, error) {
-	return json.Marshal(struct {
-		Name     string                  `json:"name"`
-		Scope    meta.Link               `json:"scope"`
-		Template meta.Link               `json:"block_template"`
-		Status   domainblock.BlockStatus `json:"status"`
-		Values   map[string]any          `json:"values"`
-	}{b.Name, b.Scope.AsLink(), b.Template.AsLink(), b.Status, b.GetSafeValues()})
-}
 
 func blockSecretChanges(before, after domainblock.Block) []string {
 	names := map[string]bool{}

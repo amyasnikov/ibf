@@ -193,11 +193,7 @@ func (s *BlockService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		after, err := blockAuditSnapshot(item.Obj)
-		if err != nil {
-			return err
-		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, nil, after)
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, nil, item.Obj)
 		if err != nil {
 			return err
 		}
@@ -228,19 +224,11 @@ func (s *BlockService) Update(
 			return err
 		}
 
-		before, err := blockAuditSnapshot(item.Obj)
-		if err != nil {
-			return err
-		}
 		blk := item.Obj
 		if err := s.updateBlock(ctx, uow, &blk, request); err != nil {
 			return err
 		}
-		after, err := blockAuditSnapshot(blk)
-		if err != nil {
-			return err
-		}
-		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlock, blk.ID, before, after)
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlock, blk.ID, item.Obj, blk)
 		if err != nil {
 			return err
 		}
@@ -307,11 +295,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		); err != nil {
 			return err
 		}
-		before, err := blockAuditSnapshot(item.Obj)
-		if err != nil {
-			return err
-		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, before, nil)
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, item.Obj, nil)
 		if err != nil {
 			return err
 		}
