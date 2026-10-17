@@ -37,6 +37,57 @@ Swagger UI: `/api/v1/swagger/index.html`
   return JSON request paths in `extra.field_errors[].field_name`.
 
 
+## Audit history
+
+Audit history records explicit block create/update/delete and accepted manual planned-apply/import requests, with one
+entry per request. Workflow entries link to their job. Other entity changes, calculations, cancellations, and blocks
+removed with a parent scope, template, or infra are not audited.
+
+```
+GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
+GET /api/v1/auditentries              # superusers only
+GET /api/v1/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
+```
+
+Entries have `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` (`id`, `workflow`).
+Links are `{entity_type, id, name}`, with names captured at action time. Block entries use the block as object and
+its scope as context, with no `job`. Workflow entries use the scope as object, the infra as context, action `execute`,
+and `job.workflow` `apply_planned` or `do_import`. They have no `diff`; `job.arguments` holds plan job and block IDs
+or import resource names and IDs.
+
+Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
+`object`, `context_type`, `context`, `actor`, `action`, `workflow`, and `job`. `q` searches object, context, actor,
+and job names, never diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is
+`created_at DESC`. The scope route matches `context_type=infra_scope` and the scope ID, including deleted blocks, and
+never returns workflow entries. Scope access uses the block-list permissions; regular users get 404 for a missing
+scope, while superusers can list entries retained after scope deletion.
+
+Block entry details add `diff` with `changes` and `secret_changes`, both always arrays:
+
+```json
+{
+  "changes": [{"op": "replace", "path": "/block/123/values/region", "old": "eu", "value": "us"}],
+  "secret_changes": ["/block/123/values/token"]
+}
+```
+
+`changes` holds JSON Patch `add`, `remove`, and `replace` operations in application order, each with `old` and `value`
+(`old` is `null` for add, `value` is `null` for remove). Any JSON is accepted, and an explicit `null` differs from an
+absent property. Paths use JSON Pointer escaping; `/-` appends to arrays.
+
+- Create: one `add` at `/<entity_type>/<id>` with the sanitized object as `value`.
+- Delete: one `remove` at that path with the sanitized object as `old`, plus one per transitive cascade object in the
+  delete preview (`old` is `{entity_type, id, name}`; blockers are excluded). Related deletions share the entry.
+- Update: field-level changes below the object path, such as `/block/123/name`.
+
+Patches compare name, scope/template links, and sanitized values; block status is excluded. Template-marked secrets
+are removed before comparison. `secret_changes` lists entity-prefixed paths without values or hashes, and omitted
+secrets produce no marker.
+
+Writes and scheduling commit atomically with their entries, which survive deletion of referenced objects, scopes,
+users, and jobs. Reader teams are not exposed; detail access requires current membership in any of them, and
+superusers bypass.
+
 ## Auth
 
 ```

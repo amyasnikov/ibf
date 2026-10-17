@@ -258,7 +258,30 @@ CREATE INDEX dynamic_relations_dst_provider_type_id_idx
     ON dynamic_relations (dst_provider_type_id)
     WHERE dst_provider_type_id IS NOT NULL;
 
+CREATE TABLE audit_entries (
+    id BIGSERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    actor_id BIGINT NOT NULL,
+    actor_name TEXT NOT NULL,
+    object_type VARCHAR(64) NOT NULL,
+    object_id BIGINT NOT NULL,
+    object_name TEXT NOT NULL,
+    context_type VARCHAR(64) NOT NULL,
+    context_id BIGINT NOT NULL,
+    context_name TEXT NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    job_name VARCHAR(64),
+    job_id BIGINT,
+    details JSONB NOT NULL,
+    owner_teams BIGINT[] NOT NULL
+);
+
+CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);
+CREATE INDEX audit_entries_context_idx ON audit_entries (context_type, context_id);
+CREATE INDEX audit_entries_object_idx ON audit_entries (object_type, object_id);
+
 -- +goose Down
+DROP TABLE IF EXISTS audit_entries;
 DROP TABLE IF EXISTS api_tokens;
 DROP TABLE IF EXISTS dynamic_relations;
 DROP TABLE IF EXISTS blocks;

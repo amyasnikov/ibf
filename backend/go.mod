@@ -30,6 +30,7 @@ require (
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/testcontainers/testcontainers-go v0.40.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.40.0
+	github.com/wI2L/jsondiff v0.7.1
 	github.com/zclconf/go-cty v1.17.0
 	golang.org/x/crypto v0.47.0
 )

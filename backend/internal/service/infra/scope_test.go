@@ -618,7 +618,7 @@ func TestInfraScopeService_ScheduleCalcDiffPreservesBlockIDs(t *testing.T) {
 	}
 }
 
-func TestScopeJobOwnerTeamsOmitsMissingAndDuplicateConsumer(t *testing.T) {
+func TestScopeAccessTeamsOmitsMissingAndDuplicateConsumer(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
@@ -630,7 +630,7 @@ func TestScopeJobOwnerTeamsOmitsMissingAndDuplicateConsumer(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			teams, err := scopeJobOwnerTeams(
+			teams, err := authz.ScopeAccessTeams(
 				context.Background(),
 				fakeScopeOwnerTeamRepo{ownerTeamID: 10, consumerTeamID: test.consumerID},
 				30,

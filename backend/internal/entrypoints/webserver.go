@@ -21,6 +21,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/infra/worker"
 	"github.com/amyasnikov/infrabuf/internal/ports/api"
 	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
+	"github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/auth"
 	"github.com/amyasnikov/infrabuf/internal/service/authz"
 	svcblock "github.com/amyasnikov/infrabuf/internal/service/block"
@@ -101,6 +102,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	c.addInfras(protected, pool, authorizer)
 	c.addInfraScopes(protected, pool, riverClient, authorizer)
 	c.addSavedFilters(protected, pool, authorizer)
+	c.addAuditEntries(protected, pool, authorizer)
 	c.addProviderTypes(protected, pool, riverClient, authorizer)
 	c.addProviders(protected, pool, authorizer)
 	c.addBlockTemplates(protected, pool, authorizer)
@@ -303,6 +305,13 @@ func (c WebServerConfig) addSavedFilters(
 	})
 	svc := svcsavedfilter.NewService(withReadUoW, withWriteUoW, authorizer)
 	rest.NewSavedFilterController(svc).Register(r)
+}
+
+func (c WebServerConfig) addAuditEntries(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
+	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) audit.UoW {
+		return db.NewPgUoW(conn)
+	})
+	rest.NewAuditController(audit.NewService(read, authorizer)).Register(r)
 }
 
 func (c WebServerConfig) addProviders(

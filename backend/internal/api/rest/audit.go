@@ -1,0 +1,115 @@
+package rest
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+)
+
+type AuditController struct {
+	svc auditService
+}
+
+func NewAuditController(svc auditService) *AuditController {
+	return &AuditController{svc: svc}
+}
+
+// list lists audit metadata for superusers.
+//
+// @Summary List audit entries
+// @Tags auditentries
+// @Produce json
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Metadata search"
+// @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
+// @Param object_type query string false "Object entity type"
+// @Param object query int false "Object ID"
+// @Param context_type query string false "Context entity type"
+// @Param context query int false "Context ID"
+// @Param actor query int false "Actor user ID"
+// @Param action query string false "Action: create, update, delete, execute"
+// @Param workflow query string false "Workflow name"
+// @Param job query int false "Job ID"
+// @Success 200 {object} AuditListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
+// @Router /auditentries [get]
+func (ctrl *AuditController) list(r gin.IRouter) {
+	r.GET("/auditentries", handler(func(c *gin.Context, caller user.User) error {
+		qset := extractQSet(c, caller, &queryparams.AuditQSet{})
+		items, err := ctrl.svc.List(c.Request.Context(), caller, qset)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, items)
+		return nil
+	}))
+}
+
+// listByScope lists audit metadata for scope consumers and infra owners.
+//
+// @Summary List scope audit entries
+// @Tags auditentries
+// @Produce json
+// @Param id path int true "Scope ID"
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Metadata search"
+// @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
+// @Param object_type query string false "Object entity type"
+// @Param object query int false "Object ID"
+// @Param context_type query string false "Context entity type"
+// @Param context query int false "Context ID"
+// @Param actor query int false "Actor user ID"
+// @Param action query string false "Action: create, update, delete, execute"
+// @Param workflow query string false "Workflow name"
+// @Param job query int false "Job ID"
+// @Success 200 {object} AuditListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
+// @Router /scopes/{id}/auditentries [get]
+func (ctrl *AuditController) listByScope(r gin.IRouter) {
+	r.GET("/scopes/:id/auditentries", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
+		qset := extractQSet(c, caller, &queryparams.AuditQSet{})
+		items, err := ctrl.svc.ListByScope(c.Request.Context(), caller, scopeID, qset)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, items)
+		return nil
+	}))
+}
+
+// getByID gets an audit entry with its sanitized diff.
+//
+// @Summary Get audit entry
+// @Tags auditentries
+// @Produce json
+// @Param id path int true "Audit entry ID"
+// @Success 200 {object} AuditEntryResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
+// @Router /auditentries/{id} [get]
+func (ctrl *AuditController) getByID(r gin.IRouter) {
+	r.GET("/auditentries/:id", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
+		item, err := ctrl.svc.GetByID(c.Request.Context(), caller, id)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, item)
+		return nil
+	}))
+}
+
+func (ctrl *AuditController) Register(r gin.IRouter) {
+	ctrl.list(r)
+	ctrl.listByScope(r)
+	ctrl.getByID(r)
+}

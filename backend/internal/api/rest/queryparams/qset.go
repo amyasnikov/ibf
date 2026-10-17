@@ -79,6 +79,24 @@ type ApiTokenQSet struct {
 	Mine     bool   `form:"mine" field:"-"`
 }
 
+type AuditQSet struct {
+	baseQSet
+	Sort        string `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at"`
+	ObjectType  string `form:"object_type"`
+	ObjectID    int64  `form:"object" field:"object_id" binding:"min=0"`
+	ContextType string `form:"context_type"`
+	ContextID   int64  `form:"context" field:"context_id" binding:"min=0"`
+	ActorID     int64  `form:"actor" field:"actor_id" binding:"min=0"`
+	Action      string `form:"action" binding:"omitempty,oneof=create update delete execute"`
+	Workflow    string `form:"workflow" field:"job_name"`
+	JobID       int64  `form:"job" field:"job_id" binding:"min=0"`
+}
+
+func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
+	return parseAndExtract(s, nil)
+}
+
 func (s *ApiTokenQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"name"}
 	opts, err := parseAndExtract(s, nil)

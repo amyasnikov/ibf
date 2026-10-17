@@ -1,0 +1,87 @@
+package audit
+
+import (
+	"context"
+
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
+)
+
+type Service struct {
+	withUoW    withUoW
+	authorizer *authz.Authorizer
+}
+
+func NewService(read withUoW, authorizer *authz.Authorizer) *Service {
+	return &Service{withUoW: read, authorizer: authorizer}
+}
+
+func (s *Service) List(
+	ctx context.Context, caller user.User, qset repository.QueryOptionSet,
+) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
+		return res, err
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	err = s.withUoW(ctx, func(uow UoW) error {
+		res, err = list(ctx, uow.AuditRepo(), opts)
+		return err
+	})
+	return res, err
+}
+
+func (s *Service) ListByScope(
+	ctx context.Context, caller user.User, scopeID int64, qset repository.QueryOptionSet,
+) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append(opts, repository.WithAuditScope(scopeID))
+	err = s.withUoW(ctx, func(uow UoW) error {
+		if err := s.authorizer.RequireScopeConsumer(
+			ctx, uow.PermissionRepo(), caller, infra.InfraScope{ID: scopeID},
+		); err != nil {
+			return err
+		}
+		res, err = list(ctx, uow.AuditRepo(), opts)
+		return err
+	})
+	return res, err
+}
+
+func list(
+	ctx context.Context, repo repository.AuditRepository, opts []repository.QueryOption,
+) (service.ListContainer[domainaudit.BriefEntry], error) {
+	count, err := repo.Count(ctx, opts...)
+	if err != nil {
+		return service.ListContainer[domainaudit.BriefEntry]{}, err
+	}
+	items, err := repo.GetList(ctx, opts...)
+	if err != nil {
+		return service.ListContainer[domainaudit.BriefEntry]{}, err
+	}
+	return service.NewListContainer(count, items.Page, items.PageSize, items.Items), nil
+}
+
+func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res domainaudit.Entry, err error) {
+	err = s.withUoW(ctx, func(uow UoW) error {
+		entry, err := uow.AuditRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.authorizer.RequireAnyTeam(ctx, uow.PermissionRepo(), caller, entry.OwnerTeams...); err != nil {
+			return err
+		}
+		res = entry
+		return nil
+	})
+	return res, err
+}

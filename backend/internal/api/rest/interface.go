@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -22,6 +23,21 @@ import (
 type qSet interface {
 	SetCaller(user.User)
 	UpdateRaw(map[string][]string)
+}
+
+type auditService interface {
+	List(
+		ctx context.Context,
+		caller user.User,
+		qset repository.QueryOptionSet,
+	) (service.ListContainer[domainaudit.BriefEntry], error)
+	ListByScope(
+		ctx context.Context,
+		caller user.User,
+		scopeID int64,
+		qset repository.QueryOptionSet,
+	) (service.ListContainer[domainaudit.BriefEntry], error)
+	GetByID(ctx context.Context, caller user.User, id int64) (domainaudit.Entry, error)
 }
 
 type dataSourceService interface {

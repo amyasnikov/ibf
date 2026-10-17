@@ -8,6 +8,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -192,7 +193,13 @@ func (s *BlockService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		return nil
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, nil, item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
+			Changes: changes, SecretChanges: blockSecretChanges(domainblock.Block{}, item.Obj),
+		})
 	})
 	return res, e
 }
@@ -218,43 +225,52 @@ func (s *BlockService) Update(
 		}
 
 		blk := item.Obj
-		previousStatus := blk.Status
-		changes := []repository.BlockField{}
-		if request.Name != nil && *request.Name != blk.Name {
-			blk.Name = *request.Name
-			changes = append(changes, repository.BlockFieldName)
-		}
-		if request.Values != nil {
-			if changed := blk.UpdateValues(*request.Values); changed {
-				changes = append(changes, repository.BlockFieldValues)
-			}
-		}
-		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("Block", "no changes to update")
-		}
-
-		if err := joblock.RejectInfraScopeLocked(
-			ctx,
-			uow.InfraScopeRepo(),
-			uow.JobRepo(),
-			blk.Scope.ID,
-		); err != nil {
+		if err := s.updateBlock(ctx, uow, &blk, request); err != nil {
 			return err
 		}
-		scope, err := uow.InfraScopeRepo().GetByID(ctx, blk.Scope.ID)
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlock, blk.ID, item.Obj, blk)
 		if err != nil {
 			return err
 		}
-		blk.Scope = scopeLinkFromInfraScope(scope.Obj)
-		if err := s.validate(ctx, uow, scope.Obj.Infra.ID, &blk); err != nil {
-			return err
-		}
-		if previousStatus == domainblock.BlockStatusApplied {
-			blk.Status = domainblock.BlockStatusChanged
-			changes = append(changes, repository.BlockFieldStatus)
-		}
-		return uow.BlockRepo().Update(ctx, scope.Obj.ID, blk, changes...)
+		return recordBlockAudit(ctx, uow, caller, blk, domainaudit.ActionUpdate, domainaudit.Diff{
+			Changes: auditChanges, SecretChanges: blockSecretChanges(item.Obj, blk),
+		})
 	})
+}
+
+func (s *BlockService) updateBlock(
+	ctx context.Context, uow BlockUoW, blk *domainblock.Block, request BlockUpdateRequest,
+) error {
+	previousStatus := blk.Status
+	changes := []repository.BlockField{}
+	if request.Name != nil && *request.Name != blk.Name {
+		blk.Name = *request.Name
+		changes = append(changes, repository.BlockFieldName)
+	}
+	if request.Values != nil {
+		if changed := blk.UpdateValues(*request.Values); changed {
+			changes = append(changes, repository.BlockFieldValues)
+		}
+	}
+	if len(changes) == 0 {
+		return meta.NewEntityValErrorGeneral("Block", "no changes to update")
+	}
+	if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), blk.Scope.ID); err != nil {
+		return err
+	}
+	scope, err := uow.InfraScopeRepo().GetByID(ctx, blk.Scope.ID)
+	if err != nil {
+		return err
+	}
+	blk.Scope = scopeLinkFromInfraScope(scope.Obj)
+	if err := s.validate(ctx, uow, scope.Obj.Infra.ID, blk); err != nil {
+		return err
+	}
+	if previousStatus == domainblock.BlockStatusApplied {
+		blk.Status = domainblock.BlockStatusChanged
+		changes = append(changes, repository.BlockFieldStatus)
+	}
+	return uow.BlockRepo().Update(ctx, scope.Obj.ID, *blk, changes...)
 }
 
 func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -279,6 +295,20 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		); err != nil {
 			return err
 		}
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, item.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
+			Changes: changes, SecretChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
+		}); err != nil {
+			return err
+		}
 		return uow.BlockRepo().Delete(ctx, id)
 	})
 }
@@ -301,21 +331,25 @@ func (s *BlockService) DeletePreview(
 		); err != nil {
 			return err
 		}
-		impact, err := uow.BlockRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeBlock,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *BlockService) deletePreview(
+	ctx context.Context,
+	uow BlockUoW,
+	blk domainblock.Block,
+) (meta.DeletePreview, error) {
+	impact, err := uow.BlockRepo().GetDeletePreview(ctx, blk.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeBlock, ID: blk.ID, Name: blk.Name},
+		impact,
+	), nil
 }
 
 func (s *BlockService) list(

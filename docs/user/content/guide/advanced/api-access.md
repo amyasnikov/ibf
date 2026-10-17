@@ -75,3 +75,27 @@ The worker verifies the plan again before applying; changed plans require a new 
 
 Job detail permissions use the teams recorded when scheduling. A read-only token can inspect an accessible job but
 cannot schedule or cancel it. See [jobs](../../using-infrastructure/jobs/) for status meanings and recovery.
+
+## Audit history
+
+Block creation, updates, and deletion leave audit entries. Accepted import and apply requests each leave one entry
+linked to their job, whether the request targets selected blocks or the whole scope.
+
+Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
+Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
+the default order is newest first by creation time.
+
+Use `GET /api/v1/auditentries/{id}` to inspect changed fields or workflow arguments.
+`diff.changes` contains JSON Patch operations with both `old` and `value` keys.
+Additions use `old: null`; removals use `value: null`; replacements contain the previous and new values.
+Adding or deleting one entity produces one change at `/<entity_type>/<id>`.
+Updates produce field-level changes below that path, such as `/block/123/values/region`.
+Unchanged fields are omitted. Explicit `null` is retained.
+Workflow entries omit `diff` and include scheduling inputs in `job.arguments`.
+The workflow name is available in `job.workflow`.
+Deleting a block also records related deletions from its delete preview in the same audit entry.
+These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
+and `value: null`.
+Detail access requires current membership in any team recorded with the entry; superusers bypass this check.
+History preserves object names even after rename or deletion.
+Secret values are omitted; `secret_changes` identifies changed fields using paths such as `/block/123/values/token`.

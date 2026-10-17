@@ -6,6 +6,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
@@ -306,8 +307,31 @@ func (u fakeBlockUoW) BlockTemplateRepo() repository.BlockTemplateRepository {
 }
 
 func (u fakeBlockUoW) PermissionRepo() repository.PermissionRepository {
+	if u.permissionRepo == nil {
+		return fakeBlockAuditPermissionRepo{}
+	}
 	return u.permissionRepo
 }
+
+type fakeBlockAuditPermissionRepo struct {
+	repository.PermissionRepository
+}
+
+func (fakeBlockAuditPermissionRepo) GetOwnerTeamID(context.Context, meta.EntityType, int64) (int64, error) {
+	return 1, nil
+}
+
+func (fakeBlockAuditPermissionRepo) GetConsumerTeamID(context.Context, meta.EntityType, int64) (int64, error) {
+	return 0, nil
+}
+
+type fakeBlockAuditRepo struct {
+	repository.AuditRepository
+}
+
+func (fakeBlockAuditRepo) Create(context.Context, domainaudit.Entry) error { return nil }
+
+func (fakeBlockUoW) AuditRepo() repository.AuditRepository { return fakeBlockAuditRepo{} }
 
 func (u fakeBlockUoW) ProviderRepo() repository.ProviderRepository {
 	return u.providerRepo
