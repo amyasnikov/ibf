@@ -79,7 +79,8 @@ cannot schedule or cancel it. See [jobs](../../using-infrastructure/jobs/) for s
 ## Audit history
 
 Block creation, updates, and deletion leave audit entries. Accepted import and apply requests each leave one entry
-linked to their job, whether the request targets selected blocks or the whole scope.
+linked to their job, whether the request targets selected blocks or the whole scope. Entries recorded for a scope,
+including its import and apply requests, use that scope as context and appear in the scope history.
 
 Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
 Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;

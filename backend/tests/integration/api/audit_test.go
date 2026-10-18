@@ -256,8 +256,8 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		s.Equal(s.consumerID, entry.Actor.ID)
 		s.Equal(meta.EntityTypeInfraScope, entry.Object.EntityType)
 		s.Equal(s.scopeID, entry.Object.ID)
-		s.Equal(meta.EntityTypeInfra, entry.Context.EntityType)
-		s.Equal(s.infraID, entry.Context.ID)
+		s.Equal(meta.EntityTypeInfraScope, entry.Context.EntityType)
+		s.Equal(s.scopeID, entry.Context.ID)
 		s.JSONEq(
 			fmt.Sprintf(`{"plan_job_id":%d,"block_ids":%s}`, planID, mustJSON(blockIDs)),
 			string(entry.Job.Arguments),
@@ -279,6 +279,8 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Equal("do_import", entry.Job.Workflow)
 	s.Nil(entry.Diff)
 	s.Equal(jb.ID, entry.Job.ID)
+	s.Equal(meta.EntityTypeInfraScope, entry.Context.EntityType)
+	s.Equal(s.scopeID, entry.Context.ID)
 	s.JSONEq(`{"import_resources":[{"name":"aws_vpc.network","id":"vpc-123"}]}`, string(entry.Job.Arguments))
 	filtered := s.list(
 		s.admin,
@@ -292,18 +294,20 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.check(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.otherScopeID), map[string]any{
 		"import_resources": []map[string]string{{"name": "aws_vpc.other", "id": "vpc-other"}},
 	}), http.StatusOK)
-	history := s.list(s.consumer, s.scopePath(), 1)
-	s.Len(history.Items, 1)
+	history := s.list(s.consumer, s.scopePath(), 4)
+	s.Len(history.Items, 4)
 	for _, item := range history.Items {
 		s.Equal(meta.EntityTypeInfraScope, item.Context.EntityType)
 		s.Equal(s.scopeID, item.Context.ID)
 	}
-	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 1)
-	s.Len(otherHistory.Items, 1)
+	executions := s.list(s.consumer, s.scopePath()+"?action=execute&workflow=do_import", 1)
+	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, executions.Items[0].Job)
+	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 2)
+	s.Len(otherHistory.Items, 2)
 	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
 	s.Len(page.Items, 1)
 	s.True(page.LastPage)
-	s.list(s.consumer, s.scopePath()+"?context_type=infra&context=999999", 1)
+	s.list(s.consumer, s.scopePath()+"?context_type=infra&context=999999", 4)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(
@@ -314,7 +318,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.detail(s.consumer, entry.ID)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
 	s.Equal("prod", s.detail(s.consumer, entry.ID).Object.Name)
-	s.Equal("core", s.detail(s.consumer, entry.ID).Context.Name)
+	s.Equal("prod", s.detail(s.consumer, entry.ID).Context.Name)
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
 }
 

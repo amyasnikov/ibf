@@ -190,15 +190,27 @@ type fakeInfraScopeUoW struct {
 	permissionRepo repository.PermissionRepository
 	jobRunner      portsjobrunner.JobRunner
 	jobRepo        repository.JobRepository
+	auditRepo      repository.AuditRepository
 }
 
 type fakeScopeAuditRepo struct {
 	repository.AuditRepository
+	createFunc func(ctx context.Context, entry domainaudit.Entry) error
 }
 
-func (fakeScopeAuditRepo) Create(context.Context, domainaudit.Entry) error { return nil }
+func (f fakeScopeAuditRepo) Create(ctx context.Context, entry domainaudit.Entry) error {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, entry)
+	}
+	return nil
+}
 
-func (fakeInfraScopeUoW) AuditRepo() repository.AuditRepository { return fakeScopeAuditRepo{} }
+func (u fakeInfraScopeUoW) AuditRepo() repository.AuditRepository {
+	if u.auditRepo != nil {
+		return u.auditRepo
+	}
+	return fakeScopeAuditRepo{}
+}
 
 func (u fakeInfraScopeUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeInfraScopeUoW) Commit(ctx context.Context) error   { return nil }

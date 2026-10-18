@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
@@ -686,6 +687,78 @@ func TestInfraScopeService_ScheduleApplyPlanned(t *testing.T) {
 	assert.Equal(t, []int64{10, 20}, args.BlockIDs)
 	assert.Equal(t, int64(42), args.PlanJobID)
 	assert.Equal(t, []byte("digest"), args.Digest)
+}
+
+func TestInfraScopeService_ExecutionAuditUsesScopeContext(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		workflow domainjob.Workflow
+		invoke   func(context.Context, *InfraScopeService) error
+	}{
+		{
+			name:     "apply planned",
+			workflow: domainjob.WorkflowApplyPlanned,
+			invoke: func(ctx context.Context, svc *InfraScopeService) error {
+				_, err := svc.ScheduleApplyPlanned(ctx, infraScopeCaller, 30, 42)
+				return err
+			},
+		},
+		{
+			name:     "do import",
+			workflow: domainjob.WorkflowDoImport,
+			invoke: func(ctx context.Context, svc *InfraScopeService) error {
+				_, err := svc.ScheduleDoImport(ctx, infraScopeCaller, 30, []ImportResource{
+					{Name: "module.app.test_item.main", ID: "one"},
+				})
+				return err
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			now := time.Now().UTC()
+			var recorded []domainaudit.Entry
+			uow := fakeInfraScopeUoW{
+				scopeRepo: fakeInfraScopeRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+						return meta.NewMeta(domaininfra.InfraScope{ID: id, Name: "prod"}, now, now), nil
+					},
+				},
+				jobRunner: fakeJobRunner{
+					runJobFunc: func(ctx context.Context, _ int64, args portsjobrunner.JobArgs) (domainjob.Job, error) {
+						return domainjob.Job{ID: 43, Workflow: test.workflow, Status: domainjob.JobStatusPending}, nil
+					},
+				},
+				jobRepo: fakeInfraScopeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) {
+					return completedDiffJob(42, 30, []int64{10, 20}), nil
+				}},
+				auditRepo: fakeScopeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
+					recorded = append(recorded, entry)
+					return nil
+				}},
+			}
+			svc := NewInfraScopeService(
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeWithInfraScopeUoW(uow, nil),
+				fakeScopeAuthorizer{},
+			)
+
+			require.NoError(t, test.invoke(context.Background(), svc))
+			require.Len(t, recorded, 1)
+			entry := recorded[0]
+			scopeLink := meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: 30, Name: "prod"}
+			assert.Equal(t, domainaudit.ActionExecute, entry.Action)
+			assert.Equal(t, scopeLink, entry.Object)
+			assert.Equal(t, scopeLink, entry.Context)
+			require.NotNil(t, entry.Job)
+			assert.Equal(t, int64(43), entry.Job.ID)
+			assert.Equal(t, string(test.workflow), entry.Job.Workflow)
+		})
+	}
 }
 
 func TestInfraScopeService_ScheduleApplyPlannedRejectsUnauthorized(t *testing.T) {

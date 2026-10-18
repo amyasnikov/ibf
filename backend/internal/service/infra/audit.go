@@ -19,10 +19,12 @@ func recordScopeExecution(
 	if err != nil {
 		return err
 	}
+	// Execution entries use the scope as context so they appear in the scope audit history.
+	scopeLink := meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name}
 	return uow.AuditRepo().Create(ctx, audit.Entry{
 		Actor:   caller.AsLink(),
-		Object:  meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
-		Context: meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: scope.Infra.ID, Name: scope.Infra.Name},
+		Object:  scopeLink,
+		Context: scopeLink,
 		Action:  audit.ActionExecute,
 		Job: &audit.Job{
 			ID:        jb.ID,

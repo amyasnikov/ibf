@@ -51,7 +51,7 @@ GET /api/v1/auditentries/:id          # recorded reader team member; superusers 
 
 Entries have `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` (`id`, `workflow`).
 Links are `{entity_type, id, name}`, with names captured at action time. Block entries use the block as object and
-its scope as context, with no `job`. Workflow entries use the scope as object, the infra as context, action `execute`,
+its scope as context, with no `job`. Workflow entries use the scope as object and context, action `execute`,
 and `job.workflow` `apply_planned` or `do_import`. They have no `diff`; `job.arguments` holds plan job and block IDs
 or import resource names and IDs.
 
@@ -61,9 +61,9 @@ Lists return `{total, last_page, items}` with metadata only. They accept `page`,
 never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is
 `created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after
 and at or before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed`
-error. The scope route fixes the context to the scope ID, including deleted blocks, ignores context parameters, and
-never returns workflow entries. Scope access uses the block-list permissions; regular users get 404 for a missing
-scope, while superusers can list entries retained after scope deletion.
+error. The scope route fixes the context to the scope ID, so block entries and execution entries appear together,
+ignores context parameters, and keeps entries for deleted blocks. Scope access uses the block-list permissions;
+regular users get 404 for a missing scope, while superusers can list entries retained after scope deletion.
 
 Block entry details add `diff` with `changes` and `secret_changes`, both always arrays:
 
