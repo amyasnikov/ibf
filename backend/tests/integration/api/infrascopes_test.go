@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/infra/db"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
@@ -372,11 +373,15 @@ func (s *InfraScopeAPISuite) createScopeViaRepo(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.InfraScopeRepo().Create(ctx, grantedToID, domaininfra.InfraScope{
+	scope := domaininfra.InfraScope{
 		Infra:        domaininfra.Infra{ID: infraID},
 		Name:         name,
 		Deduplicator: deduplicator,
-	})
+	}
+	if grantedToID != nil {
+		scope.GrantedTo = meta.Link{ID: *grantedToID}
+	}
+	created, err := uow.InfraScopeRepo().Create(ctx, scope)
 	s.Require().NoError(err)
 	return created.Obj.ID
 }

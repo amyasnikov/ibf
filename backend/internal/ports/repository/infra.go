@@ -27,12 +27,8 @@ type InfraScopeRepository interface {
 	LockForSchedule(ctx context.Context, id int64) (lockedByJobID *int64, err error)
 	SetLockedByJobID(ctx context.Context, id, jobID int64) error
 	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
-	Create(
-		ctx context.Context,
-		grantedToID *int64,
-		t infra.InfraScope,
-	) (meta.WithMeta[infra.InfraScope], error)
-	Update(ctx context.Context, grantedToID *int64, t infra.InfraScope, fields ...InfraScopeField) error
+	Create(ctx context.Context, t infra.InfraScope) (meta.WithMeta[infra.InfraScope], error)
+	Update(ctx context.Context, t infra.InfraScope, fields ...InfraScopeField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

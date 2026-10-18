@@ -261,7 +261,6 @@ func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID in
 
 func (f fakeInfraScopeRepo) Create(
 	ctx context.Context,
-	grantedToID *int64,
 	t infra.InfraScope,
 ) (meta.WithMeta[infra.InfraScope], error) {
 	panic("Create not implemented")
@@ -269,7 +268,6 @@ func (f fakeInfraScopeRepo) Create(
 
 func (f fakeInfraScopeRepo) Update(
 	ctx context.Context,
-	grantedToID *int64,
 	t infra.InfraScope,
 	fields ...repository.InfraScopeField,
 ) error {

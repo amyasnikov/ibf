@@ -165,7 +165,6 @@ func (s *ApplyService) refreshDiff(
 	err := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
 		if err := uow.InfraScopeRepo().Update(
 			ctx,
-			nil,
 			scope.InfraScope,
 			repository.InfraScopeFieldState,
 		); err != nil {
@@ -183,7 +182,6 @@ func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullI
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
 		return uow.InfraScopeRepo().Update(
 			ctx,
-			nil,
 			scope.InfraScope,
 			repository.InfraScopeFieldState,
 		)

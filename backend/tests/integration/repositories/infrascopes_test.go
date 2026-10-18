@@ -54,9 +54,10 @@ func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		scope := newScope(s.infraID, "prod", "prd")
+		scope.GrantedTo = meta.Link{ID: s.consumerTeamID}
 		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
 
-		created, err := repo.Create(ctx, &s.consumerTeamID, scope)
+		created, err := repo.Create(ctx, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
@@ -76,8 +77,8 @@ func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 		s.Equal(domaininfra.InfraTypeTerraform, got.Obj.Infra.Type)
 		s.Equal(3, got.Obj.Infra.DedupLength)
 		s.False(got.Obj.Infra.DedupIsSuffix)
-		s.Equal(s.consumerTeamID, got.GetLink("GrantedTo").ID)
-		s.Equal("APP", got.GetLink("GrantedTo").Name)
+		s.Equal(s.consumerTeamID, got.Obj.GrantedTo.ID)
+		s.Equal("APP", got.Obj.GrantedTo.Name)
 		s.Require().NotNil(got.Obj.DefaultProvider)
 		s.Equal(providerID, got.Obj.DefaultProvider.ID)
 		s.Equal("aws-main", got.Obj.DefaultProvider.Name)
@@ -88,12 +89,12 @@ func (s *InfraScopeRepositorySuite) TestCreateAndGetByID() {
 func (s *InfraScopeRepositorySuite) TestCreateWithoutGrant() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.True(got.GetLink("GrantedTo").IsEmpty())
+		s.True(got.Obj.GrantedTo.IsEmpty())
 	})
 }
 
@@ -103,7 +104,7 @@ func (s *InfraScopeRepositorySuite) TestGetFullByID() {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		scope := newScope(s.infraID, "prod", "prd")
 		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		created, err := repo.Create(ctx, nil, scope)
+		created, err := repo.Create(ctx, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
@@ -155,8 +156,9 @@ func (s *InfraScopeRepositorySuite) TestListFilterByInfraID() {
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		scope := newScope(s.infraID, "prod", "prd")
+		scope.GrantedTo = meta.Link{ID: s.consumerTeamID}
 		scope.DefaultProvider = &domainprovider.Provider{ID: providerID}
-		_, err := repo.Create(ctx, &s.consumerTeamID, scope)
+		_, err := repo.Create(ctx, scope)
 		s.Require().NoError(err)
 		_, err = s.Pool.Exec(
 			ctx,
@@ -165,9 +167,9 @@ func (s *InfraScopeRepositorySuite) TestListFilterByInfraID() {
 			"prod",
 		)
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, nil, newScope(s.infraID, "dev", "dev"))
+		_, err = repo.Create(ctx, newScope(s.infraID, "dev", "dev"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, nil, newScope(otherInfraID, "other", "oth"))
+		_, err = repo.Create(ctx, newScope(otherInfraID, "other", "oth"))
 		s.Require().NoError(err)
 
 		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
@@ -199,10 +201,10 @@ func (s *InfraScopeRepositorySuite) TestListFilterByInfraID() {
 func (s *InfraScopeRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		_, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		_, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, nil, newScope(s.infraID, "prod", "dev"))
+		_, err = repo.Create(ctx, newScope(s.infraID, "prod", "dev"))
 		s.Require().Error(err)
 		meta.AssertDuplicateFieldError(s.T(), err, "InfraScope", "Name")
 	})
@@ -211,10 +213,10 @@ func (s *InfraScopeRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 func (s *InfraScopeRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		_, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		_, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, nil, newScope(s.infraID, "dev", "prd"))
+		_, err = repo.Create(ctx, newScope(s.infraID, "dev", "prd"))
 		s.Require().Error(err)
 		meta.AssertDuplicateFieldError(s.T(), err, "InfraScope", "Deduplicator")
 	})
@@ -223,45 +225,51 @@ func (s *InfraScopeRepositorySuite) TestCreateDuplicateDeduplicatorInSameInfra()
 func (s *InfraScopeRepositorySuite) TestUpdateClearsGrant() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, &s.consumerTeamID, newScope(s.infraID, "prod", "prd"))
+		scope := newScope(s.infraID, "prod", "prd")
+		scope.GrantedTo = meta.Link{ID: s.consumerTeamID}
+		created, err := repo.Create(ctx, scope)
 		s.Require().NoError(err)
 
-		scope := created.Obj
+		scope = created.Obj
 		scope.Infra.ID = s.infraID
 		scope.Name = "renamed"
-		err = repo.Update(ctx, nil, scope)
+		scope.GrantedTo = meta.EmptyLink
+		err = repo.Update(ctx, scope)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.Equal("renamed", got.Obj.Name)
-		s.True(got.GetLink("GrantedTo").IsEmpty())
+		s.True(got.Obj.GrantedTo.IsEmpty())
 	})
 }
 
 func (s *InfraScopeRepositorySuite) TestUpdateFieldMaskClearsGrantOnly() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, &s.consumerTeamID, newScope(s.infraID, "prod", "prd"))
+		scope := newScope(s.infraID, "prod", "prd")
+		scope.GrantedTo = meta.Link{ID: s.consumerTeamID}
+		created, err := repo.Create(ctx, scope)
 		s.Require().NoError(err)
 
-		scope := created.Obj
+		scope = created.Obj
 		scope.Infra.ID = s.infraID
 		scope.Name = "ignored"
-		err = repo.Update(ctx, nil, scope, repository.InfraScopeFieldGrantedTo)
+		scope.GrantedTo = meta.EmptyLink
+		err = repo.Update(ctx, scope, repository.InfraScopeFieldGrantedTo)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 		s.Equal("prod", got.Obj.Name)
-		s.True(got.GetLink("GrantedTo").IsEmpty())
+		s.True(got.Obj.GrantedTo.IsEmpty())
 	})
 }
 
 func (s *InfraScopeRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		err = repo.Delete(ctx, created.Obj.ID)
@@ -275,7 +283,7 @@ func (s *InfraScopeRepositorySuite) TestDelete() {
 func (s *InfraScopeRepositorySuite) TestEntityJobLockLifecycle() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 
 		lockedBy, err := repo.LockForSchedule(ctx, created.Obj.ID)
@@ -303,7 +311,7 @@ func (s *InfraScopeRepositorySuite) TestEntityJobLockLifecycle() {
 func (s *InfraScopeRepositorySuite) TestClearLockedByJobIDWrongJobIsNoOp() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 		s.Require().NoError(repo.SetLockedByJobID(ctx, created.Obj.ID, s.lockJobID))
 
@@ -321,7 +329,7 @@ func (s *InfraScopeRepositorySuite) TestClearLockedByJobIDWrongJobIsNoOp() {
 func (s *InfraScopeRepositorySuite) TestGetDeletePreviewShowsCascadeBlocks() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
-		created, err := repo.Create(ctx, nil, newScope(s.infraID, "prod", "prd"))
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
 		dataSourceID := s.insertDataSource(ctx)
 		templateID := s.insertBlockTemplate(ctx, dataSourceID)

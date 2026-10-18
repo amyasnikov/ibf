@@ -39,9 +39,9 @@ Swagger UI: `/api/v1/swagger/index.html`
 
 ## Audit history
 
-Audit history records explicit block create/update/delete and accepted manual planned-apply/import requests, with one
-entry per request. Workflow entries link to their job. Other entity changes, calculations, cancellations, and blocks
-removed with a parent scope, template, or infra are not audited.
+Audit history records explicit block and infra-scope create/update/delete and accepted manual planned-apply/import
+requests, with one entry per request. Workflow entries link to their job. Other entity changes, calculations,
+cancellations, and blocks removed with a parent scope, template, or infra are not audited.
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
@@ -51,9 +51,9 @@ GET /api/v1/auditentries/:id          # recorded reader team member; superusers 
 
 Entries have `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` (`id`, `workflow`).
 Links are `{entity_type, id, name}`, with names captured at action time. Block entries use the block as object and
-its scope as context, with no `job`. Workflow entries use the scope as object and context, action `execute`,
-and `job.workflow` `apply_planned` or `do_import`. They have no `diff`; `job.arguments` holds plan job and block IDs
-or import resource names and IDs.
+its scope as context; scope entries use the scope as object and its infra as context. Both have no `job`. Workflow
+entries use the scope as object and context, action `execute`, and `job.workflow` `apply_planned` or `do_import`.
+They have no `diff`; `job.arguments` holds plan job and block IDs or import resource names and IDs.
 
 Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
 `object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. The global list also accepts
@@ -62,10 +62,12 @@ never searches diff content. `sort` takes `id` or `created_at`, with `-` for des
 `created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after
 and at or before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed`
 error. The scope route fixes the context to the scope ID, so block entries and execution entries appear together,
-ignores context parameters, and keeps entries for deleted blocks. Scope access uses the block-list permissions;
+ignores context parameters, and keeps entries for deleted blocks. Scope create/update/delete entries use the infra
+as context, so they are not returned by the scope route and are listed through the global route with
+`context_type=infra`. Scope access uses the block-list permissions;
 regular users get 404 for a missing scope, while superusers can list entries retained after scope deletion.
 
-Block entry details add `diff` with `changes` and `secret_changes`, both always arrays:
+Block and scope entry details add `diff` with `changes` and `secret_changes`, both always arrays:
 
 ```json
 {
@@ -83,9 +85,10 @@ absent property. Paths use JSON Pointer escaping; `/-` appends to arrays.
   delete preview (`old` is `{entity_type, id, name}`; blockers are excluded). Related deletions share the entry.
 - Update: field-level changes below the object path, such as `/block/123/name`.
 
-Patches compare name, scope/template links, and sanitized values; block status is excluded. Template-marked secrets
-are removed before comparison. `secret_changes` lists entity-prefixed paths without values or hashes, and omitted
-secrets produce no marker.
+Patches compare name, scope/template links, and sanitized values; block status is excluded. Scope patches compare
+name, infra and default-provider links, deduplicator, and grant; the machine-managed state is excluded.
+Template-marked secrets are removed before comparison. `secret_changes` lists entity-prefixed paths without values
+or hashes, and omitted secrets produce no marker.
 
 Writes and scheduling commit atomically with their entries, which survive deletion of referenced objects, scopes,
 users, and jobs. Reader teams are not exposed; detail access requires current membership in any of them, and

@@ -9,7 +9,31 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
+
+func recordScopeAudit(
+	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
+	action audit.AuditAction, diff audit.Diff,
+) error {
+	ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), scope.ID)
+	if err != nil {
+		return err
+	}
+	// Scope changes use the owning infra as context so they appear in the infra audit history.
+	return uow.AuditRepo().Create(ctx, audit.Entry{
+		Actor:  caller.AsLink(),
+		Object: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
+		Context: meta.EntityLink{
+			EntityType: meta.EntityTypeInfra,
+			ID:         scope.Infra.ID,
+			Name:       scope.Infra.Name,
+		},
+		Action:     action,
+		Diff:       &diff,
+		OwnerTeams: ownerTeams,
+	})
+}
 
 func recordScopeExecution(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,

@@ -126,24 +126,19 @@ var infraFieldResolver fieldResolver[infraUpdate, repository.InfraField] = field
 	},
 }
 
-type infraScopeUpdate struct {
-	domaininfra.InfraScope
-	GrantedToID *int64
-}
-
-var infraScopeFieldResolver fieldResolver[infraScopeUpdate, repository.InfraScopeField] = fieldResolver[infraScopeUpdate, repository.InfraScopeField]{
-	extractMapping: map[repository.InfraScopeField]func(infraScopeUpdate) (any, error){
-		repository.InfraScopeFieldName: withNilError(func(t infraScopeUpdate) any { return t.Name }),
-		repository.InfraScopeFieldDeduplicator: withNilError(func(t infraScopeUpdate) any {
+var infraScopeFieldResolver fieldResolver[domaininfra.InfraScope, repository.InfraScopeField] = fieldResolver[domaininfra.InfraScope, repository.InfraScopeField]{
+	extractMapping: map[repository.InfraScopeField]func(domaininfra.InfraScope) (any, error){
+		repository.InfraScopeFieldName: withNilError(func(t domaininfra.InfraScope) any { return t.Name }),
+		repository.InfraScopeFieldDeduplicator: withNilError(func(t domaininfra.InfraScope) any {
 			return t.Deduplicator
 		}),
-		repository.InfraScopeFieldGrantedTo: withNilError(func(t infraScopeUpdate) any {
-			return t.GrantedToID
+		repository.InfraScopeFieldGrantedTo: withNilError(func(t domaininfra.InfraScope) any {
+			return linkID(t.GrantedTo)
 		}),
-		repository.InfraScopeFieldDefaultProvider: withNilError(func(t infraScopeUpdate) any {
+		repository.InfraScopeFieldDefaultProvider: withNilError(func(t domaininfra.InfraScope) any {
 			return defaultProviderID(t.DefaultProvider)
 		}),
-		repository.InfraScopeFieldState: withNilError(func(t infraScopeUpdate) any {
+		repository.InfraScopeFieldState: withNilError(func(t domaininfra.InfraScope) any {
 			return valuesBytes(t.State)
 		}),
 	},

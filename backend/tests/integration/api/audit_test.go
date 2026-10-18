@@ -156,6 +156,79 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.list(s.admin, "/api/v1/auditentries?q=prd_renamed", 4)
 }
 
+func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
+	resp := s.PostJSONWithClient(s.owner, "/api/v1/scopes", map[string]any{
+		"infra":        s.infraID,
+		"name":         "audit",
+		"deduplicator": "aud",
+		"granted_to":   s.consumerTeamID,
+	})
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	resp.Body.Close()
+	objectPath := fmt.Sprintf("/infra_scope/%d", created.ID)
+	infraContext := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"}
+	scopeObject := meta.EntityLink{
+		EntityType: meta.EntityTypeInfraScope, ID: created.ID, Name: "audit",
+	}
+
+	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 1)
+	createdEntry := s.detail(s.admin, entries.Items[0].ID)
+	s.Equal(s.ownerID, createdEntry.Actor.ID)
+	s.Equal(domainaudit.ActionCreate, createdEntry.Action)
+	s.Equal(scopeObject, createdEntry.Object)
+	s.Equal(infraContext, createdEntry.Context)
+	s.Require().Len(createdEntry.Diff.Changes, 1)
+	createdChange := s.change(createdEntry, objectPath)
+	s.Equal("add", createdChange.Op)
+	s.Nil(createdChange.Old)
+	s.JSONEq(fmt.Sprintf(`{"name":"audit","infra":{"id":%d,"name":"core"},"deduplicator":"aud",
+		"granted_to":{"id":%d,"name":"CON"},"default_provider":null}`, s.infraID, s.consumerTeamID),
+		mustJSON(createdChange.Value))
+
+	path := fmt.Sprintf("/api/v1/scopes/%d", created.ID)
+	s.check(s.PatchJSONWithClient(s.owner, path, map[string]any{
+		"name": "renamed", "granted_to": nil,
+	}), http.StatusOK)
+	updatedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
+		"/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 2).Items[0].ID)
+	s.Equal(domainaudit.ActionUpdate, updatedEntry.Action)
+	s.Equal(infraContext, updatedEntry.Context)
+	s.Require().Len(updatedEntry.Diff.Changes, 2)
+	s.Equal(
+		domainaudit.Change{
+			Op: "replace", Path: objectPath + "/name", Old: "audit", Value: "renamed",
+		},
+		s.change(updatedEntry, objectPath+"/name"),
+	)
+	s.change(updatedEntry, objectPath+"/granted_to")
+
+	blockID := s.createBlock(created.ID, "child")
+
+	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
+	deletedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
+		"/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 3).Items[0].ID)
+	s.Equal(domainaudit.ActionDelete, deletedEntry.Action)
+	s.Equal(infraContext, deletedEntry.Context)
+	s.Require().Len(deletedEntry.Diff.Changes, 2)
+	deletedChange := s.change(deletedEntry, objectPath)
+	s.Equal("remove", deletedChange.Op)
+	s.Nil(deletedChange.Value)
+	s.JSONEq(fmt.Sprintf(`{"name":"renamed","infra":{"id":%d,"name":"core"},"deduplicator":"aud",
+		"granted_to":null,"default_provider":null}`, s.infraID), mustJSON(deletedChange.Old))
+	cascadeChange := s.change(deletedEntry, fmt.Sprintf("/block/%d", blockID))
+	s.Equal("remove", cascadeChange.Op)
+	s.Nil(cascadeChange.Value)
+	s.JSONEq(mustJSON(meta.EntityLink{
+		EntityType: meta.EntityTypeBlock, ID: blockID, Name: "audchild",
+	}), mustJSON(cascadeChange.Old))
+
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_type=infra&context=%d", s.infraID), 3)
+}
+
 func (s *AuditAPISuite) TestDeleteIncludesRelatedDeletions() {
 	root := s.createBlock(s.scopeID, "root")
 	child := s.createBlock(s.scopeID, "child")
@@ -399,8 +472,8 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 
 type rawSnapshot string
 
-func (s rawSnapshot) Snapshot() any {
-	return json.RawMessage(s)
+func (s rawSnapshot) Snapshot() (any, error) {
+	return json.RawMessage(s), nil
 }
 
 func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {

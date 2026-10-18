@@ -11,8 +11,8 @@ import (
 
 type rawSnapshot string
 
-func (s rawSnapshot) Snapshot() any {
-	return json.RawMessage(s)
+func (s rawSnapshot) Snapshot() (any, error) {
+	return json.RawMessage(s), nil
 }
 
 // snapshotOf maps an empty document to an absent entity.

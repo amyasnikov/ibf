@@ -31,10 +31,9 @@ type fakeInfraScopeRepo struct {
 	clearLockedByJobIDFunc func(ctx context.Context, id, jobID int64) (bool, error)
 	createFunc             func(
 		ctx context.Context,
-		grantedToID *int64,
 		t domaininfra.InfraScope,
 	) (meta.WithMeta[domaininfra.InfraScope], error)
-	updateFunc           func(ctx context.Context, grantedToID *int64, t domaininfra.InfraScope, fields ...repository.InfraScopeField) error
+	updateFunc           func(ctx context.Context, t domaininfra.InfraScope, fields ...repository.InfraScopeField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 }
@@ -108,23 +107,21 @@ func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID in
 
 func (f fakeInfraScopeRepo) Create(
 	ctx context.Context,
-	grantedToID *int64,
 	t domaininfra.InfraScope,
 ) (meta.WithMeta[domaininfra.InfraScope], error) {
 	if f.createFunc != nil {
-		return f.createFunc(ctx, grantedToID, t)
+		return f.createFunc(ctx, t)
 	}
 	panic("Create not implemented")
 }
 
 func (f fakeInfraScopeRepo) Update(
 	ctx context.Context,
-	grantedToID *int64,
 	t domaininfra.InfraScope,
 	fields ...repository.InfraScopeField,
 ) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, grantedToID, t, fields...)
+		return f.updateFunc(ctx, t, fields...)
 	}
 	panic("Update not implemented")
 }

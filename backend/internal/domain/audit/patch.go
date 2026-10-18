@@ -17,9 +17,25 @@ func BuildChanges(entityType meta.EntityType, entityID int64, before, after snap
 	case before == nil && after == nil:
 		return []Change{}, nil
 	case before == nil:
-		return []Change{{Op: "add", Path: path, Value: after.Snapshot()}}, nil
+		value, err := after.Snapshot()
+		if err != nil {
+			return nil, err
+		}
+		return []Change{{Op: "add", Path: path, Value: value}}, nil
 	case after == nil:
-		return []Change{{Op: "remove", Path: path, Old: before.Snapshot()}}, nil
+		old, err := before.Snapshot()
+		if err != nil {
+			return nil, err
+		}
+		return []Change{{Op: "remove", Path: path, Old: old}}, nil
+	}
+	beforeSnapshot, err := before.Snapshot()
+	if err != nil {
+		return nil, err
+	}
+	afterSnapshot, err := after.Snapshot()
+	if err != nil {
+		return nil, err
 	}
 	// UseNumber keeps large integers exact in the diff values.
 	unmarshal := func(data []byte, value any) error {
@@ -27,7 +43,7 @@ func BuildChanges(entityType meta.EntityType, entityID int64, before, after snap
 		decoder.UseNumber()
 		return decoder.Decode(value)
 	}
-	patch, err := jsondiff.Compare(before.Snapshot(), after.Snapshot(), jsondiff.UnmarshalFunc(unmarshal))
+	patch, err := jsondiff.Compare(beforeSnapshot, afterSnapshot, jsondiff.UnmarshalFunc(unmarshal))
 	if err != nil {
 		return nil, err
 	}
