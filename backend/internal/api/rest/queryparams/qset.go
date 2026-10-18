@@ -80,13 +80,11 @@ type ApiTokenQSet struct {
 	Mine     bool   `form:"mine" field:"-"`
 }
 
-type AuditQSet struct {
+type auditCommonQSet struct {
 	baseQSet
 	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at"`
 	ObjectType    string    `form:"object_type"`
 	ObjectID      int64     `form:"object" field:"object_id" binding:"min=0"`
-	ContextType   string    `form:"context_type"`
-	ContextID     int64     `form:"context" field:"context_id" binding:"min=0"`
 	ActorID       int64     `form:"actor" field:"actor_id" binding:"min=0"`
 	Action        string    `form:"action" binding:"omitempty,oneof=create update delete execute"`
 	Workflow      string    `form:"workflow" field:"job_name"`
@@ -95,8 +93,24 @@ type AuditQSet struct {
 	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
 }
 
+type AuditQSet struct {
+	auditCommonQSet
+	ContextType string `form:"context_type"`
+	ContextID   int64  `form:"context" field:"context_id" binding:"min=0"`
+}
+
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
+	return parseAndExtract(s, nil)
+}
+
+// ScopeAuditQSet omits context filters because the scope route fixes the context to one scope.
+type ScopeAuditQSet struct {
+	auditCommonQSet
+}
+
+func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"object_name", "actor_name", "job_name"}
 	return parseAndExtract(s, nil)
 }
 

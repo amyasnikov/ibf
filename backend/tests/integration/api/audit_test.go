@@ -203,7 +203,8 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 		http.StatusForbidden,
 	)
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
-	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 0)
+	// Context is not a scope route filter, so the path scope still bounds the results.
+	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 1)
 
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
 	s.detail(s.consumer, entry.ID)
@@ -302,8 +303,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
 	s.Len(page.Items, 1)
 	s.True(page.LastPage)
-	s.list(s.consumer, s.scopePath()+"?context_type=infra_scope", 1)
-	s.list(s.consumer, s.scopePath()+"?context_type=infra", 0)
+	s.list(s.consumer, s.scopePath()+"?context_type=infra&context=999999", 1)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(

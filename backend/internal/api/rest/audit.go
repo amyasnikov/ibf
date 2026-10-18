@@ -65,8 +65,6 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
 // @Param object_type query string false "Object entity type"
 // @Param object query int false "Object ID"
-// @Param context_type query string false "Context entity type"
-// @Param context query int false "Context ID"
 // @Param actor query int false "Actor user ID"
 // @Param action query string false "Action: create, update, delete, execute"
 // @Param workflow query string false "Workflow name"
@@ -80,7 +78,7 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Router /scopes/{id}/auditentries [get]
 func (ctrl *AuditController) listByScope(r gin.IRouter) {
 	r.GET("/scopes/:id/auditentries", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
-		qset := extractQSet(c, caller, &queryparams.AuditQSet{})
+		qset := extractQSet(c, caller, &queryparams.ScopeAuditQSet{})
 		items, err := ctrl.svc.ListByScope(c.Request.Context(), caller, scopeID, qset)
 		if err != nil {
 			return err

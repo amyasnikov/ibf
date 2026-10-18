@@ -26,25 +26,27 @@ func parseAndExtract(qset qSet, validate func() error) ([]repository.QueryOption
 		}
 	}
 	opts := qset.baseQueryOptions()
-	if err := extractStructValues(&opts, qset); err != nil {
+	if err := extractStructValues(&opts, reflect.ValueOf(qset)); err != nil {
 		return nil, err
 	}
 	return opts, nil
 }
 
-func extractStructValues(opts *[]repository.QueryOption, query any) error {
-	v := reflect.ValueOf(query)
+func extractStructValues(opts *[]repository.QueryOption, v reflect.Value) error {
 	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
 	}
 	if v.Kind() != reflect.Struct {
-		panic(fmt.Sprintf("query must be a struct, got %T", query))
+		panic(fmt.Sprintf("query must be a struct, got %s", v.Kind()))
 	}
 
 	t := v.Type()
 	for i := 0; i < t.NumField(); i++ {
 		sf := t.Field(i)
 		if sf.Anonymous {
+			if err := extractStructValues(opts, v.Field(i)); err != nil {
+				return err
+			}
 			continue
 		}
 		formTag := sf.Tag.Get("form")

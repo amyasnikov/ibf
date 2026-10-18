@@ -138,6 +138,22 @@ func TestAuditQSetCreatedAtFilters(t *testing.T) {
 	}
 }
 
+func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
+	spec := querySpec(t, &ScopeAuditQSet{}, map[string]any{
+		"q": "prod", "sort": "-created_at", "context": 5, "context_type": "infra", "actor": 3,
+	})
+	want := []repository.Filter{{Field: "actor_id", Op: repository.OpEq, Value: int64(3)}}
+	if !reflect.DeepEqual(spec.Filters, want) {
+		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+	}
+	if !slices.Equal(spec.OrderBy, []string{"-created_at"}) {
+		t.Fatalf("order: got %v", spec.OrderBy)
+	}
+	if spec.Search == nil || !slices.Equal(spec.Search.Fields, []string{"object_name", "actor_name", "job_name"}) {
+		t.Fatalf("search: %#v", spec.Search)
+	}
+}
+
 func TestQSetMineUsesCaller(t *testing.T) {
 	for _, tt := range []struct {
 		name string
