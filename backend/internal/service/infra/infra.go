@@ -136,27 +136,27 @@ func (s *InfraService) Update(
 				changes = append(changes, repository.InfraFieldTeamID)
 			}
 		}
-		if request.Name != nil {
+		if request.Name != nil && *request.Name != i.Name {
 			i.Name = *request.Name
 			changes = append(changes, repository.InfraFieldName)
 		}
-		if request.Description != nil {
+		if request.Description != nil && *request.Description != i.Description {
 			i.Description = *request.Description
 			changes = append(changes, repository.InfraFieldDescription)
 		}
-		if request.Executable != nil {
+		if request.Executable != nil && *request.Executable != i.Executable {
 			i.Executable = *request.Executable
 			changes = append(changes, repository.InfraFieldExecutable)
 		}
-		if request.Type != nil {
+		if request.Type != nil && domaininfra.InfraType(*request.Type) != i.Type {
 			i.Type = domaininfra.InfraType(*request.Type)
 			changes = append(changes, repository.InfraFieldType)
 		}
-		if request.DedupIsSuffix != nil {
+		if request.DedupIsSuffix != nil && *request.DedupIsSuffix != i.DedupIsSuffix {
 			i.DedupIsSuffix = *request.DedupIsSuffix
 			changes = append(changes, repository.InfraFieldDedupIsSuffix)
 		}
-		if request.DedupLength != nil {
+		if request.DedupLength != nil && *request.DedupLength != i.DedupLength {
 			i.DedupLength = *request.DedupLength
 			changes = append(changes, repository.InfraFieldDedupLength)
 		}

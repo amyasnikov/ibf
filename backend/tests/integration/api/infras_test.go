@@ -187,6 +187,30 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	s.Equal(s.teamID, got.Team.ID)
 }
 
+func (s *InfraAPISuite) TestUpdateInfraSameValuesRejected() {
+	ctx := context.Background()
+	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	before := s.fetchInfra(id)
+
+	body := infraUpdateRequest{
+		TeamID:        &s.teamID,
+		Name:          &before.Name,
+		Description:   &before.Description,
+		Executable:    &before.Executable,
+		Type:          &before.Type,
+		DedupIsSuffix: &before.DedupIsSuffix,
+		DedupLength:   &before.DedupLength,
+	}
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
+
+	after := s.fetchInfra(id)
+	s.Equal(before.UpdatedAt, after.UpdatedAt)
+}
+
 func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 	body := infraCreateRequest{
 		TeamID:        s.teamID,
