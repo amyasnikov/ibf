@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -119,6 +120,24 @@ func TestQSetPaginationAndFalseFilter(t *testing.T) {
 	}
 }
 
+func TestAuditQSetCreatedAtFilters(t *testing.T) {
+	after, _ := time.Parse(time.RFC3339, "2026-01-01T00:00:00Z")
+	before, _ := time.Parse(time.RFC3339, "2026-02-01T00:00:00Z")
+	spec := querySpec(t, &AuditQSet{}, map[string]any{
+		"created_after": "2026-01-01T00:00:00Z", "created_before": "2026-02-01T00:00:00Z",
+	})
+	want := []repository.Filter{
+		{Field: "created_at", Op: repository.OpGte, Value: after},
+		{Field: "created_at", Op: repository.OpLte, Value: before},
+	}
+	if !reflect.DeepEqual(spec.Filters, want) {
+		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+	}
+	if empty := querySpec(t, &AuditQSet{}, map[string]any{"created_after": ""}); len(empty.Filters) != 0 {
+		t.Fatalf("empty timestamp must not filter: got %#v", empty.Filters)
+	}
+}
+
 func TestQSetMineUsesCaller(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -185,6 +204,7 @@ func TestQSetRejectsInvalidParams(t *testing.T) {
 		{"block status", &BlockQSet{}, map[string]any{"status": "invalid"}},
 		{"number", &InfraScopeQSet{}, map[string]any{"infra": "bad"}},
 		{"boolean", &UserQSet{}, map[string]any{"is_superuser": "bad"}},
+		{"timestamp", &AuditQSet{}, map[string]any{"created_before": "yesterday"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.qset.Update(tt.values)

@@ -6,7 +6,9 @@ const (
 	OpEq     FilterOp = "eq"
 	OpIn     FilterOp = "in"
 	OpGt     FilterOp = "gt"
+	OpGte    FilterOp = "gte"
 	OpLt     FilterOp = "lt"
+	OpLte    FilterOp = "lte"
 	OpPrefix FilterOp = "prefix"
 	OpRegex  FilterOp = "regex"
 )

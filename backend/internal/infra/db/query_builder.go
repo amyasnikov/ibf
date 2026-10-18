@@ -69,8 +69,12 @@ func buildFilterExpr(f repository.Filter) psql.Expression {
 		return psql.Raw("? = ANY(?)", col, f.Value)
 	case repository.OpGt:
 		return col.GT(psql.Arg(f.Value))
+	case repository.OpGte:
+		return col.GTE(psql.Arg(f.Value))
 	case repository.OpLt:
 		return col.LT(psql.Arg(f.Value))
+	case repository.OpLte:
+		return col.LTE(psql.Arg(f.Value))
 	case repository.OpPrefix:
 		return psql.Raw("starts_with(?, ?)", col, f.Value)
 	case repository.OpRegex:

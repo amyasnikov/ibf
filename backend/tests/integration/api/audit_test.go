@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -315,6 +316,30 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Equal("prod", s.detail(s.consumer, entry.ID).Object.Name)
 	s.Equal("core", s.detail(s.consumer, entry.ID).Context.Name)
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+}
+
+func (s *AuditAPISuite) TestCreatedAtRangeFilters() {
+	createdAt := []time.Time{
+		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+	}
+	for i, name := range []string{"first", "second", "third"} {
+		blockID := s.createBlock(s.scopeID, name)
+		s.exec(`UPDATE audit_entries SET created_at = $1 WHERE object_type = 'block' AND object_id = $2`,
+			createdAt[i], blockID)
+	}
+	s.list(s.admin, "/api/v1/auditentries?created_after=2026-01-15T00:00:00Z", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_before=2026-02-15T00:00:00Z", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_after=2026-01-15T00:00:00Z&created_before=2026-02-15T00:00:00Z", 1)
+	// Bounds are inclusive and compared as absolute instants, so +01:00 at 01:00 equals 00:00Z.
+	s.list(s.admin, "/api/v1/auditentries?created_after=2026-02-01T00:00:00Z", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_before=2026-02-01T00:00:00Z", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_after=2026-02-01T01:00:00%2B01:00", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_after=2026-02-01T00:00:00Z&created_before=2026-02-01T00:00:00Z", 1)
+	s.list(s.consumer, s.scopePath()+"?created_after=2026-01-15T00:00:00Z", 2)
+	s.list(s.admin, "/api/v1/auditentries?created_after=", 3)
+	s.check(s.GetWithClient(s.admin, "/api/v1/auditentries?created_after=yesterday"), http.StatusBadRequest)
 }
 
 func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {

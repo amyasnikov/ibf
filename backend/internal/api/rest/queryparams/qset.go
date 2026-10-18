@@ -3,6 +3,7 @@ package queryparams
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -81,15 +82,17 @@ type ApiTokenQSet struct {
 
 type AuditQSet struct {
 	baseQSet
-	Sort        string `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at"`
-	ObjectType  string `form:"object_type"`
-	ObjectID    int64  `form:"object" field:"object_id" binding:"min=0"`
-	ContextType string `form:"context_type"`
-	ContextID   int64  `form:"context" field:"context_id" binding:"min=0"`
-	ActorID     int64  `form:"actor" field:"actor_id" binding:"min=0"`
-	Action      string `form:"action" binding:"omitempty,oneof=create update delete execute"`
-	Workflow    string `form:"workflow" field:"job_name"`
-	JobID       int64  `form:"job" field:"job_id" binding:"min=0"`
+	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at"`
+	ObjectType    string    `form:"object_type"`
+	ObjectID      int64     `form:"object" field:"object_id" binding:"min=0"`
+	ContextType   string    `form:"context_type"`
+	ContextID     int64     `form:"context" field:"context_id" binding:"min=0"`
+	ActorID       int64     `form:"actor" field:"actor_id" binding:"min=0"`
+	Action        string    `form:"action" binding:"omitempty,oneof=create update delete execute"`
+	Workflow      string    `form:"workflow" field:"job_name"`
+	JobID         int64     `form:"job" field:"job_id" binding:"min=0"`
+	CreatedAfter  time.Time `form:"created_after" field:"created_at" op:"gte"`
+	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {

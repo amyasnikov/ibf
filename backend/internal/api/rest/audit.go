@@ -34,6 +34,8 @@ func NewAuditController(svc auditService) *AuditController {
 // @Param action query string false "Action: create, update, delete, execute"
 // @Param workflow query string false "Workflow name"
 // @Param job query int false "Job ID"
+// @Param created_after query string false "Created at or after this RFC 3339 timestamp"
+// @Param created_before query string false "Created at or before this RFC 3339 timestamp"
 // @Success 200 {object} AuditListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
@@ -69,6 +71,8 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Param action query string false "Action: create, update, delete, execute"
 // @Param workflow query string false "Workflow name"
 // @Param job query int false "Job ID"
+// @Param created_after query string false "Created at or after this RFC 3339 timestamp"
+// @Param created_before query string false "Created at or before this RFC 3339 timestamp"
 // @Success 200 {object} AuditListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth

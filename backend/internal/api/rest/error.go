@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gin-gonic/gin"
@@ -80,6 +81,9 @@ func NewApiError(err error) ApiError {
 	}
 	if _, ok := errors.AsType[*strconv.NumError](err); ok {
 		return newError(ErrorKindMalformed, "invalid query parameter", nil)
+	}
+	if _, ok := errors.AsType[*time.ParseError](err); ok {
+		return newError(ErrorKindMalformed, "invalid timestamp", nil)
 	}
 	if validationErrors, ok := errors.AsType[validator.ValidationErrors](err); ok {
 		return bindingValidationApiError(validationErrors)

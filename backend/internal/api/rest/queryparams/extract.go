@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin/binding"
 
@@ -92,7 +93,8 @@ func extractFilter(sf reflect.StructField, fv reflect.Value, formName string) (r
 	} else {
 		op = repository.FilterOp(opTag)
 		switch op {
-		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpLt, repository.OpRegex:
+		case repository.OpEq, repository.OpIn, repository.OpGt, repository.OpGte,
+			repository.OpLt, repository.OpLte, repository.OpRegex:
 		default:
 			return nil, fmt.Errorf("unknown filter op %q for field %q", opTag, formName)
 		}
@@ -129,6 +131,11 @@ func filterValueSet(v reflect.Value) bool {
 			return false
 		}
 		return filterValueSet(v.Elem())
+	case reflect.Struct:
+		if t, ok := v.Interface().(time.Time); ok {
+			return !t.IsZero()
+		}
+		return true
 	default:
 		return true
 	}

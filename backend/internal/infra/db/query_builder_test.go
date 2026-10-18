@@ -70,6 +70,36 @@ func TestApplyFiltersBuildsLiteralPrefix(t *testing.T) {
 	}
 }
 
+func TestApplyFiltersBuildsComparisons(t *testing.T) {
+	spec := repository.NewQuerySpec(
+		repository.WithFilter("created_at", repository.OpGt, 1),
+		repository.WithFilter("created_at", repository.OpGte, 2),
+		repository.WithFilter("created_at", repository.OpLt, 3),
+		repository.WithFilter("created_at", repository.OpLte, 4),
+	)
+	q := psql.Select(
+		sm.Columns(psql.Raw("*")),
+		sm.From("audit_entries AS a"),
+	)
+
+	applyFiltersAndSearch(q, spec, "a")
+
+	sql, args, err := bob.Build(context.Background(), q)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	wantSQL := `("a"."created_at" > $1) AND ("a"."created_at" >= $2) AND ("a"."created_at" < $3) AND ("a"."created_at" <= $4)`
+	if !strings.Contains(sql, wantSQL) {
+		t.Fatalf("SQL\ngot  %s\nwant substring %s", sql, wantSQL)
+	}
+
+	wantArgs := []any{1, 2, 3, 4}
+	if !reflect.DeepEqual(args, wantArgs) {
+		t.Fatalf("args\ngot  %#v\nwant %#v", args, wantArgs)
+	}
+}
+
 func TestApplyFiltersBuildsInAndRegex(t *testing.T) {
 	spec := repository.NewQuerySpec(
 		repository.WithFilter("block_template_id", repository.OpIn, []int64{7, 8}),

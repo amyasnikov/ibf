@@ -56,11 +56,13 @@ and `job.workflow` `apply_planned` or `do_import`. They have no `diff`; `job.arg
 or import resource names and IDs.
 
 Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
-`object`, `context_type`, `context`, `actor`, `action`, `workflow`, and `job`. `q` searches object, context, actor,
-and job names, never diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is
-`created_at DESC`. The scope route matches `context_type=infra_scope` and the scope ID, including deleted blocks, and
-never returns workflow entries. Scope access uses the block-list permissions; regular users get 404 for a missing
-scope, while superusers can list entries retained after scope deletion.
+`object`, `context_type`, `context`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. `q`
+searches object, context, actor, and job names, never diff content. `sort` takes `id` or `created_at`, with `-` for
+descending; the default is `created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and
+match entries created at or after and at or before the given instant, so they bound an inclusive time range. Invalid
+timestamps return a `malformed` error. The scope route matches `context_type=infra_scope` and the scope ID, including
+deleted blocks, and never returns workflow entries. Scope access uses the block-list permissions; regular users get
+404 for a missing scope, while superusers can list entries retained after scope deletion.
 
 Block entry details add `diff` with `changes` and `secret_changes`, both always arrays:
 
