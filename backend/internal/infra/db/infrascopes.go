@@ -164,7 +164,6 @@ func (r *InfraScopeRepository) ClearLockedByJobID(ctx context.Context, id, jobID
 
 func (r *InfraScopeRepository) Create(
 	ctx context.Context,
-	grantedToID *int64,
 	t infra.InfraScope,
 ) (meta.WithMeta[infra.InfraScope], error) {
 	row := r.db.getExec().QueryRow(
@@ -175,7 +174,7 @@ func (r *InfraScopeRepository) Create(
 		t.Infra.ID,
 		t.Name,
 		t.Deduplicator,
-		grantedToID,
+		t.GrantedTo.IDPtr(),
 		defaultProviderID(t.DefaultProvider),
 	)
 	var result meta.WithMeta[infra.InfraScope]
@@ -185,23 +184,18 @@ func (r *InfraScopeRepository) Create(
 		}
 		return result, err
 	}
-	if grantedToID != nil {
-		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID})
-	}
 	return result.WithObj(t), nil
 }
 
 func (r *InfraScopeRepository) Update(
 	ctx context.Context,
-	grantedToID *int64,
 	t infra.InfraScope,
 	fields ...repository.InfraScopeField,
 ) error {
 	if len(fields) == 0 {
 		fields = repository.AllInfraScopeUpdateFields
 	}
-	update := infraScopeUpdate{InfraScope: t, GrantedToID: grantedToID}
-	setSQL, values, err := infraScopeFieldResolver.getSQL(update, fields)
+	setSQL, values, err := infraScopeFieldResolver.getSQL(t, fields)
 	if err != nil {
 		return err
 	}
@@ -437,15 +431,14 @@ func infraScopeMeta(
 		t.DefaultProvider = &provider.Provider{ID: *providerID, Name: name}
 	}
 	t.LockedByJob = lockedByLink(lockedByJobID, lockedWorkflow)
-	result := meta.NewMeta(t, createdAt, updatedAt)
 	if grantedToID != nil {
 		name := ""
 		if grantedToName != nil {
 			name = *grantedToName
 		}
-		result.SetLink("GrantedTo", meta.Link{ID: *grantedToID, Name: name})
+		t.GrantedTo = meta.Link{ID: *grantedToID, Name: name}
 	}
-	return result
+	return meta.NewMeta(t, createdAt, updatedAt)
 }
 
 func defaultProviderID(p *provider.Provider) *int64 {

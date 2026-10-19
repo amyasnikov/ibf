@@ -61,7 +61,6 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -144,7 +143,6 @@ func TestApplyServiceCalcDiffUpdatesOnlyTargetedBlockStatuses(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -189,7 +187,6 @@ func TestApplyServiceDoImportPersistsPartialStateAndMapsResults(t *testing.T) {
 			},
 			updateFunc: func(
 				_ context.Context,
-				_ *int64,
 				scope domaininfra.InfraScope,
 				_ ...repository.InfraScopeField,
 			) error {
@@ -243,7 +240,6 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -301,7 +297,6 @@ func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -372,7 +367,6 @@ func TestApplyServiceApplyPlannedReconcilesAllBlockStatuses(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -417,7 +411,6 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -496,7 +489,6 @@ func TestApplyServiceApplyPlannedPersistsStateAfterPartialFailure(t *testing.T) 
 			},
 			updateFunc: func(
 				_ context.Context,
-				_ *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -548,7 +540,6 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 			},
 			updateFunc: func(
 				_ context.Context,
-				_ *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {

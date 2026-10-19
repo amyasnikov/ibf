@@ -17,12 +17,37 @@ type InfraScope struct {
 	Infra           Infra
 	Deduplicator    string
 	State           json.RawMessage
+	GrantedTo       meta.Link
 	DefaultProvider *provider.Provider
 	LockedByJob     meta.Link
 }
 
 func (t InfraScope) GetID() int64             { return t.ID }
 func (t InfraScope) GetType() meta.EntityType { return meta.EntityTypeInfraScope }
+
+// Snapshot returns the audit representation of the scope without the machine-managed IaC state.
+func (t InfraScope) Snapshot() (any, error) {
+	return struct {
+		Name            string    `json:"name"`
+		Infra           meta.Link `json:"infra"`
+		Deduplicator    string    `json:"deduplicator"`
+		GrantedTo       meta.Link `json:"granted_to"`
+		DefaultProvider meta.Link `json:"default_provider"`
+	}{
+		Name:            t.Name,
+		Infra:           t.Infra.AsLink(),
+		Deduplicator:    t.Deduplicator,
+		GrantedTo:       t.GrantedTo,
+		DefaultProvider: t.defaultProviderLink(),
+	}, nil
+}
+
+func (t InfraScope) defaultProviderLink() meta.Link {
+	if t.DefaultProvider == nil {
+		return meta.EmptyLink
+	}
+	return t.DefaultProvider.AsLink()
+}
 
 func (t *InfraScope) Validate() error {
 	errs := meta.NewEntityValidationError("InfraScope")

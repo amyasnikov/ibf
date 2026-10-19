@@ -11,6 +11,29 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 )
 
+func recordScopeAudit(
+	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
+	action audit.AuditAction, diff audit.Diff,
+) error {
+	ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scope.ID)
+	if err != nil {
+		return err
+	}
+	// Scope changes use the owning infra as context so they appear in the infra audit history.
+	return uow.AuditRepo().Create(ctx, audit.Entry{
+		Actor:  caller.AsLink(),
+		Object: meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: scope.ID, Name: scope.Name},
+		Context: meta.EntityLink{
+			EntityType: meta.EntityTypeInfra,
+			ID:         scope.Infra.ID,
+			Name:       scope.Infra.Name,
+		},
+		Action:     action,
+		Diff:       &diff,
+		OwnerTeams: []int64{ownerTeamID},
+	})
+}
+
 func recordScopeExecution(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
 	jb job.Job, ownerTeams []int64, parameters any,

@@ -1,10 +1,12 @@
 package infra
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -40,6 +42,44 @@ func withScopeDeduplicator(deduplicator string) scopeOption {
 	return func(t *InfraScope) {
 		t.Deduplicator = deduplicator
 	}
+}
+
+func TestInfraScopeSnapshot(t *testing.T) {
+	t.Parallel()
+
+	scope := newValidScope()
+	scope.GrantedTo = meta.Link{ID: 20, Name: "APP"}
+	scope.DefaultProvider = &provider.Provider{ID: 40, Name: "aws-main"}
+
+	snapshot, err := scope.Snapshot()
+	assert.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	assert.NoError(t, err)
+	assert.JSONEq(t, `{
+		"name": "scope-prod_1",
+		"infra": {"id": 1, "name": "core-network"},
+		"deduplicator": "abc",
+		"granted_to": {"id": 20, "name": "APP"},
+		"default_provider": {"id": 40, "name": "aws-main"}
+	}`, string(data))
+}
+
+func TestInfraScopeSnapshotWithoutGrantAndProvider(t *testing.T) {
+	t.Parallel()
+
+	scope := newValidScope()
+
+	snapshot, err := scope.Snapshot()
+	assert.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	assert.NoError(t, err)
+	assert.JSONEq(t, `{
+		"name": "scope-prod_1",
+		"infra": {"id": 1, "name": "core-network"},
+		"deduplicator": "abc",
+		"granted_to": null,
+		"default_provider": null
+	}`, string(data))
 }
 
 func TestInfraScopeValidate(t *testing.T) {

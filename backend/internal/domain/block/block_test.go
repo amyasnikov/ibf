@@ -161,7 +161,9 @@ func TestBlockSnapshot(t *testing.T) {
 	block.Scope = ScopeLink{ID: 3, Name: "prod"}
 	block.Status = BlockStatusApplied
 
-	data, err := json.Marshal(block.Snapshot())
+	snapshot, err := block.Snapshot()
+	assert.NoError(t, err)
+	data, err := json.Marshal(snapshot)
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{
 		"name": "network-prod_1",

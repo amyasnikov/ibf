@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
@@ -98,24 +99,28 @@ func (s *InfraScopeService) Create(
 			Infra:           infraItem.Obj,
 			Name:            request.Name,
 			Deduplicator:    request.Deduplicator,
+			GrantedTo:       grantedTo.AsLink(),
 			DefaultProvider: defaultProvider,
 		}
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		item, err := uow.InfraScopeRepo().Create(ctx, request.GrantedToID, t)
+		item, err := uow.InfraScopeRepo().Create(ctx, t)
 		if err != nil {
 			return err
-		}
-		if grantedToLink := grantedTo.AsLink(); !grantedToLink.IsEmpty() {
-			item.SetLink("GrantedTo", grantedToLink)
 		}
 		res = InfraScopeCreateResponse{
 			ID:    item.Obj.ID,
 			Infra: item.Obj.Infra.AsLink(),
 			Name:  item.Obj.Name,
 		}
-		return nil
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, item.Obj.ID, nil, item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordScopeAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
+			Changes: changes,
+		})
 	})
 	return res, e
 }
@@ -146,18 +151,19 @@ func (s *InfraScopeService) Update(
 			changes = append(changes, repository.InfraScopeFieldDeduplicator)
 		}
 
-		grantedToID := linkIDPtr(item.GetLink("GrantedTo"))
 		if request.GrantedTo.IsSet() {
-			grantedToID = request.GrantedTo.ValuePtr()
+			grantedToID := request.GrantedTo.ValuePtr()
 			if grantedToID != nil && *grantedToID <= 0 {
 				return meta.NewEntityValErrorField("InfraScope", "granted_to", "must be greater than 0")
 			}
-			if _, err := getGrantedToTeam(ctx, uow, grantedToID); err != nil {
+			grantedTo, err := getGrantedToTeam(ctx, uow, grantedToID)
+			if err != nil {
 				return err
 			}
-			if !equalInt64Ptr(grantedToID, linkIDPtr(item.GetLink("GrantedTo"))) {
+			if !equalInt64Ptr(grantedToID, linkIDPtr(item.Obj.GrantedTo)) {
 				changes = append(changes, repository.InfraScopeFieldGrantedTo)
 			}
+			t.GrantedTo = grantedTo.AsLink()
 		}
 		if request.DefaultProvider.IsSet() {
 			defaultProviderChanged, err := updateScopeDefaultProvider(
@@ -182,7 +188,16 @@ func (s *InfraScopeService) Update(
 		if err := t.Validate(); err != nil {
 			return err
 		}
-		return uow.InfraScopeRepo().Update(ctx, grantedToID, t, changes...)
+		if err := uow.InfraScopeRepo().Update(ctx, t, changes...); err != nil {
+			return err
+		}
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, t.ID, item.Obj, t)
+		if err != nil {
+			return err
+		}
+		return recordScopeAudit(ctx, uow, caller, t, domainaudit.ActionUpdate, domainaudit.Diff{
+			Changes: auditChanges,
+		})
 	})
 }
 
@@ -196,6 +211,20 @@ func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int
 			return err
 		}
 		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
+			return err
+		}
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, item.Obj.ID, item.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordScopeAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
+			Changes: changes,
+		}); err != nil {
 			return err
 		}
 		return uow.InfraScopeRepo().Delete(ctx, id)
@@ -215,21 +244,29 @@ func (s *InfraScopeService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.InfraScopeRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeInfraScope,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *InfraScopeService) deletePreview(
+	ctx context.Context,
+	uow InfraScopeUoW,
+	scope domaininfra.InfraScope,
+) (meta.DeletePreview, error) {
+	impact, err := uow.InfraScopeRepo().GetDeletePreview(ctx, scope.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{
+			Entity: meta.EntityTypeInfraScope,
+			ID:     scope.ID,
+			Name:   scope.Name,
+		},
+		impact,
+	), nil
 }
 
 func (s *InfraScopeService) ScheduleCalcDiff(
@@ -522,7 +559,7 @@ func mapInfraScopeBase(item meta.WithMeta[domaininfra.InfraScope]) InfraScopeBri
 	return InfraScopeBrief{
 		ID:              item.Obj.ID,
 		Infra:           item.Obj.Infra.AsLink(),
-		GrantedTo:       item.GetLink("GrantedTo"),
+		GrantedTo:       item.Obj.GrantedTo,
 		DefaultProvider: providerLink(item.Obj.DefaultProvider),
 		Name:            item.Obj.Name,
 		Deduplicator:    item.Obj.Deduplicator,

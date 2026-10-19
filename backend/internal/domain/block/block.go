@@ -136,7 +136,7 @@ func (b Block) GetSafeValues() map[string]any {
 }
 
 // Snapshot returns the audit representation of the block without template-marked secrets.
-func (b Block) Snapshot() any {
+func (b Block) Snapshot() (any, error) {
 	return struct {
 		Name     string         `json:"name"`
 		Scope    meta.Link      `json:"scope"`
@@ -147,7 +147,7 @@ func (b Block) Snapshot() any {
 		Scope:    b.Scope.AsLink(),
 		Template: b.Template.AsLink(),
 		Values:   b.GetSafeValues(),
-	}
+	}, nil
 }
 
 // GetDefinedSecrets returns JSON Pointers to non-null template-marked secrets.

@@ -60,19 +60,15 @@ func TestInfraScopeService_Create(t *testing.T) {
 		scopeRepo: fakeInfraScopeRepo{
 			createFunc: func(
 				ctx context.Context,
-				gotGrantedToID *int64,
 				scope domaininfra.InfraScope,
 			) (meta.WithMeta[domaininfra.InfraScope], error) {
 				assert.Equal(t, int64(10), scope.Infra.ID)
-				assert.NotNil(t, gotGrantedToID)
-				assert.Equal(t, grantedToID, *gotGrantedToID)
+				assert.Equal(t, grantedToID, scope.GrantedTo.ID)
 				assert.NotNil(t, scope.DefaultProvider)
 				assert.Equal(t, defaultProviderID, scope.DefaultProvider.ID)
 				scope.ID = 30
 				created = scope
-				result := meta.NewMeta(scope, now, now)
-				result.SetLink("GrantedTo", meta.Link{ID: grantedToID, Name: "APP"})
-				return result, nil
+				return meta.NewMeta(scope, now, now), nil
 			},
 		},
 	}
@@ -140,6 +136,120 @@ func TestInfraScopeService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T)
 	meta.AssertValidationErrorContains(t, err, "must be 4 characters")
 }
 
+func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var recorded []domainaudit.Entry
+	uow := fakeInfraScopeUoW{
+		infraRepo: fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{
+					ID: id, Name: "core", DedupLength: 3,
+				}, now, now), nil
+			},
+		},
+		scopeRepo: fakeInfraScopeRepo{
+			createFunc: func(
+				ctx context.Context,
+				scope domaininfra.InfraScope,
+			) (meta.WithMeta[domaininfra.InfraScope], error) {
+				scope.ID = 30
+				return meta.NewMeta(scope, now, now), nil
+			},
+		},
+		permissionRepo: fakeScopeOwnerTeamRepo{ownerTeamID: 7, consumerTeamID: 9},
+		auditRepo: fakeScopeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
+			recorded = append(recorded, entry)
+			return nil
+		}},
+	}
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
+	)
+
+	_, err := svc.Create(ctx, infraScopeCaller, InfraScopeCreateRequest{
+		InfraID: 10, Name: "prod", Deduplicator: "prd",
+	})
+	require.NoError(t, err)
+	require.Len(t, recorded, 1)
+	entry := recorded[0]
+	assert.Equal(t, domainaudit.ActionCreate, entry.Action)
+	assert.Equal(t, meta.EntityLink{
+		EntityType: meta.EntityTypeInfraScope, ID: 30, Name: "prod",
+	}, entry.Object)
+	assert.Equal(t, meta.EntityLink{
+		EntityType: meta.EntityTypeInfra, ID: 10, Name: "core",
+	}, entry.Context)
+	assert.Equal(t, []int64{7}, entry.OwnerTeams)
+	require.NotNil(t, entry.Diff)
+	require.Len(t, entry.Diff.Changes, 1)
+	assert.Equal(t, "add", entry.Diff.Changes[0].Op)
+	assert.Equal(t, "/infra_scope/30", entry.Diff.Changes[0].Path)
+}
+
+func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var recorded []domainaudit.Entry
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+				return meta.NewMeta(domaininfra.InfraScope{
+					ID:           id,
+					Name:         "prod",
+					Deduplicator: "prd",
+					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+				}, now, now), nil
+			},
+			updateFunc: func(
+				ctx context.Context,
+				scope domaininfra.InfraScope,
+				fields ...repository.InfraScopeField,
+			) error {
+				return nil
+			},
+			getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+				return meta.NewDeletePreviewImpact(nil, nil), nil
+			},
+			deleteFunc: func(ctx context.Context, id int64) error { return nil },
+		},
+		permissionRepo: fakeScopeOwnerTeamRepo{ownerTeamID: 7, consumerTeamID: 9},
+		auditRepo: fakeScopeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
+			recorded = append(recorded, entry)
+			return nil
+		}},
+	}
+	svc := NewInfraScopeService(
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeWithInfraScopeUoW(uow, nil),
+		fakeScopeAuthorizer{},
+	)
+
+	name := "renamed"
+	require.NoError(t, svc.Update(ctx, infraScopeCaller, 30, InfraScopeUpdateRequest{Name: &name}))
+	require.NoError(t, svc.Delete(ctx, infraScopeCaller, 30))
+
+	require.Len(t, recorded, 2)
+	infraContext := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: 10, Name: "core"}
+	for _, entry := range recorded {
+		assert.Equal(t, infraContext, entry.Context)
+		assert.Equal(t, meta.EntityTypeInfraScope, entry.Object.EntityType)
+		assert.Equal(t, int64(30), entry.Object.ID)
+		assert.Equal(t, []int64{7}, entry.OwnerTeams)
+	}
+	assert.Equal(t, domainaudit.ActionUpdate, recorded[0].Action)
+	require.NotNil(t, recorded[0].Diff)
+	require.Len(t, recorded[0].Diff.Changes, 1)
+	assert.Equal(t, "/infra_scope/30/name", recorded[0].Diff.Changes[0].Path)
+	assert.Equal(t, domainaudit.ActionDelete, recorded[1].Action)
+}
+
 func TestInfraScopeService_List(t *testing.T) {
 	t.Parallel()
 
@@ -150,9 +260,9 @@ func TestInfraScopeService_List(t *testing.T) {
 		Name:         "prod",
 		Deduplicator: "prd",
 		Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
+		GrantedTo:    meta.Link{ID: 20, Name: "APP"},
 		State:        json.RawMessage(`{"serial":1}`),
 	}, now, now)
-	item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
 	uow := fakeInfraScopeUoW{
 		scopeRepo: fakeInfraScopeRepo{
 			countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
@@ -239,22 +349,20 @@ func TestInfraScopeService_UpdateClearsGrant(t *testing.T) {
 	uow := fakeInfraScopeUoW{
 		scopeRepo: fakeInfraScopeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
-				item := meta.NewMeta(domaininfra.InfraScope{
+				return meta.NewMeta(domaininfra.InfraScope{
 					ID:           id,
 					Name:         "prod",
 					Deduplicator: "prd",
 					Infra:        domaininfra.Infra{ID: 10, Name: "core", DedupLength: 3},
-				}, now, now)
-				item.SetLink("GrantedTo", meta.Link{ID: 20, Name: "APP"})
-				return item, nil
+					GrantedTo:    meta.Link{ID: 20, Name: "APP"},
+				}, now, now), nil
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
-				gotGrantedToID = grantedToID
+				gotGrantedToID = linkIDPtr(scope.GrantedTo)
 				updatedFields = fields
 				return nil
 			},
@@ -294,7 +402,6 @@ func TestInfraScopeService_UpdateSetsDefaultProvider(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -346,7 +453,6 @@ func TestInfraScopeService_UpdateClearsDefaultProvider(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -389,7 +495,6 @@ func TestInfraScopeService_UpdateRejectsDefaultProviderFromAnotherInfra(t *testi
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
@@ -466,7 +571,6 @@ func TestInfraScopeService_UpdateRejectsLockedScope(t *testing.T) {
 			},
 			updateFunc: func(
 				ctx context.Context,
-				grantedToID *int64,
 				scope domaininfra.InfraScope,
 				fields ...repository.InfraScopeField,
 			) error {
