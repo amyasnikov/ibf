@@ -146,7 +146,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.list(
 		s.admin,
 		fmt.Sprintf(
-			"/api/v1/auditentries?action=delete&object=%d&actor=%d&context=%d&object_type=block&context_type=infra_scope",
+			"/api/v1/auditentries?action=delete&object=%d&actor=%d&context_scope=%d&object_type=block",
 			blockID,
 			s.ownerID,
 			s.scopeID,
@@ -226,7 +226,9 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 		EntityType: meta.EntityTypeBlock, ID: blockID, Name: "audchild",
 	}), mustJSON(cascadeChange.Old))
 
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_type=infra&context=%d", s.infraID), 3)
+	// The child block entry links the infra as an ancestor of its scope context.
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 4)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", created.ID), 0)
 }
 
 func (s *AuditAPISuite) TestInfraCUDRecordsTeamsAndCascade() {
@@ -307,7 +309,7 @@ func (s *AuditAPISuite) TestBlockTemplateCUDUsesInfraContext() {
 	s.Equal(domainaudit.ActionDelete, deleted.Action)
 	s.Equal(infraContext, deleted.Context)
 	s.Equal("remove", s.change(deleted, objectPath).Op)
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_type=infra&context=%d", s.infraID), 3)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 3)
 }
 
 func (s *AuditAPISuite) TestProviderCUDHidesSecrets() {
@@ -428,7 +430,7 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	)
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
 	// Context is not a scope route filter, so the path scope still bounds the results.
-	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 1)
+	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?context_scope=%d&scope_id=%d", s.otherScopeID, s.otherScopeID), 1)
 
 	s.exec(`UPDATE infra_scopes SET granted_to = NULL WHERE id = $1`, s.scopeID)
 	s.detail(s.consumer, entry.ID)
@@ -439,11 +441,13 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	s.exec(`INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)`, s.consumerID, s.consumerTeamID)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
 	s.check(s.GetWithClient(s.consumer, s.scopePath()), http.StatusNotFound)
-	s.list(s.admin, s.scopePath(), 2)
+	// Deleting the scope clears its link, so its history is listed by object instead of by scope.
+	s.list(s.admin, s.scopePath(), 0)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=block&object=%d", blockID), 2)
 	s.exec(`DELETE FROM users WHERE id = $1`, s.ownerID)
 	got := s.detail(s.consumer, entry.ID)
 	s.Equal("owner", got.Actor.Name)
-	s.Equal("prod", got.Context.Name)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"}, got.Context)
 	s.detail(s.admin, entry.ID)
 	s.check(s.GetWithClient(s.admin, "/api/v1/auditentries/999999"), http.StatusNotFound)
 }
@@ -531,7 +535,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
 	s.Len(page.Items, 1)
 	s.True(page.LastPage)
-	s.list(s.consumer, s.scopePath()+"?context_type=infra&context=999999", 4)
+	s.list(s.consumer, s.scopePath()+"?context_infra=999999", 4)
 	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(
@@ -542,8 +546,55 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.detail(s.consumer, entry.ID)
 	s.exec(`DELETE FROM infra_scopes WHERE id = $1`, s.scopeID)
 	s.Equal("prod", s.detail(s.consumer, entry.ID).Object.Name)
-	s.Equal("prod", s.detail(s.consumer, entry.ID).Context.Name)
+	s.Equal(
+		meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"},
+		s.detail(s.consumer, entry.ID).Context,
+	)
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
+}
+
+func (s *AuditAPISuite) TestContextLinksAndCurrentNames() {
+	s.createBlock(s.scopeID, "net")
+	blockEntry := s.list(s.admin, s.scopePath(), 1).Items[0]
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", s.scopeID), 1)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 1)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 1)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.consumerTeamID), 0)
+
+	s.check(s.PatchJSONWithClient(s.owner, fmt.Sprintf("/api/v1/infras/%d", s.infraID), map[string]any{
+		"name": "renamed", "executable": "/usr/bin/terraform",
+	}), http.StatusOK)
+	infraEntry := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra&object=%d", s.infraID), 1).Items[0]
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", s.scopeID), 1)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 2)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 2)
+
+	s.exec(`UPDATE infras SET name = 'current' WHERE id = $1`, s.infraID)
+	s.exec(`UPDATE infra_scopes SET name = 'staging' WHERE id = $1`, s.scopeID)
+	infraLink := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "current"}
+	got := s.detail(s.admin, infraEntry.ID)
+	s.Equal(infraLink, got.Object)
+	s.Equal(infraLink, got.Context)
+	s.Equal(
+		meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "staging"},
+		s.detail(s.admin, blockEntry.ID).Context,
+	)
+	s.Equal(blockEntry.ID, s.list(s.admin, "/api/v1/auditentries?q=staging", 1).Items[0].ID)
+	s.list(s.admin, "/api/v1/auditentries?q=current", 1)
+
+	s.exec(`DELETE FROM infras WHERE id = $1`, s.infraID)
+	teamLink := meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}
+	got = s.detail(s.admin, infraEntry.ID)
+	s.Equal("renamed", got.Object.Name)
+	s.Equal(teamLink, got.Context)
+	s.Equal(teamLink, s.detail(s.admin, blockEntry.ID).Context)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 0)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 2)
+
+	s.exec(`DELETE FROM teams WHERE id = $1`, s.ownerTeamID)
+	s.Equal(meta.EntityLink{Name: "renamed"}, s.detail(s.admin, infraEntry.ID).Context)
+	s.Equal(meta.EntityLink{Name: "prod"}, s.detail(s.admin, blockEntry.ID).Context)
+	s.list(s.admin, "/api/v1/auditentries", 2)
 }
 
 func (s *AuditAPISuite) TestCreatedAtRangeFilters() {

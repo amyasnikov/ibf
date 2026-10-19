@@ -95,8 +95,9 @@ type auditCommonQSet struct {
 
 type AuditQSet struct {
 	auditCommonQSet
-	ContextType string `form:"context_type"`
-	ContextID   int64  `form:"context" field:"context_id" binding:"min=0"`
+	ContextScope int64 `form:"context_scope" binding:"min=0"`
+	ContextInfra int64 `form:"context_infra" binding:"min=0"`
+	ContextTeam  int64 `form:"context_team" binding:"min=0"`
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
