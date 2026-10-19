@@ -92,7 +92,8 @@ or hashes, and omitted secrets produce no marker.
 
 Writes and scheduling commit atomically with their entries, which survive deletion of referenced objects, scopes,
 users, and jobs. Reader teams are not exposed; detail access requires current membership in any of them, and
-superusers bypass.
+superusers bypass. Block entries are readable by the scope owner and consumer teams; scope entries are readable by
+the infra owner team only.
 
 ## Auth
 

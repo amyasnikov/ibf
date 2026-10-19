@@ -34,6 +34,13 @@ func (l *Link) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*alias)(l))
 }
 
+func (l Link) IDPtr() *int64 {
+	if l.ID == 0 {
+		return nil
+	}
+	return &l.ID
+}
+
 type EntityLink struct {
 	EntityType EntityType `json:"entity_type"`
 	ID         int64      `json:"id"`

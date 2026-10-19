@@ -174,7 +174,7 @@ func (r *InfraScopeRepository) Create(
 		t.Infra.ID,
 		t.Name,
 		t.Deduplicator,
-		linkID(t.GrantedTo),
+		t.GrantedTo.IDPtr(),
 		defaultProviderID(t.DefaultProvider),
 	)
 	var result meta.WithMeta[infra.InfraScope]
@@ -446,14 +446,6 @@ func defaultProviderID(p *provider.Provider) *int64 {
 		return nil
 	}
 	id := p.ID
-	return &id
-}
-
-func linkID(link meta.Link) *int64 {
-	if link.ID == 0 {
-		return nil
-	}
-	id := link.ID
 	return &id
 }
 

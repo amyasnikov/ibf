@@ -133,7 +133,7 @@ var infraScopeFieldResolver fieldResolver[domaininfra.InfraScope, repository.Inf
 			return t.Deduplicator
 		}),
 		repository.InfraScopeFieldGrantedTo: withNilError(func(t domaininfra.InfraScope) any {
-			return linkID(t.GrantedTo)
+			return t.GrantedTo.IDPtr()
 		}),
 		repository.InfraScopeFieldDefaultProvider: withNilError(func(t domaininfra.InfraScope) any {
 			return defaultProviderID(t.DefaultProvider)

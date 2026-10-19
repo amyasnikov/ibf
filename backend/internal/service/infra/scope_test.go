@@ -159,6 +159,7 @@ func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
 				return meta.NewMeta(scope, now, now), nil
 			},
 		},
+		permissionRepo: fakeScopeOwnerTeamRepo{ownerTeamID: 7, consumerTeamID: 9},
 		auditRepo: fakeScopeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
 			recorded = append(recorded, entry)
 			return nil
@@ -183,6 +184,7 @@ func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
 	assert.Equal(t, meta.EntityLink{
 		EntityType: meta.EntityTypeInfra, ID: 10, Name: "core",
 	}, entry.Context)
+	assert.Equal(t, []int64{7}, entry.OwnerTeams)
 	require.NotNil(t, entry.Diff)
 	require.Len(t, entry.Diff.Changes, 1)
 	assert.Equal(t, "add", entry.Diff.Changes[0].Op)
@@ -217,6 +219,7 @@ func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing
 			},
 			deleteFunc: func(ctx context.Context, id int64) error { return nil },
 		},
+		permissionRepo: fakeScopeOwnerTeamRepo{ownerTeamID: 7, consumerTeamID: 9},
 		auditRepo: fakeScopeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
 			recorded = append(recorded, entry)
 			return nil
@@ -238,6 +241,7 @@ func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing
 		assert.Equal(t, infraContext, entry.Context)
 		assert.Equal(t, meta.EntityTypeInfraScope, entry.Object.EntityType)
 		assert.Equal(t, int64(30), entry.Object.ID)
+		assert.Equal(t, []int64{7}, entry.OwnerTeams)
 	}
 	assert.Equal(t, domainaudit.ActionUpdate, recorded[0].Action)
 	require.NotNil(t, recorded[0].Diff)

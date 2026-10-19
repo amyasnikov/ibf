@@ -9,14 +9,13 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 func recordScopeAudit(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
 	action audit.AuditAction, diff audit.Diff,
 ) error {
-	ownerTeams, err := authz.ScopeAccessTeams(ctx, uow.PermissionRepo(), scope.ID)
+	ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeInfraScope, scope.ID)
 	if err != nil {
 		return err
 	}
@@ -31,7 +30,7 @@ func recordScopeAudit(
 		},
 		Action:     action,
 		Diff:       &diff,
-		OwnerTeams: ownerTeams,
+		OwnerTeams: []int64{ownerTeamID},
 	})
 }
 
