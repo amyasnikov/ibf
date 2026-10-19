@@ -124,37 +124,33 @@ func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[
 
 func (r *InfraRepository) Create(
 	ctx context.Context,
-	teamID int64,
 	i infra.Infra,
 ) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
 		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix, dedup_length)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id, created_at, updated_at`,
-		teamID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
+		i.Team.ID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
 	)
 	var metaInfra meta.WithMeta[infra.Infra]
 	if err := row.Scan(&i.ID, &metaInfra.CreatedAt, &metaInfra.UpdatedAt); err != nil {
-		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
+		if dupErr := mapInfraDuplicate(err, i); dupErr != nil {
 			return metaInfra, dupErr
 		}
 		return metaInfra, err
 	}
-	metaInfra.SetLink("Team", meta.Link{ID: teamID})
 	return metaInfra.WithObj(i), nil
 }
 
 func (r *InfraRepository) Update(
 	ctx context.Context,
-	teamID int64,
 	i infra.Infra,
 	fields ...repository.InfraField,
 ) error {
 	if len(fields) == 0 {
 		fields = repository.AllInfraUpdateFields
 	}
-	update := infraUpdate{Infra: i, TeamID: teamID}
-	setSQL, values, err := infraFieldResolver.getSQL(update, fields)
+	setSQL, values, err := infraFieldResolver.getSQL(i, fields)
 	if err != nil {
 		return err
 	}
@@ -165,7 +161,7 @@ func (r *InfraRepository) Update(
 		values...,
 	)
 	if err != nil {
-		if dupErr := mapInfraDuplicate(err, i, teamID); dupErr != nil {
+		if dupErr := mapInfraDuplicate(err, i); dupErr != nil {
 			return dupErr
 		}
 		return err
@@ -255,14 +251,12 @@ func (r *InfraRepository) LockForUpdate(ctx context.Context, id int64) error {
 
 func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 	var i infra.Infra
-	var teamID int64
-	var teamShortName string
 	var createdAt, updatedAt time.Time
 	scopeCount := meta.Counter{Name: "InfraScope", Count: 0}
 	if err := row.Scan(
 		&i.ID,
-		&teamID,
-		&teamShortName,
+		&i.Team.ID,
+		&i.Team.Name,
 		&i.Name,
 		&i.Description,
 		&i.Executable,
@@ -283,18 +277,17 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		createdAt,
 		updatedAt,
 		scopeCount,
-		meta.RelatedField{FieldName: "Team", ID: teamID, DisplayName: teamShortName},
 	), nil
 }
 
-func mapInfraDuplicate(err error, i infra.Infra, teamID int64) error {
+func mapInfraDuplicate(err error, i infra.Infra) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
 		pgErr.ConstraintName == "infras_team_name_uniq" {
 		return meta.NewDuplicateFieldError(
 			"Infra",
 			map[string]string{
-				"TeamID": strconv.FormatInt(teamID, 10),
+				"TeamID": strconv.FormatInt(i.Team.ID, 10),
 				"Name":   i.Name,
 			},
 		)

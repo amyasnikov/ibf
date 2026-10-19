@@ -14,13 +14,9 @@ type fakeInfraRepo struct {
 		ctx context.Context,
 		opts ...repository.QueryOption,
 	) ([]meta.WithMeta[domaininfra.Infra], error)
-	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
-	createFunc  func(
-		ctx context.Context,
-		teamID int64,
-		i domaininfra.Infra,
-	) (meta.WithMeta[domaininfra.Infra], error)
-	updateFunc           func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error
+	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
+	createFunc           func(ctx context.Context, i domaininfra.Infra) (meta.WithMeta[domaininfra.Infra], error)
+	updateFunc           func(ctx context.Context, i domaininfra.Infra, fields ...repository.InfraField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 	lockForUpdateFunc    func(ctx context.Context, id int64) error
@@ -61,23 +57,21 @@ func (f fakeInfraRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[dom
 
 func (f fakeInfraRepo) Create(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 ) (meta.WithMeta[domaininfra.Infra], error) {
 	if f.createFunc != nil {
-		return f.createFunc(ctx, teamID, i)
+		return f.createFunc(ctx, i)
 	}
 	panic("Create not implemented")
 }
 
 func (f fakeInfraRepo) Update(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 	fields ...repository.InfraField,
 ) error {
 	if f.updateFunc != nil {
-		return f.updateFunc(ctx, teamID, i, fields...)
+		return f.updateFunc(ctx, i, fields...)
 	}
 	panic("Update not implemented")
 }
@@ -115,6 +109,10 @@ type fakeInfraUoW struct {
 	teamRepo       repository.TeamRepository
 	infraRepo      repository.InfraRepository
 	permissionRepo repository.PermissionRepository
+}
+
+func (u fakeInfraUoW) AuditRepo() repository.AuditRepository {
+	return fakeScopeAuditRepo{}
 }
 
 func (u fakeInfraUoW) Begin(ctx context.Context) error    { return nil }

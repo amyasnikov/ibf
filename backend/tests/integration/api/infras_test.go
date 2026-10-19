@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/infra/db"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
 )
@@ -488,7 +489,8 @@ func (s *InfraAPISuite) createInfraForTeam(
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
-	created, err := uow.InfraRepo().Create(ctx, teamID, domaininfra.Infra{
+	created, err := uow.InfraRepo().Create(ctx, domaininfra.Infra{
+		Team:          meta.Link{ID: teamID},
 		Name:          name,
 		Description:   description,
 		Executable:    "/usr/bin/terraform",

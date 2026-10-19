@@ -9,6 +9,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
@@ -134,7 +135,13 @@ func (s *BlockTemplateService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		return nil
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, item.Obj.ID, nil, item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordTemplateAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
+			Changes: changes,
+		})
 	})
 	return res, e
 }
@@ -160,44 +167,59 @@ func (s *BlockTemplateService) Update(
 		}
 
 		t := item.Obj
-		oldRefs := t.DataSourceRefs()
-		changes := []repository.BlockTemplateField{}
-		if request.Name != nil && *request.Name != t.Name {
-			t.Name = *request.Name
-			changes = append(changes, repository.BlockTemplateFieldName)
-		}
-		if request.FormFields != nil && !reflect.DeepEqual(*request.FormFields, t.FormFields) {
-			t.FormFields = *request.FormFields
-			changes = append(changes, repository.BlockTemplateFieldFormFields)
-		}
-		if err := s.applyIaCUpdate(ctx, uow, &t, request.IaC, &changes); err != nil {
-			return err
-		}
-		if err := s.applyValidatorUpdate(ctx, uow, &t, request, &changes); err != nil {
-			return err
-		}
-		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("BlockTemplate", "no changes to update")
-		}
 		infraID := item.GetLink("Infra").ID
-		if infraID == 0 {
-			return meta.NewEntityValErrorGeneral("BlockTemplate", "infra not found")
-		}
-		if err := s.validateDataSourceOwners(ctx, uow, infraID, t); err != nil {
+		if err := s.updateTemplate(ctx, uow, infraID, &t, request); err != nil {
 			return err
 		}
-		if err := s.validate(ctx, uow, infraID, t); err != nil {
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, t.ID, item.Obj, t)
+		if err != nil {
 			return err
 		}
-		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
-			return err
-		}
-		if err := uow.BlockTemplateRepo().Update(ctx, infraID, t, changes...); err != nil {
-			return err
-		}
-		newRefs := t.DataSourceRefs()
-		return uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, infraID, oldRefs, newRefs)
+		return recordTemplateAudit(ctx, uow, caller, infraID, t, domainaudit.ActionUpdate, domainaudit.Diff{
+			Changes: auditChanges,
+		})
 	})
+}
+
+func (s *BlockTemplateService) updateTemplate(
+	ctx context.Context, uow BlockTemplateUoW, infraID int64, t *domblock.BlockTemplate,
+	request BlockTemplateUpdateRequest,
+) error {
+	oldRefs := t.DataSourceRefs()
+	changes := []repository.BlockTemplateField{}
+	if request.Name != nil && *request.Name != t.Name {
+		t.Name = *request.Name
+		changes = append(changes, repository.BlockTemplateFieldName)
+	}
+	if request.FormFields != nil && !reflect.DeepEqual(*request.FormFields, t.FormFields) {
+		t.FormFields = *request.FormFields
+		changes = append(changes, repository.BlockTemplateFieldFormFields)
+	}
+	if err := s.applyIaCUpdate(ctx, uow, t, request.IaC, &changes); err != nil {
+		return err
+	}
+	if err := s.applyValidatorUpdate(ctx, uow, t, request, &changes); err != nil {
+		return err
+	}
+	if len(changes) == 0 {
+		return meta.NewEntityValErrorGeneral("BlockTemplate", "no changes to update")
+	}
+	if infraID == 0 {
+		return meta.NewEntityValErrorGeneral("BlockTemplate", "infra not found")
+	}
+	if err := s.validateDataSourceOwners(ctx, uow, infraID, *t); err != nil {
+		return err
+	}
+	if err := s.validate(ctx, uow, infraID, *t); err != nil {
+		return err
+	}
+	if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+		return err
+	}
+	if err := uow.BlockTemplateRepo().Update(ctx, infraID, *t, changes...); err != nil {
+		return err
+	}
+	return uow.InfraRepo().ApplyDataSourceRefCountDelta(ctx, infraID, oldRefs, t.DataSourceRefs())
 }
 
 func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -217,6 +239,20 @@ func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id 
 		infraID := item.GetLink("Infra").ID
 		oldRefs := item.Obj.DataSourceRefs()
 		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
+			return err
+		}
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, item.Obj.ID, item.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordTemplateAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
+			Changes: changes,
+		}); err != nil {
 			return err
 		}
 		if err := uow.BlockTemplateRepo().Delete(ctx, id); err != nil {
@@ -244,21 +280,25 @@ func (s *BlockTemplateService) DeletePreview(
 		); err != nil {
 			return err
 		}
-		impact, err := uow.BlockTemplateRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeBlockTemplate,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *BlockTemplateService) deletePreview(
+	ctx context.Context,
+	uow BlockTemplateUoW,
+	t domblock.BlockTemplate,
+) (meta.DeletePreview, error) {
+	impact, err := uow.BlockTemplateRepo().GetDeletePreview(ctx, t.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeBlockTemplate, ID: t.ID, Name: t.Name},
+		impact,
+	), nil
 }
 
 func (s *BlockTemplateService) validate(

@@ -11,6 +11,20 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 )
 
+func recordInfraAudit(
+	ctx context.Context, uow InfraUoW, caller user.User, infra domaininfra.Infra,
+	action audit.AuditAction, diff audit.Diff, ownerTeams ...int64,
+) error {
+	return uow.AuditRepo().Create(ctx, audit.Entry{
+		Actor:      caller.AsLink(),
+		Object:     infra.AsEntityLink(),
+		Context:    infra.AsEntityLink(),
+		Action:     action,
+		Diff:       &diff,
+		OwnerTeams: ownerTeams,
+	})
+}
+
 func recordScopeAudit(
 	ctx context.Context, uow InfraScopeUoW, caller user.User, scope domaininfra.InfraScope,
 	action audit.AuditAction, diff audit.Diff,

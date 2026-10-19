@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/ports/api"
 )
@@ -36,6 +37,44 @@ func (b BlockTemplate) AsLink() meta.Link {
 		return meta.EmptyLink
 	}
 	return meta.Link{ID: b.ID, Name: b.Name}
+}
+
+type validatorSnapshot struct {
+	Type        filevalidation.ValidatorType `json:"type"`
+	DataSource  meta.Link                    `json:"data_source"`
+	Path        string                       `json:"path"`
+	UserContext map[string]any               `json:"user_context"`
+}
+
+// Snapshot returns the audit representation of the template without runtime validator state.
+func (b BlockTemplate) Snapshot() (any, error) {
+	type iacSnapshot struct {
+		DataSource meta.Link `json:"data_source"`
+		Path       string    `json:"path"`
+	}
+	return struct {
+		Name       string             `json:"name"`
+		FormFields []Field            `json:"form_fields"`
+		IaC        iacSnapshot        `json:"iac"`
+		Validator  *validatorSnapshot `json:"validator"`
+	}{
+		Name:       b.Name,
+		FormFields: b.FormFields,
+		IaC:        iacSnapshot{DataSource: b.Module.Source.AsLink(), Path: b.Module.Path},
+		Validator:  b.validatorSnapshot(),
+	}, nil
+}
+
+func (b BlockTemplate) validatorSnapshot() *validatorSnapshot {
+	if b.Validator == nil {
+		return nil
+	}
+	return &validatorSnapshot{
+		Type:        b.Validator.GetType(),
+		DataSource:  b.Validator.GetDataSource(),
+		Path:        b.Validator.GetPath(),
+		UserContext: b.Validator.GetContext().UserContext,
+	}
 }
 
 func (b *BlockTemplate) validateName() error {

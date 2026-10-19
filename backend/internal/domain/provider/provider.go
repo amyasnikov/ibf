@@ -24,6 +24,23 @@ func (p Provider) AsLink() meta.Link {
 	return meta.Link{ID: p.ID, Name: p.Name}
 }
 
+// Snapshot returns the audit representation of the provider without schema-marked secrets.
+func (p Provider) Snapshot() (any, error) {
+	values, err := p.GetSafeValues()
+	if err != nil {
+		return nil, err
+	}
+	return struct {
+		Name         string          `json:"name"`
+		ProviderType meta.Link       `json:"provider_type"`
+		Values       json.RawMessage `json:"values"`
+	}{
+		Name:         p.Name,
+		ProviderType: p.Type.AsLink(),
+		Values:       values,
+	}, nil
+}
+
 func (p *Provider) Validate() error {
 	errs := meta.NewEntityValidationError("Provider")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))

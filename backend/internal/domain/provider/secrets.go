@@ -43,8 +43,32 @@ func (p Provider) GetDefinedSecrets() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	collectDefinedSecrets(schema, values, nil, &result)
+	walkSecrets(schema, values, nil, func(pointer string, value any) {
+		if value != nil {
+			result = append(result, pointer)
+		}
+	})
 	slices.Sort(result)
+	return result, nil
+}
+
+// GetSecretValues maps JSON Pointers of present schema-marked secrets, including null ones, to their values.
+func (p Provider) GetSecretValues() (map[string]any, error) {
+	effective, err := p.Type.EffectiveSchema()
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]any{}
+	if effective.IsEmpty() {
+		return result, nil
+	}
+	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
+	if err != nil {
+		return nil, err
+	}
+	walkSecrets(schema, values, nil, func(pointer string, value any) {
+		result[pointer] = value
+	})
 	return result, nil
 }
 
@@ -121,24 +145,23 @@ func removeSecrets(schema map[string]any, value any) (any, bool) {
 	}
 }
 
-func collectDefinedSecrets(schema map[string]any, value any, path []string, result *[]string) {
+// walkSecrets calls visit with the JSON Pointer and value of every present schema-marked secret.
+func walkSecrets(schema map[string]any, value any, path []string, visit func(pointer string, value any)) {
 	if isSecret(schema) {
-		if value != nil {
-			*result = append(*result, jsonPointer(path))
-		}
+		visit(jsonPointer(path), value)
 		return
 	}
 	switch typed := value.(type) {
 	case map[string]any:
 		for key, item := range typed {
 			if childSchema := schemaForObjectKey(schema, key); childSchema != nil {
-				collectDefinedSecrets(childSchema, item, append(path, key), result)
+				walkSecrets(childSchema, item, append(path, key), visit)
 			}
 		}
 	case []any:
 		for index, item := range typed {
 			if childSchema := listValueSchema(schema, index); childSchema != nil {
-				collectDefinedSecrets(childSchema, item, append(path, strconv.Itoa(index)), result)
+				walkSecrets(childSchema, item, append(path, strconv.Itoa(index)), visit)
 			}
 		}
 	}

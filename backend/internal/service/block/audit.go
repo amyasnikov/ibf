@@ -52,3 +52,22 @@ func recordBlockAudit(
 		OwnerTeams: ownerTeams,
 	})
 }
+
+func recordTemplateAudit(
+	ctx context.Context, uow BlockTemplateUoW, caller user.User, infraID int64, t domainblock.BlockTemplate,
+	action domainaudit.AuditAction, diff domainaudit.Diff,
+) error {
+	infra, err := uow.InfraRepo().GetByID(ctx, infraID)
+	if err != nil {
+		return err
+	}
+	// Template changes use the owning infra as context so they appear in the infra audit history.
+	return uow.AuditRepo().Create(ctx, domainaudit.Entry{
+		Actor:      caller.AsLink(),
+		Object:     meta.EntityLink{EntityType: meta.EntityTypeBlockTemplate, ID: t.ID, Name: t.Name},
+		Context:    infra.Obj.AsEntityLink(),
+		Action:     action,
+		Diff:       &diff,
+		OwnerTeams: []int64{infra.Obj.Team.ID},
+	})
+}

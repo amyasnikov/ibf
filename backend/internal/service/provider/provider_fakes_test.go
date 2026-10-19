@@ -110,6 +110,10 @@ type fakeProviderUoW struct {
 	permissionRepo   repository.PermissionRepository
 }
 
+func (fakeProviderUoW) InfraRepo() repository.InfraRepository { return fakeInfraRepo{} }
+
+func (fakeProviderUoW) AuditRepo() repository.AuditRepository { return fakeAuditRepo{} }
+
 func (u fakeProviderUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeProviderUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeProviderUoW) Rollback(ctx context.Context) error { return nil }

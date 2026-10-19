@@ -39,9 +39,11 @@ Swagger UI: `/api/v1/swagger/index.html`
 
 ## Audit history
 
-Audit history records explicit block and infra-scope create/update/delete and accepted manual planned-apply/import
-requests, with one entry per request. Workflow entries link to their job. Other entity changes, calculations,
-cancellations, and blocks removed with a parent scope, template, or infra are not audited.
+Audit history records explicit create/update/delete of infras, infra scopes, block templates, providers, provider
+types, and blocks, and accepted manual planned-apply/import requests, with one entry per request. Workflow entries
+link to their job. Infra, scope, block template, provider, and provider type entries use the owning infra as context.
+A delete entry also lists the entities removed with it. Other entity changes, calculations, schema syncs, and
+cancellations are not audited. Provider type entries never include the synced schema.
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass

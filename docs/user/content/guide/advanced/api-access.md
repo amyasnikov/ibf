@@ -78,9 +78,11 @@ cannot schedule or cancel it. See [jobs](../../using-infrastructure/jobs/) for s
 
 ## Audit history
 
-Block creation, updates, and deletion leave audit entries. Accepted import and apply requests each leave one entry
-linked to their job, whether the request targets selected blocks or the whole scope. Entries recorded for a scope,
-including its import and apply requests, use that scope as context and appear in the scope history.
+Creating, updating, and deleting infras, scopes, block templates, providers, provider types, and blocks leave audit
+entries. Accepted import and apply requests each leave one entry linked to their job, whether the request targets
+selected blocks or the whole scope. Block entries and import and apply requests use the scope as context and appear
+in the scope history. Infra, scope, block template, provider, and provider type entries use the owning infra as
+context. Provider type entries omit the synced schema.
 
 Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
 Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
@@ -94,7 +96,8 @@ Updates produce field-level changes below that path, such as `/block/123/values/
 Unchanged fields are omitted. Explicit `null` is retained.
 Workflow entries omit `diff` and include scheduling inputs in `job.arguments`.
 The workflow name is available in `job.workflow`.
-Deleting a block also records related deletions from its delete preview in the same audit entry.
+Changed block and provider secrets appear only as paths in `diff.secret_changes`; their values are never recorded.
+Deleting an entity also records related deletions from its delete preview in the same audit entry.
 These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
 and `value: null`.
 Detail access requires current membership in any team recorded with the entry; superusers bypass this check.

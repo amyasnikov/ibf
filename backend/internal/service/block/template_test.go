@@ -1131,6 +1131,9 @@ func TestBlockTemplateService_DeleteHappyPath(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
 		},
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.DeletePreviewImpact{}, nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
@@ -1226,6 +1229,9 @@ func TestBlockTemplateService_DeleteSyncsInfraDataSources(t *testing.T) {
 	repo := fakeBlockTemplateRepo{
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
 			return metaBlockTemplate(validDomainBlockTemplate(), now), nil
+		},
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.DeletePreviewImpact{}, nil
 		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			return nil
