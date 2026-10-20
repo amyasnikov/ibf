@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stephenafamo/bob"
@@ -11,6 +13,7 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
 
@@ -18,33 +21,84 @@ type AuditRepository struct {
 	db *connProxy
 }
 
+// auditObjectTables lists the tables holding the current names of audited objects.
+// Supporting audit for a new entity type requires adding it here.
+var auditObjectTables = []struct {
+	entityType meta.EntityType
+	table      string
+}{
+	{meta.EntityTypeBlock, "blocks"},
+	{meta.EntityTypeBlockTemplate, "block_templates"},
+	{meta.EntityTypeInfraScope, "infra_scopes"},
+	{meta.EntityTypeInfra, "infras"},
+	{meta.EntityTypeProvider, "providers"},
+	{meta.EntityTypeProviderType, "provider_types"},
+}
+
+// auditSource resolves contexts to the most specific surviving FK and prefers current names over snapshots.
+var auditSource = buildAuditSource()
+
+func buildAuditSource() string {
+	var objectNames, objectJoins strings.Builder
+	for i, t := range auditObjectTables {
+		alias := fmt.Sprintf("o%d", i)
+		objectNames.WriteString(alias + ".name, ")
+		fmt.Fprintf(&objectJoins, "\n\tLEFT JOIN %s %s ON a.object_type = '%s' AND %s.id = a.object_id",
+			t.table, alias, t.entityType, alias)
+	}
+	return `(SELECT a.id, a.created_at, a.actor_id, a.actor_name, a.object_type, a.object_id,
+	COALESCE(` + objectNames.String() + `a.object_name) AS object_name,
+	CASE WHEN a.context_scope IS NOT NULL THEN 'infra_scope'
+		WHEN a.context_infra IS NOT NULL THEN 'infra'
+		WHEN a.context_team IS NOT NULL THEN 'team' ELSE '' END AS context_type,
+	COALESCE(a.context_scope, a.context_infra, a.context_team, 0) AS context_id,
+	COALESCE(cs.name, ci.name, ct.short_name, a.context_name) AS context_name,
+	a.context_scope, a.context_infra, a.context_team,
+	a.action, a.job_name, a.job_id, a.details, a.owner_teams
+	FROM audit_entries a
+	LEFT JOIN infra_scopes cs ON cs.id = a.context_scope
+	LEFT JOIN infras ci ON ci.id = a.context_infra
+	LEFT JOIN teams ct ON ct.id = a.context_team` + objectJoins.String() + `) AS a`
+}
+
 const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
 	a.object_type, a.object_id, a.object_name,
 	a.context_type, a.context_id, a.context_name,
 	a.action, a.job_name, a.job_id`
 
+// auditContextLookups resolve a context to its scope, infra and team; a missing row yields NULLs.
+var auditContextLookups = map[meta.EntityType]string{
+	meta.EntityTypeInfraScope: `SELECT s.id, i.id, i.team_id FROM infra_scopes s
+		JOIN infras i ON i.id = s.infra_id WHERE s.id = $12`,
+	meta.EntityTypeInfra: `SELECT NULL::bigint, i.id, i.team_id FROM infras i WHERE i.id = $12`,
+	meta.EntityTypeTeam:  `SELECT NULL::bigint, NULL::bigint, t.id FROM teams t WHERE t.id = $12`,
+}
+
 func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
+	contextLookup, ok := auditContextLookups[entry.Context.EntityType]
+	if !ok {
+		return fmt.Errorf("unsupported audit context type %q", entry.Context.EntityType)
+	}
 	details, err := auditDetails(entry)
 	if err != nil {
 		return err
 	}
 	jobWorkflow, jobID := auditJobColumns(entry.Job)
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
-		(actor_id, actor_name, object_type, object_id, object_name,
-		 context_type, context_id, context_name, action, job_name, job_id,
-		 details, owner_teams)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-		 $9, $10, $11, $12, $13)`,
+		(actor_id, actor_name, object_type, object_id, object_name, context_name,
+		 action, job_name, job_id, details, owner_teams,
+		 context_scope, context_infra, context_team)
+		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, c.*
+		FROM (SELECT 1) one LEFT JOIN (`+contextLookup+`) c ON TRUE`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
-		entry.Context.EntityType, entry.Context.ID, entry.Context.Name, entry.Action,
-		jobWorkflow, jobID, details, entry.OwnerTeams,
+		entry.Context.Name, entry.Action, jobWorkflow, jobID, details, entry.OwnerTeams, entry.Context.ID,
 	)
 	return err
 }
 
 func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
-	q := psql.Select(sm.Columns(psql.F("count", psql.Raw("*"))), sm.From("audit_entries AS a"))
+	q := psql.Select(sm.Columns(psql.F("count", psql.Raw("*"))), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
@@ -59,7 +113,7 @@ func (r *AuditRepository) GetList(
 	ctx context.Context, opts ...repository.QueryOption,
 ) (repository.PaginatedList[audit.BriefEntry], error) {
 	spec := repository.NewQuerySpec(opts...)
-	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From("audit_entries AS a"))
+	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
 	applyOrder(q, spec.OrderBy, "-created_at", "a")
 	applyPagination(q, spec.Page, spec.PageSize)
@@ -94,7 +148,7 @@ func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, e
 		ownerTeams []int64
 	)
 	err := r.db.getExec().QueryRow(ctx,
-		"SELECT "+auditBriefColumns+", a.details, a.owner_teams FROM audit_entries a WHERE a.id = $1",
+		"SELECT "+auditBriefColumns+", a.details, a.owner_teams FROM "+auditSource+" WHERE a.id = $1",
 		id,
 	).Scan(append(row.dest(), &details, &ownerTeams)...)
 	if errors.Is(err, pgx.ErrNoRows) {

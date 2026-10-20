@@ -11,6 +11,7 @@ import (
 
 type BlockTemplateUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
 	BlockTemplateRepo() repository.BlockTemplateRepository
 	DataFileRepo() repository.DataFileRepository
 	DataSourceRepo() repository.DataSourceRepository

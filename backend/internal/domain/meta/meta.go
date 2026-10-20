@@ -47,8 +47,9 @@ type EntityLink struct {
 	Name       string     `json:"name"`
 }
 
+// MarshalJSON keeps a name-only link, which stands for an entity whose identity is lost.
 func (l EntityLink) MarshalJSON() ([]byte, error) {
-	if l.ID == 0 {
+	if l.ID == 0 && l.Name == "" {
 		return []byte("null"), nil
 	}
 	type alias EntityLink

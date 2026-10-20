@@ -266,9 +266,10 @@ CREATE TABLE audit_entries (
     object_type VARCHAR(64) NOT NULL,
     object_id BIGINT NOT NULL,
     object_name TEXT NOT NULL,
-    context_type VARCHAR(64) NOT NULL,
-    context_id BIGINT NOT NULL,
     context_name TEXT NOT NULL,
+    context_scope BIGINT NULL REFERENCES infra_scopes(id) ON DELETE SET NULL,
+    context_infra BIGINT NULL REFERENCES infras(id) ON DELETE SET NULL,
+    context_team BIGINT NULL REFERENCES teams(id) ON DELETE SET NULL,
     action VARCHAR(16) NOT NULL,
     job_name VARCHAR(64),
     job_id BIGINT,
@@ -277,7 +278,9 @@ CREATE TABLE audit_entries (
 );
 
 CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);
-CREATE INDEX audit_entries_context_idx ON audit_entries (context_type, context_id);
+CREATE INDEX audit_entries_context_scope_idx ON audit_entries (context_scope) WHERE context_scope IS NOT NULL;
+CREATE INDEX audit_entries_context_infra_idx ON audit_entries (context_infra) WHERE context_infra IS NOT NULL;
+CREATE INDEX audit_entries_context_team_idx ON audit_entries (context_team) WHERE context_team IS NOT NULL;
 CREATE INDEX audit_entries_object_idx ON audit_entries (object_type, object_id);
 
 -- +goose Down

@@ -12,6 +12,7 @@ import (
 
 type InfraUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
 	InfraRepo() repository.InfraRepository
 	PermissionRepo() repository.PermissionRepository
 	TeamRepo() repository.TeamRepository

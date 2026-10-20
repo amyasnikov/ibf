@@ -2,9 +2,11 @@ package provider
 
 import (
 	"context"
+	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -185,6 +187,14 @@ type fakeProviderTypeUoW struct {
 	jobRepo          repository.JobRepository
 }
 
+type fakeAuditRepo struct {
+	repository.AuditRepository
+}
+
+func (fakeAuditRepo) Create(context.Context, domainaudit.Entry) error { return nil }
+
+func (fakeProviderTypeUoW) AuditRepo() repository.AuditRepository { return fakeAuditRepo{} }
+
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeProviderTypeUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeProviderTypeUoW) Rollback(ctx context.Context) error { return nil }
@@ -210,7 +220,10 @@ func (f fakeOwnerTeamRepo) GetOwnerTeamID(context.Context, meta.EntityType, int6
 }
 
 func (u fakeProviderTypeUoW) InfraRepo() repository.InfraRepository {
-	return u.infraRepo
+	if u.infraRepo != nil {
+		return u.infraRepo
+	}
+	return fakeInfraRepo{}
 }
 
 func (u fakeProviderTypeUoW) JobRunner() portsjobrunner.JobRunner {
@@ -333,12 +346,15 @@ func (f fakeInfraRepo) GetByID(
 	if f.getByIDFunc != nil {
 		return f.getByIDFunc(ctx, id)
 	}
-	panic("GetByID not implemented")
+	return meta.NewMeta(
+		domaininfra.Infra{ID: id, Name: "core", Team: meta.Link{ID: 1, Name: "NET"}},
+		time.Time{},
+		time.Time{},
+	), nil
 }
 
 func (f fakeInfraRepo) Create(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 ) (meta.WithMeta[domaininfra.Infra], error) {
 	panic("Create not implemented")
@@ -346,7 +362,6 @@ func (f fakeInfraRepo) Create(
 
 func (f fakeInfraRepo) Update(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 	fields ...repository.InfraField,
 ) error {

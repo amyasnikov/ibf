@@ -11,8 +11,8 @@ type InfraRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[infra.Infra]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error)
-	Create(ctx context.Context, teamID int64, i infra.Infra) (meta.WithMeta[infra.Infra], error)
-	Update(ctx context.Context, teamID int64, i infra.Infra, fields ...InfraField) error
+	Create(ctx context.Context, i infra.Infra) (meta.WithMeta[infra.Infra], error)
+	Update(ctx context.Context, i infra.Infra, fields ...InfraField) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	LockForUpdate(ctx context.Context, id int64) error

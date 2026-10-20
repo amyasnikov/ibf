@@ -2,6 +2,7 @@ package block
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -125,6 +126,25 @@ func (v fakeTemplateValidator) SetAPIClient(api.APIClient) {}
 
 func newTemplateValidator(err error) Validator {
 	return fakeTemplateValidator{err: err}
+}
+
+func TestBlockTemplateSnapshot(t *testing.T) {
+	t.Parallel()
+
+	tmpl := newValidTemplate(withTemplateValidator(newTemplateValidator(nil)))
+	tmpl.Module.Source = datasource.GenericDataSource{ID: 5, Name: "modules"}
+
+	snapshot, err := tmpl.Snapshot()
+	assert.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	assert.NoError(t, err)
+	assert.JSONEq(t, `{
+		"name": "network",
+		"form_fields": [{"name": "region", "type": "string", "mode": ""}],
+		"iac": {"data_source": {"id": 5, "name": "modules"}, "path": "modules/network"},
+		"validator": {"type": "javascript", "data_source": {"id": 2, "name": "validators"}, "path": "validate.js",
+			"user_context": null}
+	}`, string(data))
 }
 
 func TestBlockTemplateDataSourceRefs(t *testing.T) {

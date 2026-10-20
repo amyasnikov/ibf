@@ -65,3 +65,5 @@ All entity REST routes are protected by authentication middleware unless auth is
   or scope-consumer membership. When the object no longer exists, current membership in a reader team recorded with
   that entry grants access; superusers also retain access. A live-object denial never falls back to historical teams.
   Deleted scopes cannot be listed through their scope route, but their history remains in the global list.
+  Infra, scope, block template, provider, and provider type entries record the infra owner team as reader. An infra
+  team transfer records both the previous and the new owner team.

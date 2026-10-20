@@ -28,12 +28,11 @@ func TestInfraService_CreateSuperuserWithTeamCreationDisabled(t *testing.T) {
 	repo := fakeInfraRepo{
 		createFunc: func(
 			ctx context.Context,
-			teamID int64,
 			i domaininfra.Infra,
 		) (meta.WithMeta[domaininfra.Infra], error) {
 			assert.Equal(t, 3, i.DedupLength)
 			i.ID = 10
-			return meta.NewMeta(i, now, now, meta.RelatedField{FieldName: "Team", ID: teamID}), nil
+			return meta.NewMeta(i, now, now), nil
 		},
 	}
 	uow := fakeInfraUoW{infraRepo: repo, teamRepo: fakeScopeTeamRepo{
@@ -95,11 +94,11 @@ func TestInfraService_List(t *testing.T) {
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: true,
 				DedupLength:   3,
+				Team:          meta.Link{ID: 10},
 			},
 			now,
 			now,
 			meta.Counter{Name: "InfraScope", Count: 1},
-			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 		meta.NewMeta(
 			domaininfra.Infra{
@@ -110,11 +109,11 @@ func TestInfraService_List(t *testing.T) {
 				Type:          domaininfra.InfraTypeTerraform,
 				DedupIsSuffix: false,
 				DedupLength:   4,
+				Team:          meta.Link{ID: 10},
 			},
 			now,
 			now,
 			meta.Counter{Name: "InfraScope", Count: 0},
-			meta.RelatedField{FieldName: "Team", ID: 10},
 		),
 	}
 
@@ -173,11 +172,11 @@ func TestInfraService_GetByID(t *testing.T) {
 			Type:          domaininfra.InfraTypeTerraform,
 			DedupIsSuffix: true,
 			DedupLength:   3,
+			Team:          meta.Link{ID: 10},
 		},
 		now,
 		now,
 		meta.Counter{Name: "InfraScope", Count: 2},
-		meta.RelatedField{FieldName: "Team", ID: 10},
 	)
 
 	repo := fakeInfraRepo{
@@ -216,20 +215,24 @@ func TestInfraService_Update(t *testing.T) {
 					Type:          domaininfra.InfraTypeTerraform,
 					DedupIsSuffix: false,
 					DedupLength:   3,
+					Team:          meta.Link{ID: 1},
 				},
 				now,
 				now,
-				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
-		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error {
-			assert.Equal(t, int64(2), teamID)
+		updateFunc: func(ctx context.Context, i domaininfra.Infra, fields ...repository.InfraField) error {
+			assert.Equal(t, meta.Link{ID: 2, Name: "APP"}, i.Team)
 			updated = i
 			updatedFields = fields
 			return nil
 		},
 	}
-	uow := fakeInfraUoW{infraRepo: repo}
+	uow := fakeInfraUoW{infraRepo: repo, teamRepo: fakeScopeTeamRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[team.Team], error) {
+			return meta.WithMeta[team.Team]{Obj: team.Team{ID: id, ShortName: "APP"}}, nil
+		},
+	}}
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	newName := "core-updated"
@@ -273,10 +276,10 @@ func TestInfraService_UpdateNoChanges(t *testing.T) {
 					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 					DedupLength: 3,
+					Team:        meta.Link{ID: 1},
 				},
 				now,
 				now,
-				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
 	}
@@ -303,14 +306,14 @@ func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {
 					Executable:  "/usr/bin/terraform",
 					Type:        domaininfra.InfraTypeTerraform,
 					DedupLength: 3,
+					Team:        meta.Link{ID: 1},
 				},
 				now,
 				now,
-				meta.RelatedField{FieldName: "Team", ID: 1},
 			), nil
 		},
-		updateFunc: func(ctx context.Context, teamID int64, i domaininfra.Infra, fields ...repository.InfraField) error {
-			assert.Equal(t, int64(1), teamID)
+		updateFunc: func(ctx context.Context, i domaininfra.Infra, fields ...repository.InfraField) error {
+			assert.Equal(t, int64(1), i.Team.ID)
 			assert.Equal(t, "core-updated", i.Name)
 			assert.Equal(t, []repository.InfraField{repository.InfraFieldName}, fields)
 			return nil
@@ -343,6 +346,9 @@ func TestInfraService_Delete(t *testing.T) {
 				time.Now(),
 			), nil
 		},
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.DeletePreviewImpact{}, nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
@@ -373,6 +379,9 @@ func TestInfraService_DeletePropagatesError(t *testing.T) {
 				time.Now(),
 				time.Now(),
 			), nil
+		},
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.DeletePreviewImpact{}, nil
 		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			return errors.New("delete failed")

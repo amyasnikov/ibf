@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
@@ -128,7 +129,11 @@ func (s *ProviderService) Create(
 			Infra: item.GetLink("Infra"),
 			Name:  item.Obj.Name,
 		}
-		return nil
+		diff, err := providerAuditDiff(nil, &item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordProviderAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, diff)
 	})
 	return res, e
 }
@@ -168,7 +173,14 @@ func (s *ProviderService) Update(
 		if err := p.Validate(); err != nil {
 			return err
 		}
-		return uow.ProviderRepo().Update(ctx, p, changes...)
+		if err := uow.ProviderRepo().Update(ctx, p, changes...); err != nil {
+			return err
+		}
+		diff, err := providerAuditDiff(&item.Obj, &p)
+		if err != nil {
+			return err
+		}
+		return recordProviderAudit(ctx, uow, caller, item.GetLink("Infra").ID, p, domainaudit.ActionUpdate, diff)
 	})
 }
 
@@ -179,6 +191,20 @@ func (s *ProviderService) Delete(ctx context.Context, caller user.User, id int64
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		diff, err := providerAuditDiff(&item.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		diff.Changes = append(diff.Changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordProviderAudit(
+			ctx, uow, caller, item.GetLink("Infra").ID, item.Obj, domainaudit.ActionDelete, diff,
+		); err != nil {
 			return err
 		}
 		return uow.ProviderRepo().Delete(ctx, id)
@@ -198,21 +224,25 @@ func (s *ProviderService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.ProviderRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeProvider,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *ProviderService) deletePreview(
+	ctx context.Context,
+	uow ProviderUoW,
+	p domainprovider.Provider,
+) (meta.DeletePreview, error) {
+	impact, err := uow.ProviderRepo().GetDeletePreview(ctx, p.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeProvider, ID: p.ID, Name: p.Name},
+		impact,
+	), nil
 }
 
 func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []ProviderBrief {

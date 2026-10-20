@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -115,26 +116,7 @@ func (s *ProviderTypeService) Create(
 		if err != nil {
 			return err
 		}
-		ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, item.Obj.ID)
-		if err != nil {
-			return err
-		}
-		jb, err := uow.JobRunner().RunJob(
-			ctx,
-			caller.AsLink(),
-			[]int64{ownerTeamID},
-			&ProviderTypeSchemaSyncArgs{
-				ProviderTypeID: item.Obj.ID,
-			})
-		if err != nil {
-			return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
-		}
-		if err := joblock.SetForNew(
-			ctx,
-			joblock.ProviderTypeLocker(uow.ProviderTypeRepo()),
-			item.Obj.ID,
-			jb.ID,
-		); err != nil {
+		if err := scheduleNewProviderTypeSchemaSync(ctx, uow, caller, item.Obj.ID); err != nil {
 			return err
 		}
 		res = ProviderTypeCreateResponse{
@@ -142,9 +124,38 @@ func (s *ProviderTypeService) Create(
 			Infra: item.GetLink("Infra"),
 			Name:  item.Obj.Name,
 		}
-		return nil
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, item.Obj.ID, nil, item.Obj)
+		if err != nil {
+			return err
+		}
+		return recordProviderTypeAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
+			Changes: changes,
+		})
 	})
 	return res, e
+}
+
+func scheduleNewProviderTypeSchemaSync(
+	ctx context.Context,
+	uow ProviderTypeUoW,
+	caller user.User,
+	providerTypeID int64,
+) error {
+	ownerTeamID, err := uow.PermissionRepo().GetOwnerTeamID(ctx, meta.EntityTypeProviderType, providerTypeID)
+	if err != nil {
+		return err
+	}
+	jb, err := uow.JobRunner().RunJob(
+		ctx,
+		caller.AsLink(),
+		[]int64{ownerTeamID},
+		&ProviderTypeSchemaSyncArgs{
+			ProviderTypeID: providerTypeID,
+		})
+	if err != nil {
+		return fmt.Errorf("failed to schedule provider type schema sync job: %w", err)
+	}
+	return joblock.SetForNew(ctx, joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), providerTypeID, jb.ID)
 }
 
 func (s *ProviderTypeService) Update(
@@ -185,9 +196,19 @@ func (s *ProviderTypeService) Update(
 			return err
 		}
 		if versionChanged {
-			_, err = scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
+			if _, err := scheduleProviderTypeSchemaSync(ctx, uow, caller, id); err != nil {
+				return err
+			}
 		}
-		return err
+		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, pt.ID, item.Obj, pt)
+		if err != nil {
+			return err
+		}
+		return recordProviderTypeAudit(
+			ctx, uow, caller, item.GetLink("Infra").ID, pt, domainaudit.ActionUpdate, domainaudit.Diff{
+				Changes: auditChanges,
+			},
+		)
 	})
 }
 
@@ -251,6 +272,22 @@ func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id i
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
+		changes, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, item.Obj.ID, item.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordProviderTypeAudit(
+			ctx, uow, caller, item.GetLink("Infra").ID, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
+				Changes: changes,
+			},
+		); err != nil {
+			return err
+		}
 		return uow.ProviderTypeRepo().Delete(ctx, id)
 	})
 }
@@ -268,21 +305,25 @@ func (s *ProviderTypeService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.ProviderTypeRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeProviderType,
-				ID:     item.Obj.ID,
-				Name:   item.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, item.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *ProviderTypeService) deletePreview(
+	ctx context.Context,
+	uow ProviderTypeUoW,
+	pt domainprovider.ProviderType,
+) (meta.DeletePreview, error) {
+	impact, err := uow.ProviderTypeRepo().GetDeletePreview(ctx, pt.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeProviderType, ID: pt.ID, Name: pt.Name},
+		impact,
+	), nil
 }
 
 func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []ProviderTypeBrief {

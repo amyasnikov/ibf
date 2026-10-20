@@ -2,6 +2,7 @@ package block
 
 import (
 	"context"
+	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
@@ -409,6 +410,8 @@ type fakeBlockTemplateUoW struct {
 	infraRepo         repository.InfraRepository
 }
 
+func (fakeBlockTemplateUoW) AuditRepo() repository.AuditRepository { return fakeBlockAuditRepo{} }
+
 func (u fakeBlockTemplateUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeBlockTemplateUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeBlockTemplateUoW) Rollback(ctx context.Context) error { return nil }
@@ -464,12 +467,15 @@ func (f fakeBlockTemplateInfraRepo) GetByID(
 	ctx context.Context,
 	id int64,
 ) (meta.WithMeta[domaininfra.Infra], error) {
-	panic("GetByID not implemented")
+	return meta.NewMeta(
+		domaininfra.Infra{ID: id, Name: "core", Team: meta.Link{ID: 1, Name: "NET"}},
+		time.Time{},
+		time.Time{},
+	), nil
 }
 
 func (f fakeBlockTemplateInfraRepo) Create(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 ) (meta.WithMeta[domaininfra.Infra], error) {
 	panic("Create not implemented")
@@ -477,7 +483,6 @@ func (f fakeBlockTemplateInfraRepo) Create(
 
 func (f fakeBlockTemplateInfraRepo) Update(
 	ctx context.Context,
-	teamID int64,
 	i domaininfra.Infra,
 	fields ...repository.InfraField,
 ) error {

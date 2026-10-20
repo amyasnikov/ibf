@@ -12,6 +12,7 @@ import (
 
 type ProviderTypeUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
 	InfraRepo() repository.InfraRepository
@@ -23,6 +24,8 @@ type withProviderTypeUoW func(context.Context, func(ProviderTypeUoW) error) erro
 
 type ProviderUoW interface {
 	service.BaseUoW
+	AuditRepo() repository.AuditRepository
+	InfraRepo() repository.InfraRepository
 	ProviderRepo() repository.ProviderRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository

@@ -37,6 +37,22 @@ func (p ProviderType) AsLink() meta.Link {
 	return meta.Link{ID: p.ID, Name: p.Name}
 }
 
+// Snapshot returns the audit representation of the provider type.
+// The synced schema is omitted: it can be huge and is never edited manually.
+func (p ProviderType) Snapshot() (any, error) {
+	return struct {
+		Name            string   `json:"name"`
+		Link            string   `json:"link"`
+		Version         string   `json:"version"`
+		SecretOverrides []string `json:"secret_overrides"`
+	}{
+		Name:            p.Name,
+		Link:            p.Link,
+		Version:         p.Version,
+		SecretOverrides: p.SecretOverrides,
+	}, nil
+}
+
 func (p *ProviderType) Validate() error {
 	errs := meta.NewEntityValidationError("Provider Type")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))
