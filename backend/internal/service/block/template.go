@@ -9,7 +9,6 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
@@ -17,6 +16,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 )
 
 type BlockTemplateService struct {
@@ -135,13 +135,11 @@ func (s *BlockTemplateService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, item.Obj.ID, nil, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		return recordTemplateAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			Changes: changes,
-		})
+		return recorder.Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -171,13 +169,11 @@ func (s *BlockTemplateService) Update(
 		if err := s.updateTemplate(ctx, uow, infraID, &t, request); err != nil {
 			return err
 		}
-		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, t.ID, item.Obj, t)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		return recordTemplateAudit(ctx, uow, caller, infraID, t, domainaudit.ActionUpdate, domainaudit.Diff{
-			Changes: auditChanges,
-		})
+		return recorder.Updated(ctx, item.Obj, t)
 	})
 }
 
@@ -241,18 +237,15 @@ func (s *BlockTemplateService) Delete(ctx context.Context, caller user.User, id 
 		if err := uow.InfraRepo().LockForUpdate(ctx, infraID); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlockTemplate, item.Obj.ID, item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.BlockTemplateRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordTemplateAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-			Changes: changes,
-		}); err != nil {
+		if err := recorder.Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		if err := uow.BlockTemplateRepo().Delete(ctx, id); err != nil {
@@ -280,25 +273,10 @@ func (s *BlockTemplateService) DeletePreview(
 		); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.BlockTemplateRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *BlockTemplateService) deletePreview(
-	ctx context.Context,
-	uow BlockTemplateUoW,
-	t domblock.BlockTemplate,
-) (meta.DeletePreview, error) {
-	impact, err := uow.BlockTemplateRepo().GetDeletePreview(ctx, t.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{Entity: meta.EntityTypeBlockTemplate, ID: t.ID, Name: t.Name},
-		impact,
-	), nil
 }
 
 func (s *BlockTemplateService) validate(

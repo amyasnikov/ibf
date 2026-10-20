@@ -822,25 +822,18 @@ func (s *AuditAPISuite) detail(client *http.Client, id int64) domainaudit.Entry 
 	return result
 }
 
-type rawSnapshot string
-
-func (s rawSnapshot) Snapshot() (any, error) {
-	return json.RawMessage(s), nil
-}
-
 func (s *AuditAPISuite) TestPatchValuesSurvivePersistenceAndResponses() {
 	s.createBlock(s.scopeID, "network")
 	entry := s.list(s.consumer, s.scopePath(), 1).Items[0]
-	changes, err := domainaudit.BuildChanges(
-		entry.Object.EntityType, entry.Object.ID,
-		rawSnapshot(`{"id":9223372036854775806,"nullable":null,"removed":null}`),
-		rawSnapshot(`{"id":9223372036854775807,"nullable":false,"added":{"array":[null,0,""]}}`),
-	)
-	s.Require().NoError(err)
-	diff := domainaudit.Diff{Changes: changes, SecretChanges: []string{}}
-	s.exec(`UPDATE audit_entries SET details = $1 WHERE id = $2`, mustJSON(diff), entry.ID)
+	diff := `{"changes":[` +
+		`{"op":"replace","path":"/block/1/id","old":9223372036854775806,"value":9223372036854775807},` +
+		`{"op":"replace","path":"/block/1/nullable","old":null,"value":false},` +
+		`{"op":"remove","path":"/block/1/removed","old":null,"value":null},` +
+		`{"op":"add","path":"/block/1/added","old":null,"value":{"array":[null,0,""]}}` +
+		`],"secret_changes":[]}`
+	s.exec(`UPDATE audit_entries SET details = $1 WHERE id = $2`, diff, entry.ID)
 	payload := mustJSON(s.detail(s.consumer, entry.ID).Diff)
-	s.JSONEq(mustJSON(diff), payload)
+	s.JSONEq(diff, payload)
 	s.Contains(payload, `"old":9223372036854775806`)
 	s.Contains(payload, `"value":9223372036854775807`)
 	s.Contains(payload, `"old":null`)

@@ -451,14 +451,3 @@ func TestProviderService_DeleteHappyPath(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), deletedID)
 }
-
-func TestProviderSecretChanges(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, []string{"/provider/1/values/a", "/provider/1/values/b", "/provider/1/values/c"},
-		providerSecretChanges(1,
-			map[string]any{"/a": "x", "/b": nil, "/same": "s"},
-			map[string]any{"/a": "y", "/c": "z", "/same": "s"},
-		))
-	assert.Equal(t, []string{}, providerSecretChanges(1, map[string]any{}, map[string]any{}))
-}

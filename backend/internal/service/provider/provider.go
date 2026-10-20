@@ -3,13 +3,13 @@ package provider
 import (
 	"context"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/utils"
 )
 
@@ -129,11 +129,11 @@ func (s *ProviderService) Create(
 			Infra: item.GetLink("Infra"),
 			Name:  item.Obj.Name,
 		}
-		diff, err := providerAuditDiff(nil, &item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		return recordProviderAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, diff)
+		return recorder.Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -176,11 +176,11 @@ func (s *ProviderService) Update(
 		if err := uow.ProviderRepo().Update(ctx, p, changes...); err != nil {
 			return err
 		}
-		diff, err := providerAuditDiff(&item.Obj, &p)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
 		if err != nil {
 			return err
 		}
-		return recordProviderAudit(ctx, uow, caller, item.GetLink("Infra").ID, p, domainaudit.ActionUpdate, diff)
+		return recorder.Updated(ctx, item.Obj, p)
 	})
 }
 
@@ -193,18 +193,15 @@ func (s *ProviderService) Delete(ctx context.Context, caller user.User, id int64
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		diff, err := providerAuditDiff(&item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.ProviderRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
 		if err != nil {
 			return err
 		}
-		diff.Changes = append(diff.Changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordProviderAudit(
-			ctx, uow, caller, item.GetLink("Infra").ID, item.Obj, domainaudit.ActionDelete, diff,
-		); err != nil {
+		if err := recorder.Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		return uow.ProviderRepo().Delete(ctx, id)
@@ -224,25 +221,10 @@ func (s *ProviderService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.ProviderRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *ProviderService) deletePreview(
-	ctx context.Context,
-	uow ProviderUoW,
-	p domainprovider.Provider,
-) (meta.DeletePreview, error) {
-	impact, err := uow.ProviderRepo().GetDeletePreview(ctx, p.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{Entity: meta.EntityTypeProvider, ID: p.ID, Name: p.Name},
-		impact,
-	), nil
 }
 
 func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []ProviderBrief {

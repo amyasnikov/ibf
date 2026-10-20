@@ -329,7 +329,7 @@ func TestProviderSecretOverridesRedactAndPreserveValues(t *testing.T) {
 	}`, string(p.Values))
 }
 
-func TestProviderGetSecretValues(t *testing.T) {
+func TestProviderSecretValues(t *testing.T) {
 	t.Parallel()
 
 	p := secretProvider(`{
@@ -339,16 +339,16 @@ func TestProviderGetSecretValues(t *testing.T) {
 		"endpoints":[{"name":"one","key":"first"}],
 		"accounts":{"prod":{"token":"prod-secret"}}
 	}`)
-	values, err := p.GetSecretValues()
+	values, err := p.SecretValues()
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{
-		"/token":                nil,
-		"/credentials/password": "password",
-		"/endpoints/0/key":      "first",
-		"/accounts/prod/token":  "prod-secret",
+		"/values/token":                nil,
+		"/values/credentials/password": "password",
+		"/values/endpoints/0/key":      "first",
+		"/values/accounts/prod/token":  "prod-secret",
 	}, values)
 
-	values, err = Provider{Values: json.RawMessage(`{"token":"x"}`)}.GetSecretValues()
+	values, err = Provider{Values: json.RawMessage(`{"token":"x"}`)}.SecretValues()
 	require.NoError(t, err)
 	assert.Empty(t, values)
 	assert.NotNil(t, values)

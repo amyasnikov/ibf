@@ -64,15 +64,15 @@ func (d GenericDataSource) Snapshot() (any, error) {
 	}, nil
 }
 
-// SecretTypeValues returns the non-empty secret type values, keyed by type value name.
-func (d GenericDataSource) SecretTypeValues() map[string]any {
+// SecretValues maps JSON Pointers of non-empty secret type values to their values.
+func (d GenericDataSource) SecretValues() (map[string]any, error) {
 	secrets := map[string]any{}
 	for _, key := range secretTypeValueKeys {
 		if value := d.TypeValues[key]; value != nil && value != "" {
-			secrets[key] = value
+			secrets["/type_values/"+key] = value
 		}
 	}
-	return secrets
+	return secrets, nil
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }

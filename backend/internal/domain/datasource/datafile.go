@@ -53,6 +53,11 @@ func (d DataFile) Snapshot() (any, error) {
 	}, nil
 }
 
+// SecretValues reports the contents by checksum so that an audit records content changes without their values.
+func (d DataFile) SecretValues() (map[string]any, error) {
+	return map[string]any{"/data": d.Checksum}, nil
+}
+
 func (d DataFile) GetID() int64             { return d.ID }
 func (d DataFile) GetName() string          { return d.Path }
 func (d DataFile) GetType() meta.EntityType { return meta.EntityTypeDataFile }

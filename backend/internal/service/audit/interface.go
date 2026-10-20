@@ -13,4 +13,14 @@ type UoW interface {
 	PermissionRepo() repository.PermissionRepository
 }
 
+type infraAuditUoW interface {
+	AuditRepo() repository.AuditRepository
+	InfraRepo() repository.InfraRepository
+}
+
+type scopeAuditUoW interface {
+	AuditRepo() repository.AuditRepository
+	PermissionRepo() repository.PermissionRepository
+}
+
 type withUoW func(context.Context, func(UoW) error) error

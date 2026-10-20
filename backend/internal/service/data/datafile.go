@@ -3,12 +3,12 @@ package data
 import (
 	"context"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 )
 
 type DataFileService struct {
@@ -127,13 +127,8 @@ func (s *DataFileService) Create(
 			Path:     metaDatafile.Obj.Path,
 			Checksum: metaDatafile.Obj.Checksum,
 		}
-		diff, err := dataFileAuditDiff(nil, &metaDatafile.Obj)
-		if err != nil {
-			return err
-		}
-		return recordDataFileAudit(
-			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), metaDatafile.Obj, domainaudit.ActionCreate, diff,
-		)
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Created(ctx, metaDatafile.Obj)
 	})
 	return res, e
 }
@@ -200,13 +195,8 @@ func (s *DataFileService) Update(
 		if err := uow.DataFileRepo().Update(ctx, datafile.Obj, changes...); err != nil {
 			return err
 		}
-		diff, err := dataFileAuditDiff(&before, &datafile.Obj)
-		if err != nil {
-			return err
-		}
-		return recordDataFileAudit(
-			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), datafile.Obj, domainaudit.ActionUpdate, diff,
-		)
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, before, datafile.Obj)
 	})
 }
 
@@ -244,13 +234,9 @@ func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64
 		if err != nil {
 			return err
 		}
-		diff, err := dataFileAuditDiff(&datafile.Obj, nil)
-		if err != nil {
-			return err
-		}
-		if err := recordDataFileAudit(
-			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), datafile.Obj, domainaudit.ActionDelete, diff,
-		); err != nil {
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
+		if err := recorder.Deleted(ctx, datafile.Obj, meta.DeletePreview{}); err != nil {
 			return err
 		}
 		return uow.DataFileRepo().Delete(ctx, id)
