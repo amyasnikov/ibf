@@ -40,10 +40,13 @@ Swagger UI: `/api/v1/swagger/index.html`
 ## Audit history
 
 Audit history records explicit create/update/delete of infras, infra scopes, block templates, providers, provider
-types, and blocks, and accepted manual planned-apply/import requests, with one entry per request. Workflow entries
-link to their job. Infra, scope, block template, provider, and provider type entries use the owning infra as context.
-A delete entry also lists the entities removed with it. Other entity changes, calculations, schema syncs, and
-cancellations are not audited. Provider type entries never include the synced schema.
+types, blocks, data sources, and data files, and accepted manual planned-apply, import, provider type schema sync, and
+data source sync requests, with one entry per request. Workflow entries link to their job. Infra, scope, block
+template, provider, and provider type entries use the owning infra as context; data source and data file entries use
+the owning team. A delete entry also lists the entities removed with it. Other entity changes, calculations, schema
+syncs scheduled by provider type create or version change, files written by a data source sync, and cancellations
+are not audited. Provider type entries never include the synced schema. Data file entries record `path` and
+`checksum`, never contents.
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
@@ -54,9 +57,11 @@ GET /api/v1/auditentries/:id          # recorded reader team member; superusers 
 Entries have `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` (`id`, `workflow`).
 Links are `{entity_type, id, name}` with current names; the name captured at action time is shown only after the
 entity is deleted. Block entries use the block as object and its scope as context; scope entries use the scope as
-object and its infra as context. Both have no `job`. Workflow entries use the scope as object and context, action
-`execute`, and `job.workflow` `apply_planned` or `do_import`. They have no `diff`; `job.arguments` holds plan job and
-block IDs or import resource names and IDs.
+object and its infra as context. Both have no `job`. Workflow entries have action `execute` and no `diff`.
+`apply_planned` and `do_import` entries use the scope as object and context; `job.arguments` holds plan job and
+block IDs or import resource names and IDs. `provider_type_schema_sync` entries use the provider type as object and
+its infra as context, with `job.arguments` `{"provider_type_id": ...}`. `datasource_sync` entries use the data source
+as object and its team as context, with `job.arguments` `{"data_source_id": ...}`.
 
 Each entry links its context and the context's ancestors: a scope context links the scope, its infra, and the
 infra's team; an infra context links the infra and its team; a team context links the team. Deleting a linked
@@ -66,20 +71,23 @@ name captured at action time.
 
 Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
 `object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. The global list also accepts
-`context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an
-infra filter returns entries of the infra and of its scopes, blocks, templates, providers, and provider types; a team
-filter returns entries of all its infras. These filters miss entries of deleted entities; find those by `object`,
-`actor`, or `q`. `q` searches object, actor, and job names, plus context names on the global list, and never
-searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is
-`created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after
-and at or before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed`
-error. The scope route returns entries linked to the scope, so block entries and execution entries appear together,
-ignores context parameters, and keeps entries for deleted blocks. Scope create/update/delete entries use the infra
-as context, so they are not returned by the scope route and are listed through the global route with
-`context_infra`. Scope access uses the block-list permissions; regular users get 404 for a missing scope. Entries
-of a deleted scope lose their scope link, so the scope route no longer returns them.
+`context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an infra
+filter returns entries of the infra and of its scopes, blocks, templates, providers, and provider types; a team filter
+returns entries of all its infras, data sources, and data files. These filters miss entries of deleted entities; find
+those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the global list,
+and never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is `created_at
+DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after and at or
+before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed` error. The
+scope route returns entries linked to the scope, so block entries and execution entries appear together, ignores context
+parameters, and keeps entries for deleted blocks. Scope create/update/delete entries use the infra as context, so they
+are not returned by the scope route and are listed through the global route with `context_infra`. Scope access uses the
+block-list permissions; regular users get 404 for a missing scope. Entries of a deleted scope lose their scope link, so
+the scope route no longer returns them.
 
-Block and scope entry details add `diff` with `changes` and `secret_changes`, both always arrays:
+Entry details of create/update/delete add `diff` with `changes` and `secret_changes`, both always arrays.
+`secret_changes` lists changed fields whose values are never recorded: block and provider secrets, the data source
+`/data_source/:id/type_values/password`, and `/data_file/:id/data` when data file contents change (always on data
+file create and delete):
 
 ```json
 {

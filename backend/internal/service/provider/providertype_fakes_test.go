@@ -185,15 +185,25 @@ type fakeProviderTypeUoW struct {
 	infraRepo        repository.InfraRepository
 	jobRunner        portsjobrunner.JobRunner
 	jobRepo          repository.JobRepository
+	auditEntries     *[]domainaudit.Entry
 }
 
+// fakeAuditRepo appends created entries to entries when it is set.
 type fakeAuditRepo struct {
 	repository.AuditRepository
+	entries *[]domainaudit.Entry
 }
 
-func (fakeAuditRepo) Create(context.Context, domainaudit.Entry) error { return nil }
+func (f fakeAuditRepo) Create(_ context.Context, entry domainaudit.Entry) error {
+	if f.entries != nil {
+		*f.entries = append(*f.entries, entry)
+	}
+	return nil
+}
 
-func (fakeProviderTypeUoW) AuditRepo() repository.AuditRepository { return fakeAuditRepo{} }
+func (u fakeProviderTypeUoW) AuditRepo() repository.AuditRepository {
+	return fakeAuditRepo{entries: u.auditEntries}
+}
 
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeProviderTypeUoW) Commit(ctx context.Context) error   { return nil }

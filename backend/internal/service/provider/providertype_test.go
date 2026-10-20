@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -64,7 +65,8 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 			return domainjob.Job{ID: 99, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
+	var entries []domainaudit.Entry
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner, auditEntries: &entries}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
@@ -88,6 +90,11 @@ func TestProviderTypeService_CreateSchedulesSchemaSync(t *testing.T) {
 	assert.Equal(t, []int64{1}, capturedOwnerTeams)
 	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(11), syncArgs.ProviderTypeID)
+	}
+	// The scheduled schema sync is covered by the create entry, not a separate execute entry.
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionCreate, entries[0].Action)
+		assert.Nil(t, entries[0].Job)
 	}
 }
 
@@ -277,7 +284,8 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 			return domainjob.Job{ID: 100, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
+	var entries []domainaudit.Entry
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner, auditEntries: &entries}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
@@ -303,6 +311,10 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 	)
 	if syncArgs, ok := capturedArgs.(*ProviderTypeSchemaSyncArgs); assert.True(t, ok) {
 		assert.Equal(t, int64(5), syncArgs.ProviderTypeID)
+	}
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionUpdate, entries[0].Action)
+		assert.Nil(t, entries[0].Job)
 	}
 }
 
@@ -437,7 +449,8 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 			return domainjob.Job{ID: 42, Workflow: domainjob.WorkflowProviderTypeSchemaSync}, nil
 		},
 	}
-	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner}
+	var entries []domainaudit.Entry
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo, jobRunner: jobRunner, auditEntries: &entries}
 	svc := NewProviderTypeService(
 		fakeWithProviderTypeUoW(uow, nil),
 		fakeWithProviderTypeUoW(uow, nil),
@@ -453,6 +466,18 @@ func TestProviderTypeService_ScheduleSchemaSyncSuccess(t *testing.T) {
 	}
 	assert.Equal(t, int64(5), lockedEntityID)
 	assert.Equal(t, int64(42), lockedJobID)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionExecute, entries[0].Action)
+		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeProviderType, ID: 5, Name: "aws"}, entries[0].Object)
+		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: 3, Name: "core"}, entries[0].Context)
+		assert.Equal(t, []int64{1}, entries[0].OwnerTeams)
+		assert.Nil(t, entries[0].Diff)
+		if assert.NotNil(t, entries[0].Job) {
+			assert.Equal(t, int64(42), entries[0].Job.ID)
+			assert.Equal(t, "provider_type_schema_sync", entries[0].Job.Workflow)
+			assert.JSONEq(t, `{"provider_type_id":5}`, string(entries[0].Job.Arguments))
+		}
+	}
 }
 
 func TestProviderTypeService_ScheduleSchemaSyncRejectsAlreadySyncing(t *testing.T) {

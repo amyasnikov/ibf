@@ -1,6 +1,7 @@
 package datasource
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -335,4 +336,39 @@ func TestGenericDataSourceAsGitDataSourceRejectsInvalidTypeValue(t *testing.T) {
 	ds.TypeValues["url"] = 123
 	_, err := ds.AsGitDataSource()
 	meta.AssertValidationErrorContains(t, err, "type_values.url")
+}
+
+func TestGenericDataSourceSnapshotOmitsSecrets(t *testing.T) {
+	ds := GenericDataSource{
+		ID:   1,
+		Name: "repo",
+		Type: DataSourceTypeGit,
+		TypeValues: map[string]any{
+			"url":      "https://example.com/repo.git",
+			"password": "hunter2",
+		},
+	}
+	snapshot, err := ds.Snapshot()
+	require.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	require.NoError(t, err)
+	require.JSONEq(t,
+		`{"name":"repo","type":"git","type_values":{"url":"https://example.com/repo.git"}}`, string(data))
+	require.Equal(t, "hunter2", ds.TypeValues["password"])
+	require.Equal(t, map[string]any{"password": "hunter2"}, ds.SecretTypeValues())
+}
+
+func TestGenericDataSourceSnapshotLocal(t *testing.T) {
+	ds := GenericDataSource{ID: 1, Name: "local", Type: DataSourceTypeLocal}
+	snapshot, err := ds.Snapshot()
+	require.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"name":"local","type":"local","type_values":{}}`, string(data))
+	require.Empty(t, ds.SecretTypeValues())
+}
+
+func TestGenericDataSourceSecretTypeValuesSkipsEmpty(t *testing.T) {
+	ds := GenericDataSource{Type: DataSourceTypeGit, TypeValues: map[string]any{"password": ""}}
+	require.Empty(t, ds.SecretTypeValues())
 }

@@ -3,6 +3,8 @@
 package api
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -382,6 +384,129 @@ func (s *AuditAPISuite) TestProviderTypeCUDOmitsSchema() {
 	}
 }
 
+func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
+		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+			"url": "https://example.com/repo.git", "branch": "main", "username": "bot", "password": "first-private",
+		}}))
+	objectPath := fmt.Sprintf("/data_source/%d", dsID)
+	secretPath := objectPath + "/type_values/password"
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=data_source&object=%d", dsID)
+	teamContext := meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}
+
+	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
+	s.Equal(domainaudit.ActionCreate, created.Action)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: dsID, Name: "repo"}, created.Object)
+	s.Equal(teamContext, created.Context)
+	s.JSONEq(`{"name":"repo","type":"git","type_values":{"url":"https://example.com/repo.git",
+		"branch":"main","username":"bot","include_patterns":null}}`, mustJSON(s.change(created, objectPath).Value))
+	s.Equal([]string{secretPath}, created.Diff.SecretChanges)
+
+	s.check(s.PatchJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d", dsID), map[string]any{
+		"type_values": map[string]any{"branch": "develop", "password": "second-private"},
+	}), http.StatusOK)
+	updated := s.detail(s.owner, s.list(s.admin, entriesPath, 2).Items[0].ID)
+	s.Equal(
+		[]domainaudit.Change{{Op: "replace", Path: objectPath + "/type_values/branch", Old: "main", Value: "develop"}},
+		updated.Diff.Changes,
+	)
+	s.Equal([]string{secretPath}, updated.Diff.SecretChanges)
+
+	fileID := s.insertID(`INSERT INTO data_files (data_source_id, path, data, checksum)
+		VALUES ($1, 'README.md', 'hello', 'x') RETURNING id`, dsID)
+	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d", dsID)), http.StatusNoContent)
+	deleted := s.detail(s.owner, s.list(s.admin, entriesPath, 3).Items[0].ID)
+	s.Equal(domainaudit.ActionDelete, deleted.Action)
+	s.Equal("repo", deleted.Object.Name)
+	s.Equal([]string{secretPath}, deleted.Diff.SecretChanges)
+	s.JSONEq(mustJSON(meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: fileID, Name: "README.md"}),
+		mustJSON(s.change(deleted, fmt.Sprintf("/data_file/%d", fileID)).Old))
+	for _, entry := range []domainaudit.Entry{created, updated, deleted} {
+		s.NotContains(mustJSON(entry), "private")
+		s.Equal(teamContext, entry.Context)
+	}
+	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", created.ID)), http.StatusForbidden)
+}
+
+func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
+		map[string]any{"name": "files", "type": "local"}))
+	fileID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d/files", dsID),
+		map[string]any{"path": "a.txt", "data": "first-private"}))
+	objectPath := fmt.Sprintf("/data_file/%d", fileID)
+	dataPath := objectPath + "/data"
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=data_file&object=%d", fileID)
+	filePath := fmt.Sprintf("/api/v1/files/%d", fileID)
+
+	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
+	s.Equal(domainaudit.ActionCreate, created.Action)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}, created.Context)
+	s.Equal([]string{dataPath}, created.Diff.SecretChanges)
+	s.JSONEq(`{"path":"a.txt","checksum":"`+md5Hex("first-private")+`"}`,
+		mustJSON(s.change(created, objectPath).Value))
+
+	s.check(s.PatchJSONWithClient(s.owner, filePath, map[string]any{"data": "second-private"}), http.StatusOK)
+	contents := s.detail(s.owner, s.list(s.admin, entriesPath, 2).Items[0].ID)
+	s.Equal([]string{dataPath}, contents.Diff.SecretChanges)
+	s.Equal([]domainaudit.Change{{
+		Op: "replace", Path: objectPath + "/checksum", Old: md5Hex("first-private"), Value: md5Hex("second-private"),
+	}}, contents.Diff.Changes)
+
+	s.check(s.PatchJSONWithClient(s.owner, filePath, map[string]any{"path": "b.txt"}), http.StatusOK)
+	renamed := s.detail(s.owner, s.list(s.admin, entriesPath, 3).Items[0].ID)
+	s.Empty(renamed.Diff.SecretChanges)
+	s.Equal([]domainaudit.Change{{Op: "replace", Path: objectPath + "/path", Old: "a.txt", Value: "b.txt"}},
+		renamed.Diff.Changes)
+
+	s.check(s.PatchJSONWithClient(s.owner, filePath, map[string]any{"data": "second-private"}), http.StatusOK)
+	same := s.detail(s.owner, s.list(s.admin, entriesPath, 4).Items[0].ID)
+	s.Empty(same.Diff.SecretChanges)
+	s.Empty(same.Diff.Changes)
+	s.Equal("b.txt", s.list(s.admin, entriesPath, 4).Items[3].Object.Name)
+
+	s.check(s.DeleteWithClient(s.owner, filePath), http.StatusNoContent)
+	deleted := s.detail(s.owner, s.list(s.admin, entriesPath, 5).Items[0].ID)
+	s.Equal(domainaudit.ActionDelete, deleted.Action)
+	s.Equal([]string{dataPath}, deleted.Diff.SecretChanges)
+	for _, entry := range []domainaudit.Entry{created, contents, renamed, same, deleted} {
+		s.NotContains(mustJSON(entry), "private")
+	}
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 5)
+}
+
+func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
+		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+			"url": "https://example.com/repo.git", "branch": "main",
+		}}))
+	dsSync := s.createdJob(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d/sync", dsID), nil))
+	dsEntries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=data_source&object=%d", dsID), 2)
+	dsEntry := s.detail(s.owner, dsEntries.Items[0].ID)
+	s.Equal(domainaudit.ActionExecute, dsEntry.Action)
+	s.Nil(dsEntry.Diff)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}, dsEntry.Context)
+	s.Equal(dsSync, dsEntry.Job.ID)
+	s.Equal("datasource_sync", dsEntry.Job.Workflow)
+	s.JSONEq(fmt.Sprintf(`{"data_source_id":%d}`, dsID), string(dsEntry.Job.Arguments))
+
+	providerTypeID := s.createdID(s.PostJSONWithClient(s.owner,
+		fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID),
+		map[string]any{"name": "aws", "link": "hashicorp/aws", "version": "1.0.0"}))
+	ptEntriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=provider_type&object=%d", providerTypeID)
+	s.Equal(domainaudit.ActionCreate, s.list(s.admin, ptEntriesPath, 1).Items[0].Action)
+	s.exec(`UPDATE provider_types SET locked_by_job_id = NULL WHERE id = $1`, providerTypeID)
+	ptSync := s.createdJob(s.PostJSONWithClient(s.owner,
+		fmt.Sprintf("/api/v1/providertypes/%d/schemasync", providerTypeID), nil))
+	ptEntry := s.detail(s.owner, s.list(s.admin, ptEntriesPath, 2).Items[0].ID)
+	s.Equal(domainaudit.ActionExecute, ptEntry.Action)
+	s.Nil(ptEntry.Diff)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"}, ptEntry.Context)
+	s.Equal(ptSync, ptEntry.Job.ID)
+	s.Equal("provider_type_schema_sync", ptEntry.Job.Workflow)
+	s.JSONEq(fmt.Sprintf(`{"provider_type_id":%d}`, providerTypeID), string(ptEntry.Job.Arguments))
+	s.list(s.admin, "/api/v1/auditentries?action=execute", 2)
+}
+
 func (s *AuditAPISuite) TestDeleteIncludesRelatedDeletions() {
 	root := s.createBlock(s.scopeID, "root")
 	child := s.createBlock(s.scopeID, "child")
@@ -633,6 +758,21 @@ func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {
 	}
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	return created.ID
+}
+
+func (s *AuditAPISuite) createdJob(resp *http.Response) int64 {
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	defer resp.Body.Close()
+	var jb struct {
+		ID int64 `json:"id"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
+	return jb.ID
+}
+
+func md5Hex(data string) string {
+	sum := md5.Sum([]byte(data))
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *AuditAPISuite) createdID(resp *http.Response) int64 {

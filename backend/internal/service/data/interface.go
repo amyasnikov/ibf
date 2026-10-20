@@ -17,6 +17,7 @@ type DataSourceUoW interface {
 	PermissionRepo() repository.PermissionRepository
 	JobRunner() jobrunner.JobRunner
 	JobRepo() repository.JobRepository
+	AuditRepo() repository.AuditRepository
 }
 
 type withDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
@@ -46,6 +47,7 @@ type DataFileUoW interface {
 	DataSourceRepo() repository.DataSourceRepository
 	PermissionRepo() repository.PermissionRepository
 	JobRepo() repository.JobRepository
+	AuditRepo() repository.AuditRepository
 }
 
 type withDataFileUoW func(context.Context, func(DataFileUoW) error) error

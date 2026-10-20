@@ -229,6 +229,9 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 		if err != nil {
 			return err
 		}
+		if err := recordProviderTypeSchemaSync(ctx, uow, caller, item.GetLink("Infra").ID, item.Obj, jb); err != nil {
+			return err
+		}
 		res, err = jobs.MapJob(jb)
 		return err
 	})

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 	"github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -201,6 +202,86 @@ func TestDataSourceService_Create(t *testing.T) {
 	assert.Equal(t, "local-source", created.Name)
 	assert.Equal(t, int64(10), capturedTeamID)
 	assert.Equal(t, datasource.DataSourceTypeLocal, created.Type)
+}
+
+func TestDataSourceService_CreateRecordsAuditWithoutPassword(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	repo := fakeDataSourceRepo{
+		createFunc: func(ctx context.Context, teamID int64, ds datasource.GenericDataSource) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds.ID = 21
+			return meta.NewMeta(ds, now, now, testTeamField), nil
+		},
+	}
+	var entries []domainaudit.Entry
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, auditRepo: recordingAuditRepo(&entries)}
+	service := NewDataSourceService(
+		fakeWithDataSourceUoW(uow, nil),
+		fakeWithDataSourceUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	_, err := service.Create(context.Background(), superuserCaller, testTeamID, DataSourceCreateRequest{
+		Name: "git-one",
+		Type: "git",
+		TypeValues: map[string]any{
+			"url": "https://example.com/repo.git", "branch": "main", "username": "bot", "password": "hunter2",
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	entry := entries[0]
+	assert.Equal(t, domainaudit.ActionCreate, entry.Action)
+	assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 21, Name: "git-one"}, entry.Object)
+	assert.Equal(t, testTeamContext, entry.Context)
+	assert.Equal(t, []int64{testTeamID}, entry.OwnerTeams)
+	assert.Equal(t, []string{"/data_source/21/type_values/password"}, entry.Diff.SecretChanges)
+	data, err := json.Marshal(entry.Diff.Changes)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "hunter2")
+	assert.NotContains(t, string(data), "password")
+}
+
+func TestDataSourceService_UpdateRecordsPasswordAsSecretChange(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:   id,
+				Name: "git-one",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url": "https://example.com/repo.git", "branch": "main", "username": "bot", "password": "old",
+					"include_patterns": []any{"**"},
+				},
+			}
+			return meta.NewMeta(ds, now, now, testTeamField), nil
+		},
+		updateFunc: func(context.Context, datasource.GenericDataSource, ...repository.DataSourceField) error {
+			return nil
+		},
+	}
+	var entries []domainaudit.Entry
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, auditRepo: recordingAuditRepo(&entries)}
+	service := NewDataSourceService(
+		fakeWithDataSourceUoW(uow, nil),
+		fakeWithDataSourceUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	err := service.Update(context.Background(), superuserCaller, 5, DataSourceUpdateRequest{
+		TypeValues: map[string]any{"branch": "develop", "password": "new"},
+	})
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, domainaudit.ActionUpdate, entries[0].Action)
+	assert.Equal(t, []domainaudit.Change{{
+		Op: "replace", Path: "/data_source/5/type_values/branch", Old: "main", Value: "develop",
+	}}, entries[0].Diff.Changes)
+	assert.Equal(t, []string{"/data_source/5/type_values/password"}, entries[0].Diff.SecretChanges)
 }
 
 func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
@@ -474,12 +555,19 @@ func TestDataSourceService_Delete(t *testing.T) {
 			}
 			return meta.NewMeta(ds, time.Now(), time.Now()), nil
 		},
+		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+			return meta.NewDeletePreviewImpact(nil, []meta.DeletePreviewEntity{{
+				Entity: meta.EntityTypeDataFile,
+				Items:  []meta.Link{{ID: 8, Name: "a.txt"}},
+			}}), nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	var entries []domainaudit.Entry
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, auditRepo: recordingAuditRepo(&entries)}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
@@ -489,6 +577,18 @@ func TestDataSourceService_Delete(t *testing.T) {
 	err := service.Delete(ctx, superuserCaller, 13)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(13), deletedID)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionDelete, entries[0].Action)
+		changes := entries[0].Diff.Changes
+		if assert.Len(t, changes, 2) {
+			assert.Equal(t, "/data_source/13", changes[0].Path)
+			assert.Equal(t, domainaudit.Change{
+				Op:   "remove",
+				Path: "/data_file/8",
+				Old:  meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: 8, Name: "a.txt"},
+			}, changes[1])
+		}
+	}
 }
 
 func TestDataSourceService_ScheduleSync(t *testing.T) {
@@ -537,7 +637,8 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 			}, nil
 		},
 	}
-	uow := fakeDataSourceUoW{dataSourceRepo: repo, jobRunner: jobRunner}
+	var entries []domainaudit.Entry
+	uow := fakeDataSourceUoW{dataSourceRepo: repo, jobRunner: jobRunner, auditRepo: recordingAuditRepo(&entries)}
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil),
 		fakeWithDataSourceUoW(uow, nil),
@@ -556,6 +657,22 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 	}
 	assert.Equal(t, int64(44), lockedEntityID)
 	assert.Equal(t, int64(99), lockedJobID)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionExecute, entries[0].Action)
+		assert.Equal(
+			t,
+			meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 44, Name: "git-one"},
+			entries[0].Object,
+		)
+		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: 7, Name: "owners"}, entries[0].Context)
+		assert.Equal(t, []int64{7}, entries[0].OwnerTeams)
+		assert.Nil(t, entries[0].Diff)
+		if assert.NotNil(t, entries[0].Job) {
+			assert.Equal(t, int64(99), entries[0].Job.ID)
+			assert.Equal(t, "datasource_sync", entries[0].Job.Workflow)
+			assert.JSONEq(t, `{"data_source_id":44}`, string(entries[0].Job.Arguments))
+		}
+	}
 }
 
 func TestDataSourceService_ScheduleSyncRejectsWhenAlreadySyncing(t *testing.T) {

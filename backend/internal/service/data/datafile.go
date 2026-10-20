@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
@@ -101,7 +102,8 @@ func (s *DataFileService) Create(
 		); err != nil {
 			return err
 		}
-		if err := s.getAndCheckDataSource(ctx, dsID, uow); err != nil {
+		ds, err := s.getAndCheckDataSource(ctx, dsID, uow)
+		if err != nil {
 			return err
 		}
 		datafile := datasource.DataFile{
@@ -125,7 +127,13 @@ func (s *DataFileService) Create(
 			Path:     metaDatafile.Obj.Path,
 			Checksum: metaDatafile.Obj.Checksum,
 		}
-		return nil
+		diff, err := dataFileAuditDiff(nil, &metaDatafile.Obj)
+		if err != nil {
+			return err
+		}
+		return recordDataFileAudit(
+			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), metaDatafile.Obj, domainaudit.ActionCreate, diff,
+		)
 	})
 	return res, e
 }
@@ -141,12 +149,12 @@ func (s *DataFileService) getAndCheckDataSource(
 	ctx context.Context,
 	dsID int64,
 	uow DataFileUoW,
-) error {
+) (meta.WithMeta[datasource.GenericDataSource], error) {
 	ds, err := uow.DataSourceRepo().GetByID(ctx, dsID)
 	if err != nil {
-		return err
+		return ds, err
 	}
-	return s.checkDataSource(ds.Obj)
+	return ds, s.checkDataSource(ds.Obj)
 }
 
 func (s *DataFileService) Update(
@@ -167,22 +175,12 @@ func (s *DataFileService) Update(
 		if dsLink.IsEmpty() {
 			return meta.NewEntityValErrorGeneral("Data File", "Data source not found")
 		}
-		if err := s.getAndCheckDataSource(ctx, dsLink.ID, uow); err != nil {
+		ds, err := s.getAndCheckDataSource(ctx, dsLink.ID, uow)
+		if err != nil {
 			return err
 		}
-		changes := []repository.DataFileField{}
-		if request.Path != nil {
-			datafile.Obj.Path = *request.Path
-			changes = append(changes, repository.DataFileFieldPath)
-		}
-		if request.Data != nil {
-			datafile.Obj.Data = []byte(*request.Data)
-			changes = append(
-				changes,
-				repository.DataFileFieldData,
-				repository.DataFileFieldChecksum,
-			)
-		}
+		before := datafile.Obj
+		changes := applyDataFileUpdate(&datafile.Obj, request)
 		if len(changes) == 0 {
 			return meta.NewEntityValErrorGeneral("Data File", "no changes to update")
 		}
@@ -199,8 +197,30 @@ func (s *DataFileService) Update(
 		if err := datafile.Obj.Validate(); err != nil {
 			return err
 		}
-		return uow.DataFileRepo().Update(ctx, datafile.Obj, changes...)
+		if err := uow.DataFileRepo().Update(ctx, datafile.Obj, changes...); err != nil {
+			return err
+		}
+		diff, err := dataFileAuditDiff(&before, &datafile.Obj)
+		if err != nil {
+			return err
+		}
+		return recordDataFileAudit(
+			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), datafile.Obj, domainaudit.ActionUpdate, diff,
+		)
 	})
+}
+
+func applyDataFileUpdate(datafile *datasource.DataFile, request DataFileUpdateRequest) []repository.DataFileField {
+	changes := []repository.DataFileField{}
+	if request.Path != nil {
+		datafile.Path = *request.Path
+		changes = append(changes, repository.DataFileFieldPath)
+	}
+	if request.Data != nil {
+		datafile.Data = []byte(*request.Data)
+		changes = append(changes, repository.DataFileFieldData, repository.DataFileFieldChecksum)
+	}
+	return changes
 }
 
 func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -218,6 +238,19 @@ func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64
 			return err
 		}
 		if err := s.checkDataSource(ds.Obj); err != nil {
+			return err
+		}
+		datafile, err := uow.DataFileRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		diff, err := dataFileAuditDiff(&datafile.Obj, nil)
+		if err != nil {
+			return err
+		}
+		if err := recordDataFileAudit(
+			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), datafile.Obj, domainaudit.ActionDelete, diff,
+		); err != nil {
 			return err
 		}
 		return uow.DataFileRepo().Delete(ctx, id)

@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
@@ -168,7 +170,8 @@ func TestDataFileService_Create(t *testing.T) {
 			return newLocalDataSourceMeta(id, now), nil
 		},
 	}
-	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	var entries []domainaudit.Entry
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo, auditRepo: recordingAuditRepo(&entries)}
 	service := NewDataFileService(
 		fakeWithDataFileUoW(uow, nil),
 		fakeWithDataFileUoW(uow, nil),
@@ -190,6 +193,17 @@ func TestDataFileService_Create(t *testing.T) {
 	assert.Equal(t, wantPath, created.Path)
 	assert.Equal(t, req.Data, string(created.Data))
 	assert.NotEmpty(t, created.Checksum)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionCreate, entries[0].Action)
+		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: 55, Name: wantPath}, entries[0].Object)
+		assert.Equal(t, testTeamContext, entries[0].Context)
+		assert.Equal(t, []domainaudit.Change{{
+			Op:    "add",
+			Path:  "/data_file/55",
+			Value: map[string]any{"path": wantPath, "checksum": created.Checksum},
+		}}, changesAsJSONValues(t, entries[0].Diff.Changes))
+		assert.Equal(t, []string{"/data_file/55/data"}, entries[0].Diff.SecretChanges)
+	}
 }
 
 func TestDataFileService_CreateWithValidateContents(t *testing.T) {
@@ -320,7 +334,8 @@ func TestDataFileService_Update(t *testing.T) {
 			return newLocalDataSourceMeta(id, now), nil
 		},
 	}
-	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	var entries []domainaudit.Entry
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo, auditRepo: recordingAuditRepo(&entries)}
 	service := NewDataFileService(
 		fakeWithDataFileUoW(uow, nil),
 		fakeWithDataFileUoW(uow, nil),
@@ -346,6 +361,62 @@ func TestDataFileService_Update(t *testing.T) {
 		},
 		updatedFields,
 	)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionUpdate, entries[0].Action)
+		assert.Equal(t, []string{"/data_file/99/data"}, entries[0].Diff.SecretChanges)
+		assert.Equal(t, wantPath, change(t, entries[0], "/data_file/99/path").Value)
+		assert.Equal(t, updated.Checksum, change(t, entries[0], "/data_file/99/checksum").Value)
+	}
+}
+
+func TestDataFileService_UpdateAuditsContentsOnlyWhenChanged(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	stored := datasource.DataFile{ID: 99, Path: "old.txt", Data: []byte("same")}
+	assert.NoError(t, stored.CalculateChecksum())
+	newPath, sameData := "new.txt", "same"
+	for _, tc := range []struct {
+		name    string
+		request DataFileUpdateRequest
+	}{
+		{"path only", DataFileUpdateRequest{Path: &newPath}},
+		{"identical contents", DataFileUpdateRequest{Path: &newPath, Data: &sameData}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := fakeDataFileRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+					df := stored
+					df.Data = nil
+					return newDataFileMeta(df, 7, now, now), nil
+				},
+				fillContentsFunc: func(ctx context.Context, df *datasource.DataFile) error {
+					df.Data = stored.Data
+					return nil
+				},
+				updateFunc: func(context.Context, datasource.DataFile, ...repository.DataFileField) error { return nil },
+			}
+			dsRepo := fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return newLocalDataSourceMeta(id, now), nil
+				},
+			}
+			var entries []domainaudit.Entry
+			uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo, auditRepo: recordingAuditRepo(&entries)}
+			service := NewDataFileService(
+				fakeWithDataFileUoW(uow, nil),
+				fakeWithDataFileUoW(uow, nil),
+				authz.NewAuthorizer(false),
+			)
+
+			assert.NoError(t, service.Update(context.Background(), superuserCaller, 99, tc.request))
+			if assert.Len(t, entries, 1) {
+				assert.Empty(t, entries[0].Diff.SecretChanges)
+				assert.Len(t, entries[0].Diff.Changes, 1)
+				assert.Equal(t, "/data_file/99/path", entries[0].Diff.Changes[0].Path)
+			}
+		})
+	}
 }
 
 func TestDataFileService_UpdateMissingDataSource(t *testing.T) {
@@ -448,6 +519,10 @@ func TestDataFileService_Delete(t *testing.T) {
 	deletedID := int64(0)
 
 	repo := fakeDataFileRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+			df := datasource.DataFile{ID: id, Path: "a.txt", Checksum: "abc"}
+			return newDataFileMeta(df, 3, now, now), nil
+		},
 		deleteFunc: func(ctx context.Context, id int64) error {
 			deletedID = id
 			return nil
@@ -458,7 +533,8 @@ func TestDataFileService_Delete(t *testing.T) {
 			return newLocalDataSourceMeta(3, now), nil
 		},
 	}
-	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+	var entries []domainaudit.Entry
+	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo, auditRepo: recordingAuditRepo(&entries)}
 	service := NewDataFileService(
 		fakeWithDataFileUoW(uow, nil),
 		fakeWithDataFileUoW(uow, nil),
@@ -468,6 +544,44 @@ func TestDataFileService_Delete(t *testing.T) {
 	err := service.Delete(ctx, superuserCaller, 44)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(44), deletedID)
+	if assert.Len(t, entries, 1) {
+		assert.Equal(t, domainaudit.ActionDelete, entries[0].Action)
+		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: 44, Name: "a.txt"}, entries[0].Object)
+		assert.Equal(t, testTeamContext, entries[0].Context)
+		assert.Equal(t, []int64{testTeamID}, entries[0].OwnerTeams)
+		assert.Equal(t, []string{"/data_file/44/data"}, entries[0].Diff.SecretChanges)
+	}
+}
+
+func TestDataFileService_DeleteAuditErrorAborts(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 2, 3, 12, 0, 0, 0, time.UTC)
+	repo := fakeDataFileRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+			return newDataFileMeta(datasource.DataFile{ID: id, Path: "a.txt"}, 3, now, now), nil
+		},
+	}
+	dsRepo := fakeDataSourceRepo{
+		getByDataFileIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			return newLocalDataSourceMeta(3, now), nil
+		},
+	}
+	auditErr := errors.New("audit failed")
+	uow := fakeDataFileUoW{
+		dataFileRepo:   repo,
+		dataSourceRepo: dsRepo,
+		auditRepo: fakeAuditRepo{createFunc: func(context.Context, domainaudit.Entry) error {
+			return auditErr
+		}},
+	}
+	service := NewDataFileService(
+		fakeWithDataFileUoW(uow, nil),
+		fakeWithDataFileUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	assert.ErrorIs(t, service.Delete(context.Background(), superuserCaller, 44), auditErr)
 }
 
 func TestDataFileService_DeleteRejectsNonLocalDataSource(t *testing.T) {
@@ -509,7 +623,35 @@ func newLocalDataSourceMeta(id int64, now time.Time) meta.WithMeta[datasource.Ge
 		Name: "local-source",
 		Type: datasource.DataSourceTypeLocal,
 	}
-	return meta.NewMeta(ds, now, now)
+	return meta.NewMeta(ds, now, now, testTeamField)
+}
+
+const testTeamID = int64(5)
+
+var (
+	testTeamField   = meta.RelatedField{FieldName: "Team", ID: testTeamID, DisplayName: "owners"}
+	testTeamContext = meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: testTeamID, Name: "owners"}
+)
+
+// changesAsJSONValues round-trips changes through JSON so snapshot values compare as plain maps.
+func changesAsJSONValues(t *testing.T, changes []domainaudit.Change) []domainaudit.Change {
+	t.Helper()
+	data, err := json.Marshal(changes)
+	assert.NoError(t, err)
+	var decoded []domainaudit.Change
+	assert.NoError(t, json.Unmarshal(data, &decoded))
+	return decoded
+}
+
+func change(t *testing.T, entry domainaudit.Entry, path string) domainaudit.Change {
+	t.Helper()
+	for _, c := range entry.Diff.Changes {
+		if c.Path == path {
+			return c
+		}
+	}
+	t.Fatalf("no change at %s in %+v", path, entry.Diff.Changes)
+	return domainaudit.Change{}
 }
 
 func newGitDataSourceMeta(id int64, now time.Time) meta.WithMeta[datasource.GenericDataSource] {

@@ -26,13 +26,16 @@ type AuditRepository struct {
 var auditObjectTables = []struct {
 	entityType meta.EntityType
 	table      string
+	nameColumn string
 }{
-	{meta.EntityTypeBlock, "blocks"},
-	{meta.EntityTypeBlockTemplate, "block_templates"},
-	{meta.EntityTypeInfraScope, "infra_scopes"},
-	{meta.EntityTypeInfra, "infras"},
-	{meta.EntityTypeProvider, "providers"},
-	{meta.EntityTypeProviderType, "provider_types"},
+	{meta.EntityTypeBlock, "blocks", "name"},
+	{meta.EntityTypeBlockTemplate, "block_templates", "name"},
+	{meta.EntityTypeInfraScope, "infra_scopes", "name"},
+	{meta.EntityTypeInfra, "infras", "name"},
+	{meta.EntityTypeProvider, "providers", "name"},
+	{meta.EntityTypeProviderType, "provider_types", "name"},
+	{meta.EntityTypeDataSource, "data_sources", "name"},
+	{meta.EntityTypeDataFile, "data_files", "path"},
 }
 
 // auditSource resolves contexts to the most specific surviving FK and prefers current names over snapshots.
@@ -42,7 +45,7 @@ func buildAuditSource() string {
 	var objectNames, objectJoins strings.Builder
 	for i, t := range auditObjectTables {
 		alias := fmt.Sprintf("o%d", i)
-		objectNames.WriteString(alias + ".name, ")
+		objectNames.WriteString(alias + "." + t.nameColumn + ", ")
 		fmt.Fprintf(&objectJoins, "\n\tLEFT JOIN %s %s ON a.object_type = '%s' AND %s.id = a.object_id",
 			t.table, alias, t.entityType, alias)
 	}

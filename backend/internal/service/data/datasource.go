@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/team"
@@ -119,7 +120,13 @@ func (s *DataSourceService) Create(
 			Team: metaDS.GetLink("Team"),
 			Name: metaDS.Obj.Name,
 		}
-		return nil
+		diff, err := dataSourceAuditDiff(nil, &metaDS.Obj)
+		if err != nil {
+			return err
+		}
+		return recordDataSourceAudit(
+			ctx, uow.AuditRepo(), caller, metaDS.GetLink("Team"), metaDS.Obj, domainaudit.ActionCreate, diff,
+		)
 	})
 	return res, e
 }
@@ -139,6 +146,8 @@ func (s *DataSourceService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
+		before := ds.Obj
+		before.TypeValues = maps.Clone(ds.Obj.TypeValues)
 		if request.Name != nil {
 			ds.Obj.Name = *request.Name
 			changes = append(changes, repository.DataSourceFieldName)
@@ -161,7 +170,16 @@ func (s *DataSourceService) Update(
 		if err := ds.Obj.Validate(); err != nil {
 			return err
 		}
-		return uow.DataSourceRepo().Update(ctx, ds.Obj, changes...)
+		if err := uow.DataSourceRepo().Update(ctx, ds.Obj, changes...); err != nil {
+			return err
+		}
+		diff, err := dataSourceAuditDiff(&before, &ds.Obj)
+		if err != nil {
+			return err
+		}
+		return recordDataSourceAudit(
+			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), ds.Obj, domainaudit.ActionUpdate, diff,
+		)
 	})
 }
 
@@ -172,6 +190,20 @@ func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
+			return err
+		}
+		diff, err := dataSourceAuditDiff(&ds.Obj, nil)
+		if err != nil {
+			return err
+		}
+		preview, err := s.deletePreview(ctx, uow, ds.Obj)
+		if err != nil {
+			return err
+		}
+		diff.Changes = append(diff.Changes, domainaudit.ChangesFromDeletePreview(preview)...)
+		if err := recordDataSourceAudit(
+			ctx, uow.AuditRepo(), caller, ds.GetLink("Team"), ds.Obj, domainaudit.ActionDelete, diff,
+		); err != nil {
 			return err
 		}
 		return uow.DataSourceRepo().Delete(ctx, id)
@@ -191,21 +223,25 @@ func (s *DataSourceService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.DataSourceRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeDataSource,
-				ID:     ds.Obj.ID,
-				Name:   ds.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = s.deletePreview(ctx, uow, ds.Obj)
+		return err
 	})
 	return res, e
+}
+
+func (s *DataSourceService) deletePreview(
+	ctx context.Context,
+	uow DataSourceUoW,
+	ds datasource.GenericDataSource,
+) (meta.DeletePreview, error) {
+	impact, err := uow.DataSourceRepo().GetDeletePreview(ctx, ds.ID)
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: meta.EntityTypeDataSource, ID: ds.ID, Name: ds.Name},
+		impact,
+	), nil
 }
 
 func mapDataSources(items []meta.WithMeta[datasource.GenericDataSource]) []DataSourceBrief {
@@ -242,6 +278,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err := ds.Obj.CheckIfSyncable(); err != nil {
 			return err
 		}
+		team := ds.GetLink("Team")
 		jb, err := joblock.Schedule(
 			ctx,
 			joblock.DataSourceLocker(uow.DataSourceRepo()),
@@ -250,12 +287,15 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 			joblock.ScheduleInput{
 				EntityID:   id,
 				StartedBy:  caller.AsLink(),
-				OwnerTeams: []int64{ds.GetLink("Team").ID},
+				OwnerTeams: []int64{team.ID},
 				Args:       &SyncArgs{DataSourceID: id},
 			},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
+		}
+		if err := recordDataSourceSync(ctx, uow.AuditRepo(), caller, team, ds.Obj, jb); err != nil {
+			return err
 		}
 		res, err = jobs.MapJob(jb)
 		return err
