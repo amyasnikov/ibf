@@ -89,6 +89,41 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 	}))
 }
 
+// listByTeam lists audit metadata for team members.
+//
+// @Summary List team audit entries
+// @Tags auditentries
+// @Produce json
+// @Param id path int true "Team ID"
+// @Param page query int false "Page number"
+// @Param size query int false "Page size"
+// @Param q query string false "Metadata search"
+// @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
+// @Param object_type query []string false "Object entity types, repeatable (OR)"
+// @Param object query []int false "Object IDs, repeatable (OR)"
+// @Param actor query []int false "Actor user IDs, repeatable (OR)"
+// @Param action query []string false "Actions: create, update, delete, execute, repeatable (OR)"
+// @Param workflow query []string false "Workflow names, repeatable (OR)"
+// @Param job query []int false "Job IDs, repeatable (OR)"
+// @Param created_after query string false "Created at or after this RFC 3339 timestamp"
+// @Param created_before query string false "Created at or before this RFC 3339 timestamp"
+// @Success 200 {object} AuditListResponse
+// @Failure default {object} ApiError
+// @Security CookieAuth
+// @Security BearerAuth
+// @Router /teams/{id}/auditentries [get]
+func (ctrl *AuditController) listByTeam(r gin.IRouter) {
+	r.GET("/teams/:id/auditentries", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
+		qset := extractQSet(c, caller, &queryparams.TeamAuditQSet{})
+		items, err := ctrl.svc.ListByTeam(c.Request.Context(), caller, teamID, qset)
+		if err != nil {
+			return err
+		}
+		c.JSON(http.StatusOK, items)
+		return nil
+	}))
+}
+
 // getByID gets an audit entry with its sanitized diff.
 //
 // @Summary Get audit entry
@@ -114,5 +149,6 @@ func (ctrl *AuditController) getByID(r gin.IRouter) {
 func (ctrl *AuditController) Register(r gin.IRouter) {
 	ctrl.list(r)
 	ctrl.listByScope(r)
+	ctrl.listByTeam(r)
 	ctrl.getByID(r)
 }

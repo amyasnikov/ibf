@@ -5,6 +5,7 @@ import (
 
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/team"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
@@ -49,6 +50,24 @@ func (s *Service) ListByScope(
 		if err := s.authorizer.RequireScopeConsumer(
 			ctx, uow.PermissionRepo(), caller, infra.InfraScope{ID: scopeID},
 		); err != nil {
+			return err
+		}
+		res, err = list(ctx, uow.AuditRepo(), opts)
+		return err
+	})
+	return res, err
+}
+
+func (s *Service) ListByTeam(
+	ctx context.Context, caller user.User, teamID int64, qset repository.QueryOptionSet,
+) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append(opts, repository.WithAuditTeam(teamID))
+	err = s.withUoW(ctx, func(uow UoW) error {
+		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, team.Team{ID: teamID}); err != nil {
 			return err
 		}
 		res, err = list(ctx, uow.AuditRepo(), opts)

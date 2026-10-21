@@ -90,6 +90,7 @@ started automatically by creating a provider type or changing its version are co
 entry. Files added, changed, or removed by a data source sync are not recorded individually.
 
 Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
+Team members can list all metadata recorded for their team with `GET /api/v1/teams/{id}/auditentries`.
 Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
 the default order is newest first by creation time.
 
