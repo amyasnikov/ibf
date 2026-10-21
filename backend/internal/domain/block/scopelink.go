@@ -20,6 +20,10 @@ func (tl ScopeLink) AsLink() meta.Link {
 	return meta.Link{ID: tl.ID, Name: tl.Name}
 }
 
+func (tl ScopeLink) AsEntityLink() meta.EntityLink {
+	return meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: tl.ID, Name: tl.Name}
+}
+
 func (tl ScopeLink) nameWithDedup(name string) string {
 	if tl.DedupIsSuffix {
 		return tl.nameWithSuffix(name)

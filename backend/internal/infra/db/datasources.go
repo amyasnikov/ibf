@@ -280,21 +280,23 @@ func (r *DataSourceRepository) Create(
 ) (meta.WithMeta[datasource.GenericDataSource], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		"INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at",
+		`INSERT INTO data_sources (team_id, name, type, type_values) VALUES ($1, $2, $3, $4)
+		RETURNING id, created_at, updated_at, (SELECT short_name FROM teams WHERE id = $1)`,
 		teamID,
 		ds.Name,
 		ds.Type,
 		normalizeTypeValues(ds.TypeValues),
 	)
 	var metaDS meta.WithMeta[datasource.GenericDataSource]
-	err := row.Scan(&ds.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt)
+	var teamShortName string
+	err := row.Scan(&ds.ID, &metaDS.CreatedAt, &metaDS.UpdatedAt, &teamShortName)
 	if err != nil {
 		if dupErr := mapDataSourceNameDuplicate(err, ds.Name); dupErr != nil {
 			return metaDS, dupErr
 		}
 		return metaDS, err
 	}
-	metaDS.SetLink("Team", meta.Link{ID: teamID})
+	metaDS.SetLink("Team", meta.Link{ID: teamID, Name: teamShortName})
 	return metaDS.WithObj(ds), nil
 }
 

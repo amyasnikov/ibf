@@ -2,6 +2,7 @@ package datasource
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
@@ -38,6 +39,40 @@ var gitTypeValueKeys = map[string]struct{}{
 	"username":         {},
 	"password":         {},
 	"include_patterns": {},
+}
+
+// secretTypeValueKeys lists the type values that must never leave the service in plain form.
+var secretTypeValueKeys = []string{"password"}
+
+// Snapshot returns the audit representation of the data source without secret type values.
+func (d GenericDataSource) Snapshot() (any, error) {
+	typeValues := maps.Clone(d.TypeValues)
+	for _, key := range secretTypeValueKeys {
+		delete(typeValues, key)
+	}
+	if typeValues == nil {
+		typeValues = map[string]any{}
+	}
+	return struct {
+		Name       string         `json:"name"`
+		Type       DataSourceType `json:"type"`
+		TypeValues map[string]any `json:"type_values"`
+	}{
+		Name:       d.Name,
+		Type:       d.Type,
+		TypeValues: typeValues,
+	}, nil
+}
+
+// SecretValues maps JSON Pointers of non-empty secret type values to their values.
+func (d GenericDataSource) SecretValues() (map[string]any, error) {
+	secrets := map[string]any{}
+	for _, key := range secretTypeValueKeys {
+		if value := d.TypeValues[key]; value != nil && value != "" {
+			secrets["/type_values/"+key] = value
+		}
+	}
+	return secrets, nil
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }

@@ -8,7 +8,6 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -17,6 +16,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/ports/api"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 )
 
@@ -193,13 +193,11 @@ func (s *BlockService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, nil, item.Obj)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, item.Obj.Scope.AsEntityLink())
 		if err != nil {
 			return err
 		}
-		return recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			Changes: changes, SecretChanges: blockSecretChanges(domainblock.Block{}, item.Obj),
-		})
+		return recorder.Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -228,13 +226,11 @@ func (s *BlockService) Update(
 		if err := s.updateBlock(ctx, uow, &blk, request); err != nil {
 			return err
 		}
-		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeBlock, blk.ID, item.Obj, blk)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, blk.Scope.AsEntityLink())
 		if err != nil {
 			return err
 		}
-		return recordBlockAudit(ctx, uow, caller, blk, domainaudit.ActionUpdate, domainaudit.Diff{
-			Changes: auditChanges, SecretChanges: blockSecretChanges(item.Obj, blk),
-		})
+		return recorder.Updated(ctx, item.Obj, blk)
 	})
 }
 
@@ -295,18 +291,15 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeBlock, item.Obj.ID, item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.BlockRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, item.Obj.Scope.AsEntityLink())
 		if err != nil {
 			return err
 		}
-		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordBlockAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-			Changes: changes, SecretChanges: blockSecretChanges(item.Obj, domainblock.Block{}),
-		}); err != nil {
+		if err := recorder.Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		return uow.BlockRepo().Delete(ctx, id)
@@ -331,25 +324,10 @@ func (s *BlockService) DeletePreview(
 		); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.BlockRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *BlockService) deletePreview(
-	ctx context.Context,
-	uow BlockUoW,
-	blk domainblock.Block,
-) (meta.DeletePreview, error) {
-	impact, err := uow.BlockRepo().GetDeletePreview(ctx, blk.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{Entity: meta.EntityTypeBlock, ID: blk.ID, Name: blk.Name},
-		impact,
-	), nil
 }
 
 func (s *BlockService) list(

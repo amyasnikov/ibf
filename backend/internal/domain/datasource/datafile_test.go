@@ -1,6 +1,7 @@
 package datasource
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type dataFileOption func(*DataFile)
@@ -249,4 +251,13 @@ func TestDataFileSetContentsValidator(t *testing.T) {
 		err := df.Validate()
 		meta.AssertValidationErrorContains(t, err, "validator must define validate(block, context) function")
 	})
+}
+
+func TestDataFileSnapshotOmitsData(t *testing.T) {
+	df := DataFile{ID: 1, Path: "a.json", Data: []byte(`{"secret":true}`), Checksum: "abc"}
+	snapshot, err := df.Snapshot()
+	require.NoError(t, err)
+	data, err := json.Marshal(snapshot)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"path":"a.json","checksum":"abc"}`, string(data))
 }

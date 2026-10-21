@@ -146,7 +146,7 @@ func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
 		infraRepo: fakeInfraRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 				return meta.NewMeta(domaininfra.Infra{
-					ID: id, Name: "core", DedupLength: 3,
+					ID: id, Name: "core", DedupLength: 3, Team: meta.Link{ID: 7},
 				}, now, now), nil
 			},
 		},
@@ -198,6 +198,11 @@ func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing
 	now := time.Now().UTC()
 	var recorded []domainaudit.Entry
 	uow := fakeInfraScopeUoW{
+		infraRepo: fakeInfraRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.NewMeta(domaininfra.Infra{ID: id, Name: "core", Team: meta.Link{ID: 7}}, now, now), nil
+			},
+		},
 		scopeRepo: fakeInfraScopeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
 				return meta.NewMeta(domaininfra.InfraScope{

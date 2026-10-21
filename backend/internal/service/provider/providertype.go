@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -13,6 +12,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 )
@@ -124,13 +124,11 @@ func (s *ProviderTypeService) Create(
 			Infra: item.GetLink("Infra"),
 			Name:  item.Obj.Name,
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, item.Obj.ID, nil, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		return recordProviderTypeAudit(ctx, uow, caller, infraID, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			Changes: changes,
-		})
+		return recorder.Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -200,15 +198,11 @@ func (s *ProviderTypeService) Update(
 				return err
 			}
 		}
-		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, pt.ID, item.Obj, pt)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
 		if err != nil {
 			return err
 		}
-		return recordProviderTypeAudit(
-			ctx, uow, caller, item.GetLink("Infra").ID, pt, domainaudit.ActionUpdate, domainaudit.Diff{
-				Changes: auditChanges,
-			},
-		)
+		return recorder.Updated(ctx, item.Obj, pt)
 	})
 }
 
@@ -227,6 +221,14 @@ func (s *ProviderTypeService) ScheduleSchemaSync(
 		}
 		jb, err := scheduleProviderTypeSchemaSync(ctx, uow, caller, id)
 		if err != nil {
+			return err
+		}
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
+		if err != nil {
+			return err
+		}
+		arguments := ProviderTypeSchemaSyncArgs{ProviderTypeID: id}
+		if err := recorder.Executed(ctx, item.Obj, jb, arguments); err != nil {
 			return err
 		}
 		res, err = jobs.MapJob(jb)
@@ -272,20 +274,15 @@ func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id i
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeProviderType, item.Obj.ID, item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.ProviderTypeRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
 		if err != nil {
 			return err
 		}
-		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordProviderTypeAudit(
-			ctx, uow, caller, item.GetLink("Infra").ID, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-				Changes: changes,
-			},
-		); err != nil {
+		if err := recorder.Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		return uow.ProviderTypeRepo().Delete(ctx, id)
@@ -305,25 +302,10 @@ func (s *ProviderTypeService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.ProviderTypeRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *ProviderTypeService) deletePreview(
-	ctx context.Context,
-	uow ProviderTypeUoW,
-	pt domainprovider.ProviderType,
-) (meta.DeletePreview, error) {
-	impact, err := uow.ProviderTypeRepo().GetDeletePreview(ctx, pt.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{Entity: meta.EntityTypeProviderType, ID: pt.ID, Name: pt.Name},
-		impact,
-	), nil
 }
 
 func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []ProviderTypeBrief {

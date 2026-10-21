@@ -222,6 +222,13 @@ func (u fakeInfraScopeUoW) BlockRepo() repository.BlockRepository {
 }
 
 func (u fakeInfraScopeUoW) InfraRepo() repository.InfraRepository {
+	if u.infraRepo == nil {
+		return fakeInfraRepo{
+			getByIDFunc: func(_ context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+				return meta.WithMeta[domaininfra.Infra]{Obj: domaininfra.Infra{ID: id, Team: meta.Link{ID: 1}}}, nil
+			},
+		}
+	}
 	return u.infraRepo
 }
 

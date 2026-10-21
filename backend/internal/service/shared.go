@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type ListContainer[T any] struct {
@@ -78,4 +80,16 @@ func (o OptionalFloat64) IsSet() bool {
 
 func (o OptionalFloat64) ValuePtr() *float64 {
 	return o.value
+}
+
+// GetDeletePreview reports what deleting the target would be blocked by or would remove in cascade.
+func GetDeletePreview(ctx context.Context, repo deletePreviewRepo, target namedEntity) (meta.DeletePreview, error) {
+	impact, err := repo.GetDeletePreview(ctx, target.GetID())
+	if err != nil {
+		return meta.DeletePreview{}, err
+	}
+	return meta.NewDeletePreview(
+		meta.DeletePreviewTarget{Entity: target.GetType(), ID: target.GetID(), Name: target.GetName()},
+		impact,
+	), nil
 }

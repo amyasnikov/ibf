@@ -11,6 +11,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
 )
@@ -119,7 +120,8 @@ func (s *DataSourceService) Create(
 			Team: metaDS.GetLink("Team"),
 			Name: metaDS.Obj.Name,
 		}
-		return nil
+		at := serviceaudit.TeamPlacement(metaDS.GetLink("Team"))
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Created(ctx, metaDS.Obj)
 	})
 	return res, e
 }
@@ -139,6 +141,8 @@ func (s *DataSourceService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
+		before := ds.Obj
+		before.TypeValues = maps.Clone(ds.Obj.TypeValues)
 		if request.Name != nil {
 			ds.Obj.Name = *request.Name
 			changes = append(changes, repository.DataSourceFieldName)
@@ -161,7 +165,11 @@ func (s *DataSourceService) Update(
 		if err := ds.Obj.Validate(); err != nil {
 			return err
 		}
-		return uow.DataSourceRepo().Update(ctx, ds.Obj, changes...)
+		if err := uow.DataSourceRepo().Update(ctx, ds.Obj, changes...); err != nil {
+			return err
+		}
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, before, ds.Obj)
 	})
 }
 
@@ -172,6 +180,14 @@ func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
+			return err
+		}
+		preview, err := service.GetDeletePreview(ctx, uow.DataSourceRepo(), ds.Obj)
+		if err != nil {
+			return err
+		}
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		if err := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Deleted(ctx, ds.Obj, preview); err != nil {
 			return err
 		}
 		return uow.DataSourceRepo().Delete(ctx, id)
@@ -191,19 +207,8 @@ func (s *DataSourceService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, ds.Obj); err != nil {
 			return err
 		}
-		impact, err := uow.DataSourceRepo().GetDeletePreview(ctx, id)
-		if err != nil {
-			return err
-		}
-		res = meta.NewDeletePreview(
-			meta.DeletePreviewTarget{
-				Entity: meta.EntityTypeDataSource,
-				ID:     ds.Obj.ID,
-				Name:   ds.Obj.Name,
-			},
-			impact,
-		)
-		return nil
+		res, err = service.GetDeletePreview(ctx, uow.DataSourceRepo(), ds.Obj)
+		return err
 	})
 	return res, e
 }
@@ -256,6 +261,11 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		)
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
+		}
+		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
+		if err := recorder.Executed(ctx, ds.Obj, jb, SyncArgs{DataSourceID: id}); err != nil {
+			return err
 		}
 		res, err = jobs.MapJob(jb)
 		return err

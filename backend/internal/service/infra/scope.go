@@ -16,6 +16,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 	"github.com/amyasnikov/infrabuf/internal/service/authz"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
@@ -114,13 +115,11 @@ func (s *InfraScopeService) Create(
 			Infra: item.Obj.Infra.AsLink(),
 			Name:  item.Obj.Name,
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, item.Obj.ID, nil, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.Obj.Infra.ID)
 		if err != nil {
 			return err
 		}
-		return recordScopeAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			Changes: changes,
-		})
+		return recorder.Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -191,13 +190,11 @@ func (s *InfraScopeService) Update(
 		if err := uow.InfraScopeRepo().Update(ctx, t, changes...); err != nil {
 			return err
 		}
-		auditChanges, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, t.ID, item.Obj, t)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, t.Infra.ID)
 		if err != nil {
 			return err
 		}
-		return recordScopeAudit(ctx, uow, caller, t, domainaudit.ActionUpdate, domainaudit.Diff{
-			Changes: auditChanges,
-		})
+		return recorder.Updated(ctx, item.Obj, t)
 	})
 }
 
@@ -213,18 +210,15 @@ func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int
 		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfraScope, item.Obj.ID, item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.InfraScopeRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.Obj.Infra.ID)
 		if err != nil {
 			return err
 		}
-		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordScopeAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-			Changes: changes,
-		}); err != nil {
+		if err := recorder.Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		return uow.InfraScopeRepo().Delete(ctx, id)
@@ -244,29 +238,10 @@ func (s *InfraScopeService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.InfraScopeRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *InfraScopeService) deletePreview(
-	ctx context.Context,
-	uow InfraScopeUoW,
-	scope domaininfra.InfraScope,
-) (meta.DeletePreview, error) {
-	impact, err := uow.InfraScopeRepo().GetDeletePreview(ctx, scope.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{
-			Entity: meta.EntityTypeInfraScope,
-			ID:     scope.ID,
-			Name:   scope.Name,
-		},
-		impact,
-	), nil
 }
 
 func (s *InfraScopeService) ScheduleCalcDiff(
@@ -357,7 +332,10 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 			PlanJobID int64   `json:"plan_job_id"`
 			BlockIDs  []int64 `json:"block_ids"`
 		}{PlanJobID: planJobID, BlockIDs: args.BlockIDs}
-		if err := recordScopeExecution(ctx, uow, caller, item.Obj, jb, ownerTeams, parameters); err != nil {
+		// Executions appear in the scope audit history, readable by the job owner teams.
+		at := serviceaudit.Placement{Context: domainaudit.LinkOf(item.Obj), OwnerTeams: ownerTeams}
+		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
+		if err := recorder.Executed(ctx, item.Obj, jb, parameters); err != nil {
 			return err
 		}
 		res, err = jobs.MapJob(jb)
@@ -445,7 +423,10 @@ func (s *InfraScopeService) ScheduleDoImport(
 			return fmt.Errorf("failed to schedule %s job: %w", domainjob.WorkflowDoImport, err)
 		}
 		parameters := InfraScopeDoImportRequest{ImportResources: resources}
-		if err := recordScopeExecution(ctx, uow, caller, item.Obj, jb, ownerTeams, parameters); err != nil {
+		// Executions appear in the scope audit history, readable by the job owner teams.
+		at := serviceaudit.Placement{Context: domainaudit.LinkOf(item.Obj), OwnerTeams: ownerTeams}
+		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
+		if err := recorder.Executed(ctx, item.Obj, jb, parameters); err != nil {
 			return err
 		}
 		res, err = jobs.MapJob(jb)

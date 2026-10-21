@@ -31,6 +31,7 @@ type Block struct {
 }
 
 func (b Block) GetID() int64             { return b.ID }
+func (b Block) GetName() string          { return b.Name }
 func (b Block) GetType() meta.EntityType { return meta.EntityTypeBlock }
 
 func (b *Block) Validate() error {
@@ -128,7 +129,7 @@ func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
 func (b Block) GetSafeValues() map[string]any {
 	result := make(map[string]any, len(b.Values))
 	for bf := range b.GetBoundFields() {
-		if !IsSecretField(bf.Field) {
+		if !isSecretField(bf.Field) {
 			result[bf.Field.GetName()] = bf.Value
 		}
 	}
@@ -150,11 +151,22 @@ func (b Block) Snapshot() (any, error) {
 	}, nil
 }
 
+// SecretValues maps JSON Pointers of non-null template-marked secrets to their values.
+func (b Block) SecretValues() (map[string]any, error) {
+	result := map[string]any{}
+	for bf := range b.GetBoundFields() {
+		if isSecretField(bf.Field) && bf.Value != nil {
+			result["/values/"+bf.Field.GetName()] = bf.Value
+		}
+	}
+	return result, nil
+}
+
 // GetDefinedSecrets returns JSON Pointers to non-null template-marked secrets.
 func (b Block) GetDefinedSecrets() []string {
 	result := []string{}
 	for bf := range b.GetBoundFields() {
-		if IsSecretField(bf.Field) && bf.Value != nil {
+		if isSecretField(bf.Field) && bf.Value != nil {
 			result = append(result, "/"+bf.Field.GetName())
 		}
 	}
@@ -169,7 +181,7 @@ func (b *Block) UpdateValues(newValues map[string]any) bool {
 	for bf := range b.GetBoundFields() {
 		fieldName := bf.Field.GetName()
 		newValue, newPresent := newValues[fieldName]
-		if IsSecretField(bf.Field) && !newPresent {
+		if isSecretField(bf.Field) && !newPresent {
 			result[fieldName] = bf.Value
 			continue
 		}
@@ -182,7 +194,7 @@ func (b *Block) UpdateValues(newValues map[string]any) bool {
 	return changes
 }
 
-func IsSecretField(field Field) bool {
+func isSecretField(field Field) bool {
 	stringField, ok := field.(StringField)
 	return ok && stringField.Secret
 }

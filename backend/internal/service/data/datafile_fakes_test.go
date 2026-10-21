@@ -292,9 +292,17 @@ type fakeDataFileUoW struct {
 	dataSourceRepo repository.DataSourceRepository
 	permissionRepo repository.PermissionRepository
 	jobRepo        repository.JobRepository
+	auditRepo      repository.AuditRepository
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
+}
+
+func (u fakeDataFileUoW) AuditRepo() repository.AuditRepository {
+	if u.auditRepo == nil {
+		return fakeAuditRepo{}
+	}
+	return u.auditRepo
 }
 
 func (u fakeDataFileUoW) Begin(ctx context.Context) error {

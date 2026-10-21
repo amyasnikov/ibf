@@ -35,10 +35,6 @@ func (i Infra) AsLink() meta.Link {
 	return meta.Link{ID: i.ID, Name: i.Name}
 }
 
-func (i Infra) AsEntityLink() meta.EntityLink {
-	return meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: i.ID, Name: i.Name}
-}
-
 // Snapshot returns the audit representation of the infra.
 func (i Infra) Snapshot() (any, error) {
 	return struct {

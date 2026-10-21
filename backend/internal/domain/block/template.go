@@ -30,6 +30,7 @@ type BlockTemplate struct {
 }
 
 func (b BlockTemplate) GetID() int64             { return b.ID }
+func (b BlockTemplate) GetName() string          { return b.Name }
 func (b BlockTemplate) GetType() meta.EntityType { return meta.EntityTypeBlockTemplate }
 
 func (b BlockTemplate) AsLink() meta.Link {

@@ -52,8 +52,8 @@ func (p Provider) GetDefinedSecrets() ([]string, error) {
 	return result, nil
 }
 
-// GetSecretValues maps JSON Pointers of present schema-marked secrets, including null ones, to their values.
-func (p Provider) GetSecretValues() (map[string]any, error) {
+// SecretValues maps JSON Pointers of present schema-marked secrets, including null ones, to their values.
+func (p Provider) SecretValues() (map[string]any, error) {
 	effective, err := p.Type.EffectiveSchema()
 	if err != nil {
 		return nil, err
@@ -67,7 +67,7 @@ func (p Provider) GetSecretValues() (map[string]any, error) {
 		return nil, err
 	}
 	walkSecrets(schema, values, nil, func(pointer string, value any) {
-		result[pointer] = value
+		result["/values"+pointer] = value
 	})
 	return result, nil
 }

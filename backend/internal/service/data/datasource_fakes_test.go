@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 
+	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
@@ -14,6 +15,7 @@ type fakeDataSourceUoW struct {
 	permissionRepo repository.PermissionRepository
 	jobRunner      portsjobrunner.JobRunner
 	jobRepo        repository.JobRepository
+	auditRepo      repository.AuditRepository
 	beginFunc      func(ctx context.Context) error
 	commitFunc     func(ctx context.Context) error
 	rollbackFunc   func(ctx context.Context) error
@@ -57,6 +59,33 @@ func (u fakeDataSourceUoW) JobRepo() repository.JobRepository {
 		return fakeDataSourceJobRepo{}
 	}
 	return u.jobRepo
+}
+
+func (u fakeDataSourceUoW) AuditRepo() repository.AuditRepository {
+	if u.auditRepo == nil {
+		return fakeAuditRepo{}
+	}
+	return u.auditRepo
+}
+
+type fakeAuditRepo struct {
+	repository.AuditRepository
+	createFunc func(ctx context.Context, entry domainaudit.Entry) error
+}
+
+func (f fakeAuditRepo) Create(ctx context.Context, entry domainaudit.Entry) error {
+	if f.createFunc != nil {
+		return f.createFunc(ctx, entry)
+	}
+	return nil
+}
+
+// recordingAuditRepo returns an audit repository that appends created entries to entries.
+func recordingAuditRepo(entries *[]domainaudit.Entry) fakeAuditRepo {
+	return fakeAuditRepo{createFunc: func(_ context.Context, entry domainaudit.Entry) error {
+		*entries = append(*entries, entry)
+		return nil
+	}}
 }
 
 func fakeWithDataSourceUoW(uow DataSourceUoW, err error) withDataSourceUoW {

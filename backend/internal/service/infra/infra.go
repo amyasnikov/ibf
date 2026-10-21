@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
+	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
 )
 
 type InfraService struct {
@@ -108,13 +108,8 @@ func (s *InfraService) Create(
 			ID:   item.Obj.ID,
 			Name: item.Obj.Name,
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfra, item.Obj.ID, nil, item.Obj)
-		if err != nil {
-			return err
-		}
-		return recordInfraAudit(ctx, uow, caller, item.Obj, domainaudit.ActionCreate, domainaudit.Diff{
-			Changes: changes,
-		}, item.Obj.Team.ID)
+		at := serviceaudit.InfraPlacement(item.Obj)
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Created(ctx, item.Obj)
 	})
 	return res, e
 }
@@ -138,17 +133,12 @@ func (s *InfraService) Update(
 		if err := updateInfra(ctx, uow, &i, request); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfra, i.ID, item.Obj, i)
-		if err != nil {
-			return err
-		}
-		ownerTeams := []int64{item.Obj.Team.ID}
+		at := serviceaudit.InfraPlacement(i)
 		if i.Team.ID != item.Obj.Team.ID {
-			ownerTeams = append(ownerTeams, i.Team.ID)
+			// Both the previous and the new owner team may read an ownership transfer.
+			at.OwnerTeams = []int64{item.Obj.Team.ID, i.Team.ID}
 		}
-		return recordInfraAudit(ctx, uow, caller, i, domainaudit.ActionUpdate, domainaudit.Diff{
-			Changes: changes,
-		}, ownerTeams...)
+		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, item.Obj, i)
 	})
 }
 
@@ -204,18 +194,12 @@ func (s *InfraService) Delete(ctx context.Context, caller user.User, id int64) e
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		changes, err := domainaudit.BuildChanges(meta.EntityTypeInfra, item.Obj.ID, item.Obj, nil)
+		preview, err := service.GetDeletePreview(ctx, uow.InfraRepo(), item.Obj)
 		if err != nil {
 			return err
 		}
-		preview, err := s.deletePreview(ctx, uow, item.Obj)
-		if err != nil {
-			return err
-		}
-		changes = append(changes, domainaudit.ChangesFromDeletePreview(preview)...)
-		if err := recordInfraAudit(ctx, uow, caller, item.Obj, domainaudit.ActionDelete, domainaudit.Diff{
-			Changes: changes,
-		}, item.Obj.Team.ID); err != nil {
+		at := serviceaudit.InfraPlacement(item.Obj)
+		if err := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Deleted(ctx, item.Obj, preview); err != nil {
 			return err
 		}
 		return uow.InfraRepo().Delete(ctx, id)
@@ -235,25 +219,10 @@ func (s *InfraService) DeletePreview(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res, err = s.deletePreview(ctx, uow, item.Obj)
+		res, err = service.GetDeletePreview(ctx, uow.InfraRepo(), item.Obj)
 		return err
 	})
 	return res, e
-}
-
-func (s *InfraService) deletePreview(
-	ctx context.Context,
-	uow InfraUoW,
-	i domaininfra.Infra,
-) (meta.DeletePreview, error) {
-	impact, err := uow.InfraRepo().GetDeletePreview(ctx, i.ID)
-	if err != nil {
-		return meta.DeletePreview{}, err
-	}
-	return meta.NewDeletePreview(
-		meta.DeletePreviewTarget{Entity: meta.EntityTypeInfra, ID: i.ID, Name: i.Name},
-		impact,
-	), nil
 }
 
 func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {

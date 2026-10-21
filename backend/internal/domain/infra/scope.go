@@ -23,6 +23,7 @@ type InfraScope struct {
 }
 
 func (t InfraScope) GetID() int64             { return t.ID }
+func (t InfraScope) GetName() string          { return t.Name }
 func (t InfraScope) GetType() meta.EntityType { return meta.EntityTypeInfraScope }
 
 // Snapshot returns the audit representation of the scope without the machine-managed IaC state.
