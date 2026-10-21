@@ -50,6 +50,7 @@ are not audited. Provider type entries never include the synced schema. Data fil
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
+GET /api/v1/teams/:id/auditentries    # team member; superusers bypass
 GET /api/v1/auditentries              # superusers only
 GET /api/v1/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
 ```

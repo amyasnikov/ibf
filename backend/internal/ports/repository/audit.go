@@ -16,3 +16,7 @@ type AuditRepository interface {
 func WithAuditScope(scopeID int64) QueryOption {
 	return WithEqFilter("context_scope", scopeID)
 }
+
+func WithAuditTeam(teamID int64) QueryOption {
+	return WithEqFilter("context_team", teamID)
+}

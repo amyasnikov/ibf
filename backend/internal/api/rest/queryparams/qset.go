@@ -83,7 +83,7 @@ type ApiTokenQSet struct {
 type auditCommonQSet struct {
 	baseQSet
 	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at action -action"`
-	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=user team data_source data_file infra provider_type provider block_template infra_scope block saved_filter job"`
+	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=data_source data_file infra provider_type provider block_template infra_scope block"`
 	ObjectID      []int64   `form:"object" field:"object_id" op:"in" binding:"omitempty,dive,min=1"`
 	ActorID       []int64   `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`
 	Action        []string  `form:"action" op:"in" binding:"omitempty,dive,oneof=create update delete execute"`
@@ -112,6 +112,16 @@ type ScopeAuditQSet struct {
 
 func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"object_name", "actor_name", "job_name"}
+	return parseAndExtract(s, nil)
+}
+
+// TeamAuditQSet omits context filters because the team route fixes the context team.
+type TeamAuditQSet struct {
+	auditCommonQSet
+}
+
+func (s *TeamAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
+	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
 	return parseAndExtract(s, nil)
 }
 

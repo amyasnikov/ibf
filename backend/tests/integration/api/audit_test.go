@@ -682,6 +682,29 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/v1/auditentries/%d", entry.ID)), http.StatusForbidden)
 }
 
+func (s *AuditAPISuite) TestTeamRoute() {
+	s.createBlock(s.scopeID, "net")
+	s.createBlock(s.otherScopeID, "other")
+	ownerPath := fmt.Sprintf("/api/v1/teams/%d/auditentries", s.ownerTeamID)
+	consumerPath := fmt.Sprintf("/api/v1/teams/%d/auditentries", s.consumerTeamID)
+
+	global := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 2)
+	team := s.list(s.owner, ownerPath, 2)
+	s.Equal(global.Items, team.Items)
+	s.list(s.admin, ownerPath, 2)
+	s.list(s.consumer, consumerPath, 0)
+
+	s.list(s.owner, ownerPath+"?action=create&object_type=block&object_type=infra_scope", 2)
+	s.list(s.owner, ownerPath+"?action=delete", 0)
+	s.Len(s.list(s.owner, ownerPath+"?size=1", 2).Items, 1)
+	s.list(s.owner, ownerPath+"?context_team=999999", 2)
+
+	s.check(s.GetNoAuth(ownerPath), http.StatusUnauthorized)
+	s.check(s.GetWithClient(s.outsider, ownerPath), http.StatusForbidden)
+	s.check(s.GetWithClient(s.consumer, ownerPath), http.StatusForbidden)
+	s.check(s.GetWithClient(s.owner, "/api/v1/teams/999999/auditentries"), http.StatusForbidden)
+}
+
 func (s *AuditAPISuite) TestContextLinksAndCurrentNames() {
 	s.createBlock(s.scopeID, "net")
 	blockEntry := s.list(s.admin, s.scopePath(), 1).Items[0]

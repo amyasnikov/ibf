@@ -60,7 +60,8 @@ All entity REST routes are protected by authentication middleware unless auth is
   scope consumer. Only the infra owner can transfer a filter to owner control.
 
 - Audit history: the global list is restricted to superusers. A scope's list requires infra ownership or membership
-  in the scope consumer team; superusers bypass this check. Lists expose metadata only, never diffs or parameters.
+  in the scope consumer team, and a team's list requires membership in that team; superusers bypass these checks.
+  Lists expose metadata only, never diffs or parameters.
   Block-entry detail follows current block-read permissions; scope execution detail requires current infra ownership
   or scope-consumer membership. When the object no longer exists, current membership in a reader team recorded with
   that entry grants access; superusers also retain access. A live-object denial never falls back to historical teams.
