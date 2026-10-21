@@ -82,13 +82,13 @@ type ApiTokenQSet struct {
 
 type auditCommonQSet struct {
 	baseQSet
-	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at"`
-	ObjectType    string    `form:"object_type"`
-	ObjectID      int64     `form:"object" field:"object_id" binding:"min=0"`
-	ActorID       int64     `form:"actor" field:"actor_id" binding:"min=0"`
-	Action        string    `form:"action" binding:"omitempty,oneof=create update delete execute"`
-	Workflow      string    `form:"workflow" field:"job_name"`
-	JobID         int64     `form:"job" field:"job_id" binding:"min=0"`
+	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at action -action"`
+	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=user team data_source data_file infra provider_type provider block_template infra_scope block saved_filter job"`
+	ObjectID      []int64   `form:"object" field:"object_id" op:"in" binding:"omitempty,dive,min=1"`
+	ActorID       []int64   `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`
+	Action        []string  `form:"action" op:"in" binding:"omitempty,dive,oneof=create update delete execute"`
+	Workflow      []string  `form:"workflow" field:"job_name" op:"in"`
+	JobID         []int64   `form:"job" field:"job_id" op:"in" binding:"omitempty,dive,min=1"`
 	CreatedAfter  time.Time `form:"created_after" field:"created_at" op:"gte"`
 	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
 }

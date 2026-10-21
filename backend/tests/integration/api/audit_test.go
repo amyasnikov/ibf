@@ -178,6 +178,10 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 	}
 
 	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 1)
+	s.list(s.admin, fmt.Sprintf(
+		"/api/v1/auditentries?object_type=block&object_type=infra_scope&object=%d&object=999999&action=create&action=delete",
+		created.ID,
+	), 1)
 	createdEntry := s.detail(s.admin, entries.Items[0].ID)
 	s.Equal(s.ownerID, createdEntry.Actor.ID)
 	s.Equal(domainaudit.ActionCreate, createdEntry.Action)

@@ -70,8 +70,9 @@ its infra after its scope is deleted. With no links left, `context` has an empty
 name captured at action time.
 
 Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
-`object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. The global list also accepts
-`context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an infra
+`object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. `object_type`, `object`, `actor`,
+`action`, `workflow`, and `job` are repeatable and combine values with OR (`?job=10&job=11`). The global list
+also accepts `context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an infra
 filter returns entries of the infra and of its scopes, blocks, templates, providers, and provider types; a team filter
 returns entries of all its infras, data sources, and data files. These filters miss entries of deleted entities; find
 those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the global list,

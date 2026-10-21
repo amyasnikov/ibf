@@ -152,11 +152,25 @@ func TestAuditQSetCreatedAtFilters(t *testing.T) {
 	}
 }
 
+func TestAuditQSetMultiValueFilters(t *testing.T) {
+	spec := querySpec(t, &AuditQSet{}, map[string]any{
+		"job": []any{10, 11}, "action": []any{"create", "delete"}, "object_type": "block",
+	})
+	want := []repository.Filter{
+		{Field: "object_type", Op: repository.OpIn, Value: []string{"block"}},
+		{Field: "action", Op: repository.OpIn, Value: []string{"create", "delete"}},
+		{Field: "job_id", Op: repository.OpIn, Value: []int64{10, 11}},
+	}
+	if !reflect.DeepEqual(spec.Filters, want) {
+		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+	}
+}
+
 func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	spec := querySpec(t, &ScopeAuditQSet{}, map[string]any{
 		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7, "actor": 3,
 	})
-	want := []repository.Filter{{Field: "actor_id", Op: repository.OpEq, Value: int64(3)}}
+	want := []repository.Filter{{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}}}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
 	}
