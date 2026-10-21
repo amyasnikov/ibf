@@ -148,7 +148,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.list(
 		s.admin,
 		fmt.Sprintf(
-			"/api/v1/auditentries?action=delete&object=%d&actor=%d&context_scope=%d&object_type=block",
+			"/api/v1/auditentries?action=delete&object=block:%d&actor=%d&context_scope=%d",
 			blockID,
 			s.ownerID,
 			s.scopeID,
@@ -177,9 +177,9 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 		EntityType: meta.EntityTypeInfraScope, ID: created.ID, Name: "audit",
 	}
 
-	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 1)
+	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object=infra_scope:%d", created.ID), 1)
 	s.list(s.admin, fmt.Sprintf(
-		"/api/v1/auditentries?object_type=block&object_type=infra_scope&object=%d&object=999999&action=create&action=delete",
+		"/api/v1/auditentries?object=infra:999999&object=infra_scope:%d&action=create&action=delete",
 		created.ID,
 	), 1)
 	createdEntry := s.detail(s.admin, entries.Items[0].ID)
@@ -200,7 +200,7 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 		"name": "renamed", "granted_to": nil,
 	}), http.StatusOK)
 	updatedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
-		"/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 2).Items[0].ID)
+		"/api/v1/auditentries?object=infra_scope:%d", created.ID), 2).Items[0].ID)
 	s.Equal(domainaudit.ActionUpdate, updatedEntry.Action)
 	s.Equal(infraContext, updatedEntry.Context)
 	s.Require().Len(updatedEntry.Diff.Changes, 2)
@@ -216,7 +216,7 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 
 	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
 	deletedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
-		"/api/v1/auditentries?object_type=infra_scope&object=%d", created.ID), 3).Items[0].ID)
+		"/api/v1/auditentries?object=infra_scope:%d", created.ID), 3).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deletedEntry.Action)
 	s.Equal(infraContext, deletedEntry.Context)
 	s.Require().Len(deletedEntry.Diff.Changes, 2)
@@ -245,7 +245,7 @@ func (s *AuditAPISuite) TestInfraCUDRecordsTeamsAndCascade() {
 	}))
 	objectPath := fmt.Sprintf("/infra/%d", infraID)
 	infraLink := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: infraID, Name: "edge"}
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=infra&object=%d", infraID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=infra:%d", infraID)
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
@@ -291,7 +291,7 @@ func (s *AuditAPISuite) TestBlockTemplateCUDUsesInfraContext() {
 		}))
 	objectPath := fmt.Sprintf("/block_template/%d", templateID)
 	infraContext := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"}
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=block_template&object=%d", templateID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=block_template:%d", templateID)
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
@@ -329,7 +329,7 @@ func (s *AuditAPISuite) TestProviderCUDHidesSecrets() {
 			"values": map[string]any{"region": "eu", "token": "first-private"},
 		}))
 	objectPath := fmt.Sprintf("/provider/%d", providerID)
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=provider&object=%d", providerID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=provider:%d", providerID)
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
@@ -360,7 +360,7 @@ func (s *AuditAPISuite) TestProviderTypeCUDOmitsSchema() {
 		fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID),
 		map[string]any{"name": "aws", "link": "hashicorp/aws", "version": "1.0.0"}))
 	objectPath := fmt.Sprintf("/provider_type/%d", providerTypeID)
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=provider_type&object=%d", providerTypeID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=provider_type:%d", providerTypeID)
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
@@ -395,7 +395,7 @@ func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
 		}}))
 	objectPath := fmt.Sprintf("/data_source/%d", dsID)
 	secretPath := objectPath + "/type_values/password"
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=data_source&object=%d", dsID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=data_source:%d", dsID)
 	teamContext := meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
@@ -439,7 +439,7 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 		map[string]any{"path": "a.txt", "data": "first-private"}))
 	objectPath := fmt.Sprintf("/data_file/%d", fileID)
 	dataPath := objectPath + "/data"
-	entriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=data_file&object=%d", fileID)
+	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=data_file:%d", fileID)
 	filePath := fmt.Sprintf("/api/v1/files/%d", fileID)
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
@@ -475,7 +475,7 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 	for _, entry := range []domainaudit.Entry{created, contents, renamed, same, deleted} {
 		s.NotContains(mustJSON(entry), "private")
 	}
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 5)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object=data_file:%d", s.ownerTeamID, fileID), 5)
 }
 
 func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
@@ -484,7 +484,7 @@ func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
 			"url": "https://example.com/repo.git", "branch": "main",
 		}}))
 	dsSync := s.createdJob(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d/sync", dsID), nil))
-	dsEntries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=data_source&object=%d", dsID), 2)
+	dsEntries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object=data_source:%d", dsID), 2)
 	dsEntry := s.detail(s.owner, dsEntries.Items[0].ID)
 	s.Equal(domainaudit.ActionExecute, dsEntry.Action)
 	s.Nil(dsEntry.Diff)
@@ -496,7 +496,7 @@ func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
 	providerTypeID := s.createdID(s.PostJSONWithClient(s.owner,
 		fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID),
 		map[string]any{"name": "aws", "link": "hashicorp/aws", "version": "1.0.0"}))
-	ptEntriesPath := fmt.Sprintf("/api/v1/auditentries?object_type=provider_type&object=%d", providerTypeID)
+	ptEntriesPath := fmt.Sprintf("/api/v1/auditentries?object=provider_type:%d", providerTypeID)
 	s.Equal(domainaudit.ActionCreate, s.list(s.admin, ptEntriesPath, 1).Items[0].Action)
 	s.exec(`UPDATE provider_types SET locked_by_job_id = NULL WHERE id = $1`, providerTypeID)
 	ptSync := s.createdJob(s.PostJSONWithClient(s.owner,
@@ -572,7 +572,7 @@ func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	s.check(s.GetWithClient(s.consumer, s.scopePath()), http.StatusNotFound)
 	// Deleting the scope clears its link, so its history is listed by object instead of by scope.
 	s.list(s.admin, s.scopePath(), 0)
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=block&object=%d", blockID), 2)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object=block:%d", blockID), 2)
 	s.exec(`DELETE FROM users WHERE id = $1`, s.ownerID)
 	got := s.detail(s.consumer, entry.ID)
 	s.Equal("owner", got.Actor.Name)
@@ -602,7 +602,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 		resp.Body.Close()
 		entries := s.list(
 			s.admin,
-			fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", s.scopeID),
+			fmt.Sprintf("/api/v1/auditentries?object=infra_scope:%d", s.scopeID),
 			i+1,
 		)
 		entry := s.detail(s.consumer, entries.Items[0].ID)
@@ -631,7 +631,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&jb))
 	resp.Body.Close()
-	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra_scope&object=%d", s.scopeID), 3)
+	entries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object=infra_scope:%d", s.scopeID), 3)
 	entry := s.detail(s.consumer, entries.Items[0].ID)
 	s.Equal("do_import", entry.Job.Workflow)
 	s.Nil(entry.Diff)
@@ -646,7 +646,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	)
 	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, filtered.Items[0].Job)
 	s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
-	s.createBlock(s.scopeID, "network")
+	networkID := s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
 	s.check(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.otherScopeID), map[string]any{
 		"import_resources": []map[string]string{{"name": "aws_vpc.other", "id": "vpc-other"}},
@@ -661,11 +661,11 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, executions.Items[0].Job)
 	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 2)
 	s.Len(otherHistory.Items, 2)
-	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
+	page := s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object=block:%d&size=1", networkID), 1)
 	s.Len(page.Items, 1)
 	s.True(page.LastPage)
 	s.list(s.consumer, s.scopePath()+"?context_infra=999999", 4)
-	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object_type=infra_scope&object=%d", s.otherScopeID), 0)
+	s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object=infra_scope:%d", s.otherScopeID), 0)
 	s.exec(`DELETE FROM jobs WHERE id = $1`, jb.ID)
 	s.Equal(
 		&domainaudit.Job{ID: jb.ID, Workflow: "do_import", Arguments: entry.Job.Arguments},
@@ -683,8 +683,8 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 }
 
 func (s *AuditAPISuite) TestTeamRoute() {
-	s.createBlock(s.scopeID, "net")
-	s.createBlock(s.otherScopeID, "other")
+	netID := s.createBlock(s.scopeID, "net")
+	otherID := s.createBlock(s.otherScopeID, "other")
 	ownerPath := fmt.Sprintf("/api/v1/teams/%d/auditentries", s.ownerTeamID)
 	consumerPath := fmt.Sprintf("/api/v1/teams/%d/auditentries", s.consumerTeamID)
 
@@ -694,7 +694,9 @@ func (s *AuditAPISuite) TestTeamRoute() {
 	s.list(s.admin, ownerPath, 2)
 	s.list(s.consumer, consumerPath, 0)
 
-	s.list(s.owner, ownerPath+"?action=create&object_type=block&object_type=infra_scope", 2)
+	s.list(s.owner, ownerPath+fmt.Sprintf("?action=create&object=block:%d&object=block:%d", netID, otherID), 2)
+	s.list(s.owner, ownerPath+fmt.Sprintf("?object=block:%d&object=infra_scope:%d", netID, netID), 1)
+	s.check(s.GetWithClient(s.owner, ownerPath+"?object=block"), http.StatusUnprocessableEntity)
 	s.list(s.owner, ownerPath+"?action=delete", 0)
 	s.Len(s.list(s.owner, ownerPath+"?size=1", 2).Items, 1)
 	s.list(s.owner, ownerPath+"?context_team=999999", 2)
@@ -716,7 +718,7 @@ func (s *AuditAPISuite) TestContextLinksAndCurrentNames() {
 	s.check(s.PatchJSONWithClient(s.owner, fmt.Sprintf("/api/v1/infras/%d", s.infraID), map[string]any{
 		"name": "renamed", "executable": "/usr/bin/terraform",
 	}), http.StatusOK)
-	infraEntry := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object_type=infra&object=%d", s.infraID), 1).Items[0]
+	infraEntry := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?object=infra:%d", s.infraID), 1).Items[0]
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", s.scopeID), 1)
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 2)
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 2)

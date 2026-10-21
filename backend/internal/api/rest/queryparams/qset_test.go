@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
@@ -154,15 +155,30 @@ func TestAuditQSetCreatedAtFilters(t *testing.T) {
 
 func TestAuditQSetMultiValueFilters(t *testing.T) {
 	spec := querySpec(t, &AuditQSet{}, map[string]any{
-		"job": []any{10, 11}, "action": []any{"create", "delete"}, "object_type": "block",
+		"job": []any{10, 11}, "action": []any{"create", "delete"},
 	})
 	want := []repository.Filter{
-		{Field: "object_type", Op: repository.OpIn, Value: []string{"block"}},
 		{Field: "action", Op: repository.OpIn, Value: []string{"create", "delete"}},
 		{Field: "job_id", Op: repository.OpIn, Value: []int64{10, 11}},
 	}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+	}
+}
+
+func TestAuditQSetObjectFilter(t *testing.T) {
+	for _, qset := range []repository.QueryOptionSet{&AuditQSet{}, &ScopeAuditQSet{}, &TeamAuditQSet{}} {
+		spec := querySpec(t, qset, map[string]any{"object": []any{"data_source:10", "infra:20"}})
+		want := []repository.AuditObject{
+			{EntityType: meta.EntityTypeDataSource, ID: 10},
+			{EntityType: meta.EntityTypeInfra, ID: 20},
+		}
+		if !reflect.DeepEqual(spec.ComplexFilters.AuditObjects, want) {
+			t.Fatalf("objects: got %#v, want %#v", spec.ComplexFilters.AuditObjects, want)
+		}
+		if len(spec.Filters) != 0 {
+			t.Fatalf("object must not add plain filters: got %#v", spec.Filters)
+		}
 	}
 }
 
@@ -266,6 +282,10 @@ func TestQSetRejectsInvalidParams(t *testing.T) {
 		{"number", &InfraScopeQSet{}, map[string]any{"infra": "bad"}},
 		{"boolean", &UserQSet{}, map[string]any{"is_superuser": "bad"}},
 		{"timestamp", &AuditQSet{}, map[string]any{"created_before": "yesterday"}},
+		{"object without type", &AuditQSet{}, map[string]any{"object": "10"}},
+		{"object type", &ScopeAuditQSet{}, map[string]any{"object": "team:10"}},
+		{"object id", &TeamAuditQSet{}, map[string]any{"object": "infra:abc"}},
+		{"object zero id", &AuditQSet{}, map[string]any{"object": "infra:0"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.qset.Update(tt.values)

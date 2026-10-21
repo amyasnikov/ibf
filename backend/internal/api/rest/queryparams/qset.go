@@ -1,10 +1,13 @@
 package queryparams
 
 import (
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
@@ -83,14 +86,50 @@ type ApiTokenQSet struct {
 type auditCommonQSet struct {
 	baseQSet
 	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at action -action"`
-	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=data_source data_file infra provider_type provider block_template infra_scope block"`
-	ObjectID      []int64   `form:"object" field:"object_id" op:"in" binding:"omitempty,dive,min=1"`
+	Object        []string  `form:"object" field:"-"`
 	ActorID       []int64   `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`
 	Action        []string  `form:"action" op:"in" binding:"omitempty,dive,oneof=create update delete execute"`
 	Workflow      []string  `form:"workflow" field:"job_name" op:"in"`
 	JobID         []int64   `form:"job" field:"job_id" op:"in" binding:"omitempty,dive,min=1"`
 	CreatedAfter  time.Time `form:"created_after" field:"created_at" op:"gte"`
 	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
+	objects       []repository.AuditObject
+}
+
+var auditObjectTypes = []meta.EntityType{
+	meta.EntityTypeDataSource, meta.EntityTypeDataFile, meta.EntityTypeInfra, meta.EntityTypeProviderType,
+	meta.EntityTypeProvider, meta.EntityTypeBlockTemplate, meta.EntityTypeInfraScope, meta.EntityTypeBlock,
+}
+
+// queryOptions parses audit filters of qset, which must embed s.
+func (s *auditCommonQSet) queryOptions(qset qSet, searchFields []string) ([]repository.QueryOption, error) {
+	s.searchFields = searchFields
+	opts, err := parseAndExtract(qset, s.parseObjects)
+	if err != nil {
+		return nil, err
+	}
+	if len(s.objects) > 0 {
+		opts = append(opts, repository.WithAuditObjects(s.objects))
+	}
+	return opts, nil
+}
+
+// parseObjects parses object values formatted as "<entity_type>:<id>".
+func (s *auditCommonQSet) parseObjects() error {
+	s.objects = make([]repository.AuditObject, 0, len(s.Object))
+	for _, value := range s.Object {
+		entityType, rawID, _ := strings.Cut(value, ":")
+		id, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil || id < 1 || !slices.Contains(auditObjectTypes, meta.EntityType(entityType)) {
+			validationErr := meta.NewEntityValidationError("Request")
+			validationErr.AddError(meta.NewFieldError("object", fmt.Sprintf(
+				"%q must be <type>:<id> with a positive id and type one of: %s", value, auditObjectTypes,
+			)))
+			return validationErr
+		}
+		s.objects = append(s.objects, repository.AuditObject{EntityType: meta.EntityType(entityType), ID: id})
+	}
+	return nil
 }
 
 type AuditQSet struct {
@@ -101,8 +140,7 @@ type AuditQSet struct {
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
-	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
-	return parseAndExtract(s, nil)
+	return s.queryOptions(s, []string{"object_name", "context_name", "actor_name", "job_name"})
 }
 
 // ScopeAuditQSet omits context filters because the scope route fixes the context to one scope.
@@ -111,8 +149,7 @@ type ScopeAuditQSet struct {
 }
 
 func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
-	s.searchFields = []string{"object_name", "actor_name", "job_name"}
-	return parseAndExtract(s, nil)
+	return s.queryOptions(s, []string{"object_name", "actor_name", "job_name"})
 }
 
 // TeamAuditQSet omits context filters because the team route fixes the context team.
@@ -121,8 +158,7 @@ type TeamAuditQSet struct {
 }
 
 func (s *TeamAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
-	s.searchFields = []string{"object_name", "context_name", "actor_name", "job_name"}
-	return parseAndExtract(s, nil)
+	return s.queryOptions(s, []string{"object_name", "context_name", "actor_name", "job_name"})
 }
 
 func (s *ApiTokenQSet) QueryOptions() ([]repository.QueryOption, error) {

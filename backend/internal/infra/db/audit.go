@@ -103,6 +103,7 @@ func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(sm.Columns(psql.F("count", psql.Raw("*"))), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
+	applyAuditObjectsFilter(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -118,6 +119,7 @@ func (r *AuditRepository) GetList(
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
+	applyAuditObjectsFilter(q, spec)
 	applyOrder(q, spec.OrderBy, "-created_at", "a")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -142,6 +144,21 @@ func (r *AuditRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, rows.Err()
+}
+
+func applyAuditObjectsFilter(q pgSelectQuery, spec repository.QuerySpec) {
+	objects := spec.ComplexFilters.AuditObjects
+	if len(objects) == 0 {
+		return
+	}
+	types := make([]string, len(objects))
+	ids := make([]int64, len(objects))
+	for i, object := range objects {
+		types[i], ids[i] = string(object.EntityType), object.ID
+	}
+	q.Apply(sm.Where(psql.Raw(
+		`(a.object_type, a.object_id) IN (SELECT * FROM unnest(?::varchar[], ?::bigint[]))`, types, ids,
+	)))
 }
 
 func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {
