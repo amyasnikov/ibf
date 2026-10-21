@@ -65,6 +65,7 @@ Provide
 
 Audit
   Jobs
+  Audit Log (superusers)
 
 Admin
   Users
@@ -155,6 +156,8 @@ stable and implementation-ready.
 | `/files/:fileId` | Data file editor |
 | `/jobs` | Job audit list |
 | `/jobs/:jobId` | Job detail with separate output and logs tabs |
+| `/audit` | Global audit log (superusers) |
+| `/audit/:entryId` | Audit entry detail with change diff |
 | `/admin/users` | User list |
 | `/admin/users/:userId` | User detail |
 | `/admin/teams` | Team list |
@@ -921,6 +924,45 @@ Logs:
 - Monospace timeline.
 - Levels: `info`, `warning`, `error`.
 - Show `extra` as collapsible YAML/JSON, YAML by default.
+
+## Audit Log
+
+### Audit Entry List
+
+Route: `/audit`
+
+API: `GET /api/v1/auditentries`
+
+- Superusers only. The sidebar hides the item for other users and the page shows a restriction notice.
+- Columns: ID (links to the detail), Time, Action badge, Object (type and link), Context (type and link),
+  Actor, and Job (workflow and link) for workflow entries.
+- Sort by `id`, `created_at`, or `action`; the default is `-created_at`.
+- Search maps to `q`. The Filters modal edits search, actions, object types, object IDs, actors, workflows,
+  job IDs, a created-after/created-before range, and the context team, infra, or scope. The Filters button
+  shows the number of active filter parameters.
+- Filters use the API parameter names in the URL, repeated for multiple values (`?action=create&action=delete`).
+  Search, filters, sorting, page, and size are URL-backed; lists default to 50 rows.
+- The list panel takes a source (global, scope, or team) so scope and team audit views reuse it. Context
+  filters apply only to the global source.
+
+### Audit Entry Detail
+
+Route: `/audit/:entryId`
+
+API: `GET /api/v1/auditentries/:id`
+
+- Readable by any user the API allows; errors such as 403 and 404 show the API error banner.
+- The title summarizes the action and object, for example "Updated block web".
+- Summary: time, action, actor, object, context, and job.
+- `execute` entries show the job arguments as read-only YAML/JSON.
+- Other entries show changes as GitHub-style hunks, one per change. The header is the path below the changed
+  entity, such as `values/region`. Removed lines are red with `-`, added lines are green with `+`. Values are
+  pretty-printed JSON with sorted keys.
+  - Object and array replaces show a line diff. Unchanged runs more than three lines from a change collapse
+    behind a "Show N unchanged lines" toggle.
+  - Create and delete entries show the full snapshot as a single all-added or all-removed hunk.
+  - Entities removed with a delete appear under "Also deleted".
+  - Secret changes list the path with "value changed (hidden)"; secret values are never shown.
 
 ## API Tokens
 

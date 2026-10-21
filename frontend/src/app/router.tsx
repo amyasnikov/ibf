@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 
+import { AuditEntryDetailPage, AuditPage } from '../features/audit';
 import { AuthenticatedLayout } from '../features/auth/authenticated-layout';
 import { LoginPage } from '../features/auth/login-page';
 import {
@@ -68,6 +69,8 @@ export const router = createBrowserRouter([
       { path: 'scopes/:scopeId/settings', element: <ScopeSettingsPage /> },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:jobId', element: <JobDetailPage /> },
+      { path: 'audit', element: <AuditPage /> },
+      { path: 'audit/:entryId', element: <AuditEntryDetailPage /> },
       { path: 'infras', element: <InfraListPage /> },
       { path: 'infras/new', element: <InfraCreatePage /> },
       {

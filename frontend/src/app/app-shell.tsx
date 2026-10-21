@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Database,
   FileClock,
+  History,
   Home,
   KeyRound,
   Layers3,
@@ -41,7 +42,15 @@ const navigation: { label: string; items: NavigationItem[] }[] = [
   },
   {
     label: 'Audit',
-    items: [{ label: 'Jobs', to: '/jobs', icon: FileClock }],
+    items: [
+      { label: 'Jobs', to: '/jobs', icon: FileClock },
+      {
+        label: 'Audit Log',
+        to: '/audit',
+        icon: History,
+        superuserOnly: true,
+      },
+    ],
   },
   {
     label: 'Admin',

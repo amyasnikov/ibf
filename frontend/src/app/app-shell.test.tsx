@@ -46,3 +46,40 @@ it('closes the user dropdown for Profile and API tokens, including the current p
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
+
+it('shows the Audit Log navigation item only to superusers', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient();
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const renderShell = (superuser: boolean) =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <AppShell
+              user={{ id: 1, username: 'alice', is_superuser: superuser }}
+            >
+              <Location />
+            </AppShell>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    );
+  try {
+    await renderShell(false);
+    expect(container.querySelector('a[href="/audit"]')).toBeNull();
+    await renderShell(true);
+    expect(container.querySelector('a[href="/audit"]')?.textContent).toContain(
+      'Audit Log',
+    );
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    container.remove();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
