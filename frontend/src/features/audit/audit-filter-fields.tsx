@@ -25,13 +25,48 @@ import {
   workflowLabel,
 } from './model';
 
-type AuditObjectType = (typeof auditObjectTypes)[number];
-
-// EntityPicker takes numeric values, so options use indexes into auditObjectTypes.
-const objectTypeOptions = auditObjectTypes.map((type, index) => ({
-  value: index,
-  label: objectTypeLabel(type),
-}));
+// EntityPicker only accepts positive integer values, so option N is `options[N - 1]`.
+function StringMultiPicker({
+  id,
+  label,
+  placeholder,
+  options,
+  optionLabel,
+  values,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  options: readonly string[];
+  optionLabel: (value: string) => string;
+  values: string[];
+  onChange: (values: string[]) => void;
+}) {
+  return (
+    <div>
+      <label className="mb-1 block text-sm font-medium" htmlFor={id}>
+        {label}
+      </label>
+      <EntityPicker
+        aria-label={label}
+        id={id}
+        multiple
+        onValuesChange={(indexes) =>
+          onChange(indexes.map((index) => options[index - 1]))
+        }
+        options={options.map((value, index) => ({
+          value: index + 1,
+          label: optionLabel(value),
+        }))}
+        placeholder={placeholder}
+        values={values
+          .map((value) => options.indexOf(value) + 1)
+          .filter((index) => index > 0)}
+      />
+    </div>
+  );
+}
 
 function CheckboxGroup({
   legend,
@@ -166,27 +201,15 @@ export function AuditFilterFields({
         options={auditActions}
         values={draft.actions}
       />
-      <div>
-        <label
-          className="mb-1 block text-sm font-medium"
-          htmlFor="audit-filter-object-types"
-        >
-          Object types
-        </label>
-        <EntityPicker
-          aria-label="Object types"
-          id="audit-filter-object-types"
-          multiple
-          onValuesChange={(values) =>
-            set({ objectTypes: values.map((index) => auditObjectTypes[index]) })
-          }
-          options={objectTypeOptions}
-          placeholder="Any object type"
-          values={draft.objectTypes
-            .map((type) => auditObjectTypes.indexOf(type as AuditObjectType))
-            .filter((index) => index >= 0)}
-        />
-      </div>
+      <StringMultiPicker
+        id="audit-filter-object-types"
+        label="Object types"
+        onChange={(objectTypes) => set({ objectTypes })}
+        optionLabel={objectTypeLabel}
+        options={auditObjectTypes}
+        placeholder="Any object type"
+        values={draft.objectTypes}
+      />
       <div>
         <label
           className="mb-1 block text-sm font-medium"
@@ -201,11 +224,16 @@ export function AuditFilterFields({
           values={draft.actors}
         />
       </div>
-      <CheckboxGroup
-        label={workflowLabel}
-        legend="Workflows"
+      <StringMultiPicker
+        id="audit-filter-workflows"
+        label="Workflows"
         onChange={(workflows) => set({ workflows })}
+        optionLabel={(workflow) => {
+          const label = workflowLabel(workflow);
+          return label.charAt(0).toUpperCase() + label.slice(1);
+        }}
         options={auditWorkflows}
+        placeholder="Any workflow"
         values={draft.workflows}
       />
       <label className="block text-sm font-medium">
