@@ -19,6 +19,7 @@ export function ServerTable<Item>({
   onSort,
   emptyTitle = 'No results',
   emptyDescription,
+  stickyHeader = false,
 }: {
   columns: TableColumn<Item>[];
   items: Item[];
@@ -27,15 +28,25 @@ export function ServerTable<Item>({
   onSort?: (sort: string) => void;
   emptyTitle?: string;
   emptyDescription?: string;
+  // Pins the header to the top of the nearest scrolling ancestor. The table then
+  // relies on that ancestor for horizontal overflow too, because its own
+  // overflow wrapper would become the sticky container.
+  stickyHeader?: boolean;
 }) {
   if (items.length === 0) {
     return <EmptyState description={emptyDescription} title={emptyTitle} />;
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className={stickyHeader ? undefined : 'overflow-x-auto'}>
       <table className="w-full border-collapse text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+        <thead
+          className={`border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600 ${
+            stickyHeader
+              ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]'
+              : ''
+          }`}
+        >
           <tr>
             {columns.map((column) => {
               const active =

@@ -136,7 +136,7 @@ func TestInfraScopeService_CreateValidatesDeduplicatorAgainstInfra(t *testing.T)
 	meta.AssertValidationErrorContains(t, err, "must be 4 characters")
 }
 
-func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
+func TestInfraScopeService_CreateRecordsAuditWithScopeContext(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -181,17 +181,15 @@ func TestInfraScopeService_CreateRecordsAuditWithInfraContext(t *testing.T) {
 	assert.Equal(t, meta.EntityLink{
 		EntityType: meta.EntityTypeInfraScope, ID: 30, Name: "prod",
 	}, entry.Object)
-	assert.Equal(t, meta.EntityLink{
-		EntityType: meta.EntityTypeInfra, ID: 10, Name: "core",
-	}, entry.Context)
-	assert.Equal(t, []int64{7}, entry.OwnerTeams)
+	assert.Equal(t, entry.Object, entry.Context)
+	assert.Equal(t, []int64{7, 9}, entry.OwnerTeams)
 	require.NotNil(t, entry.Diff)
 	require.Len(t, entry.Diff.Changes, 1)
 	assert.Equal(t, "add", entry.Diff.Changes[0].Op)
 	assert.Equal(t, "/infra_scope/30", entry.Diff.Changes[0].Path)
 }
 
-func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing.T) {
+func TestInfraScopeService_UpdateAndDeleteRecordAuditWithScopeContext(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -241,12 +239,11 @@ func TestInfraScopeService_UpdateAndDeleteRecordAuditWithInfraContext(t *testing
 	require.NoError(t, svc.Delete(ctx, infraScopeCaller, 30))
 
 	require.Len(t, recorded, 2)
-	infraContext := meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: 10, Name: "core"}
 	for _, entry := range recorded {
-		assert.Equal(t, infraContext, entry.Context)
+		assert.Equal(t, entry.Object, entry.Context)
 		assert.Equal(t, meta.EntityTypeInfraScope, entry.Object.EntityType)
 		assert.Equal(t, int64(30), entry.Object.ID)
-		assert.Equal(t, []int64{7}, entry.OwnerTeams)
+		assert.Equal(t, []int64{7, 9}, entry.OwnerTeams)
 	}
 	assert.Equal(t, domainaudit.ActionUpdate, recorded[0].Action)
 	require.NotNil(t, recorded[0].Diff)

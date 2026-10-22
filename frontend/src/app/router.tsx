@@ -33,6 +33,7 @@ import { LDAPSettingsPage } from '../features/settings/settings-page';
 import {
   HomePage,
   ScopeBlocksPage,
+  ScopeChangelogPage,
   ScopeDiffRedirect,
   ScopeListPage,
   ScopeSettingsPage,
@@ -67,6 +68,7 @@ export const router = createBrowserRouter([
       },
       { path: 'scopes/:scopeId/state', element: <ScopeStatePage /> },
       { path: 'scopes/:scopeId/settings', element: <ScopeSettingsPage /> },
+      { path: 'scopes/:scopeId/changelog', element: <ScopeChangelogPage /> },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:jobId', element: <JobDetailPage /> },
       { path: 'audit', element: <AuditPage /> },

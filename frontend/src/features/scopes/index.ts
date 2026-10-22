@@ -1,6 +1,7 @@
 export { HomePage, ScopeListPage } from './list-pages';
 export {
   ScopeBlocksPage,
+  ScopeChangelogPage,
   ScopeDiffRedirect,
   ScopeSettingsPage,
   ScopeStatePage,

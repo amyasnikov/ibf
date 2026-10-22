@@ -140,6 +140,7 @@ stable and implementation-ready.
 | `/scopes/:scopeId/blocks` | Scope blocks |
 | `/scopes/:scopeId/state` | Scope state YAML/JSON |
 | `/scopes/:scopeId/settings` | Scope metadata and grant settings |
+| `/scopes/:scopeId/changelog` | Scope audit entries |
 | `/infras` | Infra list |
 | `/infras/new` | Create infra |
 | `/infras/:infraId/overview` | Infra overview and setup checklist |
@@ -948,6 +949,37 @@ API: `GET /api/v1/auditentries`
 - The list panel takes a source (global, scope, or team) so scope and team audit views reuse it. Context
   filters apply only to the global source.
 
+### Scope Changelog
+
+Route: `/scopes/:scopeId/changelog`, the Changelog tab of a scope.
+
+API: `GET /api/v1/scopes/:id/auditentries`
+
+- Uses the audit list panel with the scope source. The tab is disabled for roles that cannot read the
+  scope's Blocks, matching the API's block-list permissions.
+- The list holds block changes and the scope's planned-apply and import runs. Context is always the scope,
+  so the Context column and context filters are hidden. The object type filter is hidden because the action
+  filter already separates block changes from `execute` runs. Workflows offer only `apply_planned` and
+  `do_import`.
+- Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Block Changelog
+
+The block detail dialog has Block and Changelog tabs; the dialog for a new block has no tabs.
+
+API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
+
+- Columns: ID, Time, Action, and Actor. Object, context, and job are always the same block, its scope, and
+  none, so those columns are hidden.
+- There is no search or filters; the list only sorts and pages. Sorting and paging stay in the dialog's
+  local state, so they never change the page URL and survive switching tabs while the dialog is open. Pages
+  hold 25 entries, with no page-size control.
+- The dialog caps the list's height. Only the rows scroll, under a sticky column header; pagination stays in
+  view. An opened entry likewise keeps its "Back to changelog" bar in view.
+- Selecting an entry ID shows its diff inside the tab with a "Back to changelog" button that returns to the
+  same list view. The user never leaves the dialog.
+- The Block tab's form stays mounted while the Changelog tab is shown, so unsaved edits are kept.
+
 ### Audit Entry Detail
 
 Route: `/audit/:entryId`
@@ -955,6 +987,7 @@ Route: `/audit/:entryId`
 API: `GET /api/v1/auditentries/:id`
 
 - Readable by any user the API allows; errors such as 403 and 404 show the API error banner.
+- The breadcrumb returns to the list the entry was opened from, or to the Audit Log otherwise.
 - The title summarizes the action and object, for example "Updated block web".
 - Summary: time, action, actor, object, context, and job.
 - `execute` entries show the job arguments as read-only YAML/JSON.

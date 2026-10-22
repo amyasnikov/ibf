@@ -158,7 +158,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.list(s.admin, "/api/v1/auditentries?q=prd_renamed", 4)
 }
 
-func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
+func (s *AuditAPISuite) TestScopeCUDPatchesUseScopeContext() {
 	resp := s.PostJSONWithClient(s.owner, "/api/v1/scopes", map[string]any{
 		"infra":        s.infraID,
 		"name":         "audit",
@@ -186,7 +186,7 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 	s.Equal(s.ownerID, createdEntry.Actor.ID)
 	s.Equal(domainaudit.ActionCreate, createdEntry.Action)
 	s.Equal(scopeObject, createdEntry.Object)
-	s.Equal(infraContext, createdEntry.Context)
+	s.Equal(scopeObject, createdEntry.Context)
 	s.Require().Len(createdEntry.Diff.Changes, 1)
 	createdChange := s.change(createdEntry, objectPath)
 	s.Equal("add", createdChange.Op)
@@ -202,7 +202,8 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 	updatedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
 		"/api/v1/auditentries?object=infra_scope:%d", created.ID), 2).Items[0].ID)
 	s.Equal(domainaudit.ActionUpdate, updatedEntry.Action)
-	s.Equal(infraContext, updatedEntry.Context)
+	scopeObject.Name = "renamed"
+	s.Equal(scopeObject, updatedEntry.Context)
 	s.Require().Len(updatedEntry.Diff.Changes, 2)
 	s.Equal(
 		domainaudit.Change{
@@ -213,11 +214,14 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 	s.change(updatedEntry, objectPath+"/granted_to")
 
 	blockID := s.createBlock(created.ID, "child")
+	s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", created.ID), 3)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", created.ID), 3)
 
 	s.check(s.DeleteWithClient(s.owner, path), http.StatusNoContent)
 	deletedEntry := s.detail(s.admin, s.list(s.admin, fmt.Sprintf(
 		"/api/v1/auditentries?object=infra_scope:%d", created.ID), 3).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deletedEntry.Action)
+	// Deleting the scope clears its link, so the entry falls back to the infra ancestor.
 	s.Equal(infraContext, deletedEntry.Context)
 	s.Require().Len(deletedEntry.Diff.Changes, 2)
 	deletedChange := s.change(deletedEntry, objectPath)
@@ -232,7 +236,7 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseInfraContext() {
 		EntityType: meta.EntityTypeBlock, ID: blockID, Name: "audchild",
 	}), mustJSON(cascadeChange.Old))
 
-	// The child block entry links the infra as an ancestor of its scope context.
+	// Scope and child block entries link the infra as an ancestor of their scope context.
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_infra=%d", s.infraID), 4)
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_scope=%d", created.ID), 0)
 }

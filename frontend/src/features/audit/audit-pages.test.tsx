@@ -20,7 +20,8 @@ import {
 
 import { currentUserQueryKey } from '../../api/auth';
 import { AuditEntryDetailPage } from './audit-detail-page';
-import { AuditPage } from './audit-list';
+import { AuditEntriesPanel, AuditPage } from './audit-list';
+import { BlockChangelog } from './block-changelog';
 
 vi.mock('../../components/structured-editor', () => ({
   StructuredEditor: ({ label, value }: { label: string; value: unknown }) => (
@@ -86,7 +87,10 @@ beforeEach(() => {
           : response({ category: 'not_found', detail: 'missing' }, 404),
       );
     }
-    if (path.startsWith('/api/v1/auditentries')) {
+    if (
+      path.startsWith('/api/v1/auditentries') ||
+      path.startsWith('/api/v1/scopes/12/auditentries')
+    ) {
       return Promise.resolve(
         response({ items: [listItem], total: 1, last_page: true }),
       );
@@ -117,7 +121,8 @@ async function render(entry: string, element: ReactNode, superuser = true) {
           <Probe />
           <Routes>
             <Route element={element} path="/audit" />
-            <Route element={element} path="/audit/:entryId" />
+            <Route element={element} path="/scopes/12/changelog" />
+            <Route element={<AuditEntryDetailPage />} path="/audit/:entryId" />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -282,4 +287,134 @@ it('shows API errors on the detail page', async () => {
   await vi.waitFor(() =>
     expect(container.querySelector('[role="alert"]')).not.toBeNull(),
   );
+});
+
+it('lists scope entries without context fields and links back from the detail', async () => {
+  details[41] = { ...listItem, diff: { changes: [], secret_changes: [] } };
+  await render(
+    '/scopes/12/changelog?action=update&object_type=block&context_team=2',
+    <AuditEntriesPanel
+      backLabel="prod changelog"
+      source={{ kind: 'scope', id: 12 }}
+    />,
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/scopes/12/auditentries?page=1&size=50&sort=-created_at&action=update',
+    expect.anything(),
+  );
+  await vi.waitFor(() =>
+    expect(container.querySelector('a[href="/audit/41"]')).not.toBeNull(),
+  );
+  const headers = [...container.querySelectorAll('th')].map(
+    (header) => header.textContent,
+  );
+  expect(headers).not.toContain('Context');
+  expect(headers).toContain('Object');
+
+  await act(async () => {
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Filters'))
+      ?.click();
+  });
+  const dialog = document.querySelector('dialog')!;
+  expect(dialog.textContent).not.toContain('Object types');
+  expect(dialog.textContent).not.toContain('Context');
+  expect(dialog.querySelector('#audit-filter-workflows')).not.toBeNull();
+  await act(async () =>
+    dialog.querySelector<HTMLButtonElement>('.icn-button-secondary')?.click(),
+  );
+
+  await act(async () =>
+    container.querySelector<HTMLAnchorElement>('a[href="/audit/41"]')!.click(),
+  );
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('nav[aria-label="Breadcrumb"] a')?.textContent,
+    ).toBe('prod changelog'),
+  );
+  expect(
+    container
+      .querySelector('nav[aria-label="Breadcrumb"] a')
+      ?.getAttribute('href'),
+  ).toBe('/scopes/12/changelog?action=update&object_type=block&context_team=2');
+});
+
+it('shows a block changelog without search or filters, in local state, with inline entry details', async () => {
+  details[41] = {
+    ...listItem,
+    diff: {
+      changes: [
+        {
+          op: 'replace',
+          path: '/block/9/values/region',
+          old: 'eu',
+          value: 'us',
+        },
+      ],
+      secret_changes: [],
+    },
+  };
+  await render(
+    '/scopes/12/changelog?page=2',
+    <BlockChangelog blockId={9} scopeId={12} />,
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
+    expect.anything(),
+  );
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('button[aria-label="Show audit entry #41"]'),
+    ).not.toBeNull(),
+  );
+  expect(
+    [...container.querySelectorAll('th')].map((header) => header.textContent),
+  ).toEqual(['ID', 'Time', 'Action', 'Actor']);
+  expect(container.querySelector('select[aria-label="Page size"]')).toBeNull();
+
+  expect(container.querySelector('input[name="q"]')).toBeNull();
+  expect(
+    [...container.querySelectorAll('button')].some((button) =>
+      button.textContent?.includes('Filters'),
+    ),
+  ).toBe(false);
+
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('th button')]
+      .find((button) => button.textContent === 'Time')!
+      .click(),
+  );
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/scopes/12/auditentries?page=1&size=25&sort=created_at&object=block%3A9',
+      expect.anything(),
+    ),
+  );
+  expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
+    '?page=2',
+  );
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('button[aria-label="Show audit entry #41"]'),
+    ).not.toBeNull(),
+  );
+
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Show audit entry #41"]',
+      )!
+      .click(),
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(container.querySelector('a[href="/audit/41"]')).toBeNull();
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Back to changelog'))!
+      .click(),
+  );
+  expect(container.querySelector('th')).not.toBeNull();
+  expect(container.textContent).not.toContain('values/region');
 });

@@ -18,9 +18,7 @@ import { DateTimeField } from './date-time-field';
 import type { AuditFilterDraft } from './filters';
 import {
   actionLabel,
-  auditActions,
-  auditObjectTypes,
-  auditWorkflows,
+  auditSourceOptions,
   objectTypeLabel,
   workflowLabel,
 } from './model';
@@ -182,6 +180,7 @@ export function AuditFilterFields({
 }) {
   const set = (patch: Partial<AuditFilterDraft>) =>
     onChange({ ...draft, ...patch });
+  const options = auditSourceOptions(source);
 
   return (
     <>
@@ -198,18 +197,20 @@ export function AuditFilterFields({
         label={actionLabel}
         legend="Actions"
         onChange={(actions) => set({ actions })}
-        options={auditActions}
+        options={options.actions}
         values={draft.actions}
       />
-      <StringMultiPicker
-        id="audit-filter-object-types"
-        label="Object types"
-        onChange={(objectTypes) => set({ objectTypes })}
-        optionLabel={objectTypeLabel}
-        options={auditObjectTypes}
-        placeholder="Any object type"
-        values={draft.objectTypes}
-      />
+      {options.objectTypes.length > 0 ? (
+        <StringMultiPicker
+          id="audit-filter-object-types"
+          label="Object types"
+          onChange={(objectTypes) => set({ objectTypes })}
+          optionLabel={objectTypeLabel}
+          options={options.objectTypes}
+          placeholder="Any object type"
+          values={draft.objectTypes}
+        />
+      ) : null}
       <div>
         <label
           className="mb-1 block text-sm font-medium"
@@ -224,28 +225,32 @@ export function AuditFilterFields({
           values={draft.actors}
         />
       </div>
-      <StringMultiPicker
-        id="audit-filter-workflows"
-        label="Workflows"
-        onChange={(workflows) => set({ workflows })}
-        optionLabel={(workflow) => {
-          const label = workflowLabel(workflow);
-          return label.charAt(0).toUpperCase() + label.slice(1);
-        }}
-        options={auditWorkflows}
-        placeholder="Any workflow"
-        values={draft.workflows}
-      />
-      <label className="block text-sm font-medium">
-        Job IDs
-        <input
-          className="icn-input mt-1 w-full"
-          inputMode="numeric"
-          onChange={(event) => set({ jobs: event.target.value })}
-          placeholder="e.g. 101, 102"
-          value={draft.jobs}
+      {options.workflows.length > 0 ? (
+        <StringMultiPicker
+          id="audit-filter-workflows"
+          label="Workflows"
+          onChange={(workflows) => set({ workflows })}
+          optionLabel={(workflow) => {
+            const label = workflowLabel(workflow);
+            return label.charAt(0).toUpperCase() + label.slice(1);
+          }}
+          options={options.workflows}
+          placeholder="Any workflow"
+          values={draft.workflows}
         />
-      </label>
+      ) : null}
+      {options.jobFilter ? (
+        <label className="block text-sm font-medium">
+          Job IDs
+          <input
+            className="icn-input mt-1 w-full"
+            inputMode="numeric"
+            onChange={(event) => set({ jobs: event.target.value })}
+            placeholder="e.g. 101, 102"
+            value={draft.jobs}
+          />
+        </label>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <DateTimeField
           defaultTime="00:00"
@@ -260,7 +265,7 @@ export function AuditFilterFields({
           value={draft.createdBefore}
         />
       </div>
-      {source.kind === 'global' ? (
+      {options.contextFilters ? (
         <section aria-labelledby="audit-filter-context" className="space-y-3">
           <h3
             className="border-t border-slate-200 pt-4 text-base font-semibold"

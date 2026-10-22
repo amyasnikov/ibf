@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SlidersHorizontal } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import type { AuditEntryBrief } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -32,11 +32,15 @@ import {
 import {
   actionLabel,
   actionTone,
+  auditSourceOptions,
   objectTypeLabel,
   workflowLabel,
 } from './model';
 
 const globalSource: AuditSource = { kind: 'global' };
+
+// Router state that lets the entry detail page link back to the list it was opened from.
+export type AuditDetailState = { back?: { label: string; to: string } };
 
 export function AuditObjectLink({ entry }: { entry: AuditEntryBrief }) {
   const scopeId =
@@ -90,23 +94,49 @@ export function AuditJobLink({ entry }: { entry: AuditEntryBrief }) {
   );
 }
 
-export function AuditEntriesPanel({ source }: { source: AuditSource }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+type ParamsUpdate = (
+  update: (current: URLSearchParams) => URLSearchParams,
+) => void;
+
+// A source's entry table with search, filters, sorting, and paging. The caller
+// owns `params`, so pages can keep them in the URL and dialogs in local state.
+export function AuditEntriesList({
+  source,
+  params,
+  onParamsChange,
+  renderEntryId,
+  pageSize,
+  scrollable = false,
+  toolbar = true,
+}: {
+  source: AuditSource;
+  params: URLSearchParams;
+  onParamsChange: ParamsUpdate;
+  renderEntryId: (entry: AuditEntryBrief & { id: number }) => ReactNode;
+  // A fixed page size hides the page-size control.
+  pageSize?: number;
+  // Caps the height and scrolls only the rows, keeping search and paging in
+  // view, for use inside dialogs.
+  scrollable?: boolean;
+  // Shows search and filters; without it the list only sorts and pages.
+  toolbar?: boolean;
+}) {
+  const options = auditSourceOptions(source);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const page = positiveInt(searchParams.get('page'), 1);
-  const size = positiveInt(searchParams.get('size'), 50);
-  const q = searchParams.get('q') ?? '';
-  const sort = searchParams.get('sort') ?? '-created_at';
-  const criteria = auditCriteria(searchParams, source);
+  const page = positiveInt(params.get('page'), 1);
+  const size = pageSize ?? positiveInt(params.get('size'), 50);
+  const q = params.get('q') ?? '';
+  const sort = params.get('sort') ?? '-created_at';
+  const criteria = auditCriteria(params, source);
   const filterCount = activeAuditFilterCount(criteria);
   const entries = useQuery({
-    queryKey: auditKeys.list(source, searchParams.toString()),
+    queryKey: auditKeys.list(source, params.toString()),
     queryFn: ({ signal }) =>
       listAuditEntries(source, { page, size, q, sort }, criteria, signal),
   });
 
   function updateParams(changes: Record<string, number | string | undefined>) {
-    setSearchParams((current) => {
+    onParamsChange((current) => {
       const next = new URLSearchParams(current);
       for (const [key, value] of Object.entries(changes)) {
         if (value === undefined || value === '') next.delete(key);
@@ -117,7 +147,7 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
   }
 
   function setFilters(nextCriteria: URLSearchParams, nextQ: string) {
-    setSearchParams((current) => {
+    onParamsChange((current) => {
       const next = new URLSearchParams(current);
       next.delete('q');
       next.delete('page');
@@ -134,13 +164,9 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
       label: 'ID',
       sortKey: 'id',
       render: (entry) =>
-        entry.id === undefined ? (
-          '—'
-        ) : (
-          <Link className="icn-link font-mono" to={`/audit/${entry.id}`}>
-            #{entry.id}
-          </Link>
-        ),
+        entry.id === undefined
+          ? '—'
+          : renderEntryId({ ...entry, id: entry.id }),
     },
     {
       key: 'created_at',
@@ -159,34 +185,54 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
         </StatusBadge>
       ),
     },
-    {
-      key: 'object',
-      label: 'Object',
-      render: (entry) => <AuditObjectLink entry={entry} />,
-    },
-    {
-      key: 'context',
-      label: 'Context',
-      render: (entry) => <AuditContextLink entry={entry} />,
-    },
+    ...(options.objectColumn
+      ? [
+          {
+            key: 'object',
+            label: 'Object',
+            render: (entry: AuditEntryBrief) => (
+              <AuditObjectLink entry={entry} />
+            ),
+          },
+        ]
+      : []),
+    ...(options.contextColumn
+      ? [
+          {
+            key: 'context',
+            label: 'Context',
+            render: (entry: AuditEntryBrief) => (
+              <AuditContextLink entry={entry} />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'actor',
       label: 'Actor',
       render: (entry) => <EntityRefLink entity="user" item={entry.actor} />,
     },
-    {
-      key: 'job',
-      label: 'Job',
-      render: (entry) => <AuditJobLink entry={entry} />,
-    },
+    ...(options.jobColumn
+      ? [
+          {
+            key: 'job',
+            label: 'Job',
+            render: (entry: AuditEntryBrief) => <AuditJobLink entry={entry} />,
+          },
+        ]
+      : []),
   ];
 
   return (
-    <>
-      <Panel>
+    <div className={scrollable ? 'flex max-h-[70vh] flex-col' : undefined}>
+      {toolbar ? (
         <SearchForm
           onSearch={(value) => setFilters(criteria, value.trim())}
-          placeholder="Search objects, actors, workflows…"
+          placeholder={
+            options.objectColumn
+              ? 'Search objects, actors, workflows…'
+              : 'Search actors…'
+          }
           value={q}
         >
           <button
@@ -201,24 +247,28 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
               </span>
             ) : null}
           </button>
-          <label>
-            <span className="sr-only">Page size</span>
-            <select
-              aria-label="Page size"
-              className="icn-input"
-              onChange={(event) =>
-                updateParams({ size: event.target.value, page: 1 })
-              }
-              value={size}
-            >
-              {[25, 50, 100, 200].map((option) => (
-                <option key={option} value={option}>
-                  {option} per page
-                </option>
-              ))}
-            </select>
-          </label>
+          {pageSize === undefined ? (
+            <label>
+              <span className="sr-only">Page size</span>
+              <select
+                aria-label="Page size"
+                className="icn-input"
+                onChange={(event) =>
+                  updateParams({ size: event.target.value, page: 1 })
+                }
+                value={size}
+              >
+                {[25, 50, 100, 200].map((option) => (
+                  <option key={option} value={option}>
+                    {option} per page
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </SearchForm>
+      ) : null}
+      <div className={scrollable ? 'min-h-0 flex-1 overflow-auto' : undefined}>
         {entries.isPending ? (
           <p className="p-5 text-sm text-slate-600" role="status">
             Loading audit entries…
@@ -233,25 +283,26 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
           </div>
         ) : null}
         {entries.data ? (
-          <>
-            <ServerTable
-              columns={columns}
-              emptyDescription="Try changing the search or filters."
-              emptyTitle="No audit entries found"
-              items={entries.data.items ?? []}
-              onSort={(value) => updateParams({ sort: value, page: 1 })}
-              rowKey={(entry) => entry.id ?? `${entry.created_at}`}
-              sort={sort}
-            />
-            <Pagination
-              lastPage={entries.data.last_page ?? true}
-              onPage={(value) => updateParams({ page: value })}
-              page={page}
-              total={entries.data.total}
-            />
-          </>
+          <ServerTable
+            columns={columns}
+            emptyDescription="Try changing the search or filters."
+            emptyTitle="No audit entries found"
+            items={entries.data.items ?? []}
+            onSort={(value) => updateParams({ sort: value, page: 1 })}
+            rowKey={(entry) => entry.id ?? `${entry.created_at}`}
+            sort={sort}
+            stickyHeader={scrollable}
+          />
         ) : null}
-      </Panel>
+      </div>
+      {entries.data ? (
+        <Pagination
+          lastPage={entries.data.last_page ?? true}
+          onPage={(value) => updateParams({ page: value })}
+          page={page}
+          total={entries.data.total}
+        />
+      ) : null}
       {filtersOpen ? (
         <FilterDialog
           empty={emptyAuditFilter}
@@ -271,7 +322,41 @@ export function AuditEntriesPanel({ source }: { source: AuditSource }) {
           title="Filter audit entries"
         />
       ) : null}
-    </>
+    </div>
+  );
+}
+
+// The URL-backed entry list for pages; entries open the detail page.
+export function AuditEntriesPanel({
+  source,
+  backLabel,
+}: {
+  source: AuditSource;
+  // Breadcrumb label the entry detail page uses to return to this list.
+  backLabel: string;
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const detailState: AuditDetailState = {
+    back: { label: backLabel, to: `${location.pathname}${location.search}` },
+  };
+  return (
+    <Panel>
+      <AuditEntriesList
+        onParamsChange={setSearchParams}
+        params={searchParams}
+        renderEntryId={(entry) => (
+          <Link
+            className="icn-link font-mono"
+            state={detailState}
+            to={`/audit/${entry.id}`}
+          >
+            #{entry.id}
+          </Link>
+        )}
+        source={source}
+      />
+    </Panel>
   );
 }
 
@@ -286,7 +371,7 @@ export function AuditPage() {
       />
       <PageContent>
         {user.data.is_superuser ? (
-          <AuditEntriesPanel source={globalSource} />
+          <AuditEntriesPanel backLabel="Audit Log" source={globalSource} />
         ) : (
           <p role="alert">Only superusers can view the full audit log.</p>
         )}

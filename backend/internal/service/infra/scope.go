@@ -115,7 +115,7 @@ func (s *InfraScopeService) Create(
 			Infra: item.Obj.Infra.AsLink(),
 			Name:  item.Obj.Name,
 		}
-		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.Obj.Infra.ID)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, domainaudit.LinkOf(item.Obj))
 		if err != nil {
 			return err
 		}
@@ -190,7 +190,7 @@ func (s *InfraScopeService) Update(
 		if err := uow.InfraScopeRepo().Update(ctx, t, changes...); err != nil {
 			return err
 		}
-		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, t.Infra.ID)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, domainaudit.LinkOf(t))
 		if err != nil {
 			return err
 		}
@@ -214,7 +214,7 @@ func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int
 		if err != nil {
 			return err
 		}
-		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.Obj.Infra.ID)
+		recorder, err := serviceaudit.NewScopeRecorder(ctx, uow, caller, domainaudit.LinkOf(item.Obj))
 		if err != nil {
 			return err
 		}

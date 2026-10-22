@@ -10,7 +10,9 @@ import type { PageParams } from '../scopes/api';
 export type AuditSource =
   | { kind: 'global' }
   | { kind: 'scope'; id: number }
-  | { kind: 'team'; id: number };
+  | { kind: 'team'; id: number }
+  // A block's entries, served by its scope's list narrowed to the block.
+  | { kind: 'block'; scopeId: number; blockId: number };
 
 export type AuditListParams = {
   page: number;
@@ -23,17 +25,12 @@ export const auditKeys = {
   all: ['audit'] as const,
   detail: (id: number) => ['audit', 'detail', id] as const,
   list: (source: AuditSource, query: string) =>
-    [
-      'audit',
-      'list',
-      source.kind,
-      source.kind === 'global' ? 0 : source.id,
-      query,
-    ] as const,
+    ['audit', 'list', source, query] as const,
 };
 
 export function auditListPath(source: AuditSource): string {
   if (source.kind === 'scope') return `/scopes/${source.id}/auditentries`;
+  if (source.kind === 'block') return `/scopes/${source.scopeId}/auditentries`;
   if (source.kind === 'team') return `/teams/${source.id}/auditentries`;
   return '/auditentries';
 }
@@ -44,8 +41,10 @@ export function listAuditEntries(
   criteria: URLSearchParams,
   signal?: AbortSignal,
 ): Promise<AuditList> {
+  const query = new URLSearchParams(criteria);
+  if (source.kind === 'block') query.set('object', `block:${source.blockId}`);
   return apiRequest<AuditList>(
-    withQuery(auditListPath(source), params, criteria),
+    withQuery(auditListPath(source), params, query),
     { signal },
   );
 }

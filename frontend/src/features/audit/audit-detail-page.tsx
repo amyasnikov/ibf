@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { EntityRefLink } from '../../components/entity-link';
@@ -15,14 +15,21 @@ import { StatusBadge } from '../../components/status-badge';
 import { StructuredEditor } from '../../components/structured-editor';
 import { positiveInt } from '../admin/params';
 import { auditKeys, getAuditEntry } from './api';
-import { AuditContextLink, AuditJobLink, AuditObjectLink } from './audit-list';
+import {
+  AuditContextLink,
+  AuditJobLink,
+  AuditObjectLink,
+  type AuditDetailState,
+} from './audit-list';
 import { AuditDiffView } from './diff-view';
 import { actionLabel, actionTone, auditEntryTitle } from './model';
 
-const listCrumb = { label: 'Audit Log', to: '/audit' };
+const defaultListCrumb = { label: 'Audit Log', to: '/audit' };
 
 export function AuditEntryDetailPage() {
   const params = useParams();
+  const state = useLocation().state as AuditDetailState | null;
+  const listCrumb = state?.back ?? defaultListCrumb;
   const id = positiveInt(params.entryId ?? null, 0);
   const entry = useQuery({
     queryKey: auditKeys.detail(id),
@@ -41,8 +48,8 @@ export function AuditEntryDetailPage() {
           <Panel>
             <EmptyState
               action={
-                <Link className="icn-link" to="/audit">
-                  Return to audit log
+                <Link className="icn-link" to={listCrumb.to}>
+                  Return to {listCrumb.label.toLowerCase()}
                 </Link>
               }
               description="The audit entry ID in this URL is not valid."

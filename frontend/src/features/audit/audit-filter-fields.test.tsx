@@ -20,7 +20,7 @@ function Harness() {
     <AuditFilterFields
       draft={draft}
       onChange={setDraft}
-      source={{ kind: 'scope', id: 1 }}
+      source={{ kind: 'team', id: 1 }}
     />
   );
 }

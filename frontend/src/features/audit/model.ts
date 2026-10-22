@@ -1,6 +1,7 @@
 import { entityLabel } from '../../api/entity-links';
 import type { AuditEntryBrief } from '../../api/types';
 import type { StatusTone } from '../../components/status-badge';
+import type { AuditSource } from './api';
 
 export const auditActions = ['create', 'update', 'delete', 'execute'] as const;
 
@@ -21,6 +22,61 @@ export const auditWorkflows = [
   'provider_type_schema_sync',
   'datasource_sync',
 ] as const;
+
+export type AuditSourceOptions = {
+  actions: readonly string[];
+  // Object type and workflow filter choices; empty hides the filter.
+  objectTypes: readonly string[];
+  workflows: readonly string[];
+  jobFilter: boolean;
+  contextFilters: boolean;
+  objectColumn: boolean;
+  contextColumn: boolean;
+  jobColumn: boolean;
+};
+
+// Lists returned by a source contain only some entry kinds, so filters and
+// columns that cannot narrow or vary the result are hidden.
+export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
+  if (source.kind === 'block') {
+    // Block lists hold only the block's own changes: no workflow runs, and the
+    // object and context are always the same.
+    return {
+      actions: ['create', 'update', 'delete'],
+      objectTypes: [],
+      workflows: [],
+      jobFilter: false,
+      contextFilters: false,
+      objectColumn: false,
+      contextColumn: false,
+      jobColumn: false,
+    };
+  }
+  if (source.kind === 'scope') {
+    // Scope lists hold block changes and scope executions, so the action
+    // filter already separates them and the context is always the scope.
+    return {
+      actions: auditActions,
+      objectTypes: [],
+      workflows: ['apply_planned', 'do_import'],
+      jobFilter: true,
+      contextFilters: false,
+      objectColumn: true,
+      contextColumn: false,
+      jobColumn: true,
+    };
+  }
+  return {
+    actions: auditActions,
+    objectTypes: auditObjectTypes,
+    workflows: auditWorkflows,
+    jobFilter: true,
+    contextFilters: source.kind === 'global',
+    objectColumn: true,
+    contextColumn: true,
+    jobColumn: true,
+  };
+}
 
 const objectTypeLabels: Record<string, string> = {
   block: 'Block',

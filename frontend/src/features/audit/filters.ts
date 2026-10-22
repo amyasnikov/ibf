@@ -1,5 +1,6 @@
 import { parseDateValue } from '../../components/calendar';
 import type { AuditSource } from './api';
+import { auditSourceOptions } from './model';
 
 export type AuditFilterDraft = {
   search: string;
@@ -39,9 +40,16 @@ export const emptyAuditFilter: AuditFilterDraft = {
 };
 
 export function auditFilterKeys(source: AuditSource): readonly string[] {
-  return source.kind === 'global'
-    ? [...commonKeys, ...contextKeys]
-    : commonKeys;
+  const options = auditSourceOptions(source);
+  return [
+    ...commonKeys.filter((key) => {
+      if (key === 'object_type') return options.objectTypes.length > 0;
+      if (key === 'workflow') return options.workflows.length > 0;
+      if (key === 'job') return options.jobFilter;
+      return true;
+    }),
+    ...(options.contextFilters ? contextKeys : []),
+  ];
 }
 
 export function auditCriteria(
@@ -129,15 +137,16 @@ export function auditFilterParams(
     for (const value of values) result.append(key, String(value));
   };
   append('action', draft.actions);
-  append('object_type', draft.objectTypes);
+  const options = auditSourceOptions(source);
+  if (options.objectTypes.length > 0) append('object_type', draft.objectTypes);
   append('actor', draft.actors);
-  append('workflow', draft.workflows);
-  append('job', parseIds(draft.jobs));
+  if (options.workflows.length > 0) append('workflow', draft.workflows);
+  if (options.jobFilter) append('job', parseIds(draft.jobs));
   const after = fromLocalInput(draft.createdAfter);
   if (after) result.set('created_after', after);
   const before = fromLocalInput(draft.createdBefore);
   if (before) result.set('created_before', before);
-  if (source.kind === 'global') {
+  if (options.contextFilters) {
     if (draft.contextScope)
       result.set('context_scope', String(draft.contextScope));
     if (draft.contextInfra)

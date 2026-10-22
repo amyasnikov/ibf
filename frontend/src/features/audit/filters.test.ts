@@ -60,12 +60,19 @@ describe('audit filters', () => {
     expect(params.get('created_after')).toBe(iso);
   });
 
-  it('drops context filters for non-global sources', () => {
-    const url = new URLSearchParams('context_team=2&action=update');
+  it('drops context and object type filters for scope sources', () => {
+    const url = new URLSearchParams(
+      'context_team=2&object_type=block&action=update',
+    );
     expect(auditCriteria(url, scope).toString()).toBe('action=update');
     expect(
       auditFilterParams(
-        { ...emptyAuditFilter, contextTeam: 2, actions: ['update'] },
+        {
+          ...emptyAuditFilter,
+          contextTeam: 2,
+          objectTypes: ['block'],
+          actions: ['update'],
+        },
         scope,
       ).toString(),
     ).toBe('action=update');
@@ -82,5 +89,24 @@ describe('audit filters', () => {
     expect(parseDateTimeText('2026-02-30', '00:00')).toBeUndefined();
     expect(parseDateTimeText('2026-03-04 24:00', '00:00')).toBeUndefined();
     expect(parseDateTimeText('04/03/2026', '00:00')).toBeUndefined();
+  });
+
+  it('keeps only change filters for block sources', () => {
+    const block = { kind: 'block', scopeId: 4, blockId: 9 } as const;
+    const url = new URLSearchParams(
+      'action=update&workflow=do_import&job=3&object_type=block&object=block:1&actor=2',
+    );
+    expect(auditCriteria(url, block).toString()).toBe('action=update&actor=2');
+    expect(
+      auditFilterParams(
+        {
+          ...emptyAuditFilter,
+          actions: ['update'],
+          workflows: ['do_import'],
+          jobs: '3',
+        },
+        block,
+      ).toString(),
+    ).toBe('action=update');
   });
 });
