@@ -155,9 +155,10 @@ func TestAuditQSetCreatedAtFilters(t *testing.T) {
 
 func TestAuditQSetMultiValueFilters(t *testing.T) {
 	spec := querySpec(t, &AuditQSet{}, map[string]any{
-		"job": []any{10, 11}, "action": []any{"create", "delete"},
+		"job": []any{10, 11}, "action": []any{"create", "delete"}, "object_type": "block",
 	})
 	want := []repository.Filter{
+		{Field: "object_type", Op: repository.OpIn, Value: []string{"block"}},
 		{Field: "action", Op: repository.OpIn, Value: []string{"create", "delete"}},
 		{Field: "job_id", Op: repository.OpIn, Value: []int64{10, 11}},
 	}

@@ -475,7 +475,7 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 	for _, entry := range []domainaudit.Entry{created, contents, renamed, same, deleted} {
 		s.NotContains(mustJSON(entry), "private")
 	}
-	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object=data_file:%d", s.ownerTeamID, fileID), 5)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 5)
 }
 
 func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
@@ -646,7 +646,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	)
 	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, filtered.Items[0].Job)
 	s.exec(`UPDATE infra_scopes SET locked_by_job_id = NULL WHERE id = $1`, s.scopeID)
-	networkID := s.createBlock(s.scopeID, "network")
+	s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
 	s.check(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/doimport", s.otherScopeID), map[string]any{
 		"import_resources": []map[string]string{{"name": "aws_vpc.other", "id": "vpc-other"}},
@@ -661,7 +661,7 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.Equal(&domainaudit.Job{ID: jb.ID, Workflow: "do_import"}, executions.Items[0].Job)
 	otherHistory := s.list(s.owner, fmt.Sprintf("/api/v1/scopes/%d/auditentries", s.otherScopeID), 2)
 	s.Len(otherHistory.Items, 2)
-	page := s.list(s.consumer, s.scopePath()+fmt.Sprintf("?object=block:%d&size=1", networkID), 1)
+	page := s.list(s.consumer, s.scopePath()+"?object_type=block&size=1", 1)
 	s.Len(page.Items, 1)
 	s.True(page.LastPage)
 	s.list(s.consumer, s.scopePath()+"?context_infra=999999", 4)
@@ -696,6 +696,7 @@ func (s *AuditAPISuite) TestTeamRoute() {
 
 	s.list(s.owner, ownerPath+fmt.Sprintf("?action=create&object=block:%d&object=block:%d", netID, otherID), 2)
 	s.list(s.owner, ownerPath+fmt.Sprintf("?object=block:%d&object=infra_scope:%d", netID, netID), 1)
+	s.list(s.owner, ownerPath+"?action=create&object_type=block&object_type=infra_scope", 2)
 	s.check(s.GetWithClient(s.owner, ownerPath+"?object=block"), http.StatusUnprocessableEntity)
 	s.list(s.owner, ownerPath+"?action=delete", 0)
 	s.Len(s.list(s.owner, ownerPath+"?size=1", 2).Items, 1)

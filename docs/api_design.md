@@ -70,11 +70,11 @@ entity clears its link and keeps the entry. `context` is the most specific remai
 its infra after its scope is deleted. With no links left, `context` has an empty `entity_type`, `id` 0, and the
 name captured at action time.
 
-Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object`,
-`actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. `object`, `actor`, `action`, `workflow`,
-and `job` are repeatable and combine values with OR (`?job=10&job=11`). `object` takes `<entity_type>:<id>`, so
-`?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid value returns a
-`validation` error. The global list
+Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
+`object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. `object_type`, `object`, `actor`,
+`action`, `workflow`, and `job` are repeatable and combine values with OR (`?job=10&job=11`). `object` takes
+`<entity_type>:<id>`, so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid
+value returns a `validation` error. `object_type` matches entries of the given entity types. The global list
 also accepts `context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an infra
 filter returns entries of the infra and of its scopes, blocks, templates, providers, and provider types; a team filter
 returns entries of all its infras, data sources, and data files. These filters miss entries of deleted entities; find
