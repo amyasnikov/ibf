@@ -14,6 +14,7 @@ import {
   listTeamOptions,
 } from '../scopes/api';
 import { listScopeOptions, type AuditSource } from './api';
+import { DateTimeField } from './date-time-field';
 import type { AuditFilterDraft } from './filters';
 import {
   actionLabel,
@@ -23,6 +24,14 @@ import {
   objectTypeLabel,
   workflowLabel,
 } from './model';
+
+type AuditObjectType = (typeof auditObjectTypes)[number];
+
+// EntityPicker takes numeric values, so options use indexes into auditObjectTypes.
+const objectTypeOptions = auditObjectTypes.map((type, index) => ({
+  value: index,
+  label: objectTypeLabel(type),
+}));
 
 function CheckboxGroup({
   legend,
@@ -63,31 +72,36 @@ function CheckboxGroup({
   );
 }
 
-type Named = { id?: number; name?: string };
+type Identified = { id?: number };
 
-function ContextPicker({
+function ContextPicker<Item extends Identified>({
   id,
   label,
   value,
   onChange,
   get,
   list,
+  sort = 'name',
+  itemLabel,
 }: {
   id: string;
   label: string;
   value?: number;
   onChange: (value: number | undefined) => void;
-  get: (id: number) => Promise<Named>;
+  get: (id: number) => Promise<Item>;
   list: (
     params: { page: number; size: number; q: string; sort: string },
     signal: AbortSignal,
-  ) => Promise<{ items?: Named[]; last_page?: boolean }>;
+  ) => Promise<{ items?: Item[]; last_page?: boolean }>;
+  sort?: string;
+  itemLabel: (item: Item) => string | undefined;
 }) {
   const selected = useQuery({
     queryKey: ['audit-filter-context', id, value],
     queryFn: () => get(value!),
     enabled: value !== undefined,
   });
+  const optionLabel = (item: Item) => itemLabel(item) || `#${item.id}`;
   return (
     <div>
       <label className="mb-1 block text-sm font-medium" htmlFor={id}>
@@ -99,10 +113,10 @@ function ContextPicker({
         loadOptions={async (query, page, signal) =>
           toEntityPage(
             await list(
-              { page, size: ENTITY_PICKER_PAGE_SIZE, q: query, sort: 'name' },
+              { page, size: ENTITY_PICKER_PAGE_SIZE, q: query, sort },
               signal,
             ),
-            (item) => ({ value: item.id!, label: item.name ?? `#${item.id}` }),
+            (item) => ({ value: item.id!, label: optionLabel(item) }),
           )
         }
         onValueChange={onChange}
@@ -111,7 +125,10 @@ function ContextPicker({
         selectedOption={
           value === undefined
             ? undefined
-            : { value, label: selected.data?.name ?? `#${value}` }
+            : {
+                value,
+                label: selected.data ? optionLabel(selected.data) : `#${value}`,
+              }
         }
         value={value}
       />
@@ -149,30 +166,27 @@ export function AuditFilterFields({
         options={auditActions}
         values={draft.actions}
       />
-      <CheckboxGroup
-        label={objectTypeLabel}
-        legend="Object types"
-        onChange={(objectTypes) => set({ objectTypes })}
-        options={auditObjectTypes}
-        values={draft.objectTypes}
-      />
-      <label className="block text-sm font-medium">
-        Object IDs
-        <input
-          aria-describedby="audit-filter-objects-hint"
-          className="icn-input mt-1 w-full"
-          inputMode="numeric"
-          onChange={(event) => set({ objects: event.target.value })}
-          placeholder="e.g. 12, 34"
-          value={draft.objects}
-        />
-        <span
-          className="mt-1 block text-xs font-normal text-slate-500"
-          id="audit-filter-objects-hint"
+      <div>
+        <label
+          className="mb-1 block text-sm font-medium"
+          htmlFor="audit-filter-object-types"
         >
-          IDs are shared across object types; combine with an object type.
-        </span>
-      </label>
+          Object types
+        </label>
+        <EntityPicker
+          aria-label="Object types"
+          id="audit-filter-object-types"
+          multiple
+          onValuesChange={(values) =>
+            set({ objectTypes: values.map((index) => auditObjectTypes[index]) })
+          }
+          options={objectTypeOptions}
+          placeholder="Any object type"
+          values={draft.objectTypes
+            .map((type) => auditObjectTypes.indexOf(type as AuditObjectType))
+            .filter((index) => index >= 0)}
+        />
+      </div>
       <div>
         <label
           className="mb-1 block text-sm font-medium"
@@ -205,24 +219,18 @@ export function AuditFilterFields({
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-medium">
-          Created after
-          <input
-            className="icn-input mt-1 w-full"
-            onChange={(event) => set({ createdAfter: event.target.value })}
-            type="datetime-local"
-            value={draft.createdAfter}
-          />
-        </label>
-        <label className="block text-sm font-medium">
-          Created before
-          <input
-            className="icn-input mt-1 w-full"
-            onChange={(event) => set({ createdBefore: event.target.value })}
-            type="datetime-local"
-            value={draft.createdBefore}
-          />
-        </label>
+        <DateTimeField
+          defaultTime="00:00"
+          label="Created after"
+          onChange={(createdAfter) => set({ createdAfter })}
+          value={draft.createdAfter}
+        />
+        <DateTimeField
+          defaultTime="23:59"
+          label="Created before"
+          onChange={(createdBefore) => set({ createdBefore })}
+          value={draft.createdBefore}
+        />
       </div>
       {source.kind === 'global' ? (
         <section aria-labelledby="audit-filter-context" className="space-y-3">
@@ -239,7 +247,11 @@ export function AuditFilterFields({
           <ContextPicker
             get={getTeam}
             id="audit-filter-team"
+            itemLabel={(team) =>
+              team.short_name && `${team.short_name} — ${team.full_name}`
+            }
             label="Team"
+            sort="short_name"
             list={listTeamOptions}
             onChange={(contextTeam) => set({ contextTeam })}
             value={draft.contextTeam}
@@ -247,6 +259,7 @@ export function AuditFilterFields({
           <ContextPicker
             get={getInfra}
             id="audit-filter-infra"
+            itemLabel={(infra) => infra.name}
             label="Infra"
             list={listInfraOptions}
             onChange={(contextInfra) => set({ contextInfra })}
@@ -255,6 +268,7 @@ export function AuditFilterFields({
           <ContextPicker
             get={getScope}
             id="audit-filter-scope"
+            itemLabel={(scope) => scope.name}
             label="Scope"
             list={listScopeOptions}
             onChange={(contextScope) => set({ contextScope })}

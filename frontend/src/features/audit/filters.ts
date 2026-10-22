@@ -1,10 +1,10 @@
+import { parseDateValue } from '../../components/calendar';
 import type { AuditSource } from './api';
 
 export type AuditFilterDraft = {
   search: string;
   actions: string[];
   objectTypes: string[];
-  objects: string;
   actors: number[];
   workflows: string[];
   jobs: string;
@@ -18,7 +18,6 @@ export type AuditFilterDraft = {
 const commonKeys = [
   'action',
   'object_type',
-  'object',
   'actor',
   'workflow',
   'job',
@@ -32,7 +31,6 @@ export const emptyAuditFilter: AuditFilterDraft = {
   search: '',
   actions: [],
   objectTypes: [],
-  objects: '',
   actors: [],
   workflows: [],
   jobs: '',
@@ -90,6 +88,19 @@ export function fromLocalInput(value: string): string | undefined {
   return Number.isNaN(date.valueOf()) ? undefined : date.toISOString();
 }
 
+const textPattern = /^(\d{4}-\d{2}-\d{2})(?:[ T]([01]\d|2[0-3]):([0-5]\d))?$/;
+
+// Parses `YYYY-MM-DD[ HH:mm]` into the `YYYY-MM-DDTHH:mm` draft value.
+export function parseDateTimeText(
+  text: string,
+  defaultTime: string,
+): string | undefined {
+  const match = textPattern.exec(text.trim());
+  if (!match || !parseDateValue(match[1])) return undefined;
+  const time = match[2] ? `${match[2]}:${match[3]}` : defaultTime;
+  return `${match[1]}T${time}`;
+}
+
 export function auditFilterDraft(
   criteria: URLSearchParams,
   search = '',
@@ -98,7 +109,6 @@ export function auditFilterDraft(
     search,
     actions: criteria.getAll('action'),
     objectTypes: criteria.getAll('object_type'),
-    objects: criteria.getAll('object').join(', '),
     actors: criteria.getAll('actor').map(Number).filter(Boolean),
     workflows: criteria.getAll('workflow'),
     jobs: criteria.getAll('job').join(', '),
@@ -120,7 +130,6 @@ export function auditFilterParams(
   };
   append('action', draft.actions);
   append('object_type', draft.objectTypes);
-  append('object', parseIds(draft.objects));
   append('actor', draft.actors);
   append('workflow', draft.workflows);
   append('job', parseIds(draft.jobs));

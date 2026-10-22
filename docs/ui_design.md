@@ -937,9 +937,12 @@ API: `GET /api/v1/auditentries`
 - Columns: ID (links to the detail), Time, Action badge, Object (type and link), Context (type and link),
   Actor, and Job (workflow and link) for workflow entries.
 - Sort by `id`, `created_at`, or `action`; the default is `-created_at`.
-- Search maps to `q`. The Filters modal edits search, actions, object types, object IDs, actors, workflows,
-  job IDs, a created-after/created-before range, and the context team, infra, or scope. The Filters button
+- Search maps to `q`. The Filters modal edits search, actions, object types (multi-select dropdown), actors,
+  workflows, job IDs, a created-after/created-before range, and the context team, infra, or scope. The Filters button
   shows the number of active filter parameters.
+- Date fields use the shared English calendar rather than native date inputs, which follow the browser
+  language. They take local `YYYY-MM-DD HH:mm` in 24-hour time; a date alone means 00:00 for "after" and
+  23:59 for "before".
 - Filters use the API parameter names in the URL, repeated for multiple values (`?action=create&action=delete`).
   Search, filters, sorting, page, and size are URL-backed; lists default to 50 rows.
 - The list panel takes a source (global, scope, or team) so scope and team audit views reuse it. Context

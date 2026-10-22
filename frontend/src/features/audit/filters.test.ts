@@ -7,6 +7,7 @@ import {
   auditFilterParams,
   emptyAuditFilter,
   fromLocalInput,
+  parseDateTimeText,
   parseIds,
   toLocalInput,
 } from './filters';
@@ -17,19 +18,20 @@ const scope = { kind: 'scope', id: 4 } as const;
 describe('audit filters', () => {
   it('round-trips repeated URL criteria through the draft', () => {
     const url = new URLSearchParams(
-      'q=prod&page=2&action=create&action=delete&object_type=block&object=5&object=6' +
-        '&actor=3&workflow=apply_planned&job=10&job=11&context_infra=7',
+      'q=prod&page=2&action=create&action=delete&object_type=block&object_type=infra' +
+        '&object=infra:5&actor=3&workflow=apply_planned&job=10&job=11&context_infra=7',
     );
     const criteria = auditCriteria(url, global);
     expect(criteria.has('q')).toBe(false);
     expect(criteria.has('page')).toBe(false);
-    expect(activeAuditFilterCount(criteria)).toBe(7);
+    expect(criteria.has('object')).toBe(false);
+    expect(activeAuditFilterCount(criteria)).toBe(6);
 
     const draft = auditFilterDraft(criteria, 'prod');
     expect(draft).toMatchObject({
       search: 'prod',
       actions: ['create', 'delete'],
-      objects: '5, 6',
+      objectTypes: ['block', 'infra'],
       actors: [3],
       jobs: '10, 11',
       contextInfra: 7,
@@ -67,5 +69,18 @@ describe('audit filters', () => {
         scope,
       ).toString(),
     ).toBe('action=update');
+  });
+
+  it('parses typed dates with an optional 24-hour time', () => {
+    expect(parseDateTimeText('2026-03-04', '23:59')).toBe('2026-03-04T23:59');
+    expect(parseDateTimeText(' 2026-03-04 07:05 ', '00:00')).toBe(
+      '2026-03-04T07:05',
+    );
+    expect(parseDateTimeText('2026-03-04T07:05', '00:00')).toBe(
+      '2026-03-04T07:05',
+    );
+    expect(parseDateTimeText('2026-02-30', '00:00')).toBeUndefined();
+    expect(parseDateTimeText('2026-03-04 24:00', '00:00')).toBeUndefined();
+    expect(parseDateTimeText('04/03/2026', '00:00')).toBeUndefined();
   });
 });

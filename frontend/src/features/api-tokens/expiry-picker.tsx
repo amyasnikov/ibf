@@ -1,26 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 
-const dateLabel = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
-const monthLabel = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'long',
-});
-
-function parseDate(value: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return !Number.isNaN(date.valueOf()) &&
-    date.getFullYear() > 0 &&
-    `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` ===
-      value
-    ? date
-    : undefined;
-}
+import {
+  calendarPosition,
+  formatDateValue,
+  MonthCalendar,
+  parseDateValue,
+} from '../../components/calendar';
 
 export function ExpiryPicker() {
   const [value, setValue] = useState('');
@@ -34,10 +20,9 @@ export function ExpiryPicker() {
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const selected = parseDate(value);
+  const selected = parseDateValue(value);
   const expiry = selected && new Date(selected);
   expiry?.setDate(expiry.getDate() + 1);
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
 
   useEffect(() => {
     if (!position) return;
@@ -49,11 +34,7 @@ export function ExpiryPicker() {
   }, [position]);
 
   function choose(date?: Date) {
-    setValue(
-      date
-        ? `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-        : '',
-    );
+    setValue(date ? formatDateValue(date) : '');
     input.current?.setCustomValidity('');
     setPosition(undefined);
     input.current?.focus();
@@ -91,7 +72,7 @@ export function ExpiryPicker() {
           autoComplete="off"
           onChange={(event) => {
             const text = event.target.value;
-            const date = parseDate(text);
+            const date = parseDateValue(text);
             setValue(text);
             event.target.setCustomValidity(
               text && !date ? 'Enter a valid date as YYYY-MM-DD.' : '',
@@ -114,14 +95,7 @@ export function ExpiryPicker() {
               setPosition(undefined);
               return;
             }
-            const bounds = input.current!.getBoundingClientRect();
-            setPosition({
-              top:
-                bounds.bottom + 330 > window.innerHeight
-                  ? Math.max(8, bounds.top - 330)
-                  : bounds.bottom + 4,
-              left: Math.max(8, Math.min(bounds.left, window.innerWidth - 296)),
-            });
+            setPosition(calendarPosition(input.current!));
           }}
         >
           <CalendarDays aria-hidden="true" className="size-4" />
@@ -143,62 +117,12 @@ export function ExpiryPicker() {
           role="group"
           aria-label="Expiration date"
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              className="icn-button-secondary"
-              aria-label="Previous month"
-              onClick={() =>
-                setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-              }
-            >
-              <ChevronLeft aria-hidden="true" className="size-4" />
-            </button>
-            <span className="text-sm font-semibold" aria-live="polite">
-              {monthLabel.format(month)}
-            </span>
-            <button
-              type="button"
-              className="icn-button-secondary"
-              aria-label="Next month"
-              onClick={() =>
-                setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-              }
-            >
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-sm">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-              <span className="py-1 text-xs text-slate-500" key={day}>
-                {day}
-              </span>
-            ))}
-            {Array.from({ length: month.getDay() }, (_, index) => (
-              <span key={`blank-${index}`} />
-            ))}
-            {Array.from({ length: days }, (_, index) => {
-              const date = new Date(
-                month.getFullYear(),
-                month.getMonth(),
-                index + 1,
-              );
-              const active =
-                selected && date.toDateString() === selected.toDateString();
-              return (
-                <button
-                  key={index}
-                  type="button"
-                  aria-label={dateLabel.format(date)}
-                  aria-pressed={active}
-                  className={`rounded-md py-1.5 focus-visible:outline-2 focus-visible:outline-blue-600 ${active ? 'bg-blue-600 text-white' : 'hover:bg-slate-100'}`}
-                  onClick={() => choose(date)}
-                >
-                  {index + 1}
-                </button>
-              );
-            })}
-          </div>
+          <MonthCalendar
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={choose}
+            selected={selected}
+          />
 
           <button
             type="button"
