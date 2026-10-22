@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"reflect"
 	"regexp"
 	"slices"
 
@@ -185,7 +186,7 @@ func (b *Block) UpdateValues(newValues map[string]any) bool {
 			result[fieldName] = bf.Value
 			continue
 		}
-		if newValue != bf.Value {
+		if !reflect.DeepEqual(newValue, bf.Value) {
 			changes = true
 		}
 		result[fieldName] = newValue

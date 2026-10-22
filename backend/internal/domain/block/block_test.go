@@ -227,6 +227,21 @@ func TestBlockUpdateValuesAllowsExplicitSecretReplacement(t *testing.T) {
 	assert.Equal(t, map[string]any{"token": "new"}, block.Values)
 }
 
+func TestBlockUpdateValuesComparesCompositeValues(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			ObjectField{Name: "config"},
+		))),
+		withBlockValues(map[string]any{"config": map[string]any{"tags": []any{"a"}}}),
+	)
+
+	assert.False(t, block.UpdateValues(map[string]any{"config": map[string]any{"tags": []any{"a"}}}))
+	assert.True(t, block.UpdateValues(map[string]any{"config": map[string]any{"tags": []any{"b"}}}))
+	assert.Equal(t, map[string]any{"config": map[string]any{"tags": []any{"b"}}}, block.Values)
+}
+
 func TestBlockValidateName(t *testing.T) {
 	t.Parallel()
 
