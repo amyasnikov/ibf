@@ -102,6 +102,7 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
 // @Param object_type query []string false "Object entity types, repeatable (OR)"
 // @Param object query []string false "Objects as <entity_type>:<id>, e.g. infra:20, repeatable (OR)"
+// @Param context_scope query int false "Scope ID the entry context is or belongs to"
 // @Param context_infra query int false "Infra ID the entry context is or belongs to"
 // @Param context_datasource query int false "Data source ID of the entry context"
 // @Param actor query []int false "Actor user IDs, repeatable (OR)"

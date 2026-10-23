@@ -80,10 +80,10 @@ also accepts `context_scope`, `context_infra`, `context_team`, and `context_data
 that scope, infra, team, or data source: an infra filter returns entries of the infra and of its scopes, blocks,
 templates, providers, and provider types; a data source filter returns entries of the data source, its manual data file
 changes, and its sync requests; a team filter returns entries of all its infras, data sources, and data files. The team
-route also accepts `context_infra` and `context_datasource`. These filters miss entries of deleted entities; find
-those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the global list,
-and never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is `created_at
-DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after and at or
+route also accepts `context_scope`, `context_infra`, and `context_datasource`. These filters miss entries of deleted
+entities; find those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the
+global list, and never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default
+is `created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after and at or
 before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed` error. The
 scope route returns entries linked to the scope, so block entries and execution entries appear together, ignores context
 parameters, and keeps entries for deleted blocks, along with the scope's own create and update entries. Scope access

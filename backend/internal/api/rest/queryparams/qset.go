@@ -154,7 +154,7 @@ func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return s.queryOptions(s, []string{"object_name", "actor_name", "job_name"})
 }
 
-// TeamAuditQSet omits the team and scope context filters because the team route fixes the context team.
+// TeamAuditQSet omits the team context filter because the team route fixes the context team.
 type TeamAuditQSet struct {
 	auditCommonQSet
 	ContextScope      int64 `form:"context_scope" binding:"min=0"`

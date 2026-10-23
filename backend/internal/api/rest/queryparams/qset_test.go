@@ -202,13 +202,14 @@ func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	}
 }
 
-func TestTeamAuditQSetOmitsScopeAndTeamContextFilters(t *testing.T) {
+func TestTeamAuditQSetOmitsTeamContextFilter(t *testing.T) {
 	spec := querySpec(t, &TeamAuditQSet{}, map[string]any{
 		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
 		"context_datasource": 9, "actor": 3,
 	})
 	want := []repository.Filter{
 		{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}},
+		{Field: "context_scope", Op: repository.OpEq, Value: int64(5)},
 		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
 		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
 	}
