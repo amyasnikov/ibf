@@ -382,6 +382,11 @@ DELETE /api/v1/blocks/:id                         # delete block
 ```
 
 Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
+Blocks also expose `owner_managed`, defaulting to `false` on creation. Only infra owners and superusers can
+create blocks with `owner_managed=true`, or edit/delete those blocks. Consumers retain read access.
+The flag is immutable and omitted from the update DTO; submitting it in a PATCH has no effect.
+Owner-managed blocks may reference only other owner-managed blocks in the same scope. This is validated
+on creation and update, including references introduced by template validators.
 Block lists accept `block_template=<id>`, repeated `block_template__in=<id>`,
 `name__regex=<expression>`, `saved_filter=<id>`, `q`, `page`, `size`, and `sort`. Scope block
 pickers combine the scope route with the template filter so a related-block

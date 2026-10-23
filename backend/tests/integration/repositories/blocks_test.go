@@ -69,6 +69,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Require().NoError(err)
 		s.Equal("network", got.Obj.Name)
 		s.Equal(domblock.BlockStatusNew, got.Obj.Status)
+		s.False(got.Obj.OwnerManaged)
 		s.Equal(s.scopeID, got.Obj.Scope.ID)
 		s.Equal("prod", got.Obj.Scope.Name)
 		s.Equal("prd_", got.Obj.Scope.Deduplicator)
@@ -123,18 +124,23 @@ func (s *BlockRepositorySuite) TestUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
+		blk := s.newBlock("network", tmpl, map[string]any{"region": "us"})
+		blk.OwnerManaged = true
+		created, err := repo.Create(ctx, s.scopeID, blk)
 		s.Require().NoError(err)
+		s.True(created.Obj.OwnerManaged)
 
 		updated := created.Obj
 		updated.Name = "renamed"
 		updated.Values = map[string]any{"region": "eu", "count": json.Number("2")}
 		updated.Status = domblock.BlockStatusChanged
+		updated.OwnerManaged = false
 		s.Require().NoError(repo.Update(ctx, s.scopeID, updated))
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("renamed", got.Obj.Name)
+		s.True(got.Obj.OwnerManaged)
 		s.Equal(domblock.BlockStatusChanged, got.Obj.Status)
 		s.Equal("eu", got.Obj.Values["region"])
 		s.Equal(json.Number("2"), got.Obj.Values["count"])

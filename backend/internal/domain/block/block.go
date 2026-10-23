@@ -23,12 +23,13 @@ const (
 )
 
 type Block struct {
-	ID       int64
-	Name     string
-	Template BlockTemplate
-	Scope    ScopeLink
-	Values   map[string]any
-	Status   BlockStatus
+	ID           int64
+	Name         string
+	Template     BlockTemplate
+	Scope        ScopeLink
+	Values       map[string]any
+	Status       BlockStatus
+	OwnerManaged bool
 }
 
 func (b Block) GetID() int64             { return b.ID }
@@ -140,15 +141,17 @@ func (b Block) GetSafeValues() map[string]any {
 // Snapshot returns the audit representation of the block without template-marked secrets.
 func (b Block) Snapshot() (any, error) {
 	return struct {
-		Name     string         `json:"name"`
-		Scope    meta.Link      `json:"scope"`
-		Template meta.Link      `json:"block_template"`
-		Values   map[string]any `json:"values"`
+		Name         string         `json:"name"`
+		Scope        meta.Link      `json:"scope"`
+		Template     meta.Link      `json:"block_template"`
+		Values       map[string]any `json:"values"`
+		OwnerManaged bool           `json:"owner_managed"`
 	}{
-		Name:     b.Name,
-		Scope:    b.Scope.AsLink(),
-		Template: b.Template.AsLink(),
-		Values:   b.GetSafeValues(),
+		Name:         b.Name,
+		Scope:        b.Scope.AsLink(),
+		Template:     b.Template.AsLink(),
+		Values:       b.GetSafeValues(),
+		OwnerManaged: b.OwnerManaged,
 	}, nil
 }
 

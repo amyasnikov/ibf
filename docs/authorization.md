@@ -12,7 +12,8 @@ Team is a group of users (a user typically should be in one team only but except
 
 - Team can own data sources. Data sources are used to set up block templates.
 
-- Team can grant other team government over an instance of infra scope. This means the guest team has full control over child entities of an infra scope like block and dependency.
+- Team can grant another team control over an infra scope. The consumer team can manage ordinary blocks;
+  owner-managed blocks remain under infra owner control.
 
 - Only superusers can create/delete users, assign them to team(s), update another user's email/password, or update superuser status. Users can update their own email and password.
 
@@ -58,6 +59,10 @@ All entity REST routes are protected by authentication middleware unless auth is
 - Saved filters: list and get-by-id use the same scope-consumer permission as blocks. Owner filters can only be
   created and managed by the infra owner. Consumer filters can be created and managed by either the infra owner or the
   scope consumer. Only the infra owner can transfer a filter to owner control.
+
+- Owner-managed blocks: only infra owners and superusers can create blocks with `owner_managed=true`, or edit/delete
+  them. Consumers retain read and deletion-preview access. The flag cannot be updated. Owner-managed blocks can
+  depend only on other owner-managed blocks in the same scope; ordinary blocks may depend on either kind.
 
 - Audit history: the global list is restricted to superusers. A scope's list requires infra ownership or membership
   in the scope consumer team, and a team's list requires membership in that team; superusers bypass these checks.

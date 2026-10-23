@@ -94,6 +94,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 	got := s.fetchBlock(created.ID)
 	s.Equal("prd_database", got.Name)
 	s.Equal(domblock.BlockStatusNew, got.Status)
+	s.False(got.OwnerManaged)
 	s.Equal(s.scopeID, got.Scope.ID)
 	s.Equal(sourceTemplate.ID, got.BlockTemplate.ID)
 	s.JSONEq(
@@ -397,6 +398,7 @@ type blockCreateResponse struct {
 }
 
 type blockResponse struct {
+	OwnerManaged   bool                 `json:"owner_managed"`
 	ID             int64                `json:"id"`
 	Name           string               `json:"name"`
 	Scope          jsonLink             `json:"scope"`

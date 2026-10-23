@@ -127,6 +127,7 @@ type BlockTemplate struct {
 }
 
 type BlockCreateRequest struct {
+	OwnerManaged    bool           `json:"owner_managed"`
 	Name            string         `json:"name"           binding:"required"`
 	BlockTemplateID int64          `json:"block_template" binding:"required,gt=0"`
 	Values          map[string]any `json:"values"         binding:"required"`
@@ -134,6 +135,7 @@ type BlockCreateRequest struct {
 
 func (r *BlockCreateRequest) UnmarshalJSON(data []byte) error {
 	payload := struct {
+		OwnerManaged    bool            `json:"owner_managed"`
 		Name            string          `json:"name"`
 		BlockTemplateID int64           `json:"block_template"`
 		Values          json.RawMessage `json:"values"`
@@ -143,6 +145,7 @@ func (r *BlockCreateRequest) UnmarshalJSON(data []byte) error {
 	}
 	r.Name = payload.Name
 	r.BlockTemplateID = payload.BlockTemplateID
+	r.OwnerManaged = payload.OwnerManaged
 	r.Values = nil
 	if payload.Values != nil {
 		values, err := unmarshalBlockValues(payload.Values)
@@ -186,6 +189,7 @@ func (r *BlockUpdateRequest) UnmarshalJSON(data []byte) error {
 }
 
 type BlockBrief struct {
+	OwnerManaged  bool                    `json:"owner_managed"`
 	ID            int64                   `json:"id"`
 	Name          string                  `json:"name"`
 	Scope         meta.Link               `json:"scope"`
