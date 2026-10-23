@@ -158,6 +158,7 @@ stable and implementation-ready.
 | `/files/:fileId` | Data file editor |
 | `/jobs` | Job audit list |
 | `/jobs/:jobId` | Job detail with separate output and logs tabs |
+| `/admin/teams/:teamId/changelog` | Team audit entries |
 | `/audit` | Global audit log (superusers) |
 | `/audit/:entryId` | Audit entry detail with change diff |
 | `/admin/users` | User list |
@@ -1097,7 +1098,7 @@ List columns:
 
 ### Team Detail
 
-Route: `/admin/teams/:teamId`
+Routes: `/admin/teams/:teamId` (Team tab) and `/admin/teams/:teamId/changelog` (Changelog tab).
 
 API:
 
@@ -1105,6 +1106,7 @@ API:
 - `GET /api/v1/teams/:id/members`
 - `POST /api/v1/teams/:id/members`
 - `DELETE /api/v1/teams/:id/members`
+- `GET /api/v1/teams/:id/auditentries` (Changelog tab)
 
 Sections:
 
@@ -1119,6 +1121,12 @@ Team short names are submitted as entered; validation is handled by the backend.
 Team creation and editing highlight invalid fields and show API field errors beneath their controls.
 Team creation and editing include an "Allow creating infra" checkbox, unchecked by default for new teams.
 Team details show its current value. Superusers can create infra regardless of this flag.
+
+The Changelog tab uses the audit list panel with the team source: every entry whose context is the team or belongs
+to it (its infras, scopes, blocks, data sources, and so on). All columns, object types, and workflows stay; the
+context filters are hidden because the route fixes the team. The tab is disabled for users outside the team, and
+the route shows a restriction notice; superusers have access. Opening an entry keeps the changelog, with its
+filters, as the detail page's breadcrumb parent.
 
 ## Visual System
 

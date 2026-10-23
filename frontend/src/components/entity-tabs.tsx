@@ -5,7 +5,14 @@ export function EntityTabs({
   tabs,
 }: {
   label: string;
-  tabs: { label: string; to: string; disabled?: boolean; title?: string }[];
+  tabs: {
+    label: string;
+    to: string;
+    disabled?: boolean;
+    title?: string;
+    // Matches the exact path, for a tab whose route prefixes its siblings.
+    end?: boolean;
+  }[];
 }) {
   return (
     <nav
@@ -33,6 +40,7 @@ export function EntityTabs({
                   : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
               }`
             }
+            end={tab.end}
             key={tab.to}
             to={tab.to}
           >

@@ -4,6 +4,7 @@ import { AuditEntryDetailPage, AuditPage } from '../features/audit';
 import { AuthenticatedLayout } from '../features/auth/authenticated-layout';
 import { LoginPage } from '../features/auth/login-page';
 import {
+  TeamChangelogPage,
   TeamDetailPage,
   TeamsPage,
   UserDetailPage,
@@ -112,6 +113,7 @@ export const router = createBrowserRouter([
       { path: 'admin/users/:userId', element: <UserDetailPage /> },
       { path: 'admin/teams', element: <TeamsPage /> },
       { path: 'admin/teams/:teamId', element: <TeamDetailPage /> },
+      { path: 'admin/teams/:teamId/changelog', element: <TeamChangelogPage /> },
       {
         path: '*',
         element: (
