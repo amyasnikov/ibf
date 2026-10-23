@@ -705,6 +705,8 @@ func (s *AuditAPISuite) TestTeamRoute() {
 	s.list(s.owner, ownerPath+"?action=delete", 0)
 	s.Len(s.list(s.owner, ownerPath+"?size=1", 2).Items, 1)
 	s.list(s.owner, ownerPath+"?context_team=999999", 2)
+	s.list(s.owner, ownerPath+fmt.Sprintf("?context_infra=%d", s.infraID), 2)
+	s.list(s.owner, ownerPath+"?context_infra=999999", 0)
 
 	s.check(s.GetNoAuth(ownerPath), http.StatusUnauthorized)
 	s.check(s.GetWithClient(s.outsider, ownerPath), http.StatusForbidden)

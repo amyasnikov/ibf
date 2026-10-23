@@ -17,6 +17,7 @@ import {
 import {
   BlockTemplateDetailPage,
   InfraBlockTemplatesPage,
+  InfraChangelogPage,
   InfraCreatePage,
   InfraListPage,
   InfraOverviewPage,
@@ -91,6 +92,7 @@ export const router = createBrowserRouter([
       },
       { path: 'infras/:infraId/providers', element: <InfraProvidersPage /> },
       { path: 'infras/:infraId/settings', element: <InfraSettingsPage /> },
+      { path: 'infras/:infraId/changelog', element: <InfraChangelogPage /> },
       {
         path: 'block-templates/:blockTemplateId',
         element: <BlockTemplateDetailPage />,

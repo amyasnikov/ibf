@@ -89,7 +89,8 @@ beforeEach(() => {
     }
     if (
       path.startsWith('/api/v1/auditentries') ||
-      path.startsWith('/api/v1/scopes/12/auditentries')
+      path.startsWith('/api/v1/scopes/12/auditentries') ||
+      path.startsWith('/api/v1/teams/1/auditentries')
     ) {
       return Promise.resolve(
         response({ items: [listItem], total: 1, last_page: true }),
@@ -293,6 +294,27 @@ it('renders delete snapshots and cascaded deletions', async () => {
   expect(container.textContent).toContain('vm');
   expect(container.querySelector('a[href="/scopes/12/blocks"]')).toBeNull();
   expect(container.textContent).toContain('prod#12');
+});
+
+it('lists infra entries through the owner team route narrowed to the infra', async () => {
+  await render(
+    '/audit?action=update&object_type=block&context_scope=5&context_team=2',
+    <AuditEntriesPanel
+      backLabel="core changelog"
+      source={{ kind: 'infra', id: 3, teamId: 1 }}
+    />,
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/teams/1/auditentries?page=1&size=50&sort=-created_at' +
+      '&action=update&object_type=block&context_infra=3',
+    expect.anything(),
+  );
+  await vi.waitFor(() => expect(container.querySelector('th')).not.toBeNull());
+  const headers = [...container.querySelectorAll('th')].map(
+    (header) => header.textContent,
+  );
+  expect(headers).toContain('Context');
+  expect(headers).toContain('Job');
 });
 
 it('renders execute arguments instead of a diff', async () => {

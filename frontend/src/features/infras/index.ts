@@ -1,4 +1,5 @@
 export {
+  InfraChangelogPage,
   InfraCreatePage,
   InfraListPage,
   InfraOverviewPage,

@@ -51,6 +51,14 @@ export function InfraChrome({
           { label: 'Provider Types', to: `${base}/provider-types` },
           { label: 'Providers', to: `${base}/providers` },
           { label: 'Settings', to: `${base}/settings` },
+          {
+            label: 'Changelog',
+            to: `${base}/changelog`,
+            disabled: !owner,
+            title: owner
+              ? undefined
+              : 'Only the infra owner team can read the changelog',
+          },
         ]}
       />
       <PageContent>{children}</PageContent>

@@ -149,6 +149,7 @@ stable and implementation-ready.
 | `/infras/:infraId/provider-types` | Infra provider types |
 | `/infras/:infraId/providers` | Infra providers |
 | `/infras/:infraId/settings` | Infra settings |
+| `/infras/:infraId/changelog` | Infra audit entries |
 | `/block-templates/:blockTemplateId` | Block template detail |
 | `/provider-types/:providerTypeId` | Provider type detail |
 | `/providers/:providerId` | Provider detail |
@@ -542,6 +543,7 @@ Infra detail uses tabs:
 - Provider Types
 - Providers
 - Settings
+- Changelog (infra owner team and superusers)
 
 Routes:
 
@@ -550,6 +552,7 @@ Routes:
 - `/infras/:infraId/provider-types`
 - `/infras/:infraId/providers`
 - `/infras/:infraId/settings`
+- `/infras/:infraId/changelog`
 
 Use the same list/detail patterns as top-level screens. Creation forms stay in
 the tab context and navigate to the created entity or refresh the tab list.
@@ -964,6 +967,21 @@ API: `GET /api/v1/scopes/:id/auditentries`
   so the Context column and context filters are hidden. The object type filter is hidden because the action
   filter already separates block changes from `execute` runs. Workflows offer only `apply_planned` and
   `do_import`.
+- Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Infra Changelog
+
+Route: `/infras/:infraId/changelog`, the Changelog tab of an infra.
+
+API: `GET /api/v1/teams/:teamId/auditentries?context_infra=:infraId`, where the team is the infra's owner team.
+
+- Uses the audit list panel with the infra source. The tab is disabled for users outside the owner team, and the
+  route shows a restriction notice, matching the team route's permission. Superusers have access.
+- The list holds entries whose context is the infra or belongs to it: the infra, its scopes, blocks, block
+  templates, providers, and provider types, plus planned-apply, import, and provider type schema sync runs.
+- All columns stay: the Context column tells infra-level entries from scope-level ones. Object types offer those
+  entities only, and workflows offer `apply_planned`, `do_import`, and `provider_type_schema_sync`. The context
+  filters are hidden because the route fixes the context infra.
 - Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
 
 ### Block Changelog

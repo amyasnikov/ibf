@@ -66,6 +66,22 @@ export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
       jobColumn: true,
     };
   }
+  if (source.kind === 'infra') {
+    // Infra lists hold the infra's own entities and workflow runs; the team
+    // route cannot narrow by scope or team, so there are no context filters.
+    return {
+      actions: auditActions,
+      objectTypes: auditObjectTypes.filter(
+        (type) => type !== 'data_source' && type !== 'data_file',
+      ),
+      workflows: ['apply_planned', 'do_import', 'provider_type_schema_sync'],
+      jobFilter: true,
+      contextFilters: false,
+      objectColumn: true,
+      contextColumn: true,
+      jobColumn: true,
+    };
+  }
   return {
     actions: auditActions,
     objectTypes: auditObjectTypes,
