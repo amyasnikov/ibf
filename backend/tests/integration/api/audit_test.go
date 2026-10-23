@@ -77,7 +77,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Nil(createdChange.Old)
 	s.Equal([]string{objectPath + "/values/token"}, created.Diff.SecretChanges)
 	s.JSONEq(fmt.Sprintf(`{"name":"prd_network","scope":{"id":%d,"name":"prod"},
-		"block_template":{"id":%d,"name":"network"},"values":{"region":"eu"}}`,
+		"block_template":{"id":%d,"name":"network"},"owner_managed":false,"values":{"region":"eu"}}`,
 		s.scopeID, s.templateID), mustJSON(createdChange.Value))
 	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
 	path := fmt.Sprintf("/api/v1/blocks/%d", blockID)
@@ -126,7 +126,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal("remove", deletedChange.Op)
 	s.Nil(deletedChange.Value)
 	s.JSONEq(fmt.Sprintf(`{"name":"prd_renamed","scope":{"id":%d,"name":"prod"},
-		"block_template":{"id":%d,"name":"network"},"values":{"region":"us"}}`,
+		"block_template":{"id":%d,"name":"network"},"owner_managed":false,"values":{"region":"us"}}`,
 		s.scopeID, s.templateID), mustJSON(deletedChange.Old))
 	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
 

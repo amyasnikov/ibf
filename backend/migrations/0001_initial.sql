@@ -190,6 +190,7 @@ CREATE TABLE block_templates (
 
 CREATE TABLE blocks (
     id BIGSERIAL PRIMARY KEY,
+    owner_managed BOOLEAN NOT NULL DEFAULT FALSE,
     name VARCHAR(255) NOT NULL,
     scope_id BIGINT NOT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
     block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,

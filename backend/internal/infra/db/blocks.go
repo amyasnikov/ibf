@@ -26,7 +26,7 @@ type BlockRepository struct {
 	db *connProxy
 }
 
-const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.created_at, b.updated_at,
+const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.owner_managed, b.created_at, b.updated_at,
         it.id, it.name, it.deduplicator, i.dedup_is_suffix,
         bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
@@ -70,6 +70,7 @@ func (r *BlockRepository) GetList(
 			"b.id",
 			"b.name",
 			"b.status",
+			"b.owner_managed",
 			"b.created_at",
 			"b.updated_at",
 			"it.id",
@@ -176,14 +177,15 @@ func (r *BlockRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO blocks (scope_id, block_template_id, name, values, status)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO blocks (scope_id, block_template_id, name, values, status, owner_managed)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, created_at, updated_at`,
 		scopeID,
 		b.Template.ID,
 		b.Name,
 		values,
 		string(b.Status),
+		b.OwnerManaged,
 	)
 	var result meta.WithMeta[domblock.Block]
 	if err := row.Scan(&b.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
@@ -331,6 +333,7 @@ func scanBlockBrief(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.ID,
 		&b.Name,
 		&status,
+		&b.OwnerManaged,
 		&createdAt,
 		&updatedAt,
 		&b.Scope.ID,
@@ -361,6 +364,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&b.Name,
 		&valuesJSON,
 		&status,
+		&b.OwnerManaged,
 		&createdAt,
 		&updatedAt,
 		&b.Scope.ID,

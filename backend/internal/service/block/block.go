@@ -17,6 +17,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 	"github.com/amyasnikov/infrabuf/internal/service"
 	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 	"github.com/amyasnikov/infrabuf/internal/service/joblock"
 )
 
@@ -157,12 +158,7 @@ func (s *BlockService) Create(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			scope.Obj,
-		); err != nil {
+		if err := s.authorizeManage(ctx, uow, caller, scope.Obj, request.OwnerManaged); err != nil {
 			return err
 		}
 		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), scopeID); err != nil {
@@ -176,11 +172,12 @@ func (s *BlockService) Create(
 			return err
 		}
 		blk := domainblock.Block{
-			Name:     request.Name,
-			Template: tmpl.Obj,
-			Scope:    scopeLinkFromInfraScope(scope.Obj),
-			Values:   request.Values,
-			Status:   domainblock.BlockStatusNew,
+			Name:         request.Name,
+			Template:     tmpl.Obj,
+			Scope:        scopeLinkFromInfraScope(scope.Obj),
+			Values:       request.Values,
+			Status:       domainblock.BlockStatusNew,
+			OwnerManaged: request.OwnerManaged,
 		}
 		if err := s.validate(ctx, uow, scope.Obj.Infra.ID, &blk); err != nil {
 			return err
@@ -213,12 +210,7 @@ func (s *BlockService) Update(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			item.Obj,
-		); err != nil {
+		if err := s.authorizeManage(ctx, uow, caller, item.Obj, item.Obj.OwnerManaged); err != nil {
 			return err
 		}
 
@@ -275,12 +267,7 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			item.Obj,
-		); err != nil {
+		if err := s.authorizeManage(ctx, uow, caller, item.Obj, item.Obj.OwnerManaged); err != nil {
 			return err
 		}
 		if err := joblock.RejectInfraScopeLocked(
@@ -304,6 +291,15 @@ func (s *BlockService) Delete(ctx context.Context, caller user.User, id int64) e
 		}
 		return uow.BlockRepo().Delete(ctx, id)
 	})
+}
+
+func (s *BlockService) authorizeManage(
+	ctx context.Context, uow BlockUoW, caller user.User, entity authz.Entity, ownerManaged bool,
+) error {
+	if ownerManaged {
+		return s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, entity)
+	}
+	return s.authorizer.RequireScopeConsumer(ctx, uow.PermissionRepo(), caller, entity)
 }
 
 func (s *BlockService) DeletePreview(
@@ -369,6 +365,9 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 		blk.Template.SetValidationAPIClient(apiClient)
 	}
 	if err := blk.ValidateAfter(ctx); err != nil {
+		return err
+	}
+	if err := s.checkOwnerManagedRelations(ctx, uow, blk); err != nil {
 		return err
 	}
 	if err := s.checkCircularDependencies(ctx, uow, blk); err != nil {
@@ -440,6 +439,39 @@ func (s *BlockService) checkRelationsExist(
 	return nil
 }
 
+func (s *BlockService) checkOwnerManagedRelations(
+	ctx context.Context, uow BlockUoW, blk *domainblock.Block,
+) error {
+	if !blk.OwnerManaged {
+		return nil
+	}
+	blockIDs := mapset.NewSet[int64]()
+	for relation := range blk.GetBoundRelationFields() {
+		if relation.Field.GetType() == domainblock.FieldTypeBlock && relation.Value != nil {
+			blockIDs.Add(relation.ValueOrDefaultInt64())
+		}
+	}
+	if blockIDs.Cardinality() == 0 {
+		return nil
+	}
+	managedIDs, err := uow.BlockRepo().Exist(
+		ctx, blockIDs, repository.WithScopeID(blk.Scope.ID), repository.WithEqFilter("owner_managed", true),
+	)
+	if err != nil {
+		return err
+	}
+	if missing := blockIDs.Difference(managedIDs); missing.Cardinality() > 0 {
+		ids := missing.ToSlice()
+		slices.Sort(ids)
+		return meta.NewFieldSchemaError("values", []meta.SchemaError{
+			meta.NewSchemaError(
+				fmt.Sprintf("owner-managed blocks can only depend on owner-managed blocks in the same scope: %v", ids),
+			),
+		}).AsValidationError("Block")
+	}
+	return nil
+}
+
 func (s *BlockService) checkCircularDependencies(
 	ctx context.Context,
 	uow BlockUoW,
@@ -482,6 +514,7 @@ func mapBlocks(items []meta.WithMeta[domainblock.Block]) []BlockBrief {
 
 func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 	return BlockBrief{
+		OwnerManaged:  item.Obj.OwnerManaged,
 		ID:            item.Obj.ID,
 		Name:          item.Obj.Name,
 		Scope:         item.Obj.Scope.AsLink(),

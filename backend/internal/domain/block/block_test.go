@@ -160,6 +160,7 @@ func TestBlockSnapshot(t *testing.T) {
 	)
 	block.Scope = ScopeLink{ID: 3, Name: "prod"}
 	block.Status = BlockStatusApplied
+	block.OwnerManaged = true
 
 	snapshot, err := block.Snapshot()
 	assert.NoError(t, err)
@@ -169,6 +170,7 @@ func TestBlockSnapshot(t *testing.T) {
 		"name": "network-prod_1",
 		"scope": {"id": 3, "name": "prod"},
 		"block_template": {"id": 1, "name": "network"},
+		"owner_managed": true,
 		"values": {"region": "eu-central-1"}
 	}`, string(data))
 }
