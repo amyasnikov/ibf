@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activeAuditFilterChips,
   activeAuditFilterCount,
   auditCriteria,
   auditFilterDraft,
@@ -108,5 +109,24 @@ describe('audit filters', () => {
         block,
       ).toString(),
     ).toBe('action=update');
+  });
+});
+
+describe('active filter chips', () => {
+  it('groups values per filter and puts search first', () => {
+    const criteria = new URLSearchParams(
+      'action=create&action=delete&actor=3&created_after=2026-10-01T00:00:00Z',
+    );
+    expect(activeAuditFilterChips(criteria, 'vpc')).toEqual([
+      { keys: ['q'], label: 'Search', values: ['vpc'] },
+      { keys: ['action'], label: 'Action', values: ['create', 'delete'] },
+      { keys: ['actor'], label: 'Actor', values: ['3'] },
+      {
+        keys: ['created_after'],
+        label: 'Created after',
+        values: ['2026-10-01T00:00:00Z'],
+      },
+    ]);
+    expect(activeAuditFilterChips(new URLSearchParams(), '')).toEqual([]);
   });
 });

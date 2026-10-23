@@ -160,3 +160,40 @@ export function auditFilterParams(
 export function activeAuditFilterCount(criteria: URLSearchParams): number {
   return new Set(criteria.keys()).size;
 }
+
+export type AuditFilterChip = {
+  // The search param keys one removal clears.
+  keys: string[];
+  label: string;
+  values: string[];
+};
+
+const chipLabels: Record<string, string> = {
+  q: 'Search',
+  action: 'Action',
+  object_type: 'Object type',
+  actor: 'Actor',
+  workflow: 'Workflow',
+  job: 'Job',
+  created_after: 'Created after',
+  created_before: 'Created before',
+  context_team: 'Team',
+  context_infra: 'Infra',
+  context_scope: 'Scope',
+};
+
+// One chip per applied filter, with all its values, in the order of the dialog.
+export function activeAuditFilterChips(
+  criteria: URLSearchParams,
+  q: string,
+): AuditFilterChip[] {
+  const chips: AuditFilterChip[] = [];
+  if (q) chips.push({ keys: ['q'], label: chipLabels.q, values: [q] });
+  for (const key of Object.keys(chipLabels)) {
+    const values = criteria.getAll(key);
+    if (key !== 'q' && values.length > 0) {
+      chips.push({ keys: [key], label: chipLabels[key], values });
+    }
+  }
+  return chips;
+}

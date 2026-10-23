@@ -20,8 +20,10 @@ import { StatusBadge } from '../../components/status-badge';
 import { positiveInt } from '../admin/params';
 import { useCurrentUser } from '../auth/use-current-user';
 import { auditKeys, listAuditEntries, type AuditSource } from './api';
+import { ActiveFilterChips } from './active-filter-chips';
 import { AuditFilterFields } from './audit-filter-fields';
 import {
+  activeAuditFilterChips,
   activeAuditFilterCount,
   auditCriteria,
   auditFilterDraft,
@@ -129,6 +131,7 @@ export function AuditEntriesList({
   const sort = params.get('sort') ?? '-created_at';
   const criteria = auditCriteria(params, source);
   const filterCount = activeAuditFilterCount(criteria);
+  const chips = activeAuditFilterChips(criteria, q);
   const entries = useQuery({
     queryKey: auditKeys.list(source, params.toString()),
     queryFn: ({ signal }) =>
@@ -154,6 +157,15 @@ export function AuditEntriesList({
       for (const key of auditFilterKeys(source)) next.delete(key);
       if (nextQ) next.set('q', nextQ);
       for (const [key, value] of nextCriteria) next.append(key, value);
+      return next;
+    });
+  }
+
+  function removeFilters(keys: string[]) {
+    onParamsChange((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('page');
+      for (const key of keys) next.delete(key);
       return next;
     });
   }
@@ -267,6 +279,9 @@ export function AuditEntriesList({
             </label>
           ) : null}
         </SearchForm>
+      ) : null}
+      {toolbar ? (
+        <ActiveFilterChips chips={chips} onRemove={removeFilters} />
       ) : null}
       <div className={scrollable ? 'min-h-0 flex-1 overflow-auto' : undefined}>
         {entries.isPending ? (

@@ -190,6 +190,38 @@ it('applies popup filters as repeated URL and API params', async () => {
   expect(location).not.toContain('page=3');
 });
 
+it('clears applied filters from removable chips', async () => {
+  await render(
+    '/audit?page=3&q=vpc&action=create&action=delete&job=10',
+    <AuditPage />,
+  );
+  const chips = () =>
+    [...container.querySelectorAll('[aria-label="Applied filters"] li')].map(
+      (item) => item.textContent?.trim(),
+    );
+  expect(chips()).toEqual([
+    'Search: vpc',
+    'Action: Create, Delete',
+    'Job: #10',
+    'Clear all',
+  ]);
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Remove Action filter"]')
+      ?.click(),
+  );
+  const search = () =>
+    container.querySelector('[data-testid="location"]')?.textContent;
+  expect(search()).toBe('?q=vpc&job=10');
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'Clear all')
+      ?.click(),
+  );
+  expect(search()).toBe('');
+  expect(container.querySelector('[aria-label="Applied filters"]')).toBeNull();
+});
+
 it('restricts the global list to superusers', async () => {
   await render('/audit', <AuditPage />, false);
   expect(container.textContent).toContain(

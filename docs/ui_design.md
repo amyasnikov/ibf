@@ -941,6 +941,9 @@ API: `GET /api/v1/auditentries`
 - Search maps to `q`. The Filters modal edits search, actions, object types and workflows (multi-select
   dropdowns), actors, job IDs, a created-after/created-before range, and the context team, infra, or scope. The
   Filters button shows the number of active filter parameters.
+- Applied search and filters show as chips under the search bar, one per filter with all its values (actor and
+  context filters show names). The chip's X removes that filter and "Clear all" (shown for two or more chips)
+  removes all of them, including the search, without opening the modal. Both reset the page.
 - Date fields use the shared English calendar rather than native date inputs, which follow the browser
   language. They take local `YYYY-MM-DD HH:mm` in 24-hour time; a date alone means 00:00 for "after" and
   23:59 for "before".
