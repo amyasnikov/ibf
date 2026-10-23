@@ -11,7 +11,9 @@ import {
   UsersPage,
 } from '../features/admin';
 import {
+  DataFileChangelogPage,
   DataFilePage,
+  DataSourceChangelogPage,
   DataSourceFilesPage,
   DataSourceListPage,
 } from '../features/datasources';
@@ -123,7 +125,12 @@ export const router = createBrowserRouter([
         path: 'datasources/:dataSourceId/files',
         element: <DataSourceFilesPage />,
       },
+      {
+        path: 'datasources/:dataSourceId/changelog',
+        element: <DataSourceChangelogPage />,
+      },
       { path: 'files/:fileId', element: <DataFilePage /> },
+      { path: 'files/:fileId/changelog', element: <DataFileChangelogPage /> },
       { path: 'admin/users', element: <UsersPage /> },
       { path: 'admin/users/:userId', element: <UserDetailPage /> },
       { path: 'admin/teams', element: <TeamsPage /> },

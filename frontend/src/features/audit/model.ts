@@ -96,6 +96,21 @@ export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
       jobColumn: true,
     };
   }
+  if (source.kind === 'datasource') {
+    // Data source lists hold the source's own changes, its manual file changes,
+    // and its syncs; the execute action already selects the only workflow, and
+    // the context is always the data source.
+    return {
+      actions: auditActions,
+      objectTypes: ['data_source', 'data_file'],
+      workflows: [],
+      jobFilter: true,
+      contextFilters: false,
+      objectColumn: true,
+      contextColumn: false,
+      jobColumn: true,
+    };
+  }
   return {
     actions: auditActions,
     objectTypes: auditObjectTypes,

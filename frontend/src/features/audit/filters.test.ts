@@ -110,6 +110,16 @@ describe('audit filters', () => {
       ).toString(),
     ).toBe('action=update');
   });
+
+  it('keeps object type and job filters for data source sources', () => {
+    const datasource = { kind: 'datasource', id: 7, teamId: 1 } as const;
+    const url = new URLSearchParams(
+      'action=execute&object_type=data_file&workflow=datasource_sync&job=3&context_infra=2',
+    );
+    expect(auditCriteria(url, datasource).toString()).toBe(
+      'action=execute&object_type=data_file&job=3',
+    );
+  });
 });
 
 describe('active filter chips', () => {

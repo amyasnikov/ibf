@@ -158,7 +158,9 @@ stable and implementation-ready.
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
 | `/datasources/:dataSourceId/files` | Data source files |
+| `/datasources/:dataSourceId/changelog` | Data source audit entries |
 | `/files/:fileId` | Data file editor |
+| `/files/:fileId/changelog` | Data file audit entries |
 | `/jobs` | Job audit list |
 | `/jobs/:jobId` | Job detail with separate output and logs tabs |
 | `/admin/teams/:teamId/changelog` | Team audit entries |
@@ -989,6 +991,36 @@ the entity type is `block_template`, `provider_type`, or `provider`.
 - Provider type lists also hold `execute` entries of manual schema syncs, so they show the Job column.
 - The tab is disabled for users outside the infra owner team, and the route shows a restriction notice; superusers
   have access. Opening an entry keeps the changelog as the detail page's breadcrumb parent.
+
+### Data Source Changelog
+
+Data source pages have two tabs: Files and Changelog.
+
+Route: `/datasources/:dataSourceId/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?context_datasource=:dataSourceId`, where the team is the data source's
+owning team.
+
+- Uses the audit list panel with the data source source. The list holds the data source's own changes, its manual
+  data file changes, and its sync runs.
+- Context is always the data source, so the Context column and context filters are hidden. Object types offer
+  `data_source` and `data_file`. The workflow filter is hidden because the `execute` action already selects sync
+  runs; the Job column and job filter stay.
+- The tab is disabled for users outside the owning team, and the route shows a restriction notice; superusers have
+  access. Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Data File Changelog
+
+Data file pages of local data sources have two tabs: File and Changelog. Git file pages have no tabs, because Git
+files change only through syncs, which the data source changelog records; their changelog route shows a notice.
+
+Route: `/files/:fileId/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?object=data_file:<id>`, where the team is the data source's owning team.
+
+- Uses the audit list panel with the object source, like infra entity changelogs: Object and context are fixed, so
+  those columns are hidden, and there is no search or filters. The list only sorts and pages.
+- Access matches the data source changelog.
 
 ### Infra Changelog
 
