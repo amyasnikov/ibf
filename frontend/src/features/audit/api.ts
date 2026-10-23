@@ -7,12 +7,16 @@ import type {
 } from '../../api/types';
 import type { PageParams } from '../scopes/api';
 
+export type ObjectEntityType = 'block_template' | 'provider_type' | 'provider';
+
 export type AuditSource =
   | { kind: 'global' }
   | { kind: 'scope'; id: number }
   | { kind: 'team'; id: number }
   // An infra's entries, served by its owner team's list narrowed to the infra.
   | { kind: 'infra'; id: number; teamId: number }
+  // An infra entity's own entries, served by its owner team's list narrowed to the object.
+  | { kind: 'object'; teamId: number; entityType: ObjectEntityType; id: number }
   // A block's entries, served by its scope's list narrowed to the block.
   | { kind: 'block'; scopeId: number; blockId: number };
 
@@ -34,7 +38,9 @@ export function auditListPath(source: AuditSource): string {
   if (source.kind === 'scope') return `/scopes/${source.id}/auditentries`;
   if (source.kind === 'block') return `/scopes/${source.scopeId}/auditentries`;
   if (source.kind === 'team') return `/teams/${source.id}/auditentries`;
-  if (source.kind === 'infra') return `/teams/${source.teamId}/auditentries`;
+  if (source.kind === 'infra' || source.kind === 'object') {
+    return `/teams/${source.teamId}/auditentries`;
+  }
   return '/auditentries';
 }
 
@@ -47,6 +53,9 @@ export function listAuditEntries(
   const query = new URLSearchParams(criteria);
   if (source.kind === 'block') query.set('object', `block:${source.blockId}`);
   if (source.kind === 'infra') query.set('context_infra', String(source.id));
+  if (source.kind === 'object') {
+    query.set('object', `${source.entityType}:${source.id}`);
+  }
   return apiRequest<AuditList>(
     withQuery(auditListPath(source), params, query),
     { signal },

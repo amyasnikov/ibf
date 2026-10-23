@@ -150,6 +150,9 @@ stable and implementation-ready.
 | `/infras/:infraId/providers` | Infra providers |
 | `/infras/:infraId/settings` | Infra settings |
 | `/infras/:infraId/changelog` | Infra audit entries |
+| `/block-templates/:id/changelog` | Block template audit entries |
+| `/provider-types/:id/changelog` | Provider type audit entries |
+| `/providers/:id/changelog` | Provider audit entries |
 | `/block-templates/:blockTemplateId` | Block template detail |
 | `/provider-types/:providerTypeId` | Provider type detail |
 | `/providers/:providerId` | Provider detail |
@@ -969,6 +972,23 @@ API: `GET /api/v1/scopes/:id/auditentries`
   filter already separates block changes from `execute` runs. Workflows offer only `apply_planned` and
   `do_import`.
 - Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Infra Entity Changelogs
+
+Block template, provider type, and provider detail pages have two tabs: the entity (named after it, for example
+"Provider") and Changelog.
+
+Routes: `/block-templates/:id/changelog`, `/provider-types/:id/changelog`, `/providers/:id/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?object=<entity_type>:<id>`, where the team is the infra's owner team and
+the entity type is `block_template`, `provider_type`, or `provider`.
+
+- Uses the audit list panel with the object source, like the block changelog: Object and context are always the
+  entity and its infra, so those columns are hidden, and there is no search or filters. The list only sorts and
+  pages, with sorting and paging in the URL.
+- Provider type lists also hold `execute` entries of manual schema syncs, so they show the Job column.
+- The tab is disabled for users outside the infra owner team, and the route shows a restriction notice; superusers
+  have access. Opening an entry keeps the changelog as the detail page's breadcrumb parent.
 
 ### Infra Changelog
 

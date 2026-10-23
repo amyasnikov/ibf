@@ -345,10 +345,13 @@ export function AuditEntriesList({
 export function AuditEntriesPanel({
   source,
   backLabel,
+  toolbar,
 }: {
   source: AuditSource;
   // Breadcrumb label the entry detail page uses to return to this list.
   backLabel: string;
+  // Shows search and filters; without it the list only sorts and pages.
+  toolbar?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -370,6 +373,7 @@ export function AuditEntriesPanel({
           </Link>
         )}
         source={source}
+        toolbar={toolbar}
       />
     </Panel>
   );

@@ -93,3 +93,31 @@ export function RouteError({
 export function RequiredMark() {
   return <span className="text-red-600"> *</span>;
 }
+
+// Tabs of an infra entity's detail page; the changelog needs the infra owner team.
+export function EntityChangelogTabs({
+  base,
+  entityLabel,
+  owner,
+}: {
+  base: string;
+  entityLabel: string;
+  owner: boolean;
+}) {
+  return (
+    <EntityTabs
+      label={`${entityLabel} sections`}
+      tabs={[
+        { label: entityLabel, to: base, end: true },
+        {
+          label: 'Changelog',
+          to: `${base}/changelog`,
+          disabled: !owner,
+          title: owner
+            ? undefined
+            : 'Only the infra owner team can read the changelog',
+        },
+      ]}
+    />
+  );
+}

@@ -16,6 +16,7 @@ import {
   DataSourceListPage,
 } from '../features/datasources';
 import {
+  BlockTemplateChangelogPage,
   BlockTemplateDetailPage,
   InfraBlockTemplatesPage,
   InfraChangelogPage,
@@ -26,7 +27,9 @@ import {
   InfraProviderTypesPage,
   InfraSettingsPage,
   InfraScopesPage,
+  ProviderChangelogPage,
   ProviderDetailPage,
+  ProviderTypeChangelogPage,
   ProviderTypeDetailPage,
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
@@ -103,6 +106,18 @@ export const router = createBrowserRouter([
         element: <ProviderTypeDetailPage />,
       },
       { path: 'providers/:providerId', element: <ProviderDetailPage /> },
+      {
+        path: 'block-templates/:blockTemplateId/changelog',
+        element: <BlockTemplateChangelogPage />,
+      },
+      {
+        path: 'provider-types/:providerTypeId/changelog',
+        element: <ProviderTypeChangelogPage />,
+      },
+      {
+        path: 'providers/:providerId/changelog',
+        element: <ProviderChangelogPage />,
+      },
       { path: 'datasources', element: <DataSourceListPage /> },
       {
         path: 'datasources/:dataSourceId/files',

@@ -52,6 +52,20 @@ export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
       jobColumn: false,
     };
   }
+  if (source.kind === 'object') {
+    // An entity's list has no toolbar; its object and context are fixed, and
+    // only provider types have workflow runs (schema syncs).
+    return {
+      actions: [],
+      objectTypes: [],
+      workflows: [],
+      jobFilter: false,
+      contextFilters: false,
+      objectColumn: false,
+      contextColumn: false,
+      jobColumn: source.entityType === 'provider_type',
+    };
+  }
   if (source.kind === 'scope') {
     // Scope lists hold block changes and scope executions, so the action
     // filter already separates them and the context is always the scope.
