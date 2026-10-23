@@ -43,14 +43,14 @@ Audit history records explicit create/update/delete of infras, infra scopes, blo
 types, blocks, data sources, and data files, and accepted manual planned-apply, import, provider type schema sync, and
 data source sync requests, with one entry per request. Workflow entries link to their job. Infra, block template,
 provider, and provider type entries use the owning infra as context; scope entries use the scope itself; data source
-and data file entries use the owning team. A delete entry also lists the entities removed with it. Other entity
+and data file entries use the data source. A delete entry also lists the entities removed with it. Other entity
 changes, calculations, schema syncs scheduled by provider type create or version change, files written by a data
 source sync, and cancellations are not audited. Provider type entries never include the synced schema. Data file entries record `path` and
 `checksum`, never contents.
 
 ```
 GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
-GET /api/v1/teams/:id/auditentries    # team member; superusers bypass; optional context_infra narrows to an infra
+GET /api/v1/teams/:id/auditentries    # team member; superusers bypass; optional context_infra or context_datasource
 GET /api/v1/auditentries              # superusers only
 GET /api/v1/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
 ```
@@ -62,12 +62,13 @@ both object and context. Both have no `job`. Workflow entries have action `execu
 `apply_planned` and `do_import` entries use the scope as object and context; `job.arguments` holds plan job and
 block IDs or import resource names and IDs. `provider_type_schema_sync` entries use the provider type as object and
 its infra as context, with `job.arguments` `{"provider_type_id": ...}`. `datasource_sync` entries use the data source
-as object and its team as context, with `job.arguments` `{"data_source_id": ...}`.
+as object and context, with `job.arguments` `{"data_source_id": ...}`.
 
 Each entry links its context and the context's ancestors: a scope context links the scope, its infra, and the
-infra's team; an infra context links the infra and its team; a team context links the team. Deleting a linked
-entity clears its link and keeps the entry. `context` is the most specific remaining link, so a block entry shows
-its infra after its scope is deleted. With no links left, `context` has an empty `entity_type`, `id` 0, and the
+infra's team; an infra context links the infra and its team; a data source context links the data source and its team;
+a team context links the team. Deleting a linked entity clears its link and keeps the entry. `context` is the most
+specific remaining link, so a block entry shows its infra after its scope is deleted, and a data file entry shows its
+team after its data source is deleted. With no links left, `context` has an empty `entity_type`, `id` 0, and the
 name captured at action time.
 
 Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
@@ -75,9 +76,11 @@ Lists return `{total, last_page, items}` with metadata only. They accept `page`,
 `action`, `workflow`, and `job` are repeatable and combine values with OR (`?job=10&job=11`). `object` takes
 `<entity_type>:<id>`, so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid
 value returns a `validation` error. `object_type` matches entries of the given entity types. The global list
-also accepts `context_scope`, `context_infra`, and `context_team`, which match entries linked to that scope, infra, or team: an infra
-filter returns entries of the infra and of its scopes, blocks, templates, providers, and provider types; a team filter
-returns entries of all its infras, data sources, and data files. These filters miss entries of deleted entities; find
+also accepts `context_scope`, `context_infra`, `context_team`, and `context_datasource`, which match entries linked to
+that scope, infra, team, or data source: an infra filter returns entries of the infra and of its scopes, blocks,
+templates, providers, and provider types; a data source filter returns entries of the data source, its manual data file
+changes, and its sync requests; a team filter returns entries of all its infras, data sources, and data files. The team
+route also accepts `context_infra` and `context_datasource`. These filters miss entries of deleted entities; find
 those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the global list,
 and never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default is `created_at
 DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after and at or

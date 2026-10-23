@@ -123,12 +123,14 @@ func TestQSetPaginationAndFalseFilter(t *testing.T) {
 
 func TestAuditQSetContextFilters(t *testing.T) {
 	spec := querySpec(t, &AuditQSet{}, map[string]any{
-		"context_scope": 5, "context_infra": 6, "context_team": 7, "context": 8, "context_type": "infra",
+		"context_scope": 5, "context_infra": 6, "context_team": 7, "context_datasource": 9, "context": 8,
+		"context_type": "infra",
 	})
 	want := []repository.Filter{
 		{Field: "context_scope", Op: repository.OpEq, Value: int64(5)},
 		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
 		{Field: "context_team", Op: repository.OpEq, Value: int64(7)},
+		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
 	}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
@@ -185,7 +187,8 @@ func TestAuditQSetObjectFilter(t *testing.T) {
 
 func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	spec := querySpec(t, &ScopeAuditQSet{}, map[string]any{
-		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7, "actor": 3,
+		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
+		"context_datasource": 9, "actor": 3,
 	})
 	want := []repository.Filter{{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}}}
 	if !reflect.DeepEqual(spec.Filters, want) {
@@ -201,11 +204,13 @@ func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 
 func TestTeamAuditQSetOmitsScopeAndTeamContextFilters(t *testing.T) {
 	spec := querySpec(t, &TeamAuditQSet{}, map[string]any{
-		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7, "actor": 3,
+		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
+		"context_datasource": 9, "actor": 3,
 	})
 	want := []repository.Filter{
 		{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}},
 		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
+		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
 	}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)

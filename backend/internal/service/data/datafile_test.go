@@ -196,7 +196,7 @@ func TestDataFileService_Create(t *testing.T) {
 	if assert.Len(t, entries, 1) {
 		assert.Equal(t, domainaudit.ActionCreate, entries[0].Action)
 		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: 55, Name: wantPath}, entries[0].Object)
-		assert.Equal(t, testTeamContext, entries[0].Context)
+		assert.Equal(t, testDataSourceContext(dsID), entries[0].Context)
 		assert.Equal(t, []domainaudit.Change{{
 			Op:    "add",
 			Path:  "/data_file/55",
@@ -547,7 +547,7 @@ func TestDataFileService_Delete(t *testing.T) {
 	if assert.Len(t, entries, 1) {
 		assert.Equal(t, domainaudit.ActionDelete, entries[0].Action)
 		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: 44, Name: "a.txt"}, entries[0].Object)
-		assert.Equal(t, testTeamContext, entries[0].Context)
+		assert.Equal(t, testDataSourceContext(3), entries[0].Context)
 		assert.Equal(t, []int64{testTeamID}, entries[0].OwnerTeams)
 		assert.Equal(t, []string{"/data_file/44/data"}, entries[0].Diff.SecretChanges)
 	}
@@ -628,10 +628,11 @@ func newLocalDataSourceMeta(id int64, now time.Time) meta.WithMeta[datasource.Ge
 
 const testTeamID = int64(5)
 
-var (
-	testTeamField   = meta.RelatedField{FieldName: "Team", ID: testTeamID, DisplayName: "owners"}
-	testTeamContext = meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: testTeamID, Name: "owners"}
-)
+var testTeamField = meta.RelatedField{FieldName: "Team", ID: testTeamID, DisplayName: "owners"}
+
+func testDataSourceContext(id int64) meta.EntityLink {
+	return meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: id, Name: "local-source"}
+}
 
 // changesAsJSONValues round-trips changes through JSON so snapshot values compare as plain maps.
 func changesAsJSONValues(t *testing.T, changes []domainaudit.Change) []domainaudit.Change {

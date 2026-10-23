@@ -234,7 +234,7 @@ func TestDataSourceService_CreateRecordsAuditWithoutPassword(t *testing.T) {
 	entry := entries[0]
 	assert.Equal(t, domainaudit.ActionCreate, entry.Action)
 	assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 21, Name: "git-one"}, entry.Object)
-	assert.Equal(t, testTeamContext, entry.Context)
+	assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 21, Name: "git-one"}, entry.Context)
 	assert.Equal(t, []int64{testTeamID}, entry.OwnerTeams)
 	assert.Equal(t, []string{"/data_source/21/type_values/password"}, entry.Diff.SecretChanges)
 	data, err := json.Marshal(entry.Diff.Changes)
@@ -664,7 +664,11 @@ func TestDataSourceService_ScheduleSync(t *testing.T) {
 			meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 44, Name: "git-one"},
 			entries[0].Object,
 		)
-		assert.Equal(t, meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: 7, Name: "owners"}, entries[0].Context)
+		assert.Equal(
+			t,
+			meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: 44, Name: "git-one"},
+			entries[0].Context,
+		)
 		assert.Equal(t, []int64{7}, entries[0].OwnerTeams)
 		assert.Nil(t, entries[0].Diff)
 		if assert.NotNil(t, entries[0].Job) {

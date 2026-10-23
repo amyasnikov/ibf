@@ -120,7 +120,7 @@ func (s *DataSourceService) Create(
 			Team: metaDS.GetLink("Team"),
 			Name: metaDS.Obj.Name,
 		}
-		at := serviceaudit.TeamPlacement(metaDS.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(metaDS.Obj, metaDS.GetLink("Team"))
 		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Created(ctx, metaDS.Obj)
 	})
 	return res, e
@@ -168,7 +168,7 @@ func (s *DataSourceService) Update(
 		if err := uow.DataSourceRepo().Update(ctx, ds.Obj, changes...); err != nil {
 			return err
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, before, ds.Obj)
 	})
 }
@@ -186,7 +186,7 @@ func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int
 		if err != nil {
 			return err
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		if err := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Deleted(ctx, ds.Obj, preview); err != nil {
 			return err
 		}
@@ -262,7 +262,7 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 		if err != nil {
 			return fmt.Errorf("failed to schedule sync job: %w", err)
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
 		if err := recorder.Executed(ctx, ds.Obj, jb, SyncArgs{DataSourceID: id}); err != nil {
 			return err

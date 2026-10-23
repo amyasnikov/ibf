@@ -400,12 +400,12 @@ func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
 	objectPath := fmt.Sprintf("/data_source/%d", dsID)
 	secretPath := objectPath + "/type_values/password"
 	entriesPath := fmt.Sprintf("/api/v1/auditentries?object=data_source:%d", dsID)
-	teamContext := meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}
+	dsLink := meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: dsID, Name: "repo"}
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
-	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: dsID, Name: "repo"}, created.Object)
-	s.Equal(teamContext, created.Context)
+	s.Equal(dsLink, created.Object)
+	s.Equal(dsLink, created.Context)
 	s.JSONEq(`{"name":"repo","type":"git","type_values":{"url":"https://example.com/repo.git",
 		"branch":"main","username":"bot","include_patterns":null}}`, mustJSON(s.change(created, objectPath).Value))
 	s.Equal([]string{secretPath}, created.Diff.SecretChanges)
@@ -419,6 +419,7 @@ func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
 		updated.Diff.Changes,
 	)
 	s.Equal([]string{secretPath}, updated.Diff.SecretChanges)
+	s.Equal(dsLink, updated.Context)
 
 	fileID := s.insertID(`INSERT INTO data_files (data_source_id, path, data, checksum)
 		VALUES ($1, 'README.md', 'hello', 'x') RETURNING id`, dsID)
@@ -429,9 +430,10 @@ func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
 	s.Equal([]string{secretPath}, deleted.Diff.SecretChanges)
 	s.JSONEq(mustJSON(meta.EntityLink{EntityType: meta.EntityTypeDataFile, ID: fileID, Name: "README.md"}),
 		mustJSON(s.change(deleted, fmt.Sprintf("/data_file/%d", fileID)).Old))
+	teamContext := meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}
 	for _, entry := range []domainaudit.Entry{created, updated, deleted} {
 		s.NotContains(mustJSON(entry), "private")
-		s.Equal(teamContext, entry.Context)
+		s.Equal(teamContext, s.detail(s.owner, entry.ID).Context)
 	}
 	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", created.ID)), http.StatusForbidden)
 }
@@ -448,7 +450,7 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
-	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}, created.Context)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: dsID, Name: "files"}, created.Context)
 	s.Equal([]string{dataPath}, created.Diff.SecretChanges)
 	s.JSONEq(`{"path":"a.txt","checksum":"`+md5Hex("first-private")+`"}`,
 		mustJSON(s.change(created, objectPath).Value))
@@ -482,6 +484,35 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 5)
 }
 
+func (s *AuditAPISuite) TestDataSourceContextFilter() {
+	gitID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
+		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+			"url": "https://example.com/repo.git", "branch": "main",
+		}}))
+	s.createdJob(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d/sync", gitID), nil))
+	localID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
+		map[string]any{"name": "files", "type": "local"}))
+	fileID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d/files", localID),
+		map[string]any{"path": "a.txt", "data": "x"}))
+	s.check(s.PatchJSONWithClient(s.owner, fmt.Sprintf("/api/v1/files/%d", fileID), map[string]any{"data": "y"}),
+		http.StatusOK)
+	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/files/%d", fileID)), http.StatusNoContent)
+
+	teamPath := fmt.Sprintf("/api/v1/teams/%d/auditentries", s.ownerTeamID)
+	localEntries := s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_datasource=%d", localID), 4)
+	s.Equal(localEntries.Items, s.list(s.owner, teamPath+fmt.Sprintf("?context_datasource=%d", localID), 4).Items)
+	s.list(s.owner, teamPath+fmt.Sprintf("?context_datasource=%d&object_type=data_file", localID), 3)
+	gitEntries := s.list(s.owner, teamPath+fmt.Sprintf("?context_datasource=%d", gitID), 2)
+	s.Equal(domainaudit.ActionExecute, gitEntries.Items[0].Action)
+	s.list(s.owner, teamPath+"?context_datasource=999999", 0)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 6)
+	s.check(s.GetWithClient(s.consumer, teamPath+fmt.Sprintf("?context_datasource=%d", localID)), http.StatusForbidden)
+
+	s.check(s.DeleteWithClient(s.owner, fmt.Sprintf("/api/v1/datasources/%d", localID)), http.StatusNoContent)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_datasource=%d", localID), 0)
+	s.list(s.admin, fmt.Sprintf("/api/v1/auditentries?context_team=%d", s.ownerTeamID), 7)
+}
+
 func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
 	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/teams/%d/datasources", s.ownerTeamID),
 		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
@@ -492,7 +523,7 @@ func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
 	dsEntry := s.detail(s.owner, dsEntries.Items[0].ID)
 	s.Equal(domainaudit.ActionExecute, dsEntry.Action)
 	s.Nil(dsEntry.Diff)
-	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: s.ownerTeamID, Name: "OWN"}, dsEntry.Context)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeDataSource, ID: dsID, Name: "repo"}, dsEntry.Context)
 	s.Equal(dsSync, dsEntry.Job.ID)
 	s.Equal("datasource_sync", dsEntry.Job.Workflow)
 	s.JSONEq(fmt.Sprintf(`{"data_source_id":%d}`, dsID), string(dsEntry.Job.Arguments))

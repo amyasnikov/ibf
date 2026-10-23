@@ -135,9 +135,10 @@ func (s *auditCommonQSet) parseObjects() error {
 
 type AuditQSet struct {
 	auditCommonQSet
-	ContextScope int64 `form:"context_scope" binding:"min=0"`
-	ContextInfra int64 `form:"context_infra" binding:"min=0"`
-	ContextTeam  int64 `form:"context_team" binding:"min=0"`
+	ContextScope      int64 `form:"context_scope" binding:"min=0"`
+	ContextInfra      int64 `form:"context_infra" binding:"min=0"`
+	ContextTeam       int64 `form:"context_team" binding:"min=0"`
+	ContextDataSource int64 `form:"context_datasource" binding:"min=0"`
 }
 
 func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
@@ -156,8 +157,9 @@ func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 // TeamAuditQSet omits the team and scope context filters because the team route fixes the context team.
 type TeamAuditQSet struct {
 	auditCommonQSet
-	ContextScope int64 `form:"context_scope" binding:"min=0"`
-	ContextInfra int64 `form:"context_infra" binding:"min=0"`
+	ContextScope      int64 `form:"context_scope" binding:"min=0"`
+	ContextInfra      int64 `form:"context_infra" binding:"min=0"`
+	ContextDataSource int64 `form:"context_datasource" binding:"min=0"`
 }
 
 func (s *TeamAuditQSet) QueryOptions() ([]repository.QueryOption, error) {

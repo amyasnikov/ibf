@@ -19,17 +19,14 @@ type Placement struct {
 	OwnerTeams []int64
 }
 
-// TeamPlacement shows entries in the team audit history.
-func TeamPlacement(team meta.Link) Placement {
-	return Placement{
-		Context:    meta.EntityLink{EntityType: meta.EntityTypeTeam, ID: team.ID, Name: team.Name},
-		OwnerTeams: []int64{team.ID},
-	}
-}
-
 // InfraPlacement shows entries in the infra audit history to the infra owner team.
 func InfraPlacement(infra domaininfra.Infra) Placement {
 	return Placement{Context: domainaudit.LinkOf(infra), OwnerTeams: []int64{infra.Team.ID}}
+}
+
+// DataSourcePlacement shows entries in the data source audit history to the data source owner team.
+func DataSourcePlacement(ds domainaudit.Subject, team meta.Link) Placement {
+	return Placement{Context: domainaudit.LinkOf(ds), OwnerTeams: []int64{team.ID}}
 }
 
 // Recorder writes audit entries made by one actor at one placement.
