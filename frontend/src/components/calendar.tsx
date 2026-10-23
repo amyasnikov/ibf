@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Calendars are always English, independent of the browser locale.
 const dayLabel = new Intl.DateTimeFormat('en-US', {
@@ -37,8 +38,7 @@ export function parseDateValue(value: string): Date | undefined {
 }
 
 // Places a fixed popover below the anchor, or above it near the viewport bottom.
-// eslint-disable-next-line react-refresh/only-export-components
-export function calendarPosition(anchor: HTMLElement): {
+function calendarPosition(anchor: HTMLElement): {
   top: number;
   left: number;
 } {
@@ -127,5 +127,154 @@ export function MonthCalendar({
         })}
       </div>
     </>
+  );
+}
+
+function firstOfMonth(date = new Date()): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+// A browser-locale-independent text field with a calendar popover. The caller
+// owns the text and turns picked dates into text.
+export function CalendarField({
+  label,
+  labelClassName = 'icn-label',
+  calendarLabel,
+  text,
+  onTextChange,
+  parse,
+  invalidMessage,
+  onPick,
+  clearLabel,
+  placeholder,
+  help,
+  describedBy,
+  children,
+}: {
+  label: string;
+  labelClassName?: string;
+  // Names the chosen date for the calendar button and popover.
+  calendarLabel: string;
+  text: string;
+  onTextChange: (text: string) => void;
+  // The date the text denotes, or undefined when it is not valid.
+  parse: (text: string) => Date | undefined;
+  invalidMessage: string;
+  // Receives the picked date, or undefined from the clear button.
+  onPick: (date: Date | undefined) => void;
+  clearLabel: string;
+  placeholder: string;
+  help: ReactNode;
+  // Extra element IDs describing the input.
+  describedBy?: string;
+  children?: ReactNode;
+}) {
+  const [position, setPosition] = useState<{ top: number; left: number }>();
+  const [month, setMonth] = useState(() => firstOfMonth(parse(text)));
+  const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!position) return;
+    function dismiss(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setPosition(undefined);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [position]);
+
+  function pick(date?: Date) {
+    onPick(date);
+    input.current?.setCustomValidity('');
+    setPosition(undefined);
+    input.current?.focus();
+  }
+
+  return (
+    <div
+      ref={root}
+      lang="en"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setPosition(undefined);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && position) {
+          event.preventDefault();
+          event.stopPropagation();
+          setPosition(undefined);
+          button.current?.focus();
+        }
+      }}
+    >
+      <label className={labelClassName} htmlFor={id}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          ref={input}
+          id={id}
+          type="text"
+          className="icn-input pr-11"
+          value={text}
+          placeholder={placeholder}
+          aria-describedby={[`${id}-help`, describedBy]
+            .filter(Boolean)
+            .join(' ')}
+          autoComplete="off"
+          onChange={(event) => {
+            const next = event.target.value;
+            const date = parse(next);
+            event.target.setCustomValidity(
+              next.trim() && !date ? invalidMessage : '',
+            );
+            if (date) setMonth(firstOfMonth(date));
+            onTextChange(next);
+          }}
+        />
+        <button
+          ref={button}
+          type="button"
+          className="absolute right-1 top-1 rounded-md p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+          aria-label={`Choose ${calendarLabel.toLowerCase()}`}
+          aria-expanded={!!position}
+          aria-controls={`${id}-calendar`}
+          onClick={() =>
+            setPosition(position ? undefined : calendarPosition(input.current!))
+          }
+        >
+          <CalendarDays aria-hidden="true" className="size-4" />
+        </button>
+      </div>
+      <p id={`${id}-help`} className="mt-1 text-xs text-slate-500">
+        {help}
+      </p>
+      {children}
+      {position ? (
+        <div
+          id={`${id}-calendar`}
+          className="fixed z-20 w-72 rounded-md border border-slate-200 bg-white p-3 shadow-lg"
+          style={position}
+          role="group"
+          aria-label={calendarLabel}
+        >
+          <MonthCalendar
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={pick}
+            selected={parse(text)}
+          />
+          <button
+            type="button"
+            className="icn-button-secondary mt-3 w-full"
+            onClick={() => pick()}
+          >
+            {clearLabel}
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

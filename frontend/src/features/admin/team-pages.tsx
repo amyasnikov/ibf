@@ -18,7 +18,6 @@ import {
   EntityPicker,
   toEntityPage,
 } from '../../components/entity-picker';
-import { EntityTabs } from '../../components/entity-tabs';
 import { formatDate } from '../../components/format';
 import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import { Modal } from '../../components/modal';
@@ -31,7 +30,7 @@ import {
   type TableColumn,
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
-import { AuditEntriesPanel } from '../audit';
+import { ChangelogPanel, ChangelogTabs } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   addTeamMembers,
@@ -328,6 +327,8 @@ export function TeamsPage() {
   );
 }
 
+const TEAM_CHANGELOG_DENIED = 'Only team members can read the changelog';
+
 function TeamHeader({
   team,
   member,
@@ -355,19 +356,11 @@ function TeamHeader({
         }
         title={team.short_name ?? `Team #${id}`}
       />
-      <EntityTabs
-        label="Team sections"
-        tabs={[
-          { label: 'Team', to: `/admin/teams/${id}`, end: true },
-          {
-            label: 'Changelog',
-            to: `/admin/teams/${id}/changelog`,
-            disabled: !member,
-            title: member
-              ? undefined
-              : 'Only team members can read the changelog',
-          },
-        ]}
+      <ChangelogTabs
+        canRead={member}
+        deniedReason={TEAM_CHANGELOG_DENIED}
+        entityLabel="Team"
+        entityTo={`/admin/teams/${id}`}
       />
     </>
   );
@@ -416,14 +409,12 @@ export function TeamChangelogPage() {
     <>
       <TeamHeader member={member} team={team.data} />
       <PageContent>
-        {member ? (
-          <AuditEntriesPanel
-            backLabel={`${team.data.short_name ?? `Team #${id}`} changelog`}
-            source={{ kind: 'team', id }}
-          />
-        ) : (
-          <p role="alert">Only team members can read the changelog.</p>
-        )}
+        <ChangelogPanel
+          backLabel={`${team.data.short_name ?? `Team #${id}`} changelog`}
+          canRead={member}
+          deniedReason={TEAM_CHANGELOG_DENIED}
+          source={{ kind: 'team', id }}
+        />
       </PageContent>
     </>
   );

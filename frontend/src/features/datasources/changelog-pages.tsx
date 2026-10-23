@@ -5,7 +5,7 @@ import { ApiErrorBanner } from '../../components/api-error-banner';
 import { formatDate } from '../../components/format';
 import { PageContent } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
-import { AuditEntriesPanel } from '../audit';
+import { ChangelogPanel } from '../audit';
 import { dataSourceKeys, getDataSource, getFile } from './api';
 import { useDataSourceAccess } from './hooks';
 import { dataSourceRoleTone } from './model';
@@ -74,14 +74,16 @@ export function DataSourceChangelogPage() {
       />
       <DataSourceTabs canRead={canManage} dataSourceId={dataSourceId} />
       <PageContent>
-        {canManage && teamId ? (
-          <AuditEntriesPanel
-            backLabel={`${name} changelog`}
-            source={{ kind: 'datasource', id: dataSourceId, teamId }}
-          />
-        ) : (
-          <p role="alert">{DATA_SOURCE_CHANGELOG_TOOLTIP}.</p>
-        )}
+        <ChangelogPanel
+          backLabel={`${name} changelog`}
+          canRead={canManage}
+          deniedReason={DATA_SOURCE_CHANGELOG_TOOLTIP}
+          source={
+            teamId
+              ? { kind: 'datasource', id: dataSourceId, teamId }
+              : undefined
+          }
+        />
       </PageContent>
     </>
   );
@@ -154,26 +156,29 @@ export function DataFileChangelogPage() {
             error={source.error}
             onRetry={() => void source.refetch()}
           />
-        ) : null}
-        {source.data && !local ? (
+        ) : source.data && !local ? (
           <p role="alert">
             Git files have no changelog. Their changes are recorded as syncs in
             the data source changelog.
           </p>
-        ) : canManage && teamId ? (
-          <AuditEntriesPanel
+        ) : (
+          <ChangelogPanel
             backLabel={`${title} changelog`}
+            canRead={canManage}
+            deniedReason={DATA_SOURCE_CHANGELOG_TOOLTIP}
+            source={
+              teamId
+                ? {
+                    kind: 'object',
+                    teamId,
+                    entityType: 'data_file',
+                    id: fileId,
+                  }
+                : undefined
+            }
             toolbar={false}
-            source={{
-              kind: 'object',
-              teamId,
-              entityType: 'data_file',
-              id: fileId,
-            }}
           />
-        ) : !canManage && source.data ? (
-          <p role="alert">{DATA_SOURCE_CHANGELOG_TOOLTIP}.</p>
-        ) : null}
+        )}
       </PageContent>
     </>
   );

@@ -128,6 +128,7 @@ export function auditFilterDraft(
   };
 }
 
+// Filters the source does not offer are dropped.
 export function auditFilterParams(
   draft: AuditFilterDraft,
   source: AuditSource,
@@ -137,24 +138,20 @@ export function auditFilterParams(
     for (const value of values) result.append(key, String(value));
   };
   append('action', draft.actions);
-  const options = auditSourceOptions(source);
-  if (options.objectTypes.length > 0) append('object_type', draft.objectTypes);
+  append('object_type', draft.objectTypes);
   append('actor', draft.actors);
-  if (options.workflows.length > 0) append('workflow', draft.workflows);
-  if (options.jobFilter) append('job', parseIds(draft.jobs));
+  append('workflow', draft.workflows);
+  append('job', parseIds(draft.jobs));
   const after = fromLocalInput(draft.createdAfter);
   if (after) result.set('created_after', after);
   const before = fromLocalInput(draft.createdBefore);
   if (before) result.set('created_before', before);
-  if (options.contextFilters) {
-    if (draft.contextScope)
-      result.set('context_scope', String(draft.contextScope));
-    if (draft.contextInfra)
-      result.set('context_infra', String(draft.contextInfra));
-    if (draft.contextTeam)
-      result.set('context_team', String(draft.contextTeam));
-  }
-  return result;
+  if (draft.contextScope)
+    result.set('context_scope', String(draft.contextScope));
+  if (draft.contextInfra)
+    result.set('context_infra', String(draft.contextInfra));
+  if (draft.contextTeam) result.set('context_team', String(draft.contextTeam));
+  return auditCriteria(result, source);
 }
 
 export function activeAuditFilterCount(criteria: URLSearchParams): number {

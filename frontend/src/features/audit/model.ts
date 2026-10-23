@@ -35,92 +35,80 @@ export type AuditSourceOptions = {
   jobColumn: boolean;
 };
 
+const allOptions: AuditSourceOptions = {
+  actions: auditActions,
+  objectTypes: auditObjectTypes,
+  workflows: auditWorkflows,
+  jobFilter: true,
+  contextFilters: false,
+  objectColumn: true,
+  contextColumn: true,
+  jobColumn: true,
+};
+
+// A single object's list: the object and context are always the same.
+const singleObjectOptions: AuditSourceOptions = {
+  actions: [],
+  objectTypes: [],
+  workflows: [],
+  jobFilter: false,
+  contextFilters: false,
+  objectColumn: false,
+  contextColumn: false,
+  jobColumn: false,
+};
+
 // Lists returned by a source contain only some entry kinds, so filters and
 // columns that cannot narrow or vary the result are hidden.
 export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
-  if (source.kind === 'block') {
-    // Block lists hold only the block's own changes: no workflow runs, and the
-    // object and context are always the same.
-    return {
-      actions: ['create', 'update', 'delete'],
-      objectTypes: [],
-      workflows: [],
-      jobFilter: false,
-      contextFilters: false,
-      objectColumn: false,
-      contextColumn: false,
-      jobColumn: false,
-    };
+  switch (source.kind) {
+    case 'block':
+      // Block lists hold only the block's own changes, with no workflow runs.
+      return {
+        ...singleObjectOptions,
+        actions: ['create', 'update', 'delete'],
+      };
+    case 'object':
+      // An entity's list has no toolbar, and only provider types have
+      // workflow runs (schema syncs).
+      return {
+        ...singleObjectOptions,
+        jobColumn: source.entityType === 'provider_type',
+      };
+    case 'scope':
+      // Scope lists hold block changes and scope executions, so the action
+      // filter already separates them and the context is always the scope.
+      return {
+        ...allOptions,
+        objectTypes: [],
+        workflows: ['apply_planned', 'do_import'],
+        contextColumn: false,
+      };
+    case 'infra':
+      // Infra lists hold the infra's own entities and workflow runs; the team
+      // route cannot narrow by scope or team, so there are no context filters.
+      return {
+        ...allOptions,
+        objectTypes: auditObjectTypes.filter(
+          (type) => type !== 'data_source' && type !== 'data_file',
+        ),
+        workflows: ['apply_planned', 'do_import', 'provider_type_schema_sync'],
+      };
+    case 'datasource':
+      // Data source lists hold the source's own changes, its manual file
+      // changes, and its syncs; the execute action already selects the only
+      // workflow, and the context is always the data source.
+      return {
+        ...allOptions,
+        objectTypes: ['data_source', 'data_file'],
+        workflows: [],
+        contextColumn: false,
+      };
+    case 'global':
+      return { ...allOptions, contextFilters: true };
+    case 'team':
+      return allOptions;
   }
-  if (source.kind === 'object') {
-    // An entity's list has no toolbar; its object and context are fixed, and
-    // only provider types have workflow runs (schema syncs).
-    return {
-      actions: [],
-      objectTypes: [],
-      workflows: [],
-      jobFilter: false,
-      contextFilters: false,
-      objectColumn: false,
-      contextColumn: false,
-      jobColumn: source.entityType === 'provider_type',
-    };
-  }
-  if (source.kind === 'scope') {
-    // Scope lists hold block changes and scope executions, so the action
-    // filter already separates them and the context is always the scope.
-    return {
-      actions: auditActions,
-      objectTypes: [],
-      workflows: ['apply_planned', 'do_import'],
-      jobFilter: true,
-      contextFilters: false,
-      objectColumn: true,
-      contextColumn: false,
-      jobColumn: true,
-    };
-  }
-  if (source.kind === 'infra') {
-    // Infra lists hold the infra's own entities and workflow runs; the team
-    // route cannot narrow by scope or team, so there are no context filters.
-    return {
-      actions: auditActions,
-      objectTypes: auditObjectTypes.filter(
-        (type) => type !== 'data_source' && type !== 'data_file',
-      ),
-      workflows: ['apply_planned', 'do_import', 'provider_type_schema_sync'],
-      jobFilter: true,
-      contextFilters: false,
-      objectColumn: true,
-      contextColumn: true,
-      jobColumn: true,
-    };
-  }
-  if (source.kind === 'datasource') {
-    // Data source lists hold the source's own changes, its manual file changes,
-    // and its syncs; the execute action already selects the only workflow, and
-    // the context is always the data source.
-    return {
-      actions: auditActions,
-      objectTypes: ['data_source', 'data_file'],
-      workflows: [],
-      jobFilter: true,
-      contextFilters: false,
-      objectColumn: true,
-      contextColumn: false,
-      jobColumn: true,
-    };
-  }
-  return {
-    actions: auditActions,
-    objectTypes: auditObjectTypes,
-    workflows: auditWorkflows,
-    jobFilter: true,
-    contextFilters: source.kind === 'global',
-    objectColumn: true,
-    contextColumn: true,
-    jobColumn: true,
-  };
 }
 
 const objectTypeLabels: Record<string, string> = {

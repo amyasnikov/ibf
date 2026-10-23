@@ -6,7 +6,11 @@ import { EntityTabs } from '../../components/entity-tabs';
 import { formatDate } from '../../components/format';
 import { PageContent } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
+import { ChangelogTabs, changelogTab } from '../audit';
 import { useIsInfraOwner } from './hooks';
+
+export const INFRA_CHANGELOG_DENIED =
+  'Only the infra owner team can read the changelog';
 
 export function InfraChrome({
   infra,
@@ -51,14 +55,7 @@ export function InfraChrome({
           { label: 'Provider Types', to: `${base}/provider-types` },
           { label: 'Providers', to: `${base}/providers` },
           { label: 'Settings', to: `${base}/settings` },
-          {
-            label: 'Changelog',
-            to: `${base}/changelog`,
-            disabled: !owner,
-            title: owner
-              ? undefined
-              : 'Only the infra owner team can read the changelog',
-          },
+          changelogTab(`${base}/changelog`, owner, INFRA_CHANGELOG_DENIED),
         ]}
       />
       <PageContent>{children}</PageContent>
@@ -105,19 +102,11 @@ export function EntityChangelogTabs({
   owner: boolean;
 }) {
   return (
-    <EntityTabs
-      label={`${entityLabel} sections`}
-      tabs={[
-        { label: entityLabel, to: base, end: true },
-        {
-          label: 'Changelog',
-          to: `${base}/changelog`,
-          disabled: !owner,
-          title: owner
-            ? undefined
-            : 'Only the infra owner team can read the changelog',
-        },
-      ]}
+    <ChangelogTabs
+      canRead={owner}
+      deniedReason={INFRA_CHANGELOG_DENIED}
+      entityLabel={entityLabel}
+      entityTo={base}
     />
   );
 }

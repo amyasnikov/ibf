@@ -4,7 +4,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 
 import type { Infra, Scope } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
-import { AuditEntriesPanel } from '../audit';
+import { AuditEntriesPanel, changelogTab } from '../audit';
 import { EntityTabs } from '../../components/entity-tabs';
 import { formatDate } from '../../components/format';
 import { EmptyState, PageContent, Panel } from '../../components/page';
@@ -177,14 +177,11 @@ function LoadedScopeDetail({
           },
           { label: 'State', to: `/scopes/${scopeId}/state` },
           { label: 'Settings', to: `/scopes/${scopeId}/settings` },
-          {
-            label: 'Changelog',
-            to: `/scopes/${scopeId}/changelog`,
-            disabled: !permitted,
-            title: permitted
-              ? undefined
-              : 'Your role cannot read this scope’s changelog',
-          },
+          changelogTab(
+            `/scopes/${scopeId}/changelog`,
+            permitted,
+            'Your role cannot read this scope’s changelog',
+          ),
         ]}
       />
       <PageContent>

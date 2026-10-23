@@ -35,7 +35,7 @@ import {
   type TableColumn,
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
-import { AuditEntriesPanel } from '../audit';
+import { ChangelogPanel } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   createInfra,
@@ -58,7 +58,13 @@ import {
 } from './deduplication-hint';
 import { FieldHint, ScopeDeduplicatorHint } from './deduplication-hint-ui';
 import { InfraDeduplicationFields } from './infra-deduplication-fields';
-import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import {
+  INFRA_CHANGELOG_DENIED,
+  InfraChrome,
+  RequiredMark,
+  RouteError,
+  RouteLoading,
+} from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
 
 function routeId(value: string | undefined): number {
@@ -766,14 +772,12 @@ export function InfraChangelogPage() {
 
   return (
     <InfraChrome infra={infra.data} section="Changelog">
-      {owner ? (
-        <AuditEntriesPanel
-          backLabel={`${infra.data.name ?? `Infra #${infraId}`} changelog`}
-          source={{ kind: 'infra', id: infraId, teamId: infra.data.team.id }}
-        />
-      ) : (
-        <p role="alert">Only the infra owner team can read the changelog.</p>
-      )}
+      <ChangelogPanel
+        backLabel={`${infra.data.name ?? `Infra #${infraId}`} changelog`}
+        canRead={owner}
+        deniedReason={INFRA_CHANGELOG_DENIED}
+        source={{ kind: 'infra', id: infraId, teamId: infra.data.team.id }}
+      />
     </InfraChrome>
   );
 }

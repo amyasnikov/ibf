@@ -5,7 +5,7 @@ import { ApiErrorBanner } from '../../components/api-error-banner';
 import { formatDate } from '../../components/format';
 import { PageContent } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
-import { AuditEntriesPanel } from '../audit';
+import { ChangelogPanel } from '../audit';
 import type { ObjectEntityType } from '../audit/api';
 import {
   getBlockTemplate,
@@ -15,7 +15,12 @@ import {
   infraKeys,
 } from './api';
 import { useIsInfraOwner } from './hooks';
-import { EntityChangelogTabs, RouteError, RouteLoading } from './shared';
+import {
+  EntityChangelogTabs,
+  INFRA_CHANGELOG_DENIED,
+  RouteError,
+  RouteLoading,
+} from './shared';
 
 type InfraEntity = {
   id?: number;
@@ -101,21 +106,21 @@ function EntityChangelogPage({ config }: { config: ChangelogConfig }) {
         owner={owner}
       />
       <PageContent>
-        {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
-        {owner && teamId ? (
-          <AuditEntriesPanel
+        {infra.error ? (
+          <ApiErrorBanner error={infra.error} />
+        ) : (
+          <ChangelogPanel
             backLabel={`${title} changelog`}
+            canRead={owner}
+            deniedReason={INFRA_CHANGELOG_DENIED}
+            source={
+              teamId
+                ? { kind: 'object', teamId, entityType: config.entityType, id }
+                : undefined
+            }
             toolbar={false}
-            source={{
-              kind: 'object',
-              teamId,
-              entityType: config.entityType,
-              id,
-            }}
           />
-        ) : !owner && infra.data ? (
-          <p role="alert">Only the infra owner team can read the changelog.</p>
-        ) : null}
+        )}
       </PageContent>
     </>
   );
