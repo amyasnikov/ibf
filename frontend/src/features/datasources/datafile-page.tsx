@@ -12,6 +12,7 @@ import { CodeEditor } from '../../components/structured-editor';
 import { dataSourceKeys, getDataSource, getFile, updateFile } from './api';
 import { useDataSourceAccess } from './hooks';
 import { DATA_SOURCE_OWNER_ONLY_TOOLTIP, dataSourceRoleTone } from './model';
+import { DataFileTabs } from './shared';
 
 function fileIdFrom(value: string | undefined): number {
   const parsed = Number(value);
@@ -38,7 +39,7 @@ export function DataFilePage() {
     queryFn: () => getDataSource(dataSourceId),
     enabled: dataSourceId > 0,
   });
-  const { role, canEditFiles } = useDataSourceAccess(source.data);
+  const { role, canManage, canEditFiles } = useDataSourceAccess(source.data);
   const consumerReadOnly = source.data?.type === 'local' && !canEditFiles;
   const mutationDisabledReason = canEditFiles
     ? undefined
@@ -145,6 +146,7 @@ export function DataFilePage() {
           }
           title={file.data?.path ?? 'Data file'}
         />
+        {local ? <DataFileTabs canRead={canManage} fileId={fileId} /> : null}
         <PageContent>
           {file.error ? (
             <ApiErrorBanner

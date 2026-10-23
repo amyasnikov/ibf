@@ -5,11 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getApiFieldError } from '../../api/client';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
-import {
-  EntityPicker,
-  toEntityPage,
-  ENTITY_PICKER_PAGE_SIZE,
-} from '../../components/entity-picker';
 import { FilterDialog } from '../../components/filter-dialog';
 import { formatDate } from '../../components/format';
 import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
@@ -23,8 +18,8 @@ import {
   ServerTable,
   type TableColumn,
 } from '../../components/server-table';
-import { listUsers, getUser } from '../admin/api';
 import { positiveInt } from '../admin/params';
+import { UserPicker } from '../admin/user-picker';
 import { useCurrentUser } from '../auth/use-current-user';
 import { ExpiryPicker } from './expiry-picker';
 import {
@@ -35,48 +30,6 @@ import {
   type ApiToken,
   type TokenCreate,
 } from './api';
-
-function UserPicker({
-  value,
-  onChange,
-  required = false,
-}: {
-  required?: boolean;
-  value?: number;
-  onChange: (value: number | undefined) => void;
-}) {
-  const selected = useQuery({
-    queryKey: ['users', 'detail', value],
-    queryFn: () => getUser(value!),
-    enabled: value !== undefined,
-  });
-  return (
-    <EntityPicker
-      aria-label="User"
-      required={required}
-      value={value}
-      onValueChange={onChange}
-      selectedOption={
-        selected.data?.id
-          ? {
-              value: selected.data.id,
-              label: selected.data.username ?? `#${selected.data.id}`,
-            }
-          : undefined
-      }
-      queryKey={['users', 'token-user-picker']}
-      loadOptions={async (q, page, signal) =>
-        toEntityPage(
-          await listUsers({ q, page, size: ENTITY_PICKER_PAGE_SIZE }, signal),
-          (user) => ({
-            value: user.id!,
-            label: user.username ?? `#${user.id}`,
-          }),
-        )
-      }
-    />
-  );
-}
 
 function CreateTokenDialog({
   admin,

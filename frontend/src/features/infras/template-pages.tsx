@@ -41,7 +41,13 @@ import {
   updateBlockTemplate,
   type BlockTemplateUpdate,
 } from './api';
-import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import {
+  EntityChangelogTabs,
+  InfraChrome,
+  RequiredMark,
+  RouteError,
+  RouteLoading,
+} from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
 import { TemplateIaCSourceLink } from './template-iac-source-link';
 import { TemplateFieldEditor } from './template-field-editor';
@@ -718,6 +724,11 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
         ]}
         metadata={`Created ${formatDate(template.created_at)} · Updated ${formatDate(template.updated_at)}`}
         title={template.name ?? `Block Template #${template.id}`}
+      />
+      <EntityChangelogTabs
+        base={`/block-templates/${template.id}`}
+        entityLabel="Block Template"
+        owner={owner}
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}

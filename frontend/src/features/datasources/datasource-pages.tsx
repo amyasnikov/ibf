@@ -42,6 +42,7 @@ import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
 import { JobProgress, useTrackedJob } from '../jobs';
 import { useDataSourceAccess } from './hooks';
+import { DataSourceMetadata, DataSourceTabs } from './shared';
 import {
   DATA_SOURCE_OWNER_ONLY_TOOLTIP,
   canManageDataSource,
@@ -954,20 +955,11 @@ export function DataSourceFilesPage() {
               : 'Browse and edit the files available to infrastructure modules and validators.'
         }
         metadata={
-          source.data ? (
-            <span>
-              {source.data.type === 'git' ? 'Git' : 'Local'} data source
-              {source.data.team ? (
-                <>
-                  {' · Owning team '}
-                  <EntityRefLink entity="team" item={source.data.team} />
-                </>
-              ) : null}
-            </span>
-          ) : undefined
+          source.data ? <DataSourceMetadata source={source.data} /> : undefined
         }
         title={source.data?.name ?? 'Data source files'}
       />
+      <DataSourceTabs canRead={canManage} dataSourceId={dataSourceId} />
       <PageContent>
         {source.error ? <ApiErrorBanner error={source.error} /> : null}
         {sync.error || tracked.error ? (

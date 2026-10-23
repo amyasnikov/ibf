@@ -35,6 +35,7 @@ import {
   type TableColumn,
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
+import { ChangelogPanel } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   createInfra,
@@ -57,7 +58,13 @@ import {
 } from './deduplication-hint';
 import { FieldHint, ScopeDeduplicatorHint } from './deduplication-hint-ui';
 import { InfraDeduplicationFields } from './infra-deduplication-fields';
-import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import {
+  INFRA_CHANGELOG_DENIED,
+  InfraChrome,
+  RequiredMark,
+  RouteError,
+  RouteLoading,
+} from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
 
 function routeId(value: string | undefined): number {
@@ -742,6 +749,35 @@ export function InfraScopesPage() {
           </>
         ) : null}
       </Panel>
+    </InfraChrome>
+  );
+}
+
+export function InfraChangelogPage() {
+  const infraId = routeId(useParams().infraId);
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
+
+  if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
+  if (infra.isPending) return <RouteLoading label="Loading infra changelog…" />;
+  if (infra.error)
+    return (
+      <RouteError error={infra.error} onRetry={() => void infra.refetch()} />
+    );
+  if (!infra.data?.team?.id) return null;
+
+  return (
+    <InfraChrome infra={infra.data} section="Changelog">
+      <ChangelogPanel
+        backLabel={`${infra.data.name ?? `Infra #${infraId}`} changelog`}
+        canRead={owner}
+        deniedReason={INFRA_CHANGELOG_DENIED}
+        source={{ kind: 'infra', id: infraId, teamId: infra.data.team.id }}
+      />
     </InfraChrome>
   );
 }

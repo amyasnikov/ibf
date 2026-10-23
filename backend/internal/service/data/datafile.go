@@ -127,7 +127,7 @@ func (s *DataFileService) Create(
 			Path:     metaDatafile.Obj.Path,
 			Checksum: metaDatafile.Obj.Checksum,
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Created(ctx, metaDatafile.Obj)
 	})
 	return res, e
@@ -195,7 +195,7 @@ func (s *DataFileService) Update(
 		if err := uow.DataFileRepo().Update(ctx, datafile.Obj, changes...); err != nil {
 			return err
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, before, datafile.Obj)
 	})
 }
@@ -234,7 +234,7 @@ func (s *DataFileService) Delete(ctx context.Context, caller user.User, id int64
 		if err != nil {
 			return err
 		}
-		at := serviceaudit.TeamPlacement(ds.GetLink("Team"))
+		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, at)
 		if err := recorder.Deleted(ctx, datafile.Obj, meta.DeletePreview{}); err != nil {
 			return err

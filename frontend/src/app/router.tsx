@@ -1,21 +1,27 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 
+import { AuditEntryDetailPage, AuditPage } from '../features/audit';
 import { AuthenticatedLayout } from '../features/auth/authenticated-layout';
 import { LoginPage } from '../features/auth/login-page';
 import {
+  TeamChangelogPage,
   TeamDetailPage,
   TeamsPage,
   UserDetailPage,
   UsersPage,
 } from '../features/admin';
 import {
+  DataFileChangelogPage,
   DataFilePage,
+  DataSourceChangelogPage,
   DataSourceFilesPage,
   DataSourceListPage,
 } from '../features/datasources';
 import {
+  BlockTemplateChangelogPage,
   BlockTemplateDetailPage,
   InfraBlockTemplatesPage,
+  InfraChangelogPage,
   InfraCreatePage,
   InfraListPage,
   InfraOverviewPage,
@@ -23,7 +29,9 @@ import {
   InfraProviderTypesPage,
   InfraSettingsPage,
   InfraScopesPage,
+  ProviderChangelogPage,
   ProviderDetailPage,
+  ProviderTypeChangelogPage,
   ProviderTypeDetailPage,
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
@@ -32,6 +40,7 @@ import { LDAPSettingsPage } from '../features/settings/settings-page';
 import {
   HomePage,
   ScopeBlocksPage,
+  ScopeChangelogPage,
   ScopeDiffRedirect,
   ScopeListPage,
   ScopeSettingsPage,
@@ -66,8 +75,11 @@ export const router = createBrowserRouter([
       },
       { path: 'scopes/:scopeId/state', element: <ScopeStatePage /> },
       { path: 'scopes/:scopeId/settings', element: <ScopeSettingsPage /> },
+      { path: 'scopes/:scopeId/changelog', element: <ScopeChangelogPage /> },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:jobId', element: <JobDetailPage /> },
+      { path: 'audit', element: <AuditPage /> },
+      { path: 'audit/:entryId', element: <AuditEntryDetailPage /> },
       { path: 'infras', element: <InfraListPage /> },
       { path: 'infras/new', element: <InfraCreatePage /> },
       {
@@ -86,6 +98,7 @@ export const router = createBrowserRouter([
       },
       { path: 'infras/:infraId/providers', element: <InfraProvidersPage /> },
       { path: 'infras/:infraId/settings', element: <InfraSettingsPage /> },
+      { path: 'infras/:infraId/changelog', element: <InfraChangelogPage /> },
       {
         path: 'block-templates/:blockTemplateId',
         element: <BlockTemplateDetailPage />,
@@ -95,16 +108,34 @@ export const router = createBrowserRouter([
         element: <ProviderTypeDetailPage />,
       },
       { path: 'providers/:providerId', element: <ProviderDetailPage /> },
+      {
+        path: 'block-templates/:blockTemplateId/changelog',
+        element: <BlockTemplateChangelogPage />,
+      },
+      {
+        path: 'provider-types/:providerTypeId/changelog',
+        element: <ProviderTypeChangelogPage />,
+      },
+      {
+        path: 'providers/:providerId/changelog',
+        element: <ProviderChangelogPage />,
+      },
       { path: 'datasources', element: <DataSourceListPage /> },
       {
         path: 'datasources/:dataSourceId/files',
         element: <DataSourceFilesPage />,
       },
+      {
+        path: 'datasources/:dataSourceId/changelog',
+        element: <DataSourceChangelogPage />,
+      },
       { path: 'files/:fileId', element: <DataFilePage /> },
+      { path: 'files/:fileId/changelog', element: <DataFileChangelogPage /> },
       { path: 'admin/users', element: <UsersPage /> },
       { path: 'admin/users/:userId', element: <UserDetailPage /> },
       { path: 'admin/teams', element: <TeamsPage /> },
       { path: 'admin/teams/:teamId', element: <TeamDetailPage /> },
+      { path: 'admin/teams/:teamId/changelog', element: <TeamChangelogPage /> },
       {
         path: '*',
         element: (

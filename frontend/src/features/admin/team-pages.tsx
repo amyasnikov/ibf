@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Database, Pencil, Plus, ShieldPlus, Trash2 } from 'lucide-react';
 import {
@@ -30,6 +30,7 @@ import {
   type TableColumn,
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
+import { ChangelogPanel, ChangelogTabs } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   addTeamMembers,
@@ -326,6 +327,99 @@ export function TeamsPage() {
   );
 }
 
+const TEAM_CHANGELOG_DENIED = 'Only team members can read the changelog';
+
+function TeamHeader({
+  team,
+  member,
+  actions,
+}: {
+  team: Team;
+  member: boolean;
+  actions?: ReactNode;
+}) {
+  const id = team.id!;
+  return (
+    <>
+      <PageHeader
+        actions={actions}
+        breadcrumbs={[
+          { label: 'Admin' },
+          { label: 'Teams', to: '/admin/teams' },
+          { label: team.short_name ?? `#${id}` },
+        ]}
+        metadata={
+          <span>
+            Created {formatDate(team.created_at)} · Updated{' '}
+            {formatDate(team.updated_at)}
+          </span>
+        }
+        title={team.short_name ?? `Team #${id}`}
+      />
+      <ChangelogTabs
+        canRead={member}
+        deniedReason={TEAM_CHANGELOG_DENIED}
+        entityLabel="Team"
+        entityTo={`/admin/teams/${id}`}
+      />
+    </>
+  );
+}
+
+function useIsTeamMember(id: number): boolean {
+  const currentUser = useCurrentUser();
+  return (
+    currentUser.data?.is_superuser === true ||
+    Boolean(currentUser.data?.teams?.some((membership) => membership.id === id))
+  );
+}
+
+export function TeamChangelogPage() {
+  const id = positiveInt(useParams().teamId ?? null, 0);
+  const member = useIsTeamMember(id);
+  const team = useQuery({
+    queryKey: teamKeys.detail(id),
+    queryFn: () => getTeam(id),
+    enabled: id > 0,
+  });
+
+  if (id <= 0) {
+    return <InvalidAdminEntity backTo="/admin/teams" entity="team" />;
+  }
+  if (team.isPending || team.error || !team.data) {
+    return (
+      <>
+        <PageHeader title={`Team #${id}`} />
+        <PageContent>
+          {team.isPending ? (
+            <p className="text-sm text-slate-600" role="status">
+              Loading team…
+            </p>
+          ) : (
+            <ApiErrorBanner
+              error={team.error ?? new Error('Team data is unavailable.')}
+              onRetry={() => void team.refetch()}
+            />
+          )}
+        </PageContent>
+      </>
+    );
+  }
+  return (
+    <>
+      <TeamHeader member={member} team={team.data} />
+      <PageContent>
+        <ChangelogPanel
+          backLabel={`${team.data.short_name ?? `Team #${id}`} changelog`}
+          canRead={member}
+          deniedReason={TEAM_CHANGELOG_DENIED}
+          source={{ kind: 'team', id }}
+        />
+      </PageContent>
+    </>
+  );
+}
+
 export function TeamDetailPage() {
   const params = useParams();
   const navigate = useNavigate();
@@ -333,6 +427,7 @@ export function TeamDetailPage() {
   const currentUser = useCurrentUser();
   const superuser = currentUser.data?.is_superuser === true;
   const id = positiveInt(params.teamId ?? null, 0);
+  const member = useIsTeamMember(id);
   const [editing, setEditing] = useState(false);
   const [shortName, setShortName] = useState('');
   const [fullName, setFullName] = useState('');
@@ -418,11 +513,6 @@ export function TeamDetailPage() {
     'allow_create_infra',
   );
   const item = team.data;
-  const canViewDataSources =
-    superuser ||
-    Boolean(
-      currentUser.data?.teams?.some((membership) => membership.id === id),
-    );
   const memberItems = members.data ?? [];
   const memberIDs = new Set(memberItems.map((member) => member.id));
 
@@ -510,7 +600,7 @@ export function TeamDetailPage() {
 
   return (
     <>
-      <PageHeader
+      <TeamHeader
         actions={
           <button
             className="icn-button-danger"
@@ -525,18 +615,8 @@ export function TeamDetailPage() {
             Delete
           </button>
         }
-        breadcrumbs={[
-          { label: 'Admin' },
-          { label: 'Teams', to: '/admin/teams' },
-          { label: item.short_name ?? `#${id}` },
-        ]}
-        metadata={
-          <span>
-            Created {formatDate(item.created_at)} · Updated{' '}
-            {formatDate(item.updated_at)}
-          </span>
-        }
-        title={item.short_name ?? `Team #${id}`}
+        member={member}
+        team={item}
       />
       <PageContent>
         {!superuser ? (
@@ -778,7 +858,7 @@ export function TeamDetailPage() {
         </Panel>
         <Panel
           actions={
-            canViewDataSources ? (
+            member ? (
               <Link
                 className="icn-button-secondary"
                 to={`/datasources?team=${id}`}

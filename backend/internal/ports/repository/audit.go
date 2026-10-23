@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/audit"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
 type AuditRepository interface {
@@ -19,4 +20,17 @@ func WithAuditScope(scopeID int64) QueryOption {
 
 func WithAuditTeam(teamID int64) QueryOption {
 	return WithEqFilter("context_team", teamID)
+}
+
+// AuditObject identifies an audited object by its entity type and ID.
+type AuditObject struct {
+	EntityType meta.EntityType
+	ID         int64
+}
+
+// WithAuditObjects matches entries whose object is any of the given objects.
+func WithAuditObjects(objects []AuditObject) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.ComplexFilters.AuditObjects = objects
+	}
 }

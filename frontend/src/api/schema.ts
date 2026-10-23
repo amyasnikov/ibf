@@ -174,6 +174,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auditentries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audit entries */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Metadata search */
+                    q?: string;
+                    /** @description Sort field: id or created_at, prefixed with - for descending */
+                    sort?: string;
+                    /** @description Object entity type */
+                    object_type?: string;
+                    /** @description Object ID */
+                    object?: number;
+                    /** @description Scope ID the entry context is or belongs to */
+                    context_scope?: number;
+                    /** @description Infra ID the entry context is or belongs to */
+                    context_infra?: number;
+                    /** @description Team ID the entry context is or belongs to */
+                    context_team?: number;
+                    /** @description Actor user ID */
+                    actor?: number;
+                    /** @description Action: create, update, delete, execute */
+                    action?: string;
+                    /** @description Workflow name */
+                    workflow?: string;
+                    /** @description Job ID */
+                    job?: number;
+                    /** @description Created at or after this RFC 3339 timestamp */
+                    created_after?: string;
+                    /** @description Created at or before this RFC 3339 timestamp */
+                    created_before?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.AuditListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auditentries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get audit entry */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Audit entry ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.AuditEntryResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/{id}": {
         parameters: {
             query?: never;
@@ -2607,6 +2729,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scopes/{id}/auditentries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scope audit entries */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Metadata search */
+                    q?: string;
+                    /** @description Sort field: id or created_at, prefixed with - for descending */
+                    sort?: string;
+                    /** @description Object entity type */
+                    object_type?: string;
+                    /** @description Object ID */
+                    object?: number;
+                    /** @description Actor user ID */
+                    actor?: number;
+                    /** @description Action: create, update, delete, execute */
+                    action?: string;
+                    /** @description Workflow name */
+                    workflow?: string;
+                    /** @description Job ID */
+                    job?: number;
+                    /** @description Created at or after this RFC 3339 timestamp */
+                    created_after?: string;
+                    /** @description Created at or before this RFC 3339 timestamp */
+                    created_before?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Scope ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.AuditListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scopes/{id}/blocks": {
         parameters: {
             query?: never;
@@ -3766,6 +3960,21 @@ export interface components {
             last_page?: boolean;
             total?: number;
         };
+        "api_rest.AuditEntryResponse": {
+            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
+            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            created_at?: string;
+            diff?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Diff"];
+            id?: number;
+            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
+            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+        };
+        "api_rest.AuditListResponse": {
+            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.BriefEntry"][];
+            last_page?: boolean;
+            total?: number;
+        };
         "api_rest.BlockListResponse": {
             items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockBrief"][];
             last_page?: boolean;
@@ -3854,6 +4063,35 @@ export interface components {
             total?: number;
         };
         /** @enum {string} */
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction": "create" | "update" | "delete" | "execute";
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.BriefEntry": {
+            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
+            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            created_at?: string;
+            id?: number;
+            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
+            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+        };
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.Change": {
+            /** @description null for add */
+            old?: unknown;
+            /** @enum {string} */
+            op?: "add" | "remove" | "replace";
+            path?: string;
+            /** @description null for remove */
+            value?: unknown;
+        };
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.Diff": {
+            changes?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Change"][];
+            secret_changes?: string[];
+        };
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.Job": {
+            arguments?: Record<string, never>;
+            id?: number;
+            workflow?: string;
+        };
+        /** @enum {string} */
         "github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus": "new" | "applied" | "changed";
         "github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewEntity": {
             entity?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
@@ -3866,6 +4104,11 @@ export interface components {
         };
         "github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewTarget": {
             entity?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
+            id?: number;
+            name?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink": {
+            entity_type?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
             id?: number;
             name?: string;
         };

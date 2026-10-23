@@ -39,7 +39,13 @@ import {
   type ProviderTypeUpdate,
   type ProviderUpdate,
 } from './api';
-import { InfraChrome, RequiredMark, RouteError, RouteLoading } from './shared';
+import {
+  EntityChangelogTabs,
+  InfraChrome,
+  RequiredMark,
+  RouteError,
+  RouteLoading,
+} from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
 import {
   ProviderValuesForm,
@@ -452,6 +458,11 @@ export function ProviderTypeDetailPage() {
         ]}
         metadata={`Created ${formatDate(item.created_at)} · Updated ${formatDate(item.updated_at)}`}
         title={item.name ?? `Provider Type #${item.id}`}
+      />
+      <EntityChangelogTabs
+        base={`/provider-types/${item.id}`}
+        entityLabel="Provider Type"
+        owner={owner}
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
@@ -998,6 +1009,11 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
         ]}
         metadata={`Created ${formatDate(provider.created_at)} · Updated ${formatDate(provider.updated_at)}`}
         title={provider.name ?? `Provider #${provider.id}`}
+      />
+      <EntityChangelogTabs
+        base={`/providers/${provider.id}`}
+        entityLabel="Provider"
+        owner={owner}
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}

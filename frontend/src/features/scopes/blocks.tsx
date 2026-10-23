@@ -53,6 +53,7 @@ import {
   updateBlock,
 } from './api';
 import { ImportBlocksButton } from './block-import-dialog';
+import { BlockChangelog } from '../audit';
 import { DiffApplyButton } from './diff-apply-dialog';
 import { BlockFilterFields } from './block-filter-fields';
 import {
@@ -764,6 +765,7 @@ function BlockFormDialog({
 }) {
   const queryClient = useQueryClient();
   const [readOnly, setReadOnly] = useState(initialReadOnly);
+  const [tab, setTab] = useState<'block' | 'changelog'>('block');
   const [templateId, setTemplateId] = useState<number | undefined>(
     block?.block_template?.id,
   );
@@ -831,14 +833,64 @@ function BlockFormDialog({
 
   return (
     <Modal
-      description="Fields are generated from the selected Block Template."
       onClose={onClose}
       open
       title={
         readOnly ? block?.name || 'Block' : block ? 'Edit Block' : 'Add Block'
       }
     >
-      <form onSubmit={submit}>
+      {block?.id ? (
+        <div
+          aria-label="Block sections"
+          className="flex gap-1 border-b border-slate-200 px-5"
+          role="tablist"
+        >
+          {(['block', 'changelog'] as const).map((item) => (
+            <button
+              aria-controls={`block-${item}-panel`}
+              aria-selected={tab === item}
+              className={`border-b-2 px-3 py-3 text-sm font-medium capitalize transition ${
+                tab === item
+                  ? 'border-blue-600 text-blue-700'
+                  : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
+              }`}
+              id={`block-${item}-tab`}
+              key={item}
+              onClick={() => setTab(item)}
+              role="tab"
+              type="button"
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {block?.id && tab === 'changelog' ? (
+        <div
+          aria-labelledby="block-changelog-tab"
+          id="block-changelog-panel"
+          role="tabpanel"
+        >
+          <BlockChangelog blockId={block.id} scopeId={scopeId} />
+          <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+            <button
+              className="icn-button-secondary"
+              onClick={onClose}
+              type="button"
+            >
+              Close
+            </button>
+          </footer>
+        </div>
+      ) : null}
+      {/* Hidden rather than unmounted so unsaved edits survive tab switches. */}
+      <form
+        aria-labelledby={block?.id ? 'block-block-tab' : undefined}
+        hidden={tab !== 'block'}
+        id="block-block-panel"
+        onSubmit={submit}
+        role={block?.id ? 'tabpanel' : undefined}
+      >
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           {save.error ? <FormErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
@@ -1089,12 +1141,7 @@ function BlockDetailDialog({
 
   if (block.isPending) {
     return (
-      <Modal
-        description="Fields are generated from the selected Block Template."
-        onClose={onClose}
-        open
-        title="Block"
-      >
+      <Modal onClose={onClose} open title="Block">
         <p className="p-5 text-sm text-slate-600" role="status">
           Loading Block…
         </p>
@@ -1104,12 +1151,7 @@ function BlockDetailDialog({
 
   if (block.error) {
     return (
-      <Modal
-        description="Fields are generated from the selected Block Template."
-        onClose={onClose}
-        open
-        title="Block"
-      >
+      <Modal onClose={onClose} open title="Block">
         <div className="p-5">
           <ApiErrorBanner
             error={block.error}

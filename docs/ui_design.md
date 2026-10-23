@@ -65,6 +65,7 @@ Provide
 
 Audit
   Jobs
+  Audit Log (superusers)
 
 Admin
   Users
@@ -139,6 +140,7 @@ stable and implementation-ready.
 | `/scopes/:scopeId/blocks` | Scope blocks |
 | `/scopes/:scopeId/state` | Scope state YAML/JSON |
 | `/scopes/:scopeId/settings` | Scope metadata and grant settings |
+| `/scopes/:scopeId/changelog` | Scope audit entries |
 | `/infras` | Infra list |
 | `/infras/new` | Create infra |
 | `/infras/:infraId/overview` | Infra overview and setup checklist |
@@ -147,14 +149,23 @@ stable and implementation-ready.
 | `/infras/:infraId/provider-types` | Infra provider types |
 | `/infras/:infraId/providers` | Infra providers |
 | `/infras/:infraId/settings` | Infra settings |
+| `/infras/:infraId/changelog` | Infra audit entries |
+| `/block-templates/:id/changelog` | Block template audit entries |
+| `/provider-types/:id/changelog` | Provider type audit entries |
+| `/providers/:id/changelog` | Provider audit entries |
 | `/block-templates/:blockTemplateId` | Block template detail |
 | `/provider-types/:providerTypeId` | Provider type detail |
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
 | `/datasources/:dataSourceId/files` | Data source files |
+| `/datasources/:dataSourceId/changelog` | Data source audit entries |
 | `/files/:fileId` | Data file editor |
+| `/files/:fileId/changelog` | Data file audit entries |
 | `/jobs` | Job audit list |
 | `/jobs/:jobId` | Job detail with separate output and logs tabs |
+| `/admin/teams/:teamId/changelog` | Team audit entries |
+| `/audit` | Global audit log (superusers) |
+| `/audit/:entryId` | Audit entry detail with change diff |
 | `/admin/users` | User list |
 | `/admin/users/:userId` | User detail |
 | `/admin/teams` | Team list |
@@ -538,6 +549,7 @@ Infra detail uses tabs:
 - Provider Types
 - Providers
 - Settings
+- Changelog (infra owner team and superusers)
 
 Routes:
 
@@ -546,6 +558,7 @@ Routes:
 - `/infras/:infraId/provider-types`
 - `/infras/:infraId/providers`
 - `/infras/:infraId/settings`
+- `/infras/:infraId/changelog`
 
 Use the same list/detail patterns as top-level screens. Creation forms stay in
 the tab context and navigate to the created entity or refresh the tab list.
@@ -922,6 +935,145 @@ Logs:
 - Levels: `info`, `warning`, `error`.
 - Show `extra` as collapsible YAML/JSON, YAML by default.
 
+## Audit Log
+
+### Audit Entry List
+
+Route: `/audit`
+
+API: `GET /api/v1/auditentries`
+
+- Superusers only. The sidebar hides the item for other users and the page shows a restriction notice.
+- Columns: ID (links to the detail), Time, Action badge, Object (type and link), Context (type and link),
+  Actor, and Job (workflow and link) for workflow entries.
+- Sort by `id`, `created_at`, or `action`; the default is `-created_at`.
+- Search maps to `q`. The Filters modal edits search, actions, object types and workflows (multi-select
+  dropdowns), actors, job IDs, a created-after/created-before range, and the context team, infra, or scope. The
+  Filters button shows the number of active filter parameters.
+- Applied search and filters show as chips under the search bar, one per filter with all its values (actor and
+  context filters show names). The chip's X removes that filter and "Clear all" (shown for two or more chips)
+  removes all of them, including the search, without opening the modal. Both reset the page.
+- Date fields use the shared English calendar rather than native date inputs, which follow the browser
+  language. They take local `YYYY-MM-DD HH:mm` in 24-hour time; a date alone means 00:00 for "after" and
+  23:59 for "before".
+- Filters use the API parameter names in the URL, repeated for multiple values (`?action=create&action=delete`).
+  Search, filters, sorting, page, and size are URL-backed; lists default to 50 rows.
+- The list panel takes a source (global, scope, or team) so scope and team audit views reuse it. Context
+  filters apply only to the global source.
+
+### Scope Changelog
+
+Route: `/scopes/:scopeId/changelog`, the Changelog tab of a scope.
+
+API: `GET /api/v1/scopes/:id/auditentries`
+
+- Uses the audit list panel with the scope source. The tab is disabled for roles that cannot read the
+  scope's Blocks, matching the API's block-list permissions.
+- The list holds block changes and the scope's planned-apply and import runs. Context is always the scope,
+  so the Context column and context filters are hidden. The object type filter is hidden because the action
+  filter already separates block changes from `execute` runs. Workflows offer only `apply_planned` and
+  `do_import`.
+- Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Infra Entity Changelogs
+
+Block template, provider type, and provider detail pages have two tabs: the entity (named after it, for example
+"Provider") and Changelog.
+
+Routes: `/block-templates/:id/changelog`, `/provider-types/:id/changelog`, `/providers/:id/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?object=<entity_type>:<id>`, where the team is the infra's owner team and
+the entity type is `block_template`, `provider_type`, or `provider`.
+
+- Uses the audit list panel with the object source, like the block changelog: Object and context are always the
+  entity and its infra, so those columns are hidden, and there is no search or filters. The list only sorts and
+  pages, with sorting and paging in the URL.
+- Provider type lists also hold `execute` entries of manual schema syncs, so they show the Job column.
+- The tab is disabled for users outside the infra owner team, and the route shows a restriction notice; superusers
+  have access. Opening an entry keeps the changelog as the detail page's breadcrumb parent.
+
+### Data Source Changelog
+
+Data source pages have two tabs: Files and Changelog.
+
+Route: `/datasources/:dataSourceId/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?context_datasource=:dataSourceId`, where the team is the data source's
+owning team.
+
+- Uses the audit list panel with the data source source. The list holds the data source's own changes, its manual
+  data file changes, and its sync runs.
+- Context is always the data source, so the Context column and context filters are hidden. Object types offer
+  `data_source` and `data_file`. The workflow filter is hidden because the `execute` action already selects sync
+  runs; the Job column and job filter stay.
+- The tab is disabled for users outside the owning team, and the route shows a restriction notice; superusers have
+  access. Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Data File Changelog
+
+Data file pages of local data sources have two tabs: File and Changelog. Git file pages have no tabs, because Git
+files change only through syncs, which the data source changelog records; their changelog route shows a notice.
+
+Route: `/files/:fileId/changelog`.
+
+API: `GET /api/v1/teams/:teamId/auditentries?object=data_file:<id>`, where the team is the data source's owning team.
+
+- Uses the audit list panel with the object source, like infra entity changelogs: Object and context are fixed, so
+  those columns are hidden, and there is no search or filters. The list only sorts and pages.
+- Access matches the data source changelog.
+
+### Infra Changelog
+
+Route: `/infras/:infraId/changelog`, the Changelog tab of an infra.
+
+API: `GET /api/v1/teams/:teamId/auditentries?context_infra=:infraId`, where the team is the infra's owner team.
+
+- Uses the audit list panel with the infra source. The tab is disabled for users outside the owner team, and the
+  route shows a restriction notice, matching the team route's permission. Superusers have access.
+- The list holds entries whose context is the infra or belongs to it: the infra, its scopes, blocks, block
+  templates, providers, and provider types, plus planned-apply, import, and provider type schema sync runs.
+- All columns stay: the Context column tells infra-level entries from scope-level ones. Object types offer those
+  entities only, and workflows offer `apply_planned`, `do_import`, and `provider_type_schema_sync`. The context
+  filters are hidden because the route fixes the context infra.
+- Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
+
+### Block Changelog
+
+The block detail dialog has Block and Changelog tabs; the dialog for a new block has no tabs.
+
+API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
+
+- Columns: ID, Time, Action, and Actor. Object, context, and job are always the same block, its scope, and
+  none, so those columns are hidden.
+- There is no search or filters; the list only sorts and pages. Sorting and paging stay in the dialog's
+  local state, so they never change the page URL and survive switching tabs while the dialog is open. Pages
+  hold 25 entries, with no page-size control.
+- The dialog caps the list's height. Only the rows scroll, under a sticky column header; pagination stays in
+  view. An opened entry likewise keeps its "Back to changelog" bar in view.
+- Selecting an entry ID shows its diff inside the tab with a "Back to changelog" button that returns to the
+  same list view. The user never leaves the dialog.
+- The Block tab's form stays mounted while the Changelog tab is shown, so unsaved edits are kept.
+
+### Audit Entry Detail
+
+Route: `/audit/:entryId`
+
+API: `GET /api/v1/auditentries/:id`
+
+- Readable by any user the API allows; errors such as 403 and 404 show the API error banner.
+- The breadcrumb returns to the list the entry was opened from, or to the Audit Log otherwise.
+- The title summarizes the action and object, for example "Updated block web".
+- Summary: time, action, actor, object, context, and job.
+- `execute` entries show the job arguments as read-only YAML/JSON.
+- Other entries show changes as GitHub-style hunks, one per change. The header is the path below the changed
+  entity, such as `values/region`. Removed lines are red with `-`, added lines are green with `+`. Values are
+  pretty-printed JSON with sorted keys.
+  - Object and array replaces show a line diff. Unchanged runs more than three lines from a change collapse
+    behind a "Show N unchanged lines" toggle.
+  - Create and delete entries show the full snapshot as a single all-added or all-removed hunk.
+  - Entities removed with a delete appear under "Also deleted".
+  - Secret changes list the path with "value changed (hidden)"; secret values are never shown.
+
 ## API Tokens
 
 Routes: `/api-tokens` for personal tokens and `/admin/api-tokens` for superuser administration.
@@ -998,7 +1150,7 @@ List columns:
 
 ### Team Detail
 
-Route: `/admin/teams/:teamId`
+Routes: `/admin/teams/:teamId` (Team tab) and `/admin/teams/:teamId/changelog` (Changelog tab).
 
 API:
 
@@ -1006,6 +1158,7 @@ API:
 - `GET /api/v1/teams/:id/members`
 - `POST /api/v1/teams/:id/members`
 - `DELETE /api/v1/teams/:id/members`
+- `GET /api/v1/teams/:id/auditentries` (Changelog tab)
 
 Sections:
 
@@ -1020,6 +1173,12 @@ Team short names are submitted as entered; validation is handled by the backend.
 Team creation and editing highlight invalid fields and show API field errors beneath their controls.
 Team creation and editing include an "Allow creating infra" checkbox, unchecked by default for new teams.
 Team details show its current value. Superusers can create infra regardless of this flag.
+
+The Changelog tab uses the audit list panel with the team source: every entry whose context is the team or belongs
+to it (its infras, scopes, blocks, data sources, and so on). All columns, object types, and workflows stay; the
+context filters are hidden because the route fixes the team. The tab is disabled for users outside the team, and
+the route shows a restriction notice; superusers have access. Opening an entry keeps the changelog, with its
+filters, as the detail page's breadcrumb parent.
 
 ## Visual System
 

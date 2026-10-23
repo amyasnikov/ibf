@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
 )
@@ -122,12 +123,14 @@ func TestQSetPaginationAndFalseFilter(t *testing.T) {
 
 func TestAuditQSetContextFilters(t *testing.T) {
 	spec := querySpec(t, &AuditQSet{}, map[string]any{
-		"context_scope": 5, "context_infra": 6, "context_team": 7, "context": 8, "context_type": "infra",
+		"context_scope": 5, "context_infra": 6, "context_team": 7, "context_datasource": 9, "context": 8,
+		"context_type": "infra",
 	})
 	want := []repository.Filter{
 		{Field: "context_scope", Op: repository.OpEq, Value: int64(5)},
 		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
 		{Field: "context_team", Op: repository.OpEq, Value: int64(7)},
+		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
 	}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
@@ -166,9 +169,26 @@ func TestAuditQSetMultiValueFilters(t *testing.T) {
 	}
 }
 
+func TestAuditQSetObjectFilter(t *testing.T) {
+	for _, qset := range []repository.QueryOptionSet{&AuditQSet{}, &ScopeAuditQSet{}, &TeamAuditQSet{}} {
+		spec := querySpec(t, qset, map[string]any{"object": []any{"data_source:10", "infra:20"}})
+		want := []repository.AuditObject{
+			{EntityType: meta.EntityTypeDataSource, ID: 10},
+			{EntityType: meta.EntityTypeInfra, ID: 20},
+		}
+		if !reflect.DeepEqual(spec.ComplexFilters.AuditObjects, want) {
+			t.Fatalf("objects: got %#v, want %#v", spec.ComplexFilters.AuditObjects, want)
+		}
+		if len(spec.Filters) != 0 {
+			t.Fatalf("object must not add plain filters: got %#v", spec.Filters)
+		}
+	}
+}
+
 func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	spec := querySpec(t, &ScopeAuditQSet{}, map[string]any{
-		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7, "actor": 3,
+		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
+		"context_datasource": 9, "actor": 3,
 	})
 	want := []repository.Filter{{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}}}
 	if !reflect.DeepEqual(spec.Filters, want) {
@@ -182,11 +202,17 @@ func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	}
 }
 
-func TestTeamAuditQSetOmitsContextFilters(t *testing.T) {
+func TestTeamAuditQSetOmitsTeamContextFilter(t *testing.T) {
 	spec := querySpec(t, &TeamAuditQSet{}, map[string]any{
-		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7, "actor": 3,
+		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
+		"context_datasource": 9, "actor": 3,
 	})
-	want := []repository.Filter{{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}}}
+	want := []repository.Filter{
+		{Field: "actor_id", Op: repository.OpIn, Value: []int64{3}},
+		{Field: "context_scope", Op: repository.OpEq, Value: int64(5)},
+		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
+		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
+	}
 	if !reflect.DeepEqual(spec.Filters, want) {
 		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
 	}
@@ -266,6 +292,10 @@ func TestQSetRejectsInvalidParams(t *testing.T) {
 		{"number", &InfraScopeQSet{}, map[string]any{"infra": "bad"}},
 		{"boolean", &UserQSet{}, map[string]any{"is_superuser": "bad"}},
 		{"timestamp", &AuditQSet{}, map[string]any{"created_before": "yesterday"}},
+		{"object without type", &AuditQSet{}, map[string]any{"object": "10"}},
+		{"object type", &ScopeAuditQSet{}, map[string]any{"object": "team:10"}},
+		{"object id", &TeamAuditQSet{}, map[string]any{"object": "infra:abc"}},
+		{"object zero id", &AuditQSet{}, map[string]any{"object": "infra:0"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.qset.Update(tt.values)

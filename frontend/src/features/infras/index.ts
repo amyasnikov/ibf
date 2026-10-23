@@ -1,4 +1,10 @@
 export {
+  BlockTemplateChangelogPage,
+  ProviderChangelogPage,
+  ProviderTypeChangelogPage,
+} from './changelog-pages';
+export {
+  InfraChangelogPage,
   InfraCreatePage,
   InfraListPage,
   InfraOverviewPage,

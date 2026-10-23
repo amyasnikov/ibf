@@ -415,3 +415,39 @@ it('applies repeated URL criteria to the blocks API', async () => {
     expect.anything(),
   );
 });
+
+it('switches the block detail dialog between the block and its changelog', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((path: string, init?: RequestInit) =>
+    path === '/api/v1/blocks/9'
+      ? Promise.resolve(
+          response({ id: 9, name: 'vm', block_template: { id: 5 } }),
+        )
+      : base(path, init),
+  );
+  await renderPanel('/scopes/12/blocks?block=9');
+  const tab = (label: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>('dialog [role="tab"]'),
+    ].find((item) => item.textContent === label);
+  await vi.waitFor(() => expect(tab('changelog')).toBeDefined());
+  const form = document.querySelector<HTMLFormElement>('dialog form')!;
+  expect(tab('block')?.getAttribute('aria-selected')).toBe('true');
+  expect(form.hidden).toBe(false);
+
+  await act(async () => tab('changelog')!.click());
+  expect(form.hidden).toBe(true);
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
+      expect.anything(),
+    ),
+  );
+  expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
+    '?block=9',
+  );
+
+  await act(async () => tab('block')!.click());
+  expect(form.hidden).toBe(false);
+  expect(document.querySelector('#block-changelog-panel')).toBeNull();
+});

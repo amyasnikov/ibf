@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { currentUserQueryKey } from '../../api/auth';
-import { TeamDetailPage, TeamsPage } from './team-pages';
+import { TeamChangelogPage, TeamDetailPage, TeamsPage } from './team-pages';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -42,6 +42,9 @@ beforeEach(() => {
       return Promise.resolve(Response.json({ message: 'Updated' }));
     }
     if (init?.method === 'POST') return Promise.resolve(Response.json({}));
+    if (path.includes('/auditentries')) {
+      return Promise.resolve(Response.json({ items: [], total: 0 }));
+    }
     if (path.endsWith('/members')) return Promise.resolve(Response.json([]));
     return Promise.resolve(
       Response.json(path === '/api/v1/teams/8' ? team : { items: [team] }),
@@ -68,6 +71,10 @@ async function render(path: string) {
           <Routes>
             <Route path="/admin/teams" element={<TeamsPage />} />
             <Route path="/admin/teams/:teamId" element={<TeamDetailPage />} />
+            <Route
+              path="/admin/teams/:teamId/changelog"
+              element={<TeamChangelogPage />}
+            />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -222,3 +229,34 @@ it.each([
     );
   },
 );
+
+it('lists team audit entries on the changelog tab', async () => {
+  await render('/admin/teams/8/changelog?action=create');
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/teams/8/auditentries?page=1&size=50&sort=-created_at&action=create',
+    expect.anything(),
+  );
+  const tab = (label: string) =>
+    Array.from(container.querySelectorAll('nav a')).find(
+      (item) => item.textContent === label,
+    )!;
+  expect(tab('Changelog').getAttribute('aria-current')).toBe('page');
+  expect(tab('Team').getAttribute('aria-current')).toBeNull();
+});
+
+it('hides the changelog from non-members', async () => {
+  client.setQueryData(currentUserQueryKey, {
+    id: 2,
+    is_superuser: false,
+    teams: [{ id: 3 }],
+  });
+  await render('/admin/teams/8/changelog');
+  expect(container.textContent).toContain(
+    'Only team members can read the changelog.',
+  );
+  expect(container.querySelector('[aria-disabled="true"]')).not.toBeNull();
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    expect.stringContaining('/auditentries'),
+    expect.anything(),
+  );
+});

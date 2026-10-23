@@ -53,14 +53,16 @@ func buildAuditSource() string {
 	COALESCE(` + objectNames.String() + `a.object_name) AS object_name,
 	CASE WHEN a.context_scope IS NOT NULL THEN 'infra_scope'
 		WHEN a.context_infra IS NOT NULL THEN 'infra'
+		WHEN a.context_datasource IS NOT NULL THEN 'data_source'
 		WHEN a.context_team IS NOT NULL THEN 'team' ELSE '' END AS context_type,
-	COALESCE(a.context_scope, a.context_infra, a.context_team, 0) AS context_id,
-	COALESCE(cs.name, ci.name, ct.short_name, a.context_name) AS context_name,
-	a.context_scope, a.context_infra, a.context_team,
+	COALESCE(a.context_scope, a.context_infra, a.context_datasource, a.context_team, 0) AS context_id,
+	COALESCE(cs.name, ci.name, cd.name, ct.short_name, a.context_name) AS context_name,
+	a.context_scope, a.context_infra, a.context_team, a.context_datasource,
 	a.action, a.job_name, a.job_id, a.details, a.owner_teams
 	FROM audit_entries a
 	LEFT JOIN infra_scopes cs ON cs.id = a.context_scope
 	LEFT JOIN infras ci ON ci.id = a.context_infra
+	LEFT JOIN data_sources cd ON cd.id = a.context_datasource
 	LEFT JOIN teams ct ON ct.id = a.context_team` + objectJoins.String() + `) AS a`
 }
 
@@ -69,12 +71,14 @@ const auditBriefColumns = `a.id, a.created_at, a.actor_id, a.actor_name,
 	a.context_type, a.context_id, a.context_name,
 	a.action, a.job_name, a.job_id`
 
-// auditContextLookups resolve a context to its scope, infra and team; a missing row yields NULLs.
+// auditContextLookups resolve a context to its scope, infra, team and data source; a missing row yields NULLs.
 var auditContextLookups = map[meta.EntityType]string{
-	meta.EntityTypeInfraScope: `SELECT s.id, i.id, i.team_id FROM infra_scopes s
+	meta.EntityTypeInfraScope: `SELECT s.id, i.id, i.team_id, NULL::bigint FROM infra_scopes s
 		JOIN infras i ON i.id = s.infra_id WHERE s.id = $12`,
-	meta.EntityTypeInfra: `SELECT NULL::bigint, i.id, i.team_id FROM infras i WHERE i.id = $12`,
-	meta.EntityTypeTeam:  `SELECT NULL::bigint, NULL::bigint, t.id FROM teams t WHERE t.id = $12`,
+	meta.EntityTypeInfra: `SELECT NULL::bigint, i.id, i.team_id, NULL::bigint FROM infras i WHERE i.id = $12`,
+	meta.EntityTypeTeam:  `SELECT NULL::bigint, NULL::bigint, t.id, NULL::bigint FROM teams t WHERE t.id = $12`,
+	meta.EntityTypeDataSource: `SELECT NULL::bigint, NULL::bigint, d.team_id, d.id
+		FROM data_sources d WHERE d.id = $12`,
 }
 
 func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
@@ -90,7 +94,7 @@ func (r *AuditRepository) Create(ctx context.Context, entry audit.Entry) error {
 	_, err = r.db.getExec().Exec(ctx, `INSERT INTO audit_entries
 		(actor_id, actor_name, object_type, object_id, object_name, context_name,
 		 action, job_name, job_id, details, owner_teams,
-		 context_scope, context_infra, context_team)
+		 context_scope, context_infra, context_team, context_datasource)
 		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, c.*
 		FROM (SELECT 1) one LEFT JOIN (`+contextLookup+`) c ON TRUE`,
 		entry.Actor.ID, entry.Actor.Name, entry.Object.EntityType, entry.Object.ID, entry.Object.Name,
@@ -103,6 +107,7 @@ func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(sm.Columns(psql.F("count", psql.Raw("*"))), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
+	applyAuditObjectsFilter(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -118,6 +123,7 @@ func (r *AuditRepository) GetList(
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
+	applyAuditObjectsFilter(q, spec)
 	applyOrder(q, spec.OrderBy, "-created_at", "a")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
@@ -142,6 +148,21 @@ func (r *AuditRepository) GetList(
 		PageSize: spec.PageSize,
 		Items:    items,
 	}, rows.Err()
+}
+
+func applyAuditObjectsFilter(q pgSelectQuery, spec repository.QuerySpec) {
+	objects := spec.ComplexFilters.AuditObjects
+	if len(objects) == 0 {
+		return
+	}
+	types := make([]string, len(objects))
+	ids := make([]int64, len(objects))
+	for i, object := range objects {
+		types[i], ids[i] = string(object.EntityType), object.ID
+	}
+	q.Apply(sm.Where(psql.Raw(
+		`(a.object_type, a.object_id) IN (SELECT * FROM unnest(?::varchar[], ?::bigint[]))`, types, ids,
+	)))
 }
 
 func (r *AuditRepository) GetByID(ctx context.Context, id int64) (audit.Entry, error) {

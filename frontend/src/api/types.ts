@@ -160,6 +160,25 @@ export type JobList = Omit<Schema<'api_rest.JobListResponse'>, 'items'> & {
   items?: JobBrief[];
 };
 
+type AuditJob = Omit<
+  Schema<'github_com_amyasnikov_infrabuf_internal_domain_audit.Job'>,
+  'arguments'
+> & { arguments?: unknown };
+export type AuditEntryBrief = Omit<
+  Schema<'github_com_amyasnikov_infrabuf_internal_domain_audit.BriefEntry'>,
+  'job'
+> & { job?: AuditJob };
+export type AuditChange =
+  Schema<'github_com_amyasnikov_infrabuf_internal_domain_audit.Change'>;
+export type AuditDiff =
+  Schema<'github_com_amyasnikov_infrabuf_internal_domain_audit.Diff'>;
+export type AuditEntry = Omit<Schema<'api_rest.AuditEntryResponse'>, 'job'> & {
+  job?: AuditJob;
+};
+export type AuditList = Omit<Schema<'api_rest.AuditListResponse'>, 'items'> & {
+  items?: AuditEntryBrief[];
+};
+
 export type ListResult<Item> = {
   items?: Item[];
   last_page?: boolean;
