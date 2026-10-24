@@ -1,5 +1,6 @@
 # To-do list
 
+* introduce block.outputs field
 * Block secrets still can be exposed through state and diff - it has to be addressed in a way 
 * check out SQL queries for checking permissions. Perhaps some indices are required.
 * auth hardening. Auth needs csrf protection; Password change does not revoke existing sessions
