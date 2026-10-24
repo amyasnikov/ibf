@@ -1,4 +1,5 @@
 import type {
+  BlockBrief,
   Infra,
   InfraBrief,
   Scope,
@@ -32,6 +33,10 @@ export function canOperate(role: ScopeRole): boolean {
 
 export function canManage(role: ScopeRole): boolean {
   return role === 'Owner' || role === 'Superuser';
+}
+
+export function canEditBlock(role: ScopeRole, block: BlockBrief): boolean {
+  return canOperate(role) && (!block.owner_managed || canManage(role));
 }
 
 export function roleTone(role: ScopeRole): StatusTone {

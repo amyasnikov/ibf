@@ -326,6 +326,7 @@ type BlockQSet struct {
 	Name            string  `form:"name"`
 	NameRegex       string  `form:"name__regex" field:"name" op:"regex"`
 	Status          string  `form:"status" binding:"omitempty,oneof=new applied changed"`
+	OwnerManaged    *bool   `form:"owner_managed"`
 	values          map[string][]string
 }
 

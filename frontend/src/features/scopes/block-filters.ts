@@ -4,6 +4,7 @@ export type BlockFilterDraft = {
   name: string;
   nameMode: 'is' | 'regex';
   status: string;
+  ownerManaged: string;
   values: { key: string; value: string }[];
 };
 
@@ -12,6 +13,7 @@ export const blockFilterKeys = [
   'name',
   'name__regex',
   'status',
+  'owner_managed',
 ] as const;
 
 export const emptyBlockFilter: BlockFilterDraft = {
@@ -20,6 +22,7 @@ export const emptyBlockFilter: BlockFilterDraft = {
   name: '',
   nameMode: 'is',
   status: '',
+  ownerManaged: '',
   values: [],
 };
 
@@ -44,6 +47,7 @@ export function blockFilterDraft(
     name: source.get('name__regex') ?? source.get('name') ?? '',
     nameMode: source.has('name__regex') ? 'regex' : 'is',
     status: source.get('status') ?? '',
+    ownerManaged: source.get('owner_managed') ?? '',
     values: [...source].flatMap(([key, value]) =>
       key.startsWith('values__') ? [{ key: key.slice(8), value }] : [],
     ),
@@ -58,6 +62,7 @@ export function blockFilterParams(draft: BlockFilterDraft): URLSearchParams {
   if (draft.name)
     result.set(draft.nameMode === 'regex' ? 'name__regex' : 'name', draft.name);
   if (draft.status) result.set('status', draft.status);
+  if (draft.ownerManaged) result.set('owner_managed', draft.ownerManaged);
   for (const { key, value } of draft.values) {
     if (key && value) result.append(`values__${key}`, value);
   }

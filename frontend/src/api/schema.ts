@@ -193,24 +193,26 @@ export interface paths {
                     q?: string;
                     /** @description Sort field: id or created_at, prefixed with - for descending */
                     sort?: string;
-                    /** @description Object entity type */
-                    object_type?: string;
-                    /** @description Object ID */
-                    object?: number;
+                    /** @description Object entity types, repeatable (OR) */
+                    object_type?: string[];
+                    /** @description Objects as <entity_type>:<id>, e.g. infra:20, repeatable (OR) */
+                    object?: string[];
                     /** @description Scope ID the entry context is or belongs to */
                     context_scope?: number;
                     /** @description Infra ID the entry context is or belongs to */
                     context_infra?: number;
                     /** @description Team ID the entry context is or belongs to */
                     context_team?: number;
-                    /** @description Actor user ID */
-                    actor?: number;
-                    /** @description Action: create, update, delete, execute */
-                    action?: string;
-                    /** @description Workflow name */
-                    workflow?: string;
-                    /** @description Job ID */
-                    job?: number;
+                    /** @description Data source ID of the entry context */
+                    context_datasource?: number;
+                    /** @description Actor user IDs, repeatable (OR) */
+                    actor?: number[];
+                    /** @description Actions: create, update, delete, execute, repeatable (OR) */
+                    action?: string[];
+                    /** @description Workflow names, repeatable (OR) */
+                    workflow?: string[];
+                    /** @description Job IDs, repeatable (OR) */
+                    job?: number[];
                     /** @description Created at or after this RFC 3339 timestamp */
                     created_after?: string;
                     /** @description Created at or before this RFC 3339 timestamp */
@@ -596,6 +598,8 @@ export interface paths {
                     name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
+                    /** @description Owner-managed filter */
+                    owner_managed?: boolean;
                 };
                 header?: never;
                 path: {
@@ -2748,18 +2752,18 @@ export interface paths {
                     q?: string;
                     /** @description Sort field: id or created_at, prefixed with - for descending */
                     sort?: string;
-                    /** @description Object entity type */
-                    object_type?: string;
-                    /** @description Object ID */
-                    object?: number;
-                    /** @description Actor user ID */
-                    actor?: number;
-                    /** @description Action: create, update, delete, execute */
-                    action?: string;
-                    /** @description Workflow name */
-                    workflow?: string;
-                    /** @description Job ID */
-                    job?: number;
+                    /** @description Object entity types, repeatable (OR) */
+                    object_type?: string[];
+                    /** @description Objects as <entity_type>:<id>, e.g. infra:20, repeatable (OR) */
+                    object?: string[];
+                    /** @description Actor user IDs, repeatable (OR) */
+                    actor?: number[];
+                    /** @description Actions: create, update, delete, execute, repeatable (OR) */
+                    action?: string[];
+                    /** @description Workflow names, repeatable (OR) */
+                    workflow?: string[];
+                    /** @description Job IDs, repeatable (OR) */
+                    job?: number[];
                     /** @description Created at or after this RFC 3339 timestamp */
                     created_after?: string;
                     /** @description Created at or before this RFC 3339 timestamp */
@@ -2832,6 +2836,8 @@ export interface paths {
                     name__regex?: string;
                     /** @description Status filter */
                     status?: "new" | "applied" | "changed";
+                    /** @description Owner-managed filter */
+                    owner_managed?: boolean;
                 };
                 header?: never;
                 path: {
@@ -3435,6 +3441,84 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/teams/{id}/auditentries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List team audit entries */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Metadata search */
+                    q?: string;
+                    /** @description Sort field: id or created_at, prefixed with - for descending */
+                    sort?: string;
+                    /** @description Object entity types, repeatable (OR) */
+                    object_type?: string[];
+                    /** @description Objects as <entity_type>:<id>, e.g. infra:20, repeatable (OR) */
+                    object?: string[];
+                    /** @description Scope ID the entry context is or belongs to */
+                    context_scope?: number;
+                    /** @description Infra ID the entry context is or belongs to */
+                    context_infra?: number;
+                    /** @description Data source ID of the entry context */
+                    context_datasource?: number;
+                    /** @description Actor user IDs, repeatable (OR) */
+                    actor?: number[];
+                    /** @description Actions: create, update, delete, execute, repeatable (OR) */
+                    action?: string[];
+                    /** @description Workflow names, repeatable (OR) */
+                    workflow?: string[];
+                    /** @description Job IDs, repeatable (OR) */
+                    job?: number[];
+                    /** @description Created at or after this RFC 3339 timestamp */
+                    created_after?: string;
+                    /** @description Created at or before this RFC 3339 timestamp */
+                    created_before?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Team ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.AuditListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/teams/{id}/datasources": {
@@ -4217,6 +4301,7 @@ export interface components {
             defined_secrets?: string[];
             id?: number;
             name?: string;
+            owner_managed?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
             updated_at?: string;
@@ -4229,6 +4314,7 @@ export interface components {
             created_at?: string;
             id?: number;
             name?: string;
+            owner_managed?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
             updated_at?: string;
@@ -4236,6 +4322,7 @@ export interface components {
         "github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest": {
             block_template: number;
             name: string;
+            owner_managed?: boolean;
             values: {
                 [key: string]: unknown;
             };

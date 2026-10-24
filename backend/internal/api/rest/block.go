@@ -34,6 +34,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Param name query string false "Name filter"
 // @Param name__regex query string false "Name regular expression"
 // @Param status query string false "Status filter" Enums(new, applied, changed)
+// @Param owner_managed query bool false "Owner-managed filter"
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
@@ -66,6 +67,7 @@ func (ctrl *BlockController) listByScope(r gin.IRouter) {
 // @Param name query string false "Name filter"
 // @Param name__regex query string false "Name regular expression"
 // @Param status query string false "Status filter" Enums(new, applied, changed)
+// @Param owner_managed query bool false "Owner-managed filter"
 // @Success 200 {object} BlockListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth

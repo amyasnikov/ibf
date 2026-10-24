@@ -22,6 +22,7 @@ import {
 import { ApiRequestError } from '../../api/client';
 import type { Scope } from '../../api/types';
 import type { ScopeJobController } from './job-controller';
+import type { ScopeRole } from './model';
 import { ScopeBlocksPanel } from './blocks';
 
 const apiMocks = vi.hoisted(() => ({
@@ -194,7 +195,11 @@ function setSelect(id: string, value: string) {
   });
 }
 
-async function renderScopeBlocks(job: ScopeJobController, scope: Scope) {
+async function renderScopeBlocks(
+  job: ScopeJobController,
+  scope: Scope,
+  role: ScopeRole = 'Owner',
+) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
@@ -202,7 +207,7 @@ async function renderScopeBlocks(job: ScopeJobController, scope: Scope) {
           future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
           initialEntries={['/scopes/3/blocks']}
         >
-          <ScopeBlocksPanel infraId={2} job={job} role="Owner" scope={scope} />
+          <ScopeBlocksPanel infraId={2} job={job} role={role} scope={scope} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -213,6 +218,108 @@ async function renderScopeBlocks(job: ScopeJobController, scope: Scope) {
 }
 
 describe('Block container fields', () => {
+  it.each(['Owner', 'Superuser', 'Customer'] as const)(
+    'creates a Block with the owner-managed flag for %s',
+    async (role) => {
+      await renderScopeBlocks(
+        { isActive: false } as ScopeJobController,
+        { id: 3 },
+        role,
+      );
+      act(() => {
+        [...container.querySelectorAll('button')]
+          .find((button) => button.textContent?.includes('Add Block'))!
+          .click();
+      });
+      const checkbox = document.querySelector<HTMLInputElement>(
+        '[role="dialog"] input[type="checkbox"]',
+      );
+      if (role === 'Customer') {
+        expect(checkbox).toBeNull();
+      } else {
+        expect(checkbox?.checked).toBe(false);
+        act(() => checkbox!.click());
+      }
+      act(() => {
+        [...document.querySelectorAll('button')]
+          .find((button) => button.textContent?.includes('Save Block'))!
+          .click();
+      });
+      await act(async () =>
+        vi.waitFor(() =>
+          expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+            name: '',
+            owner_managed: role !== 'Customer',
+            values: {},
+          }),
+        ),
+      );
+    },
+  );
+
+  it.each(['Owner', 'Superuser', 'Customer', 'Read-only'] as const)(
+    'shows owner-managed Blocks with the correct actions for %s',
+    async (role) => {
+      apiMocks.listBlocks.mockResolvedValue({
+        items: [{ id: 9, name: 'application', owner_managed: true }],
+        total: 1,
+        last_page: true,
+      });
+      apiMocks.getBlock.mockResolvedValue({
+        id: 9,
+        name: 'application',
+        owner_managed: true,
+        block_template: { id: 12 },
+        values: {},
+      });
+      apiMocks.getTemplate.mockResolvedValue({ form_fields: [] });
+      await renderScopeBlocks(
+        { isActive: false } as ScopeJobController,
+        { id: 3 },
+        role,
+      );
+      const editable = role === 'Owner' || role === 'Superuser';
+      expect(
+        container.querySelector<HTMLButtonElement>(
+          '[aria-label="Edit application"]',
+        )?.disabled,
+      ).toBe(!editable);
+      expect(
+        container.querySelector<HTMLButtonElement>(
+          '[aria-label="Delete application"]',
+        )?.disabled,
+      ).toBe(!editable);
+      expect(container.querySelector('tbody')?.textContent).toContain('Yes');
+      act(() =>
+        container.querySelector<HTMLButtonElement>('tbody button')!.click(),
+      );
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[role="dialog"] input[type="checkbox"]'),
+        ).not.toBeNull(),
+      );
+      const checkbox = document.querySelector<HTMLInputElement>(
+        '[role="dialog"] input[type="checkbox"]',
+      )!;
+      expect(checkbox.checked).toBe(true);
+      expect(checkbox.disabled).toBe(true);
+      const edit = [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] button',
+        ),
+      ].find((button) => button.textContent?.trim() === 'Edit');
+      expect(Boolean(edit)).toBe(editable);
+      if (editable) {
+        act(() => edit!.click());
+        expect(checkbox.disabled).toBe(true);
+      } else {
+        expect(
+          document.querySelector('[role="dialog"] button[type="submit"]'),
+        ).toBeNull();
+      }
+    },
+  );
+
   it('edits objects and repeatable scalar/object array items as JSON values', async () => {
     const job = {
       isActive: false,
@@ -457,6 +564,7 @@ describe('Block container fields', () => {
       vi.waitFor(() =>
         expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
           name: '',
+          owner_managed: false,
           values: {},
         }),
       ),

@@ -388,9 +388,10 @@ The flag is immutable and omitted from the update DTO; submitting it in a PATCH 
 Owner-managed blocks may reference only other owner-managed blocks in the same scope. This is validated
 on creation and update, including references introduced by template validators.
 Block lists accept `block_template=<id>`, repeated `block_template__in=<id>`,
-`name__regex=<expression>`, `saved_filter=<id>`, `q`, `page`, `size`, and `sort`. Scope block
-pickers combine the scope route with the template filter so a related-block
-search cannot return blocks from another template.
+`name__regex=<expression>`, `owner_managed=true|false`, `saved_filter=<id>`, `q`, `page`, `size`, and `sort`.
+Scope block pickers combine the scope route with the template filter so a related-block search cannot return
+blocks from another template.
+Omitting `owner_managed` includes both kinds of blocks. Saved block filters support the same flag.
 
 Block `values` preserve the submitted state. Unset optional and internal fields are stored and returned as
 `null`, even when their template field defines a default. Defaults are resolved only when generating IaC input.

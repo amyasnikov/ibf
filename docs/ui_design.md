@@ -187,8 +187,9 @@ Every list screen uses the same table pattern:
 "Preserve" means browser back/forward, reload, and shared URLs keep the same
 table view.
 
-On a scope's Blocks tab, an advanced filter dialog edits search, template, name, status, and block
-value criteria. An API-backed multi-choice dropdown selects templates using `block_template__in` for one or more IDs.
+On a scope's Blocks tab, an advanced filter dialog edits search, template, name, status,
+owner managed (Any/Yes/No), and block value criteria. An API-backed multi-choice dropdown selects templates using
+`block_template__in` for one or more IDs.
 The Name field has is and regex modifiers. Block Values has repeatable Field name and Field value rows.
 Saved filters appear as tabs above the list, ordered by weight and name, with All and an ad-hoc Custom view.
 The active saved tab shows a delete X and a settings icon for viewing or editing its filter; inactive tabs hide these
@@ -368,6 +369,7 @@ Columns:
 - Name
 - Status: `new`, `applied`, `changed`
 - Block Template
+- Owner managed: Yes (blue badge) or No (neutral badge), matching other boolean table columns
 
 Actions:
 
@@ -391,6 +393,9 @@ Block create/edit:
 - Values are generated from `form_fields`.
 - Save relies on backend validation and then reloads the block/scope data.
 - Secret fields show whether the saved value is defined without disclosing it.
+- Owners and superusers can check Owner managed when creating a block; it defaults to off.
+  The flag is visible and read-only afterward. Consumers can view owner-managed blocks; their Edit and Delete
+  actions are disabled.
 
 Generated field controls:
 

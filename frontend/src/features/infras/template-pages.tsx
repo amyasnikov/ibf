@@ -27,6 +27,7 @@ import {
   ServerTable,
 } from '../../components/server-table';
 import { StructuredEditor } from '../../components/structured-editor';
+import { StatusBadge } from '../../components/status-badge';
 import {
   createBlockTemplate,
   getDataSource,
@@ -824,6 +825,17 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
                     key: 'status',
                     label: 'Status',
                     render: (block) => block.status ?? '—',
+                  },
+                  {
+                    key: 'owner_managed',
+                    label: 'Owner managed',
+                    render: (block) => (
+                      <StatusBadge
+                        tone={block.owner_managed ? 'info' : 'neutral'}
+                      >
+                        {block.owner_managed ? 'Yes' : 'No'}
+                      </StatusBadge>
+                    ),
                   },
                 ]}
                 emptyTitle="No blocks use this template"

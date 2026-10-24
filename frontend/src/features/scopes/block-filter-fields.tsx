@@ -124,6 +124,19 @@ export function BlockFilterFields({
             <option value="changed">Changed</option>
           </select>
         </label>
+        <label className="block text-sm font-medium">
+          Owner managed
+          <select
+            className="icn-input mt-1 w-full"
+            disabled={readOnly}
+            onChange={(event) => set({ ownerManaged: event.target.value })}
+            value={draft.ownerManaged}
+          >
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
       </div>
       <section aria-labelledby="block-filter-values" className="space-y-3">
         <h3

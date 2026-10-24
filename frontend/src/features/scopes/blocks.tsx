@@ -72,6 +72,7 @@ import {
   blockValuesFor,
   canOperate,
   canManage,
+  canEditBlock,
   formFields,
   positiveInteger,
   sameBlockValues,
@@ -751,6 +752,7 @@ function newArrayItem(itemType: string): unknown {
 function BlockFormDialog({
   block,
   canEdit = true,
+  canOwn = false,
   infraId,
   initialReadOnly = false,
   onClose,
@@ -758,6 +760,7 @@ function BlockFormDialog({
 }: {
   block?: Block;
   canEdit?: boolean;
+  canOwn?: boolean;
   infraId: number;
   initialReadOnly?: boolean;
   onClose: () => void;
@@ -770,6 +773,9 @@ function BlockFormDialog({
     block?.block_template?.id,
   );
   const [name, setName] = useState(block?.name ?? '');
+  const [ownerManaged, setOwnerManaged] = useState(
+    block?.owner_managed ?? false,
+  );
   const [values, setValues] = useState<Record<string, unknown>>(
     block?.values ?? {},
   );
@@ -804,6 +810,7 @@ function BlockFormDialog({
       }
       const body: Partial<BlockCreate> = {
         name,
+        owner_managed: ownerManaged,
         ...(effectiveTemplateId === undefined
           ? {}
           : { block_template: effectiveTemplateId }),
@@ -954,6 +961,23 @@ function BlockFormDialog({
             />
             <FormFieldError id="block-template-error" message={templateError} />
           </label>
+          {block || canOwn ? (
+            <div className="pt-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  checked={ownerManaged}
+                  className="size-4 rounded border-slate-300"
+                  disabled={block !== undefined || fieldsDisabled}
+                  onChange={(event) => setOwnerManaged(event.target.checked)}
+                  type="checkbox"
+                />
+                Owner managed
+              </label>
+              <p className="mt-1 text-xs text-slate-500">
+                When enabled, only infra owners can edit or delete this Block
+              </p>
+            </div>
+          ) : null}
           {template.isPending && effectiveTemplateId ? (
             <p className="text-sm text-slate-600" role="status">
               Loading generated fields…
@@ -1121,6 +1145,7 @@ function BlockFormDialog({
 function BlockDetailDialog({
   blockId,
   canEdit,
+  canOwn,
   infraId,
   initialReadOnly = true,
   onClose,
@@ -1128,6 +1153,7 @@ function BlockDetailDialog({
 }: {
   blockId: number;
   canEdit: boolean;
+  canOwn: boolean;
   infraId: number;
   initialReadOnly?: boolean;
   onClose: () => void;
@@ -1162,12 +1188,13 @@ function BlockDetailDialog({
     );
   }
 
+  const editable = canEdit && (!block.data.owner_managed || canOwn);
   return (
     <BlockFormDialog
       block={block.data}
-      canEdit={canEdit}
+      canEdit={editable}
       infraId={infraId}
-      initialReadOnly={initialReadOnly}
+      initialReadOnly={initialReadOnly || !editable}
       onClose={onClose}
       scopeId={scopeId}
     />
@@ -1369,6 +1396,15 @@ export function ScopeBlocksPanel({
       ),
     },
     {
+      key: 'owner_managed',
+      label: 'Owner managed',
+      render: (block) => (
+        <StatusBadge tone={block.owner_managed ? 'info' : 'neutral'}>
+          {block.owner_managed ? 'Yes' : 'No'}
+        </StatusBadge>
+      ),
+    },
+    {
       key: 'actions',
       label: 'Actions',
       className: 'text-right',
@@ -1377,14 +1413,14 @@ export function ScopeBlocksPanel({
           <button
             aria-label={`Edit ${block.name}`}
             className="icn-button-secondary"
-            disabled={!permitted || job.isActive}
+            disabled={!canEditBlock(role, block) || job.isActive}
             onClick={() => openBlockEdit(block)}
             title={
-              permitted
+              canEditBlock(role, block)
                 ? job.isActive
                   ? 'A scope job is running'
                   : 'Edit Block'
-                : 'Your role cannot edit Blocks'
+                : 'Your role cannot edit this Block'
             }
             type="button"
           >
@@ -1393,14 +1429,14 @@ export function ScopeBlocksPanel({
           <button
             aria-label={`Delete ${block.name}`}
             className="icn-button-secondary text-red-700"
-            disabled={!permitted || job.isActive}
+            disabled={!canEditBlock(role, block) || job.isActive}
             onClick={() => setDeleting(block)}
             title={
-              permitted
+              canEditBlock(role, block)
                 ? job.isActive
                   ? 'A scope job is running'
                   : 'Delete Block'
-                : 'Your role cannot delete Blocks'
+                : 'Your role cannot delete this Block'
             }
             type="button"
           >
@@ -1605,6 +1641,7 @@ export function ScopeBlocksPanel({
       ) : null}
       {localDialog?.type === 'create' ? (
         <BlockFormDialog
+          canOwn={canManage(role)}
           infraId={infraId}
           onClose={closeBlockDialog}
           scopeId={scopeId}
@@ -1614,6 +1651,7 @@ export function ScopeBlocksPanel({
         <BlockDetailDialog
           blockId={localDialog.blockId}
           canEdit={permitted && !job.isActive}
+          canOwn={canManage(role)}
           infraId={infraId}
           initialReadOnly={false}
           onClose={closeBlockDialog}
@@ -1624,6 +1662,7 @@ export function ScopeBlocksPanel({
         <BlockDetailDialog
           blockId={detailBlockId}
           canEdit={permitted && !job.isActive}
+          canOwn={canManage(role)}
           infraId={infraId}
           onClose={closeBlockDialog}
           scopeId={scopeId}

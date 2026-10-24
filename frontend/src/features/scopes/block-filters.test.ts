@@ -9,6 +9,18 @@ import {
 } from './block-filters';
 
 describe('block filter URL conversion', () => {
+  it.each(['', 'true', 'false'])(
+    'round trips owner_managed=%s including saved filters',
+    (value) => {
+      const source = new URLSearchParams(value ? { owner_managed: value } : {});
+      const result = blockFilterParams(blockFilterDraft(blockCriteria(source)));
+      expect(result.toString()).toBe(source.toString());
+      expect(savedBlockParams(savedBlockFilters(result)).toString()).toBe(
+        source.toString(),
+      );
+    },
+  );
+
   it('round trips one or multiple templates and repeated values', () => {
     const single = blockFilterParams({
       ...blockFilterDraft(new URLSearchParams()),

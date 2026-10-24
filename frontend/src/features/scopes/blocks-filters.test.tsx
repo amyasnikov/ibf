@@ -169,7 +169,9 @@ it('selects a saved tab, then moves search edits to a shareable Custom view', as
 });
 
 it('edits and clears Search in the advanced filter popup', async () => {
-  await renderPanel('/scopes/12/blocks?q=prod&status=new&page=2');
+  await renderPanel(
+    '/scopes/12/blocks?q=prod&status=new&owner_managed=true&page=2',
+  );
   await act(async () => {
     [...container.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.includes('Filters'))
@@ -179,12 +181,20 @@ it('edits and clears Search in the advanced filter popup', async () => {
     ...document.querySelectorAll<HTMLInputElement>('dialog input'),
   ].find((input) => input.parentElement?.textContent?.includes('Search'))!;
   expect(search.value).toBe('prod');
+  const ownerManaged = [
+    ...document.querySelectorAll<HTMLSelectElement>('dialog select'),
+  ].find((select) =>
+    select.parentElement?.textContent?.includes('Owner managed'),
+  )!;
+  expect(ownerManaged.value).toBe('true');
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       'value',
     )?.set?.call(search, 'staging');
     search.dispatchEvent(new Event('input', { bubbles: true }));
+    ownerManaged.value = 'false';
+    ownerManaged.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await act(async () =>
     document.querySelector<HTMLFormElement>('dialog form')?.requestSubmit(),
@@ -193,6 +203,7 @@ it('edits and clears Search in the advanced filter popup', async () => {
     container.querySelector('[data-testid="location"]')?.textContent ?? '';
   expect(location).toContain('q=staging');
   expect(location).toContain('status=new');
+  expect(location).toContain('owner_managed=false');
   expect(location).not.toContain('page=2');
 
   await act(async () => {
@@ -209,13 +220,14 @@ it('edits and clears Search in the advanced filter popup', async () => {
     container.querySelector('[data-testid="location"]')?.textContent ?? '';
   expect(location).not.toContain('q=');
   expect(location).not.toContain('status=');
+  expect(location).not.toContain('owner_managed=');
   expect(container.querySelector('[aria-selected="true"]')?.textContent).toBe(
     'All',
   );
 });
 
 it('saves a Custom view from the icon beside its tab', async () => {
-  await renderPanel('/scopes/12/blocks?q=other');
+  await renderPanel('/scopes/12/blocks?q=other&owner_managed=false');
   await act(async () =>
     container
       .querySelector<HTMLButtonElement>('[aria-label="Save Custom filter"]')
@@ -252,7 +264,7 @@ it('saves a Custom view from the icon beside its tab', async () => {
     name: 'My view',
     belongs_to_owner: false,
     weight: 1000,
-    filters: { q: 'other' },
+    filters: { q: 'other', owner_managed: 'false' },
   });
   await vi.waitFor(() =>
     expect(
