@@ -69,7 +69,8 @@ A **provider type** identifies the IaC provider implementation, such as `hashico
 Its schema is obtained by a background job and describes the configuration accepted by provider instances.
 
 A **provider** is a configured instance of that type. A real infrastructure might have multiple providers of the same
-type for different accounts or endpoints. The Random provider used in the quick start needs no configuration.
+type for different accounts or endpoints. The DNS provider used in the quick start needs the address and TSIG key of
+the DNS server it updates.
 
 A scope may specify a default provider. Templates can also define provider fields to let a block select provider
 instances explicitly, including different aliases for a module that uses multiple providers.
@@ -98,7 +99,7 @@ Granting a scope lets the consumer team work with its blocks and run diff/apply.
 infrastructure or give that team permission to edit shared templates and providers.
 
 The scope's deduplicator is added to block names using the infrastructure's prefix/suffix setting.
-For example, the quick start's `app` prefix turns a block named `demo` into `appdemo`.
+For example, the quick start's `app` prefix turns a block named `checkout` into `appcheckout`.
 
 ### Blocks
 
@@ -158,11 +159,13 @@ When applying selected blocks, review the plan: IaC dependencies can affect the 
 
 ## Example: an infrastructure buffet
 
-The `platform` team prepares an infrastructure with a provider, a data source, and a `generated_name` template.
-It creates a `sandbox` scope and grants it to the `app` team.
+The `platform` team runs the authoritative DNS server. It prepares an infrastructure with a DNS provider, a data
+source holding a module and a validator, and a `dns_record` template. It creates an `apps` scope and grants it to the
+`app` team.
 
-The `app` team chooses that template, fills in `prefix`, and saves a block. A diff shows what the module will change.
-Once a consumer applies the reviewed plan, the generated resource is recorded in the scope's state.
+The `app` team enters a DNS name and its IPv4 addresses, then saves a block. The validator rejects a name that another
+block in the scope already uses. A diff shows the record the DNS server will receive. Once a consumer applies the
+reviewed plan, the record exists on the server and is recorded in the scope's state.
 The platform team maintains the menu; the application team serves itself within the granted scope.
 
 Follow the [Quick start]({{< relref "quick-start.md" >}}) to build this example.

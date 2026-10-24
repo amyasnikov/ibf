@@ -40,8 +40,9 @@ the same lowercase naming rule as provider types. A provider requiring no config
 {}
 ```
 
-For example, create `random-default` using the `random` type from the quick start. A cloud provider will instead need
-its own configuration according to its schema and authentication requirements.
+For example, the quick start creates `dns-main` from the `dns` type, with an `update` list that names the DNS server
+and its TSIG key. A cloud provider will instead need its own configuration according to its schema and authentication
+requirements.
 
 Secret fields are omitted from ordinary API values and tracked through `defined_secrets`. During editing, retaining
 an existing secret keeps its stored value; explicitly clearing it removes that value. This is response masking,
