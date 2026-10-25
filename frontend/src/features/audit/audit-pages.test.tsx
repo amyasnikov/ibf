@@ -146,15 +146,18 @@ it('lists entries with links for the superuser', async () => {
     '/api/v1/auditentries?page=1&size=50&sort=-created_at',
     expect.anything(),
   );
-  expect(container.querySelector('a[href="/audit/41"]')?.textContent).toBe(
-    '#41',
-  );
-  expect(
-    container.querySelector('a[href="/scopes/12/blocks?block=9"]')?.textContent,
-  ).toBe('vm');
-  expect(container.querySelector('a[href="/admin/users/3"]')?.textContent).toBe(
-    'alice',
-  );
+  await vi.waitFor(() => {
+    expect(container.querySelector('a[href="/audit/41"]')?.textContent).toBe(
+      '#41',
+    );
+    expect(
+      container.querySelector('a[href="/scopes/12/blocks?block=9"]')
+        ?.textContent,
+    ).toBe('vm');
+    expect(
+      container.querySelector('a[href="/admin/users/3"]')?.textContent,
+    ).toBe('alice');
+  });
 });
 
 it('applies popup filters as repeated URL and API params', async () => {
