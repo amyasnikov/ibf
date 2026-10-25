@@ -128,7 +128,7 @@ func renderTerraformModule(
 	providers := map[string]string{}
 	hasProviderField := false
 
-	for bf := range blk.GetBoundFields() {
+	for bf := range blk.GetModuleFields() {
 		if !bf.HasValue() {
 			continue
 		}

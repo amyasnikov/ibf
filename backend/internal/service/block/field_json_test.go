@@ -35,6 +35,16 @@ func TestUnmarshalFields(t *testing.T) {
 	assert.Equal(t, int64(9), fields[4].(domainblock.BlockField).BlockTemplateID)
 }
 
+func TestUnmarshalFieldsContextField(t *testing.T) {
+	t.Parallel()
+
+	fields, err := UnmarshalFields([]byte(`[{"name":"ctx","type":"context"}]`))
+
+	require.NoError(t, err)
+	require.Len(t, fields, 1)
+	assert.IsType(t, domainblock.ContextField{}, fields[0])
+}
+
 func TestUnmarshalFieldsIgnoresSecretForNonStringFields(t *testing.T) {
 	t.Parallel()
 

@@ -26,6 +26,7 @@ func TestFieldType(t *testing.T) {
 		{fieldType: FieldTypeArray, wantValid: true, wantText: "array"},
 		{fieldType: FieldTypeProvider, wantValid: true, wantText: "provider"},
 		{fieldType: FieldTypeBlock, wantValid: true, wantText: "block"},
+		{fieldType: FieldTypeContext, wantValid: true, wantText: "context"},
 		{fieldType: FieldType("unknown"), wantValid: false, wantText: "unknown"},
 	}
 
@@ -955,6 +956,89 @@ func TestBlockFieldValidateValue(t *testing.T) {
 			assert.ErrorContains(t, err, tt.wantErrText)
 		})
 	}
+}
+
+func TestContextFieldMarshalJSON(t *testing.T) {
+	t.Parallel()
+
+	data, err := json.Marshal(ContextField{BaseField: BaseField{Name: "ctx"}})
+
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name":"ctx","mode":"internal","type":"context"}`, string(data))
+}
+
+func TestContextFieldValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		field       ContextField
+		wantErrText string
+	}{
+		{
+			name:  "valid without mode",
+			field: ContextField{BaseField: BaseField{Name: "ctx"}},
+		},
+		{
+			name:  "valid with internal mode",
+			field: ContextField{BaseField: BaseField{Name: "ctx", Mode: FieldModeInternal}},
+		},
+		{
+			name:  "any valid name",
+			field: ContextField{BaseField: BaseField{Name: "module_context"}},
+		},
+		{
+			name:        "invalid name",
+			field:       ContextField{BaseField: BaseField{Name: "bad-name"}},
+			wantErrText: "contain only ASCII letters, digits, and underscores",
+		},
+		{
+			name:        "required mode",
+			field:       ContextField{BaseField: BaseField{Name: "ctx", Mode: FieldModeRequired}},
+			wantErrText: "context field mode must be internal",
+		},
+		{
+			name:        "optional mode",
+			field:       ContextField{BaseField: BaseField{Name: "ctx", Mode: FieldModeOptional}},
+			wantErrText: "context field mode must be internal",
+		},
+		{
+			name:        "verbose name",
+			field:       ContextField{BaseField: BaseField{Name: "ctx", VerboseName: "Context"}},
+			wantErrText: "context field must not set verbose_name",
+		},
+		{
+			name:        "description",
+			field:       ContextField{BaseField: BaseField{Name: "ctx", Description: "Passed context"}},
+			wantErrText: "context field must not set description",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tt.field.Validate()
+			if tt.wantErrText == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.wantErrText)
+		})
+	}
+}
+
+func TestContextFieldValidateValue(t *testing.T) {
+	t.Parallel()
+
+	field := ContextField{BaseField: BaseField{Name: "ctx"}}
+
+	got, err := field.ValidateValue(nil)
+	assert.NoError(t, err)
+	assert.Nil(t, got)
+
+	_, err = field.ValidateValue("anything")
+	assert.ErrorContains(t, err, "context field does not accept a value")
 }
 
 func TestObjectFieldGetTypeAndGetDefault(t *testing.T) {

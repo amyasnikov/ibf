@@ -148,6 +148,46 @@ func TestBlockGetSafeValues(t *testing.T) {
 	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.GetSafeValues())
 }
 
+func TestBlockValidateSkipsContextFieldValues(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region"},
+			ContextField{BaseField: BaseField{Name: "ctx"}},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1"}),
+	)
+
+	assert.NoError(t, block.Validate())
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.Values)
+}
+
+func TestBlockGetModuleFieldsComputesContext(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockName("database"),
+		withBlockScope(ScopeLink{ID: 1, Name: "prod", Deduplicator: "abc"}),
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region"},
+			ContextField{BaseField: BaseField{Name: "ctx"}},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1"}),
+	)
+
+	values := map[string]any{}
+	for bf := range block.GetModuleFields() {
+		values[bf.Field.GetName()] = bf.Value
+	}
+
+	assert.Equal(t, map[string]any{
+		"region": "eu-central-1",
+		"ctx":    ContextValue{BlockName: "database", Deduplicator: "abc"},
+	}, values)
+	assert.NotContains(t, block.Values, "ctx")
+}
+
 func TestBlockSnapshot(t *testing.T) {
 	t.Parallel()
 

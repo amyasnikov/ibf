@@ -395,6 +395,44 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	assert.True(t, fullDiff.DirtyBlocks.Equal(mapset.NewSet[int64](2)))
 }
 
+func TestTerraformAdapterPassesContextToModule(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeContextTerraformModule(t, filepath.Join(moduleRoot, "context"))
+
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(
+		tfPath,
+		nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}),
+	)
+	require.NoError(t, err)
+
+	mainProvider := terraformProvider(10, "main-provider", builtinProviderType())
+	ctxTemplate := domblock.BlockTemplate{
+		Module: domblock.IaCModule{Path: "context", Source: moduleSource},
+		FormFields: []domblock.Field{
+			domblock.ContextField{BaseField: domblock.BaseField{Name: "ctx"}},
+		},
+	}
+	scopeLink := domblock.ScopeLink{ID: 1, Name: "prod", Deduplicator: "prd_"}
+	scope := dominfra.NewFullInfraScope(
+		dominfra.InfraScope{ID: 1, Name: "prod", Deduplicator: "prd_", DefaultProvider: &mainProvider},
+		[]domblock.Block{
+			{ID: 1, Name: "database", Scope: scopeLink, Template: ctxTemplate},
+			{ID: 2, Name: "cache", Scope: scopeLink, Template: ctxTemplate},
+		},
+		nil,
+	)
+
+	require.NoError(t, adapter.Apply(context.Background(), &scope, nil))
+
+	assert.Equal(t, map[string]map[string]string{
+		"module.cache.terraform_data.item":    {"block_name": "cache", "deduplicator": "prd_"},
+		"module.database.terraform_data.item": {"block_name": "database", "deduplicator": "prd_"},
+	}, terraformDataInputs(t, scope.State))
+}
+
 type namedValue struct {
 	name  string
 	input string
@@ -549,4 +587,54 @@ output "id" {
   value = terraform_data.east.id
 }
 `), 0o600))
+}
+
+func writeContextTerraformModule(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`terraform {
+  required_providers {
+    terraform = {
+      source = "terraform.io/builtin/terraform"
+    }
+  }
+}
+
+variable "ctx" {
+  type = object({
+    block_name   = string
+    deduplicator = string
+  })
+}
+
+resource "terraform_data" "item" {
+  input = var.ctx
+}
+`), 0o600))
+}
+
+func terraformDataInputs(t *testing.T, rawState json.RawMessage) map[string]map[string]string {
+	t.Helper()
+	var state struct {
+		Resources []struct {
+			Module    string `json:"module"`
+			Type      string `json:"type"`
+			Name      string `json:"name"`
+			Instances []struct {
+				Attributes struct {
+					Input struct {
+						Value map[string]string `json:"value"`
+					} `json:"input"`
+				} `json:"attributes"`
+			} `json:"instances"`
+		} `json:"resources"`
+	}
+	require.NoError(t, json.Unmarshal(rawState, &state))
+
+	inputs := map[string]map[string]string{}
+	for _, resource := range state.Resources {
+		require.Len(t, resource.Instances, 1)
+		inputs[resource.Module+"."+resource.Type+"."+resource.Name] = resource.Instances[0].Attributes.Input.Value
+	}
+	return inputs
 }

@@ -274,6 +274,28 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 			},
 			wantErr: "BlockTemplate validation failed. region: duplicate field name.",
 		},
+		{
+			name: "single context field",
+			fields: []Field{
+				StringField{Name: "region"},
+				ContextField{BaseField: BaseField{Name: "ctx"}},
+			},
+		},
+		{
+			name: "multiple context fields",
+			fields: []Field{
+				ContextField{BaseField: BaseField{Name: "ctx"}},
+				ContextField{BaseField: BaseField{Name: "module_ctx"}},
+			},
+			wantErr: "BlockTemplate validation failed. module_ctx: only one context field is allowed per block template.",
+		},
+		{
+			name: "context field with description",
+			fields: []Field{
+				ContextField{BaseField: BaseField{Name: "ctx", Description: "Passed context"}},
+			},
+			wantErr: "context field must not set description",
+		},
 	}
 
 	for _, test := range tests {
