@@ -4497,7 +4497,6 @@ export interface components {
         };
         "github_com_amyasnikov_infrabuf_internal_service_infra.Infra": {
             created_at?: string;
-            dedup_is_suffix?: boolean;
             dedup_length?: number;
             description?: string;
             executable?: string;
@@ -4510,7 +4509,6 @@ export interface components {
         };
         "github_com_amyasnikov_infrabuf_internal_service_infra.InfraBrief": {
             created_at?: string;
-            dedup_is_suffix?: boolean;
             dedup_length?: number;
             executable?: string;
             id?: number;
@@ -4521,7 +4519,6 @@ export interface components {
             updated_at?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateRequest": {
-            dedup_is_suffix?: boolean;
             dedup_length: number;
             description?: string;
             executable: string;
@@ -4587,7 +4584,6 @@ export interface components {
             name?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_infra.InfraUpdateRequest": {
-            dedup_is_suffix?: boolean;
             dedup_length?: number;
             description?: string;
             executable?: string;

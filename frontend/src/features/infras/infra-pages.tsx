@@ -53,7 +53,7 @@ import {
   type ListParams,
 } from './api';
 import {
-  DEDUPLICATOR_PREFIX_SUFFIX_HINT,
+  SCOPE_DEDUPLICATOR_HINT,
   scopeDeduplicatorInputProps,
 } from './deduplication-hint';
 import { FieldHint, ScopeDeduplicatorHint } from './deduplication-hint-ui';
@@ -340,7 +340,6 @@ export function InfraCreatePage() {
                   executable: String(form.get('executable') ?? ''),
                   type: String(form.get('type') ?? 'terraform'),
                   dedup_length: Number(form.get('dedup_length')),
-                  dedup_is_suffix: form.get('dedup_is_suffix') === 'on',
                 } satisfies InfraCreate);
               }}
             >
@@ -453,8 +452,8 @@ export function InfraOverviewPage() {
               { label: 'Type', value: infra.data.type },
               { label: 'Executable', value: infra.data.executable },
               {
-                label: 'Deduplication',
-                value: `${infra.data.dedup_is_suffix ? 'Suffix' : 'Prefix'} (${infra.data.dedup_length})`,
+                label: 'Deduplicator length',
+                value: infra.data.dedup_length,
               },
               { label: 'Description', value: infra.data.description },
               { label: 'Infra ID', value: infra.data.id },
@@ -589,7 +588,7 @@ export function InfraScopesPage() {
                 <span className="icn-label inline-flex items-center gap-1.5">
                   Deduplicator
                   <RequiredMark />
-                  <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
+                  <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
                 </span>
                 <input
                   className="icn-input"
@@ -892,7 +891,6 @@ export function InfraSettingsPage() {
               description: String(form.get('description') ?? ''),
               executable: String(form.get('executable') ?? ''),
               dedup_length: Number(form.get('dedup_length')),
-              dedup_is_suffix: form.get('dedup_is_suffix') === 'on',
             };
             const payload: Parameters<typeof updateInfra>[1] = {};
             if (next.team !== infra.data.team?.id) payload.team = next.team;
@@ -905,9 +903,6 @@ export function InfraSettingsPage() {
             }
             if (next.dedup_length !== infra.data.dedup_length) {
               payload.dedup_length = next.dedup_length;
-            }
-            if (next.dedup_is_suffix !== infra.data.dedup_is_suffix) {
-              payload.dedup_is_suffix = next.dedup_is_suffix;
             }
             if (Object.keys(payload).length > 0) update.mutate(payload);
             else setEditing(false);
@@ -956,7 +951,6 @@ export function InfraSettingsPage() {
               />
             </label>
             <InfraDeduplicationFields
-              defaultIsSuffix={infra.data.dedup_is_suffix}
               defaultLength={infra.data.dedup_length}
               disabled={!owner || !editing}
             />

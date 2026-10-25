@@ -13,8 +13,8 @@ Names start with a letter or `_`, then contain letters, digits, or `_`.
 
 | Property | Meaning |
 | --- | --- |
-| `name` | Stored value key and, for ordinary/block fields, the Terraform module input name. |
-| `type` | `string`, `number`, `boolean`, `object`, `array`, `provider`, or `block`. |
+| `name` | Stored value key, except for `context`. For ordinary, block, and `context` fields, the module input name. |
+| `type` | `string`, `number`, `boolean`, `object`, `array`, `provider`, `block`, or `context`. |
 | `mode` | `required`, `optional`, or `internal`. |
 | `verbose_name` | Optional display label. |
 | `description` | Optional explanation for the user. |
@@ -96,7 +96,7 @@ Arrays use `item_type` set to `string`, `number`, `boolean`, or `object`. Object
 
 Array values are ordered JSON arrays. A required array must be non-null and contain at least one item; optional arrays
 may be empty (`[]`). Object and array subfields support only string, number, and boolean types with `required` or
-`optional` modes. They cannot be internal, secret, provider, block, or further nested container fields.
+`optional` modes. They cannot be internal, secret, provider, block, context, or further nested container fields.
 
 ## Provider
 
@@ -127,6 +127,35 @@ of the intended template. The input becomes an expression referring to that bloc
 attributes, but cannot contain brackets, numeric indexes, empty segments, or leading/trailing dots. Block fields have
 no defaults. Template and block dependencies must be acyclic. See [module
 dependencies](../../advanced/module-dependencies/).
+
+## Context
+
+A `context` field gives the module information about the block without asking the consumer for a value. It does not
+appear in the generated form. The web UI suggests the name `ctx`, but any valid name works:
+
+```json
+{"name": "ctx", "type": "context", "mode": "internal"}
+```
+
+Infrabuf passes an object to the module input named like the field. The object has two attributes:
+
+- `block_name`: the stored name of the block.
+- `deduplicator`: the deduplicator of the block's scope.
+
+A matching Terraform variable declares both attributes:
+
+```hcl
+variable "ctx" {
+  type = object({
+    block_name   = string
+    deduplicator = string
+  })
+}
+```
+
+A template can declare at most one context field. Its `mode` must be `internal` when set, and it cannot have a
+`verbose_name` or `description`. Context values are never stored: a submitted value is ignored. Context fields are
+top-level only and cannot appear inside object or array schemas.
 
 ## Updating values
 

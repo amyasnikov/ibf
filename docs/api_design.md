@@ -296,6 +296,9 @@ Dependent on Infra.
 Only string fields support the optional `secret` flag.
 Object fields declare scalar subfields in `schema`; arrays declare `item_type` and use `object_schema` for object
 items. Nested schemas support only string, number, and boolean fields, without internal modes or secrets.
+A `context` field is top-level only, must use `internal` mode when set, and cannot have `verbose_name` or
+`description`. A template may declare at most one. Infrabuf passes it to the module under its name as
+`{"block_name": ..., "deduplicator": ...}`; block `values` never contain it, and a submitted value is ignored.
 Required object and array values must be non-empty; optional containers may be empty.
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
 Omit `validator` or set it to `null` for templates without a validator.
@@ -395,7 +398,7 @@ Omitting `owner_managed` includes both kinds of blocks. Saved block filters supp
 
 Block `values` preserve the submitted state. Unset optional and internal fields are stored and returned as
 `null`, even when their template field defines a default. Defaults are resolved only when generating IaC input.
-Secret fields remain omitted from block detail responses.
+Secret fields remain omitted from block detail responses. Context fields are never stored in `values`.
 Block detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret values
 that are currently defined.
 

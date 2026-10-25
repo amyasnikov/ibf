@@ -13,6 +13,7 @@ import type {
 import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
+  contextFieldsValid,
   duplicateFieldNames,
   fieldSchemasValid,
   newBlockTemplateField,
@@ -34,6 +35,7 @@ const fieldTypes: { label: string; value: FieldType }[] = [
   { label: 'Array', value: 'array' },
   { label: 'Provider', value: 'provider' },
   { label: 'Block', value: 'block' },
+  { label: 'Context', value: 'context' },
 ];
 
 const scalarFieldTypes: { label: string; value: ScalarFieldType }[] = [
@@ -67,6 +69,7 @@ export function TemplateFieldEditor(props: EditorProps) {
   const [addedIndex, setAddedIndex] = useState<number>();
   const duplicates = duplicateFieldNames(props.fields);
   const validSchemas = fieldSchemasValid(props.fields);
+  const validContext = contextFieldsValid(props.fields);
 
   function replace(index: number, field: BlockTemplateField) {
     props.onChange(props.fields.map((item, i) => (i === index ? field : item)));
@@ -128,6 +131,11 @@ export function TemplateFieldEditor(props: EditorProps) {
         <p className="text-sm text-red-700" role="alert">
           Object schemas and arrays of objects must each contain at least one
           uniquely named subfield.
+        </p>
+      ) : null}
+      {!validContext ? (
+        <p className="text-sm text-red-700" role="alert">
+          Only one context field is allowed per block template.
         </p>
       ) : null}
     </section>
@@ -297,7 +305,7 @@ function CommonFieldControls(props: CommonControlsProps) {
           <ModeControl {...props} />
         </div>
       </div>
-      <MetadataControls {...props} />
+      {props.field.type === 'context' ? null : <MetadataControls {...props} />}
       {props.field.type === 'string' ? (
         <label className="mt-4 inline-flex items-center gap-2 text-sm text-slate-700">
           <input
@@ -373,6 +381,7 @@ function ModeControl(props: CommonControlsProps) {
       </span>
       <select
         className="icn-input"
+        disabled={props.field.type === 'context'}
         onChange={(event) =>
           props.onChange(
             changeBlockTemplateFieldMode(
@@ -463,6 +472,8 @@ function TypeOptions(props: TypeOptionsProps) {
         infraId={props.infraId}
       />
     );
+  } else if (props.field.type === 'context') {
+    controls = <ContextOptions />;
   }
 
   return (
@@ -937,6 +948,20 @@ function BlockOptions({
   );
 }
 
+const inlineCodeClassName =
+  'rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800';
+
+function ContextOptions() {
+  return (
+    <p className="text-sm text-slate-600">
+      Infrabuf passes an object to the IaC module under the name of this field,
+      with <code className={inlineCodeClassName}>block_name</code> and{' '}
+      <code className={inlineCodeClassName}>deduplicator</code>. Users do not
+      enter a value.
+    </p>
+  );
+}
+
 type RelationSelectProps = {
   currentTemplateId?: number;
   infraId: number;
@@ -1019,6 +1044,8 @@ function fieldDetails(field: FormField): [string, string][] {
   } else if (field.type === 'block') {
     details.push(['Block template', `#${field.block_template}`]);
     details.push(['Block accessor', field.block_accessor ?? '—']);
+  } else if (field.type === 'context') {
+    details.push(['Value', 'Block name and scope deduplicator']);
   }
   return details;
 }

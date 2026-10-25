@@ -188,6 +188,18 @@ describe('blockValuesFor', () => {
     });
   });
 
+  it('never sends context fields as block values', () => {
+    expect(
+      blockValuesFor(
+        [
+          { name: 'ctx', type: 'context', mode: 'internal' },
+          { name: 'region', type: 'string', mode: 'required' },
+        ],
+        { ctx: 'stale', region: 'eu' },
+      ),
+    ).toEqual({ region: 'eu' });
+  });
+
   it('recognizes unchanged primitive value maps regardless of key order', () => {
     expect(
       sameBlockValues({ name: 'a', count: 2 }, { count: 2, name: 'a' }),
