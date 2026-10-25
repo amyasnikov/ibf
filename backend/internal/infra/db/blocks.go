@@ -27,7 +27,7 @@ type BlockRepository struct {
 }
 
 const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.owner_managed, b.created_at, b.updated_at,
-        it.id, it.name,
+        it.id, it.name, it.deduplicator,
         bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
         bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
@@ -368,6 +368,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&updatedAt,
 		&b.Scope.ID,
 		&b.Scope.Name,
+		&b.Scope.Deduplicator,
 		&tmpl.template.ID,
 		&tmpl.infraID,
 		&tmpl.infraName,

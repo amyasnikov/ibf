@@ -37,8 +37,9 @@ func validDomainBlock() domblock.Block {
 		Name:     "prd_network",
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:   4,
-			Name: "prod",
+			ID:           4,
+			Name:         "prod",
+			Deduplicator: "prd_",
 		},
 		Values: map[string]any{"region": "eu-central-1"},
 		Status: domblock.BlockStatusNew,

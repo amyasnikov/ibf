@@ -72,6 +72,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.False(got.Obj.OwnerManaged)
 		s.Equal(s.scopeID, got.Obj.Scope.ID)
 		s.Equal("prod", got.Obj.Scope.Name)
+		s.Equal("prd_", got.Obj.Scope.Deduplicator)
 		s.Equal(tmpl.ID, got.Obj.Template.ID)
 		s.Equal("network", got.Obj.Template.Name)
 		s.Require().Len(got.Obj.Template.FormFields, 1)
@@ -407,8 +408,9 @@ func (s *BlockRepositorySuite) newBlock(
 		Name:     name,
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:   s.scopeID,
-			Name: "prod",
+			ID:           s.scopeID,
+			Name:         "prod",
+			Deduplicator: "prd_",
 		},
 		Values: values,
 	}

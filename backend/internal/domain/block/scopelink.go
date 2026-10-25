@@ -5,8 +5,9 @@ import (
 )
 
 type ScopeLink struct {
-	ID   int64
-	Name string
+	ID           int64
+	Name         string
+	Deduplicator string
 }
 
 func (tl ScopeLink) AsLink() meta.Link {

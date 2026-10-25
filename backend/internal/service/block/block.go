@@ -535,7 +535,8 @@ func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
 
 func scopeLinkFromInfraScope(scope domaininfra.InfraScope) domainblock.ScopeLink {
 	return domainblock.ScopeLink{
-		ID:   scope.ID,
-		Name: scope.Name,
+		ID:           scope.ID,
+		Name:         scope.Name,
+		Deduplicator: scope.Deduplicator,
 	}
 }

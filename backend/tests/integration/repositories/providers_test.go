@@ -388,8 +388,9 @@ func (s *ProviderRepositorySuite) createBlock(
 		Name:     name,
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:   s.scopeID,
-			Name: "prod",
+			ID:           s.scopeID,
+			Name:         "prod",
+			Deduplicator: "prd_",
 		},
 		Values: values,
 	})
