@@ -56,7 +56,6 @@ func (r *InfraRepository) GetList(
 			"i.description",
 			"i.executable",
 			"i.type",
-			"i.dedup_is_suffix",
 			"i.dedup_length",
 			"i.created_at",
 			"i.updated_at",
@@ -67,7 +66,7 @@ func (r *InfraRepository) GetList(
 		sm.LeftJoin("infra_scopes AS it").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.GroupBy(
 			psql.Raw(
-				"i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at",
+				"i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at",
 			),
 		),
 	)
@@ -112,12 +111,12 @@ func applyInfraTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS scope_count
+		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS scope_count
 		 FROM infras i
 		 INNER JOIN teams t ON i.team_id = t.id
 		 LEFT JOIN infra_scopes it ON it.infra_id = i.id
 		 WHERE i.id = $1
-		 GROUP BY i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_is_suffix, i.dedup_length, i.created_at, i.updated_at`, id,
+		 GROUP BY i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at`, id,
 	)
 	return scanInfra(row)
 }
@@ -127,10 +126,10 @@ func (r *InfraRepository) Create(
 	i infra.Infra,
 ) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`INSERT INTO infras (team_id, name, description, executable, type, dedup_is_suffix, dedup_length)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`INSERT INTO infras (team_id, name, description, executable, type, dedup_length)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id, created_at, updated_at`,
-		i.Team.ID, i.Name, i.Description, i.Executable, i.Type, i.DedupIsSuffix, i.DedupLength,
+		i.Team.ID, i.Name, i.Description, i.Executable, i.Type, i.DedupLength,
 	)
 	var metaInfra meta.WithMeta[infra.Infra]
 	if err := row.Scan(&i.ID, &metaInfra.CreatedAt, &metaInfra.UpdatedAt); err != nil {
@@ -261,7 +260,6 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&i.Description,
 		&i.Executable,
 		&i.Type,
-		&i.DedupIsSuffix,
 		&i.DedupLength,
 		&createdAt,
 		&updatedAt,

@@ -152,8 +152,8 @@ func (s *AuthAPISuite) TestInfraConsumerCannotImportResources() {
 	_, err := s.Pool.Exec(ctx, `INSERT INTO team_users (user_id, team_id) VALUES ($1, $2)`, consumerID, consumerTeamID)
 	s.Require().NoError(err)
 	s.Require().NoError(s.Pool.QueryRow(ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, 'core', '', 'terraform', false) RETURNING id`, ownerTeamID,
+		`INSERT INTO infras (team_id, name, description, type)
+		 VALUES ($1, 'core', '', 'terraform') RETURNING id`, ownerTeamID,
 	).Scan(&infraID))
 	s.Require().NoError(s.Pool.QueryRow(ctx,
 		`INSERT INTO infra_scopes (infra_id, name, deduplicator, granted_to)

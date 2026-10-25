@@ -91,9 +91,9 @@ func (s *PermissionRepositorySuite) createDataSource(teamID int64, name string) 
 
 func (s *PermissionRepositorySuite) createInfra(teamID int64, name string) int64 {
 	row := s.Pool.QueryRow(s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-		teamID, name, "desc", "terraform", false,
+		`INSERT INTO infras (team_id, name, description, type)
+		 VALUES ($1, $2, $3, $4) RETURNING id`,
+		teamID, name, "desc", "terraform",
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

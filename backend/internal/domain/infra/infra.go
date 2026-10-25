@@ -14,14 +14,13 @@ const (
 )
 
 type Infra struct {
-	ID            int64
-	Name          string
-	Description   string
-	Executable    string
-	Type          InfraType
-	DedupIsSuffix bool
-	DedupLength   int
-	Team          meta.Link
+	ID          int64
+	Name        string
+	Description string
+	Executable  string
+	Type        InfraType
+	DedupLength int
+	Team        meta.Link
 }
 
 func (i Infra) GetID() int64             { return i.ID }
@@ -38,21 +37,19 @@ func (i Infra) AsLink() meta.Link {
 // Snapshot returns the audit representation of the infra.
 func (i Infra) Snapshot() (any, error) {
 	return struct {
-		Name          string    `json:"name"`
-		Description   string    `json:"description"`
-		Executable    string    `json:"executable"`
-		Type          InfraType `json:"type"`
-		DedupIsSuffix bool      `json:"dedup_is_suffix"`
-		DedupLength   int       `json:"dedup_length"`
-		Team          meta.Link `json:"team"`
+		Name        string    `json:"name"`
+		Description string    `json:"description"`
+		Executable  string    `json:"executable"`
+		Type        InfraType `json:"type"`
+		DedupLength int       `json:"dedup_length"`
+		Team        meta.Link `json:"team"`
 	}{
-		Name:          i.Name,
-		Description:   i.Description,
-		Executable:    i.Executable,
-		Type:          i.Type,
-		DedupIsSuffix: i.DedupIsSuffix,
-		DedupLength:   i.DedupLength,
-		Team:          i.Team,
+		Name:        i.Name,
+		Description: i.Description,
+		Executable:  i.Executable,
+		Type:        i.Type,
+		DedupLength: i.DedupLength,
+		Team:        i.Team,
 	}, nil
 }
 

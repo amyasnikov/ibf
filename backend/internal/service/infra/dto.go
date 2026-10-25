@@ -11,13 +11,12 @@ import (
 )
 
 type InfraCreateRequest struct {
-	TeamID        int64  `json:"team"            binding:"required,gt=0"`
-	Name          string `json:"name"            binding:"required"`
-	Description   string `json:"description"`
-	Executable    string `json:"executable"      binding:"required"`
-	Type          string `json:"type"            binding:"required"`
-	DedupIsSuffix bool   `json:"dedup_is_suffix"`
-	DedupLength   int    `json:"dedup_length"    binding:"required"`
+	TeamID      int64  `json:"team"            binding:"required,gt=0"`
+	Name        string `json:"name"            binding:"required"`
+	Description string `json:"description"`
+	Executable  string `json:"executable"      binding:"required"`
+	Type        string `json:"type"            binding:"required"`
+	DedupLength int    `json:"dedup_length"    binding:"required"`
 }
 
 type InfraCreateResponse struct {
@@ -26,26 +25,24 @@ type InfraCreateResponse struct {
 }
 
 type InfraUpdateRequest struct {
-	TeamID        *int64  `json:"team"            binding:"omitempty,gt=0"`
-	Name          *string `json:"name"`
-	Description   *string `json:"description"`
-	Executable    *string `json:"executable"`
-	Type          *string `json:"type"`
-	DedupIsSuffix *bool   `json:"dedup_is_suffix"`
-	DedupLength   *int    `json:"dedup_length"`
+	TeamID      *int64  `json:"team"            binding:"omitempty,gt=0"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Executable  *string `json:"executable"`
+	Type        *string `json:"type"`
+	DedupLength *int    `json:"dedup_length"`
 }
 
 type InfraBrief struct {
-	ID            int64     `json:"id"`
-	Team          meta.Link `json:"team"`
-	Name          string    `json:"name"`
-	Executable    string    `json:"executable"`
-	Type          string    `json:"type"`
-	DedupIsSuffix bool      `json:"dedup_is_suffix"`
-	DedupLength   int       `json:"dedup_length"`
-	ScopeCount    int       `json:"scope_count"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID          int64     `json:"id"`
+	Team        meta.Link `json:"team"`
+	Name        string    `json:"name"`
+	Executable  string    `json:"executable"`
+	Type        string    `json:"type"`
+	DedupLength int       `json:"dedup_length"`
+	ScopeCount  int       `json:"scope_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Infra struct {

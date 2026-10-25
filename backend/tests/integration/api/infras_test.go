@@ -50,16 +50,15 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 
 func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 	ctx := context.Background()
-	_ = s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	_ = s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	body := infraCreateRequest{
-		TeamID:        s.teamID,
-		Name:          "core",
-		Description:   "Different",
-		Executable:    "/usr/bin/terraform",
-		Type:          "terraform",
-		DedupIsSuffix: false,
-		DedupLength:   3,
+		TeamID:      s.teamID,
+		Name:        "core",
+		Description: "Different",
+		Executable:  "/usr/bin/terraform",
+		Type:        "terraform",
+		DedupLength: 3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -70,13 +69,12 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 
 func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 	body := infraCreateRequest{
-		TeamID:        s.teamID,
-		Name:          "core",
-		Description:   "Core infra",
-		Executable:    "/usr/bin/terraform",
-		Type:          "terraform",
-		DedupIsSuffix: true,
-		DedupLength:   3,
+		TeamID:      s.teamID,
+		Name:        "core",
+		Description: "Core infra",
+		Executable:  "/usr/bin/terraform",
+		Type:        "terraform",
+		DedupLength: 3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -91,12 +89,11 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 
 func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 	body := map[string]any{
-		"team":            s.teamID,
-		"name":            "core-no-desc",
-		"executable":      "/usr/bin/terraform",
-		"type":            "terraform",
-		"dedup_is_suffix": false,
-		"dedup_length":    3,
+		"team":         s.teamID,
+		"name":         "core-no-desc",
+		"executable":   "/usr/bin/terraform",
+		"type":         "terraform",
+		"dedup_length": 3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -115,7 +112,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 
 func (s *InfraAPISuite) TestGetInfraByIDIncludesEmptyDescriptionKey() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core-empty-desc", "", true)
+	id := s.createInfraViaRepo(ctx, "core-empty-desc", "")
 
 	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
 	defer resp.Body.Close()
@@ -130,7 +127,7 @@ func (s *InfraAPISuite) TestGetInfraByIDIncludesEmptyDescriptionKey() {
 
 func (s *InfraAPISuite) TestGetInfraByID() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	got := s.fetchInfra(id)
 	s.Equal("core", got.Name)
@@ -139,13 +136,12 @@ func (s *InfraAPISuite) TestGetInfraByID() {
 	s.Equal(s.teamID, got.Team.ID)
 	s.Equal("TST", got.Team.Name)
 	s.Equal("terraform", got.Type)
-	s.True(got.DedupIsSuffix)
 	s.Equal(3, got.DedupLength)
 }
 
 func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	body := infraUpdateRequest{}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
@@ -157,21 +153,19 @@ func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
 
 func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	newName := "core-updated"
 	newDescription := "Updated description"
 	newExecutable := "/opt/bin/terraform"
-	newDedup := false
 	newDedupLength := 4
 	newType := "terraform"
 	body := infraUpdateRequest{
-		Name:          &newName,
-		Description:   &newDescription,
-		Executable:    &newExecutable,
-		Type:          &newType,
-		DedupIsSuffix: &newDedup,
-		DedupLength:   &newDedupLength,
+		Name:        &newName,
+		Description: &newDescription,
+		Executable:  &newExecutable,
+		Type:        &newType,
+		DedupLength: &newDedupLength,
 	}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
 	defer resp.Body.Close()
@@ -183,24 +177,22 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 	s.Equal("Updated description", got.Description)
 	s.Equal("/opt/bin/terraform", got.Executable)
 	s.Equal("terraform", got.Type)
-	s.False(got.DedupIsSuffix)
 	s.Equal(4, got.DedupLength)
 	s.Equal(s.teamID, got.Team.ID)
 }
 
 func (s *InfraAPISuite) TestUpdateInfraSameValuesRejected() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 	before := s.fetchInfra(id)
 
 	body := infraUpdateRequest{
-		TeamID:        &s.teamID,
-		Name:          &before.Name,
-		Description:   &before.Description,
-		Executable:    &before.Executable,
-		Type:          &before.Type,
-		DedupIsSuffix: &before.DedupIsSuffix,
-		DedupLength:   &before.DedupLength,
+		TeamID:      &s.teamID,
+		Name:        &before.Name,
+		Description: &before.Description,
+		Executable:  &before.Executable,
+		Type:        &before.Type,
+		DedupLength: &before.DedupLength,
 	}
 	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
 	defer resp.Body.Close()
@@ -214,13 +206,12 @@ func (s *InfraAPISuite) TestUpdateInfraSameValuesRejected() {
 
 func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 	body := infraCreateRequest{
-		TeamID:        s.teamID,
-		Name:          "core",
-		Description:   "Core infra",
-		Executable:    "/usr/bin/terraform",
-		Type:          "pulumi",
-		DedupIsSuffix: true,
-		DedupLength:   3,
+		TeamID:      s.teamID,
+		Name:        "core",
+		Description: "Core infra",
+		Executable:  "/usr/bin/terraform",
+		Type:        "pulumi",
+		DedupLength: 3,
 	}
 	resp := s.http.postJSON("/api/v1/infras", body)
 	defer resp.Body.Close()
@@ -239,7 +230,7 @@ func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
 
 func (s *InfraAPISuite) TestDeleteInfraHappyPath() {
 	ctx := context.Background()
-	id := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	resp := s.http.delete(fmt.Sprintf("/api/v1/infras/%d", id))
 	defer resp.Body.Close()
@@ -252,10 +243,10 @@ func (s *InfraAPISuite) TestDeleteInfraHappyPath() {
 
 func (s *InfraAPISuite) TestListInfrasPagination() {
 	ctx := context.Background()
-	_ = s.createInfraViaRepo(ctx, "core", "Core infra", true)
-	_ = s.createInfraViaRepo(ctx, "edge", "Edge infra", false)
-	_ = s.createInfraViaRepo(ctx, "dc1", "Datacenter 1", true)
-	_ = s.createInfraViaRepo(ctx, "dc2", "Datacenter 2", false)
+	_ = s.createInfraViaRepo(ctx, "core", "Core infra")
+	_ = s.createInfraViaRepo(ctx, "edge", "Edge infra")
+	_ = s.createInfraViaRepo(ctx, "dc1", "Datacenter 1")
+	_ = s.createInfraViaRepo(ctx, "dc2", "Datacenter 2")
 
 	firstPage := s.fetchInfrasPage(1, 2)
 	secondPage := s.fetchInfrasPage(2, 2)
@@ -277,8 +268,8 @@ func (s *InfraAPISuite) TestListInfrasPagination() {
 
 func (s *InfraAPISuite) TestListInfrasSearchByName() {
 	ctx := context.Background()
-	_ = s.createInfraViaRepo(ctx, "core-stack", "Core", true)
-	_ = s.createInfraViaRepo(ctx, "edge-net", "Edge", false)
+	_ = s.createInfraViaRepo(ctx, "core-stack", "Core")
+	_ = s.createInfraViaRepo(ctx, "edge-net", "Edge")
 
 	got := s.fetchInfrasQuery(url.Values{"q": {"core"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(1, got.Total)
@@ -293,9 +284,9 @@ func (s *InfraAPISuite) TestListInfrasMine() {
 	s.addUserToTeam(1, s.teamID)
 	s.addUserToTeam(1, secondTeamID)
 
-	s.createInfraForTeam(ctx, s.teamID, "alpha", "Alpha infra", false)
-	s.createInfraForTeam(ctx, secondTeamID, "beta", "Beta infra", false)
-	s.createInfraForTeam(ctx, unrelatedTeamID, "gamma", "Gamma infra", false)
+	s.createInfraForTeam(ctx, s.teamID, "alpha", "Alpha infra")
+	s.createInfraForTeam(ctx, secondTeamID, "beta", "Beta infra")
+	s.createInfraForTeam(ctx, unrelatedTeamID, "gamma", "Gamma infra")
 
 	got := s.fetchInfrasQuery(url.Values{"mine": {"true"}, "page": {"1"}, "size": {"10"}})
 	s.Equal(2, got.Total)
@@ -320,7 +311,7 @@ func (s *InfraAPISuite) TestListInfrasMineRejectsInvalidBoolean() {
 
 func (s *InfraAPISuite) TestListAndDetailIncludeScopeCount() {
 	ctx := context.Background()
-	infraID := s.createInfraViaRepo(ctx, "core", "Core infra", true)
+	infraID := s.createInfraViaRepo(ctx, "core", "Core infra")
 	s.insertInfraScope(ctx, infraID, "prod", "prd")
 	s.insertInfraScope(ctx, infraID, "dev", "dev")
 
@@ -335,7 +326,7 @@ func (s *InfraAPISuite) TestListAndDetailIncludeScopeCount() {
 func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
 	ctx := context.Background()
 	description := strings.Repeat("x", 5000)
-	_ = s.createInfraViaRepo(ctx, "core", description, true)
+	_ = s.createInfraViaRepo(ctx, "core", description)
 
 	resp := s.http.get("/api/v1/infras?page=1&size=10")
 	defer resp.Body.Close()
@@ -355,23 +346,21 @@ func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
 }
 
 type infraCreateRequest struct {
-	TeamID        int64  `json:"team"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	Executable    string `json:"executable"`
-	Type          string `json:"type"`
-	DedupIsSuffix bool   `json:"dedup_is_suffix"`
-	DedupLength   int    `json:"dedup_length"`
+	TeamID      int64  `json:"team"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Executable  string `json:"executable"`
+	Type        string `json:"type"`
+	DedupLength int    `json:"dedup_length"`
 }
 
 type infraUpdateRequest struct {
-	TeamID        *int64  `json:"team,omitempty"`
-	Name          *string `json:"name,omitempty"`
-	Description   *string `json:"description,omitempty"`
-	Executable    *string `json:"executable,omitempty"`
-	Type          *string `json:"type,omitempty"`
-	DedupIsSuffix *bool   `json:"dedup_is_suffix,omitempty"`
-	DedupLength   *int    `json:"dedup_length,omitempty"`
+	TeamID      *int64  `json:"team,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Executable  *string `json:"executable,omitempty"`
+	Type        *string `json:"type,omitempty"`
+	DedupLength *int    `json:"dedup_length,omitempty"`
 }
 
 type infraCreateResponse struct {
@@ -380,29 +369,27 @@ type infraCreateResponse struct {
 }
 
 type infraResponse struct {
-	ID            int64     `json:"id"`
-	Team          jsonLink  `json:"team"`
-	Name          string    `json:"name"`
-	Description   string    `json:"description"`
-	Executable    string    `json:"executable"`
-	Type          string    `json:"type"`
-	DedupIsSuffix bool      `json:"dedup_is_suffix"`
-	DedupLength   int       `json:"dedup_length"`
-	ScopeCount    int       `json:"scope_count"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID          int64     `json:"id"`
+	Team        jsonLink  `json:"team"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Executable  string    `json:"executable"`
+	Type        string    `json:"type"`
+	DedupLength int       `json:"dedup_length"`
+	ScopeCount  int       `json:"scope_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type infraListResponse struct {
-	ID            int64     `json:"id"`
-	Team          jsonLink  `json:"team"`
-	Name          string    `json:"name"`
-	Type          string    `json:"type"`
-	DedupIsSuffix bool      `json:"dedup_is_suffix"`
-	DedupLength   int       `json:"dedup_length"`
-	ScopeCount    int       `json:"scope_count"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID          int64     `json:"id"`
+	Team        jsonLink  `json:"team"`
+	Name        string    `json:"name"`
+	Type        string    `json:"type"`
+	DedupLength int       `json:"dedup_length"`
+	ScopeCount  int       `json:"scope_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 func (s *InfraAPISuite) fetchInfra(id int64) infraResponse {
@@ -472,9 +459,8 @@ func (s *InfraAPISuite) createInfraViaRepo(
 	ctx context.Context,
 	name string,
 	description string,
-	dedupIsSuffix bool,
 ) int64 {
-	return s.createInfraForTeam(ctx, s.teamID, name, description, dedupIsSuffix)
+	return s.createInfraForTeam(ctx, s.teamID, name, description)
 }
 
 func (s *InfraAPISuite) createInfraForTeam(
@@ -482,7 +468,6 @@ func (s *InfraAPISuite) createInfraForTeam(
 	teamID int64,
 	name string,
 	description string,
-	dedupIsSuffix bool,
 ) int64 {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
@@ -490,13 +475,12 @@ func (s *InfraAPISuite) createInfraForTeam(
 
 	uow := db.NewPgUoW(conn)
 	created, err := uow.InfraRepo().Create(ctx, domaininfra.Infra{
-		Team:          meta.Link{ID: teamID},
-		Name:          name,
-		Description:   description,
-		Executable:    "/usr/bin/terraform",
-		Type:          domaininfra.InfraTypeTerraform,
-		DedupIsSuffix: dedupIsSuffix,
-		DedupLength:   3,
+		Team:        meta.Link{ID: teamID},
+		Name:        name,
+		Description: description,
+		Executable:  "/usr/bin/terraform",
+		Type:        domaininfra.InfraTypeTerraform,
+		DedupLength: 3,
 	})
 	s.Require().NoError(err)
 	return created.Obj.ID

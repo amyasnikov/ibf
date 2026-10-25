@@ -12,7 +12,7 @@ infrastructure, scope, providers, and templates; an owner or a member of the sco
 
 Open your scope through **Consume**, choose **Create block**, select a template, and fill in its form.
 Save the block. Infrabuf checks its name, field types and constraints, references, custom validation, and dependency
-cycles. The scope deduplicator becomes part of the stored name.
+cycles.
 
 Saving creates an application record. It does not run Terraform or create external resources. Edit blocks in the
 same way when you want to change desired configuration.

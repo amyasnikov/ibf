@@ -89,10 +89,10 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 	var created blockCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	s.NotZero(created.ID)
-	s.Equal("prd_database", created.Name)
+	s.Equal("database", created.Name)
 
 	got := s.fetchBlock(created.ID)
-	s.Equal("prd_database", got.Name)
+	s.Equal("database", got.Name)
 	s.Equal(domblock.BlockStatusNew, got.Status)
 	s.False(got.OwnerManaged)
 	s.Equal(s.scopeID, got.Scope.ID)
@@ -222,7 +222,7 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 	s.Equal(http.StatusOK, resp.StatusCode)
 
 	got := s.fetchBlock(id)
-	s.Equal("prd_database-new", got.Name)
+	s.Equal("database-new", got.Name)
 	s.Equal(domblock.BlockStatusChanged, got.Status)
 	s.JSONEq(fmt.Sprintf(`{"provider":%d,"parent":%d}`, secondProviderID, secondTargetID), string(got.Values))
 	s.Equal(2, s.countDynamicRelations(id))
@@ -487,9 +487,8 @@ func (s *BlockAPISuite) createBlockViaRepo(
 		Name:     name,
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:           s.scopeID,
-			Name:         "prod",
-			Deduplicator: "prd_",
+			ID:   s.scopeID,
+			Name: "prod",
 		},
 		Values: values,
 	})
@@ -517,14 +516,13 @@ func (s *BlockAPISuite) createTeam() int64 {
 func (s *BlockAPISuite) createInfra(name string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO infras (team_id, name, description, type)
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		s.teamID,
 		name,
 		name+" infra",
 		domaininfra.InfraTypeTerraform,
-		false,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

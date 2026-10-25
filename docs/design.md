@@ -102,7 +102,7 @@ Infra
 - description
 - Team (fk -> Team)
 - type  # Terraform/Pulumi
-- dedup_is_suffix  # prefix/suffix switch for all scopes
+- dedup_length  # exact length required for all scope deduplicators
 
 BlockTemplate
 - id
@@ -121,7 +121,7 @@ InfraScope
 - id
 - name
 - infra (fk -> Infra)
-- deduplicator  # prefix/suffix for resource names to avoid name collisions
+- deduplicator  # unique within infra; exactly infra.dedup_length characters
 - granted_to (fk -> Team, nullable)  # null means scope is granted to no one and is managed by the infra owner
 - default_provider (fk -> Provider, nullable)  # optional provider used by default for scope blocks
 - state

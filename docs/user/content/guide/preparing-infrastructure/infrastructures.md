@@ -20,7 +20,6 @@ infrastructures; a superuser can manage this setting. Membership in the owning t
 | Type | `terraform`, the currently supported integration. |
 | Executable | Normalized absolute POSIX path, such as `/usr/bin/terraform`. |
 | Deduplicator length | Scope deduplicators must have exactly this many characters; allowed length is 1–5. |
-| Deduplicator position | Add the scope deduplicator before or after each block name. |
 
 The executable must exist and be executable on every worker that handles this infrastructure. A relative name such as
 `terraform`, a path containing backslashes, or an unnormalized path such as `/usr/bin/../bin/terraform` is rejected.
@@ -37,8 +36,7 @@ when the same owner configuration should serve independent Terraform states or c
 
 ## Change or remove it
 
-Changing the executable or shared configuration affects future jobs. Changing naming settings can change generated
-Terraform module addresses, so review a fresh diff before applying anything.
+Changing the executable or shared configuration affects future jobs.
 
 Deletion previews identify related records and blockers. Deleting application records is not a Terraform destroy:
 do not remove an infrastructure or its scopes as a way to decommission live resources. First complete and verify the

@@ -119,7 +119,7 @@ Open **Home → Provide**, then choose **Create Infra**.
 | Description | `Authoritative DNS for application records` |
 | Type | `Terraform` |
 | Executable | The absolute Terraform path from installation, such as `/usr/local/bin/terraform`. |
-| Deduplication | Prefix, length `3`. |
+| Deduplicator length | `3`. |
 
 ## Configure the DNS provider
 
@@ -264,7 +264,7 @@ On the scope's **Blocks** page, choose **Add Block**:
 - **DNS name:** `checkout`.
 - **IPv4 addresses:** `10.20.0.5`, then choose **Add item** and enter `10.20.0.6`.
 
-Save the block. Its stored name is `appcheckout`, with the scope deduplicator added as a prefix.
+Save the block. Its stored name is `checkout`.
 
 Next, add a second block named `checkout-legacy` with **DNS name** `checkout`. Saving it fails with
 "This DNS name is already used in this scope."
@@ -275,7 +275,7 @@ A new block has status **New**. Saving it records the intended configuration. It
 
 Choose **Diff & apply** with no blocks selected to calculate a diff for the entire scope. Wait for the job to finish.
 
-The plan should propose one record: `module.appcheckout.dns_a_record_set.record` with name `checkout`, zone
+The plan should propose one record: `module.checkout.dns_a_record_set.record` with name `checkout`, zone
 `apps.example.test.`, and both addresses. The summary should read `Plan: 1 to add`. Check that the plan contains only
 this creation.
 

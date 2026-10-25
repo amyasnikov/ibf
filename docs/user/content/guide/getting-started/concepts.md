@@ -59,8 +59,7 @@ An **infrastructure**, called an **infra** in the UI, groups a team's providers,
 It defines the IaC type and the executable that workers use to run its jobs. The currently implemented type is
 **Terraform**.
 
-An infrastructure also defines whether scope deduplicators are added as a prefix or suffix, and their required length.
-These distinguish block names between scopes. They do not automatically rewrite every resource name inside a module;
+An infrastructure also defines the required length of its scope deduplicators. Block names are stored as entered;
 module authors still control how module inputs are used in actual infrastructure names.
 
 ### Provider types and providers
@@ -98,8 +97,7 @@ and can be granted to one consumer team. If it is granted to no team, the infras
 Granting a scope lets the consumer team work with its blocks and run diff/apply. It does not transfer ownership of the
 infrastructure or give that team permission to edit shared templates and providers.
 
-The scope's deduplicator is added to block names using the infrastructure's prefix/suffix setting.
-For example, the quick start's `app` prefix turns a block named `checkout` into `appcheckout`.
+The scope's deduplicator must match the infrastructure's required length and be unique within that infrastructure.
 
 ### Blocks
 

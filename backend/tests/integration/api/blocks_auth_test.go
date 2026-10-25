@@ -73,7 +73,7 @@ func (s *BlockAuthAPISuite) TestOwnerManagedPermissions() {
 					resp.Body.Close()
 					var count int
 					s.Require().NoError(s.Pool.QueryRow(s.Ctx,
-						`SELECT count(*) FROM blocks WHERE scope_id = $1 AND name = $2`, s.scopeID, "prd"+name,
+						`SELECT count(*) FROM blocks WHERE scope_id = $1 AND name = $2`, s.scopeID, name,
 					).Scan(&count))
 					s.Zero(count)
 					resp = s.PostJSONWithClient(owner, fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID), payload)
@@ -110,7 +110,7 @@ func (s *BlockAuthAPISuite) TestOwnerManagedPermissions() {
 				s.Equal(managed, got.OwnerManaged)
 				expectedName := created.Name
 				if allowed {
-					expectedName = "prdrenamed_" + name
+					expectedName = "renamed_" + name
 				}
 				s.Equal(expectedName, got.Name)
 				resp = s.DeleteWithClient(client, path)

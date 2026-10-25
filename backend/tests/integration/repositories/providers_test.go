@@ -287,14 +287,13 @@ func (s *ProviderRepositorySuite) createTeam(shortName, fullName string) int64 {
 func (s *ProviderRepositorySuite) createInfra(name string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO infras (team_id, name, description, type)
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		s.teamID,
 		name,
 		name+" infra",
 		domaininfra.InfraTypeTerraform,
-		false,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))
@@ -389,9 +388,8 @@ func (s *ProviderRepositorySuite) createBlock(
 		Name:     name,
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:           s.scopeID,
-			Name:         "prod",
-			Deduplicator: "prd_",
+			ID:   s.scopeID,
+			Name: "prod",
 		},
 		Values: values,
 	})

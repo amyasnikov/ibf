@@ -40,7 +40,6 @@ func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateValuesViaFields())
-	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 
@@ -52,7 +51,6 @@ func (b *Block) ValidateAfter(ctx context.Context) error {
 	if err := b.validateValuesViaFields(); err != nil {
 		errs.AddError(err)
 	}
-	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 

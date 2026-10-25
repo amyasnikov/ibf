@@ -68,7 +68,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal(s.ownerID, created.Actor.ID)
 	s.Equal("owner", created.Actor.Name)
 	s.Equal(domainaudit.ActionCreate, created.Action)
-	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "prd_network"}, created.Object)
+	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeBlock, ID: blockID, Name: "network"}, created.Object)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfraScope, ID: s.scopeID, Name: "prod"}, created.Context)
 	s.Nil(created.Job)
 	s.Require().Len(created.Diff.Changes, 1)
@@ -76,7 +76,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	s.Equal("add", createdChange.Op)
 	s.Nil(createdChange.Old)
 	s.Equal([]string{objectPath + "/values/token"}, created.Diff.SecretChanges)
-	s.JSONEq(fmt.Sprintf(`{"name":"prd_network","scope":{"id":%d,"name":"prod"},
+	s.JSONEq(fmt.Sprintf(`{"name":"network","scope":{"id":%d,"name":"prod"},
 		"block_template":{"id":%d,"name":"network"},"owner_managed":false,"values":{"region":"eu"}}`,
 		s.scopeID, s.templateID), mustJSON(createdChange.Value))
 	s.exec(`UPDATE blocks SET status = 'applied' WHERE id = $1`, blockID)
@@ -90,8 +90,8 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 		domainaudit.Change{
 			Op:    "replace",
 			Path:  objectPath + "/name",
-			Old:   "prd_network",
-			Value: "prd_renamed",
+			Old:   "network",
+			Value: "renamed",
 		},
 		s.change(updated, objectPath+"/name"),
 	)
@@ -125,10 +125,10 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 	deletedChange := s.change(deleted, objectPath)
 	s.Equal("remove", deletedChange.Op)
 	s.Nil(deletedChange.Value)
-	s.JSONEq(fmt.Sprintf(`{"name":"prd_renamed","scope":{"id":%d,"name":"prod"},
+	s.JSONEq(fmt.Sprintf(`{"name":"renamed","scope":{"id":%d,"name":"prod"},
 		"block_template":{"id":%d,"name":"network"},"owner_managed":false,"values":{"region":"us"}}`,
 		s.scopeID, s.templateID), mustJSON(deletedChange.Old))
-	s.Equal("prd_network", s.detail(s.consumer, created.ID).Object.Name)
+	s.Equal("network", s.detail(s.consumer, created.ID).Object.Name)
 
 	var stored string
 	s.Require().NoError(s.Pool.QueryRow(s.Ctx, `SELECT string_agg(details::text, '') FROM audit_entries`).Scan(&stored))
@@ -155,7 +155,7 @@ func (s *AuditAPISuite) TestBlockCUDPatchesAndSecrets() {
 		),
 		1,
 	)
-	s.list(s.admin, "/api/v1/auditentries?q=prd_renamed", 4)
+	s.list(s.admin, "/api/v1/auditentries?q=renamed", 4)
 }
 
 func (s *AuditAPISuite) TestScopeCUDPatchesUseScopeContext() {
@@ -233,7 +233,7 @@ func (s *AuditAPISuite) TestScopeCUDPatchesUseScopeContext() {
 	s.Equal("remove", cascadeChange.Op)
 	s.Nil(cascadeChange.Value)
 	s.JSONEq(mustJSON(meta.EntityLink{
-		EntityType: meta.EntityTypeBlock, ID: blockID, Name: "audchild",
+		EntityType: meta.EntityTypeBlock, ID: blockID, Name: "child",
 	}), mustJSON(cascadeChange.Old))
 
 	// Scope and child block entries link the infra as an ancestor of their scope context.
@@ -256,7 +256,7 @@ func (s *AuditAPISuite) TestInfraCUDRecordsTeamsAndCascade() {
 	s.Equal(infraLink, created.Object)
 	s.Equal(infraLink, created.Context)
 	s.JSONEq(fmt.Sprintf(`{"name":"edge","description":"Edge","executable":"/usr/bin/terraform","type":"terraform",
-		"dedup_is_suffix":false,"dedup_length":3,"team":{"id":%d,"name":"OWN"}}`, s.ownerTeamID),
+		"dedup_length":3,"team":{"id":%d,"name":"OWN"}}`, s.ownerTeamID),
 		mustJSON(s.change(created, objectPath).Value))
 	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/v1/auditentries/%d", created.ID)), http.StatusForbidden)
 
@@ -559,7 +559,7 @@ func (s *AuditAPISuite) TestDeleteIncludesRelatedDeletions() {
 	s.Equal(root, entry.Object.ID)
 	s.Equal(domainaudit.ActionDelete, entry.Action)
 	s.Len(entry.Diff.Changes, 3)
-	for id, name := range map[int64]string{child: "prd_child", grandchild: "prd_grandchild"} {
+	for id, name := range map[int64]string{child: "child", grandchild: "grandchild"} {
 		change := s.change(entry, fmt.Sprintf("/block/%d", id))
 		s.Equal("remove", change.Op)
 		s.Nil(change.Value)

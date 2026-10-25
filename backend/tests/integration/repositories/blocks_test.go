@@ -72,7 +72,6 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.False(got.Obj.OwnerManaged)
 		s.Equal(s.scopeID, got.Obj.Scope.ID)
 		s.Equal("prod", got.Obj.Scope.Name)
-		s.Equal("prd_", got.Obj.Scope.Deduplicator)
 		s.Equal(tmpl.ID, got.Obj.Template.ID)
 		s.Equal("network", got.Obj.Template.Name)
 		s.Require().Len(got.Obj.Template.FormFields, 1)
@@ -408,9 +407,8 @@ func (s *BlockRepositorySuite) newBlock(
 		Name:     name,
 		Template: tmpl,
 		Scope: domblock.ScopeLink{
-			ID:           s.scopeID,
-			Name:         "prod",
-			Deduplicator: "prd_",
+			ID:   s.scopeID,
+			Name: "prod",
 		},
 		Values: values,
 	}
@@ -456,14 +454,13 @@ func (s *BlockRepositorySuite) createTeam(shortName, fullName string) int64 {
 func (s *BlockRepositorySuite) createInfra(name string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO infras (team_id, name, description, type)
+		 VALUES ($1, $2, $3, $4)
 		 RETURNING id`,
 		s.teamID,
 		name,
 		name+" infra",
 		domaininfra.InfraTypeTerraform,
-		false,
 	)
 	var id int64
 	s.Require().NoError(row.Scan(&id))

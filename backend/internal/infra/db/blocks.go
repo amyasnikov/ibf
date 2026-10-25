@@ -27,13 +27,12 @@ type BlockRepository struct {
 }
 
 const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.owner_managed, b.created_at, b.updated_at,
-        it.id, it.name, it.deduplicator, i.dedup_is_suffix,
+        it.id, it.name,
         bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
         bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
  FROM blocks b
  INNER JOIN infra_scopes it ON b.scope_id = it.id
- INNER JOIN infras i ON it.infra_id = i.id
  INNER JOIN block_templates bt ON b.block_template_id = bt.id
  INNER JOIN infras bi ON bt.infra_id = bi.id
  INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
@@ -369,8 +368,6 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&updatedAt,
 		&b.Scope.ID,
 		&b.Scope.Name,
-		&b.Scope.Deduplicator,
-		&b.Scope.DedupIsSuffix,
 		&tmpl.template.ID,
 		&tmpl.infraID,
 		&tmpl.infraName,
