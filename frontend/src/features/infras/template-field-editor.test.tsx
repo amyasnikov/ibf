@@ -167,3 +167,162 @@ describe('TemplateFieldEditor container fields', () => {
     expect(container.textContent).toContain('Maximum: 6');
   });
 });
+
+describe('TemplateFieldEditor context fields', () => {
+  function selectLabelled(text: string) {
+    return [...container.querySelectorAll('label')]
+      .find((label) => label.textContent?.startsWith(text))
+      ?.querySelector('select');
+  }
+
+  function inputLabelled(text: string) {
+    return [...container.querySelectorAll('label')]
+      .find((label) => label.textContent?.startsWith(text))
+      ?.querySelector('input');
+  }
+
+  it('turns a field into an internal context field without metadata', () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Harness
+          initial={[
+            {
+              name: 'region',
+              type: 'string',
+              mode: 'required',
+              verbose_name: 'Context',
+              description: 'Passed context',
+            },
+          ]}
+          onChange={onChange}
+        />,
+      ),
+    );
+    openFirstField();
+    const type = selectLabelled('Type');
+    act(() => {
+      if (!type) return;
+      Object.getOwnPropertyDescriptor(
+        HTMLSelectElement.prototype,
+        'value',
+      )?.set?.call(type, 'context');
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      { name: 'ctx', type: 'context', mode: 'internal' },
+    ]);
+  });
+
+  it('lets users alter the suggested context name', () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Harness
+          initial={[newBlockTemplateField('string', { name: 'region' })]}
+          onChange={onChange}
+        />,
+      ),
+    );
+    openFirstField();
+    const type = selectLabelled('Type');
+    act(() => {
+      if (!type) return;
+      Object.getOwnPropertyDescriptor(
+        HTMLSelectElement.prototype,
+        'value',
+      )?.set?.call(type, 'context');
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(inputLabelled('Name')?.value).toBe('ctx');
+
+    const name = inputLabelled('Name');
+    act(() => {
+      if (!name) return;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(name, 'module_ctx');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      { name: 'module_ctx', type: 'context', mode: 'internal' },
+    ]);
+  });
+
+  it('locks the mode and hides metadata for context fields', () => {
+    act(() =>
+      root.render(
+        <Harness
+          initial={[newBlockTemplateField('context', { name: 'ctx' })]}
+          onChange={vi.fn()}
+        />,
+      ),
+    );
+    openFirstField();
+
+    expect(container.textContent).not.toContain('Verbose name');
+    expect(container.textContent).not.toContain('Description');
+    expect(container.textContent).toContain('Users do not enter a value.');
+    expect(selectLabelled('Mode')?.disabled).toBe(true);
+    expect(selectLabelled('Mode')?.value).toBe('internal');
+  });
+
+  it('reports more than one context field in a template', () => {
+    act(() =>
+      root.render(
+        <Harness
+          initial={[
+            newBlockTemplateField('context', { name: 'ctx' }),
+            newBlockTemplateField('context', { name: 'module_ctx' }),
+          ]}
+          onChange={vi.fn()}
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain(
+      'Only one context field is allowed per block template.',
+    );
+  });
+
+  it('highlights the object attributes passed to the module', () => {
+    act(() =>
+      root.render(
+        <Harness
+          initial={[newBlockTemplateField('context', { name: 'ctx' })]}
+          onChange={vi.fn()}
+        />,
+      ),
+    );
+    openFirstField();
+    const options = [...container.querySelectorAll('p')].find((paragraph) =>
+      paragraph.textContent?.includes('Users do not enter a value.'),
+    );
+
+    expect(options?.textContent).toContain('with block_name and deduplicator.');
+    expect(
+      [...(options?.querySelectorAll('code') ?? [])].map(
+        (code) => code.textContent,
+      ),
+    ).toEqual(['block_name', 'deduplicator']);
+  });
+
+  it('summarizes context fields as values supplied by Infrabuf', () => {
+    act(() =>
+      root.render(
+        <TemplateFieldsView
+          fields={[newBlockTemplateField('context', { name: 'ctx' })]}
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain('context');
+    expect(container.textContent).toContain('internal');
+    expect(container.textContent).toContain(
+      'Block name and scope deduplicator',
+    );
+  });
+});

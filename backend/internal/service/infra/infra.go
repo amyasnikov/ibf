@@ -89,13 +89,12 @@ func (s *InfraService) Create(
 			return err
 		}
 		i := domaininfra.Infra{
-			Name:          request.Name,
-			Description:   request.Description,
-			Executable:    request.Executable,
-			Type:          domaininfra.InfraType(request.Type),
-			DedupIsSuffix: request.DedupIsSuffix,
-			DedupLength:   request.DedupLength,
-			Team:          uteam.Obj.AsLink(),
+			Name:        request.Name,
+			Description: request.Description,
+			Executable:  request.Executable,
+			Type:        domaininfra.InfraType(request.Type),
+			DedupLength: request.DedupLength,
+			Team:        uteam.Obj.AsLink(),
 		}
 		if err := i.Validate(); err != nil {
 			return err
@@ -168,10 +167,6 @@ func updateInfra(ctx context.Context, uow InfraUoW, i *domaininfra.Infra, reques
 		i.Type = domaininfra.InfraType(*request.Type)
 		changes = append(changes, repository.InfraFieldType)
 	}
-	if request.DedupIsSuffix != nil && *request.DedupIsSuffix != i.DedupIsSuffix {
-		i.DedupIsSuffix = *request.DedupIsSuffix
-		changes = append(changes, repository.InfraFieldDedupIsSuffix)
-	}
 	if request.DedupLength != nil && *request.DedupLength != i.DedupLength {
 		i.DedupLength = *request.DedupLength
 		changes = append(changes, repository.InfraFieldDedupLength)
@@ -234,16 +229,15 @@ func mapInfra(item meta.WithMeta[domaininfra.Infra]) Infra {
 
 func mapInfraBrief(item meta.WithMeta[domaininfra.Infra]) InfraBrief {
 	return InfraBrief{
-		ID:            item.Obj.ID,
-		Team:          item.Obj.Team,
-		Name:          item.Obj.Name,
-		Executable:    item.Obj.Executable,
-		Type:          string(item.Obj.Type),
-		DedupIsSuffix: item.Obj.DedupIsSuffix,
-		DedupLength:   item.Obj.DedupLength,
-		ScopeCount:    item.GetRelatedCounter("InfraScope"),
-		CreatedAt:     item.CreatedAt,
-		UpdatedAt:     item.UpdatedAt,
+		ID:          item.Obj.ID,
+		Team:        item.Obj.Team,
+		Name:        item.Obj.Name,
+		Executable:  item.Obj.Executable,
+		Type:        string(item.Obj.Type),
+		DedupLength: item.Obj.DedupLength,
+		ScopeCount:  item.GetRelatedCounter("InfraScope"),
+		CreatedAt:   item.CreatedAt,
+		UpdatedAt:   item.UpdatedAt,
 	}
 }
 

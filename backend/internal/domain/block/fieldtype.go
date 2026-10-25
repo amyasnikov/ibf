@@ -28,6 +28,7 @@ const (
 	FieldTypeArray    FieldType = "array"
 	FieldTypeProvider FieldType = "provider"
 	FieldTypeBlock    FieldType = "block"
+	FieldTypeContext  FieldType = "context"
 )
 
 func (t FieldType) IsValid() bool {
@@ -38,7 +39,8 @@ func (t FieldType) IsValid() bool {
 		FieldTypeObject,
 		FieldTypeArray,
 		FieldTypeProvider,
-		FieldTypeBlock:
+		FieldTypeBlock,
+		FieldTypeContext:
 		return true
 	default:
 		return false
@@ -669,6 +671,70 @@ func validateForeignKey(field BaseField, value any, path []meta.PathSegment) (an
 
 func (f BlockField) GetDefault() any {
 	return nil
+}
+
+// Context field
+
+// ContextField carries no user value. Its value is computed from the block and its scope when the module is rendered.
+type ContextField struct {
+	BaseField
+}
+
+// ContextValue is the value supplied to the IaC module for a context field.
+type ContextValue struct {
+	BlockName    string `json:"block_name"`
+	Deduplicator string `json:"deduplicator"`
+}
+
+func (f ContextField) GetType() FieldType {
+	return FieldTypeContext
+}
+
+func (f ContextField) GetMode() FieldMode {
+	return FieldModeInternal
+}
+
+func (f ContextField) GetDefault() any {
+	return nil
+}
+
+func (f ContextField) MarshalJSON() ([]byte, error) {
+	base := f.BaseField
+	base.Mode = FieldModeInternal
+	return json.Marshal(struct {
+		BaseField
+		Type FieldType `json:"type"`
+	}{
+		BaseField: base,
+		Type:      f.GetType(),
+	})
+}
+
+func (f ContextField) Validate() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	if f.Mode != "" && f.Mode != FieldModeInternal {
+		return f.schemaFieldError("context field mode must be internal")
+	}
+	if f.VerboseName != "" {
+		return f.schemaFieldError("context field must not set verbose_name")
+	}
+	if f.Description != "" {
+		return f.schemaFieldError("context field must not set description")
+	}
+	return nil
+}
+
+func (f ContextField) ValidateValue(value any) (any, error) {
+	return f.validateValueAt(value, []meta.PathSegment{f.nameAsValuePath()})
+}
+
+func (f ContextField) validateValueAt(value any, path []meta.PathSegment) (any, error) {
+	if value != nil {
+		return nil, f.schemaValueErrorAt("context field does not accept a value", path)
+	}
+	return nil, nil
 }
 
 // Object field

@@ -411,6 +411,8 @@ Generated field controls:
 - `array`: ordered repeatable items with add, remove, and move controls; object
   items use a nested fieldset.
 - `internal`: visible but UI-locked for MVP.
+- `context`: no control and omitted from block forms, because Infrabuf supplies
+  its value to the module.
 
 Object subfields and object array-item subfields support only `string`, `number`,
 and `boolean` fields. They cannot be internal or secret. Object schemas cannot
@@ -500,7 +502,6 @@ Columns:
 - Team
 - Type
 - Executable
-- Dedup style
 - Role
 
 Filters:
@@ -523,8 +524,6 @@ Required create fields:
 - Type, currently `terraform`
 - Executable, absolute POSIX path
 - Dedup length, 1 to 5
-- Dedup position: left/right mobile-style toggle where left is Prefix and right
-  is Suffix; maps to `dedup_is_suffix`.
 
 ### Infra Overview
 
@@ -621,9 +620,10 @@ Sections:
 Visual form editing:
 
 - Show each field as an ordered card with add, move up/down, and delete actions.
-- Every field has a required machine name and mode, plus optional verbose name
-  and description.
-- Every field supports `required`, `optional`, and `internal` modes.
+- Every field except `context` has a required machine name and mode, plus
+  optional verbose name and description.
+- Every field except `context` supports `required`, `optional`, and `internal`
+  modes.
 - `string` fields support an optional default, regular expression, or a list of
   choices. Regular expressions and choices are mutually exclusive.
 - `number` fields support optional default, minimum, and maximum values.
@@ -634,10 +634,15 @@ Visual form editing:
   define a non-empty schema of scalar subfields.
 - `provider` fields select a provider type and optionally set a provider alias.
 - `block` fields select another block template and require a block accessor.
+- `context` fields have no type options. They are always `internal`, cannot have
+  a verbose name or description, and a template can have at most one. Choosing
+  the type sets the name to `ctx`; users can change it.
 - Relation options use provider types and block templates from the same
   infra. A template cannot select itself as a block relation.
 - Internal fields remain visible in this editor and read-only template details,
   but are locked in generated block forms.
+- Context fields remain visible in this editor and read-only template details,
+  but are omitted from generated block forms.
 - Object and array fields follow the generated-control behavior described in
   the Scope Blocks section above.
 
@@ -650,6 +655,7 @@ Supported field types:
 - `array`
 - `provider`
 - `block`
+- `context`
 
 Supported field modes:
 

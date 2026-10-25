@@ -44,7 +44,7 @@ per-workflow concurrency, validator timeouts, or session lifetime in the current
 
 ## Terraform execution
 
-An infrastructure stores its own executable path, provider versions, and block-name deduplication settings.
+An infrastructure stores its own executable path, provider versions, and scope deduplicator length.
 Those are application records, not global CLI flags. Every worker needs the selected executable and access to the
 services its providers manage.
 

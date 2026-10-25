@@ -37,7 +37,7 @@ Use `block.iD`, `block.scope.iD`, and `block.template.iD` when reading IDs.
 
 The validator can mutate `block.name` and `block.values`; those are copied back. Do not try to move a block by
 changing its ID, scope, or template link. Keep `values` an object and use declared fields: unknown value keys are
-removed by subsequent field validation. The name already includes the scope deduplicator when validation runs.
+removed by subsequent field validation.
 
 ## Validate input and compute an internal field
 

@@ -86,6 +86,7 @@ export function blockValuesFor(
 ) {
   return Object.fromEntries(
     fields.flatMap((field) => {
+      if (field.type === 'context') return [];
       if (editing && field.secret && draft[field.name] === undefined) return [];
       const value = Object.prototype.hasOwnProperty.call(draft, field.name)
         ? draft[field.name]

@@ -31,7 +31,7 @@ import {
 } from './api';
 import { canManage, type ScopeRole } from './model';
 import {
-  DEDUPLICATOR_PREFIX_SUFFIX_HINT,
+  SCOPE_DEDUPLICATOR_HINT,
   scopeDeduplicatorInputProps,
 } from '../infras/deduplication-hint';
 import {
@@ -137,7 +137,7 @@ export function ScopeCreateDialog({
           <label>
             <span className="icn-label inline-flex items-center gap-1.5">
               Deduplicator
-              <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
+              <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
             </span>
             <input
               className="icn-input"
@@ -354,7 +354,7 @@ export function ScopeSettingsPanel({
             <label>
               <span className="icn-label inline-flex items-center gap-1.5">
                 Deduplicator
-                <FieldHint text={DEDUPLICATOR_PREFIX_SUFFIX_HINT} />
+                <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
               </span>
               <input
                 className="icn-input"

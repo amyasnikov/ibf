@@ -786,7 +786,9 @@ function BlockFormDialog({
     enabled: effectiveTemplateId !== undefined,
   });
   const parsedFields = formFields(template.data?.form_fields);
-  const fields = parsedFields ?? [];
+  const fields = (parsedFields ?? []).filter(
+    (field) => field.type !== 'context',
+  );
   const unsupportedTemplateSchema = Boolean(template.data && !parsedFields);
   const nextValues = blockValuesFor(fields, values, block !== undefined);
   const dirty =

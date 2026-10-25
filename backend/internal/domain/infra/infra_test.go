@@ -13,13 +13,12 @@ type infraOption func(*Infra)
 
 func newValidInfra(opts ...infraOption) Infra {
 	i := Infra{
-		ID:            1,
-		Name:          "core-network",
-		Description:   "Core network infrastructure",
-		Executable:    "/usr/bin/terraform",
-		Type:          InfraTypeTerraform,
-		DedupIsSuffix: true,
-		DedupLength:   3,
+		ID:          1,
+		Name:        "core-network",
+		Description: "Core network infrastructure",
+		Executable:  "/usr/bin/terraform",
+		Type:        InfraTypeTerraform,
+		DedupLength: 3,
 	}
 	for _, opt := range opts {
 		opt(&i)

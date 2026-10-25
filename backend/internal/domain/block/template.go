@@ -126,6 +126,20 @@ func (b *BlockTemplate) validateFields() error {
 	return nil
 }
 
+func (b *BlockTemplate) validateContextFields() error {
+	seen := false
+	for _, field := range b.FormFields {
+		if field.GetType() != FieldTypeContext {
+			continue
+		}
+		if seen {
+			return meta.NewFieldError(field.GetName(), "only one context field is allowed per block template")
+		}
+		seen = true
+	}
+	return nil
+}
+
 func (b *BlockTemplate) validateValidator() error {
 	if b.Validator == nil {
 		return nil
@@ -151,6 +165,7 @@ func (b *BlockTemplate) Validate() error {
 	errs := meta.NewEntityValidationError("BlockTemplate")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateFields())
+	errs.AddError(b.validateContextFields())
 	errs.AddError(b.validateModulePath())
 	errs.AddError(b.validateValidator())
 	return errs.Err()

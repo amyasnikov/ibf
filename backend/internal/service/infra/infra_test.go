@@ -43,13 +43,12 @@ func TestInfraService_CreateSuperuserWithTeamCreationDisabled(t *testing.T) {
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	res, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
-		TeamID:        1,
-		Name:          "core-network",
-		Description:   "Core network infra",
-		Executable:    "/usr/bin/terraform",
-		Type:          "terraform",
-		DedupIsSuffix: true,
-		DedupLength:   3,
+		TeamID:      1,
+		Name:        "core-network",
+		Description: "Core network infra",
+		Executable:  "/usr/bin/terraform",
+		Type:        "terraform",
+		DedupLength: 3,
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), res.ID)
@@ -68,13 +67,12 @@ func TestInfraService_CreateValidationError(t *testing.T) {
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	_, err := svc.Create(ctx, infraSuperuserCaller, InfraCreateRequest{
-		TeamID:        1,
-		Name:          "",
-		Description:   "desc",
-		Executable:    "/usr/bin/terraform",
-		Type:          "terraform",
-		DedupIsSuffix: false,
-		DedupLength:   3,
+		TeamID:      1,
+		Name:        "",
+		Description: "desc",
+		Executable:  "/usr/bin/terraform",
+		Type:        "terraform",
+		DedupLength: 3,
 	})
 	meta.AssertValidationErrorContains(t, err, "field is required")
 }
@@ -87,14 +85,13 @@ func TestInfraService_List(t *testing.T) {
 	items := []meta.WithMeta[domaininfra.Infra]{
 		meta.NewMeta(
 			domaininfra.Infra{
-				ID:            1,
-				Name:          "core",
-				Description:   "Core infra",
-				Executable:    "/usr/bin/terraform",
-				Type:          domaininfra.InfraTypeTerraform,
-				DedupIsSuffix: true,
-				DedupLength:   3,
-				Team:          meta.Link{ID: 10},
+				ID:          1,
+				Name:        "core",
+				Description: "Core infra",
+				Executable:  "/usr/bin/terraform",
+				Type:        domaininfra.InfraTypeTerraform,
+				DedupLength: 3,
+				Team:        meta.Link{ID: 10},
 			},
 			now,
 			now,
@@ -102,14 +99,13 @@ func TestInfraService_List(t *testing.T) {
 		),
 		meta.NewMeta(
 			domaininfra.Infra{
-				ID:            2,
-				Name:          "edge",
-				Description:   "Edge infra",
-				Executable:    "/opt/bin/terraform",
-				Type:          domaininfra.InfraTypeTerraform,
-				DedupIsSuffix: false,
-				DedupLength:   4,
-				Team:          meta.Link{ID: 10},
+				ID:          2,
+				Name:        "edge",
+				Description: "Edge infra",
+				Executable:  "/opt/bin/terraform",
+				Type:        domaininfra.InfraTypeTerraform,
+				DedupLength: 4,
+				Team:        meta.Link{ID: 10},
 			},
 			now,
 			now,
@@ -165,14 +161,13 @@ func TestInfraService_GetByID(t *testing.T) {
 	now := time.Now().UTC()
 	item := meta.NewMeta(
 		domaininfra.Infra{
-			ID:            5,
-			Name:          "core",
-			Description:   "Core infra",
-			Executable:    "/usr/bin/terraform",
-			Type:          domaininfra.InfraTypeTerraform,
-			DedupIsSuffix: true,
-			DedupLength:   3,
-			Team:          meta.Link{ID: 10},
+			ID:          5,
+			Name:        "core",
+			Description: "Core infra",
+			Executable:  "/usr/bin/terraform",
+			Type:        domaininfra.InfraTypeTerraform,
+			DedupLength: 3,
+			Team:        meta.Link{ID: 10},
 		},
 		now,
 		now,
@@ -208,14 +203,13 @@ func TestInfraService_Update(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
 			return meta.NewMeta(
 				domaininfra.Infra{
-					ID:            id,
-					Name:          "core",
-					Description:   "Core infra",
-					Executable:    "/usr/bin/terraform",
-					Type:          domaininfra.InfraTypeTerraform,
-					DedupIsSuffix: false,
-					DedupLength:   3,
-					Team:          meta.Link{ID: 1},
+					ID:          id,
+					Name:        "core",
+					Description: "Core infra",
+					Executable:  "/usr/bin/terraform",
+					Type:        domaininfra.InfraTypeTerraform,
+					DedupLength: 3,
+					Team:        meta.Link{ID: 1},
 				},
 				now,
 				now,
@@ -236,25 +230,21 @@ func TestInfraService_Update(t *testing.T) {
 	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
 
 	newName := "core-updated"
-	newDedup := true
 	newDedupLength := 4
 	newTeamID := int64(2)
 	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{
-		TeamID:        &newTeamID,
-		Name:          &newName,
-		DedupIsSuffix: &newDedup,
-		DedupLength:   &newDedupLength,
+		TeamID:      &newTeamID,
+		Name:        &newName,
+		DedupLength: &newDedupLength,
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "core-updated", updated.Name)
-	assert.True(t, updated.DedupIsSuffix)
 	assert.Equal(t, 4, updated.DedupLength)
 	assert.Equal(
 		t,
 		[]repository.InfraField{
 			repository.InfraFieldTeamID,
 			repository.InfraFieldName,
-			repository.InfraFieldDedupIsSuffix,
 			repository.InfraFieldDedupLength,
 		},
 		updatedFields,

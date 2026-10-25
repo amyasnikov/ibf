@@ -19,9 +19,7 @@ Open the infrastructure's scopes and create a scope with:
 | Granted to | Optional consumer team. Without a grant, consumers receive no access through this scope. |
 | Default provider | Optional configured provider belonging to the same infrastructure. |
 
-Choose a deduplicator compatible with block naming rules, such as `dev`, rather than punctuation. It is concatenated
-directly with a block name; Infrabuf does not insert a separator. For a three-character suffix `dev`, a block entered
-as `network` is stored as `networkdev`. With prefix mode it becomes `devnetwork`.
+A deduplicator must be unique among the infrastructure's scopes.
 
 Use separate scopes for independent states, such as development and production. A grant applies to the scope,
 not to selected templates or individual blocks. All members of the granted team receive consumer access under the
@@ -42,8 +40,7 @@ A running scope job locks the scope. Check the linked job before editing or sche
 workflow dialog does not cancel the job. Cancellation and recovery are covered in
 [jobs](../../using-infrastructure/jobs/).
 
-Changing a deduplicator affects names assigned during block validation and can change Terraform module addresses.
-Changing the default provider can redirect future operations. Review a fresh diff after either change.
+Changing the default provider can redirect future operations. Review a fresh diff after this change.
 
 Removing a grant changes consumer access; it does not remove blocks or resources. Deleting a scope removes application
 records, including its state, rather than issuing Terraform destroy. Decommission managed resources first, verify the

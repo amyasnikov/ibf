@@ -414,14 +414,13 @@ func scopeIDs(scopes []scopeResponse) []int64 {
 func (s *InfraScopeAPISuite) createInfra(teamID int64, name string, dedupLength int) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
-		`INSERT INTO infras (team_id, name, description, type, dedup_is_suffix, dedup_length)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO infras (team_id, name, description, type, dedup_length)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id`,
 		teamID,
 		name,
 		name+" infra",
 		domaininfra.InfraTypeTerraform,
-		false,
 		dedupLength,
 	)
 	var id int64

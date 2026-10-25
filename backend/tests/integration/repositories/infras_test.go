@@ -41,9 +41,9 @@ func (s *InfraRepositorySuite) SetupTest() {
 func (s *InfraRepositorySuite) TestCount() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, newInfra(s.teamID, "edge", "Edge infra", false))
+		_, err = repo.Create(ctx, newInfra(s.teamID, "edge", "Edge infra"))
 		s.Require().NoError(err)
 
 		count, err := repo.Count(ctx, repository.WithTeamID(s.teamID))
@@ -55,9 +55,9 @@ func (s *InfraRepositorySuite) TestCount() {
 func (s *InfraRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, newInfra(s.teamID, "edge", "Edge infra", false))
+		_, err = repo.Create(ctx, newInfra(s.teamID, "edge", "Edge infra"))
 		s.Require().NoError(err)
 
 		list, err := repo.GetList(
@@ -74,7 +74,7 @@ func (s *InfraRepositorySuite) TestGetList() {
 func (s *InfraRepositorySuite) TestGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
@@ -93,7 +93,7 @@ func (s *InfraRepositorySuite) TestGetByID() {
 func (s *InfraRepositorySuite) TestGetListAndGetByIDIncludeScopeCount() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 		s.insertInfraScopeNamed(ctx, created.Obj.ID, "prod", "prd")
 		s.insertInfraScopeNamed(ctx, created.Obj.ID, "dev", "dev")
@@ -125,10 +125,10 @@ func (s *InfraRepositorySuite) TestGetByIDNotFound() {
 func (s *InfraRepositorySuite) TestCreateDuplicateNameInSameTeam() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 
-		_, err = repo.Create(ctx, newInfra(s.teamID, "core", "Different", false))
+		_, err = repo.Create(ctx, newInfra(s.teamID, "core", "Different"))
 		s.Require().Error(err)
 		meta.AssertDuplicateFieldError(s.T(), err, "Infra", "Name")
 	})
@@ -138,9 +138,9 @@ func (s *InfraRepositorySuite) TestCreateSameNameInDifferentTeamAllowed() {
 	ctx := context.Background()
 	otherTeamID := s.createTeam("OTH", "Other Team")
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		_, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
-		_, err = repo.Create(ctx, newInfra(otherTeamID, "core", "Other core infra", false))
+		_, err = repo.Create(ctx, newInfra(otherTeamID, "core", "Other core infra"))
 		s.Require().NoError(err)
 	})
 }
@@ -148,13 +148,12 @@ func (s *InfraRepositorySuite) TestCreateSameNameInDifferentTeamAllowed() {
 func (s *InfraRepositorySuite) TestUpdate() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 
 		updated := created.Obj
 		updated.Description = "Updated description"
 		updated.Executable = "/opt/bin/terraform"
-		updated.DedupIsSuffix = false
 		updated.DedupLength = 4
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
@@ -163,7 +162,6 @@ func (s *InfraRepositorySuite) TestUpdate() {
 		s.Require().NoError(err)
 		s.Equal("Updated description", got.Obj.Description)
 		s.Equal("/opt/bin/terraform", got.Obj.Executable)
-		s.False(got.Obj.DedupIsSuffix)
 		s.Equal(4, got.Obj.DedupLength)
 	})
 }
@@ -171,7 +169,7 @@ func (s *InfraRepositorySuite) TestUpdate() {
 func (s *InfraRepositorySuite) TestUpdateNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		i := newInfra(s.teamID, "core", "Core infra", true)
+		i := newInfra(s.teamID, "core", "Core infra")
 		i.ID = 999
 		err := repo.Update(ctx, i)
 		s.Require().True(errors.Is(err, repository.ErrNotFound))
@@ -181,7 +179,7 @@ func (s *InfraRepositorySuite) TestUpdateNotFound() {
 func (s *InfraRepositorySuite) TestDelete() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 
 		err = repo.Delete(ctx, created.Obj.ID)
@@ -203,7 +201,7 @@ func (s *InfraRepositorySuite) TestDeleteNotFound() {
 func (s *InfraRepositorySuite) TestGetDeletePreviewShowsCascades() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {
-		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra", true))
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
 		s.Require().NoError(err)
 		scopeID := s.insertInfraScope(ctx, created.Obj.ID)
 		providerTypeID := s.insertProviderType(ctx, created.Obj.ID)
@@ -427,22 +425,21 @@ func (s *InfraRepositorySuite) createInfra(ctx context.Context, name string) (in
 	}
 	defer conn.Release()
 
-	created, err := db.NewPgUoW(conn).InfraRepo().Create(ctx, newInfra(s.teamID, name, name+" infra", false))
+	created, err := db.NewPgUoW(conn).InfraRepo().Create(ctx, newInfra(s.teamID, name, name+" infra"))
 	if err != nil {
 		return 0, err
 	}
 	return created.Obj.ID, nil
 }
 
-func newInfra(teamID int64, name, description string, dedupIsSuffix bool) domaininfra.Infra {
+func newInfra(teamID int64, name, description string) domaininfra.Infra {
 	return domaininfra.Infra{
-		Team:          meta.Link{ID: teamID},
-		Name:          name,
-		Description:   description,
-		Executable:    "/usr/bin/terraform",
-		Type:          domaininfra.InfraTypeTerraform,
-		DedupIsSuffix: dedupIsSuffix,
-		DedupLength:   3,
+		Team:        meta.Link{ID: teamID},
+		Name:        name,
+		Description: description,
+		Executable:  "/usr/bin/terraform",
+		Type:        domaininfra.InfraTypeTerraform,
+		DedupLength: 3,
 	}
 }
 

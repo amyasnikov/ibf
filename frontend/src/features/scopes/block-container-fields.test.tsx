@@ -577,4 +577,47 @@ describe('Block container fields', () => {
       'field is required',
     );
   });
+
+  it('omits context fields from the generated form and the saved values', async () => {
+    apiMocks.getTemplate.mockResolvedValue({
+      form_fields: [
+        { name: 'ctx', type: 'context', mode: 'internal' },
+        { name: 'region', type: 'string', mode: 'required' },
+      ],
+    });
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    const scope: Scope = { id: 3, name: 'development' };
+    await renderScopeBlocks(job, scope);
+    act(() => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Add Block'))
+        ?.click();
+    });
+    setSelect('block-template-picker', '12');
+    await vi.waitFor(() =>
+      expect(document.getElementById('block-field-region')).not.toBeNull(),
+    );
+
+    expect(document.getElementById('block-field-ctx')).toBeNull();
+    setInput('block-field-region', 'eu');
+    act(() => {
+      [...document.body.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Save Block'))
+        ?.click();
+    });
+    await act(async () =>
+      vi.waitFor(() =>
+        expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+          name: '',
+          owner_managed: false,
+          block_template: 12,
+          values: { region: 'eu' },
+        }),
+      ),
+    );
+  });
 });

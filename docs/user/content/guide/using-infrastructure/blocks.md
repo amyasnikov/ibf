@@ -12,8 +12,7 @@ apply](../provision-diff-apply/).
 ## Create and edit
 
 Choose **Create block**, select a template, enter a name, and fill in the generated fields. The name accepts
-1–100 characters, beginning with a letter or `_`, followed by letters, digits, `_`, or `-`. The scope adds its
-configured deduplicator directly, for example `app` becomes `appdev` with suffix `dev`.
+1–100 characters, beginning with a letter or `_`, followed by letters, digits, `_`, or `-`.
 
 Required fields must be supplied. Optional fields may be unset; defaults can come from the form or Terraform module.
 Fields marked **locked** are internal values controlled by the template/validator. Provider selectors choose a

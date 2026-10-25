@@ -24,7 +24,7 @@ Use `GET /api/v1/scopes/{scope_id}/blocks` with these query parameters:
 | Parameter | Meaning |
 | --- | --- |
 | `q` | Case-insensitive text search in block names. |
-| `name` | Exact stored name, including its deduplicator. |
+| `name` | Exact stored name. |
 | `name__regex` | PostgreSQL regular expression on the stored name. |
 | `block_template` | One template ID. |
 | `block_template__in` | One of several template IDs; repeat the parameter. |

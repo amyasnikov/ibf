@@ -37,13 +37,12 @@ var (
 	ProviderFieldName   ProviderField = "name"
 	ProviderFieldValues ProviderField = "values"
 
-	InfraFieldTeamID        InfraField = "team_id"
-	InfraFieldName          InfraField = "name"
-	InfraFieldDescription   InfraField = "description"
-	InfraFieldExecutable    InfraField = "executable"
-	InfraFieldType          InfraField = "type"
-	InfraFieldDedupIsSuffix InfraField = "dedup_is_suffix"
-	InfraFieldDedupLength   InfraField = "dedup_length"
+	InfraFieldTeamID      InfraField = "team_id"
+	InfraFieldName        InfraField = "name"
+	InfraFieldDescription InfraField = "description"
+	InfraFieldExecutable  InfraField = "executable"
+	InfraFieldType        InfraField = "type"
+	InfraFieldDedupLength InfraField = "dedup_length"
 
 	InfraScopeFieldName            InfraScopeField = "name"
 	InfraScopeFieldDeduplicator    InfraScopeField = "deduplicator"
@@ -111,7 +110,6 @@ var AllInfraUpdateFields []InfraField = []InfraField{
 	InfraFieldDescription,
 	InfraFieldExecutable,
 	InfraFieldType,
-	InfraFieldDedupIsSuffix,
 	InfraFieldDedupLength,
 }
 

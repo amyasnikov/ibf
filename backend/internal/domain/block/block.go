@@ -40,7 +40,6 @@ func (b *Block) Validate() error {
 	errs := meta.NewEntityValidationError("Block")
 	errs.AddError(b.validateName())
 	errs.AddError(b.validateValuesViaFields())
-	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 
@@ -52,7 +51,6 @@ func (b *Block) ValidateAfter(ctx context.Context) error {
 	if err := b.validateValuesViaFields(); err != nil {
 		errs.AddError(err)
 	}
-	b.Name = b.Scope.nameWithDedup(b.Name)
 	return errs.Err()
 }
 
@@ -100,12 +98,31 @@ func (b *Block) validateValuesViaFields() error {
 func (b Block) GetBoundFields() iter.Seq[BoundField[Field]] {
 	return func(yield func(BoundField[Field]) bool) {
 		for _, field := range b.Template.FormFields {
+			if field.GetType() == FieldTypeContext {
+				continue
+			}
 			value := b.Values[field.GetName()]
 			bf := BoundField[Field]{
 				Field: field,
 				Value: value,
 			}
 			if !yield(bf) {
+				return
+			}
+		}
+	}
+}
+
+// GetModuleFields yields the fields supplied to the IaC module. Unlike GetBoundFields, it includes context fields,
+// whose values are computed here and are never stored in block values.
+func (b Block) GetModuleFields() iter.Seq[BoundField[Field]] {
+	return func(yield func(BoundField[Field]) bool) {
+		for _, field := range b.Template.FormFields {
+			value := b.Values[field.GetName()]
+			if field.GetType() == FieldTypeContext {
+				value = ContextValue{BlockName: b.Name, Deduplicator: b.Scope.Deduplicator}
+			}
+			if !yield(BoundField[Field]{Field: field, Value: value}) {
 				return
 			}
 		}

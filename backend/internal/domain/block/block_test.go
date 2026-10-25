@@ -148,6 +148,46 @@ func TestBlockGetSafeValues(t *testing.T) {
 	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.GetSafeValues())
 }
 
+func TestBlockValidateSkipsContextFieldValues(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region"},
+			ContextField{BaseField: BaseField{Name: "ctx"}},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1"}),
+	)
+
+	assert.NoError(t, block.Validate())
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, block.Values)
+}
+
+func TestBlockGetModuleFieldsComputesContext(t *testing.T) {
+	t.Parallel()
+
+	block := newValidBlock(
+		withBlockName("database"),
+		withBlockScope(ScopeLink{ID: 1, Name: "prod", Deduplicator: "abc"}),
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region"},
+			ContextField{BaseField: BaseField{Name: "ctx"}},
+		))),
+		withBlockValues(map[string]any{"region": "eu-central-1"}),
+	)
+
+	values := map[string]any{}
+	for bf := range block.GetModuleFields() {
+		values[bf.Field.GetName()] = bf.Value
+	}
+
+	assert.Equal(t, map[string]any{
+		"region": "eu-central-1",
+		"ctx":    ContextValue{BlockName: "database", Deduplicator: "abc"},
+	}, values)
+	assert.NotContains(t, block.Values, "ctx")
+}
+
 func TestBlockSnapshot(t *testing.T) {
 	t.Parallel()
 
@@ -265,36 +305,12 @@ func TestBlockValidateName(t *testing.T) {
 			opts: []blockOption{withBlockName("network-prod")},
 		},
 		{
-			name: "scope deduplicator suffix is applied",
+			name: "name is stored as entered within scope",
 			opts: []blockOption{
 				withBlockName("network"),
-				withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
+				withBlockScope(ScopeLink{ID: 1, Name: "prod"}),
 			},
-			wantName: "network_abc",
-		},
-		{
-			name: "scope deduplicator suffix is not duplicated",
-			opts: []blockOption{
-				withBlockName("network_abc"),
-				withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
-			},
-			wantName: "network_abc",
-		},
-		{
-			name: "scope deduplicator prefix is applied",
-			opts: []blockOption{
-				withBlockName("network"),
-				withBlockScope(ScopeLink{Deduplicator: "abc_", DedupIsSuffix: false}),
-			},
-			wantName: "abc_network",
-		},
-		{
-			name: "scope deduplicator prefix is not duplicated",
-			opts: []blockOption{
-				withBlockName("abc_network"),
-				withBlockScope(ScopeLink{Deduplicator: "abc_", DedupIsSuffix: false}),
-			},
-			wantName: "abc_network",
+			wantName: "network",
 		},
 		{
 			name:        "empty name",
@@ -333,32 +349,6 @@ func TestBlockValidateName(t *testing.T) {
 			}
 			meta.AssertValidationErrorContains(t, err, test.wantErrText)
 		})
-	}
-}
-
-func TestBlockValidateAfterUsesDeduplicatedName(t *testing.T) {
-	t.Parallel()
-
-	validator := &fakeBlockValidator{}
-	block := newValidBlock(
-		withBlockName("network"),
-		withBlockScope(ScopeLink{Deduplicator: "_abc", DedupIsSuffix: true}),
-		withBlockTemplate(newValidTemplate(
-			withTemplateFields(StringField{Name: "region", Mode: FieldModeRequired}),
-			withTemplateValidator(validator),
-		)),
-	)
-
-	err := block.Validate()
-	assert.NoError(t, err)
-	assert.Nil(t, validator.repr)
-
-	err = block.ValidateAfter(context.Background())
-
-	assert.NoError(t, err)
-	assert.Equal(t, "network_abc", block.Name)
-	if assert.NotNil(t, validator.repr) {
-		assert.Equal(t, "network_abc", validator.repr.Name)
 	}
 }
 

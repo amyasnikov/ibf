@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
+  contextFieldsValid,
   duplicateFieldNames,
   fieldSchemasValid,
   newBlockTemplateField,
@@ -72,6 +73,21 @@ describe('blockTemplateFields', () => {
     ]);
     expect(
       blockTemplateFields([{ name: 'future', type: 'future' }]),
+    ).toBeNull();
+  });
+
+  it('accepts top-level context fields and rejects nested ones', () => {
+    expect(
+      blockTemplateFields([{ name: 'ctx', type: 'context', mode: 'internal' }]),
+    ).toEqual([{ name: 'ctx', type: 'context', mode: 'internal' }]);
+    expect(
+      blockTemplateFields([
+        {
+          name: 'settings',
+          type: 'object',
+          schema: [{ name: 'ctx', type: 'context', mode: 'internal' }],
+        },
+      ]),
     ).toBeNull();
   });
 
@@ -282,5 +298,50 @@ describe('block template field changes', () => {
       { name: 'token', type: 'string', mode: 'required', secret: true },
       { name: 'count', type: 'number', mode: 'required' },
     ]);
+  });
+
+  it('creates internal context fields without metadata', () => {
+    expect(
+      newBlockTemplateField('context', {
+        name: 'ctx',
+        verbose_name: 'Context',
+        description: 'Passed context',
+        mode: 'required',
+        secret: true,
+      }),
+    ).toEqual({ name: 'ctx', type: 'context', mode: 'internal' });
+  });
+
+  it('returns a context field to required mode when it becomes another type', () => {
+    expect(
+      changeBlockTemplateFieldType(
+        { name: 'ctx', type: 'context', mode: 'internal' },
+        'string',
+      ),
+    ).toEqual({ name: 'ctx', type: 'string', mode: 'required' });
+  });
+
+  it('suggests the ctx name when a field becomes a context field', () => {
+    expect(
+      changeBlockTemplateFieldType(
+        { name: 'region', type: 'string', mode: 'required' },
+        'context',
+      ),
+    ).toEqual({ name: 'ctx', type: 'context', mode: 'internal' });
+  });
+
+  it('allows at most one context field per template', () => {
+    expect(
+      contextFieldsValid([
+        newBlockTemplateField('context', { name: 'ctx' }),
+        newBlockTemplateField('string', { name: 'region' }),
+      ]),
+    ).toBe(true);
+    expect(
+      contextFieldsValid([
+        newBlockTemplateField('context', { name: 'ctx' }),
+        newBlockTemplateField('context', { name: 'module_ctx' }),
+      ]),
+    ).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ export type FieldType =
   | 'array'
   | 'block'
   | 'boolean'
+  | 'context'
   | 'number'
   | 'object'
   | 'provider'
@@ -42,6 +43,7 @@ const fieldTypes = new Set<FieldType>([
   'array',
   'block',
   'boolean',
+  'context',
   'number',
   'object',
   'provider',
@@ -53,6 +55,8 @@ const scalarFieldTypes = new Set<ScalarFieldType>([
   'string',
 ]);
 const fieldModes = new Set<FieldMode>(['internal', 'optional', 'required']);
+
+const suggestedContextFieldName = 'ctx';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -154,6 +158,7 @@ export function newBlockTemplateField(
 ): BlockTemplateField {
   const base = { ...commonField(common), type };
   if (type !== 'string') delete base.secret;
+  if (type === 'context') return { name: base.name, mode: 'internal', type };
   if (type === 'provider') return { ...base, provider_alias: '' };
   if (type === 'block') return { ...base, block_accessor: '' };
   if (type === 'object') return { ...base, schema: [newSubField()] };
@@ -169,6 +174,15 @@ export function changeBlockTemplateFieldType(
   field: BlockTemplateField,
   type: FieldType,
 ): BlockTemplateField {
+  if (type === 'context' && field.type !== 'context') {
+    return newBlockTemplateField(type, {
+      ...field,
+      name: suggestedContextFieldName,
+    });
+  }
+  if (field.type === 'context' && type !== 'context') {
+    return newBlockTemplateField(type, { ...field, mode: 'required' });
+  }
   return newBlockTemplateField(type, field);
 }
 
@@ -225,4 +239,8 @@ export function fieldSchemasValid(fields: FormField[]): boolean {
       field.item_type !== undefined && scalarFieldTypes.has(field.item_type)
     );
   });
+}
+
+export function contextFieldsValid(fields: FormField[]): boolean {
+  return fields.filter((field) => field.type === 'context').length <= 1;
 }

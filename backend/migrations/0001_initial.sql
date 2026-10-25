@@ -69,7 +69,6 @@ CREATE TABLE infras (
     description TEXT NOT NULL DEFAULT '',
     executable VARCHAR(255) NOT NULL DEFAULT '',
     type VARCHAR(64) NOT NULL DEFAULT 'terraform',
-    dedup_is_suffix BOOLEAN NOT NULL DEFAULT FALSE,
     dedup_length INTEGER NOT NULL DEFAULT 3,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

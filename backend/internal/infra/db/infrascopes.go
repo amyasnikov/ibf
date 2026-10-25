@@ -107,7 +107,7 @@ func (r *InfraScopeRepository) GetByID(
 ) (meta.WithMeta[infra.InfraScope], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT it.id, it.infra_id, i.name, i.executable, i.type, i.dedup_length, i.dedup_is_suffix,
+		`SELECT it.id, it.infra_id, i.name, i.executable, i.type, i.dedup_length,
 		        it.name, it.deduplicator, it.state, it.granted_to, gt.short_name,
 		        it.default_provider_id, dp.name, it.created_at, it.updated_at, it.locked_by_job_id, lj.workflow
 		 FROM infra_scopes it
@@ -380,7 +380,6 @@ func scanInfraScopeDetail(row scannable) (meta.WithMeta[infra.InfraScope], error
 		&t.Infra.Executable,
 		&infraType,
 		&t.Infra.DedupLength,
-		&t.Infra.DedupIsSuffix,
 		&t.Name,
 		&t.Deduplicator,
 		&t.State,

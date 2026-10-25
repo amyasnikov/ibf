@@ -69,10 +69,9 @@ func metaInfraScope(id, infraID int64) meta.WithMeta[domaininfra.InfraScope] {
 		Name:         "prod",
 		Deduplicator: "prd_",
 		Infra: domaininfra.Infra{
-			ID:            infraID,
-			Name:          "core",
-			DedupIsSuffix: false,
-			DedupLength:   4,
+			ID:          infraID,
+			Name:        "core",
+			DedupLength: 4,
 		},
 	}
 	return meta.NewMeta(scope, time.Now().UTC(), time.Now().UTC())
@@ -366,11 +365,11 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(21), res.ID)
-	assert.Equal(t, "prd_router", res.Name)
+	assert.Equal(t, "router", res.Name)
 	assert.Equal(t, int64(3), gotInfraID)
 	assert.Equal(t, int64(4), gotScopeID)
 	assert.Equal(t, 7, gotLimit)
-	assert.Equal(t, "prd_router", created.Name)
+	assert.Equal(t, "router", created.Name)
 	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
 	assert.Equal(t, domblock.BlockStatusNew, created.Status)
 }

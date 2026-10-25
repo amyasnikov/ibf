@@ -105,6 +105,8 @@ func unmarshalFieldByType(fieldType domainblock.FieldType, data []byte) (domainb
 		return unmarshalConcreteField[domainblock.ProviderField](data)
 	case domainblock.FieldTypeBlock:
 		return unmarshalConcreteField[domainblock.BlockField](data)
+	case domainblock.FieldTypeContext:
+		return unmarshalConcreteField[domainblock.ContextField](data)
 	case domainblock.FieldTypeArray:
 		return unmarshalArrayField(data)
 	case domainblock.FieldTypeObject:

@@ -111,13 +111,12 @@ var providerFieldResolver fieldResolver[domainprovider.Provider, repository.Prov
 
 var infraFieldResolver fieldResolver[domaininfra.Infra, repository.InfraField] = fieldResolver[domaininfra.Infra, repository.InfraField]{
 	extractMapping: map[repository.InfraField]func(domaininfra.Infra) (any, error){
-		repository.InfraFieldTeamID:        withNilError(func(i domaininfra.Infra) any { return i.Team.ID }),
-		repository.InfraFieldName:          withNilError(func(i domaininfra.Infra) any { return i.Name }),
-		repository.InfraFieldDescription:   withNilError(func(i domaininfra.Infra) any { return i.Description }),
-		repository.InfraFieldExecutable:    withNilError(func(i domaininfra.Infra) any { return i.Executable }),
-		repository.InfraFieldType:          withNilError(func(i domaininfra.Infra) any { return i.Type }),
-		repository.InfraFieldDedupIsSuffix: withNilError(func(i domaininfra.Infra) any { return i.DedupIsSuffix }),
-		repository.InfraFieldDedupLength:   withNilError(func(i domaininfra.Infra) any { return i.DedupLength }),
+		repository.InfraFieldTeamID:      withNilError(func(i domaininfra.Infra) any { return i.Team.ID }),
+		repository.InfraFieldName:        withNilError(func(i domaininfra.Infra) any { return i.Name }),
+		repository.InfraFieldDescription: withNilError(func(i domaininfra.Infra) any { return i.Description }),
+		repository.InfraFieldExecutable:  withNilError(func(i domaininfra.Infra) any { return i.Executable }),
+		repository.InfraFieldType:        withNilError(func(i domaininfra.Infra) any { return i.Type }),
+		repository.InfraFieldDedupLength: withNilError(func(i domaininfra.Infra) any { return i.DedupLength }),
 	},
 }
 
