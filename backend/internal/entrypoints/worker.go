@@ -2,6 +2,7 @@ package entrypoints
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -61,6 +62,10 @@ func (c WorkerConfig) run(ctx context.Context, pool *pgxpool.Pool) error {
 	host := fmt.Sprintf("%s:%d", pool.Config().ConnConfig.Host, pool.Config().ConnConfig.Port)
 	slog.Info("Worker started", "connected_to", host)
 	if err := client.Start(ctx); err != nil {
+		// Startup aborted by shutdown is a clean stop, not a failure
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
 		return fmt.Errorf("failed to start river client: %w", err)
 	}
 	<-ctx.Done()
