@@ -608,6 +608,7 @@ API:
 
 - `GET /api/v1/blocktemplates/:id`
 - `PATCH /api/v1/blocktemplates/:id`
+- `GET /api/v1/infras/:id/blocks?block_template=:blockTemplateId`
 
 Sections:
 
