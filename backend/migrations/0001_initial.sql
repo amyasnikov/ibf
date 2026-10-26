@@ -129,6 +129,7 @@ CREATE TABLE infra_scopes (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT infra_scopes_infra_name_uniq UNIQUE (infra_id, name),
     CONSTRAINT infra_scopes_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator),
+    -- target of the composite FK blocks (scope_id, infra_id)
     CONSTRAINT infra_scopes_id_infra_uniq UNIQUE (id, infra_id)
 );
 
@@ -186,6 +187,7 @@ CREATE TABLE block_templates (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT block_templates_infra_name_uniq UNIQUE (infra_id, name),
+    -- target of the composite FK blocks (block_template_id, infra_id)
     CONSTRAINT block_templates_id_infra_uniq UNIQUE (id, infra_id)
 );
 
