@@ -147,7 +147,7 @@ it('selects a saved tab, then moves search edits to a shareable Custom view', as
   await act(async () => tab.click());
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&saved_filter=7',
+      '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
       expect.anything(),
     ),
   );
@@ -423,7 +423,7 @@ it('applies repeated URL criteria to the blocks API', async () => {
     '/scopes/12/blocks?block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
   );
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
+    '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
     expect.anything(),
   );
 });

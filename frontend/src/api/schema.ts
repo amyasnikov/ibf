@@ -298,6 +298,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create block */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Block */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/{id}": {
         parameters: {
             query?: never;
@@ -567,74 +616,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/blocktemplates/{id}/blocks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List blocks by template */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Page number */
-                    page?: number;
-                    /** @description Page size */
-                    size?: number;
-                    /** @description Search query */
-                    q?: string;
-                    /** @description Sort field */
-                    sort?: string;
-                    /** @description Block template ID */
-                    block_template?: number;
-                    /** @description Block template IDs */
-                    block_template__in?: number[];
-                    /** @description Name filter */
-                    name?: string;
-                    /** @description Name regular expression */
-                    name__regex?: string;
-                    /** @description Status filter */
-                    status?: "new" | "applied" | "changed";
-                    /** @description Owner-managed filter */
-                    owner_managed?: boolean;
-                };
-                header?: never;
-                path: {
-                    /** @description Block template ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.BlockListResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/blocktemplates/{id}/delete-preview": {
@@ -1298,6 +1279,80 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/infras/{id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List blocks */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Search query */
+                    q?: string;
+                    /** @description Sort field */
+                    sort?: string;
+                    /** @description Saved filter ID */
+                    saved_filter?: number;
+                    /** @description Scope ID */
+                    scope?: number;
+                    /** @description Scope IDs */
+                    scope__in?: number[];
+                    /** @description Block template ID */
+                    block_template?: number;
+                    /** @description Block template IDs */
+                    block_template__in?: number[];
+                    /** @description Name filter */
+                    name?: string;
+                    /** @description Name regular expression */
+                    name__regex?: string;
+                    /** @description Status filter */
+                    status?: "new" | "applied" | "changed";
+                    /** @description Owner-managed filter */
+                    owner_managed?: boolean;
+                };
+                header?: never;
+                path: {
+                    /** @description Infra ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.BlockListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/infras/{id}/blocktemplates": {
@@ -2805,112 +2860,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scopes/{id}/blocks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List blocks by scope */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Page number */
-                    page?: number;
-                    /** @description Page size */
-                    size?: number;
-                    /** @description Search query */
-                    q?: string;
-                    /** @description Sort field */
-                    sort?: string;
-                    /** @description Saved filter ID */
-                    saved_filter?: number;
-                    /** @description Block template ID */
-                    block_template?: number;
-                    /** @description Block template IDs */
-                    block_template__in?: number[];
-                    /** @description Name filter */
-                    name?: string;
-                    /** @description Name regular expression */
-                    name__regex?: string;
-                    /** @description Status filter */
-                    status?: "new" | "applied" | "changed";
-                    /** @description Owner-managed filter */
-                    owner_managed?: boolean;
-                };
-                header?: never;
-                path: {
-                    /** @description Scope ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.BlockListResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create block */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Scope ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Block */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/scopes/{id}/calcdiff": {
         parameters: {
             query?: never;
@@ -4300,6 +4249,7 @@ export interface components {
             created_at?: string;
             defined_secrets?: string[];
             id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             name?: string;
             owner_managed?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
@@ -4313,6 +4263,7 @@ export interface components {
             block_template?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             created_at?: string;
             id?: number;
+            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             name?: string;
             owner_managed?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
@@ -4323,6 +4274,7 @@ export interface components {
             block_template: number;
             name: string;
             owner_managed?: boolean;
+            scope: number;
             values: {
                 [key: string]: unknown;
             };

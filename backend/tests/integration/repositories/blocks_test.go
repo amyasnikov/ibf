@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/suite"
 
 	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
@@ -73,6 +75,7 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Equal(s.scopeID, got.Obj.Scope.ID)
 		s.Equal("prod", got.Obj.Scope.Name)
 		s.Equal("prd_", got.Obj.Scope.Deduplicator)
+		s.Equal(meta.Link{ID: s.infraID, Name: "core"}, got.Obj.Scope.Infra)
 		s.Equal(tmpl.ID, got.Obj.Template.ID)
 		s.Equal("network", got.Obj.Template.Name)
 		s.Require().Len(got.Obj.Template.FormFields, 1)
@@ -96,6 +99,38 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 		s.Equal(domblock.BlockStatusNew, list.Items[0].Obj.Status)
 		s.Equal(tmpl.ID, list.Items[0].Obj.Template.ID)
 		s.Equal(s.scopeID, list.Items[0].Obj.Scope.ID)
+		s.Equal(meta.Link{ID: s.infraID, Name: "core"}, list.Items[0].Obj.Scope.Infra)
+	})
+}
+
+func (s *BlockRepositorySuite) TestInfraFilterAndInfraConsistency() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{}))
+		s.Require().NoError(err)
+		otherInfraID := s.createInfra("other")
+		otherScopeID := s.createScopeInInfra(otherInfraID, "prod", "prd_")
+
+		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
+		s.Require().NoError(err)
+		s.Equal(1, count)
+		list, err := repo.GetList(ctx, repository.WithInfraID(otherInfraID))
+		s.Require().NoError(err)
+		s.Empty(list.Items)
+		existing, err := repo.Exist(ctx, mapset.NewSet(created.Obj.ID), repository.WithInfraID(otherInfraID))
+		s.Require().NoError(err)
+		s.Zero(existing.Cardinality())
+
+		// the template belongs to s.infraID, so neither infra is consistent for the other scope
+		for _, infraID := range []int64{s.infraID, otherInfraID} {
+			blk := s.newBlock("mismatch", tmpl, map[string]any{})
+			blk.Scope = domblock.ScopeLink{ID: otherScopeID, Infra: meta.Link{ID: infraID}}
+			_, err = repo.Create(ctx, otherScopeID, blk)
+			pgErr, ok := errors.AsType[*pgconn.PgError](err)
+			s.Require().True(ok, "expected postgres error, got %v", err)
+			s.Equal("23503", pgErr.Code)
+		}
 	})
 }
 
@@ -411,6 +446,7 @@ func (s *BlockRepositorySuite) newBlock(
 			ID:           s.scopeID,
 			Name:         "prod",
 			Deduplicator: "prd_",
+			Infra:        meta.Link{ID: s.infraID},
 		},
 		Values: values,
 	}
@@ -470,12 +506,16 @@ func (s *BlockRepositorySuite) createInfra(name string) int64 {
 }
 
 func (s *BlockRepositorySuite) createScope(name, deduplicator string) int64 {
+	return s.createScopeInInfra(s.infraID, name, deduplicator)
+}
+
+func (s *BlockRepositorySuite) createScopeInInfra(infraID int64, name, deduplicator string) int64 {
 	row := s.Pool.QueryRow(
 		s.Ctx,
 		`INSERT INTO infra_scopes (infra_id, name, deduplicator)
 		 VALUES ($1, $2, $3)
 		 RETURNING id`,
-		s.infraID,
+		infraID,
 		name,
 		deduplicator,
 	)

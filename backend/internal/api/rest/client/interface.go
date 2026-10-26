@@ -55,7 +55,7 @@ type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
-		scopeID int64,
+		infraID int64,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[block.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (block.Block, error)

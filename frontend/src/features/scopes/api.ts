@@ -115,8 +115,9 @@ export function getInfra(id: number): Promise<Infra> {
 }
 
 export function listBlocks(
-  scopeId: number,
+  infraId: number,
   params: PageParams & {
+    scope: number;
     blockTemplate?: number;
     savedFilter?: number;
     filters?: URLSearchParams;
@@ -125,13 +126,14 @@ export function listBlocks(
 ): Promise<BlockList> {
   return apiRequest<BlockList>(
     withQuery(
-      `/scopes/${scopeId}/blocks`,
+      `/infras/${infraId}/blocks`,
       {
         page: params.page,
         size: params.size ?? 50,
         q: params.q,
         sort: params.sort,
         name: params.name,
+        scope: params.scope,
         block_template: params.blockTemplate,
         saved_filter: params.savedFilter,
       },
@@ -167,11 +169,8 @@ export function updateSavedFilter(
   return patchJson(`/savedfilters/${id}`, body);
 }
 
-export function createBlock(
-  scopeId: number,
-  body: Partial<BlockCreate>,
-): Promise<unknown> {
-  return postJson(`/scopes/${scopeId}/blocks`, body);
+export function createBlock(body: Partial<BlockCreate>): Promise<unknown> {
+  return postJson('/blocks', body);
 }
 
 export function updateBlock(

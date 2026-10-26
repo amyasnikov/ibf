@@ -814,8 +814,8 @@ func (s *AuditAPISuite) TestCreatedAtRangeFilters() {
 }
 
 func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {
-	resp := s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/v1/scopes/%d/blocks", scopeID), map[string]any{
-		"name": name, "block_template": s.templateID,
+	resp := s.PostJSONWithClient(s.owner, "/api/v1/blocks", map[string]any{
+		"scope": scopeID, "name": name, "block_template": s.templateID,
 		"values": map[string]any{"region": "eu", "token": "initial-private"},
 	})
 	defer resp.Body.Close()

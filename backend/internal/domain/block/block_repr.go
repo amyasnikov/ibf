@@ -12,6 +12,7 @@ func newBlockRepr(blk Block) filevalidation.BlockRepr {
 		Name:     blk.Name,
 		Template: blk.Template.AsLink(),
 		Scope:    blk.Scope.AsLink(),
+		Infra:    blk.Scope.Infra,
 		Values:   maps.Clone(blk.Values),
 	}
 }

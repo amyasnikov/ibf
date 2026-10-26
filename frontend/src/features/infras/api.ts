@@ -79,8 +79,8 @@ export const infraKeys = {
   templates: (id: number, params: ListParams) =>
     ['infras', id, 'block-templates', params] as const,
   template: (id: number) => ['block-templates', id] as const,
-  templateBlocks: (id: number, params: ListParams) =>
-    ['block-templates', id, 'blocks', params] as const,
+  templateBlocks: (infraId: number, id: number, params: ListParams) =>
+    ['block-templates', id, 'blocks', infraId, params] as const,
   providerTypes: (id: number, params: ListParams) =>
     ['infras', id, 'provider-types', params] as const,
   providerType: (id: number) => ['provider-types', id] as const,
@@ -152,10 +152,16 @@ export function updateBlockTemplate(
 }
 
 export function listTemplateBlocks(
+  infraId: number,
   templateId: number,
   params: ListParams,
 ): Promise<BlockList> {
-  return apiRequest(withQuery(`/blocktemplates/${templateId}/blocks`, params));
+  return apiRequest(
+    withQuery(`/infras/${infraId}/blocks`, {
+      ...params,
+      block_template: templateId,
+    }),
+  );
 }
 
 export function listProviderTypes(

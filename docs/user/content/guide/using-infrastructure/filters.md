@@ -19,10 +19,13 @@ has its own view/edit/delete actions; editing an owner filter requires owner acc
 
 ## API filter reference
 
-Use `GET /api/v1/scopes/{scope_id}/blocks` with these query parameters:
+Use `GET /api/v1/infras/{infra_id}/blocks` with these query parameters. Without `scope` or `scope__in`, the list
+covers every scope of the infrastructure.
 
 | Parameter | Meaning |
 | --- | --- |
+| `scope` | One scope ID. |
+| `scope__in` | One of several scope IDs; repeat the parameter. |
 | `q` | Case-insensitive text search in block names. |
 | `name` | Exact stored name. |
 | `name__regex` | PostgreSQL regular expression on the stored name. |
@@ -30,14 +33,14 @@ Use `GET /api/v1/scopes/{scope_id}/blocks` with these query parameters:
 | `block_template__in` | One of several template IDs; repeat the parameter. |
 | `status` | `new`, `changed`, or `applied`. |
 | `values__KEY` | Exact textual match for a top-level stored value; repeat for alternatives. |
-| `saved_filter` | ID of a block filter bound to this scope. |
+| `saved_filter` | ID of a block filter bound to a scope of this infrastructure; limits results to that scope. |
 | `sort` | `name`, `created_at`, `updated_at`, or `id`; prefix `-` for descending. |
 | `page`, `size` | Positive integers; defaults are page 1 and 50 items. |
 
-For example, this request finds blocks from either template with VLAN 100 or 101:
+For example, this request finds blocks of scope 7 from either template with VLAN 100 or 101:
 
 ```text
-/api/v1/scopes/7/blocks?block_template__in=10&block_template__in=11&values__vlan=100&values__vlan=101
+/api/v1/infras/3/blocks?scope=7&block_template__in=10&block_template__in=11&values__vlan=100&values__vlan=101
 ```
 
 Repeated value parameters for the same key are alternatives; filters on different keys are combined. Values are

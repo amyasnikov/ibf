@@ -12,6 +12,7 @@ import (
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/api"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -411,6 +412,13 @@ type fakeBlockAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+	requireAnyConsumerFunc func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 }
 
 func (f fakeBlockAuthorizer) RequireOwner(
@@ -437,6 +445,56 @@ func (f fakeBlockAuthorizer) RequireScopeConsumer(
 		return f.requireScopeConsumerFunc(ctx, repo, caller, entity, opts...)
 	}
 	return nil
+}
+
+func (f fakeBlockAuthorizer) RequireAnyConsumer(
+	ctx context.Context,
+	repo repository.PermissionRepository,
+	caller user.User,
+	entity authz.Entity,
+	opts ...authz.AuthorizerOption,
+) error {
+	if f.requireAnyConsumerFunc != nil {
+		return f.requireAnyConsumerFunc(ctx, repo, caller, entity, opts...)
+	}
+	return nil
+}
+
+type fakeSavedFilterRepo struct {
+	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[savedfilter.SavedFilter], error)
+}
+
+func (f fakeSavedFilterRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+	panic("Count not implemented")
+}
+
+func (f fakeSavedFilterRepo) List(
+	ctx context.Context,
+	opts ...repository.QueryOption,
+) (repository.PaginatedList[meta.WithMeta[savedfilter.SavedFilter]], error) {
+	panic("List not implemented")
+}
+
+func (f fakeSavedFilterRepo) GetByID(ctx context.Context, id int64) (meta.WithMeta[savedfilter.SavedFilter], error) {
+	if f.getByIDFunc != nil {
+		return f.getByIDFunc(ctx, id)
+	}
+	panic("GetByID not implemented")
+}
+
+func (f fakeSavedFilterRepo) Create(
+	ctx context.Context,
+	filter savedfilter.SavedFilter,
+) (meta.WithMeta[savedfilter.SavedFilter], error) {
+	panic("Create not implemented")
+}
+
+func (f fakeSavedFilterRepo) Update(ctx context.Context, filter savedfilter.SavedFilter) error {
+	panic("Update not implemented")
+}
+
+func (f fakeSavedFilterRepo) Delete(ctx context.Context, id int64) error {
+	panic("Delete not implemented")
 }
 
 type fakeValidationAPIClient struct{}

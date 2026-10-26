@@ -23,8 +23,9 @@ describe('scope API', () => {
     const controller = new AbortController();
 
     await listBlocks(
-      12,
+      4,
       {
+        scope: 12,
         blockTemplate: 34,
         page: 2,
         q: 'network',
@@ -35,7 +36,7 @@ describe('scope API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/blocks?page=2&size=10&q=network&sort=name&block_template=34',
+      '/api/v1/infras/4/blocks?page=2&size=10&q=network&sort=name&scope=12&block_template=34',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,
@@ -52,10 +53,16 @@ describe('scope API', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await listBlocks(12, { page: 1, size: 50, sort: 'name', savedFilter: 7 });
+    await listBlocks(4, {
+      page: 1,
+      size: 50,
+      sort: 'name',
+      scope: 12,
+      savedFilter: 7,
+    });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/blocks?page=1&size=50&sort=name&saved_filter=7',
+      '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
       expect.objectContaining({ credentials: 'include' }),
     );
   });

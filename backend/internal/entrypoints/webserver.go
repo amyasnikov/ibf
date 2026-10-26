@@ -358,10 +358,9 @@ func (c WebServerConfig) addBlocks(
 	})
 
 	var blockSvc *svcblock.BlockService
-	clientFactory := func(infraID, scopeID int64, queryLimit int) api.APIClient {
+	clientFactory := func(infraID int64, queryLimit int) api.APIClient {
 		return restclient.New(restclient.Config{
 			CurrentInfraID:       infraID,
-			CurrentScopeID:       scopeID,
 			QueryLimit:           uint(queryLimit),
 			BlockService:         blockSvc,
 			BlockTemplateService: c.buildBlockTemplateService(pool, authorizer),

@@ -11,7 +11,8 @@ HTTP round trip or an API token. It is a restricted service adapter, not a gener
 ## Call and response
 
 ```javascript
-var answer = context.client.get("/api/v1/scopes/" + block.scope.iD + "/blocks", {
+var answer = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+  scope: block.scope.iD,
   block_template: block.template.iD,
   values__environment: ["development", "staging"],
   page: 1,
@@ -51,15 +52,15 @@ All paths below start with `/api/v1`:
 | `/infras/{id}/providertypes` | `/providertypes/{id}` | Current infrastructure only. |
 | `/infras/{id}/providers` | `/providers/{id}` | Current infrastructure only. |
 | `/infras/{id}/blocktemplates` | `/blocktemplates/{id}` | Current infrastructure only. |
-| `/scopes/{id}/blocks` | `/blocks/{id}` | Current scope only. |
+| `/infras/{id}/blocks` | `/blocks/{id}` | Current infrastructure only; any scope of it. |
 
 Cross-boundary provider, provider-type, template, and block reads are denied. These reads are not authorized by
 replaying the user's browser session; the adapter invokes services and applies the boundaries above. Providers and
 blocks use their ordinary safe representations with marked secret values omitted.
 
 There are no writes, arbitrary URLs, or routes for users, teams, jobs, data sources, or saved-filter records.
-`/blocktemplates/{id}/blocks` is also unsupported, even though the normal REST API has a corresponding operation.
-Use the current scope's block list and a template criterion instead.
+Narrow the infrastructure block list with `scope` and `block_template` criteria, for example
+`scope: block.scope.iD` for blocks of the current scope.
 
 ## Query parameters
 
@@ -67,7 +68,7 @@ List routes use the same query parsing as their REST counterparts: `q`, `sort`, 
 filters. Pagination defaults to page 1 with 50 items; page and size must be positive. Read `total` and request more
 pages when the result you need is not guaranteed to fit in one page.
 
-Block lists support exact names, template IDs, statuses, validation flags, and top-level value filters; see
+Block lists support scope IDs, exact names, template IDs, statuses, validation flags, and top-level value filters; see
 [custom and saved filters](../../using-infrastructure/filters/). Use `values__vlan: "100"` for a numeric value match,
 or `values__enabled: "false"` for a boolean. This compares stored values, not Terraform outputs or form defaults.
 

@@ -20,7 +20,7 @@ import {
 } from '../../components/entity-picker';
 import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
-import { EmptyState, PageContent, Panel } from '../../components/page';
+import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import {
   Pagination,
@@ -650,9 +650,14 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   });
   const owner = useIsInfraOwner(infra.data);
   const blocks = useQuery({
-    queryKey: infraKeys.templateBlocks(template.id ?? 0, listState.params),
-    queryFn: () => listTemplateBlocks(template.id ?? 0, listState.params),
-    enabled: owner && Boolean(template.id),
+    queryKey: infraKeys.templateBlocks(
+      infraId,
+      template.id ?? 0,
+      listState.params,
+    ),
+    queryFn: () =>
+      listTemplateBlocks(infraId, template.id ?? 0, listState.params),
+    enabled: infraId > 0 && Boolean(template.id),
     retry: false,
   });
   const update = useMutation({
@@ -769,18 +774,12 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
           />
         )}
         <Panel title="Blocks using this template">
-          {!owner ? (
-            <EmptyState
-              description="This relationship list is available only to the infra owner."
-              title="Owner access required"
-            />
-          ) : null}
-          {owner && blocks.isPending ? (
+          {blocks.isPending ? (
             <p className="p-5 text-sm text-slate-600" role="status">
               Loading blocks…
             </p>
           ) : null}
-          {owner && blocks.error ? (
+          {blocks.error ? (
             <div className="p-5">
               <ApiErrorBanner
                 error={blocks.error}
@@ -788,7 +787,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
               />
             </div>
           ) : null}
-          {owner && blocks.data ? (
+          {blocks.data ? (
             <>
               <SearchForm
                 onSearch={listState.setSearch}

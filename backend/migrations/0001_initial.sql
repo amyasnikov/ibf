@@ -128,7 +128,9 @@ CREATE TABLE infra_scopes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT infra_scopes_infra_name_uniq UNIQUE (infra_id, name),
-    CONSTRAINT infra_scopes_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator)
+    CONSTRAINT infra_scopes_infra_deduplicator_uniq UNIQUE (infra_id, deduplicator),
+    -- target of the composite FK blocks (scope_id, infra_id)
+    CONSTRAINT infra_scopes_id_infra_uniq UNIQUE (id, infra_id)
 );
 
 CREATE INDEX infra_scopes_granted_to_idx
@@ -184,21 +186,31 @@ CREATE TABLE block_templates (
     iac_path TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT block_templates_infra_name_uniq UNIQUE (infra_id, name)
+    CONSTRAINT block_templates_infra_name_uniq UNIQUE (infra_id, name),
+    -- target of the composite FK blocks (block_template_id, infra_id)
+    CONSTRAINT block_templates_id_infra_uniq UNIQUE (id, infra_id)
 );
 
 CREATE TABLE blocks (
     id BIGSERIAL PRIMARY KEY,
     owner_managed BOOLEAN NOT NULL DEFAULT FALSE,
     name VARCHAR(255) NOT NULL,
-    scope_id BIGINT NOT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
-    block_template_id BIGINT NOT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
+    infra_id BIGINT NOT NULL,
+    scope_id BIGINT NOT NULL,
+    block_template_id BIGINT NOT NULL,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(32) NOT NULL DEFAULT 'new',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name)
+    CONSTRAINT blocks_scope_name_uniq UNIQUE (scope_id, name),
+    -- composite keys guarantee that a block, its scope and its template belong to the same infra
+    CONSTRAINT blocks_scope_fkey FOREIGN KEY (scope_id, infra_id)
+        REFERENCES infra_scopes (id, infra_id) ON DELETE CASCADE,
+    CONSTRAINT blocks_block_template_fkey FOREIGN KEY (block_template_id, infra_id)
+        REFERENCES block_templates (id, infra_id) ON DELETE CASCADE
 );
+
+CREATE INDEX blocks_infra_name_idx ON blocks (infra_id, name);
 
 CREATE TABLE saved_filters (
     id BIGSERIAL PRIMARY KEY,

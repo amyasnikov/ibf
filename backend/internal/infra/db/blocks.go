@@ -28,13 +28,13 @@ type BlockRepository struct {
 
 const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.owner_managed, b.created_at, b.updated_at,
         it.id, it.name, it.deduplicator,
-        bt.id, bt.infra_id, bi.name, bt.name, bt.form_fields,
+        bt.id, b.infra_id, bi.name, bt.name, bt.form_fields,
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
         bt.validator_context, bt.iac_data_source_id, ds.name, bt.iac_path
  FROM blocks b
  INNER JOIN infra_scopes it ON b.scope_id = it.id
  INNER JOIN block_templates bt ON b.block_template_id = bt.id
- INNER JOIN infras bi ON bt.infra_id = bi.id
+ INNER JOIN infras bi ON b.infra_id = bi.id
  INNER JOIN data_sources ds ON bt.iac_data_source_id = ds.id
  LEFT JOIN data_sources vds ON bt.validator_data_source = vds.id
  LEFT JOIN data_files vf ON bt.validator_data_source = vf.data_source_id AND bt.validator_path = vf.path`
@@ -74,11 +74,14 @@ func (r *BlockRepository) GetList(
 			"b.updated_at",
 			"it.id",
 			"it.name",
+			"b.infra_id",
+			"i.name",
 			"bt.id",
 			"bt.name",
 		),
 		sm.From("blocks AS b"),
 		sm.InnerJoin("infra_scopes AS it").On(psql.Quote("b", "scope_id").EQ(psql.Quote("it", "id"))),
+		sm.InnerJoin("infras AS i").On(psql.Quote("b", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.InnerJoin("block_templates AS bt").On(psql.Quote("b", "block_template_id").EQ(psql.Quote("bt", "id"))),
 	)
 	applyFiltersAndSearch(q, spec, "b")
@@ -176,10 +179,11 @@ func (r *BlockRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO blocks (scope_id, block_template_id, name, values, status, owner_managed)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO blocks (scope_id, infra_id, block_template_id, name, values, status, owner_managed)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id, created_at, updated_at`,
 		scopeID,
+		b.Scope.Infra.ID,
 		b.Template.ID,
 		b.Name,
 		values,
@@ -337,6 +341,8 @@ func scanBlockBrief(row scannable) (meta.WithMeta[domblock.Block], error) {
 		&updatedAt,
 		&b.Scope.ID,
 		&b.Scope.Name,
+		&b.Scope.Infra.ID,
+		&b.Scope.Infra.Name,
 		&b.Template.ID,
 		&b.Template.Name,
 	); err != nil {
@@ -401,6 +407,7 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 	b.Values = values
 	b.Status = domblock.BlockStatus(status)
 	b.Template = templateMeta.Obj
+	b.Scope.Infra = meta.Link{ID: tmpl.infraID, Name: tmpl.infraName}
 	return meta.NewMeta(b, createdAt, updatedAt), nil
 }
 

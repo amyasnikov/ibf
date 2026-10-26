@@ -322,8 +322,8 @@ func (s *DeletePreviewAPISuite) createDeletePreviewFixture() deletePreviewIDs {
 
 	s.Require().NoError(s.Pool.QueryRow(
 		ctx,
-		`INSERT INTO blocks (name, scope_id, block_template_id)
-		 VALUES ($1, $2, $3)
+		`INSERT INTO blocks (name, infra_id, scope_id, block_template_id)
+		 SELECT $1, infra_id, id, $3 FROM infra_scopes WHERE id = $2
 		 RETURNING id`,
 		"prod_network",
 		ids.scopeID,

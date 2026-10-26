@@ -26,17 +26,17 @@ string representation; return a useful message rather than `true`. A thrown exce
 
 | Object | Available data |
 | --- | --- |
-| `block` | `iD`, `name`, `template`, `scope`, and `values`. |
-| `block.template`, `block.scope` | Links with `iD` and `name`. |
+| `block` | `iD`, `name`, `template`, `scope`, `infra`, and `values`. |
+| `block.template`, `block.scope`, `block.infra` | Links with `iD` and `name`. |
 | `block.values` | Values keyed by declared form-field names. |
 | `context.userContext` | The template's configured user-context object. |
 | `context.client.get` | Internal read client; see its [reference](../validation-api-client/). |
 
 The current Goja property mapper exposes Go `ID` fields as `iD`, not the REST JSON spelling `id`.
-Use `block.iD`, `block.scope.iD`, and `block.template.iD` when reading IDs.
+Use `block.iD`, `block.scope.iD`, `block.infra.iD`, and `block.template.iD` when reading IDs.
 
 The validator can mutate `block.name` and `block.values`; those are copied back. Do not try to move a block by
-changing its ID, scope, or template link. Keep `values` an object and use declared fields: unknown value keys are
+changing its ID, scope, infra, or template link. Keep `values` an object and use declared fields: unknown value keys are
 removed by subsequent field validation.
 
 ## Validate input and compute an internal field
@@ -88,7 +88,8 @@ function validate(block, context) {
   if (!Number.isInteger(block.values.vlan)) {
     return "VLAN must be an integer";
   }
-  var answer = context.client.get("/api/v1/scopes/" + block.scope.iD + "/blocks", {
+  var answer = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+    scope: block.scope.iD,
     values__vlan: String(block.values.vlan),
     page: 1,
     size: 2

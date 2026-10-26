@@ -8,6 +8,7 @@ type ScopeLink struct {
 	ID           int64
 	Name         string
 	Deduplicator string
+	Infra        meta.Link
 }
 
 func (tl ScopeLink) AsLink() meta.Link {

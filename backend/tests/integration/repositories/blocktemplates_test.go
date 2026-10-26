@@ -476,6 +476,7 @@ func (s *BlockTemplateRepositorySuite) createBlock(
 			ID:           s.scopeID,
 			Name:         "prod",
 			Deduplicator: "prd_",
+			Infra:        meta.Link{ID: s.infraID},
 		},
 		Values: values,
 	})

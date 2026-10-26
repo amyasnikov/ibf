@@ -247,7 +247,8 @@ describe('Block container fields', () => {
       });
       await act(async () =>
         vi.waitFor(() =>
-          expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+          expect(apiMocks.createBlock).toHaveBeenCalledWith({
+            scope: 3,
             name: '',
             owner_managed: role !== 'Customer',
             values: {},
@@ -562,7 +563,8 @@ describe('Block container fields', () => {
     });
     await act(async () =>
       vi.waitFor(() =>
-        expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+        expect(apiMocks.createBlock).toHaveBeenCalledWith({
+          scope: 3,
           name: '',
           owner_managed: false,
           values: {},
@@ -611,7 +613,8 @@ describe('Block container fields', () => {
     });
     await act(async () =>
       vi.waitFor(() =>
-        expect(apiMocks.createBlock).toHaveBeenCalledWith(3, {
+        expect(apiMocks.createBlock).toHaveBeenCalledWith({
+          scope: 3,
           name: '',
           owner_managed: false,
           block_template: 12,

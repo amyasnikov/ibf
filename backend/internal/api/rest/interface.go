@@ -264,20 +264,13 @@ type blockService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
-		scopeID int64,
-		qset repository.QueryOptionSet,
-	) (service.ListContainer[blocksvc.BlockBrief], error)
-	ListByTemplate(
-		ctx context.Context,
-		caller user.User,
-		templateID int64,
+		infraID int64,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[blocksvc.BlockBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (blocksvc.Block, error)
 	Create(
 		ctx context.Context,
 		caller user.User,
-		scopeID int64,
 		request blocksvc.BlockCreateRequest,
 	) (blocksvc.BlockCreateResponse, error)
 	Update(
