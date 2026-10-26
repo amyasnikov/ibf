@@ -254,6 +254,8 @@ func TestBlockQSetComplexFilters(t *testing.T) {
 		"values__region": {"eu-central-1", "us-east-1"},
 	})
 	spec := querySpec(t, qset, map[string]any{
+		"scope":              3,
+		"scope__in":          []any{4, 5},
 		"block_template__in": []any{7, 8},
 		"name__regex":        `^network_[0-9]+$`,
 		"status":             "applied",
@@ -264,6 +266,8 @@ func TestBlockQSetComplexFilters(t *testing.T) {
 		t.Fatalf("base query/filter ID: %#v, %d", spec, qset.SavedFilterID())
 	}
 	wantFilters := []repository.Filter{
+		{Field: "scope_id", Op: repository.OpEq, Value: int64(3)},
+		{Field: "scope_id", Op: repository.OpIn, Value: []int64{4, 5}},
 		{Field: "block_template_id", Op: repository.OpIn, Value: []int64{7, 8}},
 		{Field: "name", Op: repository.OpRegex, Value: `^network_[0-9]+$`},
 		{Field: "status", Op: repository.OpEq, Value: "applied"},

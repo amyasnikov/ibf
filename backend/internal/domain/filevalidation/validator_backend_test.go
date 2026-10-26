@@ -17,6 +17,7 @@ func newBackendTestBlock(values map[string]any) *BlockRepr {
 		Name:     "network-prod",
 		Template: meta.Link{ID: 10, Name: "network"},
 		Scope:    meta.Link{ID: 20, Name: "scope"},
+		Infra:    meta.Link{ID: 30, Name: "infra"},
 		Values:   values,
 	}
 }
@@ -178,7 +179,11 @@ func TestGojaBackendValidateValuesExposesClientWithoutContextArgument(t *testing
 			if (context.client === undefined) {
 				return "context client is missing";
 			}
-			const response = context.client.get("/api/v1/infras", {name: "qwerty", page: 1});
+			const response = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+				scope: block.scope.iD,
+				name: "qwerty",
+				page: 1
+			});
 			if (!response.ok || response.status !== 200) {
 				return "bad status";
 			}
@@ -197,7 +202,8 @@ func TestGojaBackendValidateValuesExposesClientWithoutContextArgument(t *testing
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctx, client.ctx)
-	assert.Equal(t, "/api/v1/infras", client.path)
+	assert.Equal(t, "/api/v1/infras/30/blocks", client.path)
+	assert.EqualValues(t, 20, client.queryParams["scope"])
 	assert.Equal(t, "qwerty", client.queryParams["name"])
 	assert.EqualValues(t, 1, client.queryParams["page"])
 }

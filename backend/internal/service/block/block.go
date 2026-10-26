@@ -25,14 +25,14 @@ type BlockService struct {
 	withUoW          withBlockUoW
 	withUoWTX        withBlockUoW
 	authorizer       blockAuthorizer
-	apiClientFactory func(infraID, scopeID int64, queryLimit int) api.APIClient
+	apiClientFactory func(infraID int64, queryLimit int) api.APIClient
 	clientQueryLimit int
 }
 
 func NewBlockService(
 	withReadUoW, withWriteUoW withBlockUoW,
 	authorizer blockAuthorizer,
-	apiClientFactory func(infraID, scopeID int64, queryLimit int) api.APIClient,
+	apiClientFactory func(infraID int64, queryLimit int) api.APIClient,
 	clientQueryLimit int,
 ) *BlockService {
 	return &BlockService{
@@ -44,80 +44,64 @@ func NewBlockService(
 	}
 }
 
+// resolveSavedFilter merges the saved filter criteria into qset and limits the result to the filter's scope.
+// Filters that are missing, of another type or bound to a scope outside the infra are ignored.
 func (s *BlockService) resolveSavedFilter(
-	ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, scopeID int64,
-) error {
+	ctx context.Context, uow BlockUoW, qset repository.QueryOptionSet, infraID int64,
+) ([]repository.QueryOption, error) {
 	filterID := qset.SavedFilterID()
 	if filterID == 0 {
-		return nil
+		return nil, nil
 	}
 	filter, err := uow.SavedFilterRepo().GetByID(ctx, filterID)
 	if errors.Is(err, repository.ErrNotFound) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if filter.Obj.BoundTo != scopeID || filter.Obj.Type != savedfilter.BlockSavedFilterType {
-		return nil // ignore inapropriate filter
+	if filter.Obj.Type != savedfilter.BlockSavedFilterType {
+		return nil, nil
+	}
+	scope, err := uow.InfraScopeRepo().GetByID(ctx, filter.Obj.BoundTo)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if scope.Obj.Infra.ID != infraID {
+		return nil, nil
 	}
 	qset.Update(filter.Obj.Filters)
-	return nil
+	return []repository.QueryOption{repository.WithScopeID(filter.Obj.BoundTo)}, nil
 }
 
 func (s *BlockService) List(
 	ctx context.Context,
 	caller user.User,
-	scopeID int64,
+	infraID int64,
 	qset repository.QueryOptionSet,
 ) (res service.ListContainer[BlockBrief], e error) {
 	e = s.withUoW(ctx, func(uow BlockUoW) error {
-		var err error
-		if err := s.authorizer.RequireScopeConsumer(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
-			domaininfra.InfraScope{ID: scopeID},
+			domaininfra.Infra{ID: infraID},
 		); err != nil {
 			return err
 		}
-		if err := s.resolveSavedFilter(ctx, uow, qset, scopeID); err != nil {
+		filterOpts, err := s.resolveSavedFilter(ctx, uow, qset, infraID)
+		if err != nil {
 			return err
 		}
 		opts, err := qset.QueryOptions()
 		if err != nil {
 			return err
 		}
-		res, err = s.list(ctx, uow, append(opts, repository.WithScopeID(scopeID))...)
-		return err
-	})
-	return res, e
-}
-
-func (s *BlockService) ListByTemplate(
-	ctx context.Context,
-	caller user.User,
-	templateID int64,
-	qset repository.QueryOptionSet,
-) (res service.ListContainer[BlockBrief], e error) {
-	opts, err := qset.QueryOptions()
-	if err != nil {
-		return res, err
-	}
-	e = s.withUoW(ctx, func(uow BlockUoW) error {
-		tmpl, err := uow.BlockTemplateRepo().GetByID(ctx, templateID)
-		if err != nil {
-			return err
-		}
-		if err := s.authorizer.RequireOwner(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			tmpl.Obj,
-		); err != nil {
-			return err
-		}
-		res, err = s.list(ctx, uow, append(opts, repository.WithBlockTemplateID(templateID))...)
+		opts = append(opts, filterOpts...)
+		res, err = s.list(ctx, uow, append(opts, repository.WithInfraID(infraID))...)
 		return err
 	})
 	return res, e
@@ -133,7 +117,7 @@ func (s *BlockService) GetByID(
 		if err != nil {
 			return err
 		}
-		if err := s.authorizer.RequireScopeConsumer(
+		if err := s.authorizer.RequireAnyConsumer(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
@@ -150,9 +134,9 @@ func (s *BlockService) GetByID(
 func (s *BlockService) Create(
 	ctx context.Context,
 	caller user.User,
-	scopeID int64,
 	request BlockCreateRequest,
 ) (res BlockCreateResponse, e error) {
+	scopeID := request.ScopeID
 	e = s.withUoWTX(ctx, func(uow BlockUoW) error {
 		scope, err := uow.InfraScopeRepo().GetByID(ctx, scopeID)
 		if err != nil {
@@ -361,7 +345,7 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 		return err
 	}
 	if blk.Template.Validator != nil {
-		apiClient := s.apiClientFactory(infraID, blk.Scope.ID, s.clientQueryLimit)
+		apiClient := s.apiClientFactory(infraID, s.clientQueryLimit)
 		blk.Template.SetValidationAPIClient(apiClient)
 	}
 	if err := blk.ValidateAfter(ctx); err != nil {
@@ -518,6 +502,7 @@ func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 		ID:            item.Obj.ID,
 		Name:          item.Obj.Name,
 		Scope:         item.Obj.Scope.AsLink(),
+		Infra:         item.Obj.Scope.Infra,
 		BlockTemplate: item.Obj.Template.AsLink(),
 		Status:        item.Obj.Status,
 		CreatedAt:     item.CreatedAt,
@@ -538,5 +523,6 @@ func scopeLinkFromInfraScope(scope domaininfra.InfraScope) domainblock.ScopeLink
 		ID:           scope.ID,
 		Name:         scope.Name,
 		Deduplicator: scope.Deduplicator,
+		Infra:        scope.Infra.AsLink(),
 	}
 }

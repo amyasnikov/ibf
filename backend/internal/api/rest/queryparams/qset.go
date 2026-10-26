@@ -321,6 +321,8 @@ func (s *BlockTemplateQSet) QueryOptions() ([]repository.QueryOption, error) {
 type BlockQSet struct {
 	baseQSet
 	Sort            string  `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
+	ScopeID         int64   `form:"scope" field:"scope_id"`
+	ScopeIn         []int64 `form:"scope__in" field:"scope_id" op:"in"`
 	BlockTemplateID int64   `form:"block_template" field:"block_template_id"`
 	BlockTemplateIn []int64 `form:"block_template__in" field:"block_template_id" op:"in"`
 	Name            string  `form:"name"`

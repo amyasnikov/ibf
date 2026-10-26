@@ -195,7 +195,8 @@ Choose **Create file** again. Set **Path** to `validators/dns-name.js` and paste
 
 ```javascript
 function validate(block, context) {
-  var answer = context.client.get("/api/v1/scopes/" + block.scope.iD + "/blocks", {
+  var answer = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+    scope: block.scope.iD,
     values__hostname: block.values.hostname,
     size: 2
   });

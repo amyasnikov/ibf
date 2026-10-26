@@ -29,8 +29,7 @@ var ownerTeamQueries = map[meta.EntityType]string{
 	meta.EntityTypeInfraScope: `SELECT i.team_id FROM infra_scopes it
 		JOIN infras i ON it.infra_id = i.id WHERE it.id = $1`,
 	meta.EntityTypeBlock: `SELECT i.team_id FROM blocks b
-		JOIN infra_scopes it ON b.scope_id = it.id
-		JOIN infras i ON it.infra_id = i.id WHERE b.id = $1`,
+		JOIN infras i ON b.infra_id = i.id WHERE b.id = $1`,
 }
 
 var consumerTeamQueries = map[meta.EntityType]string{
@@ -47,6 +46,8 @@ var consumerMultiTeamQueries = map[meta.EntityType]string{
 		JOIN infra_scopes it ON it.infra_id = p.infra_id WHERE p.id = $1`,
 	meta.EntityTypeBlockTemplate: `SELECT it.granted_to FROM block_templates bt
 		JOIN infra_scopes it ON it.infra_id = bt.infra_id WHERE bt.id = $1`,
+	meta.EntityTypeBlock: `SELECT it.granted_to FROM blocks b
+		JOIN infra_scopes it ON it.infra_id = b.infra_id WHERE b.id = $1`,
 	meta.EntityTypeDataSource: `SELECT it.granted_to FROM infra_data_sources ids
 		JOIN infra_scopes it ON it.infra_id = ids.infra_id
 		WHERE ids.data_source_id = $1 AND it.granted_to IS NOT NULL`,

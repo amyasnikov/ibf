@@ -16,6 +16,7 @@ import (
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/api"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -40,6 +41,7 @@ func validDomainBlock() domblock.Block {
 			ID:           4,
 			Name:         "prod",
 			Deduplicator: "prd_",
+			Infra:        meta.Link{ID: 3, Name: "core"},
 		},
 		Values: map[string]any{"region": "eu-central-1"},
 		Status: domblock.BlockStatusNew,
@@ -85,30 +87,32 @@ func newBlockService(uow fakeBlockUoW, authorizer blockAuthorizer) *BlockService
 		fakeWithBlockUoW(uow, nil),
 		fakeWithBlockUoW(uow, nil),
 		authorizer,
-		func(int64, int64, int) api.APIClient { return fakeValidationAPIClient{} },
+		func(int64, int) api.APIClient { return fakeValidationAPIClient{} },
 		10,
 	)
 }
 
-func TestBlockService_ListUsesScopePermissionAndSharedList(t *testing.T) {
+func hasFilter(spec repository.QuerySpec, field string, value any) bool {
+	for _, f := range spec.Filters {
+		if f.Field == field && f.Op == repository.OpEq && f.Value == value {
+			return true
+		}
+	}
+	return false
+}
+
+func TestBlockService_ListUsesInfraPermissionAndInfraFilter(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	now := time.Now().UTC()
-	var scopeAuthorized bool
-	scopeRepo := fakeInfraScopeRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
-			assert.Equal(t, int64(4), id)
-			return metaInfraScope(4, 3), nil
-		},
-	}
+	var infraAuthorized bool
 	blockRepo := fakeBlockRepo{
 		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
-			assert.True(t, scopeAuthorized)
+			assert.True(t, infraAuthorized)
 			spec := repository.NewQuerySpec(opts...)
-			require.NotEmpty(t, spec.Filters)
-			assert.Equal(t, "scope_id", spec.Filters[0].Field)
-			assert.Equal(t, int64(4), spec.Filters[0].Value)
+			assert.True(t, hasFilter(spec, "infra_id", int64(3)))
+			assert.True(t, hasFilter(spec, "scope_id", int64(4)))
 			assert.Equal(t, 2, spec.Page)
 			assert.Equal(t, 10, spec.PageSize)
 			return 1, nil
@@ -117,105 +121,108 @@ func TestBlockService_ListUsesScopePermissionAndSharedList(t *testing.T) {
 			return []meta.WithMeta[domblock.Block]{metaBlock(validDomainBlock(), now)}, nil
 		},
 	}
-	authorizer := fakeBlockAuthorizer{
-		requireScopeConsumerFunc: func(
-			ctx context.Context,
-			repo repository.PermissionRepository,
-			caller user.User,
-			entity authz.Entity,
-			opts ...authz.AuthorizerOption,
-		) error {
-			scopeAuthorized = true
-			assert.Equal(t, int64(4), entity.GetID())
-			assert.Equal(t, meta.EntityTypeInfraScope, entity.GetType())
-			return nil
-		},
-		requireOwnerFunc: func(
-			ctx context.Context,
-			repo repository.PermissionRepository,
-			caller user.User,
-			entity authz.Entity,
-			opts ...authz.AuthorizerOption,
-		) error {
-			t.Fatal("RequireOwner should not be used for scope list")
-			return nil
-		},
+	unexpected := func(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error {
+		t.Fatal("only RequireAnyConsumer should be used for infra block list")
+		return nil
 	}
-	svc := newBlockService(
-		fakeBlockUoW{blockRepo: blockRepo, infraScopeRepo: scopeRepo},
-		authorizer,
-	)
+	authorizer := fakeBlockAuthorizer{
+		requireAnyConsumerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			infraAuthorized = true
+			assert.Equal(t, int64(3), entity.GetID())
+			assert.Equal(t, meta.EntityTypeInfra, entity.GetType())
+			return nil
+		},
+		requireScopeConsumerFunc: unexpected,
+		requireOwnerFunc:         unexpected,
+	}
+	svc := newBlockService(fakeBlockUoW{blockRepo: blockRepo}, authorizer)
 
 	qset := &queryparams.BlockQSet{}
-	qset.Update(map[string]any{"page": 2, "size": 10})
-	res, err := svc.List(ctx, blockCaller, 4, qset)
+	qset.Update(map[string]any{"page": 2, "size": 10, "scope": 4})
+	res, err := svc.List(ctx, blockCaller, 3, qset)
 
 	require.NoError(t, err)
-	assert.True(t, scopeAuthorized)
+	assert.True(t, infraAuthorized)
 	require.Len(t, res.Items, 1)
 	assert.Equal(t, int64(20), res.Items[0].ID)
-	assert.Equal(t, int64(4), res.Items[0].Scope.ID)
+	assert.Equal(t, meta.Link{ID: 4, Name: "prod"}, res.Items[0].Scope)
+	assert.Equal(t, meta.Link{ID: 3, Name: "core"}, res.Items[0].Infra)
 	assert.Equal(t, int64(10), res.Items[0].BlockTemplate.ID)
 }
 
-func TestBlockService_ListByTemplateUsesOwnerPermissionAndSharedList(t *testing.T) {
+func TestBlockService_ListResolvesSavedFilterWithinInfra(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	var ownerAuthorized bool
-	templateRepo := fakeBlockTemplateRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.BlockTemplate], error) {
-			assert.Equal(t, int64(10), id)
-			return metaBlockTemplate(validDomainBlockTemplate(), time.Now().UTC()), nil
-		},
-	}
-	blockRepo := fakeBlockRepo{
-		countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
-			assert.True(t, ownerAuthorized)
-			spec := repository.NewQuerySpec(opts...)
-			require.NotEmpty(t, spec.Filters)
-			assert.Equal(t, "block_template_id", spec.Filters[0].Field)
-			assert.Equal(t, int64(10), spec.Filters[0].Value)
-			return 0, nil
-		},
-		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domblock.Block], error) {
-			return []meta.WithMeta[domblock.Block]{}, nil
-		},
-	}
-	authorizer := fakeBlockAuthorizer{
-		requireOwnerFunc: func(
-			ctx context.Context,
-			repo repository.PermissionRepository,
-			caller user.User,
-			entity authz.Entity,
-			opts ...authz.AuthorizerOption,
-		) error {
-			ownerAuthorized = true
-			assert.Equal(t, int64(10), entity.GetID())
-			assert.Equal(t, meta.EntityTypeBlockTemplate, entity.GetType())
-			return nil
-		},
-		requireScopeConsumerFunc: func(
-			ctx context.Context,
-			repo repository.PermissionRepository,
-			caller user.User,
-			entity authz.Entity,
-			opts ...authz.AuthorizerOption,
-		) error {
-			t.Fatal("RequireScopeConsumer should not be used for template list")
-			return nil
-		},
-	}
-	svc := newBlockService(
-		fakeBlockUoW{blockRepo: blockRepo, blockTemplateRepo: templateRepo},
-		authorizer,
-	)
+	for _, tt := range []struct {
+		name         string
+		scopeInfraID int64
+		filterErr    error
+		wantApplied  bool
+	}{
+		{name: "scope in infra", scopeInfraID: 3, wantApplied: true},
+		{name: "scope in another infra", scopeInfraID: 8},
+		{name: "missing filter", filterErr: repository.ErrNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	res, err := svc.ListByTemplate(ctx, blockCaller, 10, &queryparams.BlockQSet{})
+			ctx := context.Background()
+			var spec repository.QuerySpec
+			svc := newBlockService(fakeBlockUoW{
+				blockRepo: fakeBlockRepo{
+					countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+						spec = repository.NewQuerySpec(opts...)
+						return 0, nil
+					},
+					getListFunc: func(
+						ctx context.Context,
+						opts ...repository.QueryOption,
+					) ([]meta.WithMeta[domblock.Block], error) {
+						return []meta.WithMeta[domblock.Block]{}, nil
+					},
+				},
+				savedFilterRepo: fakeSavedFilterRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[savedfilter.SavedFilter], error) {
+						assert.Equal(t, int64(12), id)
+						filter := savedfilter.SavedFilter{
+							ID:      12,
+							Type:    savedfilter.BlockSavedFilterType,
+							BoundTo: 4,
+							Filters: map[string]any{"status": "applied"},
+						}
+						return meta.NewMeta(filter, time.Now().UTC(), time.Now().UTC()), tt.filterErr
+					},
+				},
+				infraScopeRepo: fakeInfraScopeRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+						assert.Equal(t, int64(4), id)
+						return metaInfraScope(4, tt.scopeInfraID), nil
+					},
+				},
+			}, nil)
 
-	require.NoError(t, err)
-	assert.True(t, ownerAuthorized)
-	assert.Empty(t, res.Items)
+			qset := &queryparams.BlockQSet{}
+			qset.Update(map[string]any{"saved_filter": 12})
+			_, err := svc.List(ctx, blockCaller, 3, qset)
+
+			require.NoError(t, err)
+			assert.True(t, hasFilter(spec, "infra_id", int64(3)))
+			assert.Equal(t, tt.wantApplied, hasFilter(spec, "status", "applied"))
+			assert.Equal(t, tt.wantApplied, hasFilter(spec, "scope_id", int64(4)))
+		})
+	}
 }
 
 func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
@@ -247,7 +254,8 @@ func TestBlockService_CreateRejectsTemplateFromDifferentInfra(t *testing.T) {
 		nil,
 	)
 
-	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+	_, err := svc.Create(ctx, blockCaller, BlockCreateRequest{
+		ScopeID:         4,
 		Name:            "network",
 		BlockTemplateID: 10,
 		Values:          map[string]any{"region": "eu-central-1"},
@@ -266,7 +274,7 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	var gotInfraID, gotScopeID int64
+	var gotInfraID int64
 	var gotLimit int
 	var created domblock.Block
 	validator, err := filevalidation.NewFileValidator(
@@ -348,16 +356,16 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 			},
 		}, nil),
 		fakeBlockAuthorizer{},
-		func(infraID, scopeID int64, queryLimit int) api.APIClient {
+		func(infraID int64, queryLimit int) api.APIClient {
 			gotInfraID = infraID
-			gotScopeID = scopeID
 			gotLimit = queryLimit
 			return fakeValidationAPIClient{}
 		},
 		7,
 	)
 
-	res, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+	res, err := svc.Create(ctx, blockCaller, BlockCreateRequest{
+		ScopeID:         4,
 		Name:            "network",
 		BlockTemplateID: 10,
 		Values:          map[string]any{"region": "eu-central-1"},
@@ -367,7 +375,6 @@ func TestBlockService_CreateValidatesAndPersistsMutatedBlock(t *testing.T) {
 	assert.Equal(t, int64(21), res.ID)
 	assert.Equal(t, "router", res.Name)
 	assert.Equal(t, int64(3), gotInfraID)
-	assert.Equal(t, int64(4), gotScopeID)
 	assert.Equal(t, 7, gotLimit)
 	assert.Equal(t, "router", created.Name)
 	assert.Equal(t, map[string]any{"region": "eu-west-1"}, created.Values)
@@ -442,7 +449,8 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 		nil,
 	)
 
-	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+	_, err := svc.Create(ctx, blockCaller, BlockCreateRequest{
+		ScopeID:         4,
 		Name:            "network",
 		BlockTemplateID: 10,
 		Values: map[string]any{
@@ -498,7 +506,8 @@ func TestBlockService_CreateRejectsLockedScope(t *testing.T) {
 		nil,
 	)
 
-	_, err := svc.Create(ctx, blockCaller, 4, BlockCreateRequest{
+	_, err := svc.Create(ctx, blockCaller, BlockCreateRequest{
+		ScopeID:         4,
 		Name:            "network",
 		BlockTemplateID: 10,
 		Values:          map[string]any{"region": "eu-central-1"},
@@ -822,7 +831,7 @@ func TestBlockService_UpdateMarksOnlyAppliedBlockChanged(t *testing.T) {
 	}
 }
 
-func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
+func TestBlockService_GetByIDAuthorizesAnyConsumerAndDeleteScopeConsumer(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -832,7 +841,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 		Secret: true,
 	})
 	blk.Values["token"] = "secret"
-	authCalls := 0
+	anyConsumerCalls, scopeConsumerCalls := 0, 0
 	blockRepo := fakeBlockRepo{
 		getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 			return meta.NewDeletePreviewImpact(nil, nil), nil
@@ -847,6 +856,18 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 		},
 	}
 	authorizer := fakeBlockAuthorizer{
+		requireAnyConsumerFunc: func(
+			ctx context.Context,
+			repo repository.PermissionRepository,
+			caller user.User,
+			entity authz.Entity,
+			opts ...authz.AuthorizerOption,
+		) error {
+			anyConsumerCalls++
+			assert.Equal(t, int64(20), entity.GetID())
+			assert.Equal(t, meta.EntityTypeBlock, entity.GetType())
+			return nil
+		},
 		requireScopeConsumerFunc: func(
 			ctx context.Context,
 			repo repository.PermissionRepository,
@@ -854,7 +875,7 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 			entity authz.Entity,
 			opts ...authz.AuthorizerOption,
 		) error {
-			authCalls++
+			scopeConsumerCalls++
 			assert.Equal(t, int64(20), entity.GetID())
 			assert.Equal(t, meta.EntityTypeBlock, entity.GetType())
 			return nil
@@ -877,7 +898,8 @@ func TestBlockService_GetByIDAndDeleteAuthorizeScopeConsumer(t *testing.T) {
 
 	err = svc.Delete(ctx, blockCaller, 20)
 	require.NoError(t, err)
-	assert.Equal(t, 2, authCalls)
+	assert.Equal(t, 1, anyConsumerCalls)
+	assert.Equal(t, 1, scopeConsumerCalls)
 }
 
 func TestBlockService_DeleteRejectsLockedScope(t *testing.T) {

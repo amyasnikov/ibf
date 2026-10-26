@@ -371,29 +371,32 @@ POST   /api/v1/scopes/:id/doimport               # import resource address/ID pa
 
 ## Blocks
 
-Dependent on Infra Scope.
+Dependent on Infra Scope. Every block also belongs to the scope's infra; the block's scope and template always share it.
 
 ```
-GET    /api/v1/scopes/:id/blocks                 # list blocks in a scope
-GET    /api/v1/blocktemplates/:id/blocks          # list blocks in a template
+GET    /api/v1/infras/:id/blocks                  # list blocks in an infra (narrow with scope/template filters)
 
-POST   /api/v1/scopes/:id/blocks                 # create block
+POST   /api/v1/blocks                             # create block; the scope is in the body
 GET    /api/v1/blocks/:id                         # read block
 PATCH  /api/v1/blocks/:id                         # update block
 GET    /api/v1/blocks/:id/delete-preview          # preview deletion impact
 DELETE /api/v1/blocks/:id                         # delete block
 ```
 
-Block list/detail responses include read-only `status`: `new`, `applied`, or `changed`.
+Block list/detail responses include `scope` and `infra` links and read-only `status`: `new`, `applied`, or `changed`.
+The create body requires `scope`, `name`, `block_template`, and `values`; `owner_managed` is optional.
 Blocks also expose `owner_managed`, defaulting to `false` on creation. Only infra owners and superusers can
 create blocks with `owner_managed=true`, or edit/delete those blocks. Consumers retain read access.
 The flag is immutable and omitted from the update DTO; submitting it in a PATCH has no effect.
 Owner-managed blocks may reference only other owner-managed blocks in the same scope. This is validated
 on creation and update, including references introduced by template validators.
-Block lists accept `block_template=<id>`, repeated `block_template__in=<id>`,
-`name__regex=<expression>`, `owner_managed=true|false`, `saved_filter=<id>`, `q`, `page`, `size`, and `sort`.
-Scope block pickers combine the scope route with the template filter so a related-block search cannot return
-blocks from another template.
+Block lists accept `scope=<id>`, repeated `scope__in=<id>`, `block_template=<id>`, repeated
+`block_template__in=<id>`, `name__regex=<expression>`, `owner_managed=true|false`, `saved_filter=<id>`, `q`, `page`,
+`size`, and `sort`. Without a scope filter the list covers every scope of the infra.
+A saved filter applies only when it is bound to a scope of the requested infra; it then also limits the list to that
+scope. Other saved filters are ignored.
+Scope block pickers combine the `scope` and `block_template` filters so a related-block search cannot return blocks
+from another scope or template.
 Omitting `owner_managed` includes both kinds of blocks. Saved block filters support the same flag.
 
 Block `values` preserve the submitted state. Unset optional and internal fields are stored and returned as

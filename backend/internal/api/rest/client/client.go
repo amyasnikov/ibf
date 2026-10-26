@@ -15,7 +15,6 @@ import (
 
 type ApiClient struct {
 	currentInfraID int64
-	currentScopeID int64
 	queryCount     uint
 	queryLimit     uint
 
@@ -29,7 +28,6 @@ type ApiClient struct {
 
 type Config struct {
 	CurrentInfraID int64
-	CurrentScopeID int64
 	QueryLimit     uint
 
 	BlockTemplateService blockTemplateService
@@ -43,7 +41,6 @@ type Config struct {
 func New(config Config) *ApiClient {
 	return &ApiClient{
 		currentInfraID:       config.CurrentInfraID,
-		currentScopeID:       config.CurrentScopeID,
 		queryLimit:           config.QueryLimit,
 		blockTemplateService: config.BlockTemplateService,
 		blockService:         config.BlockService,
@@ -165,7 +162,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 			return item, nil
 		})
 	case entityPath.isSameType(blockListPath):
-		return c.callScopeListService(
+		return c.callInfraListService(
 			entityPath.id,
 			queryOptions,
 			&queryparams.BlockQSet{},
@@ -179,7 +176,7 @@ func (c *ApiClient) callService(ctx context.Context, entityPath path, queryOptio
 			if err != nil {
 				return nil, err
 			}
-			if item.Scope.ID != c.currentScopeID {
+			if item.Infra.ID != c.currentInfraID {
 				return nil, meta.NewAuthorizationError("access denied")
 			}
 			return item, nil
@@ -208,18 +205,6 @@ func (c *ApiClient) callInfraListService(
 	callable func(qset repository.QueryOptionSet) (any, error),
 ) api.APIAnswer {
 	if infraID != c.currentInfraID {
-		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
-	}
-	return c.callListWithQuery(queryOptions, qset, callable)
-}
-
-func (c *ApiClient) callScopeListService(
-	scopeID int64,
-	queryOptions map[string]any,
-	qset qSet,
-	callable func(qset repository.QueryOptionSet) (any, error),
-) api.APIAnswer {
-	if scopeID != c.currentScopeID {
 		return badErrorAnswer(meta.NewAuthorizationError("access denied"))
 	}
 	return c.callListWithQuery(queryOptions, qset, callable)

@@ -18,17 +18,19 @@ func NewBlockController(svc blockService) *BlockController {
 	return &BlockController{svc: svc}
 }
 
-// listByScope lists blocks for a scope.
+// list lists blocks for an infra.
 //
-// @Summary List blocks by scope
+// @Summary List blocks
 // @Tags blocks
 // @Produce json
-// @Param id path int true "Scope ID"
+// @Param id path int true "Infra ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param saved_filter query int false "Saved filter ID"
+// @Param scope query int false "Scope ID"
+// @Param scope__in query []int false "Scope IDs"
 // @Param block_template query int false "Block template ID"
 // @Param block_template__in query []int false "Block template IDs"
 // @Param name query string false "Name filter"
@@ -39,44 +41,11 @@ func NewBlockController(svc blockService) *BlockController {
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Security BearerAuth
-// @Router /scopes/{id}/blocks [get]
-func (ctrl *BlockController) listByScope(r gin.IRouter) {
-	r.GET("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
+// @Router /infras/{id}/blocks [get]
+func (ctrl *BlockController) list(r gin.IRouter) {
+	r.GET("/infras/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, infraID int64) error {
 		qset := extractQSet(c, caller, &queryparams.BlockQSet{})
-		items, err := ctrl.svc.List(c.Request.Context(), caller, scopeID, qset)
-		if err != nil {
-			return err
-		}
-		c.JSON(http.StatusOK, items)
-		return nil
-	}))
-}
-
-// listByTemplate lists blocks for a block template.
-//
-// @Summary List blocks by template
-// @Tags blocks
-// @Produce json
-// @Param id path int true "Block template ID"
-// @Param page query int false "Page number"
-// @Param size query int false "Page size"
-// @Param q query string false "Search query"
-// @Param sort query string false "Sort field"
-// @Param block_template query int false "Block template ID"
-// @Param block_template__in query []int false "Block template IDs"
-// @Param name query string false "Name filter"
-// @Param name__regex query string false "Name regular expression"
-// @Param status query string false "Status filter" Enums(new, applied, changed)
-// @Param owner_managed query bool false "Owner-managed filter"
-// @Success 200 {object} BlockListResponse
-// @Failure default {object} ApiError
-// @Security CookieAuth
-// @Security BearerAuth
-// @Router /blocktemplates/{id}/blocks [get]
-func (ctrl *BlockController) listByTemplate(r gin.IRouter) {
-	r.GET("/blocktemplates/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, templateID int64) error {
-		qset := extractQSet(c, caller, &queryparams.BlockQSet{})
-		items, err := ctrl.svc.ListByTemplate(c.Request.Context(), caller, templateID, qset)
+		items, err := ctrl.svc.List(c.Request.Context(), caller, infraID, qset)
 		if err != nil {
 			return err
 		}
@@ -113,20 +82,19 @@ func (ctrl *BlockController) getByID(r gin.IRouter) {
 // @Tags blocks
 // @Accept json
 // @Produce json
-// @Param id path int true "Scope ID"
 // @Param request body block.BlockCreateRequest true "Block"
 // @Success 201 {object} block.BlockCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Security BearerAuth
-// @Router /scopes/{id}/blocks [post]
+// @Router /blocks [post]
 func (ctrl *BlockController) create(r gin.IRouter) {
-	r.POST("/scopes/:id/blocks", handlerWithId(func(c *gin.Context, caller user.User, scopeID int64) error {
+	r.POST("/blocks", handler(func(c *gin.Context, caller user.User) error {
 		var request block.BlockCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), caller, scopeID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, request)
 		if err != nil {
 			return err
 		}
@@ -205,8 +173,7 @@ func (ctrl *BlockController) deletePreview(r gin.IRouter) {
 }
 
 func (ctrl *BlockController) Register(r gin.IRouter) {
-	ctrl.listByScope(r)
-	ctrl.listByTemplate(r)
+	ctrl.list(r)
 	ctrl.getByID(r)
 	ctrl.create(r)
 	ctrl.update(r)

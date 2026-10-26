@@ -21,8 +21,8 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 		},
 	})
 	create := func(name string, templateID int64, managed bool, values map[string]any, status int) int64 {
-		resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID), map[string]any{
-			"name": name, "block_template": templateID, "owner_managed": managed, "values": values,
+		resp := s.http.postJSON("/api/v1/blocks", map[string]any{
+			"scope": s.scopeID, "name": name, "block_template": templateID, "owner_managed": managed, "values": values,
 		})
 		defer resp.Body.Close()
 		s.Require().Equal(status, resp.StatusCode)
@@ -59,16 +59,16 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 		s.Equal(http.StatusOK, resp.StatusCode)
 	}
 
-	resp = s.http.get(fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID))
+	resp = s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocks?scope=%d", s.infraID, s.scopeID))
 	var page listResponse[blockResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&page))
 	resp.Body.Close()
 	for _, id := range []int64{managedRoot, managedChild} {
 		found := false
-		for _, item := range page.Items {
-			if item.ID == id {
+		for i := range page.Items {
+			if page.Items[i].ID == id {
 				found = true
-				s.True(item.OwnerManaged)
+				s.True(page.Items[i].OwnerManaged)
 			}
 		}
 		s.True(found)

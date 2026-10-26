@@ -68,4 +68,11 @@ type blockAuthorizer interface {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) (err error)
+	RequireAnyConsumer(
+		ctx context.Context,
+		repo repository.PermissionRepository,
+		caller user.User,
+		entity authz.Entity,
+		opts ...authz.AuthorizerOption,
+	) error
 }

@@ -51,7 +51,7 @@ var (
 	}
 	blockListPath = path{
 		entity: "blocks",
-		parent: "scopes",
+		parent: "infras",
 		id:     1,
 	}
 	blockDetailPath = path{

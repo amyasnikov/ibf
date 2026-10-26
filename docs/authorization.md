@@ -54,9 +54,11 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Block templates: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any scope in that infra.
 
-- Blocks: list for a scope and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of the team granted access to that scope. List for a block template requires the caller to be a superuser or a member of the infra owner team.
+- Blocks: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a
+  member of any team granted access to any scope in that infra. Deletion preview requires the caller to be a
+  superuser, a member of the infra owner team, or a member of the team granted access to the block's scope.
 
-- Saved filters: list and get-by-id use the same scope-consumer permission as blocks. Owner filters can only be
+- Saved filters: list and get-by-id require infra ownership or scope-consumer membership. Owner filters can only be
   created and managed by the infra owner. Consumer filters can be created and managed by either the infra owner or the
   scope consumer. Only the infra owner can transfer a filter to owner control.
 
