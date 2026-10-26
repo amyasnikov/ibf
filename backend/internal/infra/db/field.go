@@ -193,5 +193,8 @@ var blockFieldResolver fieldResolver[domblock.Block, repository.BlockField] = fi
 			return blockValuesBytes(b.Values)
 		},
 		repository.BlockFieldStatus: withNilError(func(b domblock.Block) any { return string(b.Status) }),
+		repository.BlockFieldOutputs: func(b domblock.Block) (any, error) {
+			return blockValuesBytes(b.Outputs)
+		},
 	},
 }

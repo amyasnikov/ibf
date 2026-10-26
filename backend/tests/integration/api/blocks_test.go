@@ -187,6 +187,26 @@ func (s *BlockAPISuite) TestGetBlockByID() {
 	s.Equal(tmpl.ID, got.BlockTemplate.ID)
 	s.JSONEq(`{"region":"eu"}`, string(got.Values))
 	s.Equal([]string{"/token"}, got.DefinedSecrets)
+	s.JSONEq(`{}`, string(got.Outputs))
+}
+
+func (s *BlockAPISuite) TestBlockOutputsAreReadOnly() {
+	ctx := context.Background()
+	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	id := s.createBlockViaRepo(ctx, "network", tmpl, map[string]any{})
+	_, err := s.Pool.Exec(ctx, `UPDATE blocks SET outputs = '{"id":"vpc-1"}' WHERE id = $1`, id)
+	s.Require().NoError(err)
+
+	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/blocks/%d", id), map[string]any{
+		"name":    "network-new",
+		"outputs": map[string]any{"id": "forged"},
+	})
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchBlock(id)
+	s.Equal("network-new", got.Name)
+	s.JSONEq(`{"id":"vpc-1"}`, string(got.Outputs))
 }
 
 func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
@@ -516,6 +536,7 @@ type blockResponse struct {
 	BlockTemplate  jsonLink             `json:"block_template"`
 	Values         json.RawMessage      `json:"values"`
 	DefinedSecrets []string             `json:"defined_secrets"`
+	Outputs        json.RawMessage      `json:"outputs"`
 	Status         domblock.BlockStatus `json:"status"`
 	CreatedAt      time.Time            `json:"created_at"`
 	UpdatedAt      time.Time            `json:"updated_at"`

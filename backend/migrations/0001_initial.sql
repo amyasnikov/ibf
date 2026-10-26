@@ -199,6 +199,7 @@ CREATE TABLE blocks (
     scope_id BIGINT NOT NULL,
     block_template_id BIGINT NOT NULL,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
+    outputs JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(32) NOT NULL DEFAULT 'new',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

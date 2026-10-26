@@ -511,10 +511,15 @@ func mapBlockBrief(item meta.WithMeta[domainblock.Block]) BlockBrief {
 }
 
 func mapBlock(item meta.WithMeta[domainblock.Block]) Block {
+	outputs := item.Obj.Outputs
+	if outputs == nil {
+		outputs = map[string]any{}
+	}
 	return Block{
 		BlockBrief:     mapBlockBrief(item),
 		Values:         item.Obj.GetSafeValues(),
 		DefinedSecrets: item.Obj.GetDefinedSecrets(),
+		Outputs:        outputs,
 	}
 }
 

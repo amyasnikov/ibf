@@ -111,7 +111,7 @@ absent property. Paths use JSON Pointer escaping; `/-` appends to arrays.
   delete preview (`old` is `{entity_type, id, name}`; blockers are excluded). Related deletions share the entry.
 - Update: field-level changes below the object path, such as `/block/123/name`.
 
-Patches compare name, scope/template links, and sanitized values; block status is excluded. Scope patches compare
+Patches compare name, scope/template links, and sanitized values; block status and outputs are excluded. Scope patches compare
 name, infra and default-provider links, deduplicator, and grant; the machine-managed state is excluded.
 Template-marked secrets are removed before comparison. `secret_changes` lists entity-prefixed paths without values
 or hashes, and omitted secrets produce no marker.
@@ -404,6 +404,10 @@ Block `values` preserve the submitted state. Unset optional and internal fields 
 Secret fields remain omitted from block detail responses. Context fields are never stored in `values`.
 Block detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret values
 that are currently defined.
+Block detail responses also include read-only `outputs`: the block module's output values from the last successful
+planned apply that covered the block. They start as `{}` and are replaced as a whole on each such apply. Module
+outputs marked `sensitive` are never stored or returned. Diff calculation does not change `outputs`, and update
+requests ignore the field.
 
 
 ## Saved Filters

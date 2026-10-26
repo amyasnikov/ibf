@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -20,12 +23,19 @@ import (
 	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
 )
 
-const terraformStateFilename = "terraform.tfstate"
+const (
+	terraformStateFilename = "terraform.tfstate"
+	// blockOutputPrefix prefixes the root outputs that re-export each block's module outputs.
+	blockOutputPrefix   = "b_"
+	outputChangesHeader = "Changes to Outputs:"
+	outputChangesNote   = "  Block outputs will be updated."
+)
 
 type terraformConfig struct {
 	Terraform map[string]any              `json:"terraform,omitempty"`
 	Provider  map[string][]map[string]any `json:"provider,omitempty"`
 	Module    map[string]map[string]any   `json:"module,omitempty"`
+	Output    map[string]map[string]any   `json:"output,omitempty"`
 }
 
 type terraformModuleKey struct {
@@ -66,6 +76,7 @@ func renderTerraformConfig(
 	cfg := terraformConfig{
 		Provider: map[string][]map[string]any{},
 		Module:   map[string]map[string]any{},
+		Output:   map[string]map[string]any{},
 	}
 	requiredProviders := map[string]map[string]string{}
 
@@ -103,6 +114,11 @@ func renderTerraformConfig(
 			return terraformConfig{}, err
 		}
 		cfg.Module[blk.Name] = module
+		// sensitive is required because a module may expose sensitive outputs
+		cfg.Output[blockOutputName(blk.ID)] = map[string]any{
+			"value":     fmt.Sprintf("${module.%s}", blk.Name),
+			"sensitive": true,
+		}
 	}
 	if len(requiredProviders) > 0 {
 		cfg.Terraform = map[string]any{"required_providers": requiredProviders}
@@ -114,8 +130,101 @@ func renderTerraformConfig(
 	}
 	if len(cfg.Module) == 0 {
 		cfg.Module = nil
+		cfg.Output = nil
 	}
 	return cfg, nil
+}
+
+func blockOutputName(blockID int64) string {
+	return blockOutputPrefix + strconv.FormatInt(blockID, 10)
+}
+
+// hideOutputChanges replaces the plan text section listing generated root outputs with a short note.
+func hideOutputChanges(text string) string {
+	lines := strings.SplitAfter(text, "\n")
+	start := slices.IndexFunc(lines, func(line string) bool {
+		return strings.TrimSpace(line) == outputChangesHeader
+	})
+	if start < 0 {
+		return text
+	}
+	// the section lasts until the next non-indented text
+	end := start + 1
+	for end < len(lines) && (strings.TrimSpace(lines[end]) == "" || strings.ContainsRune(" \t", rune(lines[end][0]))) {
+		end++
+	}
+	section := outputChangesHeader + "\n" + outputChangesNote + "\n"
+	if end < len(lines) {
+		section += "\n"
+	}
+	return strings.Join(lines[:start], "") + section + strings.Join(lines[end:], "")
+}
+
+// blockOutputs converts root outputs read after apply into the outputs of the applied blocks,
+// omitting module outputs marked sensitive.
+func blockOutputs(
+	scope *infra.FullInfraScope,
+	blockIDs []int64,
+	plan *tfjson.Plan,
+	raw map[string]tfexec.OutputMeta,
+) (portsiac.BlockOutputs, error) {
+	blocks, err := appliedBlocks(scope, blockIDs)
+	if err != nil {
+		return nil, err
+	}
+	result := make(portsiac.BlockOutputs, len(blocks))
+	for i := range blocks {
+		blk := &blocks[i]
+		meta, ok := raw[blockOutputName(blk.ID)]
+		if !ok {
+			continue
+		}
+		decoder := json.NewDecoder(bytes.NewReader(meta.Value))
+		decoder.UseNumber()
+		outputs := map[string]any{}
+		if err := decoder.Decode(&outputs); err != nil {
+			return nil, fmt.Errorf("block %q outputs: %w", blk.Name, err)
+		}
+		for name := range sensitiveModuleOutputs(plan, blk.Name) {
+			delete(outputs, name)
+		}
+		result[blk.ID] = outputs
+	}
+	return result, nil
+}
+
+func appliedBlocks(scope *infra.FullInfraScope, blockIDs []int64) ([]domblock.Block, error) {
+	if blockIDs == nil {
+		return slices.Collect(scope.GetBlocks()), nil
+	}
+	blocks := make([]domblock.Block, 0, len(blockIDs))
+	for _, id := range blockIDs {
+		blk, err := scope.ResolveBlock(id)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, blk)
+	}
+	return blocks, nil
+}
+
+// sensitiveModuleOutputs yields the outputs the block's module declares sensitive. The root output re-exporting
+// the module is sensitive as a whole, so the module configuration is the only per-output source.
+func sensitiveModuleOutputs(plan *tfjson.Plan, moduleName string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		if plan == nil || plan.Config == nil || plan.Config.RootModule == nil {
+			return
+		}
+		call := plan.Config.RootModule.ModuleCalls[moduleName]
+		if call == nil || call.Module == nil {
+			return
+		}
+		for name, output := range call.Module.Outputs {
+			if output != nil && output.Sensitive && !yield(name) {
+				return
+			}
+		}
+	}
 }
 
 func renderTerraformModule(

@@ -549,8 +549,8 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 			},
 		},
 		blockRepo: fakeScopeBlockRepo{
-			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
-				updatedBlocks = true
+			bulkUpdateFunc: func(_ context.Context, blocks []domainblock.Block, _ ...repository.BlockField) error {
+				updatedBlocks = updatedBlocks || len(blocks) > 0
 				return nil
 			},
 		},
@@ -574,12 +574,72 @@ func TestApplyServiceApplyPlannedPersistsStateAfterRefreshFailure(t *testing.T) 
 	assert.False(t, updatedBlocks)
 }
 
+func TestApplyServiceApplyPlannedPersistsOutputsWithState(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, []domainblock.Block{
+		{ID: 1, Name: "first", Status: domainblock.BlockStatusApplied},
+		{ID: 2, Name: "second", Status: domainblock.BlockStatusApplied},
+	})
+	type bulkUpdate struct {
+		blocks []domainblock.Block
+		fields []repository.BlockField
+	}
+	var (
+		savedState json.RawMessage
+		updates    []bulkUpdate
+	)
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
+			},
+			updateFunc: func(_ context.Context, scope domaininfra.InfraScope, _ ...repository.InfraScopeField) error {
+				if savedState == nil {
+					savedState = scope.State
+				}
+				return nil
+			},
+		},
+		blockRepo: fakeScopeBlockRepo{
+			bulkUpdateFunc: func(_ context.Context, blocks []domainblock.Block, fields ...repository.BlockField) error {
+				updates = append(updates, bulkUpdate{blocks: blocks, fields: fields})
+				return nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{
+				state:        json.RawMessage(`{"terraform_version":"1.0.0"}`),
+				applyOutputs: portsiac.BlockOutputs{1: {"id": "abc"}},
+			})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, scopeID, []int64{1}, []byte("digest"))
+
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedState))
+	require.NotEmpty(t, updates)
+	assert.Equal(t, []repository.BlockField{repository.BlockFieldOutputs}, updates[0].fields)
+	require.Len(t, updates[0].blocks, 1)
+	assert.Equal(t, int64(1), updates[0].blocks[0].ID)
+	assert.Equal(t, "first", updates[0].blocks[0].Name)
+	assert.Equal(t, map[string]any{"id": "abc"}, updates[0].blocks[0].Outputs)
+}
+
 type fakeIaCAdapter struct {
 	diff               portsiac.Diff
 	state              json.RawMessage
 	err                error
 	applyVerifiedErr   error
 	applyVerifiedState json.RawMessage
+	applyOutputs       portsiac.BlockOutputs
 	importResults      []portsiac.ImportResult
 	importResources    []portsiac.ResourceRef
 }
@@ -625,14 +685,17 @@ func (f fakeIaCAdapter) ApplyVerified(
 	scope *domaininfra.FullInfraScope,
 	blockIDs []int64,
 	digest []byte,
-) error {
+) (portsiac.BlockOutputs, error) {
 	if f.applyVerifiedState != nil {
 		scope.State = f.applyVerifiedState
 	}
 	if f.applyVerifiedErr != nil {
-		return f.applyVerifiedErr
+		return nil, f.applyVerifiedErr
 	}
-	return f.Apply(ctx, scope, blockIDs)
+	if err := f.Apply(ctx, scope, blockIDs); err != nil {
+		return nil, err
+	}
+	return f.applyOutputs, nil
 }
 
 func (f fakeIaCAdapter) Import(

@@ -26,7 +26,7 @@ type BlockRepository struct {
 	db *connProxy
 }
 
-const blockDetailSelect = `SELECT b.id, b.name, b.values, b.status, b.owner_managed, b.created_at, b.updated_at,
+const blockDetailSelect = `SELECT b.id, b.name, b.values, b.outputs, b.status, b.owner_managed, b.created_at, b.updated_at,
         it.id, it.name, it.deduplicator,
         bt.id, b.infra_id, bi.name, bt.name, bt.form_fields,
         bt.validator_type, bt.validator_data_source, vds.name, bt.validator_path, vf.id, vf.data,
@@ -357,17 +357,19 @@ func scanBlockBrief(row scannable) (meta.WithMeta[domblock.Block], error) {
 
 func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 	var (
-		b          domblock.Block
-		valuesJSON []byte
-		status     string
-		createdAt  time.Time
-		updatedAt  time.Time
-		tmpl       scannedBlockTemplate
+		b           domblock.Block
+		valuesJSON  []byte
+		outputsJSON []byte
+		status      string
+		createdAt   time.Time
+		updatedAt   time.Time
+		tmpl        scannedBlockTemplate
 	)
 	if err := row.Scan(
 		&b.ID,
 		&b.Name,
 		&valuesJSON,
+		&outputsJSON,
 		&status,
 		&b.OwnerManaged,
 		&createdAt,
@@ -400,11 +402,16 @@ func scanBlockDetail(row scannable) (meta.WithMeta[domblock.Block], error) {
 	if err != nil {
 		return meta.WithMeta[domblock.Block]{}, err
 	}
+	outputs, err := decodeBlockValues(outputsJSON)
+	if err != nil {
+		return meta.WithMeta[domblock.Block]{}, err
+	}
 	templateMeta, err := tmpl.toMeta()
 	if err != nil {
 		return meta.WithMeta[domblock.Block]{}, err
 	}
 	b.Values = values
+	b.Outputs = outputs
 	b.Status = domblock.BlockStatus(status)
 	b.Template = templateMeta.Obj
 	b.Scope.Infra = meta.Link{ID: tmpl.infraID, Name: tmpl.infraName}
@@ -490,9 +497,10 @@ func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField
 }
 
 var bulkBlockUpdateTypes = map[repository.BlockField]string{
-	repository.BlockFieldName:   "text",
-	repository.BlockFieldValues: "jsonb",
-	repository.BlockFieldStatus: "text",
+	repository.BlockFieldName:    "text",
+	repository.BlockFieldValues:  "jsonb",
+	repository.BlockFieldStatus:  "text",
+	repository.BlockFieldOutputs: "jsonb",
 }
 
 func relationValueID(value any) (int64, error) {
