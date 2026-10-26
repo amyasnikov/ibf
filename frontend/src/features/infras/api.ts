@@ -152,10 +152,16 @@ export function updateBlockTemplate(
 }
 
 export function listTemplateBlocks(
+  infraId: number,
   templateId: number,
   params: ListParams,
 ): Promise<BlockList> {
-  return apiRequest(withQuery(`/blocktemplates/${templateId}/blocks`, params));
+  return apiRequest(
+    withQuery(`/infras/${infraId}/blocks`, {
+      ...params,
+      block_template: templateId,
+    }),
+  );
 }
 
 export function listProviderTypes(

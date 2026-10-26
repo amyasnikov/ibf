@@ -134,8 +134,12 @@ async function loadRelationOptions(
     }));
   }
   const result = await listBlocks(
-    props.scopeId,
-    { ...params, blockTemplate: props.field.block_template },
+    props.infraId,
+    {
+      ...params,
+      scope: props.scopeId,
+      blockTemplate: props.field.block_template,
+    },
     signal,
   );
   return {
@@ -817,8 +821,9 @@ function BlockFormDialog({
           ? {}
           : { block_template: effectiveTemplateId }),
         values: nextValues,
+        scope: scopeId,
       };
-      return createBlock(scopeId, body);
+      return createBlock(body);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: scopeKeys.all });
@@ -1266,7 +1271,7 @@ export function ScopeBlocksPanel({
       q: activeSaved ? undefined : q,
       filters: activeSaved ? undefined : criteria.toString(),
     }),
-    queryFn: () => listBlocks(scopeId, params),
+    queryFn: () => listBlocks(infraId, { ...params, scope: scopeId }),
     enabled: !savedFilterId || Boolean(activeSaved),
     retry: false,
   });

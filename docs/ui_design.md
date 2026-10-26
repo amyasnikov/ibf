@@ -331,7 +331,7 @@ Default route: `/scopes/:scopeId/blocks`
 API:
 
 - `GET /api/v1/scopes/:id`
-- `GET /api/v1/scopes/:id/blocks`
+- `GET /api/v1/infras/:id/blocks?scope=:scopeId`
 - `POST /api/v1/scopes/:id/calcdiff`
 - `POST /api/v1/scopes/:id/applyplanned`
 
