@@ -650,7 +650,11 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   });
   const owner = useIsInfraOwner(infra.data);
   const blocks = useQuery({
-    queryKey: infraKeys.templateBlocks(template.id ?? 0, listState.params),
+    queryKey: infraKeys.templateBlocks(
+      infraId,
+      template.id ?? 0,
+      listState.params,
+    ),
     queryFn: () =>
       listTemplateBlocks(infraId, template.id ?? 0, listState.params),
     enabled: infraId > 0 && Boolean(template.id),

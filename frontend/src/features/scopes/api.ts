@@ -117,7 +117,7 @@ export function getInfra(id: number): Promise<Infra> {
 export function listBlocks(
   infraId: number,
   params: PageParams & {
-    scope?: number;
+    scope: number;
     blockTemplate?: number;
     savedFilter?: number;
     filters?: URLSearchParams;
