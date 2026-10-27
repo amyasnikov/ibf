@@ -73,8 +73,8 @@ func TestHandler(t *testing.T) {
 		},
 		{name: "missing asset", method: http.MethodGet, path: "/assets/missing.js", status: http.StatusNotFound},
 		{name: "asset directory", method: http.MethodGet, path: "/assets/", status: http.StatusNotFound},
-		{name: "unknown api", method: http.MethodGet, path: "/api/v1/missing", status: http.StatusNotFound},
-		{name: "normalized api", method: http.MethodGet, path: "/app/../api/v1/missing", status: http.StatusNotFound},
+		{name: "unknown api", method: http.MethodGet, path: "/api/missing", status: http.StatusNotFound},
+		{name: "normalized api", method: http.MethodGet, path: "/app/../api/missing", status: http.StatusNotFound},
 		{name: "post deep link", method: http.MethodPost, path: "/scopes/12/blocks", status: http.StatusNotFound},
 	}
 

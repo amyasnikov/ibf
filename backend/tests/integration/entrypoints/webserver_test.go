@@ -39,9 +39,9 @@ func (s *WebServerSuite) TestStartServerAndPublicRoutes() {
 	}()
 
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	s.Require().NoError(waitForHealthy(baseURL+"/api/v1/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(baseURL+"/api/health", 5*time.Second))
 
-	resp, err := http.Get(baseURL + "/api/v1/health")
+	resp, err := http.Get(baseURL + "/api/health")
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -51,7 +51,7 @@ func (s *WebServerSuite) TestStartServerAndPublicRoutes() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&body))
 	s.Equal(true, body["healthy"])
 
-	swaggerResp, err := http.Get(baseURL + "/api/v1/swagger/openapi.json")
+	swaggerResp, err := http.Get(baseURL + "/api/swagger/openapi.json")
 	s.Require().NoError(err)
 	defer swaggerResp.Body.Close()
 	s.Equal(http.StatusOK, swaggerResp.StatusCode)

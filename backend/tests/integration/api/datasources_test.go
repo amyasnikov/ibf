@@ -47,7 +47,7 @@ func (s *DataSourceAPISuite) TestCreateDataSourceValidationFailed() {
 		Name: "ds-one",
 		Type: "bad",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -62,7 +62,7 @@ func (s *DataSourceAPISuite) TestCreateDataSourceDuplicateError() {
 		Name: "ds-one",
 		Type: "local",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -74,7 +74,7 @@ func (s *DataSourceAPISuite) TestCreateLocalDataSourceHappyPath() {
 		Name: "ds-one",
 		Type: "local",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -94,7 +94,7 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceValidationFailed() {
 			"url": "not-a-url",
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -112,7 +112,7 @@ func (s *DataSourceAPISuite) TestCreateGitDataSourceHappyPath() {
 			"password": "secret",
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -148,7 +148,7 @@ func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
 			"include_patterns": []string{"README*"},
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/datasources", s.teamID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
@@ -156,7 +156,7 @@ func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	s.NotZero(created.ID)
 
-	syncResp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/sync", created.ID), nil)
+	syncResp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/sync", created.ID), nil)
 	defer syncResp.Body.Close()
 	s.Equal(http.StatusOK, syncResp.StatusCode)
 
@@ -168,7 +168,7 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
 	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
 
 	body := dataSourceUpdateRequest{}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -183,7 +183,7 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceDuplicateError() {
 	body := dataSourceUpdateRequest{
 		Name: ptr("ds-two"),
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", firstID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", firstID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -197,7 +197,7 @@ func (s *DataSourceAPISuite) TestUpdateDataSourceHappyPath() {
 	body := dataSourceUpdateRequest{
 		Name: ptr("ds-updated"),
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -216,7 +216,7 @@ func (s *DataSourceAPISuite) TestUpdateGitDataSourceMultipleTypeValues() {
 			"branch": "develop",
 		},
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/datasources/%d", dsID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -227,7 +227,7 @@ func (s *DataSourceAPISuite) TestUpdateGitDataSourceMultipleTypeValues() {
 }
 
 func (s *DataSourceAPISuite) TestDeleteDataSourceValidationFailed() {
-	resp := s.http.delete("/api/v1/datasources/0")
+	resp := s.http.delete("/api/datasources/0")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -238,11 +238,11 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceHappyPath() {
 	ctx := context.Background()
 	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	resp := s.http.delete(fmt.Sprintf("/api/datasources/%d", dsID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	check := s.http.get(fmt.Sprintf("/api/datasources/%d", dsID))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -253,7 +253,7 @@ func (s *DataSourceAPISuite) TestDeleteDataSourceDeletionBlockedWhenUsedByBlockT
 	infraID := s.createInfraViaSQL(ctx)
 	s.createBlockTemplateViaSQL(ctx, infraID, dsID)
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/datasources/%d", dsID))
+	resp := s.http.delete(fmt.Sprintf("/api/datasources/%d", dsID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusConflict, resp.StatusCode)
 	s.assertError(resp, "deletion_blocked")
@@ -322,7 +322,7 @@ type dataSourceResponse struct {
 }
 
 func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/datasources/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/datasources/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -332,7 +332,7 @@ func (s *DataSourceAPISuite) fetchDataSource(id int64) dataSourceResponse {
 }
 
 func (s *DataSourceAPISuite) fetchDataSourcesPage(page, size int) listResponse[dataSourceResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/teams/%d/datasources?page=%d&size=%d", s.teamID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/teams/%d/datasources?page=%d&size=%d", s.teamID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -342,7 +342,7 @@ func (s *DataSourceAPISuite) fetchDataSourcesPage(page, size int) listResponse[d
 }
 
 func (s *DataSourceAPISuite) fetchDataSourcesQuery(q url.Values) listResponse[dataSourceResponse] {
-	path := fmt.Sprintf("/api/v1/teams/%d/datasources?%s", s.teamID, q.Encode())
+	path := fmt.Sprintf("/api/teams/%d/datasources?%s", s.teamID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

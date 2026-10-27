@@ -179,7 +179,7 @@ func TestGojaBackendValidateValuesExposesClientWithoutContextArgument(t *testing
 			if (context.client === undefined) {
 				return "context client is missing";
 			}
-			const response = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+			const response = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
 				scope: block.scope.iD,
 				name: "qwerty",
 				page: 1
@@ -202,7 +202,7 @@ func TestGojaBackendValidateValuesExposesClientWithoutContextArgument(t *testing
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctx, client.ctx)
-	assert.Equal(t, "/api/v1/infras/30/blocks", client.path)
+	assert.Equal(t, "/api/infras/30/blocks", client.path)
 	assert.EqualValues(t, 20, client.queryParams["scope"])
 	assert.Equal(t, "qwerty", client.queryParams["name"])
 	assert.EqualValues(t, 1, client.queryParams["page"])
@@ -221,7 +221,7 @@ func TestGojaBackendValidateValuesClientGetValidationErrors(t *testing.T) {
 			name: "missing API client",
 			code: `
 				function validate(block, context) {
-					context.client.get("/api/v1/infras", {});
+					context.client.get("/api/infras", {});
 				}
 			`,
 			wantErrText: "validation API client is not configured",
@@ -260,7 +260,7 @@ func TestGojaBackendValidateValuesClientGetValidationErrors(t *testing.T) {
 			name: "non-object query",
 			code: `
 				function validate(block, context) {
-					context.client.get("/api/v1/infras", 12);
+					context.client.get("/api/infras", 12);
 				}
 			`,
 			validationContext: ValidationContext{client: &fakeValidationAPIClient{}},

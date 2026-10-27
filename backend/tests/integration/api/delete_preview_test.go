@@ -67,63 +67,63 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 	}{
 		{
 			name:       "team",
-			path:       fmt.Sprintf("/api/v1/teams/%d/delete-preview", s.ids.teamID),
+			path:       fmt.Sprintf("/api/teams/%d/delete-preview", s.ids.teamID),
 			entityType: meta.EntityTypeTeam,
 			id:         s.ids.teamID,
 			label:      "TST",
 		},
 		{
 			name:       "infra",
-			path:       fmt.Sprintf("/api/v1/infras/%d/delete-preview", s.ids.infraID),
+			path:       fmt.Sprintf("/api/infras/%d/delete-preview", s.ids.infraID),
 			entityType: meta.EntityTypeInfra,
 			id:         s.ids.infraID,
 			label:      "core",
 		},
 		{
 			name:       "scope",
-			path:       fmt.Sprintf("/api/v1/scopes/%d/delete-preview", s.ids.scopeID),
+			path:       fmt.Sprintf("/api/scopes/%d/delete-preview", s.ids.scopeID),
 			entityType: meta.EntityTypeInfraScope,
 			id:         s.ids.scopeID,
 			label:      "prod",
 		},
 		{
 			name:       "data source",
-			path:       fmt.Sprintf("/api/v1/datasources/%d/delete-preview", s.ids.dataSourceID),
+			path:       fmt.Sprintf("/api/datasources/%d/delete-preview", s.ids.dataSourceID),
 			entityType: meta.EntityTypeDataSource,
 			id:         s.ids.dataSourceID,
 			label:      "modules",
 		},
 		{
 			name:       "provider type",
-			path:       fmt.Sprintf("/api/v1/providertypes/%d/delete-preview", s.ids.providerTypeID),
+			path:       fmt.Sprintf("/api/providertypes/%d/delete-preview", s.ids.providerTypeID),
 			entityType: meta.EntityTypeProviderType,
 			id:         s.ids.providerTypeID,
 			label:      "aws",
 		},
 		{
 			name:       "provider",
-			path:       fmt.Sprintf("/api/v1/providers/%d/delete-preview", s.ids.providerID),
+			path:       fmt.Sprintf("/api/providers/%d/delete-preview", s.ids.providerID),
 			entityType: meta.EntityTypeProvider,
 			id:         s.ids.providerID,
 			label:      "aws-main",
 		},
 		{
 			name:       "block template",
-			path:       fmt.Sprintf("/api/v1/blocktemplates/%d/delete-preview", s.ids.blockTemplateID),
+			path:       fmt.Sprintf("/api/blocktemplates/%d/delete-preview", s.ids.blockTemplateID),
 			entityType: meta.EntityTypeBlockTemplate,
 			id:         s.ids.blockTemplateID,
 			label:      "network",
 		},
 		{
 			name:       "block",
-			path:       fmt.Sprintf("/api/v1/blocks/%d/delete-preview", s.ids.blockID),
+			path:       fmt.Sprintf("/api/blocks/%d/delete-preview", s.ids.blockID),
 			entityType: meta.EntityTypeBlock,
 			id:         s.ids.blockID,
 			label:      "prod_network",
 		},
 		{
 			name:       "job",
-			path:       fmt.Sprintf("/api/v1/jobs/%d/delete-preview", s.ids.jobID),
+			path:       fmt.Sprintf("/api/jobs/%d/delete-preview", s.ids.jobID),
 			entityType: meta.EntityTypeJob,
 			id:         s.ids.jobID,
 			label:      "datasource_sync",
@@ -143,9 +143,9 @@ func (s *DeletePreviewAPISuite) TestDeletePreviewRoutes() {
 
 func (s *DeletePreviewAPISuite) TestAlwaysEmptyPreviewRoutesAreAbsent() {
 	for _, path := range []string{
-		fmt.Sprintf("/api/v1/users/%d/delete-preview", s.ids.userID),
-		fmt.Sprintf("/api/v1/files/%d/delete-preview", s.ids.dataFileID),
-		"/api/v1/savedfilters/1/delete-preview",
+		fmt.Sprintf("/api/users/%d/delete-preview", s.ids.userID),
+		fmt.Sprintf("/api/files/%d/delete-preview", s.ids.dataFileID),
+		"/api/savedfilters/1/delete-preview",
 	} {
 		resp := s.http.get(path)
 		resp.Body.Close()
@@ -154,7 +154,7 @@ func (s *DeletePreviewAPISuite) TestAlwaysEmptyPreviewRoutesAreAbsent() {
 }
 
 func (s *DeletePreviewAPISuite) TestDataSourceDeletePreviewShowsBlockersAndCascades() {
-	got, raw := s.fetchDeletePreview(fmt.Sprintf("/api/v1/datasources/%d/delete-preview", s.ids.dataSourceID))
+	got, raw := s.fetchDeletePreview(fmt.Sprintf("/api/datasources/%d/delete-preview", s.ids.dataSourceID))
 
 	s.False(got.CanDelete)
 	s.Equal(1, got.PreventingDeletion.Total)

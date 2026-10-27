@@ -47,7 +47,7 @@ func (s *RunAllSuite) TestRunAndShutdown() {
 	go func() { errCh <- cfg.Run(ctx) }()
 
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	s.Require().NoError(waitForHealthy(baseURL+"/api/v1/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(baseURL+"/api/health", 5*time.Second))
 	cancel()
 
 	select {

@@ -21,7 +21,7 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 		},
 	})
 	create := func(name string, templateID int64, managed bool, values map[string]any, status int) int64 {
-		resp := s.http.postJSON("/api/v1/blocks", map[string]any{
+		resp := s.http.postJSON("/api/blocks", map[string]any{
 			"scope": s.scopeID, "name": name, "block_template": templateID, "owner_managed": managed, "values": values,
 		})
 		defer resp.Body.Close()
@@ -48,7 +48,7 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 	create("ordinary_on_managed", childTemplate.ID, false, map[string]any{"parent": managedRoot}, http.StatusCreated)
 	create("optional", childTemplate.ID, true, map[string]any{}, http.StatusCreated)
 
-	path := fmt.Sprintf("/api/v1/blocks/%d", managedChild)
+	path := fmt.Sprintf("/api/blocks/%d", managedChild)
 	resp := s.http.patchJSON(path, map[string]any{"values": map[string]any{"parent": ordinaryRoot}})
 	resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -59,7 +59,7 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 		s.Equal(http.StatusOK, resp.StatusCode)
 	}
 
-	resp = s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocks?scope=%d", s.infraID, s.scopeID))
+	resp = s.http.get(fmt.Sprintf("/api/infras/%d/blocks?scope=%d", s.infraID, s.scopeID))
 	var page listResponse[blockResponse]
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&page))
 	resp.Body.Close()
@@ -73,14 +73,14 @@ func (s *BlockAPISuite) TestOwnerManagedDependencies() {
 		}
 		s.True(found)
 	}
-	resp = s.http.delete(fmt.Sprintf("/api/v1/blocks/%d", ordinaryRoot))
+	resp = s.http.delete(fmt.Sprintf("/api/blocks/%d", ordinaryRoot))
 	resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
-	resp = s.http.get(fmt.Sprintf("/api/v1/blocks/%d", ordinaryChild))
+	resp = s.http.get(fmt.Sprintf("/api/blocks/%d", ordinaryChild))
 	resp.Body.Close()
 	s.Equal(http.StatusNotFound, resp.StatusCode)
 	s.True(s.fetchBlock(managedChild).OwnerManaged)
-	resp = s.http.delete(fmt.Sprintf("/api/v1/blocks/%d", managedRoot))
+	resp = s.http.delete(fmt.Sprintf("/api/blocks/%d", managedRoot))
 	resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 	resp = s.http.get(path)

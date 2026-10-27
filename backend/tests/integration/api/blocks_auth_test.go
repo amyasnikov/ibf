@@ -74,7 +74,7 @@ func (s *BlockAuthAPISuite) TestOwnerManagedPermissions() {
 					"scope": s.scopeID, "name": name, "block_template": s.templateID, "values": map[string]any{},
 					"owner_managed": managed,
 				}
-				resp := s.PostJSONWithClient(client, "/api/v1/blocks", payload)
+				resp := s.PostJSONWithClient(client, "/api/blocks", payload)
 				if !allowed {
 					s.Equal(http.StatusForbidden, resp.StatusCode)
 					resp.Body.Close()
@@ -83,13 +83,13 @@ func (s *BlockAuthAPISuite) TestOwnerManagedPermissions() {
 						`SELECT count(*) FROM blocks WHERE scope_id = $1 AND name = $2`, s.scopeID, name,
 					).Scan(&count))
 					s.Zero(count)
-					resp = s.PostJSONWithClient(owner, "/api/v1/blocks", payload)
+					resp = s.PostJSONWithClient(owner, "/api/blocks", payload)
 				}
 				s.Require().Equal(http.StatusCreated, resp.StatusCode)
 				var created blockCreateResponse
 				s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 				resp.Body.Close()
-				path := fmt.Sprintf("/api/v1/blocks/%d", created.ID)
+				path := fmt.Sprintf("/api/blocks/%d", created.ID)
 				readStatus := http.StatusOK
 				if role == "unrelated" {
 					readStatus = http.StatusForbidden
@@ -137,15 +137,15 @@ func (s *BlockAuthAPISuite) TestOwnerManagedPermissions() {
 
 func (s *BlockAuthAPISuite) TestInfraConsumerReadPermissions() {
 	owner := s.LoginAs("owner", "password123")
-	resp := s.PostJSONWithClient(owner, "/api/v1/blocks", map[string]any{
+	resp := s.PostJSONWithClient(owner, "/api/blocks", map[string]any{
 		"scope": s.scopeID, "name": "network", "block_template": s.templateID, "values": map[string]any{},
 	})
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var created blockCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
 	resp.Body.Close()
-	blockPath := fmt.Sprintf("/api/v1/blocks/%d", created.ID)
-	listPath := fmt.Sprintf("/api/v1/infras/%d/blocks?block_template=%d&name=network", s.infraID, s.templateID)
+	blockPath := fmt.Sprintf("/api/blocks/%d", created.ID)
+	listPath := fmt.Sprintf("/api/infras/%d/blocks?block_template=%d&name=network", s.infraID, s.templateID)
 
 	for role, want := range map[string]struct{ read, scopeRead, create int }{
 		"owner":     {http.StatusOK, http.StatusOK, http.StatusCreated},
@@ -170,7 +170,7 @@ func (s *BlockAuthAPISuite) TestInfraConsumerReadPermissions() {
 			resp = s.GetWithClient(client, blockPath+"/delete-preview")
 			s.Equal(want.scopeRead, resp.StatusCode)
 			resp.Body.Close()
-			resp = s.PostJSONWithClient(client, "/api/v1/blocks", map[string]any{
+			resp = s.PostJSONWithClient(client, "/api/blocks", map[string]any{
 				"scope": s.scopeID, "name": role, "block_template": s.templateID, "values": map[string]any{},
 			})
 			s.Equal(want.create, resp.StatusCode)

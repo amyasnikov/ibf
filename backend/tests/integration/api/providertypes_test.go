@@ -41,7 +41,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeValidationFailed() {
 		Link:    "hashicorp/aws",
 		Version: "1.2.3",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providertypes", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -55,7 +55,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeRejectsInvalidSecretOverrid
 		Version:         "1.2.3",
 		SecretOverrides: []string{"secret_key"},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providertypes", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -69,7 +69,7 @@ func (s *ProviderTypeAPISuite) TestCreateProviderTypeHappyPath() {
 		Version:         "1.2.3",
 		SecretOverrides: []string{"/secret_key"},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providertypes", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providertypes", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -130,7 +130,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeValidationFailed() {
 		Version: "1.2.3",
 	})
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providertypes/%d", id), providerTypeUpdateRequest{})
+	resp := s.http.patchJSON(fmt.Sprintf("/api/providertypes/%d", id), providerTypeUpdateRequest{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -150,7 +150,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeHappyPath() {
 
 	version := "1.2.4"
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		fmt.Sprintf("/api/providertypes/%d", id),
 		providerTypeUpdateRequest{Version: &version},
 	)
 	defer resp.Body.Close()
@@ -183,7 +183,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeSecretOverrides() {
 
 	overrides := []string{"/secret_key"}
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		fmt.Sprintf("/api/providertypes/%d", id),
 		providerTypeUpdateRequest{SecretOverrides: &overrides},
 	)
 	defer resp.Body.Close()
@@ -212,7 +212,7 @@ func (s *ProviderTypeAPISuite) TestUpdateProviderTypeRejectedWhileLocked() {
 
 	version := "1.2.4"
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/providertypes/%d", id),
+		fmt.Sprintf("/api/providertypes/%d", id),
 		providerTypeUpdateRequest{Version: &version},
 	)
 	defer resp.Body.Close()
@@ -229,11 +229,11 @@ func (s *ProviderTypeAPISuite) TestDeleteProviderTypeHappyPath() {
 		Version: "1.2.3",
 	})
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/providertypes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/providertypes/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -315,7 +315,7 @@ type providerTypeResponse struct {
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/providertypes/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/providertypes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -325,7 +325,7 @@ func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse 
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderTypesPage(page, size int) listResponse[providerTypeResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/providertypes?page=%d&size=%d", s.infraID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d/providertypes?page=%d&size=%d", s.infraID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -335,7 +335,7 @@ func (s *ProviderTypeAPISuite) fetchProviderTypesPage(page, size int) listRespon
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderTypesQuery(q url.Values) listResponse[providerTypeResponse] {
-	path := fmt.Sprintf("/api/v1/infras/%d/providertypes?%s", s.infraID, q.Encode())
+	path := fmt.Sprintf("/api/infras/%d/providertypes?%s", s.infraID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

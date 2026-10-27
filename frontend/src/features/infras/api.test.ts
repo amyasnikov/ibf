@@ -27,7 +27,7 @@ describe('infra API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/datasources/42/files?page=2&size=10&q=validator&sort=path',
+      '/api/datasources/42/files?page=2&size=10&q=validator&sort=path',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,
@@ -53,7 +53,7 @@ describe('infra API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras?page=1&size=50&sort=name&mine=false',
+      '/api/infras?page=1&size=50&sort=name&mine=false',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
@@ -74,7 +74,7 @@ describe('infra API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/datasources/3/files',
+      '/api/datasources/3/files',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -98,7 +98,7 @@ describe('infra API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/files/9',
+      '/api/files/9',
       expect.objectContaining({
         method: 'PATCH',
         body: JSON.stringify({

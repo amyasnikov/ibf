@@ -41,7 +41,7 @@ func (s *InfraAPISuite) TestCreateInfraValidationFailed() {
 		Type:        "terraform",
 		DedupLength: 3,
 	}
-	resp := s.http.postJSON("/api/v1/infras", body)
+	resp := s.http.postJSON("/api/infras", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -60,7 +60,7 @@ func (s *InfraAPISuite) TestCreateInfraDuplicateError() {
 		Type:        "terraform",
 		DedupLength: 3,
 	}
-	resp := s.http.postJSON("/api/v1/infras", body)
+	resp := s.http.postJSON("/api/infras", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -76,7 +76,7 @@ func (s *InfraAPISuite) TestCreateInfraHappyPath() {
 		Type:        "terraform",
 		DedupLength: 3,
 	}
-	resp := s.http.postJSON("/api/v1/infras", body)
+	resp := s.http.postJSON("/api/infras", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -95,7 +95,7 @@ func (s *InfraAPISuite) TestCreateInfraWithoutDescriptionDefaultsToEmpty() {
 		"type":         "terraform",
 		"dedup_length": 3,
 	}
-	resp := s.http.postJSON("/api/v1/infras", body)
+	resp := s.http.postJSON("/api/infras", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -114,7 +114,7 @@ func (s *InfraAPISuite) TestGetInfraByIDIncludesEmptyDescriptionKey() {
 	ctx := context.Background()
 	id := s.createInfraViaRepo(ctx, "core-empty-desc", "")
 
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -144,7 +144,7 @@ func (s *InfraAPISuite) TestUpdateInfraValidationFailed() {
 	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
 	body := infraUpdateRequest{}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/infras/%d", id), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -167,7 +167,7 @@ func (s *InfraAPISuite) TestUpdateInfraHappyPath() {
 		Type:        &newType,
 		DedupLength: &newDedupLength,
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/infras/%d", id), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -194,7 +194,7 @@ func (s *InfraAPISuite) TestUpdateInfraSameValuesRejected() {
 		Type:        &before.Type,
 		DedupLength: &before.DedupLength,
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/infras/%d", id), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/infras/%d", id), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -213,7 +213,7 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 		Type:        "pulumi",
 		DedupLength: 3,
 	}
-	resp := s.http.postJSON("/api/v1/infras", body)
+	resp := s.http.postJSON("/api/infras", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -221,7 +221,7 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 }
 
 func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
-	resp := s.http.delete("/api/v1/infras/0")
+	resp := s.http.delete("/api/infras/0")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -232,11 +232,11 @@ func (s *InfraAPISuite) TestDeleteInfraHappyPath() {
 	ctx := context.Background()
 	id := s.createInfraViaRepo(ctx, "core", "Core infra")
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/infras/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/infras/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/infras/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -303,7 +303,7 @@ func (s *InfraAPISuite) TestListInfrasMine() {
 }
 
 func (s *InfraAPISuite) TestListInfrasMineRejectsInvalidBoolean() {
-	resp := s.http.get("/api/v1/infras?mine=invalid")
+	resp := s.http.get("/api/infras?mine=invalid")
 	defer resp.Body.Close()
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 	s.assertError(resp, "malformed")
@@ -328,7 +328,7 @@ func (s *InfraAPISuite) TestListInfrasOmitsDescriptionAndKeepsExecutable() {
 	description := strings.Repeat("x", 5000)
 	_ = s.createInfraViaRepo(ctx, "core", description)
 
-	resp := s.http.get("/api/v1/infras?page=1&size=10")
+	resp := s.http.get("/api/infras?page=1&size=10")
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -393,7 +393,7 @@ type infraListResponse struct {
 }
 
 func (s *InfraAPISuite) fetchInfra(id int64) infraResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -403,7 +403,7 @@ func (s *InfraAPISuite) fetchInfra(id int64) infraResponse {
 }
 
 func (s *InfraAPISuite) fetchInfrasPage(page, size int) listResponse[infraListResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras?page=%d&size=%d", page, size))
+	resp := s.http.get(fmt.Sprintf("/api/infras?page=%d&size=%d", page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -413,7 +413,7 @@ func (s *InfraAPISuite) fetchInfrasPage(page, size int) listResponse[infraListRe
 }
 
 func (s *InfraAPISuite) fetchInfrasQuery(q url.Values) listResponse[infraListResponse] {
-	resp := s.http.get("/api/v1/infras?" + q.Encode())
+	resp := s.http.get("/api/infras?" + q.Encode())
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -514,7 +514,7 @@ func TestInfraAPISuite(t *testing.T) {
 func (s *InfraAPISuite) TestCreateInfraSuperuserWithTeamCreationDisabled() {
 	_, err := s.Pool.Exec(s.Ctx, "UPDATE teams SET allow_create_infra = false WHERE id = $1", s.teamID)
 	s.Require().NoError(err)
-	resp := s.http.postJSON("/api/v1/infras", infraCreateRequest{
+	resp := s.http.postJSON("/api/infras", infraCreateRequest{
 		TeamID: s.teamID, Name: "core", Executable: "/usr/bin/terraform", Type: "terraform", DedupLength: 3,
 	})
 	defer resp.Body.Close()

@@ -5,8 +5,8 @@ weight: 5
 
 # API access and tokens
 
-The REST API is rooted at `/api/v1`. Your instance serves its interactive API reference at `/api/v1/swagger/` and
-its generated specification at `/api/v1/swagger/openapi.json`. Use that instance's specification for complete
+The REST API is rooted at `/api`. Your instance serves its interactive API reference at `/api/swagger/` and
+its generated specification at `/api/swagger/openapi.json`. Use that instance's specification for complete
 request fields, routes, and response schemas.
 
 ## Authentication
@@ -16,7 +16,7 @@ The browser uses the HTTP-only `session_id` cookie created by login. Automation 
 ```sh
 curl --fail-with-body \
   -H "Authorization: Bearer $INFRABUF_TOKEN" \
-  'https://infrabuf.example.com/api/v1/scopes?mine=true'
+  'https://infrabuf.example.com/api/scopes?mine=true'
 ```
 
 Set `INFRABUF_TOKEN` securely in your runtime; the command assumes it already contains a token. Use HTTPS.
@@ -39,7 +39,7 @@ The creation API accepts:
 {"name": "scope-reader", "read_only": true, "expires_at": null}
 ```
 
-POST this to `/api/v1/apitokens` using an authenticated session or a writable token. Ordinary users should omit
+POST this to `/api/apitokens` using an authenticated session or a writable token. Ordinary users should omit
 `user_id` to create a token for themselves. Superusers can supply `user_id` to create one for another user.
 Owners can list/read/delete their tokens; superusers can manage all token metadata. Tokens have no update operation;
 replace one when its properties need to change.
@@ -63,9 +63,9 @@ Do not retry every error blindly.
 For a scope you can use:
 
 ```text
-POST /api/v1/scopes/{id}/calcdiff
-GET  /api/v1/jobs/{job_id}
-POST /api/v1/scopes/{id}/applyplanned
+POST /api/scopes/{id}/calcdiff
+GET  /api/jobs/{job_id}
+POST /api/scopes/{id}/applyplanned
 ```
 
 The diff request can supply `{"block_ids": [11, 12]}` for explicit targets; omit it for the whole scope.
@@ -89,12 +89,12 @@ Requesting a provider type schema sync or a data source sync leaves one entry li
 started automatically by creating a provider type or changing its version are covered by that create or update
 entry. Files added, changed, or removed by a data source sync are not recorded individually.
 
-Scope consumers and infra owners can list metadata with `GET /api/v1/scopes/{id}/auditentries`.
-Team members can list all metadata recorded for their team with `GET /api/v1/teams/{id}/auditentries`.
-Superusers can list all metadata with `GET /api/v1/auditentries`. Lists support pagination and documented filters;
+Scope consumers and infra owners can list metadata with `GET /api/scopes/{id}/auditentries`.
+Team members can list all metadata recorded for their team with `GET /api/teams/{id}/auditentries`.
+Superusers can list all metadata with `GET /api/auditentries`. Lists support pagination and documented filters;
 the default order is newest first by creation time.
 
-Use `GET /api/v1/auditentries/{id}` to inspect changed fields or workflow arguments.
+Use `GET /api/auditentries/{id}` to inspect changed fields or workflow arguments.
 `diff.changes` contains JSON Patch operations with both `old` and `value` keys.
 Additions use `old: null`; removals use `value: null`; replacements contain the previous and new values.
 Adding or deleting one entity produces one change at `/<entity_type>/<id>`.

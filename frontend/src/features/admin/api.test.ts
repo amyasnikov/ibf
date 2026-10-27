@@ -14,7 +14,7 @@ describe('admin API', () => {
     await removeTeamMembers(8, [3, 5]);
 
     const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('/api/v1/teams/8/members');
+    expect(url).toBe('/api/teams/8/members');
     expect(request.method).toBe('DELETE');
     expect(request.body).toBe('{"users":[3,5]}');
   });

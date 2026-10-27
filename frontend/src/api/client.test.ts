@@ -29,7 +29,7 @@ describe('apiRequest', () => {
       id: 7,
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/users/me',
+      '/api/users/me',
       expect.objectContaining({ credentials: 'include' }),
     );
   });

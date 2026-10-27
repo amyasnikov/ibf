@@ -91,7 +91,7 @@ beforeEach(() => {
           status: 201,
         }),
       );
-    if (path.startsWith('/api/v1/users/'))
+    if (path.startsWith('/api/users/'))
       return Promise.resolve(new Response('{"id":1,"username":"alice"}'));
     return Promise.resolve(
       new Response(
@@ -187,7 +187,7 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
   expect(
     fetchMock.mock.calls.some(
       ([path, init]) =>
-        path === `/api/v1/apitokens/${id}` && init?.method === 'DELETE',
+        path === `/api/apitokens/${id}` && init?.method === 'DELETE',
     ),
   ).toBe(true);
   expect(

@@ -47,7 +47,7 @@ beforeEach(() => {
     }
     if (path.endsWith('/members')) return Promise.resolve(Response.json([]));
     return Promise.resolve(
-      Response.json(path === '/api/v1/teams/8' ? team : { items: [team] }),
+      Response.json(path === '/api/teams/8' ? team : { items: [team] }),
     );
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -233,7 +233,7 @@ it.each([
 it('lists team audit entries on the changelog tab', async () => {
   await render('/admin/teams/8/changelog?action=create');
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/teams/8/auditentries?page=1&size=50&sort=-created_at&action=create',
+    '/api/teams/8/auditentries?page=1&size=50&sort=-created_at&action=create',
     expect.anything(),
   );
   const tab = (label: string) =>

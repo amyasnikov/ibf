@@ -19,7 +19,7 @@ has its own view/edit/delete actions; editing an owner filter requires owner acc
 
 ## API filter reference
 
-Use `GET /api/v1/infras/{infra_id}/blocks` with these query parameters. Without `scope` or `scope__in`, the list
+Use `GET /api/infras/{infra_id}/blocks` with these query parameters. Without `scope` or `scope__in`, the list
 covers every scope of the infrastructure.
 
 | Parameter | Meaning |
@@ -40,7 +40,7 @@ covers every scope of the infrastructure.
 For example, this request finds blocks of scope 7 from either template with VLAN 100 or 101:
 
 ```text
-/api/v1/infras/3/blocks?scope=7&block_template__in=10&block_template__in=11&values__vlan=100&values__vlan=101
+/api/infras/3/blocks?scope=7&block_template__in=10&block_template__in=11&values__vlan=100&values__vlan=101
 ```
 
 Repeated value parameters for the same key are alternatives; filters on different keys are combined. Values are

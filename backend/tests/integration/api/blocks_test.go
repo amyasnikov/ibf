@@ -75,7 +75,7 @@ func (s *BlockAPISuite) TestCreateBlockHappyPathCreatesDynamicRelations() {
 		},
 	})
 
-	resp := s.http.postJSON("/api/v1/blocks", map[string]any{
+	resp := s.http.postJSON("/api/blocks", map[string]any{
 		"scope":          s.scopeID,
 		"name":           "database",
 		"block_template": sourceTemplate.ID,
@@ -139,7 +139,7 @@ func (s *BlockAPISuite) TestCreateBlockStoresUnsetOptionalValuesAsNull() {
 		},
 	})
 
-	resp := s.http.postJSON("/api/v1/blocks", blockCreateRequest{
+	resp := s.http.postJSON("/api/blocks", blockCreateRequest{
 		ScopeID:         s.scopeID,
 		Name:            "database",
 		BlockTemplateID: tmpl.ID,
@@ -160,7 +160,7 @@ func (s *BlockAPISuite) TestCreateBlockStoresUnsetOptionalValuesAsNull() {
 func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	resp := s.http.postJSON("/api/v1/blocks", blockCreateRequest{
+	resp := s.http.postJSON("/api/blocks", blockCreateRequest{
 		ScopeID:         s.scopeID,
 		Name:            "invalid name",
 		BlockTemplateID: tmpl.ID,
@@ -197,7 +197,7 @@ func (s *BlockAPISuite) TestBlockOutputsAreReadOnly() {
 	_, err := s.Pool.Exec(ctx, `UPDATE blocks SET outputs = '{"id":"vpc-1"}' WHERE id = $1`, id)
 	s.Require().NoError(err)
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/blocks/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/blocks/%d", id), map[string]any{
 		"name":    "network-new",
 		"outputs": map[string]any{"id": "forged"},
 	})
@@ -237,7 +237,7 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 	s.setBlockStatus(ctx, id, domblock.BlockStatusApplied)
 
 	newName := "database-new"
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/blocks/%d", id), blockUpdateRequest{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/blocks/%d", id), blockUpdateRequest{
 		Name: &newName,
 		Values: mapPtr(map[string]any{
 			"provider": secondProviderID,
@@ -263,11 +263,11 @@ func (s *BlockAPISuite) TestDeleteBlockHappyPath() {
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 	id := s.createBlockViaRepo(ctx, "network", tmpl, map[string]any{})
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/blocks/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/blocks/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/blocks/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/blocks/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -357,7 +357,7 @@ func (s *BlockAPISuite) TestListBlocksBySavedFilter() {
 	euDevID := s.createBlockViaRepo(ctx, "eu-dev", tmpl, map[string]any{"region": "eu-central-1", "tier": "dev"})
 	usDevID := s.createBlockViaRepo(ctx, "us-dev", tmpl, map[string]any{"region": "us-east-1", "tier": "dev"})
 
-	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp := s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID, "name": "dev regions",
 		"belongs_to_owner": true, "weight": 0,
 		"filters": map[string]any{
@@ -443,7 +443,7 @@ func (s *BlockAPISuite) TestListBlocksIgnoresSavedFilterFromAnotherInfra() {
 	otherInfraID := s.createInfra("other")
 	otherScopeID := s.createScopeInInfra(otherInfraID, "prod", "prd_")
 
-	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp := s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "bound_to": otherScopeID, "name": "networks",
 		"belongs_to_owner": true, "weight": 0,
 		"filters": map[string]any{"name": "network"},
@@ -461,8 +461,8 @@ func (s *BlockAPISuite) TestListBlocksIgnoresSavedFilterFromAnotherInfra() {
 
 func (s *BlockAPISuite) TestRemovedBlockRoutes() {
 	for _, path := range []string{
-		fmt.Sprintf("/api/v1/scopes/%d/blocks", s.scopeID),
-		"/api/v1/blocktemplates/1/blocks",
+		fmt.Sprintf("/api/scopes/%d/blocks", s.scopeID),
+		"/api/blocktemplates/1/blocks",
 	} {
 		resp := s.http.get(path)
 		resp.Body.Close()
@@ -473,7 +473,7 @@ func (s *BlockAPISuite) TestRemovedBlockRoutes() {
 func (s *BlockAPISuite) TestCreateBlockRequiresScope() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	resp := s.http.postJSON("/api/v1/blocks", blockCreateRequest{
+	resp := s.http.postJSON("/api/blocks", blockCreateRequest{
 		Name:            "network",
 		BlockTemplateID: tmpl.ID,
 		Values:          map[string]any{},
@@ -490,7 +490,7 @@ func (s *BlockAPISuite) TestCreateBlockRejectsScopeFromAnotherInfra() {
 	otherInfraID := s.createInfra("other")
 	otherScopeID := s.createScopeInInfra(otherInfraID, "prod", "prd_")
 
-	resp := s.http.postJSON("/api/v1/blocks", blockCreateRequest{
+	resp := s.http.postJSON("/api/blocks", blockCreateRequest{
 		ScopeID:         otherScopeID,
 		Name:            "network",
 		BlockTemplateID: tmpl.ID,
@@ -543,7 +543,7 @@ type blockResponse struct {
 }
 
 func (s *BlockAPISuite) fetchBlock(id int64) blockResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/blocks/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/blocks/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -554,7 +554,7 @@ func (s *BlockAPISuite) fetchBlock(id int64) blockResponse {
 
 func (s *BlockAPISuite) fetchBlocksPage(page, size int) listResponse[blockResponse] {
 	resp := s.http.get(
-		fmt.Sprintf("/api/v1/infras/%d/blocks?scope=%d&page=%d&size=%d", s.infraID, s.scopeID, page, size),
+		fmt.Sprintf("/api/infras/%d/blocks?scope=%d&page=%d&size=%d", s.infraID, s.scopeID, page, size),
 	)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -565,7 +565,7 @@ func (s *BlockAPISuite) fetchBlocksPage(page, size int) listResponse[blockRespon
 }
 
 func (s *BlockAPISuite) fetchBlocksQuery(q url.Values) listResponse[blockResponse] {
-	path := fmt.Sprintf("/api/v1/infras/%d/blocks?%s", s.infraID, q.Encode())
+	path := fmt.Sprintf("/api/infras/%d/blocks?%s", s.infraID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

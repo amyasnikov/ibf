@@ -61,7 +61,7 @@ provider authentication deliberately; see [configuration](../configuration/).
 
 ## Check the deployment
 
-`GET /api/v1/health` returns `{"healthy":true}`. This is an HTTP availability check, not proof that workers, database
+`GET /api/health` returns `{"healthy":true}`. This is an HTTP availability check, not proof that workers, database
 operations, Git authentication, or a Terraform plan work. Sign in, open the UI, and run the quick-start diff/apply
 in a test scope. Verify job completion and state persistence before admitting production workloads.
 

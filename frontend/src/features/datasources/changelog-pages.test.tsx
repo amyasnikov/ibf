@@ -35,7 +35,7 @@ beforeEach(() => {
     if (path.includes('/auditentries')) {
       return Promise.resolve(Response.json({ items: [], total: 0 }));
     }
-    if (path === '/api/v1/files/5') {
+    if (path === '/api/files/5') {
       return Promise.resolve(
         Response.json({
           id: 5,
@@ -92,7 +92,7 @@ it('lists data source entries through the owner team route narrowed to the conte
   await render('/datasources/7/changelog');
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/teams/1/auditentries?page=1&size=50&sort=-created_at&context_datasource=7',
+      '/api/teams/1/auditentries?page=1&size=50&sort=-created_at&context_datasource=7',
       expect.anything(),
     ),
   );
@@ -105,7 +105,7 @@ it('lists data file entries through the owner team route narrowed to the object'
   await render('/files/5/changelog');
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/teams/1/auditentries?page=1&size=50&sort=-created_at&object=data_file%3A5',
+      '/api/teams/1/auditentries?page=1&size=50&sort=-created_at&object=data_file%3A5',
       expect.anything(),
     ),
   );

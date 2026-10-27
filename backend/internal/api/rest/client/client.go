@@ -60,9 +60,9 @@ func (c *ApiClient) Get(ctx context.Context, path string, queryOptions map[strin
 		)
 	}
 	defer func() { c.queryCount += 1 }()
-	path, found := strings.CutPrefix(path, "/api/v1/")
+	path, found := strings.CutPrefix(path, "/api/")
 	if !found {
-		return badAnswer(400, restapi.ErrorKindMalformed, "path must start with /api/v1/")
+		return badAnswer(400, restapi.ErrorKindMalformed, "path must start with /api/")
 	}
 	path, _, _ = strings.Cut(path, "?")
 	pathParts := normalizePathParts(strings.Split(path, "/"))

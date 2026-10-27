@@ -35,7 +35,7 @@ func (s *TeamAPISuite) TestCreateTeamValidationFailed() {
 		ShortName: "1invalid",
 		FullName:  "Some Team",
 	}
-	resp := s.http.postJSON("/api/v1/teams", body)
+	resp := s.http.postJSON("/api/teams", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -50,7 +50,7 @@ func (s *TeamAPISuite) TestCreateTeamDuplicateError() {
 		ShortName: "ALPHA",
 		FullName:  "Different Name",
 	}
-	resp := s.http.postJSON("/api/v1/teams", body)
+	resp := s.http.postJSON("/api/teams", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -62,7 +62,7 @@ func (s *TeamAPISuite) TestCreateTeamHappyPath() {
 		ShortName: "PLAT",
 		FullName:  "Platform Engineering",
 	}
-	resp := s.http.postJSON("/api/v1/teams", body)
+	resp := s.http.postJSON("/api/teams", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -88,7 +88,7 @@ func (s *TeamAPISuite) TestUpdateTeamValidationFailed() {
 	id := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
 
 	body := teamUpdateRequest{}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", id), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/teams/%d", id), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -103,7 +103,7 @@ func (s *TeamAPISuite) TestUpdateTeamDuplicateError() {
 	body := teamUpdateRequest{
 		ShortName: strPtr("BETA"),
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", firstID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/teams/%d", firstID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -118,7 +118,7 @@ func (s *TeamAPISuite) TestUpdateTeamHappyPath() {
 	body := teamUpdateRequest{
 		FullName: &newFullName,
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", id), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/teams/%d", id), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -128,7 +128,7 @@ func (s *TeamAPISuite) TestUpdateTeamHappyPath() {
 }
 
 func (s *TeamAPISuite) TestDeleteTeamValidationFailed() {
-	resp := s.http.delete("/api/v1/teams/0")
+	resp := s.http.delete("/api/teams/0")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
@@ -139,11 +139,11 @@ func (s *TeamAPISuite) TestDeleteTeamHappyPath() {
 	ctx := context.Background()
 	id := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/teams/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/teams/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/teams/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/teams/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -199,7 +199,7 @@ func (s *TeamAPISuite) TestAddMembersUsesUsersField() {
 	teamID := s.createTeamViaRepo(ctx, "ALPHA", "Alpha Team")
 	userID := s.createUserViaSQL("alice")
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/teams/%d/members", teamID), map[string]any{
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/members", teamID), map[string]any{
 		"users": []int64{userID},
 	})
 	defer resp.Body.Close()
@@ -214,7 +214,7 @@ func (s *TeamAPISuite) TestRemoveMembersUsesUsersField() {
 	userID := s.createUserViaSQL("alice")
 	s.addTeamUserViaSQL(teamID, userID)
 
-	resp := s.http.deleteJSON(fmt.Sprintf("/api/v1/teams/%d/members", teamID), map[string]any{
+	resp := s.http.deleteJSON(fmt.Sprintf("/api/teams/%d/members", teamID), map[string]any{
 		"users": []int64{userID},
 	})
 	defer resp.Body.Close()
@@ -250,7 +250,7 @@ type teamResponse struct {
 }
 
 func (s *TeamAPISuite) fetchTeam(id int64) teamResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/teams/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/teams/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -260,7 +260,7 @@ func (s *TeamAPISuite) fetchTeam(id int64) teamResponse {
 }
 
 func (s *TeamAPISuite) fetchTeamsPage(page, size int) listResponse[teamResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/teams?page=%d&size=%d", page, size))
+	resp := s.http.get(fmt.Sprintf("/api/teams?page=%d&size=%d", page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -270,7 +270,7 @@ func (s *TeamAPISuite) fetchTeamsPage(page, size int) listResponse[teamResponse]
 }
 
 func (s *TeamAPISuite) fetchTeamsQuery(q url.Values) listResponse[teamResponse] {
-	path := "/api/v1/teams?" + q.Encode()
+	path := "/api/teams?" + q.Encode()
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -357,7 +357,7 @@ func TestTeamAPISuite(t *testing.T) {
 }
 
 func (s *TeamAPISuite) TestAllowCreateInfraCRUD() {
-	resp := s.http.postJSON("/api/v1/teams", teamCreateRequest{
+	resp := s.http.postJSON("/api/teams", teamCreateRequest{
 		ShortName: "PLAT", FullName: "Platform", AllowCreateInfra: true,
 	})
 	defer resp.Body.Close()
@@ -369,7 +369,7 @@ func (s *TeamAPISuite) TestAllowCreateInfraCRUD() {
 	s.Require().Len(listed.Items, 1)
 	s.True(listed.Items[0].AllowCreateInfra)
 
-	unchanged := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", created.ID), teamUpdateRequest{
+	unchanged := s.http.patchJSON(fmt.Sprintf("/api/teams/%d", created.ID), teamUpdateRequest{
 		FullName: strPtr("Updated Platform"),
 	})
 	unchanged.Body.Close()
@@ -377,7 +377,7 @@ func (s *TeamAPISuite) TestAllowCreateInfraCRUD() {
 	s.True(s.fetchTeam(created.ID).AllowCreateInfra)
 
 	for _, allowed := range []bool{false, true} {
-		updated := s.http.patchJSON(fmt.Sprintf("/api/v1/teams/%d", created.ID), teamUpdateRequest{
+		updated := s.http.patchJSON(fmt.Sprintf("/api/teams/%d", created.ID), teamUpdateRequest{
 			AllowCreateInfra: &allowed,
 		})
 		updated.Body.Close()

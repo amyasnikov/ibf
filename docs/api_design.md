@@ -2,7 +2,7 @@
 
 ## LDAP settings
 
-`GET /api/v1/settings` and `PATCH /api/v1/settings` are restricted to superusers. Updates recursively merge supplied
+`GET /api/settings` and `PATCH /api/settings` are restricted to superusers. Updates recursively merge supplied
 fields with stored settings. Omitted fields, including the bind password, retain their stored values.
 Explicit false and empty-string values are applied, and the merged settings are validated before saving.
 The LDAP bind password is accepted on update but is never returned by the API.
@@ -10,22 +10,24 @@ The LDAP bind password is accepted on update but is never returned by the API.
 LDAP team sync silently skips new groups whose generated short name is already taken, including collisions within
 the same sync. Login continues without membership in the skipped group. Existing teams are matched by external identity.
 
-Base path: `/api/v1`
+Base path: `/api`
 
-OpenAPI spec: `/api/v1/swagger/openapi.json`
-Swagger UI: `/api/v1/swagger/index.html`
+The API has one unversioned contract. Breaking changes require clients to update with the application.
+
+OpenAPI spec: `/api/swagger/openapi.json`
+Swagger UI: `/api/swagger/index.html`
 
 ## Conventions
 
 - All entity paths use plural, lowercase, concatenated names
 - One path contains at most one ID
-- Top-level entities: `GET /api/v1/<entities>` for listing
-- Dependent entities: `GET /api/v1/<parent>/:id/<children>` for listing within parent context
-- Individual entity: `GET`, `PATCH`, `DELETE` on `/api/v1/<entities>/:id`
+- Top-level entities: `GET /api/<entities>` for listing
+- Dependent entities: `GET /api/<parent>/:id/<children>` for listing within parent context
+- Individual entity: `GET`, `PATCH`, `DELETE` on `/api/<entities>/:id`
 - Create: `POST` to the same path as the list endpoint
-- Delete preview: `GET /api/v1/<entities>/:id/delete-preview`, except users, files, and saved filters.
+- Delete preview: `GET /api/<entities>/:id/delete-preview`, except users, files, and saved filters.
   These types have no deletion impacts; existence, permissions, and validation are checked on `DELETE`.
-- Custom actions: `POST /api/v1/<entities>/:id/<action>`
+- Custom actions: `POST /api/<entities>/:id/<action>`
 - Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
   (for example, `"team": 10`), while read payloads and create responses expose relation links
   (for example, `"team": {"id": 10, "name": "TST"}`).
@@ -49,10 +51,10 @@ source sync, and cancellations are not audited. Provider type entries never incl
 `checksum`, never contents.
 
 ```
-GET /api/v1/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
-GET /api/v1/teams/:id/auditentries    # team member; superusers bypass; optional context_infra or context_datasource
-GET /api/v1/auditentries              # superusers only
-GET /api/v1/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
+GET /api/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
+GET /api/teams/:id/auditentries    # team member; superusers bypass; optional context_infra or context_datasource
+GET /api/auditentries              # superusers only
+GET /api/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
 ```
 
 Entries have `id`, `created_at`, `actor`, `object`, `context`, `action`, and a nullable `job` (`id`, `workflow`).
@@ -124,8 +126,8 @@ the infra owner team only.
 ## Auth
 
 ```
-POST   /api/v1/login                              # login
-POST   /api/v1/logout                             # logout
+POST   /api/login                              # login
+POST   /api/logout                             # logout
 ```
 
 
@@ -156,10 +158,10 @@ Tokens are ordered by creation time descending by default. Deletion immediately 
 deleting the owner also deletes their tokens.
 
 ```
-POST   /api/v1/apitokens                          # create token (201)
-GET    /api/v1/apitokens                          # list visible token metadata
-GET    /api/v1/apitokens/:id                      # read token metadata
-DELETE /api/v1/apitokens/:id                      # revoke token (204)
+POST   /api/apitokens                          # create token (201)
+GET    /api/apitokens                          # list visible token metadata
+GET    /api/apitokens/:id                      # read token metadata
+DELETE /api/apitokens/:id                      # revoke token (204)
 ```
 
 ## Users
@@ -167,12 +169,12 @@ DELETE /api/v1/apitokens/:id                      # revoke token (204)
 Superuser-only for create/update/delete. List is public. Team membership is managed through this API.
 
 ```
-GET    /api/v1/users                              # list all users
-POST   /api/v1/users                              # create user
-GET    /api/v1/users/me                           # read current user
-GET    /api/v1/users/:id                          # read user
-PATCH  /api/v1/users/:id                          # update user
-DELETE /api/v1/users/:id                          # delete user
+GET    /api/users                              # list all users
+POST   /api/users                              # create user
+GET    /api/users/me                           # read current user
+GET    /api/users/:id                          # read user
+PATCH  /api/users/:id                          # update user
+DELETE /api/users/:id                          # delete user
 ```
 
 
@@ -186,16 +188,16 @@ Team membership writes use `{"users": [1, 2]}`.
 Delete returns `409 Conflict` if the team deletion would delete a data source used by a block template.
 
 ```
-GET    /api/v1/teams                              # list all teams
-POST   /api/v1/teams                              # create team
-GET    /api/v1/teams/:id                          # read team
-PATCH  /api/v1/teams/:id                          # update team
-GET    /api/v1/teams/:id/delete-preview           # preview deletion impact
-DELETE /api/v1/teams/:id                          # delete team
+GET    /api/teams                              # list all teams
+POST   /api/teams                              # create team
+GET    /api/teams/:id                          # read team
+PATCH  /api/teams/:id                          # update team
+GET    /api/teams/:id/delete-preview           # preview deletion impact
+DELETE /api/teams/:id                          # delete team
 
-GET /api/v1/teams/:id/members                     # list users in a team
-POST /api/v1/teams/:id/members                    # add existing user(s) in a team
-DELETE /api/v1/teams/:id/members                  # delete existing user(s) from a team
+GET /api/teams/:id/members                     # list users in a team
+POST /api/teams/:id/members                    # add existing user(s) in a team
+DELETE /api/teams/:id/members                  # delete existing user(s) from a team
 ```
 
 
@@ -206,12 +208,12 @@ Create and update payloads use `team` for the owning team ID.
 Creation by non-superusers requires the owning team to have `allow_create_infra=true`. Superusers bypass this setting.
 
 ```
-GET    /api/v1/infras                             # list all infras
-POST   /api/v1/infras                             # create infra
-GET    /api/v1/infras/:id                         # read infra
-PATCH  /api/v1/infras/:id                         # update infra
-GET    /api/v1/infras/:id/delete-preview          # preview deletion impact
-DELETE /api/v1/infras/:id                         # delete infra
+GET    /api/infras                             # list all infras
+POST   /api/infras                             # create infra
+GET    /api/infras/:id                         # read infra
+PATCH  /api/infras/:id                         # update infra
+GET    /api/infras/:id/delete-preview          # preview deletion impact
+DELETE /api/infras/:id                         # delete infra
 ```
 
 
@@ -222,13 +224,13 @@ Create responses include the owning team as `team`.
 Delete returns `409 Conflict` if a block template uses the data source as its IaC or validator source.
 
 ```
-GET    /api/v1/teams/:id/datasources              # list data sources for a team
-POST   /api/v1/teams/:id/datasources              # create data source in a team
-GET    /api/v1/datasources/:id                    # read data source
-PATCH  /api/v1/datasources/:id                    # update data source
-GET    /api/v1/datasources/:id/delete-preview     # preview deletion impact
-DELETE /api/v1/datasources/:id                    # delete data source
-POST   /api/v1/datasources/:id/sync              # trigger sync (git-type)
+GET    /api/teams/:id/datasources              # list data sources for a team
+POST   /api/teams/:id/datasources              # create data source in a team
+GET    /api/datasources/:id                    # read data source
+PATCH  /api/datasources/:id                    # update data source
+GET    /api/datasources/:id/delete-preview     # preview deletion impact
+DELETE /api/datasources/:id                    # delete data source
+POST   /api/datasources/:id/sync              # trigger sync (git-type)
 ```
 
 
@@ -237,11 +239,11 @@ POST   /api/v1/datasources/:id/sync              # trigger sync (git-type)
 Dependent on Data Source.
 
 ```
-GET    /api/v1/datasources/:id/files              # list files in a data source
-POST   /api/v1/datasources/:id/files              # create file in a data source
-GET    /api/v1/files/:id                          # read file
-PATCH  /api/v1/files/:id                          # update file
-DELETE /api/v1/files/:id                          # delete file
+GET    /api/datasources/:id/files              # list files in a data source
+POST   /api/datasources/:id/files              # create file in a data source
+GET    /api/files/:id                          # read file
+PATCH  /api/files/:id                          # update file
+DELETE /api/files/:id                          # delete file
 ```
 
 
@@ -262,13 +264,13 @@ an effective schema with resolved overrides marked as `x-secret`.
 Create responses include the parent infra as `infra`.
 
 ```
-GET    /api/v1/infras/:id/providertypes           # list provider types for an infra
-POST   /api/v1/infras/:id/providertypes           # create provider type
-GET    /api/v1/providertypes/:id                  # read provider type
-PATCH  /api/v1/providertypes/:id                  # update provider type
-GET    /api/v1/providertypes/:id/delete-preview   # preview deletion impact
-DELETE /api/v1/providertypes/:id                  # delete provider type
-POST   /api/v1/providertypes/:id/schemasync       # start schema syncing
+GET    /api/infras/:id/providertypes           # list provider types for an infra
+POST   /api/infras/:id/providertypes           # create provider type
+GET    /api/providertypes/:id                  # read provider type
+PATCH  /api/providertypes/:id                  # update provider type
+GET    /api/providertypes/:id/delete-preview   # preview deletion impact
+DELETE /api/providertypes/:id                  # delete provider type
+POST   /api/providertypes/:id/schemasync       # start schema syncing
 ```
 
 
@@ -280,12 +282,12 @@ Provider detail responses include read-only `defined_secrets`, a sorted list of 
 values that are currently defined. Secret values remain omitted from `values`.
 
 ```
-GET    /api/v1/infras/:id/providers               # list providers for an infra
-POST   /api/v1/infras/:id/providers               # create provider
-GET    /api/v1/providers/:id                      # read provider
-PATCH  /api/v1/providers/:id                      # update provider
-GET    /api/v1/providers/:id/delete-preview       # preview deletion impact
-DELETE /api/v1/providers/:id                      # delete provider
+GET    /api/infras/:id/providers               # list providers for an infra
+POST   /api/infras/:id/providers               # create provider
+GET    /api/providers/:id                      # read provider
+PATCH  /api/providers/:id                      # update provider
+GET    /api/providers/:id/delete-preview       # preview deletion impact
+DELETE /api/providers/:id                      # delete provider
 ```
 
 
@@ -305,12 +307,12 @@ Omit `validator` or set it to `null` for templates without a validator.
 `iac.path` is a local relative directory within its data source; use `.` for the data source root.
 
 ```
-GET    /api/v1/infras/:id/blocktemplates          # list block templates for an infra
-POST   /api/v1/infras/:id/blocktemplates          # create block template
-GET    /api/v1/blocktemplates/:id                 # read block template
-PATCH  /api/v1/blocktemplates/:id                 # update block template
-GET    /api/v1/blocktemplates/:id/delete-preview  # preview deletion impact
-DELETE /api/v1/blocktemplates/:id                 # delete block template
+GET    /api/infras/:id/blocktemplates          # list block templates for an infra
+POST   /api/infras/:id/blocktemplates          # create block template
+GET    /api/blocktemplates/:id                 # read block template
+PATCH  /api/blocktemplates/:id                 # update block template
+GET    /api/blocktemplates/:id/delete-preview  # preview deletion impact
+DELETE /api/blocktemplates/:id                 # delete block template
 ```
 
 
@@ -341,7 +343,7 @@ Calc diff and planned apply are background jobs. Calc diff accepts an optional
 `{"block_ids":[10,20]}` body; omitted or `null` means all blocks and `[]` means no
 blocks. Planned apply requires `{"plan_job_id":123}` for a completed diff job of the
 same scope. Triggering these jobs requires infra ownership or the team granted access
-to the scope. The response is the created job; poll `/api/v1/jobs/:id` for diff output.
+to the scope. The response is the created job; poll `/api/jobs/:id` for diff output.
 Completed diff output includes `format`, `text`, and `has_diff`. The current `format` is
 `tf-plan`, identifying the shared Terraform/OpenTofu human-readable plan dialect.
 
@@ -356,16 +358,16 @@ the job, mixed results use `partially_completed`, and all failures use `failed`.
 persists successful state changes but does not update block statuses.
 
 ```
-GET    /api/v1/scopes?infra=:id                 # list all visible scopes (consumer entry point)
-POST   /api/v1/scopes                            # create a scope
-GET    /api/v1/scopes/:id                        # read scope
-PATCH  /api/v1/scopes/:id                        # update scope
-GET    /api/v1/scopes/:id/delete-preview         # preview deletion impact
-DELETE /api/v1/scopes/:id                        # delete scope
-POST   /api/v1/scopes/:id/calcdiff               # schedule diff calculation
-POST   /api/v1/scopes/:id/applyplanned           # schedule verified apply
-POST   /api/v1/scopes/:id/calcimport             # discover import resource addresses
-POST   /api/v1/scopes/:id/doimport               # import resource address/ID pairs
+GET    /api/scopes?infra=:id                 # list all visible scopes (consumer entry point)
+POST   /api/scopes                            # create a scope
+GET    /api/scopes/:id                        # read scope
+PATCH  /api/scopes/:id                        # update scope
+GET    /api/scopes/:id/delete-preview         # preview deletion impact
+DELETE /api/scopes/:id                        # delete scope
+POST   /api/scopes/:id/calcdiff               # schedule diff calculation
+POST   /api/scopes/:id/applyplanned           # schedule verified apply
+POST   /api/scopes/:id/calcimport             # discover import resource addresses
+POST   /api/scopes/:id/doimport               # import resource address/ID pairs
 ```
 
 
@@ -374,13 +376,13 @@ POST   /api/v1/scopes/:id/doimport               # import resource address/ID pa
 Dependent on Infra Scope. Every block also belongs to the scope's infra; the block's scope and template always share it.
 
 ```
-GET    /api/v1/infras/:id/blocks                  # list blocks in an infra (narrow with scope/template filters)
+GET    /api/infras/:id/blocks                  # list blocks in an infra (narrow with scope/template filters)
 
-POST   /api/v1/blocks                             # create block; the scope is in the body
-GET    /api/v1/blocks/:id                         # read block
-PATCH  /api/v1/blocks/:id                         # update block
-GET    /api/v1/blocks/:id/delete-preview          # preview deletion impact
-DELETE /api/v1/blocks/:id                         # delete block
+POST   /api/blocks                             # create block; the scope is in the body
+GET    /api/blocks/:id                         # read block
+PATCH  /api/blocks/:id                         # update block
+GET    /api/blocks/:id/delete-preview          # preview deletion impact
+DELETE /api/blocks/:id                         # delete block
 ```
 
 Block list/detail responses include `scope` and `infra` links and read-only `status`: `new`, `applied`, or `changed`.
@@ -421,11 +423,11 @@ Both infra owners and the team granted access to the scope can read all filters.
 the infra owner. Consumer filters can be managed by either side. Only infra owners can set `belongs_to_owner` to true.
 
 ```
-GET    /api/v1/scopes/:id/savedfilters             # list saved filters in a scope
-POST   /api/v1/savedfilters                        # create a saved filter
-GET    /api/v1/savedfilters/:id                    # read a saved filter
-PATCH  /api/v1/savedfilters/:id                    # update a saved filter
-DELETE /api/v1/savedfilters/:id                    # delete a saved filter
+GET    /api/scopes/:id/savedfilters             # list saved filters in a scope
+POST   /api/savedfilters                        # create a saved filter
+GET    /api/savedfilters/:id                    # read a saved filter
+PATCH  /api/savedfilters/:id                    # update a saved filter
+DELETE /api/savedfilters/:id                    # delete a saved filter
 ```
 
 ## Jobs
@@ -438,11 +440,11 @@ responses even if the user is deleted; authorization does not depend on it. Term
 `partially_completed`, `failed`, and `cancelled`.
 
 ```
-GET    /api/v1/jobs                               # list jobs
-GET    /api/v1/jobs/:id                           # read job (status, output, logs)
-POST   /api/v1/jobs/:id/cancel                    # cancel a pending or running job
-GET    /api/v1/jobs/:id/delete-preview            # preview deletion impact
-DELETE /api/v1/jobs/:id
+GET    /api/jobs                               # list jobs
+GET    /api/jobs/:id                           # read job (status, output, logs)
+POST   /api/jobs/:id/cancel                    # cancel a pending or running job
+GET    /api/jobs/:id/delete-preview            # preview deletion impact
+DELETE /api/jobs/:id
 ```
 
 
@@ -451,9 +453,9 @@ DELETE /api/v1/jobs/:id
 Non-CRUD operations that trigger background work.
 
 ```
-POST   /api/v1/datasources/:id/sync               # pull latest files for a git data source
-POST   /api/v1/scopes/:id/calcdiff               # calc the diff
-POST   /api/v1/scopes/:id/applyplanned           # apply a verified diff job
-POST   /api/v1/scopes/:id/calcimport             # discover import resource addresses
-POST   /api/v1/scopes/:id/doimport               # import resources into state
+POST   /api/datasources/:id/sync               # pull latest files for a git data source
+POST   /api/scopes/:id/calcdiff               # calc the diff
+POST   /api/scopes/:id/applyplanned           # apply a verified diff job
+POST   /api/scopes/:id/calcimport             # discover import resource addresses
+POST   /api/scopes/:id/doimport               # import resources into state
 ```

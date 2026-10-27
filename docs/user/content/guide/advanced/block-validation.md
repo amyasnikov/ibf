@@ -88,7 +88,7 @@ function validate(block, context) {
   if (!Number.isInteger(block.values.vlan)) {
     return "VLAN must be an integer";
   }
-  var answer = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
     scope: block.scope.iD,
     values__vlan: String(block.values.vlan),
     page: 1,

@@ -22,7 +22,7 @@ describe('jobs API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/jobs?page=1&size=50&workflow=calc_diff&status=running',
+      '/api/jobs?page=1&size=50&workflow=calc_diff&status=running',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
@@ -39,7 +39,7 @@ describe('jobs API', () => {
     await cancelJob(9);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/jobs/9/cancel',
+      '/api/jobs/9/cancel',
       expect.objectContaining({ method: 'POST' }),
     );
   });

@@ -71,7 +71,7 @@ client-rendered SPA. The Go backend remains the only application API.
 
 ### Local development
 
-The browser calls relative paths only, for example `fetch('/api/v1/scopes')`.
+The browser calls relative paths only, for example `fetch('/api/scopes')`.
 The Vite development server proxies `/api` to `http://127.0.0.1:8009`.
 This makes local requests same-origin from the browser's perspective and keeps
 the existing session-cookie authentication working without CORS configuration.
@@ -92,7 +92,7 @@ other non-hashed files use `Cache-Control: no-cache`.
 ## API integration
 
 The source of truth is `backend/internal/api/rest/swagger.json`, exposed by the
-running application as `/api/v1/swagger/openapi.json`.
+running application as `/api/swagger/openapi.json`.
 
 - `npm run generate:api` generates TypeScript schema types from that file into
   `frontend/src/api/schema.ts`.
@@ -107,7 +107,7 @@ running application as `/api/v1/swagger/openapi.json`.
   validation shows global and field errors where possible.
 
 The session cookie is HTTP-only. Frontend code must never attempt to read or
-store it in local storage. On a cold app load, call `GET /api/v1/users/me` to
+store it in local storage. On a cold app load, call `GET /api/users/me` to
 hydrate the authenticated user. Login and logout use the existing REST
 endpoints and invalidate that user query.
 
@@ -123,11 +123,11 @@ endpoints and invalidate that user query.
   written to the URL query string. This implements the shareable-table-state
   requirement in `ui_design.md`.
 - Mutations invalidate only the affected detail/list queries after success.
-- A job poller fetches `GET /api/v1/jobs/:id` while a job is `pending` or
+- A job poller fetches `GET /api/jobs/:id` while a job is `pending` or
   `running`, stops on a terminal state, and invalidates the affected scope or
   provider/data-source data. It resumes active work from each entity's
   `locked_by_job` link and exposes confirmed cancellation through
-  `POST /api/v1/jobs/:id/cancel`.
+  `POST /api/jobs/:id/cancel`.
 - Do not cache authorization decisions separately from API responses. The API
   is authoritative; client role inference only controls initial affordances.
 

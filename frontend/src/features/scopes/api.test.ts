@@ -36,7 +36,7 @@ describe('scope API', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras/4/blocks?page=2&size=10&q=network&sort=name&scope=12&block_template=34',
+      '/api/infras/4/blocks?page=2&size=10&q=network&sort=name&scope=12&block_template=34',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,
@@ -62,7 +62,7 @@ describe('scope API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
+      '/api/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
@@ -85,7 +85,7 @@ describe('scope API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes?page=2&size=20&q=network&sort=name&mine=true',
+      '/api/scopes?page=2&size=20&q=network&sort=name&mine=true',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
@@ -106,12 +106,12 @@ describe('scope API', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      '/api/v1/scopes/12/calcdiff',
+      '/api/scopes/12/calcdiff',
       expect.objectContaining({ body: '{"block_ids":[3,7]}', method: 'POST' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/scopes/12/applyplanned',
+      '/api/scopes/12/applyplanned',
       expect.objectContaining({ body: '{"plan_job_id":42}', method: 'POST' }),
     );
   });
@@ -135,12 +135,12 @@ describe('scope API', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      '/api/v1/scopes/12/calcimport',
+      '/api/scopes/12/calcimport',
       expect.objectContaining({ body: '{"block_ids":[3,7]}', method: 'POST' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/scopes/12/doimport',
+      '/api/scopes/12/doimport',
       expect.objectContaining({
         body: '{"import_resources":[{"name":"module.app.aws_vpc.main","id":"vpc-123"},{"name":"module.db.aws_db_instance.main","id":"db-456"}]}',
         method: 'POST',
@@ -160,7 +160,7 @@ describe('scope API', () => {
     await calculateScopeDiff(12);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/calcdiff',
+      '/api/scopes/12/calcdiff',
       expect.objectContaining({ body: undefined, method: 'POST' }),
     );
   });

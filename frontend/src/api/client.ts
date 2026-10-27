@@ -1,6 +1,6 @@
 import type { components } from './schema';
 
-const apiBasePath = '/api/v1';
+const apiBasePath = '/api';
 
 export type ApiErrorPayload = components['schemas']['api_rest.ApiError'];
 

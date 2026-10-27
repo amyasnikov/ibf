@@ -51,7 +51,7 @@ func (s *SavedFilterAPISuite) TestCRUDOrderingPagination() {
 	alphaID := s.createFilter("alpha", true, 5)
 	s.createFilter("consumer", false, 1000)
 
-	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d/savedfilters?page=1&size=2", s.scopeID))
+	resp := s.http.get(fmt.Sprintf("/api/scopes/%d/savedfilters?page=1&size=2", s.scopeID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 	var page listResponse[savedFilterResponse]
@@ -66,7 +66,7 @@ func (s *SavedFilterAPISuite) TestCRUDOrderingPagination() {
 	s.Equal(s.scopeID, got.BoundTo)
 	s.JSONEq(`{"status":"new"}`, string(got.Filters))
 
-	resp = s.http.patchJSON(fmt.Sprintf("/api/v1/savedfilters/%d", alphaID), map[string]any{
+	resp = s.http.patchJSON(fmt.Sprintf("/api/savedfilters/%d", alphaID), map[string]any{
 		"name": "changed", "belongs_to_owner": false, "weight": 1001,
 		"filters": map[string]any{"status": "changed"},
 	})
@@ -78,23 +78,23 @@ func (s *SavedFilterAPISuite) TestCRUDOrderingPagination() {
 	s.Equal(uint16(1001), got.Weight)
 	s.JSONEq(`{"status":"changed"}`, string(got.Filters))
 
-	resp = s.http.delete(fmt.Sprintf("/api/v1/savedfilters/%d", zetaID))
+	resp = s.http.delete(fmt.Sprintf("/api/savedfilters/%d", zetaID))
 	resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
-	resp = s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d", zetaID))
+	resp = s.http.get(fmt.Sprintf("/api/savedfilters/%d", zetaID))
 	resp.Body.Close()
 	s.Equal(http.StatusNotFound, resp.StatusCode)
 }
 
 func (s *SavedFilterAPISuite) TestCreateValidationAndDuplicateName() {
-	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp := s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "name": "unbound", "belongs_to_owner": true, "weight": 0,
 		"filters": map[string]any{"status": "new"},
 	})
 	resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 
-	resp = s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp = s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": "bad", "belongs_to_owner": true, "weight": 0, "filters": []any{},
 	})
@@ -102,7 +102,7 @@ func (s *SavedFilterAPISuite) TestCreateValidationAndDuplicateName() {
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 
 	s.createFilter("same", true, 0)
-	resp = s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp = s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": "same", "belongs_to_owner": true, "weight": 1,
 		"filters": map[string]any{"status": "changed"},
@@ -117,7 +117,7 @@ func (s *SavedFilterAPISuite) TestCreateValidationAndDuplicateName() {
 }
 
 func (s *SavedFilterAPISuite) createFilter(name string, owner bool, weight uint16) int64 {
-	resp := s.http.postJSON("/api/v1/savedfilters", map[string]any{
+	resp := s.http.postJSON("/api/savedfilters", map[string]any{
 		"type": "block", "bound_to": s.scopeID,
 		"name": name, "belongs_to_owner": owner, "weight": weight,
 		"filters": map[string]any{"status": "new"},
@@ -132,7 +132,7 @@ func (s *SavedFilterAPISuite) createFilter(name string, owner bool, weight uint1
 }
 
 func (s *SavedFilterAPISuite) fetchFilter(id int64) savedFilterResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/savedfilters/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/savedfilters/%d", id))
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	var filter savedFilterResponse

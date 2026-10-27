@@ -51,12 +51,8 @@ it('uses sessions, filters personal lists, and keeps exact IDs in read/delete pa
   await createToken({ name: 'other', user_id: 3 });
   expect(fetchMock.mock.calls[0][0]).toContain('mine=true');
   expect(fetchMock.mock.calls[1][0]).not.toContain('mine=');
-  expect(fetchMock.mock.calls[2][0]).toBe(
-    '/api/v1/apitokens/9223372036854775807',
-  );
-  expect(fetchMock.mock.calls[3][0]).toBe(
-    '/api/v1/apitokens/9223372036854775807',
-  );
+  expect(fetchMock.mock.calls[2][0]).toBe('/api/apitokens/9223372036854775807');
+  expect(fetchMock.mock.calls[3][0]).toBe('/api/apitokens/9223372036854775807');
   expect(
     JSON.parse(String(fetchMock.mock.calls[4][1]?.body)),
   ).not.toHaveProperty('user_id');

@@ -12,7 +12,7 @@ from a failed background operation; they run different checks and require differ
 
 Check the database URL, process exit logs, bind address, port, and reverse proxy routes. The default bind address is
 loopback, so a container needs an appropriate externally reachable bind such as `0.0.0.0:8009`.
-`/api/v1/health` only checks HTTP responsiveness. If API routes work but the UI is missing, verify that the executable
+`/api/health` only checks HTTP responsiveness. If API routes work but the UI is missing, verify that the executable
 was built with `make build-prod` and contains the frontend assets.
 
 For cross-origin browser failures, check `IBF_CORS_ORIGINS`, the exact origin, credentialed requests, and browser

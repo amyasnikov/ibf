@@ -59,7 +59,7 @@ discoverable. This avoids vendor-specific recursive matching rules and reliance 
 One LDAP configuration is stored as JSON in a singleton settings row and loaded for each LDAP authentication attempt,
 so changes do not require a restart.
 
-`GET /api/v1/settings` and `PATCH /api/v1/settings` are restricted to superusers. PATCH recursively merges pointer-based
+`GET /api/settings` and `PATCH /api/settings` are restricted to superusers. PATCH recursively merges pointer-based
 request fields: omitted fields are preserved, while explicit `false` and empty strings replace stored values. The merged
 settings are validated before saving.
 

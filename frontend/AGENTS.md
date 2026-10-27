@@ -20,7 +20,7 @@ Run commands from `frontend/`.
 
 ## Implementation rules
 
-- Use relative `/api/v1/...` requests with `credentials: 'include'`; do not
+- Use relative `/api/...` requests with `credentials: 'include'`; do not
   store or read the HTTP-only session cookie.
 - Use the small API request layer and generated OpenAPI types. Do not add Axios,
   a generated API client, or hand-maintained API response types.

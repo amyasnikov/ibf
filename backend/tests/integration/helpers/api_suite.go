@@ -42,7 +42,7 @@ func (s *APISuite) SetupSuite() {
 	go func() {
 		_ = cfg.StartServer(context.Background())
 	}()
-	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/v1/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/health", 5*time.Second))
 }
 
 func (s *APISuite) TearDownSuite() {
@@ -74,7 +74,7 @@ func (s *AuthAPISuite) SetupSuite() {
 	go func() {
 		_ = cfg.StartServer(context.Background())
 	}()
-	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/v1/health", 5*time.Second))
+	s.Require().NoError(waitForHealthy(s.BaseURL+"/api/health", 5*time.Second))
 }
 
 func (s *AuthAPISuite) TearDownSuite() {
@@ -111,7 +111,7 @@ func (s *AuthAPISuite) NewCookieClient() *http.Client {
 // LoginAs creates a cookie client, logs in with the given credentials, and returns the client.
 func (s *AuthAPISuite) LoginAs(username, password string) *http.Client {
 	client := s.NewCookieClient()
-	resp := s.PostJSONWithClient(client, "/api/v1/login", map[string]string{
+	resp := s.PostJSONWithClient(client, "/api/login", map[string]string{
 		"username": username,
 		"password": password,
 	})

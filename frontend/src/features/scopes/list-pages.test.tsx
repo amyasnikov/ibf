@@ -99,7 +99,7 @@ it('loads only the selected home tab and resets state when switching tabs', asyn
 
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras?page=2&size=20&q=cloud&sort=name&mine=true',
+      '/api/infras?page=2&size=20&q=cloud&sort=name&mine=true',
       expect.objectContaining({ credentials: 'include' }),
     ),
   );
@@ -112,7 +112,7 @@ it('loads only the selected home tab and resets state when switching tabs', asyn
 
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes?page=1&size=20&sort=name&mine=true',
+      '/api/scopes?page=1&size=20&sort=name&mine=true',
       expect.objectContaining({ credentials: 'include' }),
     ),
   );
@@ -131,7 +131,7 @@ it('resets home pagination when searching', async () => {
   await act(async () => vi.waitFor(() => expect(client.isFetching()).toBe(0)));
 
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/scopes?page=1&size=20&q=network&sort=name&mine=true',
+    '/api/scopes?page=1&size=20&q=network&sort=name&mine=true',
     expect.objectContaining({ credentials: 'include' }),
   );
 });
@@ -141,7 +141,7 @@ it('defaults the infra index to owned infras and can show all infras', async () 
 
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras?page=1&size=50&sort=name&mine=true',
+      '/api/infras?page=1&size=50&sort=name&mine=true',
       expect.objectContaining({ credentials: 'include' }),
     ),
   );
@@ -157,7 +157,7 @@ it('defaults the infra index to owned infras and can show all infras', async () 
 
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras?page=1&size=50&sort=name&mine=false',
+      '/api/infras?page=1&size=50&sort=name&mine=false',
       expect.objectContaining({ credentials: 'include' }),
     ),
   );
@@ -168,7 +168,7 @@ it('defaults the scope index to available scopes and can show all scopes', async
 
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes?page=1&size=50&sort=name&mine=true',
+      '/api/scopes?page=1&size=50&sort=name&mine=true',
       expect.objectContaining({ credentials: 'include' }),
     ),
   );
@@ -184,7 +184,7 @@ it('defaults the scope index to available scopes and can show all scopes', async
   await act(async () => vi.waitFor(() => expect(client.isFetching()).toBe(0)));
 
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/scopes?page=1&size=50&sort=name&mine=false',
+    '/api/scopes?page=1&size=50&sort=name&mine=false',
     expect.objectContaining({ credentials: 'include' }),
   );
 });

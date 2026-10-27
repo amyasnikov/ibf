@@ -63,15 +63,15 @@ func (s *DataFileAuthAPISuite) SetupTest() {
 func (s *DataFileAuthAPISuite) TestConsumerCanReadLinkedDataFiles() {
 	client := s.LoginAs("consumer", "password123")
 
-	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d", s.dataSourceID))
+	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/datasources/%d", s.dataSourceID))
 	defer getDSResp.Body.Close()
 	s.Equal(http.StatusOK, getDSResp.StatusCode)
 
-	listResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d/files", s.dataSourceID))
+	listResp := s.GetWithClient(client, fmt.Sprintf("/api/datasources/%d/files", s.dataSourceID))
 	defer listResp.Body.Close()
 	s.Equal(http.StatusOK, listResp.StatusCode)
 
-	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/files/%d", s.fileID))
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/files/%d", s.fileID))
 	defer getResp.Body.Close()
 	s.Equal(http.StatusOK, getResp.StatusCode)
 }
@@ -79,11 +79,11 @@ func (s *DataFileAuthAPISuite) TestConsumerCanReadLinkedDataFiles() {
 func (s *DataFileAuthAPISuite) TestConsumerCannotReadUnlinkedDataSourceFiles() {
 	client := s.LoginAs("consumer", "password123")
 
-	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d", s.otherDataSrcID))
+	getDSResp := s.GetWithClient(client, fmt.Sprintf("/api/datasources/%d", s.otherDataSrcID))
 	defer getDSResp.Body.Close()
 	s.Equal(http.StatusForbidden, getDSResp.StatusCode)
 
-	listResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/datasources/%d/files", s.otherDataSrcID))
+	listResp := s.GetWithClient(client, fmt.Sprintf("/api/datasources/%d/files", s.otherDataSrcID))
 	defer listResp.Body.Close()
 	s.Equal(http.StatusForbidden, listResp.StatusCode)
 }
@@ -91,7 +91,7 @@ func (s *DataFileAuthAPISuite) TestConsumerCannotReadUnlinkedDataSourceFiles() {
 func (s *DataFileAuthAPISuite) TestConsumerCannotCreateDataFile() {
 	client := s.LoginAs("consumer", "password123")
 
-	resp := s.PostJSONWithClient(client, fmt.Sprintf("/api/v1/datasources/%d/files", s.dataSourceID), map[string]string{
+	resp := s.PostJSONWithClient(client, fmt.Sprintf("/api/datasources/%d/files", s.dataSourceID), map[string]string{
 		"path": "new.tf",
 		"data": "data",
 	})
@@ -165,7 +165,7 @@ func (s *DataFileAuthAPISuite) createBlockTemplateViaAPI(infraID, dataSourceID i
 	client := s.LoginAs("owner", "password123")
 	resp := s.PostJSONWithClient(
 		client,
-		fmt.Sprintf("/api/v1/infras/%d/blocktemplates", infraID),
+		fmt.Sprintf("/api/infras/%d/blocktemplates", infraID),
 		blockTemplateCreateRequest{
 			Name:       "network",
 			FormFields: []map[string]any{},

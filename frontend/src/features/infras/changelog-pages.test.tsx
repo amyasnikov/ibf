@@ -34,7 +34,7 @@ beforeEach(() => {
     if (path.includes('/auditentries')) {
       return Promise.resolve(Response.json({ items: [], total: 0 }));
     }
-    if (path === '/api/v1/infras/3') {
+    if (path === '/api/infras/3') {
       return Promise.resolve(Response.json({ id: 3, team: { id: 1 } }));
     }
     return Promise.resolve(
@@ -89,7 +89,7 @@ it.each([
     await render(path);
     await vi.waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
-        `/api/v1/teams/1/auditentries?page=1&size=50&sort=-created_at&object=${entityType}%3A5`,
+        `/api/teams/1/auditentries?page=1&size=50&sort=-created_at&object=${entityType}%3A5`,
         expect.anything(),
       ),
     );

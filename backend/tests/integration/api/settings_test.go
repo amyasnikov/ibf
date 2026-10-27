@@ -26,11 +26,11 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 		Teams: settings.LDAPTeamSettings{BaseDN: "ou=teams", Filter: "(member={{member_dn}})", NameAttribute: "cn",
 			MatchRegex: ".*", RegexAppliesTo: settings.TeamRegexAppliesToExternalID},
 	}}
-	resp := s.PatchJSONWithClient(client, "/api/v1/settings", input)
+	resp := s.PatchJSONWithClient(client, "/api/settings", input)
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 
-	resp = s.GetWithClient(client, "/api/v1/settings")
+	resp = s.GetWithClient(client, "/api/settings")
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	var result map[string]any
@@ -40,17 +40,17 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 		result["ldap"].(map[string]any)["teams"].(map[string]any)["regex_applies_to"])
 
 	input.LDAP.User.Filter = "(uid={{invalid}})"
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", input)
+	resp = s.PatchJSONWithClient(client, "/api/settings", input)
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 
 	input.LDAP.User.Filter = "(uid={{username}})"
 	input.LDAP.BindPassword = ""
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", input)
+	resp = s.PatchJSONWithClient(client, "/api/settings", input)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{
+	resp = s.PatchJSONWithClient(client, "/api/settings", map[string]any{
 		"ldap": map[string]any{"bind_password": ""},
 	})
 	defer resp.Body.Close()
@@ -58,7 +58,7 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 
 	input.LDAP.Enabled = false
 	input.LDAP.URL = strings.Repeat("a", 2049)
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", input)
+	resp = s.PatchJSONWithClient(client, "/api/settings", input)
 	defer resp.Body.Close()
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 	var validationError errorResponse
@@ -67,7 +67,7 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 	s.Require().Len(validationError.Extra.FieldErrors, 1)
 	s.Equal("ldap.url", validationError.Extra.FieldErrors[0].FieldName)
 
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{
+	resp = s.PatchJSONWithClient(client, "/api/settings", map[string]any{
 		"ldap": map[string]any{"user": map[string]any{"base_dn": "ou=people"}, "enabled": false},
 	})
 	defer resp.Body.Close()
@@ -83,17 +83,17 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 	s.Equal("ldaps://example.com", ldap.URL)
 	s.Equal(settings.TeamRegexAppliesToExternalID, ldap.Teams.RegexAppliesTo)
 
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{
+	resp = s.PatchJSONWithClient(client, "/api/settings", map[string]any{
 		"ldap": map[string]any{"teams": map[string]any{"regex_applies_to": "full_name"}},
 	})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{"ldap": map[string]any{"enabled": true}})
+	resp = s.PatchJSONWithClient(client, "/api/settings", map[string]any{"ldap": map[string]any{"enabled": true}})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	resp = s.PatchJSONWithClient(client, "/api/v1/settings", map[string]any{})
+	resp = s.PatchJSONWithClient(client, "/api/settings", map[string]any{})
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 }
@@ -101,7 +101,7 @@ func (s *AuthAPISuite) TestSettingsUpdate() {
 func (s *AuthAPISuite) TestSettingsUpdateRequiresSuperuser() {
 	s.CreateUser(context.Background(), "settings-user", "settings-user@example.com", "password123", false)
 	client := s.LoginAs("settings-user", "password123")
-	resp := s.PatchJSONWithClient(client, "/api/v1/settings", settings.Settings{})
+	resp := s.PatchJSONWithClient(client, "/api/settings", settings.Settings{})
 	defer resp.Body.Close()
 	s.Equal(http.StatusForbidden, resp.StatusCode)
 }

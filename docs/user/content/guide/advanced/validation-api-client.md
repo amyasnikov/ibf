@@ -11,7 +11,7 @@ HTTP round trip or an API token. It is a restricted service adapter, not a gener
 ## Call and response
 
 ```javascript
-var answer = context.client.get("/api/v1/infras/" + block.infra.iD + "/blocks", {
+var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
   scope: block.scope.iD,
   block_template: block.template.iD,
   values__environment: ["development", "staging"],
@@ -24,7 +24,7 @@ if (!answer.ok) {
 var items = answer.data.items;
 ```
 
-The path must be a nonempty string beginning `/api/v1/`. Pass query parameters in the second argument as an object;
+The path must be a nonempty string beginning `/api/`. Pass query parameters in the second argument as an object;
 a query string appended to the path is ignored. The second argument may be omitted or null. Arrays represent repeated
 query values. Invalid JavaScript argument types can throw, so use a plain object with supported parameter names.
 
@@ -43,7 +43,7 @@ Names and arrays are `name` and `items`. The data is already an object; do not c
 
 ## Supported routes and boundaries
 
-All paths below start with `/api/v1`:
+All paths below start with `/api`:
 
 | List route | Detail route | Boundary |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ or `values__enabled: "false"` for a boolean. This compares stored values, not Te
 For example, an owner can check that a named provider exists. Configure `infra_id` in the template's user context:
 
 ```javascript
-var answer = context.client.get("/api/v1/infras/" + context.userContext.infra_id + "/providers", {
+var answer = context.client.get("/api/infras/" + context.userContext.infra_id + "/providers", {
   name: "random-default",
   size: 1
 });

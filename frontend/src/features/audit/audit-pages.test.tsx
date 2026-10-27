@@ -78,7 +78,7 @@ beforeEach(() => {
   root = createRoot(container);
   details = {};
   fetchMock = vi.fn((path: string) => {
-    const detail = /^\/api\/v1\/auditentries\/(\d+)$/.exec(path);
+    const detail = /^\/api\/auditentries\/(\d+)$/.exec(path);
     if (detail) {
       const entry = details[Number(detail[1])];
       return Promise.resolve(
@@ -88,9 +88,9 @@ beforeEach(() => {
       );
     }
     if (
-      path.startsWith('/api/v1/auditentries') ||
-      path.startsWith('/api/v1/scopes/12/auditentries') ||
-      path.startsWith('/api/v1/teams/1/auditentries')
+      path.startsWith('/api/auditentries') ||
+      path.startsWith('/api/scopes/12/auditentries') ||
+      path.startsWith('/api/teams/1/auditentries')
     ) {
       return Promise.resolve(
         response({ items: [listItem], total: 1, last_page: true }),
@@ -143,7 +143,7 @@ function setInput(input: HTMLInputElement, value: string) {
 it('lists entries with links for the superuser', async () => {
   await render('/audit', <AuditPage />);
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/auditentries?page=1&size=50&sort=-created_at',
+    '/api/auditentries?page=1&size=50&sort=-created_at',
     expect.anything(),
   );
   await vi.waitFor(() => {
@@ -184,7 +184,7 @@ it('applies popup filters as repeated URL and API params', async () => {
   );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/auditentries?page=1&size=50&sort=-created_at' +
+      '/api/auditentries?page=1&size=50&sort=-created_at' +
         '&action=execute&action=create&action=delete&job=10&job=11',
       expect.anything(),
     ),
@@ -308,7 +308,7 @@ it('lists infra entries through the owner team route narrowed to the infra', asy
     />,
   );
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/teams/1/auditentries?page=1&size=50&sort=-created_at' +
+    '/api/teams/1/auditentries?page=1&size=50&sort=-created_at' +
       '&action=update&object_type=block&context_infra=3',
     expect.anything(),
   );
@@ -356,7 +356,7 @@ it('lists scope entries without context fields and links back from the detail', 
     />,
   );
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/scopes/12/auditentries?page=1&size=50&sort=-created_at&action=update',
+    '/api/scopes/12/auditentries?page=1&size=50&sort=-created_at&action=update',
     expect.anything(),
   );
   await vi.waitFor(() =>
@@ -416,7 +416,7 @@ it('shows a block changelog without search or filters, in local state, with inli
     <BlockChangelog blockId={9} scopeId={12} />,
   );
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
+    '/api/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
     expect.anything(),
   );
   await vi.waitFor(() =>
@@ -443,7 +443,7 @@ it('shows a block changelog without search or filters, in local state, with inli
   );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/auditentries?page=1&size=25&sort=created_at&object=block%3A9',
+      '/api/scopes/12/auditentries?page=1&size=25&sort=created_at&object=block%3A9',
       expect.anything(),
     ),
   );

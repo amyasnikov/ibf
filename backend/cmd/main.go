@@ -12,7 +12,7 @@ import (
 // @version 0.1.0
 // @description API for low-code infrastructure change management.
 // @description Protected endpoints accept the session_id cookie or an API token in the Authorization: Bearer header.
-// @BasePath /api/v1
+// @BasePath /api
 // @Accept json
 // @Produce json
 // @securityDefinitions.apikey CookieAuth

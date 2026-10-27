@@ -74,7 +74,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 			Path:         "modules/database",
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -120,7 +120,7 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations(
 	s.Equal(2, s.countDynamicRelations(id))
 
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		fmt.Sprintf("/api/blocktemplates/%d", id),
 		blockTemplateUpdateRequest{
 			FormFields: []map[string]any{
 				{
@@ -147,7 +147,7 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations(
 	s.True(s.hasBlockTemplateRelation(id, secondTargetID))
 
 	resp = s.http.patchJSON(
-		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		fmt.Sprintf("/api/blocktemplates/%d", id),
 		blockTemplateUpdateRequest{FormFields: []map[string]any{}},
 	)
 	defer resp.Body.Close()
@@ -171,7 +171,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 			Path:         "modules/database",
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -193,7 +193,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidIaCPath() {
 					Path:         path,
 				},
 			}
-			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+			resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), body)
 			defer resp.Body.Close()
 
 			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -216,7 +216,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsMissingValidatorFi
 			Path:         "modules/database",
 		},
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -228,7 +228,7 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateRejectsMissingValidatorFi
 	id := s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{})
 
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/blocktemplates/%d", id),
+		fmt.Sprintf("/api/blocktemplates/%d", id),
 		map[string]any{
 			"validator": map[string]any{
 				"type":        "javascript",
@@ -263,7 +263,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJ
 				},
 			}
 
-			resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/blocktemplates", s.infraID), body)
+			resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), body)
 			defer resp.Body.Close()
 
 			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -313,7 +313,7 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 		validator,
 	)
 
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocktemplates?page=1&size=10", s.infraID))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d/blocktemplates?page=1&size=10", s.infraID))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -347,11 +347,11 @@ func (s *BlockTemplateAPISuite) TestDeleteBlockTemplateHappyPath() {
 	ctx := context.Background()
 	id := s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/blocktemplates/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/blocktemplates/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -404,7 +404,7 @@ type blockTemplateIaCResponse struct {
 }
 
 func (s *BlockTemplateAPISuite) fetchBlockTemplate(id int64) blockTemplateResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/blocktemplates/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/blocktemplates/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -414,7 +414,7 @@ func (s *BlockTemplateAPISuite) fetchBlockTemplate(id int64) blockTemplateRespon
 }
 
 func (s *BlockTemplateAPISuite) fetchBlockTemplatesPage(page, size int) listResponse[blockTemplateResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/blocktemplates?page=%d&size=%d", s.infraID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d/blocktemplates?page=%d&size=%d", s.infraID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -424,7 +424,7 @@ func (s *BlockTemplateAPISuite) fetchBlockTemplatesPage(page, size int) listResp
 }
 
 func (s *BlockTemplateAPISuite) fetchBlockTemplatesQuery(q url.Values) listResponse[blockTemplateResponse] {
-	path := fmt.Sprintf("/api/v1/infras/%d/blocktemplates?%s", s.infraID, q.Encode())
+	path := fmt.Sprintf("/api/infras/%d/blocktemplates?%s", s.infraID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

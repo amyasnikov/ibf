@@ -39,7 +39,7 @@ func (s *DataFileAPISuite) TestCreateDataFileValidationFailed() {
 		Path: "/abs/path.txt", // invalid path
 		Data: "data",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -55,7 +55,7 @@ func (s *DataFileAPISuite) TestCreateDataFileDuplicateError() {
 		Path: "file.txt",
 		Data: "data2",
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -71,7 +71,7 @@ func (s *DataFileAPISuite) TestCreateDataFileHappyPath() {
 		Path: "file.txt",
 		Data: string(payload),
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/datasources/%d/files", dsID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/files", dsID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -90,7 +90,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileValidationFailed() {
 	body := dataFileUpdateRequest{
 		Path: "/abs/path.txt",
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/files/%d", fileID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -106,7 +106,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileDuplicateError() {
 	body := dataFileUpdateRequest{
 		Path: "file-two.txt",
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", firstID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/files/%d", firstID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -122,7 +122,7 @@ func (s *DataFileAPISuite) TestUpdateDataFileHappyPath() {
 		Path: "renamed.txt",
 		Data: "updated",
 	}
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/files/%d", fileID), body)
+	resp := s.http.patchJSON(fmt.Sprintf("/api/files/%d", fileID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -138,7 +138,7 @@ func (s *DataFileAPISuite) TestDeleteDataFileValidationFailed() {
 	dsID := s.createGitDataSource(ctx, "ds-git")
 	fileID := s.createDataFileViaRepo(ctx, dsID, "file.txt", []byte("data"))
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
+	resp := s.http.delete(fmt.Sprintf("/api/files/%d", fileID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -150,12 +150,12 @@ func (s *DataFileAPISuite) TestDeleteDataFileHappyPath() {
 	dsID := s.createLocalDataSource(ctx, "ds-one")
 	fileID := s.createDataFileViaRepo(ctx, dsID, "file.txt", []byte("data"))
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/files/%d", fileID))
+	resp := s.http.delete(fmt.Sprintf("/api/files/%d", fileID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/files/%d", fileID))
+	check := s.http.get(fmt.Sprintf("/api/files/%d", fileID))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -225,7 +225,7 @@ type dataFileFullResponse struct {
 }
 
 func (s *DataFileAPISuite) fetchDataFile(id int64) dataFileFullResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/files/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/files/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -239,7 +239,7 @@ func (s *DataFileAPISuite) fetchDataFilesPage(
 	page int,
 	size int,
 ) listResponse[dataFileBriefResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/datasources/%d/files?page=%d&size=%d", dsID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/datasources/%d/files?page=%d&size=%d", dsID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -249,7 +249,7 @@ func (s *DataFileAPISuite) fetchDataFilesPage(
 }
 
 func (s *DataFileAPISuite) fetchDataFilesQuery(dsID int64, q url.Values) listResponse[dataFileBriefResponse] {
-	path := fmt.Sprintf("/api/v1/datasources/%d/files?%s", dsID, q.Encode())
+	path := fmt.Sprintf("/api/datasources/%d/files?%s", dsID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

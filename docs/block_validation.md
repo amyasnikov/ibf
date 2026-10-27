@@ -25,7 +25,7 @@ Use `context.client.get(path, queryParams)` to read API data:
 ```javascript
 function validate(block, context) {
     const providers = context.client.get(
-        `/api/v1/infras/${context.userContext.infra_id}/providers`,
+        `/api/infras/${context.userContext.infra_id}/providers`,
         {name: "aws-prod", page: 1, size: 1}
     )
 
@@ -51,6 +51,6 @@ The response shape is:
 }
 ```
 
-`path` must start with `/api/v1/`. The optional `queryParams` argument must be an object. The client is limited to the current infra and scope where relevant, and validation has a small request limit - 20 queries.
+`path` must start with `/api/`. The optional `queryParams` argument must be an object. The client is limited to the current infra and scope where relevant, and validation has a small request limit - 20 queries.
 
 `block.name` and `block.values` are mutable, so the changes made in the validator code will be persisted unless they don't comply with Template fields validation.

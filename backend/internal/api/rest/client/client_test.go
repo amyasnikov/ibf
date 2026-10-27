@@ -45,7 +45,7 @@ func TestApiClient_PublicInfraListParsesQuery(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/infras?ignored=true", map[string]any{
+	answer := c.Get(context.Background(), "/api/infras?ignored=true", map[string]any{
 		"page": 2,
 		"size": "10",
 		"q":    "prod",
@@ -73,7 +73,7 @@ func TestApiClient_PublicInfraListMineUsesCaller(t *testing.T) {
 	})
 
 	ctx := user.ContextWithUser(context.Background(), user.User{ID: 42})
-	answer := c.Get(ctx, "/api/v1/infras", map[string]any{"mine": true})
+	answer := c.Get(ctx, "/api/infras", map[string]any{"mine": true})
 
 	if !answer.Ok || answer.Status != 200 {
 		t.Fatalf("answer: %#v", answer)
@@ -108,7 +108,7 @@ func TestApiClient_PublicScopeDetail(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/scopes/3", nil)
+	answer := c.Get(context.Background(), "/api/scopes/3", nil)
 
 	if !answer.Ok || answer.Status != 200 {
 		t.Fatalf("answer: %#v", answer)
@@ -146,7 +146,7 @@ func TestApiClient_InfraScopedProviderList(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/infras/7/providers", map[string]any{
+	answer := c.Get(context.Background(), "/api/infras/7/providers", map[string]any{
 		"provider_type": 2,
 		"sort":          "-provider_type",
 	})
@@ -176,7 +176,7 @@ func TestApiClient_InfraScopedProviderListWrongInfra(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/infras/8/providers", nil)
+	answer := c.Get(context.Background(), "/api/infras/8/providers", nil)
 
 	if answer.Ok || answer.Status != 403 {
 		t.Fatalf("answer: %#v", answer)
@@ -204,7 +204,7 @@ func TestApiClient_ProviderDetailPostChecksInfra(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/providers/11", nil)
+	answer := c.Get(context.Background(), "/api/providers/11", nil)
 
 	if !answer.Ok || answer.Status != 200 {
 		t.Fatalf("answer: %#v", answer)
@@ -223,7 +223,7 @@ func TestApiClient_ProviderDetailWrongInfra(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/providers/11", nil)
+	answer := c.Get(context.Background(), "/api/providers/11", nil)
 
 	if answer.Ok || answer.Status != 403 {
 		t.Fatalf("answer: %#v", answer)
@@ -262,11 +262,11 @@ func TestApiClient_ProviderTypeListAndDetail(t *testing.T) {
 		},
 	})
 
-	listAnswer := c.Get(context.Background(), "/api/v1/infras/7/providertypes", nil)
+	listAnswer := c.Get(context.Background(), "/api/infras/7/providertypes", nil)
 	if !listAnswer.Ok || listAnswer.Status != 200 {
 		t.Fatalf("list answer: %#v", listAnswer)
 	}
-	detailAnswer := c.Get(context.Background(), "/api/v1/providertypes/4", nil)
+	detailAnswer := c.Get(context.Background(), "/api/providertypes/4", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
 	}
@@ -302,11 +302,11 @@ func TestApiClient_BlockTemplateListAndDetail(t *testing.T) {
 		},
 	})
 
-	listAnswer := c.Get(context.Background(), "/api/v1/infras/7/blocktemplates", nil)
+	listAnswer := c.Get(context.Background(), "/api/infras/7/blocktemplates", nil)
 	if !listAnswer.Ok || listAnswer.Status != 200 {
 		t.Fatalf("list answer: %#v", listAnswer)
 	}
-	detailAnswer := c.Get(context.Background(), "/api/v1/blocktemplates/5", nil)
+	detailAnswer := c.Get(context.Background(), "/api/blocktemplates/5", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
 	}
@@ -359,7 +359,7 @@ func TestApiClient_BlockListByInfraAndDetail(t *testing.T) {
 		},
 	})
 
-	listAnswer := c.Get(context.Background(), "/api/v1/infras/3/blocks", map[string]any{
+	listAnswer := c.Get(context.Background(), "/api/infras/3/blocks", map[string]any{
 		"q":              "network",
 		"sort":           "-name",
 		"scope":          4,
@@ -368,12 +368,12 @@ func TestApiClient_BlockListByInfraAndDetail(t *testing.T) {
 	if !listAnswer.Ok || listAnswer.Status != 200 {
 		t.Fatalf("infra list answer: %#v", listAnswer)
 	}
-	for _, removed := range []string{"/api/v1/scopes/4/blocks", "/api/v1/blocktemplates/10/blocks"} {
+	for _, removed := range []string{"/api/scopes/4/blocks", "/api/blocktemplates/10/blocks"} {
 		answer := c.Get(context.Background(), removed, nil)
 		assert.False(t, answer.Ok, removed)
 		assert.Equal(t, 404, answer.Status, removed)
 	}
-	detailAnswer := c.Get(context.Background(), "/api/v1/blocks/20", nil)
+	detailAnswer := c.Get(context.Background(), "/api/blocks/20", nil)
 	if !detailAnswer.Ok || detailAnswer.Status != 200 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
 	}
@@ -396,11 +396,11 @@ func TestApiClient_BlockAccessDeniedOutsideInfra(t *testing.T) {
 		},
 	})
 
-	listAnswer := c.Get(context.Background(), "/api/v1/infras/8/blocks", nil)
+	listAnswer := c.Get(context.Background(), "/api/infras/8/blocks", nil)
 	if listAnswer.Ok || listAnswer.Status != 403 {
 		t.Fatalf("list answer: %#v", listAnswer)
 	}
-	detailAnswer := c.Get(context.Background(), "/api/v1/blocks/20", nil)
+	detailAnswer := c.Get(context.Background(), "/api/blocks/20", nil)
 	if detailAnswer.Ok || detailAnswer.Status != 403 {
 		t.Fatalf("detail answer: %#v", detailAnswer)
 	}
@@ -414,8 +414,8 @@ func TestApiClient_InvalidPath(t *testing.T) {
 		path   string
 		status int
 	}{
-		{name: "bad prefix", path: "/v1/infras", status: 400},
-		{name: "zero id", path: "/api/v1/infras/0", status: 404},
+		{name: "bad prefix", path: "/other/infras", status: 400},
+		{name: "zero id", path: "/api/infras/0", status: 404},
 	}
 
 	for _, tt := range tests {
@@ -442,7 +442,7 @@ func TestApiClient_QueryValidationError(t *testing.T) {
 		{"sort": "bad"},
 		{"page": "not-a-number"},
 	} {
-		answer := c.Get(context.Background(), "/api/v1/infras", query)
+		answer := c.Get(context.Background(), "/api/infras", query)
 		if answer.Ok || answer.Status != 400 {
 			t.Fatalf("query %v: answer %#v", query, answer)
 		}
@@ -461,7 +461,7 @@ func TestApiClient_ServiceNotFoundMapsTo404(t *testing.T) {
 		},
 	})
 
-	answer := c.Get(context.Background(), "/api/v1/infras/1", nil)
+	answer := c.Get(context.Background(), "/api/infras/1", nil)
 
 	if answer.Ok || answer.Status != 404 {
 		t.Fatalf("answer: %#v", answer)
@@ -478,11 +478,11 @@ func TestApiClient_QueryLimit(t *testing.T) {
 		},
 	})
 
-	first := c.Get(context.Background(), "/api/v1/infras", nil)
+	first := c.Get(context.Background(), "/api/infras", nil)
 	if !first.Ok || first.Status != 200 {
 		t.Fatalf("first answer: %#v", first)
 	}
-	second := c.Get(context.Background(), "/api/v1/infras", nil)
+	second := c.Get(context.Background(), "/api/infras", nil)
 	if second.Ok || second.Status != 429 {
 		t.Fatalf("second answer: %#v", second)
 	}

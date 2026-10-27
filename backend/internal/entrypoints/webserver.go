@@ -80,12 +80,12 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	authorizer := authz.NewAuthorizer(c.DisableAuth)
 
 	// Public routes (no auth required)
-	publicAPI := r.Group("/api/v1")
+	publicAPI := r.Group("/api")
 	authCtrl := rest.NewAuthController(authSvc)
 	authCtrl.Register(publicAPI)
 
 	// Protected routes (auth required unless disabled)
-	protected := r.Group("/api/v1")
+	protected := r.Group("/api")
 	if !c.DisableAuth {
 		protected.Use(rest.AuthMiddleware(authSvc))
 		protected.Use(rest.ReadOnlyMiddleware())
@@ -133,23 +133,23 @@ func (c WebServerConfig) run(ctx context.Context, r *gin.Engine) error {
 }
 
 func (c WebServerConfig) addPublicRoutes(r gin.IRouter) {
-	r.GET("/api/v1/health", func(c *gin.Context) {
+	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"healthy": true})
 	})
-	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/api/v1/swagger/openapi.json"))
+	swaggerHandler := ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.URL("/api/swagger/openapi.json"))
 	serveSwagger := func(c *gin.Context) {
 		switch c.Param("any") {
 		case "", "/":
-			c.Request.URL.Path = "/api/v1/swagger/index.html"
-			c.Request.RequestURI = "/api/v1/swagger/index.html"
+			c.Request.URL.Path = "/api/swagger/index.html"
+			c.Request.RequestURI = "/api/swagger/index.html"
 		case "/openapi.json":
 			c.Data(http.StatusOK, "application/json; charset=utf-8", rest.OpenAPISpec)
 			return
 		}
 		swaggerHandler(c)
 	}
-	r.GET("/api/v1/swagger", serveSwagger)
-	r.GET("/api/v1/swagger/*any", serveSwagger)
+	r.GET("/api/swagger", serveSwagger)
+	r.GET("/api/swagger/*any", serveSwagger)
 }
 
 func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService {

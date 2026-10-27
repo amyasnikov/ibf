@@ -53,7 +53,7 @@ func (s *ProviderAPISuite) TestCreateProviderValidationFailed() {
 		ProviderTypeID: s.providerTypeID,
 		Values:         json.RawMessage(`{}`),
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providers", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providers", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -66,7 +66,7 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 		ProviderTypeID: s.providerTypeID,
 		Values:         json.RawMessage(`{"region":"us-east-1"}`),
 	}
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/infras/%d/providers", s.infraID), body)
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providers", s.infraID), body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -113,7 +113,7 @@ func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
 	values := json.RawMessage(`{"region":"new"}`)
 
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/providers/%d", id),
+		fmt.Sprintf("/api/providers/%d", id),
 		providerUpdateRequest{Values: &values},
 	)
 	defer resp.Body.Close()
@@ -129,7 +129,7 @@ func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/providers/%d", id), providerUpdateRequest{})
+	resp := s.http.patchJSON(fmt.Sprintf("/api/providers/%d", id), providerUpdateRequest{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -142,7 +142,7 @@ func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
 
 	newName := "renamed"
 	resp := s.http.patchJSON(
-		fmt.Sprintf("/api/v1/providers/%d", id),
+		fmt.Sprintf("/api/providers/%d", id),
 		providerUpdateRequest{Name: &newName},
 	)
 	defer resp.Body.Close()
@@ -157,11 +157,11 @@ func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/providers/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/providers/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/providers/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/providers/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -228,7 +228,7 @@ type providerResponse struct {
 // --- helpers ---
 
 func (s *ProviderAPISuite) fetchProvider(id int64) providerResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/providers/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/providers/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -238,7 +238,7 @@ func (s *ProviderAPISuite) fetchProvider(id int64) providerResponse {
 }
 
 func (s *ProviderAPISuite) fetchProvidersPage(page, size int) listResponse[providerResponse] {
-	resp := s.http.get(fmt.Sprintf("/api/v1/infras/%d/providers?page=%d&size=%d", s.infraID, page, size))
+	resp := s.http.get(fmt.Sprintf("/api/infras/%d/providers?page=%d&size=%d", s.infraID, page, size))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -248,7 +248,7 @@ func (s *ProviderAPISuite) fetchProvidersPage(page, size int) listResponse[provi
 }
 
 func (s *ProviderAPISuite) fetchProvidersQuery(q url.Values) listResponse[providerResponse] {
-	path := fmt.Sprintf("/api/v1/infras/%d/providers?%s", s.infraID, q.Encode())
+	path := fmt.Sprintf("/api/infras/%d/providers?%s", s.infraID, q.Encode())
 	resp := s.http.get(path)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)

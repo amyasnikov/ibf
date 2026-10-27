@@ -95,7 +95,7 @@ continue into the normal Diff & apply flow for the same Blocks.
 
 ## Permissions and Role Display
 
-The login response and `GET /api/v1/users/me` include the current user,
+The login response and `GET /api/users/me` include the current user,
 `is_superuser`, and team links. The UI can infer common capabilities from
 current user teams and entity links, then still handle API authorization errors
 as the final source of truth.
@@ -232,8 +232,8 @@ Route: `/login`
 
 API:
 
-- `POST /api/v1/login`
-- `GET /api/v1/users/me` for current user hydration after page refresh
+- `POST /api/login`
+- `GET /api/users/me` for current user hydration after page refresh
 
 Fields:
 
@@ -241,7 +241,7 @@ Fields:
 - Password
 
 After success, store the returned user in frontend auth state and enter `/`.
-On app load, call `GET /api/v1/users/me`; if it returns authentication error,
+On app load, call `GET /api/users/me`; if it returns authentication error,
 redirect to login.
 
 ### Profile
@@ -263,8 +263,8 @@ Route: `/`
 
 API:
 
-- `GET /api/v1/scopes?mine=true`
-- `GET /api/v1/infras?mine=true`
+- `GET /api/scopes?mine=true`
+- `GET /api/infras?mine=true`
 
 Purpose:
 
@@ -296,7 +296,7 @@ Route: `/scopes`
 
 API:
 
-- `GET /api/v1/scopes`
+- `GET /api/scopes`
 
 Purpose:
 
@@ -330,10 +330,10 @@ Default route: `/scopes/:scopeId/blocks`
 
 API:
 
-- `GET /api/v1/scopes/:id`
-- `GET /api/v1/infras/:id/blocks?scope=:scopeId`
-- `POST /api/v1/scopes/:id/calcdiff`
-- `POST /api/v1/scopes/:id/applyplanned`
+- `GET /api/scopes/:id`
+- `GET /api/infras/:id/blocks?scope=:scopeId`
+- `POST /api/scopes/:id/calcdiff`
+- `POST /api/scopes/:id/applyplanned`
 
 Tabs:
 
@@ -489,8 +489,8 @@ Route: `/infras`
 
 API:
 
-- `GET /api/v1/infras`
-- `POST /api/v1/infras`
+- `GET /api/infras`
+- `POST /api/infras`
 
 Purpose:
 
@@ -570,7 +570,7 @@ the tab context and navigate to the created entity or refresh the tab list.
 Scopes tab:
 
 - Shows all infra scopes under the current infra.
-- Uses `GET /api/v1/scopes?infra=:infraId`.
+- Uses `GET /api/scopes?infra=:infraId`.
 - Supports opening a scope, creating a scope, and seeing which team each
   scope is granted to.
 
@@ -582,8 +582,8 @@ Route: `/infras/:infraId/block-templates`
 
 API:
 
-- `GET /api/v1/infras/:id/blocktemplates`
-- `POST /api/v1/infras/:id/blocktemplates`
+- `GET /api/infras/:id/blocktemplates`
+- `POST /api/infras/:id/blocktemplates`
 
 Columns:
 
@@ -606,9 +606,9 @@ Route: `/block-templates/:blockTemplateId`
 
 API:
 
-- `GET /api/v1/blocktemplates/:id`
-- `PATCH /api/v1/blocktemplates/:id`
-- `GET /api/v1/infras/:id/blocks?block_template=:blockTemplateId`
+- `GET /api/blocktemplates/:id`
+- `PATCH /api/blocktemplates/:id`
+- `GET /api/infras/:id/blocks?block_template=:blockTemplateId`
 
 Sections:
 
@@ -708,8 +708,8 @@ Route: `/datasources`
 
 API:
 
-- `GET /api/v1/teams/:id/datasources`
-- `POST /api/v1/teams/:id/datasources`
+- `GET /api/teams/:id/datasources`
+- `POST /api/teams/:id/datasources`
 
 Because the API lists data sources by team, the frontend route aggregates data
 sources across current user teams. If the user has multiple teams, group rows by
@@ -754,8 +754,8 @@ Route: `/datasources/:dataSourceId/files`
 
 API:
 
-- `GET /api/v1/datasources/:id/files`
-- `POST /api/v1/datasources/:id/files`
+- `GET /api/datasources/:id/files`
+- `POST /api/datasources/:id/files`
 
 MVP layout:
 
@@ -780,8 +780,8 @@ Route: `/files/:fileId`
 
 API:
 
-- `GET /api/v1/files/:id`
-- `PATCH /api/v1/files/:id`
+- `GET /api/files/:id`
+- `PATCH /api/files/:id`
 
 UI:
 
@@ -800,9 +800,9 @@ Route: `/infras/:infraId/provider-types`
 
 API:
 
-- `GET /api/v1/infras/:id/providertypes`
-- `POST /api/v1/infras/:id/providertypes`
-- `POST /api/v1/providertypes/:id/schemasync`
+- `GET /api/infras/:id/providertypes`
+- `POST /api/infras/:id/providertypes`
+- `POST /api/providertypes/:id/schemasync`
 
 Columns:
 
@@ -848,8 +848,8 @@ Route: `/infras/:infraId/providers`
 
 API:
 
-- `GET /api/v1/infras/:id/providers`
-- `POST /api/v1/infras/:id/providers`
+- `GET /api/infras/:id/providers`
+- `POST /api/infras/:id/providers`
 
 Columns:
 
@@ -881,7 +881,7 @@ Route: `/jobs`
 
 API:
 
-- `GET /api/v1/jobs`
+- `GET /api/jobs`
 
 Purpose:
 
@@ -931,8 +931,8 @@ Route: `/jobs/:jobId`
 
 API:
 
-- `GET /api/v1/jobs/:id`
-- `POST /api/v1/jobs/:id/cancel`
+- `GET /api/jobs/:id`
+- `POST /api/jobs/:id/cancel`
 
 Sections:
 
@@ -953,7 +953,7 @@ Logs:
 
 Route: `/audit`
 
-API: `GET /api/v1/auditentries`
+API: `GET /api/auditentries`
 
 - Superusers only. The sidebar hides the item for other users and the page shows a restriction notice.
 - Columns: ID (links to the detail), Time, Action badge, Object (type and link), Context (type and link),
@@ -977,7 +977,7 @@ API: `GET /api/v1/auditentries`
 
 Route: `/scopes/:scopeId/changelog`, the Changelog tab of a scope.
 
-API: `GET /api/v1/scopes/:id/auditentries`
+API: `GET /api/scopes/:id/auditentries`
 
 - Uses the audit list panel with the scope source. The tab is disabled for roles that cannot read the
   scope's Blocks, matching the API's block-list permissions.
@@ -994,7 +994,7 @@ Block template, provider type, and provider detail pages have two tabs: the enti
 
 Routes: `/block-templates/:id/changelog`, `/provider-types/:id/changelog`, `/providers/:id/changelog`.
 
-API: `GET /api/v1/teams/:teamId/auditentries?object=<entity_type>:<id>`, where the team is the infra's owner team and
+API: `GET /api/teams/:teamId/auditentries?object=<entity_type>:<id>`, where the team is the infra's owner team and
 the entity type is `block_template`, `provider_type`, or `provider`.
 
 - Uses the audit list panel with the object source, like the block changelog: Object and context are always the
@@ -1010,7 +1010,7 @@ Data source pages have two tabs: Files and Changelog.
 
 Route: `/datasources/:dataSourceId/changelog`.
 
-API: `GET /api/v1/teams/:teamId/auditentries?context_datasource=:dataSourceId`, where the team is the data source's
+API: `GET /api/teams/:teamId/auditentries?context_datasource=:dataSourceId`, where the team is the data source's
 owning team.
 
 - Uses the audit list panel with the data source source. The list holds the data source's own changes, its manual
@@ -1028,7 +1028,7 @@ files change only through syncs, which the data source changelog records; their 
 
 Route: `/files/:fileId/changelog`.
 
-API: `GET /api/v1/teams/:teamId/auditentries?object=data_file:<id>`, where the team is the data source's owning team.
+API: `GET /api/teams/:teamId/auditentries?object=data_file:<id>`, where the team is the data source's owning team.
 
 - Uses the audit list panel with the object source, like infra entity changelogs: Object and context are fixed, so
   those columns are hidden, and there is no search or filters. The list only sorts and pages.
@@ -1038,7 +1038,7 @@ API: `GET /api/v1/teams/:teamId/auditentries?object=data_file:<id>`, where the t
 
 Route: `/infras/:infraId/changelog`, the Changelog tab of an infra.
 
-API: `GET /api/v1/teams/:teamId/auditentries?context_infra=:infraId`, where the team is the infra's owner team.
+API: `GET /api/teams/:teamId/auditentries?context_infra=:infraId`, where the team is the infra's owner team.
 
 - Uses the audit list panel with the infra source. The tab is disabled for users outside the owner team, and the
   route shows a restriction notice, matching the team route's permission. Superusers have access.
@@ -1056,7 +1056,7 @@ The block detail dialog has Block, Outputs, and Changelog tabs; the dialog for a
 The Outputs tab shows the block's read-only `outputs` in a YAML/JSON viewer. A block with no outputs shows an empty
 state saying that outputs appear after a successful apply.
 
-API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
+API: `GET /api/scopes/:id/auditentries?object=block:<id>`
 
 - Columns: ID, Time, Action, and Actor. Object, context, and job are always the same block, its scope, and
   none, so those columns are hidden.
@@ -1073,7 +1073,7 @@ API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
 
 Route: `/audit/:entryId`
 
-API: `GET /api/v1/auditentries/:id`
+API: `GET /api/auditentries/:id`
 
 - Readable by any user the API allows; errors such as 403 and 404 show the API error banner.
 - The breadcrumb returns to the list the entry was opened from, or to the Audit Log otherwise.
@@ -1118,8 +1118,8 @@ Route: `/admin/users`
 
 API:
 
-- `GET /api/v1/users`
-- `POST /api/v1/users`
+- `GET /api/users`
+- `POST /api/users`
 
 List columns:
 
@@ -1155,8 +1155,8 @@ Route: `/admin/teams`
 
 API:
 
-- `GET /api/v1/teams`
-- `POST /api/v1/teams`
+- `GET /api/teams`
+- `POST /api/teams`
 
 List columns:
 
@@ -1169,11 +1169,11 @@ Routes: `/admin/teams/:teamId` (Team tab) and `/admin/teams/:teamId/changelog` (
 
 API:
 
-- `GET /api/v1/teams/:id`
-- `GET /api/v1/teams/:id/members`
-- `POST /api/v1/teams/:id/members`
-- `DELETE /api/v1/teams/:id/members`
-- `GET /api/v1/teams/:id/auditentries` (Changelog tab)
+- `GET /api/teams/:id`
+- `GET /api/teams/:id/members`
+- `POST /api/teams/:id/members`
+- `DELETE /api/teams/:id/members`
+- `GET /api/teams/:id/auditentries` (Changelog tab)
 
 Sections:
 
@@ -1275,8 +1275,8 @@ Domain components:
 
 Current relevant API defaults and conventions:
 
-- Base path: `/api/v1`
-- Current user: `GET /api/v1/users/me`
+- Base path: `/api`
+- Current user: `GET /api/users/me`
 - Pagination: `page`, `size`, default size 50
 - Search: `q`
 - Sort: Django-style field names, for example `name` and `-name`
@@ -1288,7 +1288,7 @@ Current relevant API defaults and conventions:
 - Relation writes use IDs
 - Delete preview exists for all deletable entities
 - Delete confirmation names the target type and asks for impact review only when dependencies or cascades are present.
-- Long-running operations return a Job; poll `/api/v1/jobs/:id`
+- Long-running operations return a Job; poll `/api/jobs/:id`
 
 Current API constraints to respect:
 

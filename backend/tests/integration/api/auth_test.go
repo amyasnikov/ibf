@@ -32,7 +32,7 @@ func (s *AuthAPISuite) TestLoginHappyPath() {
 	s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
 
 	client := s.NewCookieClient()
-	resp := s.PostJSONWithClient(client, "/api/v1/login", map[string]string{
+	resp := s.PostJSONWithClient(client, "/api/login", map[string]string{
 		"username": "alice",
 		"password": "password123",
 	})
@@ -51,7 +51,7 @@ func (s *AuthAPISuite) TestLoginHappyPath() {
 func (s *AuthAPISuite) TestLoginWrongPassword() {
 	s.CreateUser(context.Background(), "alice", "alice@example.com", "password123", false)
 
-	resp := s.PostJSON("/api/v1/login", map[string]string{
+	resp := s.PostJSON("/api/login", map[string]string{
 		"username": "alice",
 		"password": "wrongpassword",
 	})
@@ -61,7 +61,7 @@ func (s *AuthAPISuite) TestLoginWrongPassword() {
 }
 
 func (s *AuthAPISuite) TestLoginUserNotFound() {
-	resp := s.PostJSON("/api/v1/login", map[string]string{
+	resp := s.PostJSON("/api/login", map[string]string{
 		"username": "nonexistent",
 		"password": "password123",
 	})
@@ -75,7 +75,7 @@ func (s *AuthAPISuite) TestLoginRequiresPassword() {
 		{"username": "alice"},
 		{"username": "alice", "password": ""},
 	} {
-		resp := s.PostJSON("/api/v1/login", request)
+		resp := s.PostJSON("/api/login", request)
 		defer resp.Body.Close()
 		s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 		s.False(s.HasSessionCookie(resp))
@@ -89,12 +89,12 @@ func (s *AuthAPISuite) TestLogoutHappyPath() {
 
 	client := s.LoginAs("alice", "password123")
 
-	logoutResp := s.PostJSONWithClient(client, "/api/v1/logout", nil)
+	logoutResp := s.PostJSONWithClient(client, "/api/logout", nil)
 	defer logoutResp.Body.Close()
 	s.Equal(http.StatusOK, logoutResp.StatusCode)
 
 	// After logout, protected routes should be 401
-	getResp := s.GetWithClient(client, "/api/v1/users")
+	getResp := s.GetWithClient(client, "/api/users")
 	defer getResp.Body.Close()
 	s.Equal(http.StatusUnauthorized, getResp.StatusCode)
 }
@@ -102,7 +102,7 @@ func (s *AuthAPISuite) TestLogoutHappyPath() {
 // --- Auth middleware tests ---
 
 func (s *AuthAPISuite) TestProtectedRouteWithoutAuth() {
-	resp := s.GetNoAuth("/api/v1/users")
+	resp := s.GetNoAuth("/api/users")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnauthorized, resp.StatusCode)
@@ -113,20 +113,20 @@ func (s *AuthAPISuite) TestProtectedRouteWithValidSession() {
 
 	client := s.LoginAs("alice", "password123")
 
-	getResp := s.GetWithClient(client, "/api/v1/users")
+	getResp := s.GetWithClient(client, "/api/users")
 	defer getResp.Body.Close()
 	s.Equal(http.StatusOK, getResp.StatusCode)
 }
 
 func (s *AuthAPISuite) TestHealthCheckNoAuthRequired() {
-	resp := s.GetNoAuth("/api/v1/health")
+	resp := s.GetNoAuth("/api/health")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
 }
 
 func (s *AuthAPISuite) TestLoginNoAuthRequired() {
-	resp := s.PostJSON("/api/v1/login", map[string]string{
+	resp := s.PostJSON("/api/login", map[string]string{
 		"username": "nobody",
 		"password": "badpassword",
 	})
@@ -165,8 +165,8 @@ func (s *AuthAPISuite) TestInfraConsumerCannotImportResources() {
 		path string
 		body any
 	}{
-		{fmt.Sprintf("/api/v1/scopes/%d/calcimport", scopeID), map[string]any{"block_ids": []int64{1}}},
-		{fmt.Sprintf("/api/v1/scopes/%d/doimport", scopeID), map[string]any{
+		{fmt.Sprintf("/api/scopes/%d/calcimport", scopeID), map[string]any{"block_ids": []int64{1}}},
+		{fmt.Sprintf("/api/scopes/%d/doimport", scopeID), map[string]any{
 			"import_resources": []map[string]string{{"name": "module.app.test_item.main", "id": "one"}},
 		}},
 	}
@@ -184,7 +184,7 @@ func (s *AuthAPISuite) TestCreateUserBySuperuser() {
 
 	client := s.LoginAs("admin", "password123")
 
-	resp := s.PostJSONWithClient(client, "/api/v1/users", map[string]any{
+	resp := s.PostJSONWithClient(client, "/api/users", map[string]any{
 		"username": "bob",
 		"email":    "bob@example.com",
 		"password": "securepassword",
@@ -204,7 +204,7 @@ func (s *AuthAPISuite) TestCreateUserByNonSuperuserRejected() {
 
 	client := s.LoginAs("alice", "password123")
 
-	resp := s.PostJSONWithClient(client, "/api/v1/users", map[string]any{
+	resp := s.PostJSONWithClient(client, "/api/users", map[string]any{
 		"username": "bob",
 		"email":    "bob@example.com",
 		"password": "securepassword",
@@ -236,7 +236,7 @@ func (s *AuthAPISuite) TestListUsers() {
 
 	client := s.LoginAs("admin", "password123")
 
-	resp := s.GetWithClient(client, "/api/v1/users")
+	resp := s.GetWithClient(client, "/api/users")
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -314,7 +314,7 @@ func (s *AuthAPISuite) TestGetUserByID() {
 
 	client := s.LoginAs("admin", "password123")
 
-	resp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", userID))
+	resp := s.GetWithClient(client, fmt.Sprintf("/api/users/%d", userID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -330,13 +330,13 @@ func (s *AuthAPISuite) TestGetCurrentUser() {
 
 	client := s.LoginAs("alice", "password123")
 
-	meResp := s.GetWithClient(client, "/api/v1/users/me")
+	meResp := s.GetWithClient(client, "/api/users/me")
 	defer meResp.Body.Close()
 	s.Equal(http.StatusOK, meResp.StatusCode)
 	meBody, err := io.ReadAll(meResp.Body)
 	s.Require().NoError(err)
 
-	idResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", userID))
+	idResp := s.GetWithClient(client, fmt.Sprintf("/api/users/%d", userID))
 	defer idResp.Body.Close()
 	s.Equal(http.StatusOK, idResp.StatusCode)
 	idBody, err := io.ReadAll(idResp.Body)
@@ -350,14 +350,14 @@ func (s *AuthAPISuite) TestUpdateUserSelf() {
 
 	client := s.LoginAs("alice", "password123")
 
-	resp := s.PatchJSONWithClient(client, fmt.Sprintf("/api/v1/users/%d", userID), map[string]any{
+	resp := s.PatchJSONWithClient(client, fmt.Sprintf("/api/users/%d", userID), map[string]any{
 		"email": "newalice@example.com",
 	})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
 
-	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", userID))
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/users/%d", userID))
 	defer getResp.Body.Close()
 	var got userResponse
 	s.Require().NoError(json.NewDecoder(getResp.Body).Decode(&got))
@@ -370,7 +370,7 @@ func (s *AuthAPISuite) TestUpdateOtherUserByNonSuperuserRejected() {
 
 	client := s.LoginAs("alice", "password123")
 
-	resp := s.PatchJSONWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID), map[string]any{
+	resp := s.PatchJSONWithClient(client, fmt.Sprintf("/api/users/%d", bobID), map[string]any{
 		"email": "hacked@example.com",
 	})
 	defer resp.Body.Close()
@@ -384,12 +384,12 @@ func (s *AuthAPISuite) TestDeleteUserBySuperuser() {
 
 	client := s.LoginAs("admin", "password123")
 
-	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/users/%d", bobID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/users/%d", bobID))
 	defer getResp.Body.Close()
 	s.Equal(http.StatusNotFound, getResp.StatusCode)
 }
@@ -400,12 +400,12 @@ func (s *AuthAPISuite) TestDeleteUserByNonSuperuserRejected() {
 
 	client := s.LoginAs("alice", "password123")
 
-	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	resp := s.DeleteWithClient(client, fmt.Sprintf("/api/users/%d", bobID))
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusForbidden, resp.StatusCode)
 
-	getResp := s.GetWithClient(client, fmt.Sprintf("/api/v1/users/%d", bobID))
+	getResp := s.GetWithClient(client, fmt.Sprintf("/api/users/%d", bobID))
 	defer getResp.Body.Close()
 	s.Equal(http.StatusOK, getResp.StatusCode)
 }
@@ -432,7 +432,7 @@ type userResponse struct {
 }
 
 func (s *AuthAPISuite) fetchUsers(client *http.Client, q url.Values) listResponse[userResponse] {
-	path := "/api/v1/users"
+	path := "/api/users"
 	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}

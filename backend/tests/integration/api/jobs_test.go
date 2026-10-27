@@ -34,7 +34,7 @@ func (s *JobAPISuite) TestGetJobByID() {
 	ctx := context.Background()
 	expected := s.insertJob(ctx)
 
-	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs/%d", s.BaseURL, expected.ID))
+	resp, err := http.Get(fmt.Sprintf("%s/api/jobs/%d", s.BaseURL, expected.ID))
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -51,7 +51,7 @@ func (s *JobAPISuite) TestGetJobByIDAfterStarterDeleted() {
 	_, err := s.Pool.Exec(ctx, "DELETE FROM users WHERE id = $1", s.starterUserID)
 	s.Require().NoError(err)
 
-	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs/%d", s.BaseURL, created.ID))
+	resp, err := http.Get(fmt.Sprintf("%s/api/jobs/%d", s.BaseURL, created.ID))
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
@@ -100,7 +100,7 @@ func (s *JobAPISuite) TestCancelPendingJob() {
 	ctx := context.Background()
 	jobID := s.insertCancellableJob(ctx, job.JobStatusPending)
 
-	resp, err := http.Post(fmt.Sprintf("%s/api/v1/jobs/%d/cancel", s.BaseURL, jobID), "application/json", nil)
+	resp, err := http.Post(fmt.Sprintf("%s/api/jobs/%d/cancel", s.BaseURL, jobID), "application/json", nil)
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -241,7 +241,7 @@ func (s *JobAPISuite) insertJobRow(
 }
 
 func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {
-	resp, err := http.Get(fmt.Sprintf("%s/api/v1/jobs?page=%d&size=%d", s.BaseURL, page, size))
+	resp, err := http.Get(fmt.Sprintf("%s/api/jobs?page=%d&size=%d", s.BaseURL, page, size))
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 
@@ -253,7 +253,7 @@ func (s *JobAPISuite) fetchJobsPage(page, size int) listResponse[jobResponse] {
 }
 
 func (s *JobAPISuite) fetchJobsQuery(q url.Values) listResponse[jobResponse] {
-	resp, err := http.Get(s.BaseURL + "/api/v1/jobs?" + q.Encode())
+	resp, err := http.Get(s.BaseURL + "/api/jobs?" + q.Encode())
 	s.Require().NoError(err)
 	defer resp.Body.Close()
 

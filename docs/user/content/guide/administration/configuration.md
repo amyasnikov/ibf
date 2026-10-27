@@ -55,7 +55,7 @@ Use supported provider configuration/authentication and verify it in a test plan
 
 ## Stored application settings
 
-Superusers manage LDAP under **Settings** or `GET/PATCH /api/v1/settings`. PATCH recursively merges supplied settings;
+Superusers manage LDAP under **Settings** or `GET/PATCH /api/settings`. PATCH recursively merges supplied settings;
 omitted properties retain their stored values. The resulting enabled LDAP configuration must pass validation.
 The bind password is omitted from settings reads; omit it on PATCH to preserve the stored password.
 

@@ -147,7 +147,7 @@ it('selects a saved tab, then moves search edits to a shareable Custom view', as
   await act(async () => tab.click());
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
+      '/api/infras/4/blocks?page=1&size=50&sort=name&scope=12&saved_filter=7',
       expect.anything(),
     ),
   );
@@ -253,12 +253,12 @@ it('saves a Custom view from the icon beside its tab', async () => {
   );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/savedfilters',
+      '/api/savedfilters',
       expect.objectContaining({ method: 'POST' }),
     ),
   );
   const body = fetchMock.mock.calls.find(
-    ([path]) => path === '/api/v1/savedfilters',
+    ([path]) => path === '/api/savedfilters',
   )?.[1]?.body;
   expect(JSON.parse(String(body))).toMatchObject({
     name: 'My view',
@@ -310,13 +310,13 @@ it('opens and updates the active saved filter', async () => {
   );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/savedfilters/7',
+      '/api/savedfilters/7',
       expect.objectContaining({ method: 'PATCH' }),
     ),
   );
   const body = fetchMock.mock.calls.find(
     ([path, init]) =>
-      path === '/api/v1/savedfilters/7' && init?.method === 'PATCH',
+      path === '/api/savedfilters/7' && init?.method === 'PATCH',
   )?.[1]?.body;
   expect(JSON.parse(String(body))).toMatchObject({
     name: 'Updated blocks',
@@ -385,7 +385,7 @@ it('confirms deletion from the active saved tab without fetching a preview', asy
       ?.click(),
   );
   expect(fetchMock).not.toHaveBeenCalledWith(
-    '/api/v1/savedfilters/7/delete-preview',
+    '/api/savedfilters/7/delete-preview',
     expect.anything(),
   );
   expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
@@ -409,7 +409,7 @@ it('confirms deletion from the active saved tab without fetching a preview', asy
   );
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/savedfilters/7',
+      '/api/savedfilters/7',
       expect.objectContaining({ method: 'DELETE' }),
     ),
   );
@@ -423,7 +423,7 @@ it('applies repeated URL criteria to the blocks API', async () => {
     '/scopes/12/blocks?block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
   );
   expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/infras/4/blocks?page=1&size=50&sort=name&scope=12&block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
+    '/api/infras/4/blocks?page=1&size=50&sort=name&scope=12&block_template__in=5&block_template__in=8&values__region=eu&values__region=us',
     expect.anything(),
   );
 });
@@ -431,7 +431,7 @@ it('applies repeated URL criteria to the blocks API', async () => {
 it('switches the block detail dialog between the block, outputs, and changelog', async () => {
   const base = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation((path: string, init?: RequestInit) =>
-    path === '/api/v1/blocks/9'
+    path === '/api/blocks/9'
       ? Promise.resolve(
           response({
             id: 9,
@@ -468,7 +468,7 @@ it('switches the block detail dialog between the block, outputs, and changelog',
   expect(form.hidden).toBe(true);
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
+      '/api/scopes/12/auditentries?page=1&size=25&sort=-created_at&object=block%3A9',
       expect.anything(),
     ),
   );

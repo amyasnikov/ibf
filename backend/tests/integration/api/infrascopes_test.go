@@ -44,7 +44,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeHappyPath() {
 		Deduplicator: "prd",
 		GrantedToID:  &s.consumerTeamID,
 	}
-	resp := s.http.postJSON("/api/v1/scopes", body)
+	resp := s.http.postJSON("/api/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusCreated, resp.StatusCode)
@@ -70,7 +70,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeWithoutGrant() {
 		"name":         "prod",
 		"deduplicator": "prd",
 	}
-	resp := s.http.postJSON("/api/v1/scopes", body)
+	resp := s.http.postJSON("/api/scopes", body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
@@ -90,7 +90,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeWithDefaultProvider() {
 		Deduplicator:      "prd",
 		DefaultProviderID: &providerID,
 	}
-	resp := s.http.postJSON("/api/v1/scopes", body)
+	resp := s.http.postJSON("/api/scopes", body)
 	defer resp.Body.Close()
 	s.Equal(http.StatusCreated, resp.StatusCode)
 
@@ -108,7 +108,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeValidationFailed() {
 		Name:         "prod",
 		Deduplicator: "toolong",
 	}
-	resp := s.http.postJSON("/api/v1/scopes", body)
+	resp := s.http.postJSON("/api/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -122,7 +122,7 @@ func (s *InfraScopeAPISuite) TestCreateScopeRejectsInvalidGrant() {
 		"deduplicator": "prd",
 		"granted_to":   0,
 	}
-	resp := s.http.postJSON("/api/v1/scopes", body)
+	resp := s.http.postJSON("/api/scopes", body)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -132,7 +132,7 @@ func (s *InfraScopeAPISuite) TestPatchScopeClearsGrant() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", &s.consumerTeamID)
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/scopes/%d", id), map[string]any{
 		"granted_to": nil,
 	})
 	defer resp.Body.Close()
@@ -148,7 +148,7 @@ func (s *InfraScopeAPISuite) TestPatchScopeDefaultProvider() {
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 	providerID := s.createProvider(s.infraID, "aws-main")
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/scopes/%d", id), map[string]any{
 		"default_provider": providerID,
 	})
 	defer resp.Body.Close()
@@ -163,7 +163,7 @@ func (s *InfraScopeAPISuite) TestPatchScopeRejectsInvalidGrant() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), map[string]any{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/scopes/%d", id), map[string]any{
 		"granted_to": 0,
 	})
 	defer resp.Body.Close()
@@ -176,7 +176,7 @@ func (s *InfraScopeAPISuite) TestPatchScopeHappyPath() {
 
 	name := "dev"
 	deduplicator := "dev"
-	resp := s.http.patchJSON(fmt.Sprintf("/api/v1/scopes/%d", id), scopeUpdateRequest{
+	resp := s.http.patchJSON(fmt.Sprintf("/api/scopes/%d", id), scopeUpdateRequest{
 		Name:         &name,
 		Deduplicator: &deduplicator,
 		GrantedToID:  &s.consumerTeamID,
@@ -238,7 +238,7 @@ func (s *InfraScopeAPISuite) TestListScopesMine() {
 }
 
 func (s *InfraScopeAPISuite) TestListScopesMineRejectsInvalidBoolean() {
-	resp := s.http.get("/api/v1/scopes?mine=invalid")
+	resp := s.http.get("/api/scopes?mine=invalid")
 	defer resp.Body.Close()
 	s.Equal(http.StatusBadRequest, resp.StatusCode)
 	s.assertScopeError(resp, "malformed")
@@ -248,11 +248,11 @@ func (s *InfraScopeAPISuite) TestDeleteScopeHappyPath() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.delete(fmt.Sprintf("/api/v1/scopes/%d", id))
+	resp := s.http.delete(fmt.Sprintf("/api/scopes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusNoContent, resp.StatusCode)
 
-	check := s.http.get(fmt.Sprintf("/api/v1/scopes/%d", id))
+	check := s.http.get(fmt.Sprintf("/api/scopes/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
 }
@@ -261,7 +261,7 @@ func (s *InfraScopeAPISuite) TestCalcDiffRejectsInvalidBlockIDs() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/calcdiff", id), map[string]any{
+	resp := s.http.postJSON(fmt.Sprintf("/api/scopes/%d/calcdiff", id), map[string]any{
 		"block_ids": []int64{0},
 	})
 	defer resp.Body.Close()
@@ -274,7 +274,7 @@ func (s *InfraScopeAPISuite) TestApplyPlannedRequiresPlanJobID() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/applyplanned", id), map[string]any{})
+	resp := s.http.postJSON(fmt.Sprintf("/api/scopes/%d/applyplanned", id), map[string]any{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -285,7 +285,7 @@ func (s *InfraScopeAPISuite) TestCalcImportRequiresBlockIDs() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/calcimport", id), map[string]any{})
+	resp := s.http.postJSON(fmt.Sprintf("/api/scopes/%d/calcimport", id), map[string]any{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -296,7 +296,7 @@ func (s *InfraScopeAPISuite) TestDoImportRequiresResources() {
 	ctx := context.Background()
 	id := s.createScopeViaRepo(ctx, s.infraID, "prod", "prd", nil)
 
-	resp := s.http.postJSON(fmt.Sprintf("/api/v1/scopes/%d/doimport", id), map[string]any{})
+	resp := s.http.postJSON(fmt.Sprintf("/api/scopes/%d/doimport", id), map[string]any{})
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
@@ -336,7 +336,7 @@ type scopeResponse struct {
 }
 
 func (s *InfraScopeAPISuite) fetchScope(id int64) scopeResponse {
-	resp := s.http.get(fmt.Sprintf("/api/v1/scopes/%d", id))
+	resp := s.http.get(fmt.Sprintf("/api/scopes/%d", id))
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -346,7 +346,7 @@ func (s *InfraScopeAPISuite) fetchScope(id int64) scopeResponse {
 }
 
 func (s *InfraScopeAPISuite) fetchScopesQuery(q url.Values) listResponse[scopeResponse] {
-	resp := s.http.get("/api/v1/scopes?" + q.Encode())
+	resp := s.http.get("/api/scopes?" + q.Encode())
 	defer resp.Body.Close()
 	s.Equal(http.StatusOK, resp.StatusCode)
 
