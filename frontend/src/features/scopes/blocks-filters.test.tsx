@@ -428,12 +428,17 @@ it('applies repeated URL criteria to the blocks API', async () => {
   );
 });
 
-it('switches the block detail dialog between the block and its changelog', async () => {
+it('switches the block detail dialog between the block, outputs, and changelog', async () => {
   const base = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation((path: string, init?: RequestInit) =>
     path === '/api/v1/blocks/9'
       ? Promise.resolve(
-          response({ id: 9, name: 'vm', block_template: { id: 5 } }),
+          response({
+            id: 9,
+            name: 'vm',
+            block_template: { id: 5 },
+            outputs: { vm_id: 'i-123' },
+          }),
         )
       : base(path, init),
   );
@@ -446,8 +451,20 @@ it('switches the block detail dialog between the block and its changelog', async
   const form = document.querySelector<HTMLFormElement>('dialog form')!;
   expect(tab('block')?.getAttribute('aria-selected')).toBe('true');
   expect(form.hidden).toBe(false);
+  expect(
+    [...document.querySelectorAll('dialog [role="tab"]')].map(
+      (item) => item.textContent,
+    ),
+  ).toEqual(['block', 'outputs', 'changelog']);
+
+  await act(async () => tab('outputs')!.click());
+  expect(form.hidden).toBe(true);
+  expect(document.querySelector('#block-outputs-panel')?.textContent).toContain(
+    'vm_id: i-123',
+  );
 
   await act(async () => tab('changelog')!.click());
+  expect(document.querySelector('#block-outputs-panel')).toBeNull();
   expect(form.hidden).toBe(true);
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(

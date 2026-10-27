@@ -24,6 +24,7 @@ import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { FilterDialog } from '../../components/filter-dialog';
 import { SavedFilterTabs } from '../../components/saved-filter-tabs';
+import { StructuredEditor } from '../../components/structured-editor';
 import { EntityRefLink } from '../../components/entity-link';
 import {
   ENTITY_PICKER_PAGE_SIZE,
@@ -772,7 +773,7 @@ function BlockFormDialog({
 }) {
   const queryClient = useQueryClient();
   const [readOnly, setReadOnly] = useState(initialReadOnly);
-  const [tab, setTab] = useState<'block' | 'changelog'>('block');
+  const [tab, setTab] = useState<'block' | 'outputs' | 'changelog'>('block');
   const [templateId, setTemplateId] = useState<number | undefined>(
     block?.block_template?.id,
   );
@@ -859,7 +860,7 @@ function BlockFormDialog({
           className="flex gap-1 border-b border-slate-200 px-5"
           role="tablist"
         >
-          {(['block', 'changelog'] as const).map((item) => (
+          {(['block', 'outputs', 'changelog'] as const).map((item) => (
             <button
               aria-controls={`block-${item}-panel`}
               aria-selected={tab === item}
@@ -877,6 +878,39 @@ function BlockFormDialog({
               {item}
             </button>
           ))}
+        </div>
+      ) : null}
+      {block?.id && tab === 'outputs' ? (
+        <div
+          aria-labelledby="block-outputs-tab"
+          id="block-outputs-panel"
+          role="tabpanel"
+        >
+          <div className="max-h-[70vh] overflow-y-auto p-5">
+            {Object.keys(block.outputs ?? {}).length > 0 ? (
+              <StructuredEditor
+                disabled
+                hideLabel
+                label="Block outputs"
+                onChange={() => undefined}
+                value={block.outputs}
+              />
+            ) : (
+              <p className="text-sm text-slate-600">
+                No outputs yet. They appear after a successful apply of this
+                Block.
+              </p>
+            )}
+          </div>
+          <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+            <button
+              className="icn-button-secondary"
+              onClick={onClose}
+              type="button"
+            >
+              Close
+            </button>
+          </footer>
         </div>
       ) : null}
       {block?.id && tab === 'changelog' ? (

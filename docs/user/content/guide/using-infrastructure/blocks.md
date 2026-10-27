@@ -51,7 +51,7 @@ to clear a secret explicitly. Fields that are not declared by the template are d
 A block's outputs are the values its Terraform module declares with `output`, such as resource IDs or endpoints.
 Infrabuf records them after each successful apply that covers the block, replacing the previous set. Calculating a
 diff does not change them. A block that has never been applied has no outputs. Outputs are read-only, and outputs
-the module marks `sensitive` are not recorded.
+the module marks `sensitive` are not recorded. The block dialog's Outputs tab shows them as YAML or JSON.
 
 ## Dependencies
 

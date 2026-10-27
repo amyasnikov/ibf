@@ -1051,7 +1051,10 @@ API: `GET /api/v1/teams/:teamId/auditentries?context_infra=:infraId`, where the 
 
 ### Block Changelog
 
-The block detail dialog has Block and Changelog tabs; the dialog for a new block has no tabs.
+The block detail dialog has Block, Outputs, and Changelog tabs; the dialog for a new block has no tabs.
+
+The Outputs tab shows the block's read-only `outputs` in a YAML/JSON viewer. A block with no outputs shows an empty
+state saying that outputs appear after a successful apply.
 
 API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
 
@@ -1064,7 +1067,7 @@ API: `GET /api/v1/scopes/:id/auditentries?object=block:<id>`
   view. An opened entry likewise keeps its "Back to changelog" bar in view.
 - Selecting an entry ID shows its diff inside the tab with a "Back to changelog" button that returns to the
   same list view. The user never leaves the dialog.
-- The Block tab's form stays mounted while the Changelog tab is shown, so unsaved edits are kept.
+- The Block tab's form stays mounted while the Outputs or Changelog tab is shown, so unsaved edits are kept.
 
 ### Audit Entry Detail
 
