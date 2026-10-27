@@ -223,6 +223,34 @@ func (s *BlockRepositorySuite) TestBulkUpdate() {
 	})
 }
 
+func (s *BlockRepositorySuite) TestBulkUpdateOutputs() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.BlockRepository) {
+		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{"region": "us"}))
+		s.Require().NoError(err)
+
+		got, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(map[string]any{}, got.Obj.Outputs)
+
+		err = repo.BulkUpdate(
+			ctx,
+			[]domblock.Block{{
+				ID:      created.Obj.ID,
+				Outputs: map[string]any{"id": "vpc-1", "port": json.Number("443")},
+			}},
+			repository.BlockFieldOutputs,
+		)
+		s.Require().NoError(err)
+
+		got, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal(map[string]any{"id": "vpc-1", "port": json.Number("443")}, got.Obj.Outputs)
+		s.Equal(map[string]any{"region": "us"}, got.Obj.Values)
+	})
+}
+
 func (s *BlockRepositorySuite) TestBulkUpdateNoFieldsNoop() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {

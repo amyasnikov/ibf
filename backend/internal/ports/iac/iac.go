@@ -27,6 +27,9 @@ type Diff struct {
 	DirtyBlocks mapset.Set[int64] // IDs of blocks that have diff
 }
 
+// BlockOutputs maps a block ID to that block's module outputs (output name -> value).
+type BlockOutputs map[int64]map[string]any
+
 type ResourceRef struct {
 	Block    string `json:"block"`
 	Resource string `json:"resource"`
@@ -46,7 +49,13 @@ type ImportResult struct {
 type IaCAdapter interface {
 	GetDiff(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) (Diff, error)
 	GetImportResources(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64) ([]ResourceRef, error)
-	ApplyVerified(ctx context.Context, scope *infra.FullInfraScope, blockIDs []int64, expectedDigest []byte) error
+	// ApplyVerified returns the complete outputs of the applied blocks (all scope blocks when blockIDs is nil).
+	ApplyVerified(
+		ctx context.Context,
+		scope *infra.FullInfraScope,
+		blockIDs []int64,
+		expectedDigest []byte,
+	) (BlockOutputs, error)
 	Import(ctx context.Context, scope *infra.FullInfraScope, resources []ImportResource) ([]ImportResult, error)
 	FillProviderSchema(ctx context.Context, providerType *provider.ProviderType) error
 }

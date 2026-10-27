@@ -395,6 +395,60 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 	assert.True(t, fullDiff.DirtyBlocks.Equal(mapset.NewSet[int64](2)))
 }
 
+func TestTerraformAdapterApplyVerifiedReturnsBlockOutputs(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeOutputsTerraformModule(t, filepath.Join(moduleRoot, "first"))
+	writeOutputsTerraformModule(t, filepath.Join(moduleRoot, "second"))
+
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(
+		tfPath,
+		nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}),
+	)
+	require.NoError(t, err)
+	mainProvider := terraformProvider(10, "main-provider", builtinProviderType())
+	ctx := context.Background()
+
+	initial := fullScopeWithSimpleBlocks(
+		moduleSource,
+		mainProvider,
+		[]namedValue{{name: "first"}, {name: "second"}},
+		nil,
+	)
+	diff, err := adapter.GetDiff(ctx, &initial, nil)
+	require.NoError(t, err)
+	assert.Contains(t, diff.Text, "Block outputs will be updated.")
+	assert.NotContains(t, diff.Text, "b_1 =")
+
+	outputs, err := adapter.ApplyVerified(ctx, &initial, nil, diff.Digest)
+	require.NoError(t, err)
+	require.Len(t, outputs, 2)
+	assert.Equal(t, "first", outputs[1]["name"])
+	assert.NotEmpty(t, outputs[1]["id"])
+	assert.NotContains(t, outputs[1], "secret")
+	assert.Equal(t, "second", outputs[2]["name"])
+
+	changed := fullScopeWithSimpleBlocks(
+		moduleSource,
+		mainProvider,
+		[]namedValue{{name: "first"}, {name: "second", input: "second-changed"}},
+		initial.State,
+	)
+	diff, err = adapter.GetDiff(ctx, &changed, []int64{2})
+	require.NoError(t, err)
+	outputs, err = adapter.ApplyVerified(ctx, &changed, []int64{2}, diff.Digest)
+	require.NoError(t, err)
+	require.Len(t, outputs, 1)
+	assert.Equal(t, "second-changed", outputs[2]["name"])
+
+	diff, err = adapter.GetDiff(ctx, &changed, nil)
+	require.NoError(t, err)
+	assert.False(t, diff.HasDiff)
+	assert.Contains(t, diff.Text, "No changes")
+}
+
 func TestTerraformAdapterPassesContextToModule(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleRoot := t.TempDir()
@@ -550,6 +604,40 @@ resource "terraform_data" "item" {
 
 output "id" {
   value = terraform_data.item.id
+}
+`), 0o600))
+}
+
+func writeOutputsTerraformModule(t *testing.T, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`terraform {
+  required_providers {
+    terraform = {
+      source = "terraform.io/builtin/terraform"
+    }
+  }
+}
+
+variable "name" {
+  type = string
+}
+
+resource "terraform_data" "item" {
+  input = var.name
+}
+
+output "id" {
+  value = terraform_data.item.id
+}
+
+output "name" {
+  value = terraform_data.item.output
+}
+
+output "secret" {
+  value     = "secret-${var.name}"
+  sensitive = true
 }
 `), 0o600))
 }

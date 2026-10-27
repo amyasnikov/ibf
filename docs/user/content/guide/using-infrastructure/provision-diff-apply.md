@@ -26,6 +26,9 @@ Check additions, updates, replacements, and removals. A replacement can destroy 
 its successor; do not judge the plan solely by its count of additions. Check provider destinations and dependency
 changes as well as the values you edited.
 
+When block output values would change, the diff shows "Block outputs will be updated." instead of listing them.
+Such a plan can be applied even if no resources change, to record the new [outputs](../blocks/#outputs).
+
 If there are no changes, there is nothing to apply. If the result is wrong, close the dialog, change the blocks or
 ask the owner to fix the shared configuration, and calculate another diff.
 

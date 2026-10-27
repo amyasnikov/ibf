@@ -28,6 +28,7 @@ type Block struct {
 	Template     BlockTemplate
 	Scope        ScopeLink
 	Values       map[string]any
+	Outputs      map[string]any // module outputs from the last successful apply; written by the system only
 	Status       BlockStatus
 	OwnerManaged bool
 }

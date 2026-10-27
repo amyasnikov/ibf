@@ -209,24 +209,36 @@ func (a *TerraformAdapter) ApplyVerified(
 	scope *infra.FullInfraScope,
 	blockIDs []int64,
 	expectedDigest []byte,
-) error {
+) (portsiac.BlockOutputs, error) {
 	if blockIDs != nil && len(blockIDs) == 0 {
-		return nil
+		return portsiac.BlockOutputs{}, nil
 	}
 	targets, err := terraformTargets(scope, blockIDs)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
-		diff, planPath, _, err := a.plan(ctx, tf, scope, targets)
+	var outputs portsiac.BlockOutputs
+	if err := a.withScopeProject(ctx, scope, func(tf *tfexec.Terraform) error {
+		diff, planPath, plan, err := a.plan(ctx, tf, scope, targets)
 		if err != nil {
 			return err
 		}
 		if !bytes.Equal(diff.Digest, expectedDigest) {
 			return portsiac.ErrPlanDigestMismatch
 		}
-		return applyTerraform(ctx, tf, tfexec.DirOrPlan(planPath))
-	})
+		if err := applyTerraform(ctx, tf, tfexec.DirOrPlan(planPath)); err != nil {
+			return err
+		}
+		raw, err := tf.Output(ctx)
+		if err != nil {
+			return fmt.Errorf("terraform output: %w", err)
+		}
+		outputs, err = blockOutputs(scope, blockIDs, plan, raw)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return outputs, nil
 }
 
 func (a *TerraformAdapter) Import(
@@ -291,7 +303,7 @@ func (a *TerraformAdapter) plan(
 	return portsiac.Diff{
 		Format:      portsiac.DiffFormatTFPlan,
 		HasDiff:     hasDiff,
-		Text:        text,
+		Text:        hideOutputChanges(text),
 		Digest:      digest,
 		DirtyBlocks: dirtyBlockIDs(scope, plan),
 	}, planPath, plan, nil

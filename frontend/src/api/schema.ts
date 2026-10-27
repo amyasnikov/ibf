@@ -4251,6 +4251,9 @@ export interface components {
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             name?: string;
+            outputs?: {
+                [key: string]: unknown;
+            };
             owner_managed?: boolean;
             scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];

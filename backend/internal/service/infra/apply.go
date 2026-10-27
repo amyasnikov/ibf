@@ -47,10 +47,12 @@ func (s *ApplyService) ApplyPlanned(
 		scopeID,
 		func(scope domaininfra.FullInfraScope) error {
 			stateBefore := bytes.Clone(scope.State)
+			var outputs portsiac.BlockOutputs
 			err := s.withAdapter(
 				scope.Infra,
-				func(adapter portsiac.IaCAdapter) error {
-					return adapter.ApplyVerified(ctx, &scope, blockIDs, digest)
+				func(adapter portsiac.IaCAdapter) (e error) {
+					outputs, e = adapter.ApplyVerified(ctx, &scope, blockIDs, digest)
+					return e
 				},
 			)
 			if err != nil {
@@ -59,12 +61,11 @@ func (s *ApplyService) ApplyPlanned(
 				}
 				return errors.Join(err, s.persistState(ctx, scope))
 			}
-			_, err = s.refreshDiff(ctx, scope, nil)
-			if err != nil {
-				// if refreshDiff fails (e.g. due to iac error), we at least try to save the state
-				return errors.Join(err, s.persistState(ctx, scope))
+			if err := s.persistApplied(ctx, scope, outputs); err != nil {
+				return err
 			}
-			return nil
+			_, err = s.refreshDiff(ctx, scope, nil)
+			return err
 		},
 	)
 }
@@ -185,6 +186,33 @@ func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullI
 			scope.InfraScope,
 			repository.InfraScopeFieldState,
 		)
+	})
+}
+
+// persistApplied saves the state and the applied blocks' outputs together.
+func (s *ApplyService) persistApplied(
+	ctx context.Context,
+	scope domaininfra.FullInfraScope,
+	outputs portsiac.BlockOutputs,
+) error {
+	blocks := make([]domainblock.Block, 0, len(outputs))
+	for blockID, blockOutputs := range outputs {
+		block, err := scope.ResolveBlock(blockID)
+		if err != nil {
+			return err
+		}
+		block.Outputs = blockOutputs
+		blocks = append(blocks, block)
+	}
+	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		if err := uow.InfraScopeRepo().Update(
+			ctx,
+			scope.InfraScope,
+			repository.InfraScopeFieldState,
+		); err != nil {
+			return err
+		}
+		return uow.BlockRepo().BulkUpdate(ctx, blocks, repository.BlockFieldOutputs)
 	})
 }
 

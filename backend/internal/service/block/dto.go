@@ -207,6 +207,7 @@ type Block struct {
 	BlockBrief
 	Values         map[string]any `json:"values"`
 	DefinedSecrets []string       `json:"defined_secrets"`
+	Outputs        map[string]any `json:"outputs"`
 }
 
 func unmarshalBlockValues(data []byte) (map[string]any, error) {

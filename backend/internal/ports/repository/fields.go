@@ -65,9 +65,10 @@ var (
 	BlockTemplateFieldIaCDataSource       BlockTemplateField = "iac_data_source_id"
 	BlockTemplateFieldIaCPath             BlockTemplateField = "iac_path"
 
-	BlockFieldName   BlockField = "name"
-	BlockFieldValues BlockField = "values"
-	BlockFieldStatus BlockField = "status"
+	BlockFieldName    BlockField = "name"
+	BlockFieldValues  BlockField = "values"
+	BlockFieldStatus  BlockField = "status"
+	BlockFieldOutputs BlockField = "outputs"
 )
 
 var AllUserUpdateFields []UserField = []UserField{

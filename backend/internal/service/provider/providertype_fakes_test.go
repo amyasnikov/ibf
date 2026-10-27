@@ -437,7 +437,7 @@ func (f fakeTerraformProviderSchemaFiller) ApplyVerified(
 	*domaininfra.FullInfraScope,
 	[]int64,
 	[]byte,
-) error {
+) (portsiac.BlockOutputs, error) {
 	panic("ApplyVerified not implemented")
 }
 

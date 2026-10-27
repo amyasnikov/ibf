@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -83,6 +84,100 @@ func TestRenderTerraformModuleResolvesDefaultsFromNullValues(t *testing.T) {
 	data, err := json.Marshal(module)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"source":"./database","region":"eu-central-1","replicas":2,"enabled":true}`, string(data))
+}
+
+func TestRenderTerraformConfigExportsBlockOutputs(t *testing.T) {
+	t.Parallel()
+
+	blk := domblock.Block{ID: 42, Name: "vpc_main"}
+	scope := infra.NewFullInfraScope(infra.InfraScope{}, []domblock.Block{blk}, nil)
+	cfg, err := renderTerraformConfig(&scope, map[terraformModuleKey]string{
+		newTerraformModuleKey(blk.Template.Module): "/modules/vpc",
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]map[string]any{
+		"b_42": {"value": "${module.vpc_main}", "sensitive": true},
+	}, cfg.Output)
+}
+
+func TestHideOutputChanges(t *testing.T) {
+	t.Parallel()
+
+	note := "Changes to Outputs:\n  Block outputs will be updated.\n"
+	tests := map[string]struct {
+		text string
+		want string
+	}{
+		"middle": {
+			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n  ~ b_2 = (sensitive value)\n\n" +
+				"You can apply this plan.\n",
+			want: "Plan: 1 to add.\n\n" + note + "\nYou can apply this plan.\n",
+		},
+		"end": {
+			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n",
+			want: "Plan: 1 to add.\n\n" + note,
+		},
+		"multi-line value": {
+			text: "Changes to Outputs:\n  ~ b_1 = {\n      - id = \"a\"\n    }\n\nDone.\n",
+			want: note + "\nDone.\n",
+		},
+		"missing": {
+			text: "No changes. Your infrastructure matches the configuration.\n",
+			want: "No changes. Your infrastructure matches the configuration.\n",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, hideOutputChanges(tt.text))
+		})
+	}
+}
+
+func TestBlockOutputs(t *testing.T) {
+	t.Parallel()
+
+	scope := infra.NewFullInfraScope(infra.InfraScope{}, []domblock.Block{
+		{ID: 1, Name: "first"},
+		{ID: 2, Name: "second"},
+		{ID: 3, Name: "third"},
+	}, nil)
+	plan := &tfjson.Plan{Config: &tfjson.Config{RootModule: &tfjson.ConfigModule{
+		ModuleCalls: map[string]*tfjson.ModuleCall{
+			"first": {Module: &tfjson.ConfigModule{Outputs: map[string]*tfjson.ConfigOutput{
+				"id":       {},
+				"password": {Sensitive: true},
+			}}},
+		},
+	}}}
+	raw := map[string]tfexec.OutputMeta{
+		"b_1": {Sensitive: true, Value: json.RawMessage(`{"id":"abc","password":"secret","port":12345678901234567}`)},
+		"b_2": {Sensitive: true, Value: json.RawMessage(`{"name":"second"}`)},
+	}
+
+	t.Run("selected blocks", func(t *testing.T) {
+		t.Parallel()
+		got, err := blockOutputs(&scope, []int64{1}, plan, raw)
+		require.NoError(t, err)
+		assert.Equal(t, portsiac.BlockOutputs{
+			1: {"id": "abc", "port": json.Number("12345678901234567")},
+		}, got)
+	})
+	t.Run("all blocks skip missing outputs", func(t *testing.T) {
+		t.Parallel()
+		got, err := blockOutputs(&scope, nil, plan, raw)
+		require.NoError(t, err)
+		assert.Equal(t, portsiac.BlockOutputs{
+			1: {"id": "abc", "port": json.Number("12345678901234567")},
+			2: {"name": "second"},
+		}, got)
+	})
+	t.Run("unknown block", func(t *testing.T) {
+		t.Parallel()
+		_, err := blockOutputs(&scope, []int64{99}, plan, raw)
+		require.Error(t, err)
+	})
 }
 
 func TestRenderTerraformModulePassesContextField(t *testing.T) {
