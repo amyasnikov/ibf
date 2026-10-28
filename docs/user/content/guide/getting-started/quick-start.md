@@ -17,6 +17,7 @@ You need:
 
 - A running Infrabuf instance and a superuser account for the initial setup.
 - Docker.
+- `nslookup` on the host.
 - Terraform installed at a known absolute path.
 - Network access to the Terraform registry for `hashicorp/dns` version `3.6.2`, and to pull the
   `internetsystemsconsortium/bind9:9.20` image.
@@ -105,14 +106,18 @@ Sign in as the superuser and open **Teams** in the administration navigation.
 3. Create another team with **Short name** `app` and **Full name** `Application team`.
    Leave **Allow creating infra** disabled for this team.
 4. Add your account to `app` too, so the consumer scope appears in your home view.
-
-A superuser bypasses team permission checks. To try the consumer restrictions, create a regular user in **Users**,
-add it only to `app`, and sign in as that user when you add a block.
+5. Open **Users** and choose **Create user**. Set **Username** to `appuser`, enter an email and password,
+   and leave **Superuser** disabled.
+6. Return to the `app` team's detail page and use **Add member** to add the new user.
 
 ## Create the infrastructure
 
-An **infrastructure** (infra) groups providers, block templates, and scopes under one owner team. It also defines
-how Infrabuf runs Terraform. This infra will manage application DNS records.
+An **infra** object represents real infrastructure that its owner controls.
+An infra can be divided into **scopes**, each of which can be granted to a consumer team.
+The consumer team can then provision resources within its granted scope.
+
+{{< figure src="../../../images/quick-start-infrastructure.svg" width="400"
+    alt="DNS infra contains app and dba scopes with two DNS record blocks each, linked to App team and DBA team." >}}
 
 Open **Home → Provide**, then choose **Create Infra**.
 
@@ -122,13 +127,13 @@ Open **Home → Provide**, then choose **Create Infra**.
 | Name | `dns` |
 | Description | `Authoritative DNS for application records` |
 | Type | `Terraform` |
-| Executable | The absolute Terraform path from installation, such as `/usr/local/bin/terraform`. |
-| Deduplicator length | `3`. |
+| Executable | The absolute Terraform path from installation, such as:{{< br >}}`/usr/local/bin/terraform` |
+| Deduplicator length | `3` |
 
 ## Configure the DNS provider
 
-A **provider type** identifies a Terraform plugin and its version. A **provider** configures that plugin with the
-endpoint and credentials to use. Here, both describe how to connect to the DNS server.
+A **provider type** identifies a Terraform provider and its version. A **provider** is a configured instance with
+the endpoint and credentials to use. Here, these settings define how to connect to the DNS server.
 
 Open the infrastructure's **Provider Types** tab and choose **Create Provider Type**.
 
@@ -160,10 +165,16 @@ update:
     key_secret: "PASTE_THE_SECRET_HERE"
 ```
 
-## Add the module and validator to a data source
+> [!NOTE]
+> If Infrabuf runs in a separate Docker container, `127.0.0.1` points to that container, not the DNS server.
+> Use Docker Compose with a shared network and the DNS service name on port `53`, or use a reachable host interface
+> address such as `192.168.1.10` on port `5353`.
 
-A **data source** stores the files used by templates. A Local source stores files directly in Infrabuf; here it will
-hold a Terraform module (reusable code for creating a DNS record) and its JavaScript validator.
+## Create a data source and add the Terraform module
+
+Infrabuf uses Terraform under the hood, so it needs a module that defines how to create a DNS record.
+A **data source** stores the module files used by templates. We'll use a **Local** data source to store them directly
+in Infrabuf.
 
 Open **Data Sources** and choose **Create data source**:
 
@@ -203,30 +214,6 @@ resource "dns_a_record_set" "record" {
 The module fixes the zone to `example.com.` and removes `.example.com` from the supplied FQDN to get the record name.
 The template below restricts FQDNs to a single label under `example.com`, such as `checkout.example.com`.
 
-Choose **Create file** again. Set **Path** to `validators/dns-name.js` and paste this into **Initial contents**:
-
-```javascript
-function validate(block, context) {
-  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
-    values__fqdn: block.values.fqdn,
-    size: 2
-  });
-  if (!answer.ok) {
-    return "Cannot check DNS name availability: " + answer.data.detail;
-  }
-  var taken = answer.data.items.some(function (other) {
-    return other.iD !== block.iD;
-  });
-  if (taken) {
-    return "This FQDN is already used in this infrastructure";
-  }
-}
-```
-
-The validator searches all scopes in this infrastructure for the same `fqdn`. Omitting a `scope` filter makes the
-check span the whole infra. It skips the block being saved, so editing a block does not conflict with itself.
-It checks saved blocks only: it cannot see records created by hand, and concurrent saves can both pass the check.
-
 ## Create the block template
 
 A **block template** connects a module to the form consumers fill in and the validation rules for those inputs.
@@ -239,7 +226,6 @@ Return to the infrastructure's **Block Templates** tab and choose **Create Block
 | Name | `dns_record` |
 | IaC data source | `dns-modules` |
 | Module directory | `modules/dns-record` |
-| Use JavaScript validator | Enabled. Choose `dns-modules` and `validators/dns-name.js`. |
 
 Under **Form fields**, choose **Add field** and configure two fields:
 
@@ -266,6 +252,34 @@ For `addresses`, set the String item's **Regular expression** to:
 This checks each array item for four dot-separated numbers. It is a simple IPv4 format check; it does not enforce
 that each number is at most 255.
 
+Enable **Use JavaScript validator** to add some custom validation logic to the form.
+Choose `dns-modules` as **Validator data source**, then choose **Create file** under **Validator file**.
+Set **New file path** to `validators/dns-name.js` and paste this into **Validator code**:
+
+```javascript
+function validate(block, context) {
+  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
+    values__fqdn: block.values.fqdn,
+    size: 2
+  });
+  if (!answer.ok) {
+    return "Cannot check DNS name availability: " + answer.data.detail;
+  }
+  var taken = answer.data.items.some(function (other) {
+    return other.iD !== block.iD;
+  });
+  if (taken) {
+    return "This FQDN is already used in this infrastructure";
+  }
+}
+```
+
+Choose **Save file** to save the validator to the data source, then **Create template** to save the block template.
+
+The validator searches all scopes in this infrastructure for the same `fqdn`. Omitting a `scope` filter makes the
+check span the whole infra. It skips the block being saved, so editing a block does not conflict with itself.
+It checks saved blocks only: it cannot see records created by hand, and concurrent saves can both pass the check.
+
 ## Create and grant a scope
 
 A **scope** is a workspace for blocks, with its own Terraform state tracking the resources it manages. Granting it
@@ -289,21 +303,25 @@ infrastructure, provider, template, and scope configuration.
 
 A **block** is one configured instance of a template. Here, it describes one DNS name and its IPv4 addresses.
 
-Open **Home → Consume** and choose `apps` under `dns`. If you created a separate consumer account, sign in with it now.
+> [!NOTE]
+> To try the **consumer** experience, sign out and sign in as `appuser`. A superuser bypasses
+> team permission checks, so you can also continue with your current account.
+
+Open **Home → Consume** and choose `apps` under `dns`.
 
 On the scope's **Blocks** page, choose **Add Block**:
 
 - **Name:** `checkout`.
 - **Block Template:** `dns_record`.
 - **FQDN:** `checkout.example.com`.
-- **IPv4 addresses:** `10.20.0.5`, then choose **Add item** and enter `10.20.0.6`.
+- **IPv4 addresses:** `10.20.0.5`, `10.20.0.6`.
 
 Save the block. Its stored name is `checkout`.
 
 Next, add a second block named `checkout-legacy` with **FQDN** `checkout.example.com`. Saving it fails with
 "This FQDN is already used in this infrastructure". The same check applies to blocks in any other scope of this infra.
 
-A new block has status **New**. Saving it records the intended configuration. It does not create a DNS record.
+A new block has status **New**. Saving it records the intended configuration inside Infrabuf. It does not create a DNS record.
 
 ## Review the diff
 
@@ -317,7 +335,7 @@ this creation.
 ## Apply the reviewed changes
 
 An **apply** executes the reviewed changes against the real infrastructure. Type `apply` into the confirmation field,
-then choose **Apply plan**. Wait for the job to complete successfully.
+then press **Apply plan**. Wait for the job to complete successfully.
 
 Infrabuf calculates a fresh plan before applying and checks that it matches the reviewed changes. If it reports that
 infrastructure changed since the diff was calculated, choose **Calculate a new diff**, review the new plan, and
@@ -326,7 +344,7 @@ confirm again.
 After a successful apply, the block's status becomes **Applied**. Confirm the record on the DNS server:
 
 ```sh
-docker exec owner-dns dig @127.0.0.1 checkout.example.com A +short
+nslookup -port=5353 checkout.example.com 127.0.0.1
 ```
 
 The output lists `10.20.0.5` and `10.20.0.6`, in either order. Run **Diff & apply** again: there should be nothing to
@@ -336,7 +354,7 @@ apply.
 
 Edit the `checkout` block, remove `10.20.0.6` from **IPv4 addresses**, and save. The block becomes **Changed**.
 Calculate a new diff. The plan updates the existing record in place and removes one address. Apply it, then run the
-`dig` command again. Only `10.20.0.5` remains.
+`nslookup` command again. Only `10.20.0.5` remains.
 
 This is the normal consumer loop: **provision → diff → apply**. Provisioning records the intended configuration;
 applying changes the DNS server.
