@@ -52,7 +52,7 @@ func validDomainBlockWithParent(parentID int64) domblock.Block {
 	blk := validDomainBlock()
 	blk.Template.FormFields = []domblock.Field{
 		domblock.BlockField{
-			Name:            "parent",
+			Name: "parent", Mode: domblock.FieldModeOptional,
 			BlockTemplateID: 10,
 			BlockAccessor:   "outputs.id",
 		},
@@ -837,7 +837,7 @@ func TestBlockService_GetByIDAuthorizesAnyConsumerAndDeleteScopeConsumer(t *test
 	ctx := context.Background()
 	blk := validDomainBlock()
 	blk.Template.FormFields = append(blk.Template.FormFields, domblock.StringField{
-		Name:   "token",
+		Name: "token", Mode: domblock.FieldModeOptional,
 		Secret: true,
 	})
 	blk.Values["token"] = "secret"

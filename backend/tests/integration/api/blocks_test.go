@@ -175,8 +175,11 @@ func (s *BlockAPISuite) TestCreateBlockValidationFailed() {
 func (s *BlockAPISuite) TestGetBlockByID() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{
-		domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
-		domblock.StringField{BaseField: domblock.BaseField{Name: "token"}, Secret: true},
+		domblock.StringField{BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional}},
+		domblock.StringField{
+			BaseField: domblock.BaseField{Name: "token", Mode: domblock.FieldModeOptional},
+			Secret:    true,
+		},
 	})
 	id := s.createBlockViaRepo(ctx, "network", tmpl, map[string]any{"region": "eu", "token": "secret"})
 
@@ -219,12 +222,12 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 	secondProviderID := s.createProvider("google-main", secondProviderTypeID)
 	sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 		domblock.ProviderField{
-			BaseField:      domblock.BaseField{Name: "provider"},
+			BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
 			ProviderTypeID: s.providerTypeID,
 			ProviderAlias:  "aws",
 		},
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "parent"},
+			BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 			BlockTemplateID: firstTargetTemplate.ID,
 			BlockAccessor:   "outputs.id",
 		},

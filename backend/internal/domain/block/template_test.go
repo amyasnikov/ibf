@@ -23,7 +23,7 @@ func newValidTemplate(opts ...templateOption) BlockTemplate {
 		ID:   1,
 		Name: "network",
 		FormFields: []Field{
-			StringField{Name: "region"},
+			StringField{Name: "region", Mode: FieldModeOptional},
 		},
 		Module: IaCModule{Path: "modules/network"},
 	}
@@ -145,7 +145,7 @@ func TestBlockTemplateSnapshot(t *testing.T) {
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{
 		"name": "network",
-		"form_fields": [{"name": "region", "type": "string"}],
+		"form_fields": [{"name": "region", "type": "string", "mode": "optional"}],
 		"iac": {"data_source": {"id": 5, "name": "modules"}, "path": "modules/network"},
 		"validator": {"type": "javascript", "data_source": {"id": 2, "name": "validators"}, "path": "validate.js",
 			"user_context": null}
@@ -243,8 +243,8 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		{
 			name: "valid fields",
 			fields: []Field{
-				StringField{Name: "region"},
-				NumberField{Name: "count"},
+				StringField{Name: "region", Mode: FieldModeOptional},
+				NumberField{Name: "count", Mode: FieldModeOptional},
 			},
 		},
 		{
@@ -258,7 +258,7 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		},
 		{
 			name:   "field schema error",
-			fields: []Field{StringField{Name: "bad-name"}},
+			fields: []Field{StringField{Name: "bad-name", Mode: FieldModeOptional}},
 			wantErr: "BlockTemplate validation failed. form_fields: invalid schema. " +
 				`Schema Errors: $[?(@.name == "bad-name")]: name must start with an ASCII letter or underscore ` +
 				"and contain only ASCII letters, digits, and underscores.",
@@ -274,15 +274,15 @@ func TestBlockTemplateValidateFields(t *testing.T) {
 		{
 			name: "duplicate field names",
 			fields: []Field{
-				StringField{Name: "region"},
-				NumberField{Name: "region"},
+				StringField{Name: "region", Mode: FieldModeOptional},
+				NumberField{Name: "region", Mode: FieldModeOptional},
 			},
 			wantErr: "BlockTemplate validation failed. region: duplicate field name.",
 		},
 		{
 			name: "single context field",
 			fields: []Field{
-				StringField{Name: "region"},
+				StringField{Name: "region", Mode: FieldModeOptional},
 				ContextField{BaseField: BaseField{Name: "ctx"}},
 			},
 		},
@@ -383,14 +383,14 @@ func TestBlockTemplateGetRelationFields(t *testing.T) {
 	t.Parallel()
 
 	template := newValidTemplate(withTemplateFields(
-		StringField{Name: "region"},
+		StringField{Name: "region", Mode: FieldModeOptional},
 		ProviderField{
-			Name:           "aws",
+			Name: "aws", Mode: FieldModeOptional,
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
 		BlockField{
-			Name:            "vpc",
+			Name: "vpc", Mode: FieldModeOptional,
 			BlockTemplateID: 6,
 			BlockAccessor:   "outputs.id",
 		},

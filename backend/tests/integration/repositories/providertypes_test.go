@@ -241,7 +241,7 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 		s.insertBlockProviderRelation(providerBlockID, providerID)
 		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: providerBlockTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -257,7 +257,7 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 		)
 		templateDependent := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: template.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -294,7 +294,7 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 		s.insertBlockProviderRelation(providerBlockID, providerID)
 		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: providerBlockTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -310,7 +310,7 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 		)
 		templateDependent := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: template.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -485,7 +485,7 @@ func (s *ProviderTypeRepositorySuite) newBlockTemplate(
 func (s *ProviderTypeRepositorySuite) newProviderTypeRelationFields(providerTypeID int64) []domblock.Field {
 	return []domblock.Field{
 		domblock.ProviderField{
-			BaseField:      domblock.BaseField{Name: "provider"},
+			BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
 			ProviderTypeID: providerTypeID,
 			ProviderAlias:  "aws",
 		},

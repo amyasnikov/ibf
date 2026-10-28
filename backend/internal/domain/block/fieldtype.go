@@ -202,6 +202,16 @@ func (f BaseField) withNameAndMode(name string, mode FieldMode) BaseField {
 	return f
 }
 
+func (f BaseField) validateNameAndMode() error {
+	if err := f.validateName(); err != nil {
+		return err
+	}
+	if !f.Mode.IsValid() {
+		return f.schemaFieldError("mode must be one of: required, optional, internal")
+	}
+	return nil
+}
+
 func (f BaseField) validateName() error {
 	if f.Name == "" {
 		return meta.NewSchemaError("name is required for a field")
@@ -268,7 +278,7 @@ func (f StringField) MarshalJSON() ([]byte, error) {
 }
 
 func (f StringField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if err := f.validateInternal(); err != nil {
@@ -407,7 +417,7 @@ func (f NumberField) MarshalJSON() ([]byte, error) {
 }
 
 func (f NumberField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if err := f.validateInternal(); err != nil {
@@ -510,7 +520,7 @@ func (f BooleanField) MarshalJSON() ([]byte, error) {
 }
 
 func (f BooleanField) Validate() error {
-	return f.validateName()
+	return f.validateNameAndMode()
 }
 
 func (f BooleanField) ValidateValue(value any) (any, error) {
@@ -582,7 +592,7 @@ func (f ProviderField) validateProviderAlias() error {
 }
 
 func (f ProviderField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if f.ProviderTypeID <= 0 {
@@ -658,7 +668,7 @@ func (f BlockField) validateBlockAccessor() error {
 }
 
 func (f BlockField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if f.BlockTemplateID <= 0 {
@@ -808,7 +818,7 @@ func (f ObjectField) MarshalJSON() ([]byte, error) {
 }
 
 func (f ObjectField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if len(f.Schema) == 0 {
@@ -891,7 +901,7 @@ func (f ArrayField) MarshalJSON() ([]byte, error) {
 }
 
 func (f ArrayField) Validate() error {
-	if err := f.validateName(); err != nil {
+	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
 	if f.Schema == nil {

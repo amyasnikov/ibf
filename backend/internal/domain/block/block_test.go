@@ -144,8 +144,8 @@ func TestBlockGetSafeValues(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
-			StringField{Name: "token", Secret: true},
+			StringField{Name: "region", Mode: FieldModeOptional},
+			StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
 		))),
 		withBlockValues(map[string]any{"region": "eu-central-1", "token": "secret"}),
 	)
@@ -158,7 +158,7 @@ func TestBlockValidateSkipsContextFieldValues(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
+			StringField{Name: "region", Mode: FieldModeOptional},
 			ContextField{BaseField: BaseField{Name: "ctx"}},
 		))),
 		withBlockValues(map[string]any{"region": "eu-central-1"}),
@@ -175,7 +175,7 @@ func TestBlockGetModuleFieldsComputesContext(t *testing.T) {
 		withBlockName("database"),
 		withBlockScope(ScopeLink{ID: 1, Name: "prod", Deduplicator: "abc"}),
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
+			StringField{Name: "region", Mode: FieldModeOptional},
 			ContextField{BaseField: BaseField{Name: "ctx"}},
 		))),
 		withBlockValues(map[string]any{"region": "eu-central-1"}),
@@ -198,8 +198,8 @@ func TestBlockSnapshot(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
-			StringField{Name: "token", Secret: true},
+			StringField{Name: "region", Mode: FieldModeOptional},
+			StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
 		))),
 		withBlockValues(map[string]any{"region": "eu-central-1", "token": "secret"}),
 	)
@@ -225,10 +225,10 @@ func TestBlockGetDefinedSecrets(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "z_secret", Secret: true},
-			StringField{Name: "a_secret", Secret: true},
-			StringField{Name: "unset_secret", Secret: true},
-			StringField{Name: "public"},
+			StringField{Name: "z_secret", Mode: FieldModeOptional, Secret: true},
+			StringField{Name: "a_secret", Mode: FieldModeOptional, Secret: true},
+			StringField{Name: "unset_secret", Mode: FieldModeOptional, Secret: true},
+			StringField{Name: "public", Mode: FieldModeOptional},
 		))),
 		withBlockValues(map[string]any{
 			"z_secret":     "",
@@ -246,8 +246,8 @@ func TestBlockUpdateValuesPreservesOmittedSecret(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
-			StringField{Name: "token", Secret: true},
+			StringField{Name: "region", Mode: FieldModeOptional},
+			StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
 		))),
 		withBlockValues(map[string]any{"region": "old", "token": "secret"}),
 	)
@@ -263,7 +263,7 @@ func TestBlockUpdateValuesAllowsExplicitSecretReplacement(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "token", Secret: true},
+			StringField{Name: "token", Mode: FieldModeOptional, Secret: true},
 		))),
 		withBlockValues(map[string]any{"token": "old"}),
 	)
@@ -279,7 +279,7 @@ func TestBlockUpdateValuesComparesCompositeValues(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			ObjectField{Name: "config"},
+			ObjectField{Name: "config", Mode: FieldModeOptional},
 		))),
 		withBlockValues(map[string]any{"config": map[string]any{"tags": []any{"a"}}}),
 	)
@@ -403,7 +403,7 @@ func TestBlockValidateAfter(t *testing.T) {
 			withBlockTemplate(newValidTemplate(
 				withTemplateFields(
 					StringField{Name: "region", Mode: FieldModeRequired},
-					NumberField{Name: "count", Min: new(float64(2))},
+					NumberField{Name: "count", Mode: FieldModeOptional, Min: new(float64(2))},
 				),
 				withTemplateValidator(&fakeBlockValidator{
 					mutate: func(repr *filevalidation.BlockRepr) {
@@ -437,7 +437,7 @@ func TestBlockValidateAfter(t *testing.T) {
 			withBlockTemplate(newValidTemplate(
 				withTemplateFields(
 					StringField{Name: "region", Mode: FieldModeRequired},
-					NumberField{Name: "count"},
+					NumberField{Name: "count", Mode: FieldModeOptional},
 				),
 				withTemplateValidator(&fakeBlockValidator{
 					mutate: func(repr *filevalidation.BlockRepr) {
@@ -526,7 +526,7 @@ func TestBlockValidateValues(t *testing.T) {
 			name: "multiple value schema errors",
 			template: newValidTemplate(withTemplateFields(
 				StringField{Name: "region", Mode: FieldModeRequired},
-				NumberField{Name: "count", Min: new(float64(2))},
+				NumberField{Name: "count", Mode: FieldModeOptional, Min: new(float64(2))},
 			)),
 			values: map[string]any{
 				"region": "",
@@ -592,14 +592,14 @@ func TestBlockGetBoundRelationFields(t *testing.T) {
 
 	block := newValidBlock(
 		withBlockTemplate(newValidTemplate(withTemplateFields(
-			StringField{Name: "region"},
+			StringField{Name: "region", Mode: FieldModeOptional},
 			ProviderField{
-				Name:           "aws",
+				Name: "aws", Mode: FieldModeOptional,
 				ProviderTypeID: 5,
 				ProviderAlias:  "aws",
 			},
 			BlockField{
-				Name:            "vpc",
+				Name: "vpc", Mode: FieldModeOptional,
 				BlockTemplateID: 6,
 				BlockAccessor:   "outputs.id",
 			},

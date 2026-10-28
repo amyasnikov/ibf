@@ -25,7 +25,7 @@ func validBlockTemplateCreateRequest() BlockTemplateCreateRequest {
 	return BlockTemplateCreateRequest{
 		Name: "network",
 		FormFields: []domblock.Field{
-			domblock.StringField{Name: "region"},
+			domblock.StringField{Name: "region", Mode: domblock.FieldModeOptional},
 		},
 		IaC: IaCCreateRequest{
 			DataSourceID: 2,
@@ -39,7 +39,7 @@ func validDomainBlockTemplate() domblock.BlockTemplate {
 		ID:   10,
 		Name: "network",
 		FormFields: []domblock.Field{
-			domblock.StringField{Name: "region"},
+			domblock.StringField{Name: "region", Mode: domblock.FieldModeOptional},
 		},
 		Module: domblock.IaCModule{
 			Path: "modules/network",
@@ -457,12 +457,12 @@ func TestBlockTemplateService_CreateValidatesMissingRelations(t *testing.T) {
 	request := validBlockTemplateCreateRequest()
 	request.FormFields = []domblock.Field{
 		domblock.ProviderField{
-			Name:           "aws",
+			Name: "aws", Mode: domblock.FieldModeOptional,
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
 		domblock.BlockField{
-			Name:            "vpc",
+			Name: "vpc", Mode: domblock.FieldModeOptional,
 			BlockTemplateID: 6,
 			BlockAccessor:   "outputs.id",
 		},
@@ -713,7 +713,7 @@ func TestBlockTemplateService_UpdateHappyPath(t *testing.T) {
 	path := "modules/network-v2"
 	formFields := []domblock.Field{
 		domblock.ProviderField{
-			Name:           "aws",
+			Name: "aws", Mode: domblock.FieldModeOptional,
 			ProviderTypeID: 5,
 			ProviderAlias:  "aws",
 		},
@@ -891,7 +891,7 @@ func TestBlockTemplateService_UpdateRejectsCircularDependencies(t *testing.T) {
 	now := time.Now().UTC()
 	formFields := []domblock.Field{
 		domblock.BlockField{
-			Name:            "vpc",
+			Name: "vpc", Mode: domblock.FieldModeOptional,
 			BlockTemplateID: 20,
 			BlockAccessor:   "outputs.id",
 		},
@@ -944,7 +944,7 @@ func TestBlockTemplateService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 	now := time.Now().UTC()
 	formFields := []domblock.Field{
 		domblock.BlockField{
-			Name:            "vpc",
+			Name: "vpc", Mode: domblock.FieldModeOptional,
 			BlockTemplateID: 20,
 			BlockAccessor:   "outputs.id",
 		},

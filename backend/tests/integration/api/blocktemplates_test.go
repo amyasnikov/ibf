@@ -59,12 +59,14 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 			{
 				"name":           "aws",
 				"type":           "provider",
+				"mode":           "optional",
 				"provider_type":  s.providerTypeID,
 				"provider_alias": "aws",
 			},
 			{
 				"name":           "vpc",
 				"type":           "block",
+				"mode":           "optional",
 				"block_template": targetID,
 				"block_accessor": "outputs.id",
 			},
@@ -92,8 +94,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 	s.JSONEq(
 		`[
 			{"name":"region","type":"string","mode":"required"},
-			{"name":"aws","type":"provider","provider_type":`+fmt.Sprint(s.providerTypeID)+`,"provider_alias":"aws"},
-			{"name":"vpc","type":"block","block_template":`+fmt.Sprint(targetID)+`,"block_accessor":"outputs.id"}
+			{"name":"aws","type":"provider","mode":"optional","provider_type":`+fmt.Sprint(s.providerTypeID)+`,"provider_alias":"aws"},
+			{"name":"vpc","type":"block","mode":"optional","block_template":`+fmt.Sprint(targetID)+`,"block_accessor":"outputs.id"}
 		]`,
 		string(got.FormFields),
 	)
@@ -107,12 +109,12 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations(
 	secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
 	id := s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{
 		domblock.ProviderField{
-			BaseField:      domblock.BaseField{Name: "aws"},
+			BaseField:      domblock.BaseField{Name: "aws", Mode: domblock.FieldModeOptional},
 			ProviderTypeID: s.providerTypeID,
 			ProviderAlias:  "aws",
 		},
 		domblock.BlockField{
-			BaseField:       domblock.BaseField{Name: "vpc"},
+			BaseField:       domblock.BaseField{Name: "vpc", Mode: domblock.FieldModeOptional},
 			BlockTemplateID: firstTargetID,
 			BlockAccessor:   "outputs.id",
 		},
@@ -126,12 +128,14 @@ func (s *BlockTemplateAPISuite) TestUpdateBlockTemplateReplacesDynamicRelations(
 				{
 					"name":           "google",
 					"type":           "provider",
+					"mode":           "optional",
 					"provider_type":  secondProviderTypeID,
 					"provider_alias": "google",
 				},
 				{
 					"name":           "cache",
 					"type":           "block",
+					"mode":           "optional",
 					"block_template": secondTargetID,
 					"block_accessor": "outputs.id",
 				},
@@ -162,6 +166,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 			{
 				"name":           "aws",
 				"type":           "provider",
+				"mode":           "optional",
 				"provider_type":  int64(999),
 				"provider_alias": "aws",
 			},
@@ -309,7 +314,9 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {
 	id := s.createBlockTemplateWithValidatorViaRepo(
 		ctx,
 		"database",
-		[]domblock.Field{domblock.StringField{BaseField: domblock.BaseField{Name: "region"}}},
+		[]domblock.Field{
+			domblock.StringField{BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional}},
+		},
 		validator,
 	)
 

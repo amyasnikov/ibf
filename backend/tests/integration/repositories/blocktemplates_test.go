@@ -55,14 +55,14 @@ func (s *BlockTemplateRepositorySuite) TestCreateGetListAndGetByID() {
 		s.Require().NoError(err)
 
 		tmpl := s.newBlockTemplate("database", []domblock.Field{
-			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}},
+			domblock.StringField{BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional}},
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "aws"},
+				BaseField:      domblock.BaseField{Name: "aws", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws",
 			},
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "vpc"},
+				BaseField:       domblock.BaseField{Name: "vpc", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: target.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -182,17 +182,17 @@ func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate()
 
 		tmpl := s.newBlockTemplate("database", []domblock.Field{
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "aws"},
+				BaseField:      domblock.BaseField{Name: "aws", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws",
 			},
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "aws_duplicate"},
+				BaseField:      domblock.BaseField{Name: "aws_duplicate", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws_duplicate",
 			},
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "vpc"},
+				BaseField:       domblock.BaseField{Name: "vpc", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: firstTarget.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -206,12 +206,12 @@ func (s *BlockTemplateRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate()
 		updated := created.Obj
 		updated.FormFields = []domblock.Field{
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "google"},
+				BaseField:      domblock.BaseField{Name: "google", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: secondProviderTypeID,
 				ProviderAlias:  "google",
 			},
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "cache"},
+				BaseField:       domblock.BaseField{Name: "cache", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: secondTarget.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -261,7 +261,7 @@ func (s *BlockTemplateRepositorySuite) TestDeleteCascadesDynamicTemplateDependen
 		s.Require().NoError(err)
 		dependent, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("database", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: root.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -269,7 +269,7 @@ func (s *BlockTemplateRepositorySuite) TestDeleteCascadesDynamicTemplateDependen
 		s.Require().NoError(err)
 		grandchild, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: dependent.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -300,7 +300,7 @@ func (s *BlockTemplateRepositorySuite) TestGetDeletePreviewShowsDynamicTemplateA
 		s.Require().NoError(err)
 		dependent, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("database", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: root.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -308,7 +308,7 @@ func (s *BlockTemplateRepositorySuite) TestGetDeletePreviewShowsDynamicTemplateA
 		s.Require().NoError(err)
 		grandchild, err := repo.Create(ctx, s.infraID, s.newBlockTemplate("app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: dependent.Obj.ID,
 				BlockAccessor:   "outputs.id",
 			},
