@@ -10,9 +10,11 @@ export type FieldType =
   | 'provider'
   | 'string';
 
-export type ArrayItemType = ScalarFieldType | 'object';
-
 export type FieldMode = 'internal' | 'optional' | 'required';
+
+// ArrayItemSchema describes every item of an array field. Items take the
+// array's name, are always required, and cannot declare a default.
+export type ArrayItemSchema = Omit<FormField, 'default' | 'mode' | 'name'>;
 
 export type FormField = {
   block_accessor?: string;
@@ -20,15 +22,14 @@ export type FormField = {
   choices?: string[];
   default?: unknown;
   description?: string;
-  item_type?: ArrayItemType;
   max?: number;
   min?: number;
   mode?: FieldMode | string;
   name: string;
-  object_schema?: FormField[];
   provider_alias?: string;
   provider_type?: number;
   regex?: string;
+  item_schema?: ArrayItemSchema;
   schema?: FormField[];
   secret?: boolean;
   type: FieldType;
@@ -95,23 +96,35 @@ function parseFields(value: unknown, nested = false): FormField[] | null {
       field.schema = schema;
     }
     if (field.type === 'array') {
-      if (
-        typeof field.item_type !== 'string' ||
-        !['string', 'number', 'boolean', 'object'].includes(field.item_type)
-      ) {
-        return null;
-      }
-      if (field.item_type === 'object') {
-        const schema = parseFields(field.object_schema, true);
-        if (!schema?.length) return null;
-        field.object_schema = schema;
-      } else if (field.object_schema !== undefined) {
-        return null;
-      }
+      const itemSchema = parseArrayItemSchema(field.item_schema);
+      if (!itemSchema) return null;
+      field.item_schema = itemSchema;
     }
     fields.push(field);
   }
   return fields;
+}
+
+function parseArrayItemSchema(value: unknown): ArrayItemSchema | null {
+  if (
+    !record(value) ||
+    typeof value.type !== 'string' ||
+    (value.type !== 'object' &&
+      !scalarFieldTypes.has(value.type as ScalarFieldType)) ||
+    value.secret === true
+  ) {
+    return null;
+  }
+  const item = { ...value } as ArrayItemSchema & Partial<FormField>;
+  delete item.default;
+  delete item.mode;
+  delete item.name;
+  if (item.type === 'object') {
+    const schema = parseFields(item.schema, true);
+    if (!schema?.length) return null;
+    item.schema = schema;
+  }
+  return item;
 }
 
 export function formFields(value: unknown): FormField[] | null {
@@ -162,12 +175,16 @@ export function newBlockTemplateField(
   if (type === 'provider') return { ...base, provider_alias: '' };
   if (type === 'block') return { ...base, block_accessor: '' };
   if (type === 'object') return { ...base, schema: [newSubField()] };
-  if (type === 'array') return { ...base, item_type: 'string' };
+  if (type === 'array') return { ...base, item_schema: { type: 'string' } };
   return base;
 }
 
 export function newSubField(type: ScalarFieldType = 'string'): FormField {
   return { name: '', type, mode: 'required' };
+}
+
+export function arrayItemSchema(field: FormField): ArrayItemSchema {
+  return field.item_schema ?? { type: 'string' };
 }
 
 export function changeBlockTemplateFieldType(
@@ -233,11 +250,9 @@ export function fieldSchemasValid(fields: FormField[]): boolean {
     if (!fieldNamePattern.test(field.name)) return false;
     if (field.type === 'object') return validSubSchema(field.schema);
     if (field.type !== 'array') return true;
-    if (field.item_type === 'object')
-      return validSubSchema(field.object_schema);
-    return (
-      field.item_type !== undefined && scalarFieldTypes.has(field.item_type)
-    );
+    const item = arrayItemSchema(field);
+    if (item.type === 'object') return validSubSchema(item.schema);
+    return scalarFieldTypes.has(item.type as ScalarFieldType);
   });
 }
 

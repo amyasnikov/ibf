@@ -150,14 +150,16 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				Template: domblock.BlockTemplate{
 					Module: domblock.IaCModule{Path: "aliased", Source: moduleSource},
 					FormFields: []domblock.Field{
-						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+						domblock.StringField{
+							BaseField: domblock.BaseField{Name: "name", Mode: domblock.FieldModeOptional},
+						},
 						domblock.ProviderField{
-							BaseField:      domblock.BaseField{Name: "east_provider"},
+							BaseField:      domblock.BaseField{Name: "east_provider", Mode: domblock.FieldModeOptional},
 							ProviderTypeID: pt.ID,
 							ProviderAlias:  "east",
 						},
 						domblock.ProviderField{
-							BaseField:      domblock.BaseField{Name: "west_provider"},
+							BaseField:      domblock.BaseField{Name: "west_provider", Mode: domblock.FieldModeOptional},
 							ProviderTypeID: pt.ID,
 							ProviderAlias:  "west",
 						},
@@ -175,9 +177,14 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				Template: domblock.BlockTemplate{
 					Module: domblock.IaCModule{Path: "simple", Source: moduleSource},
 					FormFields: []domblock.Field{
-						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+						domblock.StringField{
+							BaseField: domblock.BaseField{Name: "name", Mode: domblock.FieldModeOptional},
+						},
 						domblock.ProviderField{
-							BaseField:      domblock.BaseField{Name: "terraform_provider"},
+							BaseField: domblock.BaseField{
+								Name: "terraform_provider",
+								Mode: domblock.FieldModeOptional,
+							},
 							ProviderTypeID: pt.ID,
 						},
 					},
@@ -193,7 +200,9 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				Template: domblock.BlockTemplate{
 					Module: domblock.IaCModule{Path: "simple", Source: moduleSource},
 					FormFields: []domblock.Field{
-						domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+						domblock.StringField{
+							BaseField: domblock.BaseField{Name: "name", Mode: domblock.FieldModeOptional},
+						},
 					},
 				},
 				Values: map[string]any{"name": "default-provider"},
@@ -537,7 +546,7 @@ func fullScopeWithSimpleBlocks(
 			Template: domblock.BlockTemplate{
 				Module: domblock.IaCModule{Path: value.name, Source: moduleSource},
 				FormFields: []domblock.Field{
-					domblock.StringField{BaseField: domblock.BaseField{Name: "name"}},
+					domblock.StringField{BaseField: domblock.BaseField{Name: "name", Mode: domblock.FieldModeOptional}},
 				},
 			},
 			Values: map[string]any{"name": input},

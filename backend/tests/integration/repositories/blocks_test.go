@@ -57,7 +57,10 @@ func (s *BlockRepositorySuite) TestCreateGetListCountAndGetByID() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.BlockRepository) {
 		tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{
-			domblock.StringField{BaseField: domblock.BaseField{Name: "region"}, Secret: true},
+			domblock.StringField{
+				BaseField: domblock.BaseField{Name: "region", Mode: domblock.FieldModeOptional},
+				Secret:    true,
+			},
 		})
 		created, err := repo.Create(ctx, s.scopeID, s.newBlock("network", tmpl, map[string]any{
 			"region": "eu-central-1",
@@ -279,14 +282,14 @@ func (s *BlockRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
 		rootTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 		dependentTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: rootTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
 		})
 		grandchildTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: dependentTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -319,14 +322,14 @@ func (s *BlockRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades() {
 		rootTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 		dependentTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: rootTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
 		})
 		grandchildTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: dependentTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -404,22 +407,22 @@ func (s *BlockRepositorySuite) TestDynamicRelationsAreReplacedOnUpdate() {
 
 		sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "provider"},
+				BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws",
 			},
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "provider_duplicate"},
+				BaseField:      domblock.BaseField{Name: "provider_duplicate", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws_duplicate",
 			},
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: targetTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent_duplicate"},
+				BaseField:       domblock.BaseField{Name: "parent_duplicate", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: targetTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},

@@ -164,14 +164,14 @@ func (s *ProviderRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
 		s.Require().NoError(err)
 		providerTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "provider"},
+				BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws",
 			},
 		})
 		dependentTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: providerTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},
@@ -200,14 +200,14 @@ func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades(
 		s.Require().NoError(err)
 		providerTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 			domblock.ProviderField{
-				BaseField:      domblock.BaseField{Name: "provider"},
+				BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
 				ProviderTypeID: s.providerTypeID,
 				ProviderAlias:  "aws",
 			},
 		})
 		dependentTemplate := s.createBlockTemplate(ctx, "app", []domblock.Field{
 			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent"},
+				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
 				BlockTemplateID: providerTemplate.ID,
 				BlockAccessor:   "outputs.id",
 			},

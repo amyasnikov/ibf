@@ -7,6 +7,7 @@ import type {
   User,
 } from '../../api/types';
 import type { FormField } from '../../api/template-fields';
+import { arrayItemSchema } from '../../api/template-fields';
 import type { StatusTone } from '../../components/status-badge';
 
 export { formFields, type FormField } from '../../api/template-fields';
@@ -108,9 +109,9 @@ export function blockValuesFor(
         return [
           [
             field.name,
-            field.item_type === 'object'
+            arrayItemSchema(field).type === 'object'
               ? value.map((item) =>
-                  normalizedObjectValue(field.object_schema, item),
+                  normalizedObjectValue(arrayItemSchema(field).schema, item),
                 )
               : value,
           ],

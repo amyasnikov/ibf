@@ -65,6 +65,7 @@ import {
   emptyBlockFilter,
   savedBlockParams,
 } from './block-filters';
+import { arrayItemSchema } from '../../api/template-fields';
 import { SaveBlockFilterDialog } from './save-block-filter-dialog';
 import type { ScopeJobController } from './job-controller';
 import {
@@ -574,7 +575,8 @@ function ArrayFieldControl({
 }) {
   const items = Array.isArray(value) ? value : [];
   const isSet = Array.isArray(value);
-  const itemType = field.item_type ?? 'string';
+  const itemSchema = arrayItemSchema(field);
+  const itemType = itemSchema.type;
   if (!isSet && field.mode !== 'required') {
     return (
       <div
@@ -631,18 +633,11 @@ function ArrayFieldControl({
       {items.map((item, index) => {
         const path = `${schemaPath}[${index}]`;
         const objectItem = itemType === 'object';
-        const itemField: FormField = objectItem
-          ? {
-              name: `${field.name}_${index}`,
-              type: 'object',
-              mode: 'required',
-              schema: field.object_schema,
-            }
-          : {
-              name: `${field.name}_${index}`,
-              type: itemType,
-              mode: 'required',
-            };
+        const itemField: FormField = {
+          ...itemSchema,
+          name: `${field.name}_${index}`,
+          mode: 'required',
+        };
         return (
           <div
             className="space-y-3 rounded-md border border-slate-200 bg-white p-3"

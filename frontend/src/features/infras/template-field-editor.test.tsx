@@ -115,8 +115,10 @@ describe('TemplateFieldEditor container fields', () => {
     expect(onChange).toHaveBeenLastCalledWith([
       expect.objectContaining({
         type: 'array',
-        item_type: 'object',
-        object_schema: [{ name: '', type: 'string', mode: 'required' }],
+        item_schema: {
+          type: 'object',
+          schema: [{ name: '', type: 'string', mode: 'required' }],
+        },
       }),
     ]);
     expect(container.textContent).toContain('Add subfield');
@@ -140,16 +142,18 @@ describe('TemplateFieldEditor container fields', () => {
       },
       {
         ...newBlockTemplateField('array', { name: 'jopa3' }),
-        item_type: 'object',
-        object_schema: [
-          {
-            name: 'param2',
-            type: 'number',
-            mode: 'optional',
-            min: 2,
-            max: 6,
-          },
-        ],
+        item_schema: {
+          type: 'object',
+          schema: [
+            {
+              name: 'param2',
+              type: 'number',
+              mode: 'optional',
+              min: 2,
+              max: 6,
+            },
+          ],
+        },
       },
     ];
     act(() => root.render(<TemplateFieldsView fields={fields} />));

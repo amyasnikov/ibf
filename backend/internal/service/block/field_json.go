@@ -134,21 +134,26 @@ func unmarshalObjectField(data []byte) (domainblock.Field, error) {
 func unmarshalArrayField(data []byte) (domainblock.Field, error) {
 	var raw struct {
 		domainblock.BaseField
-		ItemType         domainblock.FieldType `json:"item_type"`
-		ItemObjectSchema []json.RawMessage     `json:"object_schema,omitempty"`
+		ItemSchema json.RawMessage `json:"item_schema"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	schema, err := unmarshalFieldSchema(raw.ItemObjectSchema)
-	if err != nil {
-		return nil, err
+	field := domainblock.ArrayField{BaseField: raw.BaseField}
+	if len(raw.ItemSchema) == 0 || bytes.Equal(raw.ItemSchema, []byte("null")) {
+		return field, nil
 	}
-	return domainblock.ArrayField{
-		BaseField:        raw.BaseField,
-		ItemType:         raw.ItemType,
-		ItemObjectSchema: schema,
-	}, nil
+	schema, err := UnmarshalField(raw.ItemSchema)
+	if err != nil {
+		schemaErr, ok := errors.AsType[meta.SchemaError](err)
+		if !ok {
+			return nil, err
+		}
+		schemaErr.PrependPath(meta.KeySegment("item_schema"))
+		return nil, schemaErr
+	}
+	field.ItemSchema = schema
+	return field, nil
 }
 
 func unmarshalFieldSchema(rawSchema []json.RawMessage) ([]domainblock.Field, error) {

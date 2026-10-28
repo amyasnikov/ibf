@@ -78,19 +78,22 @@ Objects group scalar fields under one value. Their `schema` must contain at leas
 The corresponding Block value is a JSON object, such as `{"settings":{"region":"eu-west-1","enabled":true}}`.
 A required object must be non-null and contain at least one property; its required subfields must also be supplied.
 
-Arrays use `item_type` set to `string`, `number`, `boolean`, or `object`. Object items require a non-empty
-`object_schema`:
+Arrays describe their items in `item_schema`, an object whose `type` is `string`, `number`, `boolean`, or `object`. Items
+cannot set `name`, `mode`, or `default`, but can carry the type's constraints (`choices`, `regex`, `min`, `max`).
+Object items require a non-empty `schema` list of subfields:
 
 ```json
 {
   "name": "instances",
   "type": "array",
   "mode": "optional",
-  "item_type": "object",
-  "object_schema": [
-    {"name": "name", "type": "string", "mode": "required"},
-    {"name": "enabled", "type": "boolean", "mode": "optional"}
-  ]
+  "item_schema": {
+    "type": "object",
+    "schema": [
+      {"name": "name", "type": "string", "mode": "required"},
+      {"name": "enabled", "type": "boolean", "mode": "optional"}
+    ]
+  }
 }
 ```
 
