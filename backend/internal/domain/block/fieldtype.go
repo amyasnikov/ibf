@@ -114,6 +114,8 @@ type Field interface {
 	Validate() error
 	ValidateValue(value any) (any, error)
 	validateValueAt(value any, path []meta.PathSegment) (any, error)
+	// withNameAndMode returns a copy of the field with the given name and mode.
+	withNameAndMode(name string, mode FieldMode) Field
 }
 
 type RelationField interface {
@@ -164,8 +166,8 @@ func (f BoundField[F]) ValueOrDefaultInt64() int64 {
 }
 
 type BaseField struct {
-	Name        string    `json:"name"`
-	Mode        FieldMode `json:"mode"`
+	Name        string    `json:"name,omitempty"`
+	Mode        FieldMode `json:"mode,omitempty"`
 	VerboseName string    `json:"verbose_name,omitempty"`
 	Description string    `json:"description,omitempty"`
 }
@@ -192,6 +194,12 @@ func (f BaseField) nameAsValuePath() meta.PathSegment {
 
 func (f BaseField) nameAsFieldPath() meta.PathSegment {
 	return meta.PropertySegment("name", f.Name)
+}
+
+func (f BaseField) withNameAndMode(name string, mode FieldMode) BaseField {
+	f.Name = name
+	f.Mode = mode
+	return f
 }
 
 func (f BaseField) validateName() error {
@@ -230,6 +238,11 @@ type StringField struct {
 	Regex   string   `json:"regex,omitempty"`
 	Choices []string `json:"choices,omitempty"`
 	Secret  bool     `json:"secret,omitempty"`
+}
+
+func (f StringField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
 }
 
 func (f StringField) GetType() FieldType {
@@ -368,6 +381,11 @@ type NumberField struct {
 	Max     *float64 `json:"max,omitempty"`
 }
 
+func (f NumberField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
+}
+
 func (f NumberField) GetType() FieldType {
 	return FieldTypeNumber
 }
@@ -470,6 +488,11 @@ type BooleanField struct {
 	Default *bool `json:"default,omitempty"`
 }
 
+func (f BooleanField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
+}
+
 func (f BooleanField) GetType() FieldType {
 	return FieldTypeBoolean
 }
@@ -521,6 +544,11 @@ type ProviderField struct {
 	BaseField
 	ProviderTypeID int64  `json:"provider_type"`
 	ProviderAlias  string `json:"provider_alias"`
+}
+
+func (f ProviderField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
 }
 
 func (f ProviderField) GetType() FieldType {
@@ -585,6 +613,11 @@ type BlockField struct {
 	BaseField
 	BlockTemplateID int64  `json:"block_template"`
 	BlockAccessor   string `json:"block_accessor"`
+}
+
+func (f BlockField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
 }
 
 func (f BlockField) GetType() FieldType {
@@ -686,6 +719,11 @@ type ContextValue struct {
 	Deduplicator string `json:"deduplicator"`
 }
 
+func (f ContextField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
+}
+
 func (f ContextField) GetType() FieldType {
 	return FieldTypeContext
 }
@@ -742,6 +780,11 @@ func (f ContextField) validateValueAt(value any, path []meta.PathSegment) (any, 
 type ObjectField struct {
 	BaseField
 	Schema []Field `json:"schema"`
+}
+
+func (f ObjectField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
 }
 
 func (f ObjectField) GetType() FieldType {
@@ -815,10 +858,16 @@ func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, e
 
 // Array Field
 
+// ArrayField holds a list of values described by Schema. The item schema has
+// no name or mode of its own: items take the array's name and are always required.
 type ArrayField struct {
 	BaseField
-	ItemType         FieldType `json:"item_type"`
-	ItemObjectSchema []Field   `json:"object_schema,omitempty"` // for ItemType object only
+	Schema Field `json:"schema"`
+}
+
+func (f ArrayField) withNameAndMode(name string, mode FieldMode) Field {
+	f.BaseField = f.BaseField.withNameAndMode(name, mode)
+	return f
 }
 
 func (f ArrayField) GetType() FieldType {
@@ -832,14 +881,12 @@ func (f ArrayField) GetDefault() any {
 func (f ArrayField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		ItemType         FieldType `json:"item_type"`
-		ItemObjectSchema []Field   `json:"object_schema,omitempty"`
-		Type             FieldType `json:"type"`
+		Schema Field     `json:"schema"`
+		Type   FieldType `json:"type"`
 	}{
-		BaseField:        f.BaseField,
-		ItemType:         f.ItemType,
-		ItemObjectSchema: f.ItemObjectSchema,
-		Type:             f.GetType(),
+		BaseField: f.BaseField,
+		Schema:    f.Schema,
+		Type:      f.GetType(),
 	})
 }
 
@@ -847,17 +894,55 @@ func (f ArrayField) Validate() error {
 	if err := f.validateName(); err != nil {
 		return err
 	}
-	if !f.ItemType.IsValidArraySubtype() {
-		return f.schemaFieldError("this array type is not supported")
+	if f.Schema == nil {
+		return f.schemaFieldError("schema is required")
 	}
-	if f.ItemObjectSchema != nil && f.ItemType != FieldTypeObject {
-		return f.schemaFieldError("object schema is supported for item type object only")
+	if err := f.validateItemSchema(); err != nil {
+		return err
 	}
-	if f.ItemType == FieldTypeObject && len(f.ItemObjectSchema) == 0 {
-		return f.schemaFieldError("object schema must not be empty for item type object")
-	}
+	return f.rerootItemSchemaErrors(validateSubField(f.itemField(), "Array Field"))
+}
 
-	return validateSchema(f.ItemObjectSchema, f.schemaPathPrefix("object_schema"), "Array Field")
+func (f ArrayField) validateItemSchema() error {
+	path := f.schemaPathPrefix("schema")
+	if !f.Schema.GetType().IsValidArraySubtype() {
+		msg := fmt.Sprintf("field of type %s cannot be a part of Array Field", f.Schema.GetType())
+		return meta.NewSchemaError(msg, path...)
+	}
+	if f.Schema.GetName() != "" {
+		return meta.NewSchemaError("array item schema must not set name", path...)
+	}
+	if f.Schema.GetMode() != "" {
+		return meta.NewSchemaError("array item schema must not set mode", path...)
+	}
+	if f.Schema.GetDefault() != nil {
+		return meta.NewSchemaError("array item schema must not set default", path...)
+	}
+	return nil
+}
+
+// rerootItemSchemaErrors moves errors of the item field, rooted at the item's
+// own (borrowed) name, under the array's schema property.
+func (f ArrayField) rerootItemSchemaErrors(err error) error {
+	if err == nil {
+		return nil
+	}
+	schemaErrs, ok := asSchemaErrors(err)
+	if !ok {
+		return err
+	}
+	rerooted := make([]meta.SchemaError, 0, len(schemaErrs))
+	for _, schemaErr := range schemaErrs {
+		schemaErr.DropFirstPathSegment()
+		schemaErr.PrependPath(f.schemaPathPrefix("schema")...)
+		rerooted = append(rerooted, schemaErr)
+	}
+	return multiSchemaError{errors: rerooted}
+}
+
+// itemField is the item schema bound to the array's name; every item is required.
+func (f ArrayField) itemField() Field {
+	return f.Schema.withNameAndMode(f.Name, FieldModeRequired)
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {
@@ -879,22 +964,7 @@ func (f ArrayField) validateValueAt(value any, path []meta.PathSegment) (any, er
 	if f.IsRequired() && len(val) == 0 {
 		errs = append(errs, f.schemaValueErrorAt("the array must not be empty", path))
 	}
-	var field Field
-	switch f.ItemType {
-	case FieldTypeString:
-		field = StringField{Mode: FieldModeRequired}
-	case FieldTypeNumber:
-		field = NumberField{Mode: FieldModeRequired}
-	case FieldTypeBoolean:
-		field = BooleanField{Mode: FieldModeRequired}
-	case FieldTypeObject:
-		field = ObjectField{
-			Mode:   FieldModeRequired,
-			Schema: f.ItemObjectSchema,
-		}
-	default:
-		panic(fmt.Sprintf("invalid array item type %s for field %s", f.ItemType, f.Name))
-	}
+	field := f.itemField()
 	validatedValues := slices.Clone(val)
 	for i, itemVal := range val {
 		path = append(path, meta.IndexSegment(i))
@@ -921,7 +991,7 @@ func validateSchema(schema []Field, parentPath []meta.PathSegment, containerName
 	seen := mapset.NewSet[string]()
 	for _, field := range schema {
 		name := field.GetName()
-		err := validateSubField(field, containerName)
+		err := validateObjectSubField(field, containerName)
 		if err == nil && seen.Contains(name) {
 			err = meta.NewSchemaError("duplicate field name", meta.PropertySegment("name", name))
 		}
@@ -944,15 +1014,19 @@ func validateSchema(schema []Field, parentPath []meta.PathSegment, containerName
 	return nil
 }
 
+func validateObjectSubField(field Field, containerName string) error {
+	if !field.GetType().IsValidObjSubtype() {
+		msg := fmt.Sprintf("field of type %s cannot be a part of %s", field.GetType(), containerName)
+		return meta.NewSchemaError(msg, meta.PropertySegment("name", field.GetName()))
+	}
+	return validateSubField(field, containerName)
+}
+
 // validateSubField checks that a field is allowed inside a container field's
 // schema. Sub-fields support neither internal mode (locked/computed values are
 // a top-level concept) nor secrets (masking is implemented for top-level
 // fields only).
 func validateSubField(field Field, containerName string) error {
-	if !field.GetType().IsValidObjSubtype() {
-		msg := fmt.Sprintf("field of type %s cannot be a part of %s", field.GetType(), containerName)
-		return meta.NewSchemaError(msg, meta.PropertySegment("name", field.GetName()))
-	}
 	if field.GetMode() == FieldModeInternal {
 		return meta.NewSchemaError(
 			fmt.Sprintf("internal field cannot be a part of %s", containerName),

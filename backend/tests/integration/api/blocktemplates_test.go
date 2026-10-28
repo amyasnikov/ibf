@@ -92,8 +92,8 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateHappyPath() {
 	s.JSONEq(
 		`[
 			{"name":"region","type":"string","mode":"required"},
-			{"name":"aws","type":"provider","mode":"","provider_type":`+fmt.Sprint(s.providerTypeID)+`,"provider_alias":"aws"},
-			{"name":"vpc","type":"block","mode":"","block_template":`+fmt.Sprint(targetID)+`,"block_accessor":"outputs.id"}
+			{"name":"aws","type":"provider","provider_type":`+fmt.Sprint(s.providerTypeID)+`,"provider_alias":"aws"},
+			{"name":"vpc","type":"block","block_template":`+fmt.Sprint(targetID)+`,"block_accessor":"outputs.id"}
 		]`,
 		string(got.FormFields),
 	)

@@ -90,6 +90,11 @@ func (f fakeTemplateField) validateValueAt(value any, _ []meta.PathSegment) (any
 	return f.ValidateValue(value)
 }
 
+func (f fakeTemplateField) withNameAndMode(name string, _ FieldMode) Field {
+	f.name = name
+	return f
+}
+
 type fakeTemplateValidator struct {
 	err error
 }
@@ -140,7 +145,7 @@ func TestBlockTemplateSnapshot(t *testing.T) {
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{
 		"name": "network",
-		"form_fields": [{"name": "region", "type": "string", "mode": ""}],
+		"form_fields": [{"name": "region", "type": "string"}],
 		"iac": {"data_source": {"id": 5, "name": "modules"}, "path": "modules/network"},
 		"validator": {"type": "javascript", "data_source": {"id": 2, "name": "validators"}, "path": "validate.js",
 			"user_context": null}

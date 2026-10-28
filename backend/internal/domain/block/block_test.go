@@ -90,6 +90,11 @@ func (f fakeBlockField) validateValueAt(value any, _ []meta.PathSegment) (any, e
 	return f.ValidateValue(value)
 }
 
+func (f fakeBlockField) withNameAndMode(name string, _ FieldMode) Field {
+	f.name = name
+	return f
+}
+
 type fakeBlockValidator struct {
 	err    error
 	repr   *filevalidation.BlockRepr
