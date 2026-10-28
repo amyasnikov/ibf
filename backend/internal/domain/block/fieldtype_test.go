@@ -237,7 +237,7 @@ func TestFieldValidateMode(t *testing.T) {
 		for _, field := range []Field{
 			StringField{Name: "region", Mode: mode},
 			ObjectField{Name: "config", Mode: mode, Schema: []Field{BooleanField{Name: "on", Mode: FieldModeOptional}}},
-			ArrayField{Name: "tags", Mode: mode, Schema: StringField{}},
+			ArrayField{Name: "tags", Mode: mode, ItemSchema: StringField{}},
 		} {
 			err := field.Validate()
 			assertSchemaErrorPath(t, err, fmt.Sprintf(`$[?(@.name == %q)]`, field.GetName()))
@@ -1322,7 +1322,7 @@ func TestObjectFieldValidateValue(t *testing.T) {
 			Schema: []Field{
 				ArrayField{
 					Name: "items", Mode: FieldModeRequired,
-					Schema: StringField{},
+					ItemSchema: StringField{},
 				},
 			},
 		}
@@ -1349,7 +1349,7 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("valid scalar items", func(t *testing.T) {
 		t.Parallel()
 		for _, schema := range []Field{StringField{}, NumberField{}, BooleanField{}} {
-			field := ArrayField{Name: "items", Mode: FieldModeOptional, Schema: schema}
+			field := ArrayField{Name: "items", Mode: FieldModeOptional, ItemSchema: schema}
 			assert.NoError(t, field.Validate())
 		}
 	})
@@ -1357,9 +1357,9 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("valid constrained items", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			Name:   "ports",
-			Mode:   FieldModeOptional,
-			Schema: NumberField{Min: new(float64(1)), Max: new(float64(65535))},
+			Name:       "ports",
+			Mode:       FieldModeOptional,
+			ItemSchema: NumberField{Min: new(float64(1)), Max: new(float64(65535))},
 		}
 		assert.NoError(t, field.Validate())
 	})
@@ -1380,13 +1380,13 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("unsupported item type", func(t *testing.T) {
 		t.Parallel()
 		for _, schema := range []Field{
-			ArrayField{Schema: StringField{}},
+			ArrayField{ItemSchema: StringField{}},
 			BlockField{BlockTemplateID: 1, BlockAccessor: "vpc"},
 			ContextField{},
 		} {
-			field := ArrayField{Name: "tags", Mode: FieldModeOptional, Schema: schema}
+			field := ArrayField{Name: "tags", Mode: FieldModeOptional, ItemSchema: schema}
 			err := field.Validate()
-			assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].schema`)
+			assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].item_schema`)
 			assert.ErrorContains(
 				t,
 				err,
@@ -1398,56 +1398,56 @@ func TestArrayFieldValidate(t *testing.T) {
 	t.Run("item schema with name", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			Name:   "tags",
-			Mode:   FieldModeOptional,
-			Schema: StringField{Name: "tag", Mode: FieldModeOptional},
+			Name:       "tags",
+			Mode:       FieldModeOptional,
+			ItemSchema: StringField{Name: "tag", Mode: FieldModeOptional},
 		}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].item_schema`)
 		assert.ErrorContains(t, err, "array item schema must not set name")
 	})
 
 	t.Run("item schema with mode", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{Name: "tags", Mode: FieldModeOptional, Schema: StringField{Mode: FieldModeOptional}}
+		field := ArrayField{Name: "tags", Mode: FieldModeOptional, ItemSchema: StringField{Mode: FieldModeOptional}}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].item_schema`)
 		assert.ErrorContains(t, err, "array item schema must not set mode")
 	})
 
 	t.Run("item schema with default", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{Name: "tags", Mode: FieldModeOptional, Schema: StringField{Default: new("a")}}
+		field := ArrayField{Name: "tags", Mode: FieldModeOptional, ItemSchema: StringField{Default: new("a")}}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "tags")].item_schema`)
 		assert.ErrorContains(t, err, "array item schema must not set default")
 	})
 
 	t.Run("invalid item constraints", func(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
-			Name:   "ports",
-			Mode:   FieldModeOptional,
-			Schema: NumberField{Min: new(float64(2)), Max: new(float64(1))},
+			Name:       "ports",
+			Mode:       FieldModeOptional,
+			ItemSchema: NumberField{Min: new(float64(2)), Max: new(float64(1))},
 		}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "ports")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "ports")].item_schema`)
 		assert.ErrorContains(t, err, "min must be less than or equal to max")
 	})
 
 	t.Run("secret item", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{Name: "tokens", Mode: FieldModeOptional, Schema: StringField{Secret: true}}
+		field := ArrayField{Name: "tokens", Mode: FieldModeOptional, ItemSchema: StringField{Secret: true}}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "tokens")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "tokens")].item_schema`)
 		assert.ErrorContains(t, err, "secret field cannot be a part of Array Field")
 	})
 
 	t.Run("object items without object schema", func(t *testing.T) {
 		t.Parallel()
-		field := ArrayField{Name: "instances", Mode: FieldModeOptional, Schema: ObjectField{}}
+		field := ArrayField{Name: "instances", Mode: FieldModeOptional, ItemSchema: ObjectField{}}
 		err := field.Validate()
-		assertSchemaErrorPath(t, err, `$[?(@.name == "instances")].schema`)
+		assertSchemaErrorPath(t, err, `$[?(@.name == "instances")].item_schema`)
 		assert.ErrorContains(t, err, "schema must not be empty")
 	})
 
@@ -1455,7 +1455,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "instances", Mode: FieldModeOptional,
-			Schema: ObjectField{Schema: []Field{
+			ItemSchema: ObjectField{Schema: []Field{
 				NumberField{Name: "computed", Mode: FieldModeInternal},
 				StringField{Name: "name", Mode: FieldModeRequired},
 				BooleanField{Name: "name", Mode: FieldModeOptional},
@@ -1466,7 +1466,7 @@ func TestArrayFieldValidate(t *testing.T) {
 		multiErr, ok := errors.AsType[multiSchemaError](err)
 		require.True(t, ok)
 		require.Len(t, multiErr.errors, 3)
-		prefix := `$[?(@.name == "instances")].schema.schema`
+		prefix := `$[?(@.name == "instances")].item_schema.schema`
 		assert.Equal(t, prefix+`[?(@.name == "computed")]`, multiErr.errors[0].Path())
 		assert.Equal(t, "internal field cannot be a part of Object Field", multiErr.errors[0].Message)
 		assert.Equal(t, prefix+`[?(@.name == "name")]`, multiErr.errors[1].Path())
@@ -1481,7 +1481,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 
 	stringField := ArrayField{
 		Name: "tags", Mode: FieldModeRequired,
-		Schema: StringField{},
+		ItemSchema: StringField{},
 	}
 
 	t.Run("valid string items", func(t *testing.T) {
@@ -1555,7 +1555,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "replicas", Mode: FieldModeRequired,
-			Schema: NumberField{},
+			ItemSchema: NumberField{},
 		}
 		input := []any{1, 2.5}
 		got, err := field.ValidateValue(input)
@@ -1568,7 +1568,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "flags", Mode: FieldModeRequired,
-			Schema: BooleanField{},
+			ItemSchema: BooleanField{},
 		}
 		got, err := field.ValidateValue([]any{true, false})
 		require.NoError(t, err)
@@ -1579,7 +1579,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "replicas", Mode: FieldModeRequired,
-			Schema: NumberField{},
+			ItemSchema: NumberField{},
 		}
 		input := []any{1, "invalid"}
 
@@ -1628,7 +1628,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "instances", Mode: FieldModeRequired,
-			Schema: ObjectField{Schema: []Field{
+			ItemSchema: ObjectField{Schema: []Field{
 				StringField{Name: "name", Mode: FieldModeRequired},
 				NumberField{Name: "replicas", Mode: FieldModeRequired},
 			}},
@@ -1647,7 +1647,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 func objectItemsField() ArrayField {
 	return ArrayField{
 		Name: "instances", Mode: FieldModeRequired,
-		Schema: ObjectField{Schema: []Field{
+		ItemSchema: ObjectField{Schema: []Field{
 			StringField{Name: "name", Mode: FieldModeRequired},
 		}},
 	}

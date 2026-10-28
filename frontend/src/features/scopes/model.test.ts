@@ -50,7 +50,7 @@ describe('formFields', () => {
           type: 'object',
           schema: [{ name: 'region', type: 'string', mode: 'required' }],
         },
-        { name: 'tags', type: 'array', item_type: 'string' },
+        { name: 'tags', type: 'array', item_schema: { type: 'string' } },
       ]),
     ).toEqual([
       {
@@ -58,7 +58,7 @@ describe('formFields', () => {
         type: 'object',
         schema: [{ name: 'region', type: 'string', mode: 'required' }],
       },
-      { name: 'tags', type: 'array', item_type: 'string' },
+      { name: 'tags', type: 'array', item_schema: { type: 'string' } },
     ]);
   });
 });
@@ -154,10 +154,10 @@ describe('blockValuesFor', () => {
             name: 'nodes',
             type: 'array',
             mode: 'optional',
-            item_type: 'object',
-            object_schema: [
-              { name: 'enabled', type: 'boolean', mode: 'required' },
-            ],
+            item_schema: {
+              type: 'object',
+              schema: [{ name: 'enabled', type: 'boolean', mode: 'required' }],
+            },
           },
         ],
         { nodes: [{}] },
@@ -171,13 +171,13 @@ describe('blockValuesFor', () => {
         name: 'required_tags',
         type: 'array',
         mode: 'required',
-        item_type: 'string',
+        item_schema: { type: 'string' },
       },
       {
         name: 'optional_tags',
         type: 'array',
         mode: 'optional',
-        item_type: 'string',
+        item_schema: { type: 'string' },
       },
     ];
 

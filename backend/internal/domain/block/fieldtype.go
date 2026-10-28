@@ -868,11 +868,11 @@ func (f ObjectField) validateValueAt(value any, path []meta.PathSegment) (any, e
 
 // Array Field
 
-// ArrayField holds a list of values described by Schema. The item schema has
+// ArrayField holds a list of values described by ItemSchema. The item schema has
 // no name or mode of its own: items take the array's name and are always required.
 type ArrayField struct {
 	BaseField
-	Schema Field `json:"schema"`
+	ItemSchema Field `json:"item_schema"`
 }
 
 func (f ArrayField) withNameAndMode(name string, mode FieldMode) Field {
@@ -891,12 +891,12 @@ func (f ArrayField) GetDefault() any {
 func (f ArrayField) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		BaseField
-		Schema Field     `json:"schema"`
-		Type   FieldType `json:"type"`
+		ItemSchema Field     `json:"item_schema"`
+		Type       FieldType `json:"type"`
 	}{
-		BaseField: f.BaseField,
-		Schema:    f.Schema,
-		Type:      f.GetType(),
+		BaseField:  f.BaseField,
+		ItemSchema: f.ItemSchema,
+		Type:       f.GetType(),
 	})
 }
 
@@ -904,8 +904,8 @@ func (f ArrayField) Validate() error {
 	if err := f.validateNameAndMode(); err != nil {
 		return err
 	}
-	if f.Schema == nil {
-		return f.schemaFieldError("schema is required")
+	if f.ItemSchema == nil {
+		return f.schemaFieldError("item_schema is required")
 	}
 	if err := f.validateItemSchema(); err != nil {
 		return err
@@ -914,18 +914,18 @@ func (f ArrayField) Validate() error {
 }
 
 func (f ArrayField) validateItemSchema() error {
-	path := f.schemaPathPrefix("schema")
-	if !f.Schema.GetType().IsValidArraySubtype() {
-		msg := fmt.Sprintf("field of type %s cannot be a part of Array Field", f.Schema.GetType())
+	path := f.schemaPathPrefix("item_schema")
+	if !f.ItemSchema.GetType().IsValidArraySubtype() {
+		msg := fmt.Sprintf("field of type %s cannot be a part of Array Field", f.ItemSchema.GetType())
 		return meta.NewSchemaError(msg, path...)
 	}
-	if f.Schema.GetName() != "" {
+	if f.ItemSchema.GetName() != "" {
 		return meta.NewSchemaError("array item schema must not set name", path...)
 	}
-	if f.Schema.GetMode() != "" {
+	if f.ItemSchema.GetMode() != "" {
 		return meta.NewSchemaError("array item schema must not set mode", path...)
 	}
-	if f.Schema.GetDefault() != nil {
+	if f.ItemSchema.GetDefault() != nil {
 		return meta.NewSchemaError("array item schema must not set default", path...)
 	}
 	return nil
@@ -944,7 +944,7 @@ func (f ArrayField) rerootItemSchemaErrors(err error) error {
 	rerooted := make([]meta.SchemaError, 0, len(schemaErrs))
 	for _, schemaErr := range schemaErrs {
 		schemaErr.DropFirstPathSegment()
-		schemaErr.PrependPath(f.schemaPathPrefix("schema")...)
+		schemaErr.PrependPath(f.schemaPathPrefix("item_schema")...)
 		rerooted = append(rerooted, schemaErr)
 	}
 	return multiSchemaError{errors: rerooted}
@@ -952,7 +952,7 @@ func (f ArrayField) rerootItemSchemaErrors(err error) error {
 
 // itemField is the item schema bound to the array's name; every item is required.
 func (f ArrayField) itemField() Field {
-	return f.Schema.withNameAndMode(f.Name, FieldModeRequired)
+	return f.ItemSchema.withNameAndMode(f.Name, FieldModeRequired)
 }
 
 func (f ArrayField) ValidateValue(value any) (any, error) {

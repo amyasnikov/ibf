@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 
 import type {
-  ArrayItemType,
+  ArrayItemSchema,
   FieldMode,
   FieldType,
   BlockTemplateField,
@@ -16,6 +16,7 @@ import {
   contextFieldsValid,
   duplicateFieldNames,
   fieldSchemasValid,
+  arrayItemSchema,
   newBlockTemplateField,
   newSubField,
 } from '../../api/template-fields';
@@ -487,7 +488,9 @@ function TypeOptions(props: TypeOptionsProps) {
   );
 }
 
-type OptionsProps = Pick<TypeOptionsProps, 'field' | 'onPatch'>;
+type OptionsProps = Pick<TypeOptionsProps, 'field' | 'onPatch'> & {
+  noDefault?: boolean;
+};
 
 function NestedSchemaEditor({
   fields,
@@ -671,12 +674,26 @@ function NestedFieldEditor({
   );
 }
 
+const arrayItemTypes: { label: string; value: ArrayItemSchema['type'] }[] = [
+  ...scalarFieldTypes,
+  { label: 'Object', value: 'object' },
+];
+
 function ArrayOptions({ field, onPatch }: OptionsProps) {
-  const itemType: ArrayItemType = field.item_type ?? 'string';
-  const itemTypes: { label: string; value: ArrayItemType }[] = [
-    ...scalarFieldTypes,
-    { label: 'Object', value: 'object' },
-  ];
+  const item = arrayItemSchema(field);
+  const setItem = (next: ArrayItemSchema) => onPatch({ item_schema: next });
+  const itemOptions: OptionsProps = {
+    field: { ...item, mode: 'required', name: '' },
+    noDefault: true,
+    onPatch: (value) => {
+      const next = { ...item, ...value } as ArrayItemSchema &
+        Partial<FormField>;
+      delete next.default;
+      delete next.mode;
+      delete next.name;
+      setItem(next);
+    },
+  };
   return (
     <div className="space-y-3">
       <label className="block max-w-xs">
@@ -684,42 +701,40 @@ function ArrayOptions({ field, onPatch }: OptionsProps) {
         <select
           className="icn-input"
           onChange={(event) => {
-            const nextType = event.target.value as ArrayItemType;
-            onPatch({
-              item_type: nextType,
-              object_schema:
-                nextType === 'object'
-                  ? field.object_schema?.length
-                    ? field.object_schema
-                    : [newSubField()]
-                  : undefined,
-            });
+            const type = event.target.value as ArrayItemSchema['type'];
+            setItem(
+              type === 'object' ? { type, schema: [newSubField()] } : { type },
+            );
           }}
-          value={itemType}
+          value={item.type}
         >
-          {itemTypes.map((option) => (
+          {arrayItemTypes.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
         </select>
       </label>
-      {itemType === 'object' ? (
+      {item.type === 'object' ? (
         <NestedSchemaEditor
-          fields={field.object_schema ?? []}
-          onChange={(object_schema) => onPatch({ object_schema })}
+          fields={item.schema ?? []}
+          onChange={(schema) => setItem({ ...item, schema })}
         />
       ) : null}
+      {item.type === 'string' ? <StringOptions {...itemOptions} /> : null}
+      {item.type === 'number' ? <NumberOptions {...itemOptions} /> : null}
     </div>
   );
 }
 
-function StringOptions({ field, onPatch }: OptionsProps) {
+function StringOptions({ field, noDefault, onPatch }: OptionsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-12">
-      <div className="md:col-span-6">
-        <StringDefault field={field} onPatch={onPatch} />
-      </div>
+      {noDefault ? null : (
+        <div className="md:col-span-6">
+          <StringDefault field={field} onPatch={onPatch} />
+        </div>
+      )}
       {field.mode !== 'internal' ? (
         <>
           <label className="md:col-span-6">
@@ -819,7 +834,7 @@ function ChoiceEditor({ field, onPatch }: OptionsProps) {
   );
 }
 
-function NumberOptions({ field, onPatch }: OptionsProps) {
+function NumberOptions({ field, noDefault, onPatch }: OptionsProps) {
   const input = (label: string, key: 'default' | 'max' | 'min') => (
     <label>
       <span className="icn-label">
@@ -838,7 +853,9 @@ function NumberOptions({ field, onPatch }: OptionsProps) {
   );
   return (
     <div className="grid gap-4 md:grid-cols-12">
-      <div className="md:col-span-4">{input('Default value', 'default')}</div>
+      {noDefault ? null : (
+        <div className="md:col-span-4">{input('Default value', 'default')}</div>
+      )}
       {field.mode !== 'internal' ? (
         <div className="md:col-span-4">{input('Minimum', 'min')}</div>
       ) : null}
@@ -1083,18 +1100,19 @@ function FieldSummary({
   index: number;
 }) {
   const details = fieldDetails(field);
+  const item = field.type === 'array' ? arrayItemSchema(field) : undefined;
   const subfields =
     field.type === 'object'
-      ? field.schema
-      : field.type === 'array' && field.item_type === 'object'
-        ? field.object_schema
+      ? (field.schema ?? [])
+      : item?.type === 'object'
+        ? (item.schema ?? [])
         : undefined;
   const subfieldsTitle =
     field.type === 'object' ? 'Object subfields' : 'Object item schema';
-  const arrayItemType =
-    field.type === 'array' ? (field.item_type ?? 'string') : undefined;
+  const arrayItemType = item?.type;
   const arrayItemLabel =
     arrayItemType === 'object' ? 'objects' : `${arrayItemType}s`;
+  const itemDetails = item ? fieldDetails({ ...item, name: '' }) : [];
   return (
     <article className="relative rounded-lg border-2 border-blue-300 py-4 pr-4 pl-16">
       <span className="absolute top-4 left-4 rounded bg-blue-50 px-2 py-1 font-mono text-xs font-semibold text-blue-800">
@@ -1130,6 +1148,14 @@ function FieldSummary({
         <p className="mt-3 text-sm text-slate-600">{field.description}</p>
       ) : null}
       {details.length ? <FieldDetailList details={details} /> : null}
+      {itemDetails.length ? (
+        <FieldDetailList
+          details={itemDetails.map(([label, value]) => [
+            `Item ${label.toLowerCase()}`,
+            value,
+          ])}
+        />
+      ) : null}
       {subfields?.length ? (
         <NestedFieldSummary fields={subfields} title={subfieldsTitle} />
       ) : null}

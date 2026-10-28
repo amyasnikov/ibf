@@ -101,8 +101,8 @@ func TestUnmarshalFieldsContainerTypes(t *testing.T) {
 
 	fields, err := UnmarshalFields([]byte(`[
 		{"name":"config","mode":"optional","type":"object","schema":[{"name":"region","type":"string","mode":"required"}]},
-		{"name":"tags","mode":"required","type":"array","schema":{"type":"string","regex":"^[a-z]+$"}},
-		{"name":"instances","mode":"optional","type":"array","schema":{"type":"object","schema":[{"name":"name","type":"string","mode":"required"}]}}
+		{"name":"tags","mode":"required","type":"array","item_schema":{"type":"string","regex":"^[a-z]+$"}},
+		{"name":"instances","mode":"optional","type":"array","item_schema":{"type":"object","schema":[{"name":"name","type":"string","mode":"required"}]}}
 	]`))
 	require.NoError(t, err)
 	require.Len(t, fields, 3)
@@ -117,11 +117,11 @@ func TestUnmarshalFieldsContainerTypes(t *testing.T) {
 
 	stringArrayField, ok := fields[1].(domainblock.ArrayField)
 	require.True(t, ok)
-	assert.Equal(t, domainblock.StringField{Regex: "^[a-z]+$"}, stringArrayField.Schema)
+	assert.Equal(t, domainblock.StringField{Regex: "^[a-z]+$"}, stringArrayField.ItemSchema)
 
 	objectArrayField, ok := fields[2].(domainblock.ArrayField)
 	require.True(t, ok)
-	itemSchema, ok := objectArrayField.Schema.(domainblock.ObjectField)
+	itemSchema, ok := objectArrayField.ItemSchema.(domainblock.ObjectField)
 	require.True(t, ok)
 	require.Len(t, itemSchema.Schema, 1)
 	assert.Equal(t, "name", itemSchema.Schema[0].GetName())
@@ -130,14 +130,16 @@ func TestUnmarshalFieldsContainerTypes(t *testing.T) {
 func TestUnmarshalFieldsArrayItemSchemaError(t *testing.T) {
 	t.Parallel()
 
-	_, err := UnmarshalFields([]byte(`[{"name":"tags","mode":"required","type":"array","schema":{"type":"nope"}}]`))
+	_, err := UnmarshalFields(
+		[]byte(`[{"name":"tags","mode":"required","type":"array","item_schema":{"type":"nope"}}]`),
+	)
 
 	require.Error(t, err)
 	meta.AssertValidationErrorContains(
 		t,
 		err,
 		"form_fields: invalid schema",
-		"$[0].schema.type: invalid field type",
+		"$[0].item_schema.type: invalid field type",
 	)
 }
 
@@ -146,13 +148,13 @@ func TestMarshalArrayFieldOmitsItemNameAndMode(t *testing.T) {
 
 	data, err := json.Marshal(domainblock.ArrayField{
 		Name: "tags", Mode: domainblock.FieldModeRequired,
-		Schema: domainblock.StringField{Regex: "^[a-z]+$"},
+		ItemSchema: domainblock.StringField{Regex: "^[a-z]+$"},
 	})
 
 	require.NoError(t, err)
 	assert.JSONEq(
 		t,
-		`{"name":"tags","mode":"required","type":"array","schema":{"type":"string","regex":"^[a-z]+$"}}`,
+		`{"name":"tags","mode":"required","type":"array","item_schema":{"type":"string","regex":"^[a-z]+$"}}`,
 		string(data),
 	)
 }

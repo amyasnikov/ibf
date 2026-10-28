@@ -42,16 +42,18 @@ Here is the example of this field been filled with all possible field types:
         "name": "tags",
         "type": "array",
         "mode": "optional",
-        "item_type": "string"
+        "item_schema": {"type": "string"}
     },
     {
         "name": "nodes",
         "type": "array",
         "mode": "optional",
-        "item_type": "object",
-        "object_schema": [
-            {"name": "size", "type": "number", "mode": "required"}
-        ]
+        "item_schema": {
+            "type": "object",
+            "schema": [
+                {"name": "size", "type": "number", "mode": "required"}
+            ]
+        }
     },
 
     // most important part: relations

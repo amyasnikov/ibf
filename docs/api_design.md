@@ -296,8 +296,11 @@ DELETE /api/providers/:id                      # delete provider
 Dependent on Infra.
 `form_fields` must be a JSON array. Use `[]` for templates with no form fields; `null` is invalid.
 Only string fields support the optional `secret` flag.
-Object fields declare scalar subfields in `schema`; arrays declare `item_type` and use `object_schema` for object
-items. Nested schemas support only string, number, and boolean fields, without internal modes or secrets.
+Object fields declare scalar subfields in `schema`; arrays declare the item field in `item_schema` (an object with
+`type` of string, number, boolean, or object). The item takes the array's name, is always required, and sets no
+`name`, `mode`, or `default`; it may carry the type's constraints (`choices`, `regex`, `min`, `max`) and, for objects,
+a nested `schema` list. Nested schemas support only string, number, and boolean fields, without internal modes or
+secrets.
 A `context` field is top-level only, must use `internal` mode when set, and cannot have `verbose_name` or
 `description`. A template may declare at most one. Infrabuf passes it to the module under its name as
 `{"block_name": ..., "deduplicator": ...}`; block `values` never contain it, and a submitted value is ignored.

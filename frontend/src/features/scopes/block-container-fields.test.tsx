@@ -147,17 +147,19 @@ beforeEach(() => {
         name: 'tags',
         type: 'array',
         mode: 'optional',
-        item_type: 'string',
+        item_schema: { type: 'string' },
       },
       {
         name: 'nodes',
         type: 'array',
         mode: 'optional',
-        item_type: 'object',
-        object_schema: [
-          { name: 'name', type: 'string', mode: 'required' },
-          { name: 'enabled', type: 'boolean', mode: 'required' },
-        ],
+        item_schema: {
+          type: 'object',
+          schema: [
+            { name: 'name', type: 'string', mode: 'required' },
+            { name: 'enabled', type: 'boolean', mode: 'required' },
+          ],
+        },
       },
     ],
   });

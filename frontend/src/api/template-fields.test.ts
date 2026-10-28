@@ -103,11 +103,13 @@ describe('blockTemplateFields', () => {
         {
           name: 'instances',
           type: 'array',
-          item_type: 'object',
-          object_schema: [
-            { name: 'size', type: 'number' },
-            { name: 'enabled', type: 'boolean', mode: 'required' },
-          ],
+          item_schema: {
+            type: 'object',
+            schema: [
+              { name: 'size', type: 'number' },
+              { name: 'enabled', type: 'boolean', mode: 'required' },
+            ],
+          },
         },
       ]),
     ).toEqual([
@@ -120,12 +122,14 @@ describe('blockTemplateFields', () => {
       {
         name: 'instances',
         type: 'array',
-        item_type: 'object',
         mode: 'optional',
-        object_schema: [
-          { name: 'size', type: 'number', mode: 'optional' },
-          { name: 'enabled', type: 'boolean', mode: 'required' },
-        ],
+        item_schema: {
+          type: 'object',
+          schema: [
+            { name: 'size', type: 'number', mode: 'optional' },
+            { name: 'enabled', type: 'boolean', mode: 'required' },
+          ],
+        },
       },
     ]);
   });
@@ -145,8 +149,10 @@ describe('blockTemplateFields', () => {
         {
           name: 'instances',
           type: 'array',
-          item_type: 'object',
-          object_schema: [{ name: 'nested', type: 'object', schema: [] }],
+          item_schema: {
+            type: 'object',
+            schema: [{ name: 'nested', type: 'object', schema: [] }],
+          },
         },
       ]),
     ).toBeNull();
@@ -155,8 +161,16 @@ describe('blockTemplateFields', () => {
         {
           name: 'items',
           type: 'array',
-          item_type: 'string',
-          object_schema: [{ name: 'name', type: 'string' }],
+          item_item_schema: { type: 'array' },
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      blockTemplateFields([
+        {
+          name: 'items',
+          type: 'array',
+          item_schema: { type: 'string', secret: true },
         },
       ]),
     ).toBeNull();
@@ -257,7 +271,7 @@ describe('block template field changes', () => {
     });
     expect(newBlockTemplateField('array')).toMatchObject({
       type: 'array',
-      item_type: 'string',
+      item_schema: { type: 'string' },
     });
   });
 
@@ -281,11 +295,36 @@ describe('block template field changes', () => {
           name: 'instances',
           type: 'array',
           mode: 'optional',
-          item_type: 'object',
-          object_schema: [],
+          item_schema: { type: 'object', schema: [] },
         },
       ]),
     ).toBe(false);
+  });
+
+  it('keeps array item constraints and drops name, mode, and default', () => {
+    expect(
+      blockTemplateFields([
+        {
+          name: 'tags',
+          type: 'array',
+          mode: 'required',
+          item_schema: {
+            type: 'string',
+            name: 'x',
+            mode: 'required',
+            default: 'a',
+            choices: ['a', 'b'],
+          },
+        },
+      ]),
+    ).toEqual([
+      {
+        name: 'tags',
+        type: 'array',
+        mode: 'required',
+        item_schema: { type: 'string', choices: ['a', 'b'] },
+      },
+    ]);
   });
 
   it('keeps secret only for string fields', () => {
