@@ -16,11 +16,9 @@ sets the rules and stays in control of what teams can provision.
 You need:
 
 - A running Infrabuf instance and a superuser account for the initial setup.
-- Docker.
-- `nslookup` on the host.
-- Terraform installed at a known absolute path.
-- Network access to the Terraform registry for `hashicorp/dns` version `3.6.2`, and to pull the
-  `internetsystemsconsortium/bind9:9.20` image.
+- [Docker](https://docs.docker.com/get-started/get-docker/).
+- [Terraform](https://developer.hashicorp.com/terraform/install) installed at a known absolute path.
+- Network access to the Terraform registry for [hashicorp/dns](https://registry.terraform.io/providers/hashicorp/dns/3.6.2/docs) provider and to [hub.docker.com](https://hub.docker.com)
 
 See [Installation]({{< relref "installation.md" >}}) if you need an instance.
 
@@ -108,7 +106,7 @@ Sign in as the superuser and open **Teams** in the administration navigation.
 4. Add your account to `app` too, so the consumer scope appears in your home view.
 5. Open **Users** and choose **Create user**. Set **Username** to `appuser`, enter an email and password,
    and leave **Superuser** disabled.
-6. Return to the `app` team's detail page and use **Add member** to add the new user.
+6. On the new user's detail page, on the **Teams** card select the `app` team and choose **Add**.
 
 ## Create the infrastructure
 
@@ -132,8 +130,8 @@ Open **Home → Provide**, then choose **Create Infra**.
 
 ## Configure the DNS provider
 
-A **provider type** identifies a Terraform provider and its version. A **provider** is a configured instance with
-the endpoint and credentials to use. Here, these settings define how to connect to the DNS server.
+In Terraform a provider is like a driver in the operating system - it lets the engine communicate with and manage a specific external service or system.
+A **provider type** identifies a Terraform provider and its version. A **provider** is a configured instance of provider type which points to a particular external service (DNS server with the address 1.2.3.4, AWS cloud in the region us-west-2 and with the secret key 1234ABCD, etc)
 
 Open the infrastructure's **Provider Types** tab and choose **Create Provider Type**.
 
@@ -157,12 +155,11 @@ Open the infrastructure's **Providers** tab and choose **Create provider**:
 - **Provider values:** set `update` to this YAML, with your secret in place of the placeholder:
 
 ```yaml
-update:
-  - server: 127.0.0.1
-    port: 5353
-    key_name: infrabuf-dns.
-    key_algorithm: hmac-sha256
-    key_secret: "PASTE_THE_SECRET_HERE"
+- server: 127.0.0.1
+  port: 5353
+  key_name: infrabuf-dns.
+  key_algorithm: hmac-sha256
+  key_secret: "PASTE_THE_SECRET_HERE"
 ```
 
 > [!NOTE]
@@ -172,9 +169,8 @@ update:
 
 ## Create a data source and add the Terraform module
 
-Infrabuf uses Terraform under the hood, so it needs a module that defines how to create a DNS record.
-A **data source** stores the module files used by templates. We'll use a **Local** data source to store them directly
-in Infrabuf.
+Infrabuf uses Terraform under the hood, so it needs a terraform module that defines how to create a DNS record.
+A **data source** is just a collection of files which can be stored locally or in git. We'll use a **Local** data source this time.
 
 Open **Data Sources** and choose **Create data source**:
 
@@ -182,7 +178,7 @@ Open **Data Sources** and choose **Create data source**:
 - **Name:** `dns-modules`.
 - **Type:** `Local`.
 
-Open the source and choose **Create file**. Set **Path** to `modules/dns-record/main.tf` and paste this into
+Open the data source and choose **Create file**. Set **Path** to `modules/dns-record/main.tf` and paste this into
 **Initial contents**:
 
 ```hcl
@@ -337,14 +333,12 @@ this creation.
 An **apply** executes the reviewed changes against the real infrastructure. Type `apply` into the confirmation field,
 then press **Apply plan**. Wait for the job to complete successfully.
 
-Infrabuf calculates a fresh plan before applying and checks that it matches the reviewed changes. If it reports that
-infrastructure changed since the diff was calculated, choose **Calculate a new diff**, review the new plan, and
-confirm again.
-
 After a successful apply, the block's status becomes **Applied**. Confirm the record on the DNS server:
 
 ```sh
 nslookup -port=5353 checkout.example.com 127.0.0.1
+# OR
+host -p 5353 checkout.example.com 127.0.0.1
 ```
 
 The output lists `10.20.0.5` and `10.20.0.6`, in either order. Run **Diff & apply** again: there should be nothing to
@@ -354,7 +348,7 @@ apply.
 
 Edit the `checkout` block, remove `10.20.0.6` from **IPv4 addresses**, and save. The block becomes **Changed**.
 Calculate a new diff. The plan updates the existing record in place and removes one address. Apply it, then run the
-`nslookup` command again. Only `10.20.0.5` remains.
+lookup command again. Only `10.20.0.5` remains.
 
 This is the normal consumer loop: **provision → diff → apply**. Provisioning records the intended configuration;
 applying changes the DNS server.
