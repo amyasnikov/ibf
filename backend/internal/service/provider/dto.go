@@ -53,7 +53,6 @@ type ProviderCreateResponse struct {
 }
 
 type ProviderUpdateRequest struct {
-	Name   *string          `json:"name"`
 	Values *json.RawMessage `json:"values" swaggertype:"object"`
 }
 

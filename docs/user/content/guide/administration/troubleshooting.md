@@ -66,8 +66,8 @@ See [validation](../../advanced/block-validation/) for examples.
 - **Missing module input/output or provider alias:** compare form names, accessors, and provider bindings with the
   module.
 - **Plan changed:** calculate and review a new diff; apply does not accept a different meaningful plan digest.
-- **Provider configuration not present:** retain/restore bindings needed by resources still recorded in state,
-  especially after removing the last block using a provider. Involve the owner before decommissioning further.
+- **Missing state provider configuration:** ask the owner to restore the provider identified by the error, with its
+  original name and source. Infrabuf renders providers needed by state even after their last block is deleted.
 
 A failed apply can have partial effects; an import can partially succeed. Preserve state and inspect actual results
 before retrying. Never assume a failed job means no resource changed. After any targeted operation, use a whole-scope

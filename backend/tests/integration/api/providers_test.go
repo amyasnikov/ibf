@@ -136,21 +136,21 @@ func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
 	s.assertProviderError(resp, "validation")
 }
 
-func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
+func (s *ProviderAPISuite) TestUpdateProviderIgnoresName() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
 
-	newName := "renamed"
 	resp := s.http.patchJSON(
 		fmt.Sprintf("/api/providers/%d", id),
-		providerUpdateRequest{Name: &newName},
+		map[string]any{"name": "renamed", "values": map[string]any{"region": "new"}},
 	)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
 
 	got := s.fetchProvider(id)
-	s.Equal("renamed", got.Name)
+	s.Equal("my-provider", got.Name)
+	s.JSONEq(`{"region":"new"}`, string(got.Values))
 }
 
 func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
@@ -204,7 +204,6 @@ type providerCreateRequest struct {
 }
 
 type providerUpdateRequest struct {
-	Name   *string          `json:"name,omitempty"`
 	Values *json.RawMessage `json:"values,omitempty"`
 }
 

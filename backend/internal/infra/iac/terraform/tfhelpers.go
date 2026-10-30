@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,6 +80,7 @@ func renderTerraformConfig(
 		Output:   map[string]map[string]any{},
 	}
 	requiredProviders := map[string]map[string]string{}
+	renderedProviders := map[string]bool{}
 
 	addProvider := func(p provider.Provider) (string, string, error) {
 		if p.Type.Name == "" || p.Type.Link == "" || p.Name == "" {
@@ -89,6 +91,7 @@ func renderTerraformConfig(
 			req["version"] = p.Type.Version
 		}
 		requiredProviders[p.Type.Name] = req
+		renderedProviders[terraformProviderAddress(p)] = true
 
 		for _, config := range cfg.Provider[p.Type.Name] {
 			if config["alias"] == p.Name {
@@ -119,6 +122,9 @@ func renderTerraformConfig(
 			"value":     fmt.Sprintf("${module.%s}", blk.Name),
 			"sensitive": true,
 		}
+	}
+	if err := addStateProviders(scope, renderedProviders, addProvider); err != nil {
+		return terraformConfig{}, err
 	}
 	if len(requiredProviders) > 0 {
 		cfg.Terraform = map[string]any{"required_providers": requiredProviders}
@@ -441,4 +447,60 @@ func selectProviderSchema(schemas *tfjson.ProviderSchemas) (*tfjson.ProviderSche
 		break
 	}
 	return first, nil
+}
+
+func terraformProviderAddress(p provider.Provider) string {
+	source := p.Type.Link
+	switch strings.Count(source, "/") {
+	case 0:
+		source = "registry.terraform.io/hashicorp/" + source
+	case 1:
+		source = "registry.terraform.io/" + source
+	}
+	return fmt.Sprintf("provider[%q].%s", source, p.Name)
+}
+
+func addStateProviders(
+	scope *infra.FullInfraScope,
+	rendered map[string]bool,
+	addProvider func(provider.Provider) (string, string, error),
+) error {
+	if !hasTerraformState(scope.State) {
+		return nil
+	}
+	var state struct {
+		Resources []struct {
+			Provider string `json:"provider"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(scope.State, &state); err != nil {
+		return fmt.Errorf("read state providers: %w", err)
+	}
+	missing := map[string]bool{}
+	for _, resource := range state.Resources {
+		if !rendered[resource.Provider] {
+			missing[resource.Provider] = true
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	for p := range scope.GetProviders() {
+		address := terraformProviderAddress(p)
+		if !missing[address] {
+			continue
+		}
+		if _, _, err := addProvider(p); err != nil {
+			return err
+		}
+		delete(missing, address)
+	}
+	if len(missing) > 0 {
+		addresses := slices.Sorted(maps.Keys(missing))
+		return fmt.Errorf(
+			"state provider configurations not found in infrastructure: %s",
+			strings.Join(addresses, ", "),
+		)
+	}
+	return nil
 }

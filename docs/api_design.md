@@ -278,6 +278,7 @@ POST   /api/providertypes/:id/schemasync       # start schema syncing
 
 Dependent on Infra.
 Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
+Provider names are immutable. Update payloads accept only `values`; a submitted `name` is ignored.
 Provider detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret
 values that are currently defined. Secret values remain omitted from `values`.
 

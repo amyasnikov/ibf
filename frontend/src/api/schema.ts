@@ -4631,7 +4631,6 @@ export interface components {
             version?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest": {
-            name?: string;
             values?: Record<string, never>;
         };
         "github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateRequest": {

@@ -57,3 +57,13 @@ func (t FullInfraScope) GetBlocks() iter.Seq[block.Block] {
 		}
 	}
 }
+
+func (t FullInfraScope) GetProviders() iter.Seq[provider.Provider] {
+	return func(yield func(provider.Provider) bool) {
+		for id := range t.providerMap {
+			if !yield(t.providerMap[id]) {
+				return
+			}
+		}
+	}
+}

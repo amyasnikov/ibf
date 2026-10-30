@@ -637,7 +637,7 @@ function ProviderEditor({
         const form = new FormData(event.currentTarget);
         onSubmit(
           initial
-            ? { name: String(form.get('name') ?? ''), values }
+            ? { values }
             : {
                 name: String(form.get('name') ?? ''),
                 provider_type: providerTypeId ?? 0,
@@ -655,6 +655,7 @@ function ProviderEditor({
           <input
             className="icn-input"
             defaultValue={initial?.name}
+            disabled={Boolean(initial)}
             name="name"
             required
           />

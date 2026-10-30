@@ -34,7 +34,8 @@ repeatedly scheduling more jobs.
 ## Create a configured provider
 
 Create a provider, select its type, and fill in the configuration fields exposed by the schema. Provider names follow
-the same lowercase naming rule as provider types. A provider requiring no configuration can use an empty object:
+the same lowercase naming rule as provider types and cannot be changed after creation. A provider requiring no
+configuration can use an empty object:
 
 ```json
 {}

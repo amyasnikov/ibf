@@ -2,6 +2,7 @@ package terraform
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-exec/tfexec"
@@ -202,4 +203,67 @@ func TestRenderTerraformModulePassesContextField(t *testing.T) {
 	data, err := json.Marshal(module)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"source":"./database","ctx":{"block_name":"database","deduplicator":"abc"}}`, string(data))
+}
+
+func TestRenderTerraformConfigRetainsStateProviders(t *testing.T) {
+	t.Parallel()
+	pt := provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.2.3"}
+	current := provider.Provider{ID: 1, Name: "current", Type: pt, Values: json.RawMessage(`{"region":"eu-west-1"}`)}
+	previous := provider.Provider{ID: 2, Name: "previous", Type: pt, Values: json.RawMessage(`{"region":"us-east-1"}`)}
+	unused := provider.Provider{ID: 3, Name: "unused", Type: pt, Values: json.RawMessage(`invalid`)}
+	state := json.RawMessage(`{"version":4,"resources":[
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].current"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].previous"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].previous"}
+	]}`)
+	for _, withBlock := range []bool{true, false} {
+		t.Run(fmt.Sprint("with block: ", withBlock), func(t *testing.T) {
+			var blocks []domblock.Block
+			if withBlock {
+				blocks = []domblock.Block{{ID: 1, Name: "current"}}
+			}
+			scope := infra.NewFullInfraScope(infra.InfraScope{State: state, DefaultProvider: &current},
+				blocks, []provider.Provider{current, previous, unused})
+			cfg, err := renderTerraformConfig(&scope, map[terraformModuleKey]string{{}: "/modules/test"})
+			require.NoError(t, err)
+			assert.Equal(t, []map[string]any{
+				{"alias": "current", "region": "eu-west-1"},
+				{"alias": "previous", "region": "us-east-1"},
+			}, cfg.Provider["aws"])
+			assert.Equal(t, map[string]any{"required_providers": map[string]map[string]string{
+				"aws": {"source": "hashicorp/aws", "version": "1.2.3"},
+			}}, cfg.Terraform)
+			assert.Len(t, cfg.Module, len(blocks))
+			scope.State = json.RawMessage(`{"version":4,"resources":[]}`)
+			cfg, err = renderTerraformConfig(&scope, map[terraformModuleKey]string{{}: "/modules/test"})
+			require.NoError(t, err)
+			assert.Len(t, cfg.Provider["aws"], len(blocks))
+		})
+	}
+}
+
+func TestRenderTerraformConfigRejectsUnavailableStateProviders(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ state, error string }{
+		{`invalid`, "read state providers"},
+		{`{"resources":[{"provider":"provider[\"example.com/custom/test\"].deleted"}]}`,
+			`state provider configurations not found in infrastructure: provider["example.com/custom/test"].deleted`},
+	} {
+		scope := infra.NewFullInfraScope(infra.InfraScope{State: json.RawMessage(test.state)}, nil, nil)
+		_, err := renderTerraformConfig(&scope, nil)
+		assert.ErrorContains(t, err, test.error)
+	}
+}
+
+func TestTerraformProviderAddress(t *testing.T) {
+	t.Parallel()
+	for source, address := range map[string]string{
+		"aws":                                 "registry.terraform.io/hashicorp/aws",
+		"hashicorp/aws":                       "registry.terraform.io/hashicorp/aws",
+		"registry.terraform.io/hashicorp/aws": "registry.terraform.io/hashicorp/aws",
+		"terraform.io/builtin/terraform":      "terraform.io/builtin/terraform",
+	} {
+		p := provider.Provider{Name: "main", Type: provider.ProviderType{Link: source}}
+		assert.Equal(t, fmt.Sprintf("provider[%q].main", address), terraformProviderAddress(p))
+	}
 }

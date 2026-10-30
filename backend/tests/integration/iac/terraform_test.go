@@ -351,6 +351,34 @@ func TestTerraformAdapterRejectsRelativeMaterializedPath(t *testing.T) {
 	assert.Empty(t, scope.State)
 }
 
+func TestTerraformAdapterDestroysResourcesAfterDeletingAllBlocks(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "first"))
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(tfPath, nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}))
+	require.NoError(t, err)
+	p := terraformProvider(10, "main-provider", builtinProviderType())
+	scope := fullScopeWithSimpleBlocks(moduleSource, p, []namedValue{{name: "first"}}, nil)
+	ctx := context.Background()
+	require.NoError(t, adapter.Apply(ctx, &scope, nil))
+	deleted := dominfra.NewFullInfraScope(dominfra.InfraScope{State: scope.State}, nil, []provider.Provider{p})
+	diff, err := adapter.GetDiff(ctx, &deleted, nil)
+	require.NoError(t, err)
+	assert.True(t, diff.HasDiff)
+	assert.Contains(t, diff.Text, "1 to destroy")
+	require.NoError(t, adapter.Apply(ctx, &deleted, nil))
+	var state struct {
+		Resources []json.RawMessage `json:"resources"`
+	}
+	require.NoError(t, json.Unmarshal(deleted.State, &state))
+	assert.Empty(t, state.Resources)
+	diff, err = adapter.GetDiff(ctx, &deleted, nil)
+	require.NoError(t, err)
+	assert.False(t, diff.HasDiff)
+}
+
 func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T) {
 	tfPath := requireTerraform(t)
 	moduleRoot := t.TempDir()
