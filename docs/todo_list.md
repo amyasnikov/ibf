@@ -1,5 +1,6 @@
 # To-do list
 
+* block filter should limit the scope of the diff-apply. the button should outline it.
 * form fields: number field should have `integer: bool` param
 * Block secrets still can be exposed through state and diff - it has to be addressed in a way 
 * check out SQL queries for checking permissions. Perhaps some indices are required.

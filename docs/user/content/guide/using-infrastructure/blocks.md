@@ -26,7 +26,7 @@ are separate from form validation errors.
 
 | Status | Meaning |
 | --- | --- |
-| `new` | Newly created block that has not yet been reconciled to a clean plan. |
+| `new` | Newly created block that does not yet exist in the IaC state. |
 | `changed` | Edited block, or a previously applied block for which a diff found changes. |
 | `applied` | Block recorded as having no pending changes during diff/apply reconciliation. |
 
@@ -41,10 +41,6 @@ proposed for removal and creation rather than simply renamed.
 Secret strings are masked when you read a block. The form distinguishes a defined secret from an unset one.
 When editing, keep the existing secret unless you deliberately replace or clear it. A required secret cannot be
 cleared to a missing value. Secret masking does not imply that Terraform state or operational output is secret-free.
-
-For API updates, omitting `values` leaves values unchanged. If you submit `values`, include the ordinary keys you
-intend to retain: that object replaces ordinary values, while omitted existing secrets are preserved. Use `null`
-to clear a secret explicitly. Fields that are not declared by the template are discarded during validation.
 
 ## Outputs
 
