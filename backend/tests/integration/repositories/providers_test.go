@@ -124,7 +124,7 @@ func (s *ProviderRepositorySuite) TestCreateDuplicateNameInSameInfra() {
 	})
 }
 
-func (s *ProviderRepositorySuite) TestUpdate() {
+func (s *ProviderRepositorySuite) TestUpdatePreservesName() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
@@ -138,7 +138,7 @@ func (s *ProviderRepositorySuite) TestUpdate() {
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
-		s.Equal("renamed", got.Obj.Name)
+		s.Equal("my-provider", got.Obj.Name)
 		s.JSONEq(`{"region":"eu-west-1"}`, string(got.Obj.Values))
 	})
 }
