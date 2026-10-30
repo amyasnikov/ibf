@@ -61,3 +61,9 @@ module's requirements; see [modules with multiple providers](../../advanced/mult
 
 Changes to provider configuration or versions affect future plans. Review affected scopes before applying. Do not
 remove provider configurations that Terraform still needs to manage or destroy resources recorded in state.
+
+A provider cannot be deleted while any scope's Terraform state still references it. The deletion preview lists
+blocking scopes, including scopes whose blocks have already been deleted. Run a whole-scope diff and apply to destroy
+the remaining resources in each scope; once those references are removed from state, the provider can be deleted.
+A provider type cannot be deleted until all its configured providers have been deleted. Its deletion preview lists
+those providers as blockers.

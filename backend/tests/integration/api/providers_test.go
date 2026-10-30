@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
+	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 	"github.com/amyasnikov/infrabuf/internal/infra/db"
 	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
@@ -153,9 +154,59 @@ func (s *ProviderAPISuite) TestUpdateProviderIgnoresName() {
 	s.JSONEq(`{"region":"new"}`, string(got.Values))
 }
 
+func (s *ProviderAPISuite) TestStateBlocksProviderDeletionUntilResourcesAreRemoved() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
+	state := `{"resources":[{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].my-provider"}]}`
+	var scopeID int64
+	s.Require().NoError(s.Pool.QueryRow(ctx,
+		`INSERT INTO infra_scopes (infra_id, name, deduplicator, state) VALUES ($1, 'prod', 'prod', $2) RETURNING id`,
+		s.infraID, state).Scan(&scopeID))
+
+	previewResponse := s.http.get(fmt.Sprintf("/api/providers/%d/delete-preview", id))
+	defer previewResponse.Body.Close()
+	s.Equal(http.StatusOK, previewResponse.StatusCode)
+	var preview meta.DeletePreview
+	s.Require().NoError(json.NewDecoder(previewResponse.Body).Decode(&preview))
+	s.False(preview.CanDelete)
+	s.Equal(1, preview.PreventingDeletion.Total)
+	s.Equal(meta.EntityTypeInfraScope, preview.PreventingDeletion.Entities[0].Entity)
+	s.Equal([]meta.Link{{ID: scopeID, Name: "prod"}}, preview.PreventingDeletion.Entities[0].Items)
+
+	blocked := s.http.delete(fmt.Sprintf("/api/providers/%d", id))
+	defer blocked.Body.Close()
+	s.Equal(http.StatusConflict, blocked.StatusCode)
+	s.assertProviderError(blocked, "deletion_blocked")
+	s.Equal("my-provider", s.fetchProvider(id).Name)
+
+	_, err := s.Pool.Exec(ctx, `UPDATE infra_scopes SET state = '{"resources":[]}' WHERE id = $1`, scopeID)
+	s.Require().NoError(err)
+	cleared := s.http.get(fmt.Sprintf("/api/providers/%d/delete-preview", id))
+	defer cleared.Body.Close()
+	s.Require().NoError(json.NewDecoder(cleared.Body).Decode(&preview))
+	s.True(preview.CanDelete)
+	deleted := s.http.delete(fmt.Sprintf("/api/providers/%d", id))
+	defer deleted.Body.Close()
+	s.Equal(http.StatusNoContent, deleted.StatusCode)
+}
+
 func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
+
+	typePreview := s.http.get(fmt.Sprintf("/api/providertypes/%d/delete-preview", s.providerTypeID))
+	defer typePreview.Body.Close()
+	s.Equal(http.StatusOK, typePreview.StatusCode)
+	var preview meta.DeletePreview
+	s.Require().NoError(json.NewDecoder(typePreview.Body).Decode(&preview))
+	s.False(preview.CanDelete)
+	s.Equal(1, preview.PreventingDeletion.Total)
+	s.Equal(meta.EntityTypeProvider, preview.PreventingDeletion.Entities[0].Entity)
+	s.Equal([]meta.Link{{ID: id, Name: "my-provider"}}, preview.PreventingDeletion.Entities[0].Items)
+	typeDelete := s.http.delete(fmt.Sprintf("/api/providertypes/%d", s.providerTypeID))
+	defer typeDelete.Body.Close()
+	s.Equal(http.StatusConflict, typeDelete.StatusCode)
+	s.assertProviderError(typeDelete, "deletion_blocked")
 
 	resp := s.http.delete(fmt.Sprintf("/api/providers/%d", id))
 	defer resp.Body.Close()
@@ -164,6 +215,9 @@ func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
 	check := s.http.get(fmt.Sprintf("/api/providers/%d", id))
 	defer check.Body.Close()
 	s.Equal(http.StatusNotFound, check.StatusCode)
+	typeDeleted := s.http.delete(fmt.Sprintf("/api/providertypes/%d", s.providerTypeID))
+	defer typeDeleted.Body.Close()
+	s.Equal(http.StatusNoContent, typeDeleted.StatusCode)
 }
 
 func (s *ProviderAPISuite) TestListProvidersPagination() {

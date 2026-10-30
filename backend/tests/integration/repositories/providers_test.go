@@ -229,6 +229,50 @@ func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades(
 	})
 }
 
+func (s *ProviderRepositorySuite) TestStateReferencesPreventDeletion() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+		for _, test := range []struct {
+			name, state string
+			blocked     bool
+		}{
+			{"empty state", `{}`, false},
+			{"no resources", `{"resources":[]}`, false},
+			{"different alias", `{"resources":[{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].other-my-provider"}]}`, false},
+			{"module-local alias", `{"resources":[{"provider":"module.child.provider[\"example.org/vendor/aws\"].my-provider"}]}`, false},
+			{"state-only provider", `{"resources":[{"provider":"provider[\"example.org/vendor/aws\"].my-provider"},{"provider":"provider[\"example.org/vendor/aws\"].my-provider"}]}`, true},
+		} {
+			s.Run(test.name, func() {
+				_, err := s.Pool.Exec(ctx, "UPDATE infra_scopes SET state = $1 WHERE id = $2", test.state, s.scopeID)
+				s.Require().NoError(err)
+				preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+				s.Require().NoError(err)
+				if test.blocked {
+					s.Equal(1, preview.PreventingDeletion.Total)
+					s.Equal(meta.EntityTypeInfraScope, preview.PreventingDeletion.Entities[0].Entity)
+					s.Equal([]meta.Link{{ID: s.scopeID, Name: "prod"}}, preview.PreventingDeletion.Entities[0].Items)
+					err = repo.Delete(ctx, created.Obj.ID)
+					s.Require().Error(err)
+					s.ErrorContains(err, "still referenced by state")
+					_, err = repo.GetByID(ctx, created.Obj.ID)
+					s.Require().NoError(err)
+				} else {
+					s.Zero(preview.PreventingDeletion.Total)
+				}
+			})
+		}
+		otherInfraID := s.createInfra("other")
+		_, err = s.Pool.Exec(ctx, "UPDATE infra_scopes SET infra_id = $1 WHERE id = $2", otherInfraID, s.scopeID)
+		s.Require().NoError(err)
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Zero(preview.PreventingDeletion.Total)
+		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
+	})
+}
+
 func (s *ProviderRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {

@@ -108,7 +108,7 @@ CREATE TABLE provider_types (
 CREATE TABLE providers (
     id BIGSERIAL PRIMARY KEY,
     infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
-    provider_type_id BIGINT NOT NULL REFERENCES provider_types(id) ON DELETE CASCADE,
+    provider_type_id BIGINT NOT NULL REFERENCES provider_types(id) ON DELETE NO ACTION,
     name VARCHAR(255) NOT NULL,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

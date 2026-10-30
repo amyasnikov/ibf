@@ -229,7 +229,7 @@ func (s *ProviderTypeRepositorySuite) TestDelete() {
 	})
 }
 
-func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
+func (s *ProviderTypeRepositorySuite) TestDeleteRequiresRemovingProvidersBeforeCascadingTemplates() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
@@ -266,7 +266,22 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 		templateDependentBlockID := s.createBlock(ctx, "app", templateDependent, map[string]any{})
 
 		err = repo.Delete(ctx, created.Obj.ID)
+		s.Require().Error(err)
+		s.ErrorContains(err, "used by one or more providers")
+		s.True(s.providerExists(providerID))
+		s.True(s.blockExists(providerBlockID))
+		s.True(s.blockExists(blockDependentID))
+		s.True(s.blockTemplateExists(template.ID))
+		s.True(s.blockExists(templateBlockID))
+		_, err = s.Pool.Exec(ctx, "DELETE FROM provider_types WHERE id = $1", created.Obj.ID)
+		s.Require().Error(err)
+		s.ErrorContains(err, "providers_provider_type_id_fkey")
+
+		conn, err := s.Pool.Acquire(ctx)
 		s.Require().NoError(err)
+		defer conn.Release()
+		s.Require().NoError(db.NewPgUoW(conn).ProviderRepo().Delete(ctx, providerID))
+		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
 		s.Require().True(errors.Is(err, repository.ErrNotFound))
@@ -320,9 +335,9 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 
 		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal(0, preview.PreventingDeletion.Total)
+		s.Equal(1, preview.PreventingDeletion.Total)
 
-		providers, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeProvider)
+		providers, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeProvider)
 		s.Require().True(ok)
 		s.Equal([]int64{providerID}, previewLinkIDs(providers))
 		blockTemplates, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlockTemplate)
@@ -331,9 +346,11 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
 		s.Require().True(ok)
 		s.ElementsMatch(
-			[]int64{providerBlockID, blockDependentID, templateBlockID, templateDependentBlockID},
+			[]int64{templateBlockID, templateDependentBlockID},
 			previewLinkIDs(blocks),
 		)
+		s.NotContains(previewLinkIDs(blocks), providerBlockID)
+		s.NotContains(previewLinkIDs(blocks), blockDependentID)
 	})
 }
 

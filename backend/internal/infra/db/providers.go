@@ -163,6 +163,16 @@ func (r *ProviderRepository) Update(
 }
 
 func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	scopes, err := r.scopesUsingProvider(ctx, id)
+	if err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+	preventingDeletion := []meta.DeletePreviewEntity{}
+	if len(scopes) > 0 {
+		preventingDeletion = append(preventingDeletion, meta.DeletePreviewEntity{
+			Entity: meta.EntityTypeInfraScope, Items: scopes,
+		})
+	}
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
@@ -192,10 +202,20 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
 }
 
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
+	scopes, err := r.scopesUsingProvider(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(scopes) > 0 {
+		return meta.NewDeletionBlockedError(fmt.Sprintf(
+			"provider is still referenced by state in scope %q; destroy its remaining resources before deleting it",
+			scopes[0].Name,
+		))
+	}
 	if err := deleteBlocksDependingOnProvider(ctx, r.db, id); err != nil {
 		return err
 	}
@@ -207,6 +227,20 @@ func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *ProviderRepository) scopesUsingProvider(ctx context.Context, id int64) ([]meta.Link, error) {
+	return deletePreviewLinks(ctx, r.db,
+		`SELECT s.id, s.name
+		 FROM infra_scopes s
+		 INNER JOIN providers p ON p.infra_id = s.infra_id
+		 WHERE p.id = $1 AND EXISTS (
+			SELECT 1 FROM jsonb_path_query(s.state, '$.resources[*].provider') AS ref(address)
+			WHERE starts_with(ref.address #>> '{}', 'provider[')
+			  AND right(ref.address #>> '{}', length(p.name) + 2) = '].' || p.name
+		 )
+		 ORDER BY s.name, s.id`, id,
+	)
 }
 
 func (r *ProviderRepository) Exist(

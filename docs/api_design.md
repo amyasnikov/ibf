@@ -279,6 +279,9 @@ POST   /api/providertypes/:id/schemasync       # start schema syncing
 Dependent on Infra.
 Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
 Provider names are immutable. Update payloads accept only `values`; a submitted `name` is ignored.
+Provider deletion is blocked while any scope in its infrastructure has resource state referencing its provider alias.
+Delete preview lists those scopes under `preventing_deletion`. A provider type cannot be deleted while it has
+dependent providers; its delete preview lists those providers under `preventing_deletion`.
 Provider detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret
 values that are currently defined. Secret values remain omitted from `values`.
 
