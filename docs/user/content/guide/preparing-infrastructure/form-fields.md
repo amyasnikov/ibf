@@ -5,147 +5,237 @@ weight: 6
 
 # Form fields reference
 
-Form fields describe the consumer's form and how its values become Terraform module arguments or bindings.
-The schema is an array of field objects. Every field has a unique ASCII identifier `name`, a `type`, and a `mode`.
-Names start with a letter or `_`, then contain letters, digits, or `_`.
+Form fields define what consumers see when they create or edit a block: text inputs, choices, numbers, and selectors
+for providers or other blocks. Configure them in the **Form fields** section when creating or editing a block template.
 
-## Common properties and modes
+Choose **Add field**, set its **Name**, **Type**, and **Mode**, then fill in the options for that type. Use
+**Add another field** for more inputs and the arrow buttons to change their order in the block form.
 
-| Property | Meaning |
+The YAML examples below show the same settings using their schema names. You can configure the fields in the editor
+without writing YAML.
+
+## Common settings and modes
+
+| Setting | Meaning |
 | --- | --- |
-| `name` | Stored value key, except for `context`. For ordinary, block, and `context` fields, the module input name. |
-| `type` | `string`, `number`, `boolean`, `object`, `array`, `provider`, `block`, or `context`. |
-| `mode` | `required`, `optional`, or `internal`. |
-| `verbose_name` | Optional display label. |
-| `description` | Optional explanation for the user. |
+| Name | Terraform module input name, except for provider fields, which create provider bindings. |
+| Type | String, Number, Boolean, Object, Array, Provider, Block, or Context. |
+| Mode | Required, Optional, or Internal. |
+| Verbose name | Label shown to consumers instead of the field name. |
+| Description | Help text displayed below the field. |
 
-`required` rejects a missing/null value, and a required string also rejects `""`. A required boolean accepts `false`;
-a required number accepts `0` unless its bounds exclude it. `optional` permits missing/null values.
-`internal` is shown as locked in the form and can be computed by a validator. It is not a secrecy setting.
+Names must be unique within the template. Start with an ASCII letter or `_`, then use letters, digits, or `_`.
+For example, use `environment` as the **Name** and `Deployment environment` as the **Verbose name**.
 
-The API validates required values before running JavaScript, so a validator cannot supply a missing required field.
-Declare computed values as internal instead.
+Choose a **Mode** according to who supplies the value:
+
+- **Required**: the consumer must supply a value. Empty text is rejected, but `False` and `0` are valid values.
+  Required objects need at least one property, and required arrays need at least one item.
+- **Optional**: the consumer can leave the field unset.
+- **Internal**: the field appears locked in the block form. Use it for values supplied by a
+  [JavaScript validator](../../advanced/block-validation/).
+
+Required fields are checked before the validator runs. If the validator computes a value, make that field
+**Internal** so the consumer does not have to supply it first.
 
 ## String
 
-```json
-{"name": "environment", "type": "string", "mode": "required",
- "choices": ["development", "production"], "default": "development"}
+Choose **String** for text. Consumers see a text input, or a selector if you configure **Choices**.
+
+- **Default value** prefills the field.
+- **Choices** restricts the value to a list. Choose **Add choice** for each allowed value; entries must be unique
+  and nonempty. If you set a default, it must be one of these choices.
+- **Regular expression** checks the text against a pattern. Use either choices or a regular expression.
+  
+  For example, `^[a-z][a-z0-9-]*$` allows a lowercase name with digits and hyphens after the first letter.
+  The `^` and `$` anchors make the pattern check the whole value rather than a matching part.
+- **Secret value** hides saved text in ordinary views. See [Secret values](#secret-values) below.
+
+Choices and regular expressions are unavailable for internal fields. Patterns use Go regular expression syntax.
+
+For example, set **Name** to `environment`, **Mode** to **Required**, add `development` and `production` as
+**Choices**, and enter `development` as the **Default value**:
+
+```yaml
+name: environment
+type: string
+mode: required
+choices:
+- development
+- production
+default: development
 ```
-
-Additional properties: `default` (string), `choices` (unique nonempty strings), `regex` (Go regular expression), and
-`secret` (boolean). `choices` and `regex` are mutually exclusive. A default must be one of the configured choices.
-Use anchors such as `^[a-z][a-z0-9-]*$` to validate an entire string; an unanchored regex can match a substring.
-Internal strings cannot declare choices or regex constraints.
-
-Secret values are masked in ordinary responses. Omitting an existing secret while updating values preserves it;
-explicit `null` clears it. A blank string is an explicit value, subject to the field's constraints. Secrets can still
-be passed to Terraform; treat state and operational data accordingly.
 
 ## Number and boolean
 
-```json
-[
-  {"name": "vlan", "type": "number", "mode": "required", "min": 100, "max": 250},
-  {"name": "enabled", "type": "boolean", "mode": "optional", "default": true}
-]
+Choose **Number** for numeric input. Set **Minimum** and **Maximum** to limit the allowed range; both limits are
+inclusive. A **Default value** must fall within that range. Internal numbers do not offer minimum or maximum settings.
+
+For example, a required `vlan` field with **Minimum** `100` and **Maximum** `250` accepts values from 100 through 250.
+Numbers can be fractional; use [JavaScript validation](../../advanced/block-validation/) if you need integers only.
+
+Choose **Boolean** for a **True** / **False** selector. Its **Default value** can be **True**, **False**, or
+**No default**. A required boolean accepts **False** as a supplied value.
+
+```yaml
+- name: vlan
+  type: number
+  mode: required
+  min: 100
+  max: 250
+
+- name: enabled
+  type: boolean
+  mode: optional
+  default: true
 ```
 
-Numbers support inclusive `min` and `max` bounds and a numeric `default`. Bounds must be consistent, and a default
-must lie inside them. Numbers can be fractional: use [JavaScript validation](../../advanced/block-validation/)
-when an integer is required. Internal numbers cannot declare bounds. Booleans support only a boolean default.
+## Object
 
-Defaults are used when rendering a missing ordinary value for Terraform; they need not appear in stored block values.
-A required value must still be submitted even if the field has a default. With no value or default, an optional
-ordinary field is omitted from the module arguments, allowing the Terraform variable's own default to apply.
+Choose **Object** to group related inputs under one module argument. Use **Add subfield** to define each input in the
+group. Consumers fill in those subfields together in the block form.
 
-## Object and array
+For example, a `settings` object can contain a required `region` string and an optional `enabled` boolean:
 
-Objects group scalar fields under one value. Their `schema` must contain at least one subfield:
-
-```json
-{
-  "name": "settings",
-  "type": "object",
-  "mode": "required",
-  "schema": [
-    {"name": "region", "type": "string", "mode": "required"},
-    {"name": "enabled", "type": "boolean", "mode": "optional"}
-  ]
-}
+```yaml
+name: settings
+type: object
+mode: required
+schema:
+- name: region
+  type: string
+  mode: required
+- name: enabled
+  type: boolean
+  mode: optional
 ```
 
-The corresponding Block value is a JSON object, such as `{"settings":{"region":"eu-west-1","enabled":true}}`.
-A required object must be non-null and contain at least one property; its required subfields must also be supplied.
+The module receives them as one object, for example:
 
-Arrays describe their items in `item_schema`, an object whose `type` is `string`, `number`, `boolean`, or `object`. Items
-cannot set `name`, `mode`, or `default`, but can carry the type's constraints (`choices`, `regex`, `min`, `max`).
-Object items require a non-empty `schema` list of subfields:
-
-```json
-{
-  "name": "instances",
-  "type": "array",
-  "mode": "optional",
-  "item_schema": {
-    "type": "object",
-    "schema": [
-      {"name": "name", "type": "string", "mode": "required"},
-      {"name": "enabled", "type": "boolean", "mode": "optional"}
-    ]
-  }
-}
+```yaml
+settings:
+  region: eu-west-1
+  enabled: true
 ```
 
-Array values are ordered JSON arrays. A required array must be non-null and contain at least one item; optional arrays
-may be empty (`[]`). Object and array subfields support only string, number, and boolean types with `required` or
-`optional` modes. They cannot be internal, secret, provider, block, context, or further nested container fields.
+Every object needs at least one subfield. Subfields can be **String**, **Number**, or **Boolean**, with **Required**
+or **Optional** mode. They support labels, descriptions, defaults, and the constraints for their type. They cannot
+be internal or secret, and cannot contain further objects, arrays, providers, blocks, or context fields.
+
+## Array
+
+Choose **Array** for a list of values. Set **Item type** to **String**, **Number**, **Boolean**, or **Object**.
+Consumers use **Add item** to build the list and can remove or reorder items.
+
+For string items, configure **Choices** or a **Regular expression**; for number items, configure **Minimum** and
+**Maximum** as needed. Individual items have no name, mode, or default value.
+
+For **Object** items, use **Add subfield** to define the inputs repeated for each item. The same subfield rules as
+for objects apply. For example, this lets consumers add multiple instances, each with a name and enabled setting:
+
+```yaml
+name: instances
+type: array
+mode: optional
+item_schema:
+  type: object
+  schema:
+  - name: name
+    type: string
+    mode: required
+  - name: enabled
+    type: boolean
+    mode: optional
+```
+
+A required array needs at least one item. An optional array can be empty. The module receives the items in their
+listed order.
 
 ## Provider
 
-```json
-{"name": "target_provider", "type": "provider", "mode": "required",
- "provider_type": 10, "provider_alias": "west"}
+Choose **Provider** when consumers need to select a configured provider, such as the account or region where resources
+will be created.
+
+- **Provider type**: select the type from this infrastructure that consumers may choose from.
+- **Provider alias**: enter the alias expected by the Terraform module, such as `west`. Leave it empty for an unaliased
+  provider configuration. Aliases follow the same naming rules as field names.
+
+For example, create a field named `target_provider`, select your AWS provider type, and enter `west` as the
+**Provider alias**. When creating a block, the consumer selects a configured AWS provider from the same infrastructure.
+
+This creates a Terraform provider mapping rather than passing `target_provider` as a module variable.
+The module declares the alias and uses it to read from the selected provider:
+
+```hcl
+terraform {
+  required_providers {
+    aws = {
+      source                = "hashicorp/aws"
+      configuration_aliases = [aws.west]
+    }
+  }
+}
+
+data "aws_region" "selected" {
+  provider = aws.west
+}
 ```
 
-Replace `10` with the provider type ID. The block value is a positive configured-provider ID from the same
-infrastructure. Choose an instance of the indicated type. `provider_alias` is the alias expected by the child module;
-it may be empty for the unaliased configuration, otherwise it follows the ASCII identifier rule.
-
-This field creates a Terraform provider mapping; it does not pass `target_provider` as a module variable.
-Provider fields have no defaults. See [multiple providers](../../advanced/multiple-providers/) for a complete module.
+Provider fields have no default value. See [multiple providers](../../advanced/multiple-providers/) for a complete
+module example.
 
 ## Block
 
-```json
-{"name": "network_id", "type": "block", "mode": "required",
- "block_template": 20, "block_accessor": "network.id"}
+Choose **Block** when a module input needs an output from another block, such as a network ID.
+
+- **Block template**: select the template of the blocks consumers may choose from.
+- **Block accessor**: enter the output name, followed by any nested attributes separated by dots.
+
+For example, create a field named `network_id`, select your network template, and set **Block accessor** to
+`network.id`. Consumers then select a network block from the same scope. Infrabuf passes a reference to that block's
+output to the module, and Terraform orders the dependency.
+
+The receiving module declares `network_id` as an ordinary variable and uses the selected output value:
+
+```hcl
+variable "network_id" {
+  type = string
+}
+
+resource "terraform_data" "server" {
+  input = { net_id = var.network_id }
+}
 ```
 
-Replace `20` with the target template ID. The block value is a positive block ID in the same scope. Select a block
-of the intended template. The input becomes an expression referring to that block's output, for example
-`module.networkdev.network.id`; Terraform orders the dependency.
+An accessor can name an output directly, such as `id`, or a nested attribute, such as `network.id`. Each segment
+follows the field naming rules. Brackets, numeric indexes, empty segments, and leading or trailing dots are not allowed.
 
-`block_accessor` is required and consists of dot-separated ASCII identifiers. It can address an output and nested
-attributes, but cannot contain brackets, numeric indexes, empty segments, or leading/trailing dots. Block fields have
-no defaults. Template and block dependencies must be acyclic. See [module
-dependencies](../../advanced/module-dependencies/).
+Block fields have no default value. Dependencies between templates and blocks must not form a cycle.
+See [module dependencies](../../advanced/module-dependencies/) for a complete example.
 
 ## Context
 
-A `context` field gives the module information about the block without asking the consumer for a value. It does not
-appear in the generated form. The web UI suggests the name `ctx`, but any valid name works:
+Choose **Context** to pass information about the block to the module automatically. Consumers do not see this field
+in the block form and do not enter a value.
 
-```json
-{"name": "ctx", "type": "context", "mode": "internal"}
+The editor suggests **Name** `ctx` and fixes **Mode** to **Internal**. You can change the name to match your module
+input. A template can have only one context field; it has no label or description settings.
+
+```yaml
+name: ctx
+type: context
+mode: internal
 ```
 
-Infrabuf passes an object to the module input named like the field. The object has two attributes:
+Infrabuf passes an object with two attributes:
 
 - `block_name`: the stored name of the block.
 - `deduplicator`: the deduplicator of the block's scope.
 
-A matching Terraform variable declares both attributes:
+Module authors can combine these attributes in resource names to avoid collisions between scopes.
+See [deduplicators]({{< relref "/guide/advanced/deduplicators.md" >}}) for a DNS module example.
+
+For a field named `ctx`, the module declares:
 
 ```hcl
 variable "ctx" {
@@ -156,12 +246,14 @@ variable "ctx" {
 }
 ```
 
-A template can declare at most one context field. Its `mode` must be `internal` when set, and it cannot have a
-`verbose_name` or `description`. Context values are never stored: a submitted value is ignored. Context fields are
-top-level only and cannot appear inside object or array schemas.
+## Secret values
 
-## Updating values
+Enable **Secret value** on a string field for sensitive text. In the block form, the field has a **Secret** badge
+and a masked input. The reveal button shows the text currently entered; saved secrets are not loaded back into the form.
 
-Only declared field names survive block validation. A submitted `values` object replaces ordinary values: omitting an
-ordinary key leaves it missing/null, while omitted existing secrets are preserved. Omitting `values` entirely from a
-PATCH leaves values unchanged. Submit JSON numbers, booleans, and relation IDs with their actual types, not strings.
+When editing a block, leave a secret input blank to keep its existing value, or enter new text to replace it.
+For an optional secret, choose **Clear value** to remove it. Choose **Keep existing value** to undo that choice
+before saving.
+
+> [!WARNING]
+> Secrets are passed to Terraform in plaintext. Don't forget to mark variables in a module as **sensitive**

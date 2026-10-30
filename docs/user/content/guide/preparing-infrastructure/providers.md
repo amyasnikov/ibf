@@ -6,8 +6,8 @@ weight: 3
 # Provider types and providers
 
 A **provider type** identifies a Terraform provider plugin and its configuration schema. A **provider** supplies
-configuration values for one instance of that type. Both belong to an infrastructure. For example, one `aws` type
-can have separate configured providers for different accounts or regions.
+configuration values for one instance of that type. Both belong to an infrastructure. For example, one `aws` provider
+type can have separate configured providers for different accounts or regions.
 
 ## Create and synchronize a provider type
 
@@ -24,9 +24,9 @@ Names start with a lowercase letter and contain only lowercase letters, digits, 
 Use a concrete version; the version field accepts letters, digits, `_`, `.`, and `-`, not version constraint syntax
 such as `>= 3.0`. The source cannot contain spaces.
 
-Run **Sync schema** and wait for completion. The worker runs the infrastructure's executable to obtain the provider
-schema. It needs access to the provider installation source. Synchronization supplies the schema used to build and
-validate provider configuration forms; it does not create resources.
+After a provider type is created, **Sync schema** job starts. The worker runs the infrastructure's executable
+to obtain the provider schema. It needs access to the provider installation source. Synchronization supplies
+the schema used to build and validate provider configuration forms.
 
 The provider type can be locked while synchronization runs. Use its linked job to inspect a failure, rather than
 repeatedly scheduling more jobs.
@@ -34,19 +34,11 @@ repeatedly scheduling more jobs.
 ## Create a configured provider
 
 Create a provider, select its type, and fill in the configuration fields exposed by the schema. Provider names follow
-the same lowercase naming rule as provider types. A provider requiring no configuration can use an empty object:
+the same lowercase naming rule as provider types.
 
-```json
-{}
-```
-
-For example, the quick start creates `dns-main` from the `dns` type, with an `update` list that names the DNS server
-and its TSIG key. A cloud provider will instead need its own configuration according to its schema and authentication
-requirements.
-
-Secret fields are omitted from ordinary API values and tracked through `defined_secrets`. During editing, retaining
-an existing secret keeps its stored value; explicitly clearing it removes that value. This is response masking,
-not a claim that Terraform state, job output, or database backups contain no secrets.
+For example, the [quick start]({{< relref "../getting-started/quick-start.md" >}}) creates `dns-main` from
+the `dns` type, with an `update` list that names the DNS server and its TSIG key. A cloud provider will instead
+need its own configuration according to its schema and authentication requirements.
 
 ## Bind providers to modules
 
@@ -64,8 +56,8 @@ Infrabuf keeps every provider that a scope's Terraform state refers to configure
 still be destroyed. To protect that state:
 
 - A provider cannot be renamed; its name is the alias Terraform records in state.
-- A provider cannot be deleted while a scope's state still has resources created with it. The delete preview lists
-  such scopes. Delete or rebind the blocks using the provider and apply those scopes first.
-- A provider cannot be deleted while a block uses it. The delete preview lists those blocks.
-- A provider type cannot be deleted while providers of that type exist, or while a block uses a template that
-  relies on it.
+- A provider cannot be deleted if it's used either directly by at least one of the blocks or the provider is referenced
+ int the scope's state
+- A provider type cannot be deleted if it has a provider that falls under any of the conditions listed in the previous
+ point
+

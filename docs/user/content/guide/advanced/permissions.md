@@ -1,6 +1,6 @@
 ---
 title: "Permissions reference"
-weight: 6
+weight: 7
 ---
 
 # Permission model

@@ -32,11 +32,15 @@ block's module output.
 
 Use the form editor or its YAML/JSON representation. A minimal schema is:
 
-```json
-[
-  {"name": "cidr", "type": "string", "mode": "required", "description": "Network CIDR"},
-  {"name": "enabled", "type": "boolean", "mode": "optional", "default": true}
-]
+```yaml
+- name: cidr
+  type: string
+  mode: required
+  description: Network CIDR
+- name: enabled
+  type: boolean
+  mode: optional
+  default: true
 ```
 
 The module must accept the corresponding `cidr` and `enabled` variables. Field names are unique within a template.
@@ -47,8 +51,13 @@ See [form fields reference](../form-fields/) for every supported field type, mod
 ## Add validation
 
 Enable the validator, choose its data source and JavaScript file, and optionally provide a **Validator user context**
-object. The validator source must also belong to the infrastructure's owning team. A validator can reject values or
-compute declared internal fields; it is not a replacement for Terraform planning.
+object. The validator source must also belong to the infrastructure's owning team.
+
+> [!INFO]
+> Validator code is executed each time **before** a block gets created/updated. The goal of a validator is to check
+> the data before it is saved.
+>
+> Validator is not executed during the diff/apply workflows.
 
 For complete examples, see [block validation](../../advanced/block-validation/) and the
 [validation API client reference](../../advanced/validation-api-client/). Check that the file has actually been
@@ -56,7 +65,7 @@ imported before making the template available; missing validator code must not b
 
 ## Evolve a template
 
-Existing blocks keep a reference to the template rather than an independent copy of its schema and module.
+Existing blocks keep a reference to the template.
 Changes can therefore affect later validation and Terraform plans for existing blocks. Coordinate field renames,
 new required inputs, output changes, and module changes with consumers, then review affected scopes.
 

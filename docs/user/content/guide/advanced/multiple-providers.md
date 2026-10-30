@@ -1,6 +1,6 @@
 ---
 title: "Modules with multiple providers"
-weight: 3
+weight: 4
 ---
 
 # Modules with multiple providers

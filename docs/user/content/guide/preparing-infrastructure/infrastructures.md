@@ -21,6 +21,8 @@ infrastructures; a superuser can manage this setting. Membership in the owning t
 | Executable | Normalized absolute POSIX path, such as `/usr/bin/terraform`. |
 | Deduplicator length | Scope deduplicators must have exactly this many characters; allowed length is 1–5. |
 
+See [deduplicators]({{< relref "/guide/advanced/deduplicators.md" >}}) for how modules avoid resource-name collisions.
+
 The executable must exist and be executable on every worker that handles this infrastructure. A relative name such as
 `terraform`, a path containing backslashes, or an unnormalized path such as `/usr/bin/../bin/terraform` is rejected.
 Saving the infrastructure does not install or run the executable; a later job can still fail if it is unavailable.
@@ -36,9 +38,10 @@ when the same owner configuration should serve independent Terraform states or c
 
 ## Change or remove it
 
-Changing the executable or shared configuration affects future jobs.
+Jobs use the infrastructure's executable and shared configuration, so changes to these settings apply to future jobs.
 
-Deletion previews identify related records and blockers. Deleting application records is not a Terraform destroy:
-do not remove an infrastructure or its scopes as a way to decommission live resources. First complete and verify the
-resource removal through [diff and apply](../../using-infrastructure/provision-diff-apply/), and retain the state
-until the resources no longer need management.
+Before deletion, Infrabuf shows related records and explains anything that prevents deletion.
+
+Deleting an infrastructure or scope from Infrabuf leaves its real resources running. To remove those resources,
+use [diff and apply](../../using-infrastructure/provision-diff-apply/) first and verify that they are gone.
+Keep the scopes and their Terraform state until that work is complete, then delete the infrastructure.

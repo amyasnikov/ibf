@@ -10,6 +10,7 @@ Use these articles when building more capable templates or integrating Infrabuf 
 
 - [Block validation with JavaScript](block-validation/): reject invalid requests and compute internal values.
 - [Validation API client reference](validation-api-client/): supported reads, response objects, and limits.
+- [Deduplicators](deduplicators/): use scope context to avoid resource-name collisions.
 - [Modules with multiple providers](multiple-providers/): map several provider configurations into one module.
 - [Module dependencies](module-dependencies/): pass another block's output into a module input.
 - [API access and tokens](api-access/): authenticate automation and follow asynchronous operations.

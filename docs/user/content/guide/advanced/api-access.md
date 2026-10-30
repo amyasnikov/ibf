@@ -1,6 +1,6 @@
 ---
 title: "API access and tokens"
-weight: 5
+weight: 6
 ---
 
 # API access and tokens
