@@ -208,7 +208,7 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 				Values: map[string]any{"name": "default-provider"},
 			},
 		},
-		[]provider.Provider{eastProvider, westProvider, unaliasedProvider},
+		[]provider.Provider{mainProvider, eastProvider, westProvider, unaliasedProvider},
 	)
 
 	ctx := context.Background()
@@ -513,7 +513,7 @@ func TestTerraformAdapterPassesContextToModule(t *testing.T) {
 			{ID: 1, Name: "database", Scope: scopeLink, Template: ctxTemplate},
 			{ID: 2, Name: "cache", Scope: scopeLink, Template: ctxTemplate},
 		},
-		nil,
+		[]provider.Provider{mainProvider},
 	)
 
 	require.NoError(t, adapter.Apply(context.Background(), &scope, nil))
@@ -588,7 +588,7 @@ func fullScopeWithSimpleBlocks(
 			DefaultProvider: &defaultProvider,
 		},
 		blocks,
-		nil,
+		[]provider.Provider{defaultProvider},
 	)
 }
 
