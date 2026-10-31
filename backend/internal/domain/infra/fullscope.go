@@ -8,13 +8,14 @@ import (
 
 	"github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/infrabuf/internal/utils"
 )
 
 // Infra Scope aggregate for IaC
 type FullInfraScope struct {
 	InfraScope
 	blockMap    map[int64]block.Block
-	providerMap map[int64]provider.Provider
+	providerMap *utils.BiMap[int64, string, provider.Provider]
 }
 
 func NewFullInfraScope(scope InfraScope, blocks []block.Block, providers []provider.Provider) FullInfraScope {
@@ -24,21 +25,17 @@ func NewFullInfraScope(scope InfraScope, blocks []block.Block, providers []provi
 	t := FullInfraScope{
 		InfraScope:  scope,
 		blockMap:    make(map[int64]block.Block, len(blocks)),
-		providerMap: make(map[int64]provider.Provider, len(providers)),
+		providerMap: utils.NewBiMap(providerID, providerName, providers...),
 	}
 	for i := range blocks {
 		b := blocks[i]
 		t.blockMap[b.ID] = b
 	}
-	for i := range providers {
-		p := providers[i]
-		t.providerMap[p.ID] = p
-	}
 	return t
 }
 
 func (t FullInfraScope) ResolveProvider(id int64) (provider.Provider, error) {
-	p, ok := t.providerMap[id]
+	p, ok := t.providerMap.Get1(id)
 	if !ok {
 		return provider.Provider{}, fmt.Errorf("no provider with id %d found under scope %s", id, t.Name)
 	}
@@ -47,12 +44,7 @@ func (t FullInfraScope) ResolveProvider(id int64) (provider.Provider, error) {
 
 // ResolveProviderByName finds an infra provider by its name, which is unique per infra.
 func (t FullInfraScope) ResolveProviderByName(name string) (provider.Provider, bool) {
-	for id := range t.providerMap {
-		if t.providerMap[id].Name == name {
-			return t.providerMap[id], true
-		}
-	}
-	return provider.Provider{}, false
+	return t.providerMap.Get2(name)
 }
 
 // ConfigProviderIDs returns the IDs of the providers the scope's blocks may be configured with: the values of
@@ -91,3 +83,7 @@ func (t FullInfraScope) GetBlocks() iter.Seq[block.Block] {
 		}
 	}
 }
+
+func providerID(p provider.Provider) int64 { return p.ID }
+
+func providerName(p provider.Provider) string { return p.Name }
