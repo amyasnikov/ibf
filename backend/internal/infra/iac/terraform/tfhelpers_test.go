@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/stretchr/testify/assert"
@@ -112,7 +113,11 @@ func testStateProviders() []provider.Provider {
 func TestRenderTerraformConfigRendersStateProvidersWithoutBlocks(t *testing.T) {
 	t.Parallel()
 
-	scope := infra.NewFullInfraScope(infra.InfraScope{StateProviderIDs: []int64{1, 2}}, nil, testStateProviders())
+	scope := infra.NewFullInfraScope(
+		infra.InfraScope{StateProviderIDs: mapset.NewSet[int64](1, 2)},
+		nil,
+		testStateProviders(),
+	)
 	cfg, err := renderTerraformConfig(&scope, nil)
 	require.NoError(t, err)
 
@@ -132,7 +137,7 @@ func TestRenderTerraformConfigDeduplicatesBlockAndStateProviders(t *testing.T) {
 	prod := testStateProviders()[0]
 	blk := domblock.Block{ID: 42, Name: "vpc_main"}
 	scope := infra.NewFullInfraScope(
-		infra.InfraScope{DefaultProvider: &prod, StateProviderIDs: []int64{1}},
+		infra.InfraScope{DefaultProvider: &prod, StateProviderIDs: mapset.NewSet[int64](1)},
 		[]domblock.Block{blk},
 		testStateProviders(),
 	)
@@ -159,12 +164,12 @@ func TestStateProviderIDs(t *testing.T) {
 
 	ids, err := stateProviderIDs(&scope, []byte(state))
 	require.NoError(t, err)
-	assert.Equal(t, []int64{1, 2}, ids)
+	assert.True(t, mapset.NewSet[int64](1, 2).Equal(ids))
 
 	for _, empty := range []string{"", "{}", "null"} {
 		ids, err := stateProviderIDs(&scope, []byte(empty))
 		require.NoError(t, err)
-		assert.Empty(t, ids)
+		assert.True(t, ids.IsEmpty())
 	}
 
 	_, err = stateProviderIDs(&scope, []byte("{"))

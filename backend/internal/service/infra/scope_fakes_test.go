@@ -35,7 +35,7 @@ type fakeInfraScopeRepo struct {
 	) (meta.WithMeta[domaininfra.InfraScope], error)
 	updateFunc func(ctx context.Context, t domaininfra.InfraScope, fields ...repository.InfraScopeField) error
 	// unset means a no-op, so tests not concerned with state providers need no setup
-	setStateProvidersFunc func(ctx context.Context, scopeID int64, providerIDs []int64) error
+	setStateProvidersFunc func(ctx context.Context, scopeID int64, providerIDs mapset.Set[int64]) error
 	getDeletePreviewFunc  func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc            func(ctx context.Context, id int64) error
 }
@@ -128,7 +128,7 @@ func (f fakeInfraScopeRepo) Update(
 	panic("Update not implemented")
 }
 
-func (f fakeInfraScopeRepo) SetStateProviders(ctx context.Context, scopeID int64, providerIDs []int64) error {
+func (f fakeInfraScopeRepo) SetStateProviders(ctx context.Context, scopeID int64, providerIDs mapset.Set[int64]) error {
 	if f.setStateProvidersFunc != nil {
 		return f.setStateProvidersFunc(ctx, scopeID, providerIDs)
 	}

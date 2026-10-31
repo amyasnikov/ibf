@@ -23,8 +23,8 @@ func TestFullInfraScopeConfigProviderIDs(t *testing.T) {
 	}
 	scope := NewFullInfraScope(InfraScope{DefaultProvider: &provider.Provider{ID: 9}}, blocks, nil)
 
-	assert.Equal(t, []int64{3, 5, 9}, scope.ConfigProviderIDs())
-	assert.Empty(t, NewFullInfraScope(InfraScope{}, nil, nil).ConfigProviderIDs())
+	assert.ElementsMatch(t, []int64{3, 5, 9}, scope.ConfigProviderIDs().ToSlice())
+	assert.True(t, NewFullInfraScope(InfraScope{}, nil, nil).ConfigProviderIDs().IsEmpty())
 }
 
 func TestFullInfraScopeResolveProviderByName(t *testing.T) {

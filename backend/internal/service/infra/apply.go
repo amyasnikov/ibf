@@ -186,9 +186,7 @@ func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullI
 // reserveStateProviders records the providers a run may add to the state before the run starts, so they cannot be
 // deleted while terraform creates resources with them. A provider deleted before the reservation fails the run.
 func (s *ApplyService) reserveStateProviders(ctx context.Context, scope *domaininfra.FullInfraScope) error {
-	ids := append(slices.Clone(scope.StateProviderIDs), scope.ConfigProviderIDs()...)
-	slices.Sort(ids)
-	scope.StateProviderIDs = slices.Compact(ids)
+	scope.StateProviderIDs = scope.StateProviderIDs.Union(scope.ConfigProviderIDs())
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
 		return uow.InfraScopeRepo().SetStateProviders(ctx, scope.ID, scope.StateProviderIDs)
 	})

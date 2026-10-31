@@ -275,7 +275,7 @@ func (f fakeInfraScopeRepo) Update(
 	panic("Update not implemented")
 }
 
-func (f fakeInfraScopeRepo) SetStateProviders(ctx context.Context, scopeID int64, providerIDs []int64) error {
+func (f fakeInfraScopeRepo) SetStateProviders(ctx context.Context, scopeID int64, providerIDs mapset.Set[int64]) error {
 	panic("SetStateProviders not implemented")
 }
 

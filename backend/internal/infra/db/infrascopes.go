@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
@@ -136,15 +137,17 @@ func (r *InfraScopeRepository) GetFullByID(ctx context.Context, id int64) (infra
 	if err != nil {
 		return infra.FullInfraScope{}, err
 	}
+	var stateProviderIDs []int64
 	if err := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT COALESCE(array_agg(provider_id ORDER BY provider_id), '{}')
+		`SELECT COALESCE(array_agg(provider_id), '{}')
 		 FROM infra_scope_providers
 		 WHERE scope_id = $1`,
 		id,
-	).Scan(&scope.StateProviderIDs); err != nil {
+	).Scan(&stateProviderIDs); err != nil {
 		return infra.FullInfraScope{}, err
 	}
+	scope.StateProviderIDs = mapset.NewSet(stateProviderIDs...)
 	if scope.DefaultProvider != nil {
 		defaultProviderID := scope.DefaultProvider.ID
 		scope.DefaultProvider = nil
@@ -226,12 +229,16 @@ func (r *InfraScopeRepository) Update(
 	return nil
 }
 
-func (r *InfraScopeRepository) SetStateProviders(ctx context.Context, scopeID int64, providerIDs []int64) error {
+func (r *InfraScopeRepository) SetStateProviders(
+	ctx context.Context,
+	scopeID int64,
+	providerIDs mapset.Set[int64],
+) error {
 	if _, err := r.db.getExec().
 		Exec(ctx, "DELETE FROM infra_scope_providers WHERE scope_id = $1", scopeID); err != nil {
 		return err
 	}
-	if len(providerIDs) == 0 {
+	if providerIDs.IsEmpty() {
 		return nil
 	}
 	_, err := r.db.getExec().Exec(
@@ -239,7 +246,7 @@ func (r *InfraScopeRepository) SetStateProviders(ctx context.Context, scopeID in
 		`INSERT INTO infra_scope_providers (scope_id, provider_id)
 		 SELECT $1, unnest($2::bigint[])`,
 		scopeID,
-		providerIDs,
+		providerIDs.ToSlice(),
 	)
 	return err
 }

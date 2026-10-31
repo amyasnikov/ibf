@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -639,7 +640,7 @@ func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T)
 	scopeID := int64(30)
 	fullScope := testFullInfraScope(scopeID, nil)
 	fullScope.DefaultProvider = &domainprovider.Provider{ID: 7}
-	fullScope.StateProviderIDs = []int64{9}
+	fullScope.StateProviderIDs = mapset.NewSet[int64](9)
 	var saved [][]int64
 	var adapterSawReservation bool
 	uow := fakeInfraScopeUoW{
@@ -650,9 +651,9 @@ func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T)
 			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
 				return nil
 			},
-			setStateProvidersFunc: func(_ context.Context, id int64, providerIDs []int64) error {
+			setStateProvidersFunc: func(_ context.Context, id int64, providerIDs mapset.Set[int64]) error {
 				assert.Equal(t, scopeID, id)
-				saved = append(saved, providerIDs)
+				saved = append(saved, sortedIDs(providerIDs))
 				return nil
 			},
 		},
@@ -669,7 +670,7 @@ func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T)
 			if len(saved) == 1 {
 				adapterSawReservation = true
 			}
-			return fn(fakeIaCAdapter{stateProviderIDs: []int64{7}})
+			return fn(fakeIaCAdapter{stateProviderIDs: mapset.NewSet[int64](7)})
 		},
 	}
 
@@ -695,8 +696,8 @@ func TestApplyServiceApplyPlannedReleasesReservationOnFailure(t *testing.T) {
 			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
 				return nil
 			},
-			setStateProvidersFunc: func(_ context.Context, _ int64, providerIDs []int64) error {
-				saved = append(saved, providerIDs)
+			setStateProvidersFunc: func(_ context.Context, _ int64, providerIDs mapset.Set[int64]) error {
+				saved = append(saved, sortedIDs(providerIDs))
 				return nil
 			},
 		},
@@ -706,7 +707,7 @@ func TestApplyServiceApplyPlannedReleasesReservationOnFailure(t *testing.T) {
 		withUoW:   fakeWithInfraScopeUoW(uow, nil),
 		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
-			return fn(fakeIaCAdapter{applyVerifiedErr: applyErr, stateProviderIDs: []int64{}})
+			return fn(fakeIaCAdapter{applyVerifiedErr: applyErr, stateProviderIDs: mapset.NewSet[int64]()})
 		},
 	}
 
@@ -727,7 +728,7 @@ func TestApplyServiceDoImportStopsWhenReservationFails(t *testing.T) {
 			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
 				return testFullInfraScope(scopeID, nil), nil
 			},
-			setStateProvidersFunc: func(context.Context, int64, []int64) error {
+			setStateProvidersFunc: func(context.Context, int64, mapset.Set[int64]) error {
 				return reserveErr
 			},
 		},
@@ -746,6 +747,13 @@ func TestApplyServiceDoImportStopsWhenReservationFails(t *testing.T) {
 	require.ErrorIs(t, err, reserveErr)
 }
 
+// sortedIDs returns the set's IDs in ascending order so tests can compare them as slices
+func sortedIDs(ids mapset.Set[int64]) []int64 {
+	sorted := ids.ToSlice()
+	slices.Sort(sorted)
+	return sorted
+}
+
 type fakeIaCAdapter struct {
 	diff               portsiac.Diff
 	state              json.RawMessage
@@ -756,7 +764,7 @@ type fakeIaCAdapter struct {
 	importResults      []portsiac.ImportResult
 	importResources    []portsiac.ResourceRef
 	// stateProviderIDs, when set, are reported as the providers of the state after every run
-	stateProviderIDs []int64
+	stateProviderIDs mapset.Set[int64]
 }
 
 func (f fakeIaCAdapter) setStateProviders(scope *domaininfra.FullInfraScope) {

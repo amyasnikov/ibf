@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 )
@@ -19,9 +21,9 @@ type InfraScope struct {
 	State           json.RawMessage
 	GrantedTo       meta.Link
 	DefaultProvider *provider.Provider
-	// StateProviderIDs are the providers recorded in State, sorted. They must stay configured while State has
+	// StateProviderIDs are the providers recorded in State. They must stay configured while State has
 	// resources of them, so they are rendered even when no block uses them.
-	StateProviderIDs []int64
+	StateProviderIDs mapset.Set[int64]
 	LockedByJob      meta.Link
 }
 

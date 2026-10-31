@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/stretchr/testify/suite"
 
 	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
@@ -288,24 +289,24 @@ func (s *InfraScopeRepositorySuite) TestSetStateProvidersReplacesProviders() {
 
 		full, err := repo.GetFullByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Empty(full.StateProviderIDs)
+		s.True(full.StateProviderIDs.IsEmpty())
 
-		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{second, first}))
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet(second, first)))
 		full, err = repo.GetFullByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal([]int64{first, second}, full.StateProviderIDs)
+		s.True(mapset.NewSet(first, second).Equal(full.StateProviderIDs))
 
-		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{second}))
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet(second)))
 		full, err = repo.GetFullByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal([]int64{second}, full.StateProviderIDs)
+		s.True(mapset.NewSet(second).Equal(full.StateProviderIDs))
 
-		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, nil))
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet[int64]()))
 		full, err = repo.GetFullByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Empty(full.StateProviderIDs)
+		s.True(full.StateProviderIDs.IsEmpty())
 
-		s.Require().Error(repo.SetStateProviders(ctx, created.Obj.ID, []int64{999}))
+		s.Require().Error(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet[int64](999)))
 	})
 }
 
@@ -315,7 +316,7 @@ func (s *InfraScopeRepositorySuite) TestDeleteRemovesStateProviders() {
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
-		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{providerID}))
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet(providerID)))
 
 		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
 
@@ -329,7 +330,7 @@ func (s *InfraScopeRepositorySuite) TestInfraDeleteCascadesScopesWithStateProvid
 		providerID := s.createProvider(ctx, s.infraID, "aws-main")
 		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
 		s.Require().NoError(err)
-		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{providerID}))
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, mapset.NewSet(providerID)))
 
 		_, err = s.Pool.Exec(ctx, "DELETE FROM infras WHERE id = $1", s.infraID)
 		s.Require().NoError(err)

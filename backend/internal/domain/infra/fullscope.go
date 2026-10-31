@@ -3,7 +3,8 @@ package infra
 import (
 	"fmt"
 	"iter"
-	"slices"
+
+	mapset "github.com/deckarep/golang-set/v2"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
@@ -17,6 +18,9 @@ type FullInfraScope struct {
 }
 
 func NewFullInfraScope(scope InfraScope, blocks []block.Block, providers []provider.Provider) FullInfraScope {
+	if scope.StateProviderIDs == nil {
+		scope.StateProviderIDs = mapset.NewSet[int64]()
+	}
 	t := FullInfraScope{
 		InfraScope:  scope,
 		blockMap:    make(map[int64]block.Block, len(blocks)),
@@ -51,24 +55,23 @@ func (t FullInfraScope) ResolveProviderByName(name string) (provider.Provider, b
 	return provider.Provider{}, false
 }
 
-// ConfigProviderIDs returns the sorted IDs of the providers the scope's blocks may be configured with: the values of
+// ConfigProviderIDs returns the IDs of the providers the scope's blocks may be configured with: the values of
 // their provider fields and the scope's default provider.
-func (t FullInfraScope) ConfigProviderIDs() []int64 {
-	ids := []int64{}
+func (t FullInfraScope) ConfigProviderIDs() mapset.Set[int64] {
+	ids := mapset.NewSet[int64]()
 	if t.DefaultProvider != nil {
-		ids = append(ids, t.DefaultProvider.ID)
+		ids.Add(t.DefaultProvider.ID)
 	}
 	for blk := range t.GetBlocks() {
 		for bf := range blk.GetModuleFields() {
 			if _, ok := bf.Field.(block.ProviderField); ok && bf.HasValue() {
 				if id := bf.ValueOrDefaultInt64(); id != 0 {
-					ids = append(ids, id)
+					ids.Add(id)
 				}
 			}
 		}
 	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
+	return ids
 }
 
 func (t FullInfraScope) ResolveBlock(id int64) (block.Block, error) {

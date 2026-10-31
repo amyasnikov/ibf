@@ -331,7 +331,7 @@ func TestTerraformAdapterKeepsStateProvidersConfiguredWithoutBlocks(t *testing.T
 
 	ctx := context.Background()
 	require.NoError(t, adapter.Apply(ctx, &applied, nil))
-	require.Equal(t, []int64{10}, applied.StateProviderIDs)
+	require.True(t, mapset.NewSet[int64](10).Equal(applied.StateProviderIDs))
 
 	// all blocks are deleted: the provider is not used by any block, but the state still has its resource
 	withoutProvider := dominfra.NewFullInfraScope(
@@ -353,7 +353,7 @@ func TestTerraformAdapterKeepsStateProvidersConfiguredWithoutBlocks(t *testing.T
 	assert.Contains(t, diff.Text, "1 to destroy")
 
 	require.NoError(t, adapter.Apply(ctx, &orphaned, nil))
-	assert.Empty(t, orphaned.StateProviderIDs)
+	assert.True(t, orphaned.StateProviderIDs.IsEmpty())
 }
 
 func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {
