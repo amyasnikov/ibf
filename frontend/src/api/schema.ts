@@ -4631,6 +4631,7 @@ export interface components {
             version?: string;
         };
         "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest": {
+            /** @description Name is immutable: a value different from the current name is rejected. */
             name?: string;
             values?: Record<string, never>;
         };

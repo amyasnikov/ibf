@@ -53,6 +53,7 @@ type ProviderCreateResponse struct {
 }
 
 type ProviderUpdateRequest struct {
+	// Name is immutable: a value different from the current name is rejected.
 	Name   *string          `json:"name"`
 	Values *json.RawMessage `json:"values" swaggertype:"object"`
 }

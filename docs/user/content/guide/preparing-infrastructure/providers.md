@@ -58,5 +58,12 @@ Once a block has a valued provider field, the default provider is not additional
 multiple providers, declare every required binding explicitly. The local provider names and aliases must match the
 module's requirements; see [modules with multiple providers](../../advanced/multiple-providers/).
 
-Changes to provider configuration or versions affect future plans. Review affected scopes before applying. Do not
-remove provider configurations that Terraform still needs to manage or destroy resources recorded in state.
+Changes to provider configuration or versions affect future plans. Review affected scopes before applying.
+
+Infrabuf keeps every provider that a scope's Terraform state refers to configured, so resources of deleted blocks can
+still be destroyed. To protect that state:
+
+- A provider cannot be renamed; its name is the alias Terraform records in state.
+- A provider cannot be deleted while a scope's state still has resources created with it. The delete preview lists
+  such scopes. Delete or rebind the blocks using the provider and apply those scopes first.
+- A provider type cannot be deleted while providers of that type exist.

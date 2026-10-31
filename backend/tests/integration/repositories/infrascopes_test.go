@@ -278,6 +278,78 @@ func (s *InfraScopeRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *InfraScopeRepositorySuite) TestSetStateProvidersReplacesProviders() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		first := s.createProvider(ctx, s.infraID, "first")
+		second := s.createProvider(ctx, s.infraID, "second")
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+
+		full, err := repo.GetFullByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Empty(full.StateProviderIDs)
+
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{second, first}))
+		full, err = repo.GetFullByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal([]int64{first, second}, full.StateProviderIDs)
+
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{second}))
+		full, err = repo.GetFullByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Equal([]int64{second}, full.StateProviderIDs)
+
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, nil))
+		full, err = repo.GetFullByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.Empty(full.StateProviderIDs)
+
+		s.Require().Error(repo.SetStateProviders(ctx, created.Obj.ID, []int64{999}))
+	})
+}
+
+func (s *InfraScopeRepositorySuite) TestDeleteRemovesStateProviders() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		providerID := s.createProvider(ctx, s.infraID, "aws-main")
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{providerID}))
+
+		s.Require().NoError(repo.Delete(ctx, created.Obj.ID))
+
+		s.Equal(0, s.countStateProviders(providerID))
+	})
+}
+
+func (s *InfraScopeRepositorySuite) TestInfraDeleteCascadesScopesWithStateProviders() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {
+		providerID := s.createProvider(ctx, s.infraID, "aws-main")
+		created, err := repo.Create(ctx, newScope(s.infraID, "prod", "prd"))
+		s.Require().NoError(err)
+		s.Require().NoError(repo.SetStateProviders(ctx, created.Obj.ID, []int64{providerID}))
+
+		_, err = s.Pool.Exec(ctx, "DELETE FROM infras WHERE id = $1", s.infraID)
+		s.Require().NoError(err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().ErrorIs(err, repository.ErrNotFound)
+		s.Equal(0, s.countStateProviders(providerID))
+	})
+}
+
+func (s *InfraScopeRepositorySuite) countStateProviders(providerID int64) int {
+	var count int
+	s.Require().NoError(s.Pool.QueryRow(
+		s.Ctx,
+		"SELECT count(*) FROM infra_scope_providers WHERE provider_id = $1",
+		providerID,
+	).Scan(&count))
+	return count
+}
+
 func (s *InfraScopeRepositorySuite) TestEntityJobLockLifecycle() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraScopeRepository) {

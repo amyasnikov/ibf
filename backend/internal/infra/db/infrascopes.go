@@ -136,6 +136,15 @@ func (r *InfraScopeRepository) GetFullByID(ctx context.Context, id int64) (infra
 	if err != nil {
 		return infra.FullInfraScope{}, err
 	}
+	if err := r.db.getExec().QueryRow(
+		ctx,
+		`SELECT COALESCE(array_agg(provider_id ORDER BY provider_id), '{}')
+		 FROM infra_scope_providers
+		 WHERE scope_id = $1`,
+		id,
+	).Scan(&scope.StateProviderIDs); err != nil {
+		return infra.FullInfraScope{}, err
+	}
 	if scope.DefaultProvider != nil {
 		defaultProviderID := scope.DefaultProvider.ID
 		scope.DefaultProvider = nil
@@ -215,6 +224,24 @@ func (r *InfraScopeRepository) Update(
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (r *InfraScopeRepository) SetStateProviders(ctx context.Context, scopeID int64, providerIDs []int64) error {
+	if _, err := r.db.getExec().
+		Exec(ctx, "DELETE FROM infra_scope_providers WHERE scope_id = $1", scopeID); err != nil {
+		return err
+	}
+	if len(providerIDs) == 0 {
+		return nil
+	}
+	_, err := r.db.getExec().Exec(
+		ctx,
+		`INSERT INTO infra_scope_providers (scope_id, provider_id)
+		 SELECT $1, unnest($2::bigint[])`,
+		scopeID,
+		providerIDs,
+	)
+	return err
 }
 
 func (r *InfraScopeRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {

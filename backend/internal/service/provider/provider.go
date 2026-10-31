@@ -155,9 +155,9 @@ func (s *ProviderService) Update(
 
 		p := item.Obj
 		changes := []repository.ProviderField{}
+		// the name is the provider alias recorded in IaC state, so renaming would orphan state resources
 		if request.Name != nil && *request.Name != item.Obj.Name {
-			p.Name = *request.Name
-			changes = append(changes, repository.ProviderFieldName)
+			return meta.NewEntityValErrorField("Provider", "name", "cannot be changed")
 		}
 		if request.Values != nil {
 			if err := p.UpdateValues(*request.Values); err != nil {

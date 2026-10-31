@@ -91,8 +91,8 @@ ProviderType
 
 Provider
 - id
-- name
-- type (fk -> ProviderType)
+- name  # immutable: it is the provider alias recorded in IaC state
+- type (fk -> ProviderType)  # immutable; a provider type with providers cannot be deleted
 - values (Json)
 
 
@@ -125,6 +125,14 @@ InfraScope
 - granted_to (fk -> Team, nullable)  # null means scope is granted to no one and is managed by the infra owner
 - default_provider (fk -> Provider, nullable)  # optional provider used by default for scope blocks
 - state
+- state_providers (m2m -> Provider)  # providers recorded in state; see below
+
+Terraform needs a configuration for every provider recorded in the scope state, including providers that no block
+uses anymore (e.g. after the last block using a provider is deleted, its resources are destroyed by the next apply).
+`state_providers` is recomputed from the state after every plan, apply and import and those providers are always
+rendered into the configuration. Before apply and import, the providers the scope configuration uses are added to the
+set, so they cannot be deleted while the job creates resources with them. A provider in the set cannot be deleted
+(enforced by a foreign key); once its last resource is destroyed it leaves the set.
 
 Block
 - id

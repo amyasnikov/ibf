@@ -234,22 +234,7 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
 		s.Require().NoError(err)
-		providerID := s.createProvider(ctx, "aws-main", created.Obj.ID)
-
-		providerBlockTemplate := s.createBlockTemplate(ctx, "external", []domblock.Field{})
-		providerBlockID := s.createBlock(ctx, "external", providerBlockTemplate, map[string]any{})
-		s.insertBlockProviderRelation(providerBlockID, providerID)
-		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
-			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
-				BlockTemplateID: providerBlockTemplate.ID,
-				BlockAccessor:   "outputs.id",
-			},
-		})
-		blockDependentID := s.createBlock(ctx, "external_child", blockDependentTemplate, map[string]any{
-			"parent": providerBlockID,
-		})
-
+		unrelatedTemplate := s.createBlockTemplate(ctx, "external", []domblock.Field{})
 		template := s.createBlockTemplate(
 			ctx,
 			"database",
@@ -270,11 +255,7 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
 		s.Require().True(errors.Is(err, repository.ErrNotFound))
-		s.False(s.providerExists(providerID))
-		s.False(s.blockExists(providerBlockID))
-		s.False(s.blockExists(blockDependentID))
-		s.True(s.blockTemplateExists(providerBlockTemplate.ID))
-		s.True(s.blockTemplateExists(blockDependentTemplate.ID))
+		s.True(s.blockTemplateExists(unrelatedTemplate.ID))
 		s.False(s.blockTemplateExists(template.ID))
 		s.False(s.blockTemplateExists(templateDependent.ID))
 		s.False(s.blockExists(templateBlockID))
@@ -282,7 +263,23 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 	})
 }
 
-func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicCascades() {
+func (s *ProviderTypeRepositorySuite) TestDeleteBlockedByProviders() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+		providerID := s.createProvider(ctx, "aws-main", created.Obj.ID)
+
+		err = repo.Delete(ctx, created.Obj.ID)
+
+		requireDeletionBlocked(s.T(), err)
+		s.True(s.providerExists(providerID))
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+	})
+}
+
+func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsProvidersAndDynamicCascades() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
@@ -292,16 +289,6 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 		providerBlockTemplate := s.createBlockTemplate(ctx, "external", []domblock.Field{})
 		providerBlockID := s.createBlock(ctx, "external", providerBlockTemplate, map[string]any{})
 		s.insertBlockProviderRelation(providerBlockID, providerID)
-		blockDependentTemplate := s.createBlockTemplate(ctx, "external_child", []domblock.Field{
-			domblock.BlockField{
-				BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
-				BlockTemplateID: providerBlockTemplate.ID,
-				BlockAccessor:   "outputs.id",
-			},
-		})
-		blockDependentID := s.createBlock(ctx, "external_child", blockDependentTemplate, map[string]any{
-			"parent": providerBlockID,
-		})
 
 		template := s.createBlockTemplate(
 			ctx,
@@ -320,20 +307,18 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsNormalAndDynamicC
 
 		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal(0, preview.PreventingDeletion.Total)
 
-		providers, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeProvider)
+		providers, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeProvider)
 		s.Require().True(ok)
 		s.Equal([]int64{providerID}, previewLinkIDs(providers))
+		_, ok = previewEntity(preview.CascadeDeleted, meta.EntityTypeProvider)
+		s.False(ok)
 		blockTemplates, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlockTemplate)
 		s.Require().True(ok)
 		s.ElementsMatch([]int64{template.ID, templateDependent.ID}, previewLinkIDs(blockTemplates))
 		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
 		s.Require().True(ok)
-		s.ElementsMatch(
-			[]int64{providerBlockID, blockDependentID, templateBlockID, templateDependentBlockID},
-			previewLinkIDs(blocks),
-		)
+		s.ElementsMatch([]int64{templateBlockID, templateDependentBlockID}, previewLinkIDs(blocks))
 	})
 }
 

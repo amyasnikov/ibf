@@ -3,6 +3,7 @@ package infra
 import (
 	"fmt"
 	"iter"
+	"slices"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/block"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
@@ -38,6 +39,36 @@ func (t FullInfraScope) ResolveProvider(id int64) (provider.Provider, error) {
 		return provider.Provider{}, fmt.Errorf("no provider with id %d found under scope %s", id, t.Name)
 	}
 	return p, nil
+}
+
+// ResolveProviderByName finds an infra provider by its name, which is unique per infra.
+func (t FullInfraScope) ResolveProviderByName(name string) (provider.Provider, bool) {
+	for id := range t.providerMap {
+		if t.providerMap[id].Name == name {
+			return t.providerMap[id], true
+		}
+	}
+	return provider.Provider{}, false
+}
+
+// ConfigProviderIDs returns the sorted IDs of the providers the scope's blocks may be configured with: the values of
+// their provider fields and the scope's default provider.
+func (t FullInfraScope) ConfigProviderIDs() []int64 {
+	ids := []int64{}
+	if t.DefaultProvider != nil {
+		ids = append(ids, t.DefaultProvider.ID)
+	}
+	for blk := range t.GetBlocks() {
+		for bf := range blk.GetModuleFields() {
+			if _, ok := bf.Field.(block.ProviderField); ok && bf.HasValue() {
+				if id := bf.ValueOrDefaultInt64(); id != 0 {
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 func (t FullInfraScope) ResolveBlock(id int64) (block.Block, error) {

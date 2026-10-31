@@ -101,6 +101,76 @@ func TestRenderTerraformConfigExportsBlockOutputs(t *testing.T) {
 	}, cfg.Output)
 }
 
+func testStateProviders() []provider.Provider {
+	aws := provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "6.0.0"}
+	return []provider.Provider{
+		{ID: 1, Name: "prod", Values: json.RawMessage(`{"region":"eu-west-1"}`), Type: aws},
+		{ID: 2, Name: "dev", Values: json.RawMessage(`{}`), Type: aws},
+	}
+}
+
+func TestRenderTerraformConfigRendersStateProvidersWithoutBlocks(t *testing.T) {
+	t.Parallel()
+
+	scope := infra.NewFullInfraScope(infra.InfraScope{StateProviderIDs: []int64{1, 2}}, nil, testStateProviders())
+	cfg, err := renderTerraformConfig(&scope, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]any{"required_providers": map[string]map[string]string{
+		"aws": {"source": "hashicorp/aws", "version": "6.0.0"},
+	}}, cfg.Terraform)
+	assert.Equal(t, map[string][]map[string]any{"aws": {
+		{"alias": "dev"},
+		{"alias": "prod", "region": "eu-west-1"},
+	}}, cfg.Provider)
+	assert.Nil(t, cfg.Module)
+}
+
+func TestRenderTerraformConfigDeduplicatesBlockAndStateProviders(t *testing.T) {
+	t.Parallel()
+
+	prod := testStateProviders()[0]
+	blk := domblock.Block{ID: 42, Name: "vpc_main"}
+	scope := infra.NewFullInfraScope(
+		infra.InfraScope{DefaultProvider: &prod, StateProviderIDs: []int64{1}},
+		[]domblock.Block{blk},
+		testStateProviders(),
+	)
+	cfg, err := renderTerraformConfig(&scope, map[terraformModuleKey]string{
+		newTerraformModuleKey(blk.Template.Module): "/modules/vpc",
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string][]map[string]any{"aws": {{"alias": "prod", "region": "eu-west-1"}}}, cfg.Provider)
+}
+
+func TestStateProviderIDs(t *testing.T) {
+	t.Parallel()
+
+	scope := infra.NewFullInfraScope(infra.InfraScope{}, nil, testStateProviders())
+	state := `{"version":4,"resources":[
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].prod"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].prod"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"]"},
+		{"provider":"module.app.provider[\"registry.terraform.io/hashicorp/aws\"].dev"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].unknown"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].dev"}
+	]}`
+
+	ids, err := stateProviderIDs(&scope, []byte(state))
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1, 2}, ids)
+
+	for _, empty := range []string{"", "{}", "null"} {
+		ids, err := stateProviderIDs(&scope, []byte(empty))
+		require.NoError(t, err)
+		assert.Empty(t, ids)
+	}
+
+	_, err = stateProviderIDs(&scope, []byte("{"))
+	assert.Error(t, err)
+}
+
 func TestHideOutputChanges(t *testing.T) {
 	t.Parallel()
 

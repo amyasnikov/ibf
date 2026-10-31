@@ -19,7 +19,10 @@ type InfraScope struct {
 	State           json.RawMessage
 	GrantedTo       meta.Link
 	DefaultProvider *provider.Provider
-	LockedByJob     meta.Link
+	// StateProviderIDs are the providers recorded in State, sorted. They must stay configured while State has
+	// resources of them, so they are rendered even when no block uses them.
+	StateProviderIDs []int64
+	LockedByJob      meta.Link
 }
 
 func (t InfraScope) GetID() int64             { return t.ID }

@@ -1,7 +1,6 @@
 package infra
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -46,7 +45,9 @@ func (s *ApplyService) ApplyPlanned(
 		ctx,
 		scopeID,
 		func(scope domaininfra.FullInfraScope) error {
-			stateBefore := bytes.Clone(scope.State)
+			if err := s.reserveStateProviders(ctx, &scope); err != nil {
+				return err
+			}
 			var outputs portsiac.BlockOutputs
 			err := s.withAdapter(
 				scope.Infra,
@@ -56,9 +57,7 @@ func (s *ApplyService) ApplyPlanned(
 				},
 			)
 			if err != nil {
-				if bytes.Equal(stateBefore, scope.State) {
-					return err
-				}
+				// persisted even when the state is unchanged, to release the reserved providers
 				return errors.Join(err, s.persistState(ctx, scope))
 			}
 			if err := s.persistApplied(ctx, scope, outputs); err != nil {
@@ -123,6 +122,9 @@ func (s *ApplyService) DoImport(
 ) (DoImportResult, error) {
 	var output DoImportResult
 	err := s.withOwnedScope(ctx, scopeID, func(scope domaininfra.FullInfraScope) error {
+		if err := s.reserveStateProviders(ctx, &scope); err != nil {
+			return err
+		}
 		imports := utils.ConvertSlice(resources, func(r ImportResource) (portsiac.ImportResource, bool) {
 			return portsiac.ImportResource{Name: r.Name, ID: r.ID}, true
 		})
@@ -164,11 +166,7 @@ func (s *ApplyService) refreshDiff(
 	}
 
 	err := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		if err := uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		); err != nil {
+		if err := saveState(ctx, uow, scope); err != nil {
 			return err
 		}
 		if err := s.updateBlockStatusesFromDiff(ctx, uow, scope, diff.DirtyBlocks, blockIDs); err != nil {
@@ -181,12 +179,27 @@ func (s *ApplyService) refreshDiff(
 
 func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullInfraScope) error {
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		return uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		)
+		return saveState(ctx, uow, scope)
 	})
+}
+
+// reserveStateProviders records the providers a run may add to the state before the run starts, so they cannot be
+// deleted while terraform creates resources with them. A provider deleted before the reservation fails the run.
+func (s *ApplyService) reserveStateProviders(ctx context.Context, scope *domaininfra.FullInfraScope) error {
+	ids := append(slices.Clone(scope.StateProviderIDs), scope.ConfigProviderIDs()...)
+	slices.Sort(ids)
+	scope.StateProviderIDs = slices.Compact(ids)
+	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
+		return uow.InfraScopeRepo().SetStateProviders(ctx, scope.ID, scope.StateProviderIDs)
+	})
+}
+
+// saveState persists the scope state together with the providers recorded in it.
+func saveState(ctx context.Context, uow InfraScopeUoW, scope domaininfra.FullInfraScope) error {
+	if err := uow.InfraScopeRepo().Update(ctx, scope.InfraScope, repository.InfraScopeFieldState); err != nil {
+		return err
+	}
+	return uow.InfraScopeRepo().SetStateProviders(ctx, scope.ID, scope.StateProviderIDs)
 }
 
 // persistApplied saves the state and the applied blocks' outputs together.
@@ -205,11 +218,7 @@ func (s *ApplyService) persistApplied(
 		blocks = append(blocks, block)
 	}
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		if err := uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		); err != nil {
+		if err := saveState(ctx, uow, scope); err != nil {
 			return err
 		}
 		return uow.BlockRepo().BulkUpdate(ctx, blocks, repository.BlockFieldOutputs)

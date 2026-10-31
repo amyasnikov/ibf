@@ -3,6 +3,7 @@ package terraform
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -107,6 +108,13 @@ func (a *TerraformAdapter) withScopeProject(
 		return fmt.Errorf("terraform state pull: %w", err)
 	}
 	scope.State = []byte(state)
+	// on a parse error the previous IDs are kept: with the reservation made before apply and import they still
+	// cover every provider the new state can refer to
+	providerIDs, err := stateProviderIDs(scope, scope.State)
+	if err != nil {
+		return errors.Join(fnErr, err)
+	}
+	scope.StateProviderIDs = providerIDs
 	return fnErr
 }
 

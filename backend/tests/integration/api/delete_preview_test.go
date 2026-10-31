@@ -178,6 +178,47 @@ func (s *DeletePreviewAPISuite) TestDataSourceDeletePreviewShowsBlockersAndCasca
 	s.NotContains(encoded, `"via"`)
 }
 
+func (s *DeletePreviewAPISuite) TestProviderDeleteBlockedByScopeState() {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		"INSERT INTO infra_scope_providers (scope_id, provider_id) VALUES ($1, $2)",
+		s.ids.scopeID,
+		s.ids.providerID,
+	)
+	s.Require().NoError(err)
+
+	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/providers/%d/delete-preview", s.ids.providerID))
+	s.False(got.CanDelete)
+	scopes := s.requirePreviewEntity(got.PreventingDeletion, meta.EntityTypeInfraScope)
+	s.Require().Len(scopes.Items, 1)
+	s.Equal(s.ids.scopeID, scopes.Items[0].ID)
+	s.Equal("prod", scopes.Items[0].Name)
+
+	resp := s.http.delete(fmt.Sprintf("/api/providers/%d", s.ids.providerID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/providers/%d", s.ids.providerID))
+	defer check.Body.Close()
+	s.Equal(http.StatusOK, check.StatusCode)
+}
+
+func (s *DeletePreviewAPISuite) TestProviderTypeDeleteBlockedByProviders() {
+	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/providertypes/%d/delete-preview", s.ids.providerTypeID))
+	s.False(got.CanDelete)
+	providers := s.requirePreviewEntity(got.PreventingDeletion, meta.EntityTypeProvider)
+	s.Require().Len(providers.Items, 1)
+	s.Equal(s.ids.providerID, providers.Items[0].ID)
+
+	resp := s.http.delete(fmt.Sprintf("/api/providertypes/%d", s.ids.providerTypeID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/providertypes/%d", s.ids.providerTypeID))
+	defer check.Body.Close()
+	s.Equal(http.StatusOK, check.StatusCode)
+}
+
 func (s *DeletePreviewAPISuite) fetchDeletePreview(path string) (meta.DeletePreview, []byte) {
 	resp := s.http.get(path)
 	defer resp.Body.Close()

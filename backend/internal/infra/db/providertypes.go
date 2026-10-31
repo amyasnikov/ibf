@@ -243,11 +243,11 @@ func (r *ProviderTypeRepository) UpdateFields(ctx context.Context, id int64, fie
 }
 
 func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
-	cascadeDeleted := []meta.DeletePreviewEntity{}
+	preventingDeletion := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
-		&cascadeDeleted,
+		&preventingDeletion,
 		meta.EntityTypeProvider,
 		`SELECT id, name
 		 FROM providers
@@ -257,6 +257,7 @@ func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64)
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
+	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
@@ -290,65 +291,45 @@ func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64)
 		r.db,
 		&cascadeDeleted,
 		meta.EntityTypeBlock,
-		`WITH RECURSIVE
-		dependent_blocks(id) AS (
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			INNER JOIN providers p ON dr.dst_provider_id = p.id
-			WHERE dr.type = $1
-			  AND p.provider_type_id = $2
-			  AND dr.src_block_id IS NOT NULL
-			UNION
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
-			WHERE dr.type = $3
-			  AND dr.src_block_id IS NOT NULL
-		),
-		dependent_block_templates(id) AS (
+		`WITH RECURSIVE dependent_block_templates(id) AS (
 			SELECT dr.src_block_template_id
 			FROM dynamic_relations dr
-			WHERE dr.type = $4
+			WHERE dr.type = $1
 			  AND dr.dst_provider_type_id = $2
 			  AND dr.src_block_template_id IS NOT NULL
 			UNION
 			SELECT dr.src_block_template_id
 			FROM dynamic_relations dr
 			INNER JOIN dependent_block_templates dbt ON dr.dst_block_template_id = dbt.id
-			WHERE dr.type = $5
+			WHERE dr.type = $3
 			  AND dr.src_block_template_id IS NOT NULL
-		),
-		all_blocks(id) AS (
-			SELECT id FROM dependent_blocks
-			UNION
-			SELECT b.id
-			FROM blocks b
-			INNER JOIN dependent_block_templates dbt ON dbt.id = b.block_template_id
 		)
 		SELECT b.id, b.name
 		FROM blocks b
-		INNER JOIN all_blocks ab ON ab.id = b.id
+		INNER JOIN dependent_block_templates dbt ON dbt.id = b.block_template_id
 		ORDER BY b.name, b.id`,
-		dynamicRelationBlockProvider,
-		id,
-		dynamicRelationBlockBlock,
 		dynamicRelationBlockTemplateProviderType,
+		id,
 		dynamicRelationBlockTemplateBlockTemplate,
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
 }
 
 func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
-	if err := deleteBlocksDependingOnProviderTypeProviders(ctx, r.db, id); err != nil {
+	if err := deleteBlockTemplatesDependingOnProviderType(ctx, r.db, id); err != nil {
 		return err
 	}
-	if err := deleteBlockTemplatesDependingOnProviderType(ctx, r.db, id); err != nil {
+	// report usage by providers on the delete itself rather than at commit
+	if _, err := r.db.getExec().Exec(ctx, "SET CONSTRAINTS providers_provider_type_id_fkey IMMEDIATE"); err != nil {
 		return err
 	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM provider_types WHERE id = $1", id)
 	if err != nil {
+		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+			return deletionBlockedErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
