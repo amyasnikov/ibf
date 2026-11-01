@@ -23,6 +23,10 @@ func mapDeletionBlocked(err error) error {
 		return meta.NewDeletionBlockedError("provider type is used by one or more providers")
 	case "infra_scope_providers_provider_id_fkey":
 		return meta.NewDeletionBlockedError("provider is used by the state of one or more infra scopes")
+	case "dynamic_relations_dst_provider_id_fkey":
+		return meta.NewDeletionBlockedError("provider is used by one or more blocks")
+	case "blocks_block_template_fkey":
+		return meta.NewDeletionBlockedError("block template is used by one or more blocks")
 	default:
 		return nil
 	}

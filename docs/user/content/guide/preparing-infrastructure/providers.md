@@ -66,4 +66,6 @@ still be destroyed. To protect that state:
 - A provider cannot be renamed; its name is the alias Terraform records in state.
 - A provider cannot be deleted while a scope's state still has resources created with it. The delete preview lists
   such scopes. Delete or rebind the blocks using the provider and apply those scopes first.
-- A provider type cannot be deleted while providers of that type exist.
+- A provider cannot be deleted while a block uses it. The delete preview lists those blocks.
+- A provider type cannot be deleted while providers of that type exist, or while a block uses a template that
+  relies on it.

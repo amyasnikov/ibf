@@ -249,6 +249,7 @@ func (r *BlockTemplateRepository) Update(
 }
 
 func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	preventingDeletion := []meta.DeletePreviewEntity{}
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
@@ -277,7 +278,7 @@ func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
-		&cascadeDeleted,
+		&preventingDeletion,
 		meta.EntityTypeBlock,
 		`WITH RECURSIVE dependent_block_templates(id) AS (
 			SELECT $1::bigint
@@ -297,12 +298,19 @@ func (r *BlockTemplateRepository) GetDeletePreview(ctx context.Context, id int64
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
 }
 
 func (r *BlockTemplateRepository) Delete(ctx context.Context, id int64) error {
+	// report usage by a block on the delete itself rather than at commit
+	if _, err := r.db.getExec().Exec(ctx, "SET CONSTRAINTS blocks_block_template_fkey IMMEDIATE"); err != nil {
+		return err
+	}
 	rowsAffected, err := deleteBlockTemplateAndDynamicDependents(ctx, r.db, id)
 	if err != nil {
+		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+			return deletionBlockedErr
+		}
 		return err
 	}
 	if rowsAffected == 0 {

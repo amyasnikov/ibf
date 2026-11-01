@@ -262,9 +262,9 @@ change. Override-only changes take effect immediately without refreshing the
 stored provider schema. Provider type detail responses return the overrides and
 an effective schema with resolved overrides marked as `x-secret`.
 Create responses include the parent infra as `infra`.
-A provider type cannot be deleted while providers use it: its delete preview lists them under
-`preventing_deletion` and `DELETE` returns `409` (`deletion_blocked`). Block templates relying on the type and their
-blocks are cascade-deleted.
+A provider type cannot be deleted while providers use it or while a block uses a block template that relies on it:
+its delete preview lists them under `preventing_deletion` and `DELETE` returns `409` (`deletion_blocked`). Block
+templates relying on the type are cascade-deleted unless a block uses them.
 
 ```
 GET    /api/infras/:id/providertypes           # list provider types for an infra
@@ -287,6 +287,8 @@ Update patches only `values`.
 A provider cannot be deleted while it is recorded in the IaC state of a scope (a resource of that scope still uses
 it): its delete preview lists such scopes under `preventing_deletion` and `DELETE` returns `409`
 (`deletion_blocked`). Destroy the resources by applying the scope without the blocks using the provider first.
+A provider also cannot be deleted while a block uses it; its delete preview lists those blocks under
+`preventing_deletion`.
 
 ```
 GET    /api/infras/:id/providers               # list providers for an infra
@@ -315,6 +317,9 @@ Required object and array values must be non-empty; optional containers may be e
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
 Omit `validator` or set it to `null` for templates without a validator.
 `iac.path` is a local relative directory within its data source; use `.` for the data source root.
+A block template cannot be deleted while a block uses it or while a block uses a template that depends on it. Its
+delete preview lists those blocks under `preventing_deletion` and `DELETE` returns `409` (`deletion_blocked`).
+Dependent block templates without blocks are cascade-deleted.
 
 ```
 GET    /api/infras/:id/blocktemplates          # list block templates for an infra

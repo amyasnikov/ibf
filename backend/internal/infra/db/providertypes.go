@@ -289,7 +289,7 @@ func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64)
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
-		&cascadeDeleted,
+		&preventingDeletion,
 		meta.EntityTypeBlock,
 		`WITH RECURSIVE dependent_block_templates(id) AS (
 			SELECT dr.src_block_template_id
@@ -318,11 +318,17 @@ func (r *ProviderTypeRepository) GetDeletePreview(ctx context.Context, id int64)
 }
 
 func (r *ProviderTypeRepository) Delete(ctx context.Context, id int64) error {
-	if err := deleteBlockTemplatesDependingOnProviderType(ctx, r.db, id); err != nil {
+	// report usage by blocks and providers on the deletes themselves rather than at commit
+	if _, err := r.db.getExec().Exec(
+		ctx,
+		"SET CONSTRAINTS blocks_block_template_fkey, providers_provider_type_id_fkey IMMEDIATE",
+	); err != nil {
 		return err
 	}
-	// report usage by providers on the delete itself rather than at commit
-	if _, err := r.db.getExec().Exec(ctx, "SET CONSTRAINTS providers_provider_type_id_fkey IMMEDIATE"); err != nil {
+	if err := deleteBlockTemplatesDependingOnProviderType(ctx, r.db, id); err != nil {
+		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+			return deletionBlockedErr
+		}
 		return err
 	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM provider_types WHERE id = $1", id)

@@ -178,45 +178,32 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
-		&cascadeDeleted,
+		&preventingDeletion,
 		meta.EntityTypeBlock,
-		`WITH RECURSIVE dependent_blocks(id) AS (
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			WHERE dr.type = $1
-			  AND dr.dst_provider_id = $2
-			  AND dr.src_block_id IS NOT NULL
-			UNION
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
-			WHERE dr.type = $3
-			  AND dr.src_block_id IS NOT NULL
-		)
-		SELECT b.id, b.name
-		FROM blocks b
-		INNER JOIN dependent_blocks db ON db.id = b.id
-		ORDER BY b.name, b.id`,
+		`SELECT b.id, b.name
+		 FROM dynamic_relations dr
+		 INNER JOIN blocks b ON b.id = dr.src_block_id
+		 WHERE dr.type = $1
+		   AND dr.dst_provider_id = $2
+		 ORDER BY b.name, b.id`,
 		dynamicRelationBlockProvider,
 		id,
-		dynamicRelationBlockBlock,
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
+	return meta.NewDeletePreviewImpact(preventingDeletion, nil), nil
 }
 
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
-	if err := deleteBlocksDependingOnProvider(ctx, r.db, id); err != nil {
-		return err
-	}
-	// report usage by a scope state on the delete itself rather than at commit
+	// report usage by a scope state or a block on the delete itself rather than at commit
 	if _, err := r.db.getExec().
-		Exec(ctx, "SET CONSTRAINTS infra_scope_providers_provider_id_fkey IMMEDIATE"); err != nil {
+		Exec(ctx, `SET CONSTRAINTS
+			infra_scope_providers_provider_id_fkey,
+			dynamic_relations_dst_provider_id_fkey
+			IMMEDIATE`); err != nil {
 		return err
 	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM providers WHERE id = $1", id)

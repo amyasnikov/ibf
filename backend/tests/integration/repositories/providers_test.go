@@ -157,7 +157,7 @@ func (s *ProviderRepositorySuite) TestDelete() {
 	})
 }
 
-func (s *ProviderRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
+func (s *ProviderRepositorySuite) TestDeleteBlockedByDynamicBlockDependents() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
@@ -184,16 +184,16 @@ func (s *ProviderRepositorySuite) TestDeleteCascadesDynamicBlockDependents() {
 		})
 
 		err = repo.Delete(ctx, created.Obj.ID)
-		s.Require().NoError(err)
+		requireDeletionBlocked(s.T(), err)
 
 		_, err = repo.GetByID(ctx, created.Obj.ID)
-		s.Require().True(errors.Is(err, repository.ErrNotFound))
-		s.False(s.blockExists(providerBlockID))
-		s.False(s.blockExists(dependentBlockID))
+		s.Require().NoError(err)
+		s.True(s.blockExists(providerBlockID))
+		s.True(s.blockExists(dependentBlockID))
 	})
 }
 
-func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades() {
+func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockDependents() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
@@ -221,11 +221,11 @@ func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades(
 
 		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
 		s.Require().NoError(err)
-		s.Equal(0, preview.PreventingDeletion.Total)
-		s.Equal(2, preview.CascadeDeleted.Total)
-		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.Equal(0, preview.CascadeDeleted.Total)
+		blocks, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeBlock)
 		s.Require().True(ok)
-		s.ElementsMatch([]int64{providerBlockID, dependentBlockID}, previewLinkIDs(blocks))
+		s.Equal([]int64{providerBlockID}, previewLinkIDs(blocks))
+		s.NotContains(previewLinkIDs(blocks), dependentBlockID)
 	})
 }
 

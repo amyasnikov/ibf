@@ -223,8 +223,10 @@ CREATE TABLE blocks (
     -- composite keys guarantee that a block, its scope and its template belong to the same infra
     CONSTRAINT blocks_scope_fkey FOREIGN KEY (scope_id, infra_id)
         REFERENCES infra_scopes (id, infra_id) ON DELETE CASCADE,
+    -- deferred because an infra delete cascades to both blocks and block templates in one statement; the block
+    -- template repository makes it IMMEDIATE when deleting a template, so a template used by a block cannot be deleted
     CONSTRAINT blocks_block_template_fkey FOREIGN KEY (block_template_id, infra_id)
-        REFERENCES block_templates (id, infra_id) ON DELETE CASCADE
+        REFERENCES block_templates (id, infra_id) DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX blocks_infra_name_idx ON blocks (infra_id, name);
@@ -251,7 +253,9 @@ CREATE TABLE dynamic_relations (
     src_block_id BIGINT NULL REFERENCES blocks(id) ON DELETE CASCADE,
     dst_block_template_id BIGINT NULL REFERENCES block_templates(id) ON DELETE CASCADE,
     dst_block_id BIGINT NULL REFERENCES blocks(id) ON DELETE CASCADE,
-    dst_provider_id BIGINT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    -- deferred for the same reason as infra_scope_providers_provider_id_fkey; the provider repository makes it IMMEDIATE
+    dst_provider_id BIGINT NULL CONSTRAINT dynamic_relations_dst_provider_id_fkey REFERENCES providers(id)
+        DEFERRABLE INITIALLY DEFERRED,
     dst_provider_type_id BIGINT NULL REFERENCES provider_types(id) ON DELETE CASCADE
 );
 

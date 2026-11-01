@@ -496,9 +496,9 @@ func bulkBlockUpdateRows(blocks []domblock.Block, fields []repository.BlockField
 	return rows, nil
 }
 
+// values are excluded because block-provider and block-block relations are rebuilt only by Update
 var bulkBlockUpdateTypes = map[repository.BlockField]string{
 	repository.BlockFieldName:    "text",
-	repository.BlockFieldValues:  "jsonb",
 	repository.BlockFieldStatus:  "text",
 	repository.BlockFieldOutputs: "jsonb",
 }

@@ -113,3 +113,8 @@ populated each time the following entities are created or updated:
 
 Block-to-block and block-template-to-block-template dynamic relations must not contain cycles. Updating a block or
 block template to depend on an object that already depends on it, directly or indirectly, is rejected during validation.
+
+Deleting a provider that a block depends on, or a block template that a block uses, is rejected with
+`deletion_blocked`. Those references are enforced by foreign keys that are not cascaded: `dynamic_relations` to
+providers and `blocks` to block templates. Deleting a block still cascades to blocks that depend on it, and deleting a
+block template still cascades to dependent block templates that have no blocks.
