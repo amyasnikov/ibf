@@ -126,7 +126,9 @@ func renderTerraformConfig(
 		}
 	}
 	// providers of resources in state stay configured, so terraform can refresh and destroy orphaned resources
-	for _, id := range scope.StateProviderIDs.ToSlice() {
+	it := scope.StateProviderIDs.Iterator()
+	defer it.Stop()
+	for id := range it.C {
 		p, err := scope.ResolveProvider(id)
 		if err != nil {
 			return terraformConfig{}, err
@@ -347,9 +349,9 @@ func providerConfig(p provider.Provider) (map[string]any, error) {
 
 // stateProviderIDs returns the IDs of the scope providers that resources in the raw state are bound to.
 // Unaliased and module-level provider addresses do not correspond to scope providers and are skipped.
-func stateProviderIDs(scope *infra.FullInfraScope, raw []byte) (mapset.Set[int64], error) {
+func stateProviderIDs(scope *infra.FullInfraScope) (mapset.Set[int64], error) {
 	ids := mapset.NewSet[int64]()
-	if !hasTerraformState(raw) {
+	if !hasTerraformState(scope.State) {
 		return ids, nil
 	}
 	var state struct {
@@ -357,7 +359,7 @@ func stateProviderIDs(scope *infra.FullInfraScope, raw []byte) (mapset.Set[int64
 			Provider string `json:"provider"`
 		} `json:"resources"`
 	}
-	if err := json.Unmarshal(raw, &state); err != nil {
+	if err := json.Unmarshal(scope.State, &state); err != nil {
 		return nil, fmt.Errorf("parse terraform state: %w", err)
 	}
 	for _, resource := range state.Resources {

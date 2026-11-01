@@ -47,25 +47,6 @@ func (t FullInfraScope) ResolveProviderByName(name string) (provider.Provider, b
 	return t.providerMap.Get2(name)
 }
 
-// ConfigProviderIDs returns the IDs of the providers the scope's blocks may be configured with: the values of
-// their provider fields and the scope's default provider.
-func (t FullInfraScope) ConfigProviderIDs() mapset.Set[int64] {
-	ids := mapset.NewSet[int64]()
-	if t.DefaultProvider != nil {
-		ids.Add(t.DefaultProvider.ID)
-	}
-	for blk := range t.GetBlocks() {
-		for bf := range blk.GetModuleFields() {
-			if _, ok := bf.Field.(block.ProviderField); ok && bf.HasValue() {
-				if id := bf.ValueOrDefaultInt64(); id != 0 {
-					ids.Add(id)
-				}
-			}
-		}
-	}
-	return ids
-}
-
 func (t FullInfraScope) ResolveBlock(id int64) (block.Block, error) {
 	b, ok := t.blockMap[id]
 	if !ok {

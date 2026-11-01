@@ -14,16 +14,14 @@ import (
 var scopeNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 type InfraScope struct {
-	ID              int64
-	Name            string
-	Infra           Infra
-	Deduplicator    string
-	State           json.RawMessage
-	GrantedTo       meta.Link
-	DefaultProvider *provider.Provider
-	// StateProviderIDs are the providers recorded in State. They must stay configured while State has
-	// resources of them, so they are rendered even when no block uses them.
-	StateProviderIDs mapset.Set[int64]
+	ID               int64
+	Name             string
+	Infra            Infra
+	Deduplicator     string
+	State            json.RawMessage
+	GrantedTo        meta.Link
+	DefaultProvider  *provider.Provider
+	StateProviderIDs mapset.Set[int64] // providers recorded in State
 	LockedByJob      meta.Link
 }
 

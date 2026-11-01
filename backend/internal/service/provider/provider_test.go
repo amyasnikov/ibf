@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -300,7 +299,7 @@ func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
 	assert.JSONEq(t, `{"region":"new","token":"secret"}`, string(updated.Values))
 }
 
-func TestProviderService_UpdateSameNameAndValues(t *testing.T) {
+func TestProviderService_UpdateChangesValuesOnly(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -325,9 +324,8 @@ func TestProviderService_UpdateSameNameAndValues(t *testing.T) {
 		fakeProviderTypeRepo{},
 	)
 
-	name := "aws-old"
 	values := json.RawMessage(`{"region":"eu-west-1"}`)
-	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Name: &name, Values: &values})
+	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	assert.NoError(t, err)
 	assert.Equal(t, "aws-old", updated.Name)
 	assert.JSONEq(t, `{"region":"eu-west-1"}`, string(updated.Values))
@@ -384,36 +382,6 @@ func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 	values := json.RawMessage(`{"wrong":"field"}`)
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	meta.AssertValidationErrorContains(t, err, "invalid schema")
-}
-
-func TestProviderService_UpdateRejectsRename(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	now := time.Now().UTC()
-	svc := newProviderService(
-		fakeProviderRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
-				return meta.NewMeta(domainprovider.Provider{
-					ID: id, Name: "aws-old",
-					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: testProviderType(),
-				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
-			},
-			updateFunc: func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error {
-				t.Fatal("rename must not be persisted")
-				return nil
-			},
-		},
-		fakeProviderTypeRepo{},
-	)
-
-	name := "aws-renamed"
-	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Name: &name})
-
-	var valErr meta.EntityValidationError
-	require.ErrorAs(t, err, &valErr)
-	require.Len(t, valErr.FieldErrors, 1)
-	assert.Equal(t, "name", valErr.FieldErrors[0].FieldName)
 }
 
 func TestProviderService_DeleteHappyPath(t *testing.T) {

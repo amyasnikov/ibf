@@ -161,18 +161,19 @@ func TestStateProviderIDs(t *testing.T) {
 		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].unknown"},
 		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].dev"}
 	]}`
-
-	ids, err := stateProviderIDs(&scope, []byte(state))
+	scope.State = []byte(state)
+	ids, err := stateProviderIDs(&scope)
 	require.NoError(t, err)
 	assert.True(t, mapset.NewSet[int64](1, 2).Equal(ids))
 
 	for _, empty := range []string{"", "{}", "null"} {
-		ids, err := stateProviderIDs(&scope, []byte(empty))
+		scope.State = []byte(empty)
+		ids, err := stateProviderIDs(&scope)
 		require.NoError(t, err)
 		assert.True(t, ids.IsEmpty())
 	}
-
-	_, err = stateProviderIDs(&scope, []byte("{"))
+	scope.State = []byte("{")
+	_, err = stateProviderIDs(&scope)
 	assert.Error(t, err)
 }
 

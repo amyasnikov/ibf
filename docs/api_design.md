@@ -283,8 +283,7 @@ Dependent on Infra.
 Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
 Provider detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret
 values that are currently defined. Secret values remain omitted from `values`.
-Update patches only `values`: the name is the provider alias recorded in IaC state, so `name` may be sent only with
-the current value, otherwise the request fails validation.
+Update patches only `values`.
 A provider cannot be deleted while it is recorded in the IaC state of a scope (a resource of that scope still uses
 it): its delete preview lists such scopes under `preventing_deletion` and `DELETE` returns `409`
 (`deletion_blocked`). Destroy the resources by applying the scope without the blocks using the provider first.

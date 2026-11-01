@@ -633,7 +633,7 @@ func TestApplyServiceApplyPlannedPersistsOutputsWithState(t *testing.T) {
 	assert.Equal(t, map[string]any{"id": "abc"}, updates[0].blocks[0].Outputs)
 }
 
-func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T) {
+func TestApplyServiceApplyPlannedPersistsFreshStateProviders(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -642,7 +642,6 @@ func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T)
 	fullScope.DefaultProvider = &domainprovider.Provider{ID: 7}
 	fullScope.StateProviderIDs = mapset.NewSet[int64](9)
 	var saved [][]int64
-	var adapterSawReservation bool
 	uow := fakeInfraScopeUoW{
 		scopeRepo: fakeInfraScopeRepo{
 			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
@@ -667,26 +666,22 @@ func TestApplyServiceApplyPlannedReservesAndPersistsStateProviders(t *testing.T)
 		withUoW:   fakeWithInfraScopeUoW(uow, nil),
 		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
 		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
-			if len(saved) == 1 {
-				adapterSawReservation = true
-			}
 			return fn(fakeIaCAdapter{stateProviderIDs: mapset.NewSet[int64](7)})
 		},
 	}
 
 	require.NoError(t, svc.ApplyPlanned(ctx, scopeID, nil, nil))
 
-	assert.True(t, adapterSawReservation)
-	assert.Equal(t, [][]int64{{7, 9}, {7}, {7}}, saved)
+	assert.Equal(t, [][]int64{{7}, {7}}, saved)
 }
 
-func TestApplyServiceApplyPlannedReleasesReservationOnFailure(t *testing.T) {
+func TestApplyServiceApplyPlannedPersistsFreshStateProvidersOnFailure(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
 	scopeID := int64(30)
 	fullScope := testFullInfraScope(scopeID, nil)
-	fullScope.DefaultProvider = &domainprovider.Provider{ID: 7}
+	fullScope.StateProviderIDs = mapset.NewSet[int64](9)
 	var saved [][]int64
 	uow := fakeInfraScopeUoW{
 		scopeRepo: fakeInfraScopeRepo{
@@ -714,37 +709,7 @@ func TestApplyServiceApplyPlannedReleasesReservationOnFailure(t *testing.T) {
 	err := svc.ApplyPlanned(ctx, scopeID, nil, nil)
 
 	require.ErrorIs(t, err, applyErr)
-	assert.Equal(t, [][]int64{{7}, {}}, saved)
-}
-
-func TestApplyServiceDoImportStopsWhenReservationFails(t *testing.T) {
-	t.Parallel()
-
-	ctx := applyTestContext()
-	scopeID := int64(30)
-	reserveErr := errors.New("provider deleted")
-	uow := fakeInfraScopeUoW{
-		scopeRepo: fakeInfraScopeRepo{
-			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
-				return testFullInfraScope(scopeID, nil), nil
-			},
-			setStateProvidersFunc: func(context.Context, int64, mapset.Set[int64]) error {
-				return reserveErr
-			},
-		},
-	}
-	svc := ApplyService{
-		withUoW:   fakeWithInfraScopeUoW(uow, nil),
-		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
-		withAdapter: func(domaininfra.Infra, func(portsiac.IaCAdapter) error) error {
-			t.Fatal("adapter must not run")
-			return nil
-		},
-	}
-
-	_, err := svc.DoImport(ctx, scopeID, []ImportResource{{Name: "module.app.test_item.first", ID: "first"}})
-
-	require.ErrorIs(t, err, reserveErr)
+	assert.Equal(t, [][]int64{{}}, saved)
 }
 
 // sortedIDs returns the set's IDs in ascending order so tests can compare them as slices
