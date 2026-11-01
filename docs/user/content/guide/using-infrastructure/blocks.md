@@ -63,9 +63,3 @@ that deleting a block will automatically rewrite their inputs.
 Deleting a block removes its desired configuration from Infrabuf. It does not immediately destroy the external
 resources. Use a whole-scope diff to see removals for resources still recorded in state, then review and apply them.
 A targeted plan for unrelated remaining blocks is not a substitute for that whole-scope review.
-
-Terraform also needs the provider configurations that managed those resources. Since Infrabuf renders providers
-used by current blocks, deleting the last block that supplied a binding can leave Terraform without that provider
-configuration. If the plan reports a missing provider configuration, ask the owner to restore the necessary binding
-and arrange decommissioning before removing the final configuration. Do not delete the scope or discard its state
-to bypass the error; that loses management records without destroying resources.

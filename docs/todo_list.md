@@ -1,5 +1,6 @@
 # To-do list
 
+* advanced value filters - ge, le, contains, nested filtering for objects and arrays
 * block filter should limit the scope of the diff-apply. the button should outline it.
 * form fields: number field should have `integer: bool` param
 * Block secrets still can be exposed through state and diff - it has to be addressed in a way 

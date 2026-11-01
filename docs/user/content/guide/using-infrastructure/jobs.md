@@ -1,5 +1,5 @@
 ---
-title: "Jobs, logs, and failed changes"
+title: "Jobs and results"
 weight: 4
 ---
 
@@ -36,12 +36,15 @@ Closing a dialog does not cancel its job. Reopen **View active job** to continue
 Read the result as well as the status. A completed diff only means a proposal was calculated; a completed schema
 sync does not create resources. A failed or cancelled apply does not prove that no resources changed.
 
-## Access and locks
+## Job owners
 
-Authenticated users can list job summaries. Detailed jobs and their cancellation/deletion require membership in a
-job's recorded owner teams, or superuser access. Those teams are recorded when scheduling: scope jobs include the
-infrastructure owner and the scope's granted team; source and provider-schema jobs use their owning team.
-Changing a later scope grant does not rewrite an existing job's recorded teams.
+Every job has owners: the teams that can see and manage it. The owner teams are recorded when the job is scheduled.
+Scope jobs are owned by the infrastructure owner team and the team granted access to the scope. Source and
+provider-schema jobs are owned by the team that owns the source or provider. Changing a scope's access later does
+not change the owners of existing jobs.
+
+Any authenticated user can see job summaries in the list. Only current members of an owner team, and superusers,
+can open job details, cancel the job, or delete it.
 
 Jobs lock the entity they operate on. A locked entity can reject conflicting edits or new jobs. Check the linked
 job first; a scope locked by a pending job may simply be waiting for a worker.
@@ -63,6 +66,4 @@ while recovering; the [troubleshooting guide](../../administration/troubleshooti
 
 ## Deleting jobs
 
-Only terminal jobs can be deleted. Deleting removes the job record and its associated stored details; it does not
-undo a sync, import, or apply, and does not destroy infrastructure. Preserve results needed for diagnosis before
-removing them. Treat logs and results as operational data that may contain sensitive information.
+Only terminal jobs can be deleted. Deleting removes the job record and its associated stored details.

@@ -1,78 +1,87 @@
 ---
-title: "Custom filters and saved views"
+title: "Block filters"
 weight: 3
 ---
 
-# Custom and saved filters
+# Block filters
 
-Filters narrow the block list within a scope. They do not grant access, edit blocks, or limit a whole-scope diff/apply.
-Use explicit row selection when you want a targeted plan.
+Filters help you find the blocks you need in a scope's block list, even when the list is long. Narrow it by name,
+template, status, owner management, or a field value, then select the matching rows to plan changes for just those
+blocks.
 
-## Custom filters in the UI
+**Saved filters** keep a filter you use often, so you can return to it or share it with your team.
 
-Open the block filter dialog to choose templates, name criteria, status, validation state, and values of template
-fields. Apply the filter to the current list. The list's search, sorting, pagination, and filter state are represented
-in its URL, so you can bookmark or share the view with another user who has scope access.
+## Open the filter dialog
 
-Select a saved-filter tab to reuse a named view, or use the custom view for a temporary filter. The active saved tab
-has its own view/edit/delete actions; editing an owner filter requires owner access.
+Open the block filter dialog from the block list of a scope. Set the fields you need and choose **Apply** to update the
+list. **Cancel** closes the dialog without changes. **Clear** resets every field and applies the empty filter at once.
 
-## API filter reference
-
-Use `GET /api/infras/{infra_id}/blocks` with these query parameters. Without `scope` or `scope__in`, the list
-covers every scope of the infrastructure.
-
-| Parameter | Meaning |
+| Field | What it matches |
 | --- | --- |
-| `scope` | One scope ID. |
-| `scope__in` | One of several scope IDs; repeat the parameter. |
-| `q` | Case-insensitive text search in block names. |
-| `name` | Exact stored name. |
-| `name__regex` | PostgreSQL regular expression on the stored name. |
-| `block_template` | One template ID. |
-| `block_template__in` | One of several template IDs; repeat the parameter. |
-| `status` | `new`, `changed`, or `applied`. |
-| `values__KEY` | Exact textual match for a top-level stored value; repeat for alternatives. |
-| `saved_filter` | ID of a block filter bound to a scope of this infrastructure; limits results to that scope. |
-| `sort` | `name`, `created_at`, `updated_at`, or `id`; prefix `-` for descending. |
-| `page`, `size` | Positive integers; defaults are page 1 and 50 items. |
+| **Search** | Text in block names. Not case-sensitive. |
+| **Block templates** | Blocks created from any of the selected templates. Search and pick one or more. |
+| **Name** | `is` matches the exact name.{{< br >}}`regex` matches a PostgreSQL regular expression, case-sensitive, such as `^prod-`. |
+| **Status** | `Any`, `New`, `Applied`, or `Changed`. See [Working with blocks](../blocks/#status-and-validation). |
+| **Owner managed** | `Any`, `Yes`, or `No`. |
+| **Block Values** | Blocks whose field values match the rows you add.{{< br >}}See [Filter by block values](#filter-by-block-values). |
 
-For example, this request finds blocks of scope 7 from either template with VLAN 100 or 101:
+Filters that you set in different fields are combined: a block must satisfy all of them. Multiple templates are an
+alternative: a block matches if it uses any one of them.
 
-```text
-/api/infras/3/blocks?scope=7&block_template__in=10&block_template__in=11&values__vlan=100&values__vlan=101
-```
+## Filter by block values
 
-Repeated value parameters for the same key are alternatives; filters on different keys are combined. Values are
-compared as stored JSON text: use `100` for a numeric value, `false` for a boolean, or the numeric ID for a provider
-or block reference. This is not a numeric range or nested-object query. Missing/null values do not match.
-URL-encode names, regexes, and values as necessary.
+Use **Block Values** to match blocks by the value of one of their fields.
+
+1. Choose **Add value**. A new row appears with two inputs.
+2. In **Field name**, type the field's key exactly as the block stores it, such as `vlan`. The key is case-sensitive.
+   There is no picker, so copy the key from the template definition.
+3. In **Field value**, type the value to match, using the rules in the next section.
+4. To remove a row, choose its **×** button.
+
+Both inputs are required. Apply and Save do not proceed while a row is incomplete.
+
+### How rows combine
+
+- Rows with different field names must all match. `environment` = `production` and `vlan` = `100` returns blocks
+  that satisfy both.
+- Rows with the same field name are alternatives. `vlan` = `100` and `vlan` = `101` returns blocks with VLAN 100 or
+  101.
+
+### Value types
+
+The form always takes text. Infrabuf compares that text with the value the block stores, so type each value the way
+the block displays it:
+
+| Stored type | Type in **Field value** | Example | Notes |
+| --- | --- | --- | --- |
+| Text | The text, without quotes | `production` | Exact and case-sensitive. No wildcards or partial matches. |
+| Number | The number as stored | `100`, `1.5` | Matches only that exact number. |
+| Boolean | `true` or `false` | `false` | Type the word, not a checkbox state. |
+| Provider or block reference | The numeric ID of the referenced item | `12` | Use the ID,{{< br >}}not the name shown in the form. |
+| List or object | The complete stored value | | Element-level matching is not supported.{{< br >}}Avoid these fields. |
+
+Some conditions cannot **yet** be expressed in this dialog:
+
+- No ranges (`>`, `<`), no "not equal", and no "contains".
+- Only top-level fields can be matched, not values nested inside an object.
+- A field that is unset or null never matches. You cannot search for blocks where a field is missing.
+- You cannot match an empty text value, because the value input is required.
 
 ## Save and share a view
 
-Save the current filter with a name and ownership setting. Saved filters are scope records shared with users who
-can access the scope, not private per-user preferences.
+Use **Save filter** to keep the current criteria as a named view. The save dialog shows the same fields as the filter
+dialog, plus:
 
-| Ownership | Who can manage it | Weight range |
-| --- | --- | --- |
-| Owner | Infrastructure owners and superusers. | 0–999 |
-| Consumer | Scope consumers, infrastructure owners, and superusers. | 1000–1999 |
+| Setting | Meaning |
+| --- | --- |
+| **Name** | Up to 40 characters. Required. |
+| **Ownership** | **Scope consumer** or **Scope owner**.{{< br >}} Filters created by owners are listed first and cannot be deleted by customers. |
+| **Order** | Sort position. Owner filters use 0–999, consumer filters use 1000–1999.{{< br >}}Choosing owner sets 0, and choosing consumer sets 1000 by default. |
 
-A saved filter has type `block`, `bound_to` equal to its scope ID, a name of 1–40 characters, a weight, and a nonempty
-`filters` object. For example:
+A saved filter must have a name and at least one criterion or search text.
 
-```json
-{
-  "type": "block",
-  "bound_to": 7,
-  "name": "Production networks",
-  "belongs_to_owner": true,
-  "weight": 100,
-  "filters": {"block_template__in": [10, 11], "values__environment": "production"}
-}
-```
+Saved filters are shared with everyone who can access the scope.
 
-Replace the example IDs with your own. Stored criteria are merged into the list query when the filter is selected;
-keep the resulting request simple rather than combining conflicting scalar criteria. A nonexistent filter or a
-filter belonging to another scope is ignored by the list service. Saving a filter does not validate every possible
-criterion against the current form schema; check its resulting view.
+When you select a saved-filter tab, its criteria load into the list. Use the tab's view, edit, or delete actions to
+manage it. If you lack edit rights, the dialog opens read-only and is titled **View saved filter**.
+
