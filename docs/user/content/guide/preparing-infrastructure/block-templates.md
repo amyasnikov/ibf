@@ -67,3 +67,6 @@ by its provider fields must belong to the same infrastructure. Use
 
 Deletion previews identify referencing blocks and other dependencies. Remove or change references deliberately;
 deleting a template is not an instruction to destroy resources.
+
+A template cannot be deleted while a block uses it or while a block uses a template that depends on it. Delete or
+change those blocks first.

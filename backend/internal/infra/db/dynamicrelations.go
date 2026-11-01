@@ -214,31 +214,6 @@ func deleteBlockAndDynamicDependents(ctx context.Context, db *connProxy, id int6
 	return cmdTag.RowsAffected(), nil
 }
 
-func deleteBlocksDependingOnProvider(ctx context.Context, db *connProxy, providerID int64) error {
-	_, err := db.getExec().Exec(
-		ctx,
-		`WITH RECURSIVE dependent_blocks(id) AS (
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			WHERE dr.type = $1
-			  AND dr.dst_provider_id = $2
-			  AND dr.src_block_id IS NOT NULL
-			UNION
-			SELECT dr.src_block_id
-			FROM dynamic_relations dr
-			INNER JOIN dependent_blocks db ON dr.dst_block_id = db.id
-			WHERE dr.type = $3
-			  AND dr.src_block_id IS NOT NULL
-		)
-		DELETE FROM blocks
-		WHERE id IN (SELECT id FROM dependent_blocks)`,
-		dynamicRelationBlockProvider,
-		providerID,
-		dynamicRelationBlockBlock,
-	)
-	return err
-}
-
 func deleteBlockTemplateAndDynamicDependents(ctx context.Context, db *connProxy, id int64) (int64, error) {
 	cmdTag, err := db.getExec().Exec(
 		ctx,

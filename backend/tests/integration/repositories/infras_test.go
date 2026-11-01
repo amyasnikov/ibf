@@ -190,6 +190,36 @@ func (s *InfraRepositorySuite) TestDelete() {
 	})
 }
 
+func (s *InfraRepositorySuite) TestDeleteCascadesBlocksAndProviderRelations() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.InfraRepository) {
+		created, err := repo.Create(ctx, newInfra(s.teamID, "core", "Core infra"))
+		s.Require().NoError(err)
+		scopeID := s.insertInfraScope(ctx, created.Obj.ID)
+		providerTypeID := s.insertProviderType(ctx, created.Obj.ID)
+		providerID := s.insertProvider(ctx, created.Obj.ID, providerTypeID)
+		dataSourceID := s.insertDataSource(ctx)
+		blockTemplateID := s.insertBlockTemplate(ctx, created.Obj.ID, dataSourceID)
+		blockID := s.insertBlock(ctx, scopeID, blockTemplateID)
+		_, err = s.Pool.Exec(
+			ctx,
+			"INSERT INTO dynamic_relations (type, src_block_id, dst_provider_id) VALUES ('block-provider', $1, $2)",
+			blockID,
+			providerID,
+		)
+		s.Require().NoError(err)
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().True(errors.Is(err, repository.ErrNotFound))
+		var blocks int
+		s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM blocks WHERE id = $1", blockID).Scan(&blocks))
+		s.Equal(0, blocks)
+	})
+}
+
 func (s *InfraRepositorySuite) TestDeleteNotFound() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.InfraRepository) {

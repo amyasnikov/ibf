@@ -247,9 +247,6 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 				BlockAccessor:   "outputs.id",
 			},
 		})
-		templateBlockID := s.createBlock(ctx, "database", template, map[string]any{})
-		templateDependentBlockID := s.createBlock(ctx, "app", templateDependent, map[string]any{})
-
 		err = repo.Delete(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 
@@ -258,8 +255,28 @@ func (s *ProviderTypeRepositorySuite) TestDeleteCascadesDynamicDependents() {
 		s.True(s.blockTemplateExists(unrelatedTemplate.ID))
 		s.False(s.blockTemplateExists(template.ID))
 		s.False(s.blockTemplateExists(templateDependent.ID))
-		s.False(s.blockExists(templateBlockID))
-		s.False(s.blockExists(templateDependentBlockID))
+	})
+}
+
+func (s *ProviderTypeRepositorySuite) TestDeleteBlockedByTemplateBlocks() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		s.Require().NoError(err)
+		template := s.createBlockTemplate(
+			ctx,
+			"database",
+			s.newProviderTypeRelationFields(created.Obj.ID),
+		)
+		templateBlockID := s.createBlock(ctx, "database", template, map[string]any{})
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		requireDeletionBlocked(s.T(), err)
+
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		s.True(s.blockTemplateExists(template.ID))
+		s.True(s.blockExists(templateBlockID))
 	})
 }
 
@@ -311,14 +328,16 @@ func (s *ProviderTypeRepositorySuite) TestGetDeletePreviewShowsProvidersAndDynam
 		providers, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeProvider)
 		s.Require().True(ok)
 		s.Equal([]int64{providerID}, previewLinkIDs(providers))
+		blocks, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.ElementsMatch([]int64{templateBlockID, templateDependentBlockID}, previewLinkIDs(blocks))
 		_, ok = previewEntity(preview.CascadeDeleted, meta.EntityTypeProvider)
 		s.False(ok)
 		blockTemplates, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlockTemplate)
 		s.Require().True(ok)
 		s.ElementsMatch([]int64{template.ID, templateDependent.ID}, previewLinkIDs(blockTemplates))
-		blocks, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
-		s.Require().True(ok)
-		s.ElementsMatch([]int64{templateBlockID, templateDependentBlockID}, previewLinkIDs(blocks))
+		_, ok = previewEntity(preview.CascadeDeleted, meta.EntityTypeBlock)
+		s.False(ok)
 	})
 }
 

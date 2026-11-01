@@ -219,6 +219,50 @@ func (s *DeletePreviewAPISuite) TestProviderTypeDeleteBlockedByProviders() {
 	s.Equal(http.StatusOK, check.StatusCode)
 }
 
+func (s *DeletePreviewAPISuite) TestProviderDeleteBlockedByBlock() {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		"INSERT INTO dynamic_relations (type, src_block_id, dst_provider_id) VALUES ('block-provider', $1, $2)",
+		s.ids.blockID,
+		s.ids.providerID,
+	)
+	s.Require().NoError(err)
+
+	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/providers/%d/delete-preview", s.ids.providerID))
+	s.False(got.CanDelete)
+	s.Equal(0, got.CascadeDeleted.Total)
+	blocks := s.requirePreviewEntity(got.PreventingDeletion, meta.EntityTypeBlock)
+	s.Require().Len(blocks.Items, 1)
+	s.Equal(s.ids.blockID, blocks.Items[0].ID)
+	s.Equal("prod_network", blocks.Items[0].Name)
+
+	resp := s.http.delete(fmt.Sprintf("/api/providers/%d", s.ids.providerID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/providers/%d", s.ids.providerID))
+	defer check.Body.Close()
+	s.Equal(http.StatusOK, check.StatusCode)
+}
+
+func (s *DeletePreviewAPISuite) TestBlockTemplateDeleteBlockedByBlock() {
+	got, _ := s.fetchDeletePreview(fmt.Sprintf("/api/blocktemplates/%d/delete-preview", s.ids.blockTemplateID))
+	s.False(got.CanDelete)
+	s.Equal(0, got.CascadeDeleted.Total)
+	blocks := s.requirePreviewEntity(got.PreventingDeletion, meta.EntityTypeBlock)
+	s.Require().Len(blocks.Items, 1)
+	s.Equal(s.ids.blockID, blocks.Items[0].ID)
+	s.Equal("prod_network", blocks.Items[0].Name)
+
+	resp := s.http.delete(fmt.Sprintf("/api/blocktemplates/%d", s.ids.blockTemplateID))
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+
+	check := s.http.get(fmt.Sprintf("/api/blocktemplates/%d", s.ids.blockTemplateID))
+	defer check.Body.Close()
+	s.Equal(http.StatusOK, check.StatusCode)
+}
+
 func (s *DeletePreviewAPISuite) fetchDeletePreview(path string) (meta.DeletePreview, []byte) {
 	resp := s.http.get(path)
 	defer resp.Body.Close()
