@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/provider"
 )
@@ -12,14 +14,15 @@ import (
 var scopeNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
 type InfraScope struct {
-	ID              int64
-	Name            string
-	Infra           Infra
-	Deduplicator    string
-	State           json.RawMessage
-	GrantedTo       meta.Link
-	DefaultProvider *provider.Provider
-	LockedByJob     meta.Link
+	ID               int64
+	Name             string
+	Infra            Infra
+	Deduplicator     string
+	State            json.RawMessage
+	GrantedTo        meta.Link
+	DefaultProvider  *provider.Provider
+	StateProviderIDs mapset.Set[int64] // providers recorded in State
+	LockedByJob      meta.Link
 }
 
 func (t InfraScope) GetID() int64             { return t.ID }

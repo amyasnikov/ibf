@@ -155,10 +155,6 @@ func (s *ProviderService) Update(
 
 		p := item.Obj
 		changes := []repository.ProviderField{}
-		if request.Name != nil && *request.Name != item.Obj.Name {
-			p.Name = *request.Name
-			changes = append(changes, repository.ProviderFieldName)
-		}
 		if request.Values != nil {
 			if err := p.UpdateValues(*request.Values); err != nil {
 				return err

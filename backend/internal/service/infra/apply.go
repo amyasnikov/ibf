@@ -1,7 +1,6 @@
 package infra
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -46,7 +45,6 @@ func (s *ApplyService) ApplyPlanned(
 		ctx,
 		scopeID,
 		func(scope domaininfra.FullInfraScope) error {
-			stateBefore := bytes.Clone(scope.State)
 			var outputs portsiac.BlockOutputs
 			err := s.withAdapter(
 				scope.Infra,
@@ -56,9 +54,7 @@ func (s *ApplyService) ApplyPlanned(
 				},
 			)
 			if err != nil {
-				if bytes.Equal(stateBefore, scope.State) {
-					return err
-				}
+				// persisted even when the state is unchanged, since the providers recorded in it may have changed
 				return errors.Join(err, s.persistState(ctx, scope))
 			}
 			if err := s.persistApplied(ctx, scope, outputs); err != nil {
@@ -164,11 +160,7 @@ func (s *ApplyService) refreshDiff(
 	}
 
 	err := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		if err := uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		); err != nil {
+		if err := saveState(ctx, uow, scope); err != nil {
 			return err
 		}
 		if err := s.updateBlockStatusesFromDiff(ctx, uow, scope, diff.DirtyBlocks, blockIDs); err != nil {
@@ -181,12 +173,16 @@ func (s *ApplyService) refreshDiff(
 
 func (s *ApplyService) persistState(ctx context.Context, scope domaininfra.FullInfraScope) error {
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		return uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		)
+		return saveState(ctx, uow, scope)
 	})
+}
+
+// saveState persists the scope state together with the providers recorded in it.
+func saveState(ctx context.Context, uow InfraScopeUoW, scope domaininfra.FullInfraScope) error {
+	if err := uow.InfraScopeRepo().Update(ctx, scope.InfraScope, repository.InfraScopeFieldState); err != nil {
+		return err
+	}
+	return uow.InfraScopeRepo().SetStateProviders(ctx, scope.ID, scope.StateProviderIDs)
 }
 
 // persistApplied saves the state and the applied blocks' outputs together.
@@ -205,11 +201,7 @@ func (s *ApplyService) persistApplied(
 		blocks = append(blocks, block)
 	}
 	return s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-		if err := uow.InfraScopeRepo().Update(
-			ctx,
-			scope.InfraScope,
-			repository.InfraScopeFieldState,
-		); err != nil {
+		if err := saveState(ctx, uow, scope); err != nil {
 			return err
 		}
 		return uow.BlockRepo().BulkUpdate(ctx, blocks, repository.BlockFieldOutputs)

@@ -108,7 +108,10 @@ CREATE TABLE provider_types (
 CREATE TABLE providers (
     id BIGSERIAL PRIMARY KEY,
     infra_id BIGINT NOT NULL REFERENCES infras(id) ON DELETE CASCADE,
-    provider_type_id BIGINT NOT NULL REFERENCES provider_types(id) ON DELETE CASCADE,
+    -- deferred because an infra delete cascades to both tables in an undefined order; the provider type
+    -- repository makes it IMMEDIATE when deleting a provider type
+    provider_type_id BIGINT NOT NULL CONSTRAINT providers_provider_type_id_fkey REFERENCES provider_types(id)
+        DEFERRABLE INITIALLY DEFERRED,
     name VARCHAR(255) NOT NULL,
     values JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -136,6 +139,19 @@ CREATE TABLE infra_scopes (
 CREATE INDEX infra_scopes_granted_to_idx
     ON infra_scopes (granted_to)
     WHERE granted_to IS NOT NULL;
+
+-- providers recorded in the scope's IaC state; they must stay configured until their resources are destroyed
+CREATE TABLE infra_scope_providers (
+    scope_id BIGINT NOT NULL REFERENCES infra_scopes(id) ON DELETE CASCADE,
+    -- deferred because an infra delete cascades to both scopes and providers in an undefined order; the provider
+    -- repository makes it IMMEDIATE when deleting a provider
+    provider_id BIGINT NOT NULL CONSTRAINT infra_scope_providers_provider_id_fkey REFERENCES providers(id)
+        DEFERRABLE INITIALLY DEFERRED,
+    PRIMARY KEY (scope_id, provider_id)
+);
+
+CREATE INDEX infra_scope_providers_provider_id_idx
+    ON infra_scope_providers (provider_id);
 
 CREATE TABLE data_sources (
     id BIGSERIAL PRIMARY KEY,
@@ -306,6 +322,7 @@ DROP TABLE IF EXISTS blocks;
 DROP TABLE IF EXISTS block_templates;
 DROP TABLE IF EXISTS infra_data_sources;
 DROP TABLE IF EXISTS data_files;
+DROP TABLE IF EXISTS infra_scope_providers;
 DROP TABLE IF EXISTS infra_scopes;
 DROP TABLE IF EXISTS providers;
 DROP TABLE IF EXISTS provider_types;

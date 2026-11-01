@@ -299,7 +299,7 @@ func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
 	assert.JSONEq(t, `{"region":"new","token":"secret"}`, string(updated.Values))
 }
 
-func TestProviderService_UpdateNameAndValues(t *testing.T) {
+func TestProviderService_UpdateChangesValuesOnly(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -324,17 +324,12 @@ func TestProviderService_UpdateNameAndValues(t *testing.T) {
 		fakeProviderTypeRepo{},
 	)
 
-	name := "aws-new"
 	values := json.RawMessage(`{"region":"eu-west-1"}`)
-	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Name: &name, Values: &values})
+	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	assert.NoError(t, err)
-	assert.Equal(t, "aws-new", updated.Name)
+	assert.Equal(t, "aws-old", updated.Name)
 	assert.JSONEq(t, `{"region":"eu-west-1"}`, string(updated.Values))
-	assert.Equal(
-		t,
-		[]repository.ProviderField{repository.ProviderFieldName, repository.ProviderFieldValues},
-		updatedFields,
-	)
+	assert.Equal(t, []repository.ProviderField{repository.ProviderFieldValues}, updatedFields)
 }
 
 func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
@@ -387,38 +382,6 @@ func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 	values := json.RawMessage(`{"wrong":"field"}`)
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	meta.AssertValidationErrorContains(t, err, "invalid schema")
-}
-
-func TestProviderService_UpdateNameOnly(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	now := time.Now().UTC()
-	pt := testProviderType()
-	var updated domainprovider.Provider
-	var updatedFields []repository.ProviderField
-	svc := newProviderService(
-		fakeProviderRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
-				return meta.NewMeta(domainprovider.Provider{
-					ID: id, Name: "aws-old",
-					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: pt,
-				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
-			},
-			updateFunc: func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error {
-				updated = p
-				updatedFields = fields
-				return nil
-			},
-		},
-		fakeProviderTypeRepo{},
-	)
-
-	name := "aws-renamed"
-	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Name: &name})
-	assert.NoError(t, err)
-	assert.Equal(t, "aws-renamed", updated.Name)
-	assert.Equal(t, []repository.ProviderField{repository.ProviderFieldName}, updatedFields)
 }
 
 func TestProviderService_DeleteHappyPath(t *testing.T) {

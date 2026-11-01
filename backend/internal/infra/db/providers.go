@@ -163,6 +163,21 @@ func (r *ProviderRepository) Update(
 }
 
 func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	preventingDeletion := []meta.DeletePreviewEntity{}
+	if err := appendDeletePreviewEntity(
+		ctx,
+		r.db,
+		&preventingDeletion,
+		meta.EntityTypeInfraScope,
+		`SELECT s.id, s.name
+		 FROM infra_scope_providers isp
+		 INNER JOIN infra_scopes s ON s.id = isp.scope_id
+		 WHERE isp.provider_id = $1
+		 ORDER BY s.name, s.id`,
+		id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
@@ -192,15 +207,23 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	return meta.NewDeletePreviewImpact(nil, cascadeDeleted), nil
+	return meta.NewDeletePreviewImpact(preventingDeletion, cascadeDeleted), nil
 }
 
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
 	if err := deleteBlocksDependingOnProvider(ctx, r.db, id); err != nil {
 		return err
 	}
+	// report usage by a scope state on the delete itself rather than at commit
+	if _, err := r.db.getExec().
+		Exec(ctx, "SET CONSTRAINTS infra_scope_providers_provider_id_fkey IMMEDIATE"); err != nil {
+		return err
+	}
 	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM providers WHERE id = $1", id)
 	if err != nil {
+		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+			return deletionBlockedErr
+		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -310,6 +311,49 @@ func TestTerraformAdapterGetDiffUpdatesScopeState(t *testing.T) {
 	assert.Zero(t, diff.DirtyBlocks.Cardinality())
 	assert.NotEqual(t, string(initialState), string(scope.State))
 	require.True(t, json.Valid(scope.State))
+}
+
+func TestTerraformAdapterKeepsStateProvidersConfiguredWithoutBlocks(t *testing.T) {
+	tfPath := requireTerraform(t)
+	moduleRoot := t.TempDir()
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(
+		tfPath,
+		nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}),
+	)
+	require.NoError(t, err)
+	mainProvider := terraformProvider(10, "main-provider", builtinProviderType())
+	applied := fullScopeWithSimpleBlocks(moduleSource, mainProvider, []namedValue{{name: "simple"}}, nil)
+	applied = dominfra.NewFullInfraScope(applied.InfraScope, slices.Collect(applied.GetBlocks()),
+		[]provider.Provider{mainProvider})
+
+	ctx := context.Background()
+	require.NoError(t, adapter.Apply(ctx, &applied, nil))
+	require.True(t, mapset.NewSet[int64](10).Equal(applied.StateProviderIDs))
+
+	// all blocks are deleted: the provider is not used by any block, but the state still has its resource
+	withoutProvider := dominfra.NewFullInfraScope(
+		dominfra.InfraScope{ID: 1, Name: "prod", State: applied.State},
+		nil,
+		[]provider.Provider{mainProvider},
+	)
+	_, err = adapter.GetDiff(ctx, &withoutProvider, nil)
+	require.Error(t, err, "terraform needs the provider of resources in state")
+
+	orphaned := dominfra.NewFullInfraScope(
+		dominfra.InfraScope{ID: 1, Name: "prod", State: applied.State, StateProviderIDs: applied.StateProviderIDs},
+		nil,
+		[]provider.Provider{mainProvider},
+	)
+	diff, err := adapter.GetDiff(ctx, &orphaned, nil)
+	require.NoError(t, err)
+	assert.True(t, diff.HasDiff)
+	assert.Contains(t, diff.Text, "1 to destroy")
+
+	require.NoError(t, adapter.Apply(ctx, &orphaned, nil))
+	assert.True(t, orphaned.StateProviderIDs.IsEmpty())
 }
 
 func TestTerraformAdapterPropagatesMaterializerError(t *testing.T) {

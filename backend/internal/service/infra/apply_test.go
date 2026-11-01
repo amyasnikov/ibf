@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	mapset "github.com/deckarep/golang-set/v2"
@@ -409,12 +410,8 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 			getFullByIDFunc: func(ctx context.Context, id int64) (domaininfra.FullInfraScope, error) {
 				return testFullInfraScope(scopeID, nil), nil
 			},
-			updateFunc: func(
-				ctx context.Context,
-				scope domaininfra.InfraScope,
-				fields ...repository.InfraScopeField,
-			) error {
-				t.Fatal("scope update should not run after adapter error")
+			// the state is persisted after a failed apply to release the reserved providers
+			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
 				return nil
 			},
 			clearLockedByJobIDFunc: func(ctx context.Context, id, jobID int64) (bool, error) {
@@ -452,6 +449,9 @@ func TestApplyServiceApplyPlannedReturnsPlanDigestMismatch(t *testing.T) {
 		scopeRepo: fakeInfraScopeRepo{
 			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
 				return testFullInfraScope(scopeID, nil), nil
+			},
+			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
+				return nil
 			},
 		},
 	}
@@ -633,6 +633,92 @@ func TestApplyServiceApplyPlannedPersistsOutputsWithState(t *testing.T) {
 	assert.Equal(t, map[string]any{"id": "abc"}, updates[0].blocks[0].Outputs)
 }
 
+func TestApplyServiceApplyPlannedPersistsFreshStateProviders(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, nil)
+	fullScope.DefaultProvider = &domainprovider.Provider{ID: 7}
+	fullScope.StateProviderIDs = mapset.NewSet[int64](9)
+	var saved [][]int64
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
+			},
+			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
+				return nil
+			},
+			setStateProvidersFunc: func(_ context.Context, id int64, providerIDs mapset.Set[int64]) error {
+				assert.Equal(t, scopeID, id)
+				saved = append(saved, sortedIDs(providerIDs))
+				return nil
+			},
+		},
+		blockRepo: fakeScopeBlockRepo{
+			bulkUpdateFunc: func(context.Context, []domainblock.Block, ...repository.BlockField) error {
+				return nil
+			},
+		},
+	}
+	svc := ApplyService{
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{stateProviderIDs: mapset.NewSet[int64](7)})
+		},
+	}
+
+	require.NoError(t, svc.ApplyPlanned(ctx, scopeID, nil, nil))
+
+	assert.Equal(t, [][]int64{{7}, {7}}, saved)
+}
+
+func TestApplyServiceApplyPlannedPersistsFreshStateProvidersOnFailure(t *testing.T) {
+	t.Parallel()
+
+	ctx := applyTestContext()
+	scopeID := int64(30)
+	fullScope := testFullInfraScope(scopeID, nil)
+	fullScope.StateProviderIDs = mapset.NewSet[int64](9)
+	var saved [][]int64
+	uow := fakeInfraScopeUoW{
+		scopeRepo: fakeInfraScopeRepo{
+			getFullByIDFunc: func(context.Context, int64) (domaininfra.FullInfraScope, error) {
+				return fullScope, nil
+			},
+			updateFunc: func(context.Context, domaininfra.InfraScope, ...repository.InfraScopeField) error {
+				return nil
+			},
+			setStateProvidersFunc: func(_ context.Context, _ int64, providerIDs mapset.Set[int64]) error {
+				saved = append(saved, sortedIDs(providerIDs))
+				return nil
+			},
+		},
+	}
+	applyErr := errors.New("apply failed")
+	svc := ApplyService{
+		withUoW:   fakeWithInfraScopeUoW(uow, nil),
+		withUoWTX: fakeWithInfraScopeUoW(uow, nil),
+		withAdapter: func(_ domaininfra.Infra, fn func(portsiac.IaCAdapter) error) error {
+			return fn(fakeIaCAdapter{applyVerifiedErr: applyErr, stateProviderIDs: mapset.NewSet[int64]()})
+		},
+	}
+
+	err := svc.ApplyPlanned(ctx, scopeID, nil, nil)
+
+	require.ErrorIs(t, err, applyErr)
+	assert.Equal(t, [][]int64{{}}, saved)
+}
+
+// sortedIDs returns the set's IDs in ascending order so tests can compare them as slices
+func sortedIDs(ids mapset.Set[int64]) []int64 {
+	sorted := ids.ToSlice()
+	slices.Sort(sorted)
+	return sorted
+}
+
 type fakeIaCAdapter struct {
 	diff               portsiac.Diff
 	state              json.RawMessage
@@ -642,6 +728,14 @@ type fakeIaCAdapter struct {
 	applyOutputs       portsiac.BlockOutputs
 	importResults      []portsiac.ImportResult
 	importResources    []portsiac.ResourceRef
+	// stateProviderIDs, when set, are reported as the providers of the state after every run
+	stateProviderIDs mapset.Set[int64]
+}
+
+func (f fakeIaCAdapter) setStateProviders(scope *domaininfra.FullInfraScope) {
+	if f.stateProviderIDs != nil {
+		scope.StateProviderIDs = f.stateProviderIDs
+	}
 }
 
 func (f fakeIaCAdapter) GetDiff(
@@ -653,6 +747,7 @@ func (f fakeIaCAdapter) GetDiff(
 		return portsiac.Diff{}, f.err
 	}
 	scope.State = f.state
+	f.setStateProviders(scope)
 	return f.diff, nil
 }
 
@@ -689,6 +784,7 @@ func (f fakeIaCAdapter) ApplyVerified(
 	if f.applyVerifiedState != nil {
 		scope.State = f.applyVerifiedState
 	}
+	f.setStateProviders(scope)
 	if f.applyVerifiedErr != nil {
 		return nil, f.applyVerifiedErr
 	}
@@ -704,6 +800,7 @@ func (f fakeIaCAdapter) Import(
 	resources []portsiac.ImportResource,
 ) ([]portsiac.ImportResult, error) {
 	scope.State = f.state
+	f.setStateProviders(scope)
 	return f.importResults, f.err
 }
 

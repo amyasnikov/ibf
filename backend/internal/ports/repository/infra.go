@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
@@ -29,6 +31,8 @@ type InfraScopeRepository interface {
 	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
 	Create(ctx context.Context, t infra.InfraScope) (meta.WithMeta[infra.InfraScope], error)
 	Update(ctx context.Context, t infra.InfraScope, fields ...InfraScopeField) error
+	// SetStateProviders replaces the providers recorded in the scope state.
+	SetStateProviders(ctx context.Context, scopeID int64, providerIDs mapset.Set[int64]) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 }

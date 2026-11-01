@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/hashicorp/terraform-exec/tfexec"
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/stretchr/testify/assert"
@@ -99,6 +100,81 @@ func TestRenderTerraformConfigExportsBlockOutputs(t *testing.T) {
 	assert.Equal(t, map[string]map[string]any{
 		"b_42": {"value": "${module.vpc_main}", "sensitive": true},
 	}, cfg.Output)
+}
+
+func testStateProviders() []provider.Provider {
+	aws := provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "6.0.0"}
+	return []provider.Provider{
+		{ID: 1, Name: "prod", Values: json.RawMessage(`{"region":"eu-west-1"}`), Type: aws},
+		{ID: 2, Name: "dev", Values: json.RawMessage(`{}`), Type: aws},
+	}
+}
+
+func TestRenderTerraformConfigRendersStateProvidersWithoutBlocks(t *testing.T) {
+	t.Parallel()
+
+	scope := infra.NewFullInfraScope(
+		infra.InfraScope{StateProviderIDs: mapset.NewSet[int64](1, 2)},
+		nil,
+		testStateProviders(),
+	)
+	cfg, err := renderTerraformConfig(&scope, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]any{"required_providers": map[string]map[string]string{
+		"aws": {"source": "hashicorp/aws", "version": "6.0.0"},
+	}}, cfg.Terraform)
+	assert.Equal(t, map[string][]map[string]any{"aws": {
+		{"alias": "dev"},
+		{"alias": "prod", "region": "eu-west-1"},
+	}}, cfg.Provider)
+	assert.Nil(t, cfg.Module)
+}
+
+func TestRenderTerraformConfigDeduplicatesBlockAndStateProviders(t *testing.T) {
+	t.Parallel()
+
+	prod := testStateProviders()[0]
+	blk := domblock.Block{ID: 42, Name: "vpc_main"}
+	scope := infra.NewFullInfraScope(
+		infra.InfraScope{DefaultProvider: &prod, StateProviderIDs: mapset.NewSet[int64](1)},
+		[]domblock.Block{blk},
+		testStateProviders(),
+	)
+	cfg, err := renderTerraformConfig(&scope, map[terraformModuleKey]string{
+		newTerraformModuleKey(blk.Template.Module): "/modules/vpc",
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string][]map[string]any{"aws": {{"alias": "prod", "region": "eu-west-1"}}}, cfg.Provider)
+}
+
+func TestStateProviderIDs(t *testing.T) {
+	t.Parallel()
+
+	scope := infra.NewFullInfraScope(infra.InfraScope{}, nil, testStateProviders())
+	state := `{"version":4,"resources":[
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].prod"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].prod"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"]"},
+		{"provider":"module.app.provider[\"registry.terraform.io/hashicorp/aws\"].dev"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].unknown"},
+		{"provider":"provider[\"registry.terraform.io/hashicorp/aws\"].dev"}
+	]}`
+	scope.State = []byte(state)
+	ids, err := stateProviderIDs(&scope)
+	require.NoError(t, err)
+	assert.True(t, mapset.NewSet[int64](1, 2).Equal(ids))
+
+	for _, empty := range []string{"", "{}", "null"} {
+		scope.State = []byte(empty)
+		ids, err := stateProviderIDs(&scope)
+		require.NoError(t, err)
+		assert.True(t, ids.IsEmpty())
+	}
+	scope.State = []byte("{")
+	_, err = stateProviderIDs(&scope)
+	assert.Error(t, err)
 }
 
 func TestHideOutputChanges(t *testing.T) {

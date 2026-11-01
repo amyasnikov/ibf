@@ -8,6 +8,7 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -30,6 +31,10 @@ const (
 	outputChangesHeader = "Changes to Outputs:"
 	outputChangesNote   = "  Block outputs will be updated."
 )
+
+// stateProviderAddressRegexp matches a root-level aliased provider address in state, e.g.
+// provider["registry.terraform.io/hashicorp/aws"].prod; the alias is the provider name.
+var stateProviderAddressRegexp = regexp.MustCompile(`^provider\["[^"]+"\]\.(.+)$`)
 
 type terraformConfig struct {
 	Terraform map[string]any              `json:"terraform,omitempty"`
@@ -118,6 +123,18 @@ func renderTerraformConfig(
 		cfg.Output[blockOutputName(blk.ID)] = map[string]any{
 			"value":     fmt.Sprintf("${module.%s}", blk.Name),
 			"sensitive": true,
+		}
+	}
+	// providers of resources in state stay configured, so terraform can refresh and destroy orphaned resources
+	it := scope.StateProviderIDs.Iterator()
+	defer it.Stop()
+	for id := range it.C {
+		p, err := scope.ResolveProvider(id)
+		if err != nil {
+			return terraformConfig{}, err
+		}
+		if _, _, err := addProvider(p); err != nil {
+			return terraformConfig{}, err
 		}
 	}
 	if len(requiredProviders) > 0 {
@@ -328,6 +345,33 @@ func providerConfig(p provider.Provider) (map[string]any, error) {
 	}
 	config["alias"] = p.Name
 	return config, nil
+}
+
+// stateProviderIDs returns the IDs of the scope providers that resources in the raw state are bound to.
+// Unaliased and module-level provider addresses do not correspond to scope providers and are skipped.
+func stateProviderIDs(scope *infra.FullInfraScope) (mapset.Set[int64], error) {
+	ids := mapset.NewSet[int64]()
+	if !hasTerraformState(scope.State) {
+		return ids, nil
+	}
+	var state struct {
+		Resources []struct {
+			Provider string `json:"provider"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(scope.State, &state); err != nil {
+		return nil, fmt.Errorf("parse terraform state: %w", err)
+	}
+	for _, resource := range state.Resources {
+		match := stateProviderAddressRegexp.FindStringSubmatch(resource.Provider)
+		if match == nil {
+			continue
+		}
+		if p, ok := scope.ResolveProviderByName(match[1]); ok {
+			ids.Add(p.ID)
+		}
+	}
+	return ids, nil
 }
 
 func hasTerraformState(raw []byte) bool {

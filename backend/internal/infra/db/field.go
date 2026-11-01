@@ -102,7 +102,6 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 
 var providerFieldResolver fieldResolver[domainprovider.Provider, repository.ProviderField] = fieldResolver[domainprovider.Provider, repository.ProviderField]{
 	extractMapping: map[repository.ProviderField]func(domainprovider.Provider) (any, error){
-		repository.ProviderFieldName: withNilError(func(p domainprovider.Provider) any { return p.Name }),
 		repository.ProviderFieldValues: withNilError(
 			func(p domainprovider.Provider) any { return valuesBytes(p.Values) },
 		),

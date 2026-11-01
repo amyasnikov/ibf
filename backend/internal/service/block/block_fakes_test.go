@@ -275,6 +275,10 @@ func (f fakeInfraScopeRepo) Update(
 	panic("Update not implemented")
 }
 
+func (f fakeInfraScopeRepo) SetStateProviders(ctx context.Context, scopeID int64, providerIDs mapset.Set[int64]) error {
+	panic("SetStateProviders not implemented")
+}
+
 func (f fakeInfraScopeRepo) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	panic("GetDeletePreview not implemented")
 }

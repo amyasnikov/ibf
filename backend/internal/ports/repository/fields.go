@@ -34,7 +34,6 @@ var (
 	ProviderTypeFieldSchema          ProviderTypeField = "schema"
 	ProviderTypeFieldSecretOverrides ProviderTypeField = "secret_overrides"
 
-	ProviderFieldName   ProviderField = "name"
 	ProviderFieldValues ProviderField = "values"
 
 	InfraFieldTeamID      InfraField = "team_id"
@@ -101,7 +100,6 @@ var AllProviderTypeUpdateFields []ProviderTypeField = []ProviderTypeField{
 }
 
 var AllProviderUpdateFields []ProviderField = []ProviderField{
-	ProviderFieldName,
 	ProviderFieldValues,
 }
 

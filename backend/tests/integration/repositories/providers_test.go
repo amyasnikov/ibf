@@ -138,7 +138,7 @@ func (s *ProviderRepositorySuite) TestUpdate() {
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
-		s.Equal("renamed", got.Obj.Name)
+		s.Equal("my-provider", got.Obj.Name, "the name is immutable")
 		s.JSONEq(`{"region":"eu-west-1"}`, string(got.Obj.Values))
 	})
 }
@@ -227,6 +227,37 @@ func (s *ProviderRepositorySuite) TestGetDeletePreviewShowsDynamicBlockCascades(
 		s.Require().True(ok)
 		s.ElementsMatch([]int64{providerBlockID, dependentBlockID}, previewLinkIDs(blocks))
 	})
+}
+
+func (s *ProviderRepositorySuite) TestDeleteBlockedByScopeState() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		created, err := repo.Create(ctx, s.infraID, newProvider("my-provider", s.providerTypeID))
+		s.Require().NoError(err)
+		scopeID := s.createScope("state", "stt")
+		s.addStateProvider(scopeID, created.Obj.ID)
+
+		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		scopes, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeInfraScope)
+		s.Require().True(ok)
+		s.Equal([]int64{scopeID}, previewLinkIDs(scopes))
+
+		err = repo.Delete(ctx, created.Obj.ID)
+		requireDeletionBlocked(s.T(), err)
+		_, err = repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+	})
+}
+
+func (s *ProviderRepositorySuite) addStateProvider(scopeID, providerID int64) {
+	_, err := s.Pool.Exec(
+		s.Ctx,
+		"INSERT INTO infra_scope_providers (scope_id, provider_id) VALUES ($1, $2)",
+		scopeID,
+		providerID,
+	)
+	s.Require().NoError(err)
 }
 
 func (s *ProviderRepositorySuite) TestDeleteNotFound() {

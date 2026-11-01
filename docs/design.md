@@ -91,8 +91,8 @@ ProviderType
 
 Provider
 - id
-- name
-- type (fk -> ProviderType)
+- name  # immutable: it is the provider alias recorded in IaC state
+- type (fk -> ProviderType)  # immutable; a provider type with providers cannot be deleted
 - values (Json)
 
 
@@ -125,6 +125,8 @@ InfraScope
 - granted_to (fk -> Team, nullable)  # null means scope is granted to no one and is managed by the infra owner
 - default_provider (fk -> Provider, nullable)  # optional provider used by default for scope blocks
 - state
+- state_providers (m2m -> Provider)  # providers recorded in state; see below
+
 
 Block
 - id

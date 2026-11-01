@@ -140,17 +140,18 @@ func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))
 
-	newName := "renamed"
+	values := json.RawMessage(`{"region":"eu-west-1"}`)
 	resp := s.http.patchJSON(
 		fmt.Sprintf("/api/providers/%d", id),
-		providerUpdateRequest{Name: &newName},
+		providerUpdateRequest{Values: &values},
 	)
 	defer resp.Body.Close()
 
 	s.Equal(http.StatusOK, resp.StatusCode)
 
 	got := s.fetchProvider(id)
-	s.Equal("renamed", got.Name)
+	s.Equal("my-provider", got.Name)
+	s.JSONEq(`{"region":"eu-west-1"}`, string(got.Values))
 }
 
 func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
@@ -204,7 +205,6 @@ type providerCreateRequest struct {
 }
 
 type providerUpdateRequest struct {
-	Name   *string          `json:"name,omitempty"`
 	Values *json.RawMessage `json:"values,omitempty"`
 }
 
