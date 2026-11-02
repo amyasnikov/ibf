@@ -495,6 +495,15 @@ func TestNumberFieldMarshalJSON(t *testing.T) {
 			want: `{"name":"replicas","mode":"optional","default":2,"min":1,"max":5,"type":"number"}`,
 		},
 		{
+			name: "float",
+			field: NumberField{
+				BaseField: BaseField{Name: "ratio", Mode: FieldModeOptional},
+				Default:   new(0.5),
+				Float:     true,
+			},
+			want: `{"name":"ratio","mode":"optional","default":0.5,"float":true,"type":"number"}`,
+		},
+		{
 			name:  "empty options omitted",
 			field: NumberField{BaseField: BaseField{Name: "replicas", Mode: FieldModeOptional}},
 			want:  `{"name":"replicas","mode":"optional","type":"number"}`,
@@ -591,6 +600,40 @@ func TestNumberFieldValidate(t *testing.T) {
 			},
 			wantErrText: "internal field must not set max",
 		},
+		{
+			name: "fractional default without float",
+			field: NumberField{
+				BaseField: BaseField{Name: "count", Mode: FieldModeOptional},
+				Default:   new(1.5),
+			},
+			wantErrText: "default must be an integer unless float is enabled",
+		},
+		{
+			name: "fractional min without float",
+			field: NumberField{
+				BaseField: BaseField{Name: "count", Mode: FieldModeOptional},
+				Min:       new(0.5),
+			},
+			wantErrText: "min must be an integer unless float is enabled",
+		},
+		{
+			name: "fractional max without float",
+			field: NumberField{
+				BaseField: BaseField{Name: "count", Mode: FieldModeOptional},
+				Max:       new(2.5),
+			},
+			wantErrText: "max must be an integer unless float is enabled",
+		},
+		{
+			name: "fractional settings with float",
+			field: NumberField{
+				BaseField: BaseField{Name: "ratio", Mode: FieldModeOptional},
+				Default:   new(1.5),
+				Min:       new(0.5),
+				Max:       new(2.5),
+				Float:     true,
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -630,8 +673,20 @@ func TestNumberFieldValidateValue(t *testing.T) {
 			},
 		},
 		{
-			name:  "float64",
+			name:  "integral float64",
 			field: NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}},
+			value: 2.0,
+			want:  2.0,
+		},
+		{
+			name:        "fractional float64 without float",
+			field:       NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}},
+			value:       2.5,
+			wantErrText: "value must be an integer",
+		},
+		{
+			name:  "fractional float64 with float",
+			field: NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Float: true},
 			value: 2.5,
 			want:  2.5,
 		},
@@ -649,7 +704,7 @@ func TestNumberFieldValidateValue(t *testing.T) {
 		},
 		{
 			name:  "json number",
-			field: NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}},
+			field: NumberField{BaseField: BaseField{Name: "count", Mode: FieldModeOptional}, Float: true},
 			value: json.Number("2.5"),
 			want:  2.5,
 		},
@@ -1555,7 +1610,7 @@ func TestArrayFieldValidateValue(t *testing.T) {
 		t.Parallel()
 		field := ArrayField{
 			Name: "replicas", Mode: FieldModeRequired,
-			ItemSchema: NumberField{},
+			ItemSchema: NumberField{Float: true},
 		}
 		input := []any{1, 2.5}
 		got, err := field.ValidateValue(input)

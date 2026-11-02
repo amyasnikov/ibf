@@ -845,23 +845,37 @@ function NumberOptions({ field, noDefault, onPatch }: OptionsProps) {
         onChange={(event) =>
           onPatch({ [key]: optionalNumber(event.target.value) })
         }
-        step="any"
+        step={field.float ? 'any' : 1}
         type="number"
         value={typeof field[key] === 'number' ? field[key] : ''}
       />
     </label>
   );
   return (
-    <div className="grid gap-4 md:grid-cols-12">
-      {noDefault ? null : (
-        <div className="md:col-span-4">{input('Default value', 'default')}</div>
-      )}
-      {field.mode !== 'internal' ? (
-        <div className="md:col-span-4">{input('Minimum', 'min')}</div>
-      ) : null}
-      {field.mode !== 'internal' ? (
-        <div className="md:col-span-4">{input('Maximum', 'max')}</div>
-      ) : null}
+    <div className="space-y-3">
+      <div className="grid gap-4 md:grid-cols-12">
+        {noDefault ? null : (
+          <div className="md:col-span-4">
+            {input('Default value', 'default')}
+          </div>
+        )}
+        {field.mode !== 'internal' ? (
+          <div className="md:col-span-4">{input('Minimum', 'min')}</div>
+        ) : null}
+        {field.mode !== 'internal' ? (
+          <div className="md:col-span-4">{input('Maximum', 'max')}</div>
+        ) : null}
+      </div>
+      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <input
+          checked={field.float === true}
+          onChange={(event) =>
+            onPatch({ float: event.target.checked || undefined })
+          }
+          type="checkbox"
+        />
+        Allow floating-point values
+      </label>
     </div>
   );
 }
@@ -1048,6 +1062,7 @@ function fieldDetails(field: FormField): [string, string][] {
     if (field.choices?.length)
       details.push(['Choices', field.choices.join(', ')]);
   } else if (field.type === 'number') {
+    details.push(['Values', field.float ? 'Floating-point' : 'Integers only']);
     if (typeof field.default === 'number')
       details.push(['Default', String(field.default)]);
     if (field.min !== undefined) details.push(['Minimum', String(field.min)]);

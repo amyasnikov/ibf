@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -389,6 +390,7 @@ type NumberField struct {
 	Default *float64 `json:"default,omitempty"`
 	Min     *float64 `json:"min,omitempty"`
 	Max     *float64 `json:"max,omitempty"`
+	Float   bool     `json:"float,omitempty"`
 }
 
 func (f NumberField) withNameAndMode(name string, mode FieldMode) Field {
@@ -406,12 +408,14 @@ func (f NumberField) MarshalJSON() ([]byte, error) {
 		Default *float64  `json:"default,omitempty"`
 		Min     *float64  `json:"min,omitempty"`
 		Max     *float64  `json:"max,omitempty"`
+		Float   bool      `json:"float,omitempty"`
 		Type    FieldType `json:"type"`
 	}{
 		BaseField: f.BaseField,
 		Default:   f.Default,
 		Min:       f.Min,
 		Max:       f.Max,
+		Float:     f.Float,
 		Type:      f.GetType(),
 	})
 }
@@ -421,6 +425,9 @@ func (f NumberField) Validate() error {
 		return err
 	}
 	if err := f.validateInternal(); err != nil {
+		return err
+	}
+	if err := f.validateIntegerSettings(); err != nil {
 		return err
 	}
 	if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
@@ -446,6 +453,26 @@ func (f NumberField) validateInternal() error {
 		return f.schemaFieldError("internal field must not set max")
 	}
 	return nil
+}
+
+func (f NumberField) validateIntegerSettings() error {
+	if f.Float {
+		return nil
+	}
+	settings := []struct {
+		name  string
+		value *float64
+	}{{"default", f.Default}, {"min", f.Min}, {"max", f.Max}}
+	for _, setting := range settings {
+		if setting.value != nil && !isInteger(*setting.value) {
+			return f.schemaFieldError(setting.name + " must be an integer unless float is enabled")
+		}
+	}
+	return nil
+}
+
+func isInteger(n float64) bool {
+	return n == math.Trunc(n) && !math.IsInf(n, 0)
 }
 
 func (f NumberField) ValidateValue(value any) (any, error) {
@@ -474,6 +501,9 @@ func (f NumberField) validateValueAt(value any, path []meta.PathSegment) (any, e
 		}
 	default:
 		return nil, f.schemaValueErrorAt("value must be a number", path)
+	}
+	if !f.Float && !isInteger(n) {
+		return nil, f.schemaValueErrorAt("value must be an integer", path)
 	}
 	if f.Min != nil && n < *f.Min {
 		return nil, f.schemaValueErrorAt(fmt.Sprintf("value must be greater than or equal to %g", *f.Min), path)

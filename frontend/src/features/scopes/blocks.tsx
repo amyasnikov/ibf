@@ -304,7 +304,7 @@ function FieldControl({
             event.target.value === '' ? undefined : Number(event.target.value),
           )
         }
-        step="any"
+        step={field.float ? 'any' : 1}
         type="number"
         value={typeof value === 'number' ? value : ''}
       />

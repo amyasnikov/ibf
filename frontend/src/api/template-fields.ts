@@ -22,6 +22,7 @@ export type FormField = {
   choices?: string[];
   default?: unknown;
   description?: string;
+  float?: boolean;
   max?: number;
   min?: number;
   mode?: FieldMode | string;

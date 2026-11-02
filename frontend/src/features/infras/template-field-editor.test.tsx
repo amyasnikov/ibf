@@ -169,6 +169,60 @@ describe('TemplateFieldEditor container fields', () => {
     expect(container.textContent).toContain('Object item schema');
     expect(container.textContent).toContain('Minimum: 2');
     expect(container.textContent).toContain('Maximum: 6');
+    expect(container.textContent).toContain('Values: Integers only');
+  });
+});
+
+describe('TemplateFieldEditor number fields', () => {
+  function numberInput(label: string) {
+    return [...container.querySelectorAll('label')]
+      .find((element) => element.textContent?.startsWith(label))
+      ?.querySelector('input');
+  }
+
+  it('toggles floating-point values and the input step', () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Harness
+          initial={[newBlockTemplateField('number', { name: 'ratio' })]}
+          onChange={onChange}
+        />,
+      ),
+    );
+    openFirstField();
+
+    expect(numberInput('Minimum')?.step).toBe('1');
+    const toggle = numberInput('Allow floating-point values');
+    expect(toggle?.checked).toBe(false);
+    act(() => toggle?.click());
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ name: 'ratio', type: 'number', float: true }),
+    ]);
+    expect(numberInput('Minimum')?.step).toBe('any');
+
+    act(() => toggle?.click());
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ float: undefined }),
+    ]);
+  });
+
+  it('summarizes floating-point number fields', () => {
+    act(() =>
+      root.render(
+        <TemplateFieldsView
+          fields={[
+            {
+              ...newBlockTemplateField('number', { name: 'ratio' }),
+              float: true,
+            },
+          ]}
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain('Floating-point');
   });
 });
 

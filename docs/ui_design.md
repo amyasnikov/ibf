@@ -400,7 +400,8 @@ Block create/edit:
 Generated field controls:
 
 - `string`: text input, or select if `choices` exists.
-- `number`: number input.
+- `number`: number input; it steps by whole numbers unless the field allows
+  floating-point values.
 - `boolean`: dropdown with True, False, and an unselected state so backend
   validation can report a missing required value.
 - `provider`: searchable provider select scoped to the same infra and filtered
@@ -627,7 +628,8 @@ Visual form editing:
   modes.
 - `string` fields support an optional default, regular expression, or a list of
   choices. Regular expressions and choices are mutually exclusive.
-- `number` fields support optional default, minimum, and maximum values.
+- `number` fields support optional default, minimum, and maximum values, and an
+  "Allow floating-point values" checkbox. Without it, only integers are accepted.
 - `boolean` fields support an optional true/false default.
 - `object` fields define a non-empty schema of string, number, and boolean
   subfields.
