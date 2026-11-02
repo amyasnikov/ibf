@@ -5,33 +5,31 @@ weight: 3
 
 # Deduplicators
 
-A deduplicator separates resource names between scopes. Module authors can include it in the any params that must stay
-unique across all the infra.
+Two scopes in one infrastructure can each contain a block named `checkout`. If the module creates an external resource
+from that name, the two scopes collide. A deduplicator is a short value that each scope has. The module adds it to the
+names it creates, so each scope's resources get different names.
 
-For example, development and production scopes can each contain a block named `checkout`. A DNS module can combine
-the block name with the scope's deduplicator to create `checkout-dev.example.com` and `checkout-prd.example.com`.
-Separate Terraform states alone do not prevent two scopes from trying to create the same external resource name.
+Separate Terraform states do not prevent this. Each state only knows its own resources.
 
-## Fields involved
+## Settings
 
 | Where | Field | Purpose |
 | --- | --- | --- |
-| Infrastructure | **Deduplication → Length** (`dedup_length`) | Exact scope deduplicator length, from 1 to 5. |
-| Scope | **Deduplicator** (`deduplicator`) | Value unique within the infrastructure, with exactly that length. |
-| Block template | Form field with `type: context` | Passes the scope deduplicator and block name to the module. |
+| Infrastructure | **Deduplicator length** (`dedup_length`) | Every scope's deduplicator must have exactly this length. Allowed values: 1 to 5. |
+| Scope | **Deduplicator** (`deduplicator`) | Must be unique within the infrastructure and match the length above. |
+| Block template | A field with `type: context` | Receives the scope's deduplicator and the block's name. |
 
-The context field's name determines the Terraform input name. With a field named `ctx`, the module receives
-`ctx.deduplicator` and `ctx.block_name`. Consumers do not enter either context value in the block form.
-See the [context field reference]({{< relref "form-fields.md#context" >}}) for its schema rules.
+The context field's name becomes the module input name. With a field named `ctx`, the module receives
+`ctx.deduplicator` and `ctx.block_name`. Users never enter these values. See the
+[context field reference](../../preparing-infrastructure/form-fields/#context).
 
-## Example: DNS names separated by scope
+## Example: DNS names per scope
 
-Use the DNS provider and server setup from the [quick start]({{< relref "quick-start.md" >}}).
-This example uses a separate module and template that derive the DNS name from context.
+This example uses the DNS provider from the [quick start](../../getting-started/quick-start/).
 
-1. Set the infrastructure's **Deduplication → Length** to `3`.
-2. Create scopes named `development` and `production`, with deduplicators `dev` and `prd` respectively.
-   Select the configured DNS provider as the default provider in both scopes.
+1. Set **Deduplicator length** to `3` on the infrastructure.
+2. Create scopes `development` with deduplicator `dev`, and `production` with `prd`. Set the DNS provider as the
+   default provider in both.
 3. In a data source owned by the infrastructure's team, add `modules/scoped-dns-record/main.tf`:
 
 ```hcl
@@ -63,7 +61,7 @@ resource "dns_a_record_set" "record" {
 }
 ```
 
-Create a block template pointing to that data source and module path, with these form fields:
+4. Create a block template that points to that data source and module path, with these form fields:
 
 ```json
 [
@@ -72,8 +70,9 @@ Create a block template pointing to that data source and module path, with these
 ]
 ```
 
-Create a block named `checkout` from this template in each scope, supplying the desired IPv4 addresses.
-Infrabuf passes the following context to the development block's module:
+5. Create a block named `checkout` in each scope, with the IPv4 addresses you want.
+
+The development block's module receives this context:
 
 ```hcl
 ctx = {
@@ -82,27 +81,21 @@ ctx = {
 }
 ```
 
-The resulting names are:
-
 | Scope | Block name | Deduplicator | DNS name |
 | --- | --- | --- | --- |
 | development | checkout | dev | checkout-dev.example.com |
 | production | checkout | prd | checkout-prd.example.com |
 
-Calculate and review a diff in each scope, then apply it to create the records.
-The Terraform resource label `record` can stay the same: the external DNS name is what needs the deduplicator.
+Calculate a diff in each scope and review it before you apply. The Terraform resource label `record` can stay the same;
+only the external name needs the deduplicator.
 
-## Choosing and changing deduplicators
+## Choose and change deduplicators
 
-Choose values that fit the naming rules of the resources your modules create. Infrabuf checks length and uniqueness
-within an infrastructure; module authors must account for the external service's character and total-length limits.
-Deduplicators may repeat across different infrastructures, so include another distinguishing value if their resources
-share a naming namespace.
-
-All blocks in a scope receive the same deduplicator. Combine it with the block name, and add a resource-specific
-suffix when a module creates several resources in the same namespace. Infrabuf supplies the context; each module
-must use it in its naming logic.
-
-Treat deduplicators as part of resource naming. Changing a scope's deduplicator changes the context supplied to all
-its modules on future plans and may rename or replace resources. Changing a block's name can have similar effects.
-Review a fresh diff before applying either change.
+- Pick values that fit the naming rules of the external service. Infrabuf checks the length and uniqueness within an
+  infrastructure, but not the service's character or total-length limits.
+- Deduplicators can repeat across infrastructures. If two infrastructures create names in the same namespace, add
+  another distinguishing part in the module.
+- Every block in a scope receives the same deduplicator. If one module creates several resources with the same
+  naming pattern, add a suffix for each in the module.
+- Changing a scope's deduplicator, or a block's name, changes the names the module creates. The next diff may rename or
+  replace resources. Review it before you apply.

@@ -5,98 +5,80 @@ weight: 2
 
 # Validation API client reference
 
-Inside `validate(block, context)`, `context.client.get(path, query)` reads supported Infrabuf entities without an
-HTTP round trip or an API token. It is a restricted service adapter, not a general HTTP client.
+Inside `validate(block, context)`, `context.client.get(path, query)` reads Infrabuf records. It is not an HTTP client.
+It needs no API token, and it can only read the routes listed below.
 
-## Call and response
+The client does not check the permissions of the user who saves the block. Inside the current infrastructure it can
+read everything in the tables below. It can also read any scope by ID, including that scope's Terraform state.
+Treat validator code as trusted with that access.
 
-```javascript
-var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
-  scope: block.scope.iD,
-  block_template: block.template.iD,
-  values__environment: ["development", "staging"],
-  page: 1,
-  size: 50
-});
-if (!answer.ok) {
-  return "Cannot read related blocks: " + answer.data.detail;
-}
-var items = answer.data.items;
-```
-
-The path must be a nonempty string beginning `/api/`. Pass query parameters in the second argument as an object;
-a query string appended to the path is ignored. The second argument may be omitted or null. Arrays represent repeated
-query values. Invalid JavaScript argument types can throw, so use a plain object with supported parameter names.
-
-| Response property | Meaning |
-| --- | --- |
-| `ok` | `true` on a successful read, otherwise `false`. |
-| `status` | Status code, normally 200 for success. |
-| `data` | Entity, list container, or error object. |
-
-A list container has `items`, `total`, and `lastPage` (the internal JavaScript name). An error includes `code`,
-`category`, and `detail`.
-Check `ok` before reading entity/list properties. Returned Go structs use the current Goja property mapper, which
-lowercases only the first letter.
-Consequently an ID is `iD`, not `id`, and a list flag is `lastPage`, not REST JSON `last_page`.
-Names and arrays are `name` and `items`. The data is already an object; do not call `JSON.parse` on it.
-
-## Supported routes and boundaries
-
-All paths below start with `/api`:
-
-| List route | Detail route | Boundary |
-| --- | --- | --- |
-| `/infras` | `/infras/{id}` | Infrastructure overview reads; not restricted to the current infrastructure. |
-| `/scopes` | `/scopes/{id}` | Scope reads; not restricted to the current scope. |
-| `/infras/{id}/providertypes` | `/providertypes/{id}` | Current infrastructure only. |
-| `/infras/{id}/providers` | `/providers/{id}` | Current infrastructure only. |
-| `/infras/{id}/blocktemplates` | `/blocktemplates/{id}` | Current infrastructure only. |
-| `/infras/{id}/blocks` | `/blocks/{id}` | Current infrastructure only; any scope of it. |
-
-Cross-boundary provider, provider-type, template, and block reads are denied. These reads are not authorized by
-replaying the user's browser session; the adapter invokes services and applies the boundaries above. Providers and
-blocks use their ordinary safe representations with marked secret values omitted.
-
-There are no writes, arbitrary URLs, or routes for users, teams, jobs, data sources, or saved-filter records.
-Narrow the infrastructure block list with `scope` and `block_template` criteria, for example
-`scope: block.scope.iD` for blocks of the current scope.
-
-## Query parameters
-
-List routes use the same query parsing as their REST counterparts: `q`, `sort`, `page`, `size`, and entity-specific
-filters. Pagination defaults to page 1 with 50 items; page and size must be positive. Read `total` and request more
-pages when the result you need is not guaranteed to fit in one page.
-
-Block lists support scope IDs, exact names, template IDs, statuses, validation flags, and top-level value filters; see
-[custom and saved filters](../../using-infrastructure/filters/). Use `values__vlan: "100"` for a numeric value match,
-or `values__enabled: "false"` for a boolean. This compares stored values, not Terraform outputs or form defaults.
-
-For example, an owner can check that a named provider exists. Configure `infra_id` in the template's user context:
+## Make a call
 
 ```javascript
-var answer = context.client.get("/api/infras/" + context.userContext.infra_id + "/providers", {
+var answer = context.client.get("/api/infras/" + block.infra.iD + "/providers", {
   name: "random-default",
   size: 1
 });
 if (!answer.ok) {
-  return "Cannot read provider: " + answer.data.detail;
+  return "Cannot read providers: " + answer.data.detail;
 }
 if (answer.data.items.length === 0) {
   return "The infrastructure owner must configure random-default";
 }
 ```
 
-The configured `infra_id` must be the current infrastructure. Place this fragment inside `validate`.
-Use provider IDs in form values rather than assigning a provider's displayed name.
+- The path must start with `/api/`. A query string written into the path is ignored, so use the second argument.
+- The second argument is an object. An array becomes repeated query values, for example
+  `values__environment: ["development", "staging"]`. It may be omitted.
 
-## Limits and failure handling
+## Response
 
-A block validation may make at most 20 client calls. Calls with invalid paths or failed reads also consume the budget;
-a further call returns status 429. The JavaScript runtime also has its execution limit.
+| Property | Meaning |
+| --- | --- |
+| `ok` | `true` when the read succeeded. Check it before reading anything else. |
+| `status` | The status code. A successful read returns 200. |
+| `data` | The record, a list, or an error. |
 
-Unsupported routes return 404, malformed paths/queries can return 400, and disallowed reads return an authorization
-error. Handle failure explicitly; accepting a block because an availability check failed undermines the check.
+A list has `data.items`, `data.total`, and `data.lastPage`. An error has `data.code`, `data.category`, and
+`data.detail`.
 
-A client query observes saved records. It neither reserves a value nor makes concurrent validation requests mutually
-exclusive. Avoid using a client uniqueness check as the sole guarantee of uniqueness in external infrastructure.
+Properties use the Go field names with a lowercase first letter. For example, the ID is `iD`, and the list flag is
+`lastPage`. They are not the snake_case names used by the REST API.
+
+## Routes
+
+All paths start with `/api`. Infrastructure-scoped routes accept only the infrastructure the validator belongs to.
+
+| Route | Reach |
+| --- | --- |
+| `/infras`{{<br>}}`/infras/{id}` | Any infrastructure. |
+| `/scopes`{{<br>}}`/scopes/{id}` | Any scope, in any infrastructure. The detail includes the scope's Terraform state. |
+| `/infras/{id}/providertypes`{{<br>}}`/providertypes/{id}` | Current infrastructure. |
+| `/infras/{id}/providers`{{<br>}}`/providers/{id}` | Current infrastructure. Secret fields are omitted. |
+| `/infras/{id}/blocktemplates`{{<br>}}`/blocktemplates/{id}` | Current infrastructure. |
+| `/infras/{id}/blocks`{{<br>}}`/blocks/{id}` | Current infrastructure, every scope. Secret values are omitted. |
+
+Only `GET` is supported. The client cannot read users, teams, jobs, data sources, or saved filters.
+
+## Query parameters
+
+List routes take the same parameters as their REST endpoints: `q`, `sort`, `page`, `size` (default 50), and the
+filters below.
+
+Block lists accept:
+
+- `scope`, `scope__in`, `block_template`, `block_template__in`
+- `name`, `name__regex`
+- `status`: `new`, `applied`, or `changed`
+- `owner_managed`
+- `values__<field>`: matches a top-level stored value as text. Use `values__vlan: "100"` or
+  `values__enabled: "false"`. It does not match outputs or defaults.
+
+## Limits and errors
+
+- At most 20 calls per validation. Calls that fail still count. After that, calls return status 429.
+- Status 400 means a malformed path or query. Status 404 means an unsupported route. Status 403 means the record is
+  outside the boundaries above.
+- Do not accept a block because a check failed. Return a message instead.
+
+Reads see saved records only. They do not reserve a value, so concurrent saves can both pass a uniqueness check.
