@@ -14,6 +14,7 @@ import (
 
 func newBackendTestBlock(values map[string]any) *BlockRepr {
 	return &BlockRepr{
+		ID:       5,
 		Name:     "network-prod",
 		Template: meta.Link{ID: 10, Name: "network"},
 		Scope:    meta.Link{ID: 20, Name: "scope"},
@@ -108,6 +109,9 @@ func TestGojaBackendValidateValuesUsesContextAndBlock(t *testing.T) {
 			if (block.name !== "network-prod") {
 				return "wrong block";
 			}
+			if (block.id !== 5 || block.template.id !== 10 || block.scope.id !== 20 || block.infra.id !== 30) {
+				return "wrong ids";
+			}
 			if (block.values.region !== "us-east-1" || block.values.replicas !== 3) {
 				return false;
 			}
@@ -179,8 +183,8 @@ func TestGojaBackendValidateValuesExposesClientWithoutContextArgument(t *testing
 			if (context.client === undefined) {
 				return "context client is missing";
 			}
-			const response = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
-				scope: block.scope.iD,
+			const response = context.client.get("/api/infras/" + block.infra.id + "/blocks", {
+				scope: block.scope.id,
 				name: "qwerty",
 				page: 1
 			});

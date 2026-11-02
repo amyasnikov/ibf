@@ -28,7 +28,7 @@ func (b GojaBackend) ValidateValues(
 ) error {
 	vm, stop := b.newRuntime()
 	defer stop()
-	vm.SetFieldNameMapper(goja.UncapFieldNameMapper())
+	vm.SetFieldNameMapper(goja.TagFieldNameMapper("json", true))
 	validate, err := b.extractValidateFunc(vm, code)
 	if err != nil {
 		return err
