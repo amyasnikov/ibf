@@ -39,14 +39,12 @@ Inside the function:
 
 | Name | Contents |
 | --- | --- |
-| `block.iD` | The block's ID. It is 0 for a new block. |
+| `block.id` | The block's ID. It is 0 for a new block. |
 | `block.name` | The block's name. |
 | `block.values` | Field values keyed by field name. Secret values are included. |
-| `block.template`, `block.scope`, `block.infra` | Objects with `iD` and `name`. |
+| `block.template`, `block.scope`, `block.infra` | Objects with `id` and `name`. |
 | `context.userContext` | The object entered as the template's validator user context. |
 | `context.client.get(path, query)` | Read-only access to Infrabuf records. See the [client reference](../validation-api-client/). |
-
-Infrabuf uses the Go field names with a lowercase first letter. The ID is therefore `iD`, not `id`.
 
 You can change `block.name` and `block.values`, and those changes are saved. Other properties are ignored, so you
 cannot move a block to another scope or template. Keep `values` an object. Keys that are not form fields are dropped.
@@ -91,8 +89,8 @@ function validate(block, context) {
   if (!Number.isInteger(block.values.vlan)) {
     return "VLAN must be an integer";
   }
-  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
-    scope: block.scope.iD,
+  var answer = context.client.get("/api/infras/" + block.infra.id + "/blocks", {
+    scope: block.scope.id,
     values__vlan: String(block.values.vlan),
     size: 2
   });
@@ -100,7 +98,7 @@ function validate(block, context) {
     return "Cannot check VLAN availability: " + answer.data.detail;
   }
   var conflict = answer.data.items.some(function (other) {
-    return other.iD !== block.iD;
+    return other.id !== block.id;
   });
   if (conflict) {
     return "Another block in this scope already uses that VLAN";
@@ -109,7 +107,7 @@ function validate(block, context) {
 ```
 
 When you edit a block, the result includes that block, so the function ignores results with the same ID. Two results
-are enough to find another block. Add `block_template: block.template.iD` to limit the check to one template.
+are enough to find another block. Add `block_template: block.template.id` to limit the check to one template.
 
 This check reads saved records. Two requests saved at the same moment can both pass it. If a value must be unique,
 enforce that in the external system too.

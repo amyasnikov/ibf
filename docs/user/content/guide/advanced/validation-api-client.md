@@ -15,7 +15,7 @@ Treat validator code as trusted with that access.
 ## Make a call
 
 ```javascript
-var answer = context.client.get("/api/infras/" + block.infra.iD + "/providers", {
+var answer = context.client.get("/api/infras/" + block.infra.id + "/providers", {
   name: "random-default",
   size: 1
 });
@@ -39,11 +39,10 @@ if (answer.data.items.length === 0) {
 | `status` | The status code. A successful read returns 200. |
 | `data` | The record, a list, or an error. |
 
-A list has `data.items`, `data.total`, and `data.lastPage`. An error has `data.code`, `data.category`, and
+A list has `data.items`, `data.total`, and `data.last_page`. An error has `data.code`, `data.category`, and
 `data.detail`.
 
-Properties use the Go field names with a lowercase first letter. For example, the ID is `iD`, and the list flag is
-`lastPage`. They are not the snake_case names used by the REST API.
+Properties use the same snake_case names as the REST API, for example `id` and `last_page`.
 
 ## Routes
 

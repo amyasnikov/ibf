@@ -254,7 +254,7 @@ Set **New file path** to `validators/dns-name.js` and paste this into **Validato
 
 ```javascript
 function validate(block, context) {
-  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
+  var answer = context.client.get("/api/infras/" + block.infra.id + "/blocks", {
     values__fqdn: block.values.fqdn,
     size: 2
   });
@@ -262,7 +262,7 @@ function validate(block, context) {
     return "Cannot check DNS name availability: " + answer.data.detail;
   }
   var taken = answer.data.items.some(function (other) {
-    return other.iD !== block.iD;
+    return other.id !== block.id;
   });
   if (taken) {
     return "This FQDN is already used in this infrastructure";
