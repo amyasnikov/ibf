@@ -103,6 +103,7 @@ type expectedError interface {
 	error
 	ErrorKind() meta.ErrorKind
 	ErrorExtra() any
+	Summary() string
 }
 
 type authService interface {

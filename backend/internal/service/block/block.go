@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
@@ -369,61 +368,32 @@ func (s *BlockService) checkRelationsExist(
 	infraID int64,
 	blk *domainblock.Block,
 ) error {
-	providerIDs := mapset.NewSet[int64]()
-	blockIDs := mapset.NewSet[int64]()
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.Value == nil {
-			continue
-		}
-		switch relation.Field.GetType() {
-		case domainblock.FieldTypeBlock:
-			blockIDs.Add(relation.ValueOrDefaultInt64())
-		case domainblock.FieldTypeProvider:
-			providerIDs.Add(relation.ValueOrDefaultInt64())
-		}
-	}
 	existingBlockIDs, err := uow.BlockRepo().Exist(
-		ctx,
-		blockIDs,
-		repository.WithScopeID(blk.Scope.ID),
+		ctx, blk.RelationIDs(domainblock.FieldTypeBlock), repository.WithScopeID(blk.Scope.ID),
 	)
 	if err != nil {
 		return err
 	}
 	existingProviderIDs, err := uow.ProviderRepo().Exist(
-		ctx,
-		providerIDs,
-		repository.WithInfraID(infraID),
+		ctx, blk.RelationIDs(domainblock.FieldTypeProvider), repository.WithInfraID(infraID),
 	)
 	if err != nil {
 		return err
 	}
-	schemaErrors := []meta.SchemaError{}
-	checkMissing := func(
-		newIDs mapset.Set[int64],
-		existingIDs mapset.Set[int64],
-		entity string,
-		parentEntity string,
-		parentID int64,
-	) {
-		if missing := newIDs.Difference(existingIDs); missing.Cardinality() > 0 {
-			ids := missing.ToSlice()
-			slices.Sort(ids)
-			schemaErrors = append(schemaErrors, meta.NewSchemaError(fmt.Sprintf(
-				"%s not found under the parent %s (%d): %v",
-				entity,
-				parentEntity,
-				parentID,
-				ids,
-			)))
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
+		switch relation.Field.GetType() {
+		case domainblock.FieldTypeBlock:
+			if !existingBlockIDs.Contains(id) {
+				return fmt.Sprintf("block %d not found in scope %d", id, blk.Scope.ID)
+			}
+		case domainblock.FieldTypeProvider:
+			if !existingProviderIDs.Contains(id) {
+				return fmt.Sprintf("provider %d not found in infra %d", id, infraID)
+			}
 		}
-	}
-	checkMissing(blockIDs, existingBlockIDs, "blocks", "scope", blk.Scope.ID)
-	checkMissing(providerIDs, existingProviderIDs, "providers", "infra", infraID)
-	if len(schemaErrors) > 0 {
-		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
-	}
-	return nil
+		return ""
+	})
 }
 
 // relationKind identifies the type a relation field requires: a block template for block fields or a provider type
@@ -431,6 +401,10 @@ func (s *BlockService) checkRelationsExist(
 type relationKind struct {
 	fieldType  domainblock.FieldType
 	relationID int64
+}
+
+func relationKindOf(field domainblock.RelationField) relationKind {
+	return relationKind{fieldType: field.GetType(), relationID: field.GetRelationID()}
 }
 
 // checkRelationKinds ensures every related block is in the block's scope and uses the block template declared by its
@@ -444,7 +418,7 @@ func (s *BlockService) checkRelationKinds(
 		if relation.Value == nil {
 			continue
 		}
-		kind := relationKind{relation.Field.GetType(), relation.Field.GetRelationID()}
+		kind := relationKindOf(relation.Field)
 		if idsByKind[kind] == nil {
 			idsByKind[kind] = mapset.NewSet[int64]()
 		}
@@ -458,23 +432,16 @@ func (s *BlockService) checkRelationKinds(
 		}
 		matchingByKind[kind] = matching
 	}
-	schemaErrors := []meta.SchemaError{}
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.Value == nil {
-			continue
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		kind := relationKindOf(relation.Field)
+		if matchingByKind[kind].Contains(relation.ValueOrDefaultInt64()) {
+			return ""
 		}
-		kind := relationKind{relation.Field.GetType(), relation.Field.GetRelationID()}
-		if !matchingByKind[kind].Contains(relation.ValueOrDefaultInt64()) {
-			schemaErrors = append(schemaErrors, meta.NewSchemaError(
-				relationKindMismatchMessage(kind),
-				meta.KeySegment(relation.Field.GetName()),
-			))
+		if kind.fieldType == domainblock.FieldTypeProvider {
+			return fmt.Sprintf("provider must have provider type %d", kind.relationID)
 		}
-	}
-	if len(schemaErrors) > 0 {
-		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
-	}
-	return nil
+		return fmt.Sprintf("block must use block template %d", kind.relationID)
+	})
 }
 
 func existMatchingRelationKind(
@@ -494,25 +461,13 @@ func existMatchingRelationKind(
 	}
 }
 
-func relationKindMismatchMessage(kind relationKind) string {
-	if kind.fieldType == domainblock.FieldTypeProvider {
-		return fmt.Sprintf("provider must have provider type %d", kind.relationID)
-	}
-	return fmt.Sprintf("block must use block template %d", kind.relationID)
-}
-
 func (s *BlockService) checkOwnerManagedRelations(
 	ctx context.Context, uow BlockUoW, blk *domainblock.Block,
 ) error {
 	if !blk.OwnerManaged {
 		return nil
 	}
-	blockIDs := mapset.NewSet[int64]()
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.Field.GetType() == domainblock.FieldTypeBlock && relation.Value != nil {
-			blockIDs.Add(relation.ValueOrDefaultInt64())
-		}
-	}
+	blockIDs := blk.RelationIDs(domainblock.FieldTypeBlock)
 	if blockIDs.Cardinality() == 0 {
 		return nil
 	}
@@ -522,16 +477,13 @@ func (s *BlockService) checkOwnerManagedRelations(
 	if err != nil {
 		return err
 	}
-	if missing := blockIDs.Difference(managedIDs); missing.Cardinality() > 0 {
-		ids := missing.ToSlice()
-		slices.Sort(ids)
-		return meta.NewFieldSchemaError("values", []meta.SchemaError{
-			meta.NewSchemaError(
-				fmt.Sprintf("owner-managed blocks can only depend on owner-managed blocks in the same scope: %v", ids),
-			),
-		}).AsValidationError("Block")
-	}
-	return nil
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
+		if relation.Field.GetType() != domainblock.FieldTypeBlock || managedIDs.Contains(id) {
+			return ""
+		}
+		return fmt.Sprintf("owner-managed blocks can only depend on owner-managed blocks; block %d is not", id)
+	})
 }
 
 func (s *BlockService) checkCircularDependencies(
@@ -542,13 +494,7 @@ func (s *BlockService) checkCircularDependencies(
 	if blk.ID <= 0 {
 		return nil
 	}
-	blockIDs := mapset.NewSet[int64]()
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.ValueOrDefault() == nil || relation.Field.GetType() != domainblock.FieldTypeBlock {
-			continue
-		}
-		blockIDs.Add(relation.ValueOrDefaultInt64())
-	}
+	blockIDs := blk.RelationIDs(domainblock.FieldTypeBlock)
 	if blockIDs.Cardinality() == 0 {
 		return nil
 	}
@@ -556,14 +502,13 @@ func (s *BlockService) checkCircularDependencies(
 	if err != nil {
 		return err
 	}
-	if circularIDs.Cardinality() == 0 {
-		return nil
-	}
-	ids := circularIDs.ToSlice()
-	slices.Sort(ids)
-	return meta.NewFieldSchemaError("values", []meta.SchemaError{
-		meta.NewSchemaError(fmt.Sprintf("circular dependency detected through blocks: %v", ids)),
-	}).AsValidationError("Block")
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
+		if relation.Field.GetType() != domainblock.FieldTypeBlock || !circularIDs.Contains(id) {
+			return ""
+		}
+		return fmt.Sprintf("circular dependency: block %d already depends on this block", id)
+	})
 }
 
 func mapBlocks(items []meta.WithMeta[domainblock.Block]) []BlockBrief {

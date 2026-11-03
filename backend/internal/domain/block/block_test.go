@@ -623,3 +623,60 @@ func TestBlockGetBoundRelationFields(t *testing.T) {
 		assert.Equal(t, int64(8), fields[1].Value)
 	}
 }
+
+func newRelationBlock(values map[string]any) Block {
+	return newValidBlock(
+		withBlockTemplate(newValidTemplate(withTemplateFields(
+			StringField{Name: "region", Mode: FieldModeOptional},
+			ProviderField{Name: "aws", Mode: FieldModeOptional, ProviderTypeID: 5},
+			BlockField{Name: "vpc", Mode: FieldModeOptional, BlockTemplateID: 6, BlockAccessor: "id"},
+			BlockField{Name: "subnet", Mode: FieldModeOptional, BlockTemplateID: 6, BlockAccessor: "id"},
+		))),
+		withBlockValues(values),
+	)
+}
+
+func TestBlockRelationIDs(t *testing.T) {
+	t.Parallel()
+
+	block := newRelationBlock(map[string]any{
+		"region": "eu-central-1",
+		"aws":    int64(7),
+		"vpc":    int64(8),
+		"subnet": nil,
+	})
+
+	assert.ElementsMatch(t, []int64{8}, block.RelationIDs(FieldTypeBlock).ToSlice())
+	assert.ElementsMatch(t, []int64{7}, block.RelationIDs(FieldTypeProvider).ToSlice())
+}
+
+func TestBlockValidateRelations(t *testing.T) {
+	t.Parallel()
+
+	block := newRelationBlock(map[string]any{
+		"aws":    int64(7),
+		"vpc":    int64(8),
+		"subnet": nil,
+	})
+	var checked []string
+
+	err := block.ValidateRelations(func(relation BoundField[RelationField]) string {
+		checked = append(checked, relation.Field.GetName())
+		if relation.ValueOrDefaultInt64() == 8 {
+			return "bad block"
+		}
+		return ""
+	})
+
+	assert.Equal(t, []string{"aws", "vpc"}, checked)
+	meta.AssertValidationErrorContains(t, err, "Block validation failed.", "values: invalid schema", "$.vpc: bad block")
+	assert.NotContains(t, err.Error(), "$.aws")
+}
+
+func TestBlockValidateRelationsReturnsNilWhenValid(t *testing.T) {
+	t.Parallel()
+
+	block := newRelationBlock(map[string]any{"aws": int64(7)})
+
+	assert.NoError(t, block.ValidateRelations(func(BoundField[RelationField]) string { return "" }))
+}

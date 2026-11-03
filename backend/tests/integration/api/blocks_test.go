@@ -326,6 +326,29 @@ func (s *BlockAPISuite) TestCreateAndUpdateBlockRejectProviderWithDifferentType(
 	s.JSONEq(fmt.Sprintf(`{"provider":%d}`, s.providerID), string(s.fetchBlock(id).Values))
 }
 
+func (s *BlockAPISuite) TestCreateBlockReportsMissingRelationAtField() {
+	ctx := context.Background()
+	targetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeRequired},
+			BlockTemplateID: targetTemplate.ID,
+			BlockAccessor:   "outputs.id",
+		},
+	})
+
+	resp := s.http.postJSON("/api/blocks", blockCreateRequest{
+		ScopeID:         s.scopeID,
+		Name:            "database",
+		BlockTemplateID: sourceTemplate.ID,
+		Values:          map[string]any{"parent": 999999},
+	})
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertValuesSchemaError(resp, "$.parent", fmt.Sprintf("block 999999 not found in scope %d", s.scopeID))
+}
+
 func (s *BlockAPISuite) TestDeleteBlockHappyPath() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})

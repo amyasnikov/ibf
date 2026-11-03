@@ -37,6 +37,8 @@ Swagger UI: `/api/swagger/index.html`
   configuration fields, and user team memberships remain available in list responses.
 - Request binding, domain validation, and duplicate-value errors use the `validation` category and
   return JSON request paths in `extra.field_errors[].field_name`.
+- Error `detail` is a one-line summary, for example `Block validation failed.`; it does not repeat the specifics in
+  `extra`, such as field errors, schema errors, or lock details.
 
 
 ## Audit history

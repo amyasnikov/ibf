@@ -465,8 +465,8 @@ func TestBlockService_CreateValidatesMissingRelationsAndSkipsOptionalNil(t *test
 	meta.AssertValidationErrorContains(
 		t,
 		err,
-		"blocks not found under the parent scope (4): [99]",
-		"providers not found under the parent infra (3): [88]",
+		"$.provider: provider 88 not found in infra 3",
+		"$.parent: block 99 not found in scope 4",
 	)
 }
 
@@ -694,7 +694,7 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 		t,
 		err,
 		"values: invalid schema",
-		"circular dependency detected through blocks: [30]",
+		"$.parent: circular dependency: block 30 already depends on this block",
 	)
 }
 

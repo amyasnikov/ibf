@@ -61,7 +61,9 @@ func TestBlockServiceValidatesOwnerManagedReferencesAfterValidator(t *testing.T)
 			err = newBlockService(uow, nil).validate(context.Background(), uow, 3, &blk)
 			assert.Equal(t, managed, checkedManaged)
 			if managed {
-				meta.AssertValidationErrorContains(t, err, "values", "owner-managed blocks", "31")
+				meta.AssertValidationErrorContains(
+					t, err, "$.parent: owner-managed blocks can only depend on owner-managed blocks; block 31 is not",
+				)
 			} else {
 				require.NoError(t, err)
 			}

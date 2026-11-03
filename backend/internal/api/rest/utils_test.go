@@ -68,7 +68,7 @@ func TestHandleError(t *testing.T) {
 			err:          meta.NewEntityValErrorField("DataSource", "name", "required"),
 			wantStatus:   http.StatusUnprocessableEntity,
 			wantCategory: meta.ErrorKindValidation,
-			wantDetail:   "DataSource validation failed. name: required.",
+			wantDetail:   "DataSource validation failed.",
 			wantExtra:    true,
 		},
 		{

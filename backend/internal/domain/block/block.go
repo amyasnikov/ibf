@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
@@ -143,6 +145,37 @@ func (b Block) GetBoundRelationFields() iter.Seq[BoundField[RelationField]] {
 			}
 		}
 	}
+}
+
+// RelationIDs returns the IDs set in the block's relation fields of the given type.
+func (b Block) RelationIDs(fieldType FieldType) mapset.Set[int64] {
+	ids := mapset.NewSet[int64]()
+	for relation := range b.GetBoundRelationFields() {
+		if relation.Value != nil && relation.Field.GetType() == fieldType {
+			ids.Add(relation.ValueOrDefaultInt64())
+		}
+	}
+	return ids
+}
+
+// ValidateRelations runs check for every relation field that has a value. check returns an error message for an
+// invalid relation or an empty string for a valid one. Each message is reported at the path of its field.
+func (b Block) ValidateRelations(check func(relation BoundField[RelationField]) string) error {
+	schemaErrors := []meta.SchemaError{}
+	for relation := range b.GetBoundRelationFields() {
+		if relation.Value == nil {
+			continue
+		}
+		if message := check(relation); message != "" {
+			schemaErrors = append(schemaErrors, meta.NewSchemaError(message, meta.KeySegment(relation.Field.GetName())))
+		}
+	}
+	if len(schemaErrors) == 0 {
+		return nil
+	}
+	errs := meta.NewEntityValidationError("Block")
+	errs.AddError(meta.NewFieldSchemaError("values", schemaErrors))
+	return errs.Err()
 }
 
 // returns block values with template-marked secrets omitted.
