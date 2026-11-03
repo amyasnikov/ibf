@@ -108,7 +108,7 @@ func NewApiError(err error) ApiError {
 		return duplicateValidationApiError(duplicateErr)
 	}
 	if e, ok := errors.AsType[expectedError](err); ok {
-		return newError(e.ErrorKind(), e.Error(), e.ErrorExtra())
+		return newError(e.ErrorKind(), e.Summary(), e.ErrorExtra())
 	}
 	slog.Error("unexpected error occured", "detail", err.Error())
 	return newError(ErrorKindUnexpected, err.Error(), nil)
@@ -123,7 +123,7 @@ func bindingValidationApiError(fieldErrors validator.ValidationErrors) ApiError 
 		}
 		validationErr.AddError(meta.NewFieldError(field, bindingValidationMessage(fieldErr)))
 	}
-	return newError(meta.ErrorKindValidation, validationErr.Error(), validationErr)
+	return newError(meta.ErrorKindValidation, validationErr.Summary(), validationErr)
 }
 
 func bindingValidationMessage(fieldErr validator.FieldError) string {
@@ -148,7 +148,7 @@ func duplicateValidationApiError(duplicateErr meta.DuplicateFieldError) ApiError
 	for field := range duplicateErr.Fields {
 		validationErr.AddError(meta.NewFieldError(jsonFieldName(field), "already exists"))
 	}
-	return newError(meta.ErrorKindValidation, duplicateErr.Error(), validationErr)
+	return newError(meta.ErrorKindValidation, duplicateErr.Summary(), validationErr)
 }
 
 func jsonFieldName(name string) string {

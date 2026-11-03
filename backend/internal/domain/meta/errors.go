@@ -212,7 +212,8 @@ func NewEntityValErrorField(entity, fieldName, errorMessage string) EntityValida
 
 func (e EntityValidationError) Error() string {
 	b := strings.Builder{}
-	fmt.Fprintf(&b, "%s validation failed. ", e.Entity)
+	b.WriteString(e.Summary())
+	b.WriteString(" ")
 	allErrors := make([]string, 0, len(e.FieldErrors)+len(e.GeneralErrors))
 	for _, fe := range e.FieldErrors {
 		allErrors = append(allErrors, fe.Error())
@@ -260,6 +261,11 @@ func (e EntityValidationError) ErrorExtra() any {
 	return e
 }
 
+// Summary returns a one-line description without the field and general errors, which ErrorExtra exposes.
+func (e EntityValidationError) Summary() string {
+	return fmt.Sprintf("%s validation failed.", e.Entity)
+}
+
 type DuplicateFieldError struct {
 	Entity string            `json:"entity"`
 	Fields map[string]string `json:"fields"` // key is the field name, value is the duplicate value
@@ -285,6 +291,10 @@ func (e DuplicateFieldError) ErrorKind() ErrorKind {
 
 func (e DuplicateFieldError) ErrorExtra() any {
 	return e
+}
+
+func (e DuplicateFieldError) Summary() string {
+	return e.Error()
 }
 
 type SimpleError struct {
@@ -348,6 +358,10 @@ func (e EntityLockedError) ErrorExtra() any {
 	return e
 }
 
+func (e EntityLockedError) Summary() string {
+	return e.Error()
+}
+
 func (e SimpleError) Error() string {
 	return e.Message
 }
@@ -358,4 +372,8 @@ func (e SimpleError) ErrorKind() ErrorKind {
 
 func (e SimpleError) ErrorExtra() any {
 	return nil
+}
+
+func (e SimpleError) Summary() string {
+	return e.Message
 }

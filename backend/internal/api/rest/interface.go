@@ -99,10 +99,13 @@ type controller interface {
 	Register(gin.IRouter)
 }
 
+// expectedError is an error the API reports with its own category. Summary is the response detail: a short
+// description that does not repeat the specifics carried by ErrorExtra.
 type expectedError interface {
 	error
 	ErrorKind() meta.ErrorKind
 	ErrorExtra() any
+	Summary() string
 }
 
 type authService interface {
