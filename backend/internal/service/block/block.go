@@ -369,18 +369,19 @@ func (s *BlockService) checkRelationsExist(
 	blk *domainblock.Block,
 ) error {
 	existingBlockIDs, err := uow.BlockRepo().Exist(
-		ctx, relationIDs(blk, domainblock.FieldTypeBlock), repository.WithScopeID(blk.Scope.ID),
+		ctx, blk.RelationIDs(domainblock.FieldTypeBlock), repository.WithScopeID(blk.Scope.ID),
 	)
 	if err != nil {
 		return err
 	}
 	existingProviderIDs, err := uow.ProviderRepo().Exist(
-		ctx, relationIDs(blk, domainblock.FieldTypeProvider), repository.WithInfraID(infraID),
+		ctx, blk.RelationIDs(domainblock.FieldTypeProvider), repository.WithInfraID(infraID),
 	)
 	if err != nil {
 		return err
 	}
-	return relationFieldErrors(blk, func(relation domainblock.BoundField[domainblock.RelationField], id int64) string {
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
 		switch relation.Field.GetType() {
 		case domainblock.FieldTypeBlock:
 			if !existingBlockIDs.Contains(id) {
@@ -431,9 +432,9 @@ func (s *BlockService) checkRelationKinds(
 		}
 		matchingByKind[kind] = matching
 	}
-	return relationFieldErrors(blk, func(relation domainblock.BoundField[domainblock.RelationField], id int64) string {
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
 		kind := relationKindOf(relation.Field)
-		if matchingByKind[kind].Contains(id) {
+		if matchingByKind[kind].Contains(relation.ValueOrDefaultInt64()) {
 			return ""
 		}
 		if kind.fieldType == domainblock.FieldTypeProvider {
@@ -466,7 +467,7 @@ func (s *BlockService) checkOwnerManagedRelations(
 	if !blk.OwnerManaged {
 		return nil
 	}
-	blockIDs := relationIDs(blk, domainblock.FieldTypeBlock)
+	blockIDs := blk.RelationIDs(domainblock.FieldTypeBlock)
 	if blockIDs.Cardinality() == 0 {
 		return nil
 	}
@@ -476,7 +477,8 @@ func (s *BlockService) checkOwnerManagedRelations(
 	if err != nil {
 		return err
 	}
-	return relationFieldErrors(blk, func(relation domainblock.BoundField[domainblock.RelationField], id int64) string {
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
 		if relation.Field.GetType() != domainblock.FieldTypeBlock || managedIDs.Contains(id) {
 			return ""
 		}
@@ -492,7 +494,7 @@ func (s *BlockService) checkCircularDependencies(
 	if blk.ID <= 0 {
 		return nil
 	}
-	blockIDs := relationIDs(blk, domainblock.FieldTypeBlock)
+	blockIDs := blk.RelationIDs(domainblock.FieldTypeBlock)
 	if blockIDs.Cardinality() == 0 {
 		return nil
 	}
@@ -500,44 +502,13 @@ func (s *BlockService) checkCircularDependencies(
 	if err != nil {
 		return err
 	}
-	return relationFieldErrors(blk, func(relation domainblock.BoundField[domainblock.RelationField], id int64) string {
+	return blk.ValidateRelations(func(relation domainblock.BoundField[domainblock.RelationField]) string {
+		id := relation.ValueOrDefaultInt64()
 		if relation.Field.GetType() != domainblock.FieldTypeBlock || !circularIDs.Contains(id) {
 			return ""
 		}
 		return fmt.Sprintf("circular dependency: block %d already depends on this block", id)
 	})
-}
-
-// relationIDs returns the IDs set in the block's relation fields of the given type.
-func relationIDs(blk *domainblock.Block, fieldType domainblock.FieldType) mapset.Set[int64] {
-	ids := mapset.NewSet[int64]()
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.Value != nil && relation.Field.GetType() == fieldType {
-			ids.Add(relation.ValueOrDefaultInt64())
-		}
-	}
-	return ids
-}
-
-// relationFieldErrors runs check for every set relation field. check returns an error message for an invalid relation
-// or an empty string. Each message is reported at the path of its field, so clients can show it next to that field.
-func relationFieldErrors(
-	blk *domainblock.Block,
-	check func(relation domainblock.BoundField[domainblock.RelationField], id int64) string,
-) error {
-	schemaErrors := []meta.SchemaError{}
-	for relation := range blk.GetBoundRelationFields() {
-		if relation.Value == nil {
-			continue
-		}
-		if message := check(relation, relation.ValueOrDefaultInt64()); message != "" {
-			schemaErrors = append(schemaErrors, meta.NewSchemaError(message, meta.KeySegment(relation.Field.GetName())))
-		}
-	}
-	if len(schemaErrors) == 0 {
-		return nil
-	}
-	return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 }
 
 func mapBlocks(items []meta.WithMeta[domainblock.Block]) []BlockBrief {
