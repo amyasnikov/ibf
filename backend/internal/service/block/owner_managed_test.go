@@ -36,6 +36,10 @@ func TestBlockServiceValidatesOwnerManagedReferencesAfterValidator(t *testing.T)
 							assert.True(t, ids.Contains(30))
 							return ids, nil
 						}
+						if hasFilter(spec, "block_template_id", int64(10)) {
+							assert.True(t, ids.Contains(31))
+							return ids, nil
+						}
 						checkedManaged = true
 						assert.Equal(t, []repository.Filter{
 							{Field: "scope_id", Op: repository.OpEq, Value: int64(4)},

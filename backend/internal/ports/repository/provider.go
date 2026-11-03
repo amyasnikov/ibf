@@ -56,3 +56,13 @@ func WithInfraID(id int64) QueryOption {
 		})
 	}
 }
+
+func WithProviderTypeID(id int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.Filters = append(qs.Filters, Filter{
+			Field: "provider_type_id",
+			Op:    OpEq,
+			Value: id,
+		})
+	}
+}

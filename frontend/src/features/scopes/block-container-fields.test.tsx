@@ -30,6 +30,7 @@ const apiMocks = vi.hoisted(() => ({
   getBlock: vi.fn(),
   getTemplate: vi.fn(),
   listBlocks: vi.fn(),
+  listProviderOptions: vi.fn(),
   listSavedFilters: vi.fn(),
   updateBlock: vi.fn(),
 }));
@@ -38,6 +39,14 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   ...apiMocks,
 }));
+
+const pickerLoaders = vi.hoisted(
+  () =>
+    new Map<
+      string,
+      (query: string, page: number, signal: AbortSignal) => Promise<unknown>
+    >(),
+);
 
 vi.mock('./diff-apply-dialog', () => ({ DiffApplyButton: () => null }));
 vi.mock('./block-import-dialog', () => ({ ImportBlocksButton: () => null }));
@@ -50,34 +59,43 @@ vi.mock('../../components/entity-picker', () => ({
   EntityPicker: ({
     disabled,
     id,
+    loadOptions,
     onValueChange,
     selectedOption,
     value,
   }: {
     disabled?: boolean;
     id?: string;
+    loadOptions?: (
+      query: string,
+      page: number,
+      signal: AbortSignal,
+    ) => Promise<unknown>;
     onValueChange?: (value: number | undefined) => void;
     selectedOption?: { label: string; value: number };
     value?: number;
-  }) => (
-    <select
-      disabled={disabled}
-      id={id}
-      onChange={(event) =>
-        onValueChange?.(
-          event.target.value === '' ? undefined : Number(event.target.value),
-        )
-      }
-      value={value ?? ''}
-    >
-      <option value="">Select a template</option>
-      {selectedOption ? (
-        <option value={selectedOption.value}>{selectedOption.label}</option>
-      ) : id === 'block-template-picker' ? (
-        <option value={12}>Application</option>
-      ) : null}
-    </select>
-  ),
+  }) => {
+    if (id && loadOptions) pickerLoaders.set(id, loadOptions);
+    return (
+      <select
+        disabled={disabled}
+        id={id}
+        onChange={(event) =>
+          onValueChange?.(
+            event.target.value === '' ? undefined : Number(event.target.value),
+          )
+        }
+        value={value ?? ''}
+      >
+        <option value="">Select a template</option>
+        {selectedOption ? (
+          <option value={selectedOption.value}>{selectedOption.label}</option>
+        ) : id === 'block-template-picker' ? (
+          <option value={12}>Application</option>
+        ) : null}
+      </select>
+    );
+  },
   toEntityPage: (result: unknown) => result,
 }));
 
@@ -171,6 +189,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   queryClient.clear();
+  pickerLoaders.clear();
   vi.clearAllMocks();
 });
 
@@ -477,6 +496,115 @@ describe('Block container fields', () => {
     expect(
       document.getElementById('block-field-config-region-error')?.textContent,
     ).toBe('field is required');
+  });
+
+  it('limits relation options and maps relation type errors to their fields', async () => {
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    apiMocks.getBlock.mockResolvedValue({
+      id: 9,
+      name: 'application',
+      owner_managed: true,
+      block_template: { id: 12, name: 'Application' },
+      values: { parent: 7, cloud: 4 },
+    });
+    apiMocks.getTemplate.mockResolvedValue({
+      form_fields: [
+        {
+          name: 'parent',
+          type: 'block',
+          mode: 'required',
+          block_template: 15,
+          block_accessor: 'id',
+        },
+        {
+          name: 'cloud',
+          type: 'provider',
+          mode: 'required',
+          provider_type: 5,
+        },
+      ],
+    });
+    apiMocks.listProviderOptions.mockResolvedValue({
+      items: [],
+      last_page: true,
+    });
+    apiMocks.updateBlock.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 422,
+        category: 'validation',
+        detail: 'Block validation failed.',
+        extra: {
+          field_errors: [
+            {
+              field_name: 'values',
+              error_message: 'invalid schema',
+              schema_errors: [
+                {
+                  path: '$.parent',
+                  message: 'block must use block template 15',
+                },
+                {
+                  path: '$.cloud',
+                  message: 'provider must have provider type 5',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await renderScopeBlocks(job, { id: 3, name: 'development' });
+    act(() => {
+      document.body
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Edit application"]',
+        )
+        ?.click();
+    });
+    await vi.waitFor(() =>
+      expect(pickerLoaders.has('block-field-cloud')).toBe(true),
+    );
+
+    apiMocks.listBlocks.mockClear();
+    const signal = new AbortController().signal;
+    await pickerLoaders.get('block-field-parent')!('net', 1, signal);
+    await pickerLoaders.get('block-field-cloud')!('aws', 1, signal);
+    expect(apiMocks.listBlocks).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({
+        scope: 3,
+        blockTemplate: 15,
+        ownerManaged: true,
+        q: 'net',
+      }),
+      signal,
+    );
+    expect(apiMocks.listProviderOptions).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({ providerType: 5, q: 'aws' }),
+      signal,
+    );
+
+    setSelect('block-field-parent', '');
+    act(() => {
+      [...document.body.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Save Block'))
+        ?.click();
+    });
+    await act(async () =>
+      vi.waitFor(() => expect(apiMocks.updateBlock).toHaveBeenCalled()),
+    );
+
+    expect(
+      document.getElementById('block-field-parent-error')?.textContent,
+    ).toBe('block must use block template 15');
+    expect(
+      document.getElementById('block-field-cloud-error')?.textContent,
+    ).toBe('provider must have provider type 5');
   });
 
   it('leaves top-level and nested boolean fields unselected on a new Block', async () => {
