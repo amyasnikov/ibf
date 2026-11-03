@@ -351,6 +351,9 @@ func (s *BlockService) validate(ctx context.Context, uow BlockUoW, infraID int64
 	if err := blk.ValidateAfter(ctx); err != nil {
 		return err
 	}
+	if err := s.checkRelationKinds(ctx, uow, infraID, blk); err != nil {
+		return err
+	}
 	if err := s.checkOwnerManagedRelations(ctx, uow, blk); err != nil {
 		return err
 	}
@@ -421,6 +424,81 @@ func (s *BlockService) checkRelationsExist(
 		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
 	}
 	return nil
+}
+
+// relationKind identifies the type a relation field requires: a block template for block fields or a provider type
+// for provider fields.
+type relationKind struct {
+	fieldType  domainblock.FieldType
+	relationID int64
+}
+
+// checkRelationKinds ensures every related block is in the block's scope and uses the block template declared by its
+// field, and every related provider is in the infra and has the provider type declared by its field. It runs after
+// the template validator, which may change block values.
+func (s *BlockService) checkRelationKinds(
+	ctx context.Context, uow BlockUoW, infraID int64, blk *domainblock.Block,
+) error {
+	idsByKind := map[relationKind]mapset.Set[int64]{}
+	for relation := range blk.GetBoundRelationFields() {
+		if relation.Value == nil {
+			continue
+		}
+		kind := relationKind{relation.Field.GetType(), relation.Field.GetRelationID()}
+		if idsByKind[kind] == nil {
+			idsByKind[kind] = mapset.NewSet[int64]()
+		}
+		idsByKind[kind].Add(relation.ValueOrDefaultInt64())
+	}
+	matchingByKind := make(map[relationKind]mapset.Set[int64], len(idsByKind))
+	for kind, ids := range idsByKind {
+		matching, err := existMatchingRelationKind(ctx, uow, infraID, blk.Scope.ID, kind, ids)
+		if err != nil {
+			return err
+		}
+		matchingByKind[kind] = matching
+	}
+	schemaErrors := []meta.SchemaError{}
+	for relation := range blk.GetBoundRelationFields() {
+		if relation.Value == nil {
+			continue
+		}
+		kind := relationKind{relation.Field.GetType(), relation.Field.GetRelationID()}
+		if !matchingByKind[kind].Contains(relation.ValueOrDefaultInt64()) {
+			schemaErrors = append(schemaErrors, meta.NewSchemaError(
+				relationKindMismatchMessage(kind),
+				meta.KeySegment(relation.Field.GetName()),
+			))
+		}
+	}
+	if len(schemaErrors) > 0 {
+		return meta.NewFieldSchemaError("values", schemaErrors).AsValidationError("Block")
+	}
+	return nil
+}
+
+func existMatchingRelationKind(
+	ctx context.Context, uow BlockUoW, infraID, scopeID int64, kind relationKind, ids mapset.Set[int64],
+) (mapset.Set[int64], error) {
+	switch kind.fieldType {
+	case domainblock.FieldTypeBlock:
+		return uow.BlockRepo().Exist(
+			ctx, ids, repository.WithScopeID(scopeID), repository.WithBlockTemplateID(kind.relationID),
+		)
+	case domainblock.FieldTypeProvider:
+		return uow.ProviderRepo().Exist(
+			ctx, ids, repository.WithInfraID(infraID), repository.WithProviderTypeID(kind.relationID),
+		)
+	default:
+		return nil, fmt.Errorf("unsupported relation field type %q", kind.fieldType)
+	}
+}
+
+func relationKindMismatchMessage(kind relationKind) string {
+	if kind.fieldType == domainblock.FieldTypeProvider {
+		return fmt.Sprintf("provider must have provider type %d", kind.relationID)
+	}
+	return fmt.Sprintf("block must use block template %d", kind.relationID)
 }
 
 func (s *BlockService) checkOwnerManagedRelations(

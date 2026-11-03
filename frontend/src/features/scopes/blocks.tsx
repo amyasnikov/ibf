@@ -91,6 +91,7 @@ type RelationPickerProps = {
   id: string;
   infraId: number;
   onChange: (value: unknown) => void;
+  onlyOwnerManaged: boolean;
   scopeId: number;
   value: unknown;
 };
@@ -141,6 +142,7 @@ async function loadRelationOptions(
       ...params,
       scope: props.scopeId,
       blockTemplate: props.field.block_template,
+      ownerManaged: props.onlyOwnerManaged || undefined,
     },
     signal,
   );
@@ -153,7 +155,16 @@ async function loadRelationOptions(
 }
 
 function RelationPicker(props: RelationPickerProps) {
-  const { disabled, field, id, infraId, onChange, scopeId, value } = props;
+  const {
+    disabled,
+    field,
+    id,
+    infraId,
+    onChange,
+    onlyOwnerManaged,
+    scopeId,
+    value,
+  } = props;
   const selected =
     typeof value === 'number' ? value : Number(value) || undefined;
   const providerType =
@@ -178,6 +189,7 @@ function RelationPicker(props: RelationPickerProps) {
         field.type === 'provider' ? 'providers' : 'blocks',
         field.type === 'provider' ? infraId : scopeId,
         providerType ?? blockTemplate ?? 0,
+        onlyOwnerManaged,
       ]}
       selectedOption={
         selected
@@ -200,6 +212,7 @@ function FieldControl({
   invalid,
   errorId,
   onChange,
+  onlyOwnerManaged = false,
   scopeId,
   secretEdit,
   secretDefined,
@@ -216,6 +229,7 @@ function FieldControl({
   invalid: boolean;
   errorId?: string;
   onChange: (value: unknown) => void;
+  onlyOwnerManaged?: boolean;
   scopeId: number;
   secretEdit: boolean;
   secretDefined: boolean;
@@ -380,6 +394,7 @@ function FieldControl({
       id={id}
       infraId={infraId}
       onChange={onChange}
+      onlyOwnerManaged={onlyOwnerManaged}
       scopeId={scopeId}
       value={value}
     />
@@ -1086,6 +1101,7 @@ function BlockFormDialog({
                           [field.name]: next,
                         }))
                       }
+                      onlyOwnerManaged={ownerManaged}
                       scopeId={scopeId}
                       schemaPath={schemaPath}
                       secretEdit={secretEdit}

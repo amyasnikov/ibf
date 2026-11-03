@@ -698,6 +698,93 @@ func TestBlockService_UpdateRejectsCircularDependencies(t *testing.T) {
 	)
 }
 
+func TestBlockService_UpdateRejectsRelatedBlockWithDifferentTemplate(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	blk := validDomainBlockWithParent(25)
+	values := map[string]any{"parent": int64(30)}
+	svc := newBlockService(
+		fakeBlockUoW{
+			blockRepo: fakeBlockRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domblock.Block], error) {
+					return metaBlock(blk, time.Now().UTC()), nil
+				},
+				existWithOptsFunc: func(
+					ctx context.Context,
+					ids mapset.Set[int64],
+					opts ...repository.QueryOption,
+				) (mapset.Set[int64], error) {
+					assertHasFilter(t, opts, "scope_id", int64(4))
+					if hasFilter(repository.NewQuerySpec(opts...), "block_template_id", int64(10)) {
+						return mapset.NewSet[int64](), nil
+					}
+					return ids.Clone(), nil
+				},
+				updateFunc: func(ctx context.Context, scopeID int64, b domblock.Block, fields ...repository.BlockField) error {
+					t.Fatal("Update should not be called when a related block uses a different template")
+					return nil
+				},
+			},
+			providerRepo: fakeProviderRepo{
+				existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+					return ids.Clone(), nil
+				},
+			},
+			infraScopeRepo: fakeInfraScopeRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.InfraScope], error) {
+					return metaInfraScope(4, 3), nil
+				},
+			},
+		},
+		nil,
+	)
+
+	err := svc.Update(ctx, blockCaller, 20, BlockUpdateRequest{
+		Values: &values,
+	})
+
+	meta.AssertValidationErrorContains(t, err, "block must use block template 10")
+}
+
+func TestBlockService_ValidateRejectsProviderWithDifferentType(t *testing.T) {
+	t.Parallel()
+
+	blk := validDomainBlock()
+	blk.Template.FormFields = []domblock.Field{
+		domblock.ProviderField{
+			Name:           "provider",
+			Mode:           domblock.FieldModeRequired,
+			ProviderTypeID: 2,
+		},
+	}
+	blk.Values = map[string]any{"provider": int64(88)}
+	uow := fakeBlockUoW{
+		blockRepo: fakeBlockRepo{
+			existFunc: func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error) {
+				return ids.Clone(), nil
+			},
+		},
+		providerRepo: fakeProviderRepo{
+			existWithOptsFunc: func(
+				ctx context.Context,
+				ids mapset.Set[int64],
+				opts ...repository.QueryOption,
+			) (mapset.Set[int64], error) {
+				assertHasFilter(t, opts, "infra_id", int64(3))
+				if hasFilter(repository.NewQuerySpec(opts...), "provider_type_id", int64(2)) {
+					return mapset.NewSet[int64](), nil
+				}
+				return ids.Clone(), nil
+			},
+		},
+	}
+
+	err := newBlockService(uow, nil).validate(context.Background(), uow, 3, &blk)
+
+	meta.AssertValidationErrorContains(t, err, "$.provider: provider must have provider type 2")
+}
+
 func TestBlockService_UpdateAllowsAcyclicDependencies(t *testing.T) {
 	t.Parallel()
 

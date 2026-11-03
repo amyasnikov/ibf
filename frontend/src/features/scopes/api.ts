@@ -119,6 +119,7 @@ export function listBlocks(
   params: PageParams & {
     scope: number;
     blockTemplate?: number;
+    ownerManaged?: boolean;
     savedFilter?: number;
     filters?: URLSearchParams;
   },
@@ -135,6 +136,7 @@ export function listBlocks(
         name: params.name,
         scope: params.scope,
         block_template: params.blockTemplate,
+        owner_managed: params.ownerManaged,
         saved_filter: params.savedFilter,
       },
       params.filters,

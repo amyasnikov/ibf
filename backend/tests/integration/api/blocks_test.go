@@ -214,12 +214,10 @@ func (s *BlockAPISuite) TestBlockOutputsAreReadOnly() {
 
 func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 	ctx := context.Background()
-	firstTargetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
-	secondTargetTemplate := s.createBlockTemplate(ctx, "cache", []domblock.Field{})
-	firstTargetID := s.createBlockViaRepo(ctx, "network", firstTargetTemplate, map[string]any{})
-	secondTargetID := s.createBlockViaRepo(ctx, "cache", secondTargetTemplate, map[string]any{})
-	secondProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
-	secondProviderID := s.createProvider("google-main", secondProviderTypeID)
+	targetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	firstTargetID := s.createBlockViaRepo(ctx, "network", targetTemplate, map[string]any{})
+	secondTargetID := s.createBlockViaRepo(ctx, "network-backup", targetTemplate, map[string]any{})
+	secondProviderID := s.createProvider("aws-backup", s.providerTypeID)
 	sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
 		domblock.ProviderField{
 			BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
@@ -228,7 +226,7 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 		},
 		domblock.BlockField{
 			BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeOptional},
-			BlockTemplateID: firstTargetTemplate.ID,
+			BlockTemplateID: targetTemplate.ID,
 			BlockAccessor:   "outputs.id",
 		},
 	})
@@ -259,6 +257,73 @@ func (s *BlockAPISuite) TestUpdateBlockHappyPathReplacesDynamicRelations() {
 	s.False(s.hasBlockRelation(id, firstTargetID))
 	s.True(s.hasProviderRelation(id, secondProviderID))
 	s.True(s.hasBlockRelation(id, secondTargetID))
+}
+
+func (s *BlockAPISuite) TestCreateAndUpdateBlockRejectRelatedBlockWithDifferentTemplate() {
+	ctx := context.Background()
+	targetTemplate := s.createBlockTemplate(ctx, "network", []domblock.Field{})
+	otherTemplate := s.createBlockTemplate(ctx, "cache", []domblock.Field{})
+	targetID := s.createBlockViaRepo(ctx, "network", targetTemplate, map[string]any{})
+	otherID := s.createBlockViaRepo(ctx, "cache", otherTemplate, map[string]any{})
+	sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
+		domblock.BlockField{
+			BaseField:       domblock.BaseField{Name: "parent", Mode: domblock.FieldModeRequired},
+			BlockTemplateID: targetTemplate.ID,
+			BlockAccessor:   "outputs.id",
+		},
+	})
+	expectedMessage := fmt.Sprintf("block must use block template %d", targetTemplate.ID)
+
+	createResp := s.http.postJSON("/api/blocks", blockCreateRequest{
+		ScopeID:         s.scopeID,
+		Name:            "database",
+		BlockTemplateID: sourceTemplate.ID,
+		Values:          map[string]any{"parent": otherID},
+	})
+	defer createResp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, createResp.StatusCode)
+	s.assertValuesSchemaError(createResp, "$.parent", expectedMessage)
+
+	id := s.createBlockViaRepo(ctx, "database", sourceTemplate, map[string]any{"parent": targetID})
+	updateResp := s.http.patchJSON(fmt.Sprintf("/api/blocks/%d", id), blockUpdateRequest{
+		Values: mapPtr(map[string]any{"parent": otherID}),
+	})
+	defer updateResp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, updateResp.StatusCode)
+	s.assertValuesSchemaError(updateResp, "$.parent", expectedMessage)
+	s.JSONEq(fmt.Sprintf(`{"parent":%d}`, targetID), string(s.fetchBlock(id).Values))
+}
+
+func (s *BlockAPISuite) TestCreateAndUpdateBlockRejectProviderWithDifferentType() {
+	ctx := context.Background()
+	otherProviderTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
+	otherProviderID := s.createProvider("google-main", otherProviderTypeID)
+	sourceTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{
+		domblock.ProviderField{
+			BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeRequired},
+			ProviderTypeID: s.providerTypeID,
+		},
+	})
+	expectedMessage := fmt.Sprintf("provider must have provider type %d", s.providerTypeID)
+
+	createResp := s.http.postJSON("/api/blocks", blockCreateRequest{
+		ScopeID:         s.scopeID,
+		Name:            "database",
+		BlockTemplateID: sourceTemplate.ID,
+		Values:          map[string]any{"provider": otherProviderID},
+	})
+	defer createResp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, createResp.StatusCode)
+	s.assertValuesSchemaError(createResp, "$.provider", expectedMessage)
+
+	id := s.createBlockViaRepo(ctx, "database", sourceTemplate, map[string]any{"provider": s.providerID})
+	updateResp := s.http.patchJSON(fmt.Sprintf("/api/blocks/%d", id), blockUpdateRequest{
+		Values: mapPtr(map[string]any{"provider": otherProviderID}),
+	})
+	defer updateResp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, updateResp.StatusCode)
+	s.assertValuesSchemaError(updateResp, "$.provider", expectedMessage)
+	s.JSONEq(fmt.Sprintf(`{"provider":%d}`, s.providerID), string(s.fetchBlock(id).Values))
 }
 
 func (s *BlockAPISuite) TestDeleteBlockHappyPath() {
@@ -582,6 +647,28 @@ func (s *BlockAPISuite) assertBlockError(resp *http.Response, expected string) {
 	var errResp errorResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
 	s.Equal(expected, errResp.Category)
+}
+
+func (s *BlockAPISuite) assertValuesSchemaError(resp *http.Response, path, message string) {
+	var errResp struct {
+		Category string `json:"category"`
+		Extra    struct {
+			FieldErrors []struct {
+				FieldName    string `json:"field_name"`
+				SchemaErrors []struct {
+					Message string `json:"message"`
+					Path    string `json:"path"`
+				} `json:"schema_errors"`
+			} `json:"field_errors"`
+		} `json:"extra"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Equal("validation", errResp.Category)
+	s.Require().Len(errResp.Extra.FieldErrors, 1)
+	s.Equal("values", errResp.Extra.FieldErrors[0].FieldName)
+	s.Require().Len(errResp.Extra.FieldErrors[0].SchemaErrors, 1)
+	s.Equal(path, errResp.Extra.FieldErrors[0].SchemaErrors[0].Path)
+	s.Equal(message, errResp.Extra.FieldErrors[0].SchemaErrors[0].Message)
 }
 
 func (s *BlockAPISuite) createBlockTemplate(
