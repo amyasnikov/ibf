@@ -1,9 +1,9 @@
 ---
-title: "Modules that depend on other modules"
+title: "Blocks that depend on other blocks"
 weight: 5
 ---
 
-# Modules that depend on other modules
+# Blocks that depend on other blocks
 
 A `block` field lets one block use another block's output. You select a block in the same scope. Infrabuf passes the
 selected module's output as an input, and Terraform orders the work. You do not have to apply blocks in a particular
@@ -16,7 +16,7 @@ no cloud resources, so you can try them safely.
 
 Store `modules/network/main.tf`:
 
-```hcl
+```terraform
 variable "cidr" {
   type = string
 }
@@ -35,7 +35,7 @@ output "network" {
 
 Store `modules/server/main.tf`:
 
-```hcl
+```terraform
 variable "hostname" {
   type = string
 }
@@ -56,26 +56,36 @@ output "id" {
 }
 ```
 
-Create template `network` for `modules/network`, with a required string field `cidr`. Assume its ID is 20. Create
-template `server` for `modules/server`:
+1. Create template `network` for `modules/network`, with a required string field `cidr`. Assume its ID is 20.
 
-```json
-[
-  {"name": "hostname", "type": "string", "mode": "required"},
-  {"name": "network_id", "type": "block", "mode": "required",
-   "block_template": 20, "block_accessor": "network.id"}
-]
+```yaml
+- name: cidr
+  type: string
+  mode: required
+
 ```
 
-Replace 20 with your network template's ID.
+2. Create template `server` for `modules/server`:
+
+```yaml
+- name: hostname
+  type: string
+  mode: required
+
+- name: network_id
+  type: block
+  mode: required
+  block_template: 20  # id of the "network" block template
+  block_accessor: network.id
+```
 
 ## Create dependent blocks
 
 In a scope, create a network block with CIDR `10.0.0.0/24`. Create a server block named `app01` and select that network
 block. Infrabuf uses each block's name as its Terraform module name. If the network block is named `networkdev`, the
-server module receives:
+server module internally receives:
 
-```hcl
+```terraform
 network_id = module.networkdev.network.id
 ```
 

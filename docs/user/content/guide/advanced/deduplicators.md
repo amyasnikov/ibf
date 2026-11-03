@@ -5,11 +5,27 @@ weight: 3
 
 # Deduplicators
 
-Two scopes in one infrastructure can each contain a block named `checkout`. If the module creates an external resource
-from that name, the two scopes collide. A deduplicator is a short value that each scope has. The module adds it to the
-names it creates, so each scope's resources get different names.
+An infrastructure usually has several scopes, each managed by a different team. Their modules often create
+resources in a shared namespace: DNS names, bucket names, database names. Each scope has its own Terraform state, and a
+state only knows its own resources, so Terraform cannot stop two scopes from claiming the same name.
 
-Separate Terraform states do not prevent this. Each state only knows its own resources.
+A deduplicator is a short value that every scope has and that is unique within the infrastructure. Combined with the
+block name, it gives each block a name that no other block in the infrastructure can have.
+
+## Why a validator is not enough
+
+The [quick start](../../getting-started/quick-start/) keeps DNS names unique with a JavaScript validator: before a
+block is saved, the validator searches the infrastructure for another block with the same `fqdn`. This catches
+almost every conflict, but not all of them. The check and the save are separate steps, so two users who save blocks
+with the same name at the same moment can both pass the check.
+
+A deduplicator closes that gap with database guarantees:
+
+- A block name is unique within its scope.
+- A scope's deduplicator is unique within its infrastructure.
+
+So the pair of block name and deduplicator is unique across the whole infrastructure. Build the external name from
+that pair, and the database rejects any conflict, concurrent or not.
 
 ## Settings
 
@@ -23,16 +39,17 @@ The context field's name becomes the module input name. With a field named `ctx`
 `ctx.deduplicator` and `ctx.block_name`. Users never enter these values. See the
 [context field reference](../../preparing-infrastructure/form-fields/#context).
 
-## Example: DNS names per scope
+## Example: DNS names derived from the block
 
-This example uses the DNS provider from the [quick start](../../getting-started/quick-start/).
+This example reworks the quick start's DNS template. Instead of asking for an `fqdn` and checking it with a
+validator, the module derives the DNS name from the block name and the scope's deduplicator.
 
 1. Set **Deduplicator length** to `3` on the infrastructure.
-2. Create scopes `development` with deduplicator `dev`, and `production` with `prd`. Set the DNS provider as the
-   default provider in both.
-3. In a data source owned by the infrastructure's team, add `modules/scoped-dns-record/main.tf`:
+2. Use the `apps` scope from the quick start (deduplicator `app`), and create a second scope `payments` with
+   deduplicator `pay`, granted to another team. Set the DNS provider as the default provider in both.
+3. In the data source owned by the infrastructure's team, add `modules/scoped-dns-record/main.tf`:
 
-```hcl
+```terraform
 terraform {
   required_providers {
     dns = {
@@ -59,6 +76,10 @@ resource "dns_a_record_set" "record" {
   addresses = var.addresses
   ttl       = 300
 }
+
+output "fqdn" {
+  value = "${dns_a_record_set.record.name}.example.com"
+}
 ```
 
 4. Create a block template that points to that data source and module path, with these form fields:
@@ -70,32 +91,48 @@ resource "dns_a_record_set" "record" {
 ]
 ```
 
-5. Create a block named `checkout` in each scope, with the IPv4 addresses you want.
+5. Block names are not limited to DNS characters, so add a validator that keeps them usable as a DNS label. The
+   limit of 59 characters leaves room for `-` and the three-character deduplicator within the 63-character label
+   limit:
 
-The development block's module receives this context:
+```javascript
+function validate(block, context) {
+  if (!/^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?$/.test(block.name)) {
+    return "Use up to 59 lowercase letters, digits, and hyphens; start and end with a letter or digit";
+  }
+}
+```
 
-```hcl
+6. Create a block named `checkout` in each scope, with the IPv4 addresses you want.
+
+The `apps` block's module receives this context:
+
+```terraform
 ctx = {
   block_name   = "checkout"
-  deduplicator = "dev"
+  deduplicator = "app"
 }
 ```
 
 | Scope | Block name | Deduplicator | DNS name |
 | --- | --- | --- | --- |
-| development | checkout | dev | checkout-dev.example.com |
-| production | checkout | prd | checkout-prd.example.com |
+| apps | checkout | app | checkout-app.example.com |
+| payments | checkout | pay | checkout-pay.example.com |
 
-Calculate a diff in each scope and review it before you apply. The Terraform resource label `record` can stay the same;
-only the external name needs the deduplicator.
+Both teams can pick the same block name without coordinating, and a second `checkout` block in `apps` is rejected
+when it is saved. No validator needs to search other scopes.
+
+Calculate a diff in each scope and review it before you apply. After the apply, the block's
+[Outputs](../../using-infrastructure/blocks/#outputs) tab shows the resulting `fqdn`, so its users do not have to
+work out the name themselves.
 
 ## Choose and change deduplicators
 
 - Pick values that fit the naming rules of the external service. Infrabuf checks the length and uniqueness within an
   infrastructure, but not the service's character or total-length limits.
+- The guarantee covers only names built from the block name and the deduplicator. Resources created by hand or by
+  other tools can still collide.
 - Deduplicators can repeat across infrastructures. If two infrastructures create names in the same namespace, add
   another distinguishing part in the module.
-- Every block in a scope receives the same deduplicator. If one module creates several resources with the same
-  naming pattern, add a suffix for each in the module.
 - Changing a scope's deduplicator, or a block's name, changes the names the module creates. The next diff may rename or
   replace resources. Review it before you apply.

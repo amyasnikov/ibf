@@ -48,7 +48,7 @@ infrastructure. Such fields produce Terraform provider bindings, not ordinary mo
 
 Once a block has a valued provider field, the default provider is not additionally injected. For a module using
 multiple providers, declare every required binding explicitly. The local provider names and aliases must match the
-module's requirements; see [modules with multiple providers](../../advanced/multiple-providers/).
+module's requirements; see [blocks with multiple providers](../../advanced/multiple-providers/).
 
 Changes to provider configuration or versions affect future plans. Review affected scopes before applying.
 

@@ -181,7 +181,7 @@ Open **Data Sources** and choose **Create data source**:
 Open the data source and choose **Create file**. Set **Path** to `modules/dns-record/main.tf` and paste this into
 **Initial contents**:
 
-```hcl
+```terraform
 terraform {
   required_providers {
     dns = {

@@ -71,8 +71,11 @@ default: development
 Choose **Number** for numeric input. Set **Minimum** and **Maximum** to limit the allowed range; both limits are
 inclusive. A **Default value** must fall within that range. Internal numbers do not offer minimum or maximum settings.
 
-For example, a required `vlan` field with **Minimum** `100` and **Maximum** `250` accepts values from 100 through 250.
-Numbers can be fractional; use [JavaScript validation](../../advanced/block-validation/) if you need integers only.
+By default, a number field accepts only integers, and its **Default value**, **Minimum**, and **Maximum** must be
+integers too. Enable **Allow floating-point values** to accept fractional numbers as well, such as `0.5`.
+
+For example, a required `vlan` field with **Minimum** `100` and **Maximum** `250` accepts integers from 100 through 250.
+A `ratio` field with **Allow floating-point values** enabled accepts both `1` and `0.75`.
 
 Choose **Boolean** for a **True** / **False** selector. Its **Default value** can be **True**, **False**, or
 **No default**. A required boolean accepts **False** as a supplied value.
@@ -83,6 +86,11 @@ Choose **Boolean** for a **True** / **False** selector. Its **Default value** ca
   mode: required
   min: 100
   max: 250
+
+- name: ratio
+  type: number
+  mode: optional
+  float: true
 
 - name: enabled
   type: boolean
@@ -127,8 +135,8 @@ be internal or secret, and cannot contain further objects, arrays, providers, bl
 Choose **Array** for a list of values. Set **Item type** to **String**, **Number**, **Boolean**, or **Object**.
 Consumers use **Add item** to build the list and can remove or reorder items.
 
-For string items, configure **Choices** or a **Regular expression**; for number items, configure **Minimum** and
-**Maximum** as needed. Individual items have no name, mode, or default value.
+For string items, configure **Choices** or a **Regular expression**; for number items, configure **Minimum**,
+**Maximum**, and **Allow floating-point values** as needed. Individual items have no name, mode, or default value.
 
 For **Object** items, use **Add subfield** to define the inputs repeated for each item. The same subfield rules as
 for objects apply. For example, this lets consumers add multiple instances, each with a name and enabled setting:
@@ -166,7 +174,7 @@ For example, create a field named `target_provider`, select your AWS provider ty
 This creates a Terraform provider mapping rather than passing `target_provider` as a module variable.
 The module declares the alias and uses it to read from the selected provider:
 
-```hcl
+```terraform
 terraform {
   required_providers {
     aws = {
@@ -197,7 +205,7 @@ output to the module, and Terraform orders the dependency.
 
 The receiving module declares `network_id` as an ordinary variable and uses the selected output value:
 
-```hcl
+```terraform
 variable "network_id" {
   type = string
 }
@@ -211,7 +219,7 @@ An accessor can name an output directly, such as `id`, or a nested attribute, su
 follows the field naming rules. Brackets, numeric indexes, empty segments, and leading or trailing dots are not allowed.
 
 Block fields have no default value. Dependencies between templates and blocks must not form a cycle.
-See [module dependencies](../../advanced/module-dependencies/) for a complete example.
+See [block dependencies](../../advanced/block-dependencies/) for a complete example.
 
 ## Context
 
@@ -237,7 +245,7 @@ See [deduplicators]({{< relref "/guide/advanced/deduplicators.md" >}}) for a DNS
 
 For a field named `ctx`, the module declares:
 
-```hcl
+```terraform
 variable "ctx" {
   type = object({
     block_name   = string

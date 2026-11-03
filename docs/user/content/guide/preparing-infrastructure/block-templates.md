@@ -71,8 +71,8 @@ new required inputs, output changes, and module changes with consumers, then rev
 
 A template that refers to other templates through block fields must avoid dependency cycles. Provider types referenced
 by its provider fields must belong to the same infrastructure. Use
-[module dependencies](../../advanced/module-dependencies/) and
-[multiple-provider modules](../../advanced/multiple-providers/) for these cases.
+[block dependencies](../../advanced/block-dependencies/) and
+[blocks with multiple providers](../../advanced/multiple-providers/) for these cases.
 
 Deletion previews identify referencing blocks and other dependencies. Remove or change references deliberately;
 deleting a template is not an instruction to destroy resources.

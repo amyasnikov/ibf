@@ -25,8 +25,8 @@ Define a top-level `validate(block, context)` function. It runs synchronously.
 
 ```javascript
 function validate(block, context) {
-  if (!Number.isInteger(block.values.vlan)) {
-    return "VLAN must be an integer";
+  if (block.values.vlan === 200) {
+    return "VLAN 200 is reserved";
   }
 }
 ```
@@ -49,7 +49,7 @@ Inside the function:
 You can change `block.name` and `block.values`, and those changes are saved. Other properties are ignored, so you
 cannot move a block to another scope or template. Keep `values` an object. Keys that are not form fields are dropped.
 
-## Example: check input and compute a resource name
+## Example: check input and compute a bridge name
 
 Use this form schema:
 
@@ -57,7 +57,7 @@ Use this form schema:
 [
   {"name": "vlan", "type": "number", "mode": "required", "min": 100, "max": 250},
   {"name": "description", "type": "string", "mode": "required"},
-  {"name": "resource_name", "type": "string", "mode": "internal"}
+  {"name": "bridge_name", "type": "string", "mode": "internal"}
 ]
 ```
 
@@ -65,20 +65,20 @@ Set the template's validator user context to `{"name_prefix": "sandbox"}`, then 
 
 ```javascript
 function validate(block, context) {
-  if (!Number.isInteger(block.values.vlan)) {
-    return "VLAN must be an integer";
+  if (block.values.vlan === 200) {
+    return "VLAN 200 is reserved";
   }
   var prefix = context.userContext.name_prefix;
   if (typeof prefix !== "string" || !prefix) {
     return "The template owner must configure name_prefix";
   }
-  block.values.resource_name = prefix + "-" + block.name;
+  block.values.bridge_name = prefix + "-" + block.name;
 }
 ```
 
-The field bounds already reject VLANs outside 100–250. The function adds the integer rule and fills `resource_name`.
-Computed fields use `internal` mode, so users never see them. The module must declare `resource_name` as an input for
-the value to reach Terraform.
+The field already rejects fractional values and values outside 100–250; the script adds the reserved-VLAN rule.
+Required inputs must be present before the script runs. Computed fields therefore use `internal`, not a required field
+the script hopes to fill later. The module must accept `bridge_name` if this field is to be passed as an input.
 
 ## Example: reject a VLAN already used in the scope
 
@@ -86,11 +86,8 @@ This function reads the blocks in the same scope and rejects a VLAN that another
 
 ```javascript
 function validate(block, context) {
-  if (!Number.isInteger(block.values.vlan)) {
-    return "VLAN must be an integer";
-  }
-  var answer = context.client.get("/api/infras/" + block.infra.id + "/blocks", {
-    scope: block.scope.id,
+  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
+    scope: block.scope.iD,
     values__vlan: String(block.values.vlan),
     size: 2
   });
