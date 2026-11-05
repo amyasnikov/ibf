@@ -6,11 +6,13 @@ bookCollapseSection: true
 
 # Advanced topics and integrations
 
-Use these articles when building more capable templates or integrating Infrabuf into another workflow.
+Read these when a template needs validation, computed values, several providers, or links to other blocks. The API
+and permission pages are for anyone integrating Infrabuf with other tools or checking who can do what.
 
-- [Block validation with JavaScript](block-validation/): reject invalid requests and compute internal values.
-- [Validation API client reference](validation-api-client/): supported reads, response objects, and limits.
-- [Modules with multiple providers](multiple-providers/): map several provider configurations into one module.
-- [Module dependencies](module-dependencies/): pass another block's output into a module input.
-- [API access and tokens](api-access/): authenticate automation and follow asynchronous operations.
-- [Permission model](permissions/): ownership, scope grants, shared reads, and token restrictions.
+- [Block validation](block-validation/): reject bad input and compute internal values with JavaScript.
+- [Validation API client](validation-api-client/): what a validator can read, and the limits.
+- [Deduplicators](deduplicators/): keep resource names unique across scopes.
+- [Multiple providers](multiple-providers/): give one block several provider configurations.
+- [Block dependencies](block-dependencies/): pass one block's output into another block.
+- [API access and tokens](api-access/): automate Infrabuf and follow long-running jobs.
+- [Permissions](permissions/): who can change what, and what signed-in users can read.

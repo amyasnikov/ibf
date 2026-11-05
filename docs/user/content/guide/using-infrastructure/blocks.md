@@ -26,7 +26,7 @@ are separate from form validation errors.
 
 | Status | Meaning |
 | --- | --- |
-| `new` | Newly created block that has not yet been reconciled to a clean plan. |
+| `new` | Newly created block that does not yet exist in the IaC state. |
 | `changed` | Edited block, or a previously applied block for which a diff found changes. |
 | `applied` | Block recorded as having no pending changes during diff/apply reconciliation. |
 
@@ -41,10 +41,6 @@ proposed for removal and creation rather than simply renamed.
 Secret strings are masked when you read a block. The form distinguishes a defined secret from an unset one.
 When editing, keep the existing secret unless you deliberately replace or clear it. A required secret cannot be
 cleared to a missing value. Secret masking does not imply that Terraform state or operational output is secret-free.
-
-For API updates, omitting `values` leaves values unchanged. If you submit `values`, include the ordinary keys you
-intend to retain: that object replaces ordinary values, while omitted existing secrets are preserved. Use `null`
-to clear a secret explicitly. Fields that are not declared by the template are discarded during validation.
 
 ## Outputs
 
@@ -67,9 +63,3 @@ that deleting a block will automatically rewrite their inputs.
 Deleting a block removes its desired configuration from Infrabuf. It does not immediately destroy the external
 resources. Use a whole-scope diff to see removals for resources still recorded in state, then review and apply them.
 A targeted plan for unrelated remaining blocks is not a substitute for that whole-scope review.
-
-Terraform also needs the provider configurations that managed those resources. Since Infrabuf renders providers
-used by current blocks, deleting the last block that supplied a binding can leave Terraform without that provider
-configuration. If the plan reports a missing provider configuration, ask the owner to restore the necessary binding
-and arrange decommissioning before removing the final configuration. Do not delete the scope or discard its state
-to bypass the error; that loses management records without destroying resources.

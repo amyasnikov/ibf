@@ -10,9 +10,9 @@ infrastructure, scope, providers, and templates; an owner or a member of the sco
 
 ## 1. Provision a block
 
-Open your scope through **Consume**, choose **Create block**, select a template, and fill in its form.
-Save the block. Infrabuf checks its name, field types and constraints, references, custom validation, and dependency
-cycles.
+Open your scope through **Consume** tab on the home page, choose **Create block**, select a template, and fill in its
+form. Save the block. Infrabuf checks its name, field types and constraints, references, custom validation, and
+dependency cycles.
 
 Saving creates an application record. It does not run Terraform or create external resources. Edit blocks in the
 same way when you want to change desired configuration.
@@ -21,16 +21,12 @@ same way when you want to change desired configuration.
 
 Choose **Diff & apply**. Infrabuf schedules a job, materializes the scope's module configuration and stored state,
 and asks Terraform to calculate the proposed changes. Wait for completion and read the result.
-
-Check additions, updates, replacements, and removals. A replacement can destroy a resource before or after creating
-its successor; do not judge the plan solely by its count of additions. Check provider destinations and dependency
-changes as well as the values you edited.
+Check additions, updates, replacements, and removals.
 
 When block output values would change, the diff shows "Block outputs will be updated." instead of listing them.
 Such a plan can be applied even if no resources change, to record the new [outputs](../blocks/#outputs).
 
-If there are no changes, there is nothing to apply. If the result is wrong, close the dialog, change the blocks or
-ask the owner to fix the shared configuration, and calculate another diff.
+If there are no changes, there is nothing to apply.
 
 ### Whole scope or selected blocks
 
@@ -46,7 +42,7 @@ array selects no blocks.
 
 Complete the confirmation in the workflow dialog and choose **Apply plan**. The apply job refers to the successful
 diff job. Before applying, the worker calculates another plan and compares its digest with the reviewed result.
-If the meaningful plan changed, apply is rejected; calculate a new diff and review it.
+If the meaningful plan changed midway, apply is rejected; calculate a new diff and review it.
 
 This check helps prevent applying an outdated proposal. It does not make an external infrastructure transaction:
 providers can fail after some resources have changed. Follow the job result and inspect failures before retrying.

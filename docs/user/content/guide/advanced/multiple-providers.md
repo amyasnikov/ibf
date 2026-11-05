@@ -1,24 +1,23 @@
 ---
-title: "Modules with multiple providers"
-weight: 3
+title: "Blocks with multiple providers"
+weight: 4
 ---
 
-# Modules with multiple providers
+# Blocks with multiple providers
 
-A template can expose several provider fields. Each field binds a configured provider to the local name and optional
-alias expected by the Terraform child module. This supports several provider types or several configurations of one
-type.
+A module may need more than one provider configuration, for example two regions or two different providers. A template
+can declare one provider field for each. Each field binds a configured provider to a provider name inside the module,
+and optionally to an alias.
 
-## Example: two configurations of the same type
+## Example: two configurations of one provider type
 
-This example uses the `random` provider so it needs no cloud credentials. Create and synchronize provider type
-`random`, source `hashicorp/random`, version `3.6.3`. Create two configured providers, `random-east` and `random-west`,
-with empty configuration objects. Assume their IDs are 41 and 42, and the type ID is 10; replace these IDs in your
-setup.
+This example uses the `random` provider, which needs no credentials. Create a provider type `random` with source
+`hashicorp/random` and version `3.6.3`, and sync its schema. Create two providers, `random-east` and `random-west`, with
+empty configuration objects.
 
-Create `modules/dual_names/main.tf`:
+Store `modules/dual_names/main.tf`:
 
-```hcl
+```terraform
 terraform {
   required_providers {
     random = {
@@ -50,57 +49,68 @@ output "names" {
 }
 ```
 
-The child declares the alias names but does not define configured `provider` blocks. Infrabuf supplies those in the
-root configuration. This follows Terraform's
-[provider passing contract](https://developer.hashicorp.com/terraform/language/modules/develop/providers).
+The module declares the aliases in `configuration_aliases`, but it does not declare the configured providers. Infrabuf
+supplies those from the infrastructure's providers.
 
-Create template `dual_names` pointing to that module directory, with:
+Create a template for that module. In **Form fields**, add three required fields:
 
-```json
-[
-  {"name": "prefix", "type": "string", "mode": "required"},
-  {"name": "east_provider", "type": "provider", "mode": "required",
-   "provider_type": 10, "provider_alias": "east"},
-  {"name": "west_provider", "type": "provider", "mode": "required",
-   "provider_type": 10, "provider_alias": "west"}
-]
+- `prefix`: choose **String**.
+- `east_provider`: choose **Provider**, select `random` from **Provider type**, and enter `east` in **Provider alias**.
+- `west_provider`: choose **Provider**, select `random` from **Provider type**, and enter `west` in **Provider alias**.
+
+The equivalent field definitions are shown below as YAML for reference. Numbers such as `provider_type: 10` are IDs;
+in the UI, select the provider type from the dropdown.
+
+```yaml
+- name: prefix
+  type: string
+  mode: required
+
+- name: east_provider
+  type: provider
+  mode: required
+  provider_type: 10
+  provider_alias: east
+
+- name: west_provider
+  type: provider
+  mode: required
+  provider_type: 10
+  provider_alias: west
 ```
 
-A block supplies:
+Create a block from this template. Enter `demo` for `prefix`, then choose `random-east` for `east_provider` and
+`random-west` for `west_provider` from their dropdowns.
 
-```json
-{"prefix": "demo", "east_provider": 41, "west_provider": 42}
+The equivalent values are shown below as YAML for reference. `41` and `42` are provider IDs; the UI records them
+when you choose the providers.
+
+```yaml
+prefix: demo
+east_provider: 41
+west_provider: 42
 ```
 
-Infrabuf passes `prefix` as an ordinary module input and generates the equivalent provider mapping:
+`prefix` reaches the module as a normal input. The providers become this mapping:
 
-```hcl
+```terraform
 providers = {
   random.east = random.random-east
   random.west = random.random-west
 }
 ```
 
-Here `east`/`west` are child-module aliases; `random-east`/`random-west` are configured-provider names in Infrabuf.
-The field names `east_provider` and `west_provider` are form value keys, not Terraform variables.
+The left side is the module's alias. The right side is the configured provider in Infrabuf. The form keys
+`east_provider` and `west_provider` are not module variables.
 
-## Different provider types
+## Rules
 
-Use the same arrangement with one field per required configuration. For an unaliased child provider named `aws`,
-choose the `aws` type and leave `provider_alias` empty. For `aws.destination`, set the alias to `destination`.
-The module's local provider names must agree with the Infrabuf provider type names, and sources/versions must be
-compatible with the module's `required_providers` declarations.
-
-All selected provider instances must belong to the same infrastructure as the template and scope. Once a block has
-a valued provider field, Infrabuf does not inject the scope default as another binding. Declare every binding the
-module requires explicitly, including any unaliased configuration it uses.
-
-## Review and maintain
-
-Create a block, choose both providers, and calculate a diff before applying. Verify which destination each binding
-represents; similar names are not evidence that accounts or regions are correct. Optional empty provider fields
-supply no binding, so make required configurations required in the form.
-
-Changing aliases or provider selections affects future plans and may affect existing resource state. Retain the
-provider configuration needed to destroy resources before removing it; see
-[provider lifecycle](../../preparing-infrastructure/providers/).
+- For each provider field, select a **Provider type**. Set **Provider alias** only when the module declares an
+  aliased provider. For an unaliased provider, leave it empty.
+- The provider name the module uses must match the provider type's name, such as `aws`. The module's source and
+  version must be compatible with the provider type's version.
+- Infrabuf checks that the selected provider exists in the same infrastructure. It does not check that the provider's
+  type matches the field's **Provider type**. A wrong choice only shows up in Terraform, so check the diff.
+- An empty optional provider field adds no binding. Make a field required if the module needs that binding.
+- Once a block has any provider binding, Infrabuf stops adding the scope's default provider to it. Bind every provider
+  the module needs, including an unaliased one.

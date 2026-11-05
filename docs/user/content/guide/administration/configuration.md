@@ -9,38 +9,45 @@ Process configuration comes from CLI flags and explicitly bound environment vari
 in PostgreSQL and managed through application settings. There is no CLI configuration-file loader or automatic
 `.env` loading in the application.
 
-## Process settings
+## Commands and flags
 
-| Setting | Applies to | Default / behavior |
+Run `./infrabuf <command> --help` to see the flags of any command.
+
+| Command | Description | Flags |
 | --- | --- | --- |
-| `--dburl`, `IBF_DBURL` | All database commands | Required PostgreSQL URL; explicit flag takes precedence. |
-| `--bind` | `run`, `runweb` | `127.0.0.1:8009`. |
-| `--maxparallel` | `run`, `runworker` | 100 concurrent jobs per worker process; must be positive. |
-| `--no-migrate` | `run` | False; enable to skip startup migrations. |
-| `IBF_CORS_ORIGINS` | `run`, `runweb` | Comma-separated allowed browser origins; unset installs no CORS middleware. |
-| `IBF_DEBUG` | Web server | Boolean enabling Gin debug mode; not an authentication bypass. |
-| `TMPDIR` | Temporary file operations | Go's temporary directory selection when set. |
+| `run` | Start the web server and the worker in one process. Does not apply migrations. | `--bind`, `--maxparallel` |
+| `runweb` | Start the web server only. | `--bind` |
+| `runworker` | Start the worker only. | `--maxparallel` |
+| `migrate` | Manage migrations: `up`, `up-by-one`, `up-to`, `down`, `down-to`, `redo`, `reset`, `status`. | |
+| `addsuperuser` | Create a superuser; prompts for missing values. | `--username` `--email` `--password` `--migrate` |
 
-For example:
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--dburl` | | PostgreSQL connection URL. Accepted by every command; `IBF_DBURL` is the alternative. |
+| `--bind` | `127.0.0.1:8009` | Host and port the web server listens on. |
+| `--maxparallel` | `100` | Maximum concurrent jobs of one worker process. Must be positive. |
+| `--username`,{{<br>}}`--email`,{{<br>}}`--password` | | Superuser credentials. Prefer the password prompt: a flag leaks it. |
+| `--migrate` | off | Apply pending migrations before creating the superuser. |
+
+## Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `IBF_DBURL` | PostgreSQL connection URL. The `--dburl` flag takes precedence. Required. |
+| `IBF_CORS_ORIGINS` | Comma-separated list of browser origins allowed to call the API. CORS is disabled when unset. |
+| `IBF_DEBUG` | Enables debug mode of the web server. |
+| `TMPDIR` | Directory for temporary files such as materialized modules and Terraform working directories. |
+
+Example:
 
 ```sh
 export IBF_CORS_ORIGINS='https://portal.example.com,https://tools.example.com'
-./dist/infrabuf runweb --bind 0.0.0.0:8009
+./infrabuf runweb --bind 0.0.0.0:8009
 ```
 
-These origins are browser origins, not URL path prefixes. Same-origin UI/API deployment normally needs no CORS setting.
-Database credentials belong in your deployment's secret handling, not a committed command or `.env` file.
-
-## Command roles
-
-- `run`: apply pending migrations unless disabled, then start web and worker together.
-- `runweb`: start the HTTP server only.
-- `runworker`: consume queued jobs only.
-- `migrate`: run Goose migration commands such as `status` and `up`.
-- `addsuperuser`: create a local superuser with `--username`, `--password`, and optional `--email`.
-
-Use `infrabuf <command> --help` for the command's accepted flags. There are no CLI flags for database pool sizing,
-per-workflow concurrency, validator timeouts, or session lifetime in the current implementation.
+CORS origins are scheme, host and port only, without a path. When the UI and the API are served from the same origin,
+no CORS setting is needed. There is no configuration file; the application does not read `.env` files.
+Keep the database URL in your secret storage rather than in a committed command.
 
 ## Terraform execution
 
@@ -55,9 +62,6 @@ Use supported provider configuration/authentication and verify it in a test plan
 
 ## Stored application settings
 
-Superusers manage LDAP under **Settings** or `GET/PATCH /api/settings`. PATCH recursively merges supplied settings;
-omitted properties retain their stored values. The resulting enabled LDAP configuration must pass validation.
-The bind password is omitted from settings reads; omit it on PATCH to preserve the stored password.
+Superusers manage LDAP under **Settings** UI menu item. 
 
-See [authentication and teams](../authentication/) for the LDAP fields, filter syntax, and synchronization behavior.
-Back up settings with the database. Changing a process environment variable does not modify stored LDAP settings.
+See [authentication and LDAP](../authentication/) for the LDAP fields, filter syntax, and synchronization behavior.

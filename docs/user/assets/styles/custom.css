@@ -53,6 +53,7 @@ body > main.container { padding: 0; gap: 0; }
 .markdown a, .markdown a:visited { color: #1d4ed8; }
 .markdown a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .markdown code { font-size: 0.86em; border: 1px solid #e3e8f0; border-radius: 4px; }
+.markdown td code { white-space: nowrap; }
 .markdown blockquote.book-hint { padding: 1.15rem 1.35rem; border-radius: 0.65rem; font-size: 0.9rem; }
 .markdown blockquote.book-hint.warning { background: #fff8e9; border-color: #d99716; color: #79531a; }
 .markdown blockquote.book-hint.warning strong { color: #704913; }

@@ -47,8 +47,7 @@ password:
 2026/10/10 01:28:53 INFO Superuser created successfully id=1 username=admin
 ```
 
-A superuser can create teams and users, assign memberships, and administer infrastructure. The quick start uses this
-account to prepare an owner team and a consumer team.
+A superuser can create teams and users, assign memberships, and administer infrastructure.
 
 ## Run Infrabuf
 

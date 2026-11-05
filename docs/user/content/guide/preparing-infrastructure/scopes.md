@@ -20,6 +20,8 @@ Open the infrastructure's scopes and create a scope with:
 | Default provider | Optional configured provider belonging to the same infrastructure. |
 
 A deduplicator must be unique among the infrastructure's scopes.
+Modules can include it in resource names to avoid collisions between scopes. See
+[deduplicators]({{< relref "/guide/advanced/deduplicators.md" >}}) for the fields involved and a complete example.
 
 Use separate scopes for independent states, such as development and production. A grant applies to the scope,
 not to selected templates or individual blocks. All members of the granted team receive consumer access under the
@@ -27,9 +29,9 @@ not to selected templates or individual blocks. All members of the granted team 
 
 ## Default provider
 
-The default is used by blocks whose templates have no valued provider fields. It is not a universal fallback for
-missing bindings in a module with explicit provider selections. Leave it unset when modules need no configured
-external provider, or when templates supply all bindings themselves.
+The default is used by blocks whose templates have no valued provider fields. Leave it unset only when every block
+selects all providers its module needs through provider fields. The default does not fill missing bindings in a
+module with explicit provider selections.
 
 ## Operate a scope
 
