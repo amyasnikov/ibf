@@ -5,62 +5,68 @@ weight: 6
 
 # API access and tokens
 
-The REST API is rooted at `/api`. Your instance serves its interactive API reference at `/api/swagger/` and
-its generated specification at `/api/swagger/openapi.json`. Use that instance's specification for complete
-request fields, routes, and response schemas.
+Everything you can do in the UI is also available through the REST API, rooted at `/api`. Use it to script
+routine work or to connect Infrabuf to CI pipelines and other tools. Your instance serves an interactive API
+reference at `/api/swagger/` and the machine-readable specification at `/api/swagger/openapi.json`. Treat them as
+the source of truth for routes, request fields, and response schemas.
 
-## Authentication
+## Get a token
 
-The browser uses the HTTP-only `session_id` cookie created by login. Automation can use an API token:
+Scripts authenticate with an API token. To create one:
+
+1. Open the user menu and select **API tokens**.
+2. Click **Create API token**.
+3. Enter a **Name** that identifies the integration, such as `ci-pipeline`.
+4. Optionally set an expiration. Without one, the token never expires.
+5. Select **Read only** if the integration only needs to look at things.
+6. Click **Create API token** and copy the secret.
+
+The secret is shown only once. If you lose it, create a new token.
+
+A token acts as you, with your current permissions. It does not give access to any team or scope you cannot
+already use, and it loses access when you do. A read-only token rejects every request that changes something
+(POST, PATCH, PUT, and DELETE). That includes scheduling a diff, because scheduling is a POST request.
+
+Superusers see all tokens under **Admin** > **API Tokens** and can create a token on behalf of another user.
+
+### Rotate or revoke a token
+
+Tokens cannot be edited. To change a token's name, expiration, or read-only setting, or to rotate a secret:
+
+1. Create a replacement token.
+2. Update the integration to use it.
+3. Delete the old token from the **API tokens** page.
+
+Deleting a token revokes it immediately.
+
+## Make a request
+
+Pass the token in the `Authorization` header and always use HTTPS:
 
 ```sh
-curl --fail-with-body \
-  -H "Authorization: Bearer $INFRABUF_TOKEN" \
+curl -H "Authorization: Bearer $INFRABUF_TOKEN" \
   'https://infrabuf.example.com/api/scopes?mine=true'
 ```
 
-Set `INFRABUF_TOKEN` securely in your runtime; the command assumes it already contains a token. Use HTTPS.
-When an Authorization header is present, the server uses it instead of falling back to a session cookie.
-An invalid bearer token therefore fails even if the request also has a valid cookie.
-
-Tokens inherit their owner's current permissions. A token does not independently grant access to a team or scope.
-A token with `read_only: true` rejects protected POST, PATCH, PUT, and DELETE requests, including for a superuser.
-This prevents scheduling diffs as well as applying changes, because scheduling is a POST operation.
-
-## Create and revoke a token
-
-Use the API Tokens screen to create a named token. Copy the secret at creation: subsequent reads return metadata,
-not the secret. Set an expiration where appropriate; omitted/null `expires_at` means no expiration.
-To rotate, create a replacement, update the integration, then delete the old token.
-
-The creation API accepts:
-
-```json
-{"name": "scope-reader", "read_only": true, "expires_at": null}
-```
-
-POST this to `/api/apitokens` using an authenticated session or a writable token. Ordinary users should omit
-`user_id` to create a token for themselves. Superusers can supply `user_id` to create one for another user.
-Owners can list/read/delete their tokens; superusers can manage all token metadata. Tokens have no update operation;
-replace one when its properties need to change.
+Keep the token in a secret store or environment variable rather than in scripts or version control.
+If a request carries an invalid token, it fails even when it also has a valid session cookie.
 
 ## Lists, updates, and errors
 
-List endpoints accept pagination and documented filters. Defaults are page 1 and size 50. A list returns `items`,
-`total`, and `last_page`; it does not echo page and size. Fetch additional pages when `last_page` is false.
-The `mine=true` filter on infrastructures/scopes means the caller's actual team memberships, including for superusers.
+- **Pagination:** list endpoints accept pagination and the filters described in the specification. The defaults are
+  page 1 and size 50. A list returns `items`, `total`, and `last_page`. Keep fetching pages until `last_page` is true.
+- **`mine=true`:** on infrastructures and scopes, this filter returns only those of teams you actually belong to,
+  even if you are a superuser.
+- **PATCH:** only the fields you send are updated. Some nullable settings can be cleared by sending `null`.
+- **Block `values`:** they are replaced as a whole rather than merged, although secrets you omit are preserved.
+  See [working with blocks](../../using-infrastructure/blocks/).
+- **Error format:** errors carry `code`, `category`, and `detail`, plus field information where relevant.
+- **Error statuses:** a 401 means authentication failed, a 403 means you lack access, and validation or conflict
+  errors mean the request or the current state needs fixing. Do not retry errors blindly.
 
-PATCH requests normally update supplied fields. Some nullable settings can be explicitly cleared with null; consult
-the endpoint schema. Block `values` is a replacement of ordinary values with special preservation of omitted secrets,
-not a recursive merge. See [working with blocks](../../using-infrastructure/blocks/).
+## Run a diff and apply it
 
-Errors include `code`, `category`, and `detail`, with field information where applicable. Treat 401 as an
-authentication problem, 403 as denied access, and validation/conflict responses as requests to correct input or state.
-Do not retry every error blindly.
-
-## Asynchronous diff/apply
-
-For a scope you can use:
+Diffs and applies run as asynchronous jobs:
 
 ```text
 POST /api/scopes/{id}/calcdiff
@@ -68,46 +74,14 @@ GET  /api/jobs/{job_id}
 POST /api/scopes/{id}/applyplanned
 ```
 
-The diff request can supply `{"block_ids": [11, 12]}` for explicit targets; omit it for the whole scope.
-Poll the returned job ID until terminal, inspect its result, and retain human review before applying.
-The apply request supplies `{"plan_job_id": 123}`, where 123 is the successful diff job for that scope.
-The worker verifies the plan again before applying; changed plans require a new reviewed diff.
+1. Schedule a diff with `POST /api/scopes/{id}/calcdiff`. Send `{"block_ids": [11, 12]}` to target specific
+   blocks, or omit the body to cover the whole scope.
+2. Poll `GET /api/jobs/{job_id}` with the returned job ID until the job finishes, then review its result.
+3. Apply with `POST /api/scopes/{id}/applyplanned` and `{"plan_job_id": 123}`, where 123 is the ID of the
+   successful diff job for that scope.
 
-Job detail permissions use the teams recorded when scheduling. A read-only token can inspect an accessible job but
-cannot schedule or cancel it. See [jobs](../../using-infrastructure/jobs/) for status meanings and recovery.
+The worker re-verifies the plan before applying. If the scope changed in the meantime, run and review a new diff.
+Keep a human review step between the diff and the apply.
 
-## Audit history
-
-Creating, updating, and deleting infras, scopes, block templates, providers, provider types, blocks, data sources,
-and data files leave audit entries. Accepted import and apply requests each leave one entry linked to their job,
-whether the request targets selected blocks or the whole scope. Block entries and import and apply requests use the
-scope as context and appear in the scope history. Infra, scope, block template, provider, and provider type entries
-use the owning infra as context. Data source and data file entries use the owning team as context. Provider type
-entries omit the synced schema.
-
-Requesting a provider type schema sync or a data source sync leaves one entry linked to the sync job. Schema syncs
-started automatically by creating a provider type or changing its version are covered by that create or update
-entry. Files added, changed, or removed by a data source sync are not recorded individually.
-
-Scope consumers and infra owners can list metadata with `GET /api/scopes/{id}/auditentries`.
-Team members can list all metadata recorded for their team with `GET /api/teams/{id}/auditentries`.
-Superusers can list all metadata with `GET /api/auditentries`. Lists support pagination and documented filters;
-the default order is newest first by creation time.
-
-Use `GET /api/auditentries/{id}` to inspect changed fields or workflow arguments.
-`diff.changes` contains JSON Patch operations with both `old` and `value` keys.
-Additions use `old: null`; removals use `value: null`; replacements contain the previous and new values.
-Adding or deleting one entity produces one change at `/<entity_type>/<id>`.
-Updates produce field-level changes below that path, such as `/block/123/values/region`.
-Unchanged fields are omitted. Explicit `null` is retained.
-Workflow entries omit `diff` and include scheduling inputs in `job.arguments`.
-The workflow name is available in `job.workflow`.
-Changed block and provider secrets and data source passwords appear only as paths in `diff.secret_changes`; their
-values are never recorded. Data file entries record the path and checksum but never the contents; a contents change
-is listed as `/data_file/<id>/data` in `diff.secret_changes`.
-Deleting an entity also records related deletions from its delete preview in the same audit entry.
-These changes use `/<entity_type>/<id>` paths, the deleted object's type, ID, and name in `old`,
-and `value: null`.
-Detail access requires current membership in any team recorded with the entry; superusers bypass this check.
-History preserves object names even after rename or deletion.
-Secret values are omitted; `secret_changes` identifies changed fields using paths such as `/block/123/values/token`.
+A read-only token can inspect jobs it has access to, but it cannot schedule or cancel them.
+See [jobs](../../using-infrastructure/jobs/) for status meanings and recovery.

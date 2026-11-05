@@ -101,8 +101,7 @@ Calculate a diff for the whole scope. Terraform creates the network before the s
 
 ## What Infrabuf checks
 
-- The selected block must exist in the same scope. Infrabuf does not check that it was created from the template in
-  `block_template`, so select the right block yourself.
+- The selected block must exist in the same scope.
 - A block cannot depend on itself, directly or through a chain of blocks. Circular dependencies are rejected, and so
   are circular template dependencies.
 - An owner-managed block can depend only on other owner-managed blocks in the same scope.

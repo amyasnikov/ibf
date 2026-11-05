@@ -5,9 +5,8 @@ weight: 5
 
 # Backup and recovery
 
-PostgreSQL is the main durable store: users, teams, credentials/settings, source files, templates, block values,
-jobs, and each scope's Terraform state live there. Losing state can leave real resources running without their
-management records. A Git repository alone is not a complete Infrabuf backup.
+PostgreSQL is the one and only permanent storage used for infrabuf data.
+Users, teams, credentials/settings, source files, templates, block values, jobs, and each scope's Terraform state live there.
 
 ## Back up
 
@@ -27,7 +26,7 @@ active apply/import jobs finish, then stop application processes before taking t
 
 Retain the process supervisor/proxy configuration, executable/tool versions, required certificates, and external
 secrets alongside the recovery procedure. Worker module/provider caches are rebuildable and do not replace stored
-source files or state.
+data source files or state.
 
 ## Restore into an isolated environment
 
@@ -45,7 +44,7 @@ pg_restore --dbname="$INFRABUF_RESTORE_DBURL" --exit-on-error infrabuf.dump
    compare it with actual external resources before authorizing apply.
 
 Use [pg_restore's reference](https://www.postgresql.org/docs/17/app-pgrestore.html) for ownership and permission options
-when restoring into a different database environment. Do not restore over a live database as an improvised test.
+when restoring into a different database environment.
 
 ## State and external effects
 
@@ -54,5 +53,4 @@ reality. Reconcile deliberately; do not blindly apply every difference after res
 an error disappear.
 
 Test the full restore procedure regularly, including credentials, worker executables, and source/provider access.
-A successful archive command is weaker evidence than a verified restore. For deployment changes, also read
-[upgrading](../upgrading/).
+A successful archive command is weaker evidence than a verified restore.

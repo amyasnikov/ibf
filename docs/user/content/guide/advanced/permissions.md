@@ -3,70 +3,130 @@ title: "Permissions reference"
 weight: 7
 ---
 
-# Permission model
+# Permissions reference
 
-Permissions are based on users, team membership, infrastructure ownership, and scope grants. There is no separate
-per-block permission list. A user may belong to several teams; a superuser bypasses team membership checks.
+Find the action you want in the tables below to see who can do it. There is no per-block permission list: access
+comes from team membership, infrastructure ownership, and scope grants.
 
-## Owner and consumer
+## Roles
 
-An infrastructure has one owning team. Its members manage the infrastructure, provider types, providers, scopes,
-and templates. A data source has its own owning team; sources used by templates must belong to the infrastructure's
-owning team.
-
-A scope can be granted to one consumer team. Its members can manage blocks and run diff/apply in that scope.
-The owning team retains that access. A grant does not let consumers edit the scope, provider configuration, or
-templates.
-
-| Operation | Required access |
+| Role | How you get it |
 | --- | --- |
-| Create infrastructure | Membership in the selected team with `allow_create_infra=true`, or superuser. |
-| Edit/delete infrastructure, provider types, providers, scopes, templates | Infrastructure owner or superuser. |
-| Manage data sources and local files; sync Git sources | Data source owner or superuser. |
-| Create/edit/delete blocks; calculate diff; apply reviewed plan | Scope consumer, infrastructure owner, or superuser. |
-| Import existing resources | Infrastructure owner or superuser. |
-| Manage owner saved filters | Infrastructure owner or superuser. |
-| Manage consumer saved filters | Scope consumer, infrastructure owner, or superuser. |
-| Create/manage teams and memberships | Superuser. |
-| Create/delete users; change another user or superuser status | Superuser. |
-| Change own email/password | The user themselves, subject to account behavior. |
-| Read/change application settings | Superuser. |
+| **Superuser** | A user with superuser status. Bypasses all team checks. |
+| **Infra owner** | Member of the infrastructure's owning team. |
+| **Scope consumer** | Member of the team a scope is granted to. Infra owners have this access automatically. |
+| **Data source owner** | Member of the data source's owning team. |
+| **Job team member** | Member of a team recorded on the job when it was scheduled. |
 
-Only superusers can change a team's `allow_create_infra` setting. New teams default to false. Disabling it prevents
-new infrastructure creation; it does not remove the team's ownership of existing infrastructures.
+A user can belong to several teams. A scope is granted to one consumer team. Data sources used by templates must
+belong to the infrastructure's owning team.
 
-## Read access is broader than write access
+## What do I need to…
 
-Authentication protects the entity API, but several overview reads have no additional team check:
+### Infrastructure and its configuration
 
-- Users, teams, team members, infrastructures, scopes, and job summaries are available to authenticated users.
-- Scope detail includes its stored Terraform state. Scope grants are therefore not a confidentiality boundary for
-  state in the current implementation; restrict instance access accordingly and treat state as sensitive.
-- Provider types, providers, and templates are readable by owners or any consumer team granted a scope in that
-  infrastructure. Provider responses omit marked secret values.
-- Blocks and saved filters require access to their specific scope. The template-wide block list requires owner access.
-- Source detail and its files can also be read by consumers of an infrastructure referencing that source.
-  The team-wide source list requires source-owner access.
+| Action | Superuser | Infra owner | Scope consumer | Other |
+| --- | :---: | :---: | :---: | --- |
+| Create infrastructure | ✓ | | | Member of a team with `allow_create_infra` |
+| Edit or delete infrastructure | ✓ | ✓ | | |
+| Manage provider types and providers | ✓ | ✓ | | |
+| Manage scopes (including grants) | ✓ | ✓ | | |
+| Manage templates | ✓ | ✓ | | |
 
-A scope grant therefore exposes shared infrastructure metadata and referenced source code beyond that one scope's
-block list. Organize teams and infrastructures with those actual read boundaries in mind.
+### Blocks, plans, and filters
 
-## Jobs and API tokens
+| Action | Superuser | Infra owner | Scope consumer | Other |
+| --- | :---: | :---: | :---: | --- |
+| Create, edit, delete blocks | ✓ | ✓ | ✓ | |
+| Calculate diff | ✓ | ✓ | ✓ | |
+| Import existing resources | ✓ | ✓ | | |
+| Apply a reviewed plan | ✓ | ✓ | ✓ | |
+| Manage owner saved filters | ✓ | ✓ | | |
+| Manage consumer saved filters | ✓ | ✓ | ✓ | |
 
-Job details, cancellation, deletion previews, and deletion require membership in a job's recorded owner teams or
-superuser access. The teams are captured when the job is scheduled, so later grant changes do not rewrite that list.
-An actor need not be the user who originally started the job if they belong to an allowed team.
+Grants apply per scope: being a consumer of one scope gives no access to another scope's blocks.
 
-An API token inherits its user's current permissions. A read-only token blocks protected write methods even for a
-superuser. Token owners can manage their own tokens; superusers can inspect/manage other users' token metadata and
-create tokens for them. Secret token values are returned only at creation.
+### Data sources
 
-## Practical example
+| Action | Superuser | Data source owner | Other |
+| --- | :---: | :---: | --- |
+| Manage data sources and local files | ✓ | ✓ | |
+| Sync Git data sources | ✓ | ✓ | |
 
-The `platform` team owns an infrastructure and grants scope `development` to the `app` team. Both teams can manage
-blocks and apply plans there. The `app` team can read the shared templates and providers, but only `platform` can
-change them. Granting another scope to `billing` does not let `app` read `billing`'s blocks.
+### Users, teams, and settings
 
-Saved filters organize lists and never grant access. The default **Mine** views are team-relative filters, not an
-extra security restriction. The validator's internal read client has its own boundaries, documented in the
-[validation client reference](../validation-api-client/).
+| Action | Superuser | The user themselves |
+| --- | :---: | :---: |
+| Create or delete users | ✓ | |
+| Change another user's or superuser status | ✓ | |
+| Create or manage teams and memberships | ✓ | |
+| Change a team's `allow_create_infra` | ✓ | |
+| Read or change application settings | ✓ | |
+| Change own email or password | | ✓ |
+
+New teams have `allow_create_infra` disabled. Disabling it stops new infrastructure creation but does not remove
+the team's ownership of existing infrastructures.
+
+### Jobs
+
+| Action | Superuser | Job team member |
+| --- | :---: | :---: |
+| View job details | ✓ | ✓ |
+| Cancel a job | ✓ | ✓ |
+| Preview deletion, delete a job | ✓ | ✓ |
+
+The teams are captured when the job is scheduled, so later grant changes do not change who can access it. You do
+not need to be the user who started the job.
+
+### API tokens
+
+| Action | Superuser | Token owner |
+| --- | :---: | :---: |
+| Create, view, and revoke own tokens | ✓ | ✓ |
+| Inspect or manage another user's token metadata | ✓ | |
+| Create a token for another user | ✓ | |
+
+A token has its user's current permissions. A read-only token blocks write methods even for a superuser. The
+secret value is shown only once, at creation. See [API access](../api-access/).
+
+## What can I see?
+
+Any authenticated user can read some overview data. Everything else needs the access shown.
+
+| Data | Who can read it |
+| --- | --- |
+| Users, teams, team members | Any authenticated user |
+| Infrastructures, scopes, job summaries | Any authenticated user |
+| Scope detail, **including stored Terraform state** | Any authenticated user |
+| Provider types, providers, templates | Infra owner, or consumer of any scope in that infrastructure |
+| Blocks and consumer/owner saved filters of a scope | Scope consumer, infra owner, or superuser |
+| Template-wide block list | Infra owner or superuser |
+| Data source detail and its files | Data source owner, or consumer of an infrastructure that uses it |
+| Team-wide data source list | Data source owner or superuser |
+| Job details | Job team member or superuser |
+
+> [!WARNING]
+> Scope grants are not a confidentiality boundary for Terraform state: any authenticated user can read
+> it. Treat state as sensitive and restrict access to the instance accordingly. Provider responses omit values
+> marked secret.
+
+A scope grant also exposes shared providers, templates, and code from referenced data sources, beyond that
+scope's own blocks.
+
+## Example
+
+The `platform` team owns an infrastructure and grants scope `development` to the `app` team.
+
+| Action | `platform` | `app` |
+| --- | :---: | :---: |
+| Manage blocks and apply plans in `development` | ✓ | ✓ |
+| Read templates and providers | ✓ | ✓ |
+| Change templates and providers | ✓ | |
+| Read blocks of `billing` (a scope granted only to another team) | ✓ | |
+
+## Notes
+
+- Saved filters organize lists and never grant access. The default **Mine** views are team-relative filters, not a
+  security restriction.
+- The validator's internal read client has its own boundaries, described in the
+  [validation client reference](../validation-api-client/).

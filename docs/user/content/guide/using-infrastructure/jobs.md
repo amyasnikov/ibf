@@ -62,7 +62,7 @@ For a failure or interrupted worker:
 4. Correct the cause and start a new operation. For apply, calculate and review a fresh diff first.
 
 Do not assume restarting a worker resumes a partially applied operation. Keep the database and scope state intact
-while recovering; the [troubleshooting guide](../../administration/troubleshooting/) covers common causes.
+while recovering.
 
 ## Deleting jobs
 
