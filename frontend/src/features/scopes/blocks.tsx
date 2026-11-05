@@ -3,8 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown,
   ArrowUp,
-  Eye,
-  EyeOff,
   Pencil,
   Plus,
   SlidersHorizontal,
@@ -32,6 +30,7 @@ import {
   toEntityPage,
 } from '../../components/entity-picker';
 import { Modal } from '../../components/modal';
+import { SecretInput } from '../../components/secret-input';
 import { Panel } from '../../components/page';
 import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import {
@@ -236,7 +235,6 @@ function FieldControl({
   schemaPath: string;
   value: unknown;
 }) {
-  const [showSecret, setShowSecret] = useState(false);
   if (field.type === 'string') {
     return field.choices?.length ? (
       <select
@@ -256,42 +254,23 @@ function FieldControl({
         ))}
       </select>
     ) : field.secret ? (
-      <div className="relative">
-        <input
-          aria-describedby={errorId}
-          aria-invalid={invalid}
-          autoComplete="new-password"
-          className="icn-input pr-11"
-          disabled={disabled}
-          id={id}
-          onChange={(event) => {
-            if (!event.target.value) setShowSecret(false);
-            onChange(event.target.value || undefined);
-          }}
-          placeholder={
-            secretEdit
-              ? secretDefined
-                ? 'Enter a new value to overwrite; leave blank to keep existing'
-                : 'Enter a value'
-              : undefined
-          }
-          type={showSecret ? 'text' : 'password'}
-          value={typeof value === 'string' ? value : ''}
-        />
-        <button
-          aria-label={showSecret ? 'Hide secret value' : 'Reveal secret value'}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={disabled}
-          onClick={() => setShowSecret((current) => !current)}
-          type="button"
-        >
-          {showSecret ? (
-            <EyeOff aria-hidden="true" className="size-4" />
-          ) : (
-            <Eye aria-hidden="true" className="size-4" />
-          )}
-        </button>
-      </div>
+      <SecretInput
+        aria-describedby={errorId}
+        aria-invalid={invalid}
+        autoComplete="new-password"
+        disabled={disabled}
+        id={id}
+        onChange={(event) => onChange(event.target.value || undefined)}
+        placeholder={
+          secretEdit
+            ? secretDefined
+              ? 'Enter a new value to overwrite; leave blank to keep existing'
+              : 'Enter a value'
+            : undefined
+        }
+        revealLabel="secret value"
+        value={typeof value === 'string' ? value : ''}
+      />
     ) : (
       <input
         aria-describedby={errorId}

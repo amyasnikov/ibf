@@ -38,6 +38,9 @@ interaction rules, and component inventory.
 - Entity editing happens inline on the detail screen after pressing a gear icon.
   Avoid separate edit screens unless the thing being edited is naturally an
   editor surface, such as a data file.
+- Passwords and secret values use masked inputs. Once an input contains text, a hold-to-reveal eye button appears
+  at its right edge and shows the entered text only while it is pressed. Saved secrets are never loaded back into
+  inputs, so the button is absent until the user types a new value.
 
 ## App Shell
 

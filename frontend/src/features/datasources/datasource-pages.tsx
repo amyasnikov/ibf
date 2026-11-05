@@ -61,6 +61,7 @@ import {
   syncDataSource,
   updateDataSource,
 } from './api';
+import { SecretInput } from '../../components/secret-input';
 
 function positiveInt(value: string | undefined, fallback = 1): number {
   const parsed = Number(value);
@@ -288,16 +289,15 @@ function DataSourceForm({
                 </label>
                 <label>
                   <span className="icn-label">Password</span>
-                  <input
+                  <SecretInput
                     autoComplete="new-password"
-                    className="icn-input"
                     name="password"
                     placeholder={
                       source
                         ? 'Leave blank to keep current password'
                         : undefined
                     }
-                    type="password"
+                    revealLabel="password"
                   />
                 </label>
               </div>

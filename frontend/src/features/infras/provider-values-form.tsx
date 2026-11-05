@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, HelpCircle, KeyRound } from 'lucide-react';
+import { HelpCircle, KeyRound } from 'lucide-react';
 import { parse, stringify } from 'yaml';
 
 import { Modal } from '../../components/modal';
+import { SecretInput } from '../../components/secret-input';
 import { RequiredMark } from './shared';
 
 export type ProviderValueSchema = {
@@ -153,8 +154,6 @@ function ScalarControl({
   secretDefined: boolean;
   value: unknown;
 }) {
-  const [showSecret, setShowSecret] = useState(false);
-
   if (mode === 'read') {
     return schema['x-secret'] ? (
       <p className="text-sm font-medium text-amber-800">
@@ -213,40 +212,35 @@ function ScalarControl({
     );
   }
 
-  const secret = schema['x-secret'] === true;
-  return (
-    <div className={secret ? 'relative' : undefined}>
-      <input
-        autoComplete={secret ? 'new-password' : undefined}
-        className={`icn-input ${secret ? 'pr-11' : ''}`}
+  if (schema['x-secret'] === true) {
+    return (
+      <SecretInput
+        autoComplete="new-password"
         id={id}
         onChange={(event) => onChange(event.target.value || undefined)}
         placeholder={
-          secret && mode === 'edit'
+          mode === 'edit'
             ? secretDefined
               ? 'Enter a new value to overwrite; leave blank to keep existing'
               : 'Enter a value'
             : undefined
         }
         required={required && mode === 'create'}
-        type={secret && !showSecret ? 'password' : 'text'}
+        revealLabel={name}
         value={typeof value === 'string' ? value : ''}
       />
-      {secret ? (
-        <button
-          aria-label={showSecret ? `Hide ${name}` : `Reveal ${name}`}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 hover:text-slate-800"
-          onClick={() => setShowSecret((current) => !current)}
-          type="button"
-        >
-          {showSecret ? (
-            <EyeOff aria-hidden="true" className="size-4" />
-          ) : (
-            <Eye aria-hidden="true" className="size-4" />
-          )}
-        </button>
-      ) : null}
-    </div>
+    );
+  }
+
+  return (
+    <input
+      className="icn-input"
+      id={id}
+      onChange={(event) => onChange(event.target.value || undefined)}
+      required={required && mode === 'create'}
+      type="text"
+      value={typeof value === 'string' ? value : ''}
+    />
   );
 }
 

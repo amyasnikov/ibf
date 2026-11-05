@@ -47,6 +47,7 @@ import {
 } from './api';
 import { InvalidAdminEntity, ReadOnlyNotice } from './admin-utils';
 import { positiveInt } from './params';
+import { SecretInput } from '../../components/secret-input';
 
 function CreateUserDialog({
   onClose,
@@ -112,14 +113,13 @@ function CreateUserDialog({
           </label>
           <label className="block">
             <span className="icn-label">Password</span>
-            <input
+            <SecretInput
               autoComplete="new-password"
-              className="icn-input"
               disabled={mutation.isPending}
               minLength={8}
               onChange={(event) => setPassword(event.target.value)}
               required
-              type="password"
+              revealLabel="password"
               value={password}
             />
           </label>
@@ -583,14 +583,13 @@ export function UserDetailPage() {
                 </label>
                 <label className="block">
                   <span className="icn-label">New password</span>
-                  <input
+                  <SecretInput
                     autoComplete="new-password"
-                    className="icn-input"
                     disabled={updateMutation.isPending}
                     minLength={8}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Leave blank to keep the current password"
-                    type="password"
+                    revealLabel="password"
                     value={password}
                   />
                 </label>

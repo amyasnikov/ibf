@@ -9,6 +9,7 @@ import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import { getSettings, settingsPayload, updateSettings } from './api';
+import { SecretInput } from '../../components/secret-input';
 
 const settingsQueryKey = ['settings'] as const;
 
@@ -151,7 +152,7 @@ export function LDAPSettingsPage() {
                   </div>
                   <label className="block">
                     <span className="icn-label">Bind password</span>
-                    <input
+                    <SecretInput
                       aria-describedby={
                         errors.bindPassword
                           ? 'ldap-bind-password-error'
@@ -163,7 +164,7 @@ export function LDAPSettingsPage() {
                       maxLength={4096}
                       name="bind_password"
                       placeholder="Leave blank to keep the current value"
-                      type="password"
+                      revealLabel="bind password"
                     />
                     <FormFieldError
                       id="ldap-bind-password-error"

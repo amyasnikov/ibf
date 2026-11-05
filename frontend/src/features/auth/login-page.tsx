@@ -8,6 +8,7 @@ import { isAuthenticationError } from '../../api/client';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { LoadingScreen } from '../../components/loading-screen';
 import { useCurrentUser } from './use-current-user';
+import { SecretInput } from '../../components/secret-input';
 
 type LocationState = {
   from?: string;
@@ -109,19 +110,19 @@ export function LoginPage() {
             </div>
             <div>
               <label
-                className="block text-sm font-medium text-slate-800"
+                className="mb-1.5 block text-sm font-medium text-slate-800"
                 htmlFor="password"
               >
                 Password
               </label>
-              <input
+              <SecretInput
                 autoComplete="current-password"
-                className="mt-1.5 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-100"
+                className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-950 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-100"
                 disabled={loginMutation.isPending}
                 id="password"
                 onChange={(event) => setPassword(event.target.value)}
                 required
-                type="password"
+                revealLabel="password"
                 value={password}
               />
             </div>

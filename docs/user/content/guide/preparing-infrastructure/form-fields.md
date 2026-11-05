@@ -257,7 +257,8 @@ variable "ctx" {
 ## Secret values
 
 Enable **Secret value** on a string field for sensitive text. In the block form, the field has a **Secret** badge
-and a masked input. The reveal button shows the text currently entered; saved secrets are not loaded back into the form.
+and a masked input. Once you type a value, an eye button
+appears; press and hold it to see the text you entered. Saved secrets are not loaded back into the form.
 
 When editing a block, leave a secret input blank to keep its existing value, or enter new text to replace it.
 For an optional secret, choose **Clear value** to remove it. Choose **Keep existing value** to undo that choice

@@ -17,6 +17,7 @@ import {
 import { StatusBadge } from '../../components/status-badge';
 import { useCurrentUser } from '../auth/use-current-user';
 import { updateProfile } from './api';
+import { SecretInput } from '../../components/secret-input';
 
 export function ProfilePage() {
   const queryClient = useQueryClient();
@@ -179,32 +180,31 @@ export function ProfilePage() {
                   <span className="relative block">
                     <KeyRound
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-2.5 size-4 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-2.5 z-10 size-4 text-slate-400"
                     />
-                    <input
+                    <SecretInput
                       autoComplete="new-password"
                       className="icn-input pl-9"
                       disabled={updateMutation.isPending}
                       minLength={8}
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder="At least 8 characters"
-                      type="password"
+                      revealLabel="new password"
                       value={password}
                     />
                   </span>
                 </label>
                 <label className="block">
                   <span className="icn-label">Confirm new password</span>
-                  <input
+                  <SecretInput
                     autoComplete="new-password"
-                    className="icn-input"
                     disabled={updateMutation.isPending}
                     minLength={8}
                     onChange={(event) =>
                       setPasswordConfirmation(event.target.value)
                     }
                     placeholder="Repeat the new password"
-                    type="password"
+                    revealLabel="password confirmation"
                     value={passwordConfirmation}
                   />
                 </label>
