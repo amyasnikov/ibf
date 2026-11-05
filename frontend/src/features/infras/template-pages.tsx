@@ -18,7 +18,6 @@ import {
   EntityPicker,
   toEntityPage,
 } from '../../components/entity-picker';
-import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
 import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
@@ -28,7 +27,6 @@ import {
   ServerTable,
 } from '../../components/server-table';
 import { StructuredEditor } from '../../components/structured-editor';
-import { StatusBadge } from '../../components/status-badge';
 import {
   createBlockTemplate,
   getDataSource,
@@ -39,7 +37,6 @@ import {
   listBlockTemplates,
   listDataFiles,
   listTeamDataSourceOptions,
-  listTemplateBlocks,
   updateBlockTemplate,
   type BlockTemplateUpdate,
 } from './api';
@@ -51,6 +48,7 @@ import {
   RouteLoading,
 } from './shared';
 import { useIsInfraOwner, useListParams } from './hooks';
+import { BLOCK_TEMPLATE_CHILD_TABS } from './template-blocks-page';
 import { TemplateIaCSourceLink } from './template-iac-source-link';
 import { TemplateFieldEditor } from './template-field-editor';
 import { BlockTemplateReadOnlyContent } from './template-summary';
@@ -640,7 +638,6 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [message, setMessage] = useState<string>();
-  const listState = useListParams('name');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const infra = useQuery({
@@ -649,17 +646,6 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
-  const blocks = useQuery({
-    queryKey: infraKeys.templateBlocks(
-      infraId,
-      template.id ?? 0,
-      listState.params,
-    ),
-    queryFn: () =>
-      listTemplateBlocks(infraId, template.id ?? 0, listState.params),
-    enabled: infraId > 0 && Boolean(template.id),
-    retry: false,
-  });
   const update = useMutation({
     mutationFn: (payload: BlockTemplateUpdate) =>
       updateBlockTemplate(template.id ?? 0, payload),
@@ -736,6 +722,7 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
       />
       <EntityChangelogTabs
         base={`/block-templates/${template.id}`}
+        childTabs={BLOCK_TEMPLATE_CHILD_TABS}
         entityLabel="Block Template"
         owner={owner}
       />
@@ -773,90 +760,8 @@ function BlockTemplateDetailLoaded({ template }: { template: BlockTemplate }) {
             template={template}
           />
         )}
-        <Panel title="Blocks using this template">
-          {blocks.isPending ? (
-            <p className="p-5 text-sm text-slate-600" role="status">
-              Loading blocks…
-            </p>
-          ) : null}
-          {blocks.error ? (
-            <div className="p-5">
-              <ApiErrorBanner
-                error={blocks.error}
-                onRetry={() => void blocks.refetch()}
-              />
-            </div>
-          ) : null}
-          {blocks.data ? (
-            <>
-              <SearchForm
-                onSearch={listState.setSearch}
-                placeholder="Search blocks"
-                value={listState.params.q}
-              />
-              <ServerTable
-                columns={[
-                  {
-                    key: 'name',
-                    label: 'Name',
-                    sortKey: 'name',
-                    render: (block) => (
-                      <EntityRefLink
-                        entity="block"
-                        item={block}
-                        scopeId={block.scope?.id}
-                      />
-                    ),
-                  },
-                  {
-                    key: 'scope',
-                    label: 'Scope',
-                    render: (block) =>
-                      block.scope?.id ? (
-                        <Link
-                          className="icn-link"
-                          to={`/scopes/${block.scope.id}/blocks`}
-                        >
-                          {displayName(block.scope.name)}
-                        </Link>
-                      ) : (
-                        '—'
-                      ),
-                  },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (block) => block.status ?? '—',
-                  },
-                  {
-                    key: 'owner_managed',
-                    label: 'Owner managed',
-                    render: (block) => (
-                      <StatusBadge
-                        tone={block.owner_managed ? 'info' : 'neutral'}
-                      >
-                        {block.owner_managed ? 'Yes' : 'No'}
-                      </StatusBadge>
-                    ),
-                  },
-                ]}
-                emptyTitle="No blocks use this template"
-                items={blocks.data.items ?? []}
-                onSort={listState.setSort}
-                rowKey={(block) => block.id ?? block.name ?? ''}
-                sort={listState.params.sort}
-              />
-              <Pagination
-                lastPage={Boolean(blocks.data.last_page)}
-                onPage={listState.setPage}
-                page={listState.params.page}
-                total={blocks.data.total}
-              />
-            </>
-          ) : null}
-        </Panel>
         <DeletePreviewDialog
-          invalidate={[[...infraKeys.templates(infraId, listState.params)]]}
+          invalidate={[['infras', infraId, 'block-templates']]}
           onClose={() => setDeleteOpen(false)}
           onDeleted={() => navigate(`/infras/${infraId}/block-templates`)}
           open={deleteOpen}

@@ -11,6 +11,7 @@ import {
   ProviderChangelogPage,
   ProviderTypeChangelogPage,
 } from './changelog-pages';
+import { BlockTemplateBlocksPage } from './template-blocks-page';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -33,6 +34,15 @@ beforeEach(() => {
   fetchMock = vi.fn((path: string) => {
     if (path.includes('/auditentries')) {
       return Promise.resolve(Response.json({ items: [], total: 0 }));
+    }
+    if (path.startsWith('/api/infras/3/blocks')) {
+      return Promise.resolve(
+        Response.json({
+          items: [{ id: 8, name: 'db-main', scope: { id: 2, name: 'prod' } }],
+          total: 1,
+          last_page: true,
+        }),
+      );
     }
     if (path === '/api/infras/3') {
       return Promise.resolve(Response.json({ id: 3, team: { id: 1 } }));
@@ -57,6 +67,10 @@ async function render(path: string) {
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
+            <Route
+              element={<BlockTemplateBlocksPage />}
+              path="/block-templates/:blockTemplateId/blocks"
+            />
             <Route
               element={<BlockTemplateChangelogPage />}
               path="/block-templates/:blockTemplateId/changelog"
@@ -121,4 +135,21 @@ it('hides the changelog from users outside the owner team', async () => {
     expect.stringContaining('/auditentries'),
     expect.anything(),
   );
+});
+
+it('lists blocks using a block template in its Blocks tab', async () => {
+  await render('/block-templates/5/blocks');
+  await vi.waitFor(() => expect(container.textContent).toContain('db-main'));
+  expect(fetchMock).toHaveBeenCalledWith(
+    expect.stringMatching(/^\/api\/infras\/3\/blocks\?.*block_template=5/),
+    expect.anything(),
+  );
+  const tabs = Array.from(
+    container.querySelectorAll('nav[aria-label="Block Template sections"] a'),
+  ).map((tab) => [tab.textContent, tab.getAttribute('aria-current')]);
+  expect(tabs).toEqual([
+    ['Block Template', null],
+    ['Blocks', 'page'],
+    ['Changelog', null],
+  ]);
 });

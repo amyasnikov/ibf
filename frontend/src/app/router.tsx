@@ -18,6 +18,7 @@ import {
   DataSourceListPage,
 } from '../features/datasources';
 import {
+  BlockTemplateBlocksPage,
   BlockTemplateChangelogPage,
   BlockTemplateDetailPage,
   InfraBlockTemplatesPage,
@@ -108,6 +109,10 @@ export const router = createBrowserRouter([
         element: <ProviderTypeDetailPage />,
       },
       { path: 'providers/:providerId', element: <ProviderDetailPage /> },
+      {
+        path: 'block-templates/:blockTemplateId/blocks',
+        element: <BlockTemplateBlocksPage />,
+      },
       {
         path: 'block-templates/:blockTemplateId/changelog',
         element: <BlockTemplateChangelogPage />,

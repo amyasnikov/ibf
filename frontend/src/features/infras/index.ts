@@ -11,6 +11,7 @@ export {
   InfraSettingsPage,
   InfraScopesPage,
 } from './infra-pages';
+export { BlockTemplateBlocksPage } from './template-blocks-page';
 export {
   BlockTemplateDetailPage,
   InfraBlockTemplatesPage,

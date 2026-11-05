@@ -157,6 +157,7 @@ stable and implementation-ready.
 | `/provider-types/:id/changelog` | Provider type audit entries |
 | `/providers/:id/changelog` | Provider audit entries |
 | `/block-templates/:blockTemplateId` | Block template detail |
+| `/block-templates/:blockTemplateId/blocks` | Blocks using a block template |
 | `/provider-types/:providerTypeId` | Provider type detail |
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
@@ -614,13 +615,17 @@ API:
 - `PATCH /api/blocktemplates/:id`
 - `GET /api/infras/:id/blocks?block_template=:blockTemplateId`
 
-Sections:
+Tabs: Block Template, Blocks, and Changelog (see Infra Entity Changelogs).
+
+The Block Template tab shows:
 
 - Summary
 - Form fields
 - IaC module
 - Validator
-- Blocks using this template
+
+The Blocks tab (`/block-templates/:blockTemplateId/blocks`) lists blocks using this template with search, sorting,
+and pagination in the URL. Edit and Delete actions appear only on the Block Template tab.
 
 Visual form editing:
 
@@ -996,8 +1001,8 @@ API: `GET /api/scopes/:id/auditentries`
 
 ### Infra Entity Changelogs
 
-Block template, provider type, and provider detail pages have two tabs: the entity (named after it, for example
-"Provider") and Changelog.
+Block template, provider type, and provider detail pages have tabs for the entity (named after it, for example
+"Provider") and Changelog. Block templates also have a Blocks tab between them.
 
 Routes: `/block-templates/:id/changelog`, `/provider-types/:id/changelog`, `/providers/:id/changelog`.
 
