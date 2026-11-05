@@ -105,6 +105,7 @@ function DataSourceForm({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [type, setType] = useState(source?.type ?? 'local');
   const values = record(source?.type_values);
   const teamPicker: EntityPickerProps = useRemoteTeams
@@ -151,15 +152,15 @@ function DataSourceForm({
           name,
           type_values: typeValues,
         });
-        return;
+        return undefined;
       }
-      await createDataSource(teamId, {
+      return createDataSource(teamId, {
         name,
         type: nextType,
         type_values: typeValues,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: dataSourceKeys.all });
       if (source?.id) {
         await queryClient.invalidateQueries({
@@ -167,6 +168,7 @@ function DataSourceForm({
         });
       }
       onClose();
+      if (created?.id) navigate(`/datasources/${created.id}/files`);
     },
   });
 

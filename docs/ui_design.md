@@ -741,6 +741,8 @@ Create/edit fields:
 - For local: no type values
 - For git: URL, branch, username, password, include patterns
 
+After create, navigate to the new data source's files page. Edit stays on the list.
+
 Git validation expectations:
 
 - URL starts with `http://` or `https://`.
