@@ -311,7 +311,7 @@ func (a *TerraformAdapter) plan(
 	return portsiac.Diff{
 		Format:      portsiac.DiffFormatTFPlan,
 		HasDiff:     hasDiff,
-		Text:        hideOutputChanges(text),
+		Text:        hideOutputChanges(text, plan),
 		Digest:      digest,
 		DirtyBlocks: dirtyBlockIDs(scope, plan),
 	}, planPath, plan, nil

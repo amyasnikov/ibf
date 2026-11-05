@@ -156,8 +156,10 @@ func blockOutputName(blockID int64) string {
 	return blockOutputPrefix + strconv.FormatInt(blockID, 10)
 }
 
-// hideOutputChanges replaces the plan text section listing generated root outputs with a short note.
-func hideOutputChanges(text string) string {
+// hideOutputChanges replaces the plan text section listing generated root outputs with a short note, or drops
+// the section when no block output value actually changes, e.g. a block whose module declares no outputs
+// being added or removed.
+func hideOutputChanges(text string, plan *tfjson.Plan) string {
 	lines := strings.SplitAfter(text, "\n")
 	start := slices.IndexFunc(lines, func(line string) bool {
 		return strings.TrimSpace(line) == outputChangesHeader
@@ -170,11 +172,50 @@ func hideOutputChanges(text string) string {
 	for end < len(lines) && (strings.TrimSpace(lines[end]) == "" || strings.ContainsRune(" \t", rune(lines[end][0]))) {
 		end++
 	}
+	if !hasOutputValueChanges(plan) {
+		head := strings.Join(lines[:start], "")
+		if end == len(lines) {
+			head = strings.TrimRight(head, "\n") + "\n"
+		}
+		return head + strings.Join(lines[end:], "")
+	}
 	section := outputChangesHeader + "\n" + outputChangesNote + "\n"
 	if end < len(lines) {
 		section += "\n"
 	}
 	return strings.Join(lines[:start], "") + section + strings.Join(lines[end:], "")
+}
+
+// hasOutputValueChanges reports whether any root output changes between non-empty or unknown values. Root outputs
+// re-export whole modules, so a module without outputs only moves between null and an empty object.
+func hasOutputValueChanges(plan *tfjson.Plan) bool {
+	if plan == nil {
+		return true
+	}
+	for _, change := range plan.OutputChanges {
+		if change == nil || change.Actions.NoOp() {
+			continue
+		}
+		if !isEmptyOutputValue(change.Before) || !isEmptyOutputValue(change.After) ||
+			!isEmptyOutputValue(change.AfterUnknown) {
+			return true
+		}
+	}
+	return false
+}
+
+// isEmptyOutputValue reports whether a plan output value, or its unknown marker, carries no data.
+func isEmptyOutputValue(value any) bool {
+	switch v := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return !v
+	case map[string]any:
+		return len(v) == 0
+	default:
+		return false
+	}
 }
 
 // blockOutputs converts root outputs read after apply into the outputs of the applied blocks,
