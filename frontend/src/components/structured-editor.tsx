@@ -117,6 +117,7 @@ export function CodeEditor({
   disabled = false,
   javascriptMode = false,
   minHeight = '360px',
+  readOnlyMaxHeight = '70vh',
   hint,
   editorClassName,
 }: {
@@ -126,6 +127,8 @@ export function CodeEditor({
   disabled?: boolean;
   javascriptMode?: boolean;
   minHeight?: string;
+  /** Read-only editors grow with their content up to this height, then scroll. */
+  readOnlyMaxHeight?: string;
   hint?: ReactNode;
   editorClassName?: string;
 }) {
@@ -147,7 +150,7 @@ export function CodeEditor({
           basicSetup={{ lineNumbers: !disabled, foldGutter: !disabled }}
           editable={!disabled}
           extensions={javascriptMode ? [javascript()] : []}
-          height={disabled ? minHeight : undefined}
+          maxHeight={disabled ? readOnlyMaxHeight : undefined}
           minHeight={minHeight}
           onChange={onChange}
           value={value}
