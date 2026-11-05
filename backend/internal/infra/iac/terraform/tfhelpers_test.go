@@ -181,32 +181,72 @@ func TestHideOutputChanges(t *testing.T) {
 	t.Parallel()
 
 	note := "Changes to Outputs:\n  Block outputs will be updated.\n"
+	outputChanges := func(changes ...*tfjson.Change) *tfjson.Plan {
+		plan := &tfjson.Plan{OutputChanges: map[string]*tfjson.Change{}}
+		for i, change := range changes {
+			plan.OutputChanges[blockOutputName(int64(i+1))] = change
+		}
+		return plan
+	}
+	create := tfjson.Actions{tfjson.ActionCreate}
+	update := tfjson.Actions{tfjson.ActionUpdate}
+	remove := tfjson.Actions{tfjson.ActionDelete}
+	changed := outputChanges(
+		&tfjson.Change{Actions: update, Before: map[string]any{"id": "a"}, After: map[string]any{}},
+	)
+	empty := outputChanges(
+		&tfjson.Change{Actions: create, After: map[string]any{}, AfterUnknown: false},
+		&tfjson.Change{Actions: remove, Before: map[string]any{}},
+	)
 	tests := map[string]struct {
 		text string
+		plan *tfjson.Plan
 		want string
 	}{
 		"middle": {
 			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n  ~ b_2 = (sensitive value)\n\n" +
 				"You can apply this plan.\n",
+			plan: changed,
 			want: "Plan: 1 to add.\n\n" + note + "\nYou can apply this plan.\n",
 		},
 		"end": {
 			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n",
+			plan: changed,
 			want: "Plan: 1 to add.\n\n" + note,
 		},
 		"multi-line value": {
 			text: "Changes to Outputs:\n  ~ b_1 = {\n      - id = \"a\"\n    }\n\nDone.\n",
+			plan: changed,
 			want: note + "\nDone.\n",
+		},
+		"unknown value": {
+			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n",
+			plan: outputChanges(&tfjson.Change{
+				Actions: create, After: map[string]any{}, AfterUnknown: map[string]any{"id": true},
+			}),
+			want: "Plan: 1 to add.\n\n" + note,
+		},
+		"empty values in middle": {
+			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n  - b_2 = (sensitive value)\n\n" +
+				"You can apply this plan.\n",
+			plan: empty,
+			want: "Plan: 1 to add.\n\nYou can apply this plan.\n",
+		},
+		"empty values at end": {
+			text: "Plan: 1 to add.\n\nChanges to Outputs:\n  + b_1 = (sensitive value)\n",
+			plan: empty,
+			want: "Plan: 1 to add.\n",
 		},
 		"missing": {
 			text: "No changes. Your infrastructure matches the configuration.\n",
+			plan: changed,
 			want: "No changes. Your infrastructure matches the configuration.\n",
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, hideOutputChanges(tt.text))
+			assert.Equal(t, tt.want, hideOutputChanges(tt.text, tt.plan))
 		})
 	}
 }
