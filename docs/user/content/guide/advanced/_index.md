@@ -15,4 +15,5 @@ and permission pages are for anyone integrating Infrabuf with other tools or che
 - [Multiple providers](multiple-providers/): give one block several provider configurations.
 - [Block dependencies](block-dependencies/): pass one block's output into another block.
 - [API access and tokens](api-access/): automate Infrabuf and follow long-running jobs.
+- [MCP for AI agents](mcp/): configure an MCP client and discover operations safely.
 - [Permissions](permissions/): who can change what, and what signed-in users can read.

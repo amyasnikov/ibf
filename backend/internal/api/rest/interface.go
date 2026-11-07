@@ -106,7 +106,12 @@ type expectedError interface {
 	Summary() string
 }
 
+type BearerAuthenticator interface {
+	AuthenticateToken(ctx context.Context, token string) (user.User, error)
+}
+
 type authService interface {
+	BearerAuthenticator
 	Login(ctx context.Context, request auth.LoginRequest) (string, auth.LoginResponse, error)
 	AuthenticateSession(ctx context.Context, sessionID string) (user.User, error)
 	AuthenticateToken(ctx context.Context, token string) (user.User, error)

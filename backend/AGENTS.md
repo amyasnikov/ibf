@@ -16,6 +16,8 @@ patterns over new abstractions.
 - `internal/domain`: domain entities, validation, and domain/meta errors.
 - `internal/service`: use cases, DTOs, authorization checks, and UoW-facing orchestration.
 - `internal/api/rest`: Gin controllers, request parsing, route registration, and HTTP error mapping.
+- `internal/api/mcp`: Streamable HTTP MCP server, operation catalog, discovery tools, guides, and service adapters
+  using the official `modelcontextprotocol/go-sdk`.
 - `internal/infra`: adapters for Postgres repositories, River workers, and IaC tooling.
 - `internal/entrypoints`: dependency wiring for API, workers, migrations, and CLI entrypoints.
 - `migrations`: Goose migrations, including SQL migrations and Go-backed River migrations.

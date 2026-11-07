@@ -1,7 +1,7 @@
 package rest
 
 import (
-	"fmt"
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 const sessionCookieName = "session_id"
@@ -31,22 +32,44 @@ func AuthMiddleware(authSvc authService) gin.HandlerFunc {
 }
 
 func authenticateRequest(c *gin.Context, authSvc authService) (user.User, error) {
-	if headers, present := c.Request.Header["Authorization"]; present {
-		if len(headers) != 1 {
-			return user.User{}, meta.NewAuthenticationError("invalid authorization header")
+	if _, present := c.Request.Header["Authorization"]; present {
+		return AuthenticateBearer(c.Request.Context(), c.Request.Header["Authorization"], authSvc)
+	}
+	sessionID, err := c.Cookie(sessionCookieName)
+	if err != nil || sessionID == "" {
+		return user.User{}, meta.NewAuthenticationError("authentication required")
+	}
+	return authSvc.AuthenticateSession(c.Request.Context(), sessionID)
+}
+
+func AuthenticateBearer(
+	ctx context.Context,
+	headers []string,
+	authSvc BearerAuthenticator,
+) (user.User, error) {
+	if len(headers) == 0 {
+		return user.User{}, meta.NewAuthenticationError("authentication required")
+	}
+	if len(headers) != 1 {
+		return user.User{}, meta.NewAuthenticationError("invalid authorization header")
+	}
+	parts := strings.Fields(headers[0])
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return user.User{}, meta.NewAuthenticationError("invalid authorization header")
+	}
+	return authSvc.AuthenticateToken(ctx, parts[1])
+}
+
+func BearerAuthMiddleware(authSvc BearerAuthenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		u, err := AuthenticateBearer(c.Request.Context(), c.Request.Header["Authorization"], authSvc)
+		if err != nil {
+			apiErr := NewApiError(err)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
+			return
 		}
-		parts := strings.Fields(headers[0])
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			return user.User{}, meta.NewAuthenticationError("invalid authorization header")
-		}
-		return authSvc.AuthenticateToken(c.Request.Context(), parts[1])
-	} else {
-		var sessionID string
-		sessionID, err := c.Cookie(sessionCookieName)
-		if err != nil || sessionID == "" {
-			return user.User{}, meta.NewAuthenticationError("authentication required")
-		}
-		return authSvc.AuthenticateSession(c.Request.Context(), sessionID)
+		c.Request = c.Request.WithContext(user.ContextWithUser(c.Request.Context(), u))
+		c.Next()
 	}
 }
 
@@ -70,12 +93,16 @@ func RequireTokenGrant(grant user.Grant) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
-		if !ok || !mutatingMethods.Contains(c.Request.Method) || caller.Allows(grant) {
+		if !ok || !mutatingMethods.Contains(c.Request.Method) {
 			c.Next()
 			return
 		}
-		err := NewApiError(meta.NewAuthorizationError(fmt.Sprintf("API token does not allow %s operations", grant)))
-		c.AbortWithStatusJSON(err.Code, err)
+		if err := authz.RequireTokenGrant(caller, grant); err != nil {
+			apiErr := NewApiError(err)
+			c.AbortWithStatusJSON(apiErr.Code, apiErr)
+			return
+		}
+		c.Next()
 	}
 }
 

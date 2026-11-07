@@ -169,7 +169,8 @@ Job
 
 ## architecture
 
-- web backend - golang
+- web backend - golang, with Gin REST controllers and an MCP adapter that invokes the same service instances
+- MCP transport - Streamable HTTP at `/mcp`, implemented with the official `modelcontextprotocol/go-sdk`
 - background worker - golang
 - database - postgres
 - task queue - postgres
