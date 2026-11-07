@@ -22,10 +22,12 @@ Read permission rules implemented in the code:
 
 All entity REST routes are protected by authentication middleware unless auth is disabled. The rules below describe the additional read authorization checks after authentication.
 
-- API tokens: creation accepts session or bearer authentication and creates a token for the caller.
+- API tokens: creation requires session authentication and creates a token for the caller.
   Owners can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
-  Bearer authentication inherits the owner's current permissions. Tokens created with `read_only=true` reject
-  protected `POST`, `PATCH`, `PUT`, and `DELETE` requests, including for superusers.
+  Bearer authentication inherits the owner's current read permissions. Mutating requests also need a token grant,
+  including for superusers: `allow_apply` for planned applies, `allow_workflows` for other manually started
+  workflows and job cancellation, and `allow_write` for everything else. Bearer requests can never create tokens or
+  change passwords, and creating users needs a token with all three grants.
   Session authentication is unaffected. Token secrets are returned only at creation.
 
 - Users: list and get-by-id are available to any authenticated user.

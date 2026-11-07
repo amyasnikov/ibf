@@ -139,10 +139,10 @@ func (ctrl *SavedFilterController) delete(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *SavedFilterController) Register(r gin.IRouter) {
-	ctrl.listByScope(r)
-	ctrl.getByID(r)
-	ctrl.create(r)
-	ctrl.update(r)
-	ctrl.delete(r)
+func (ctrl *SavedFilterController) Register(r ProtectedRoutes) {
+	ctrl.listByScope(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.create(r.Default)
+	ctrl.update(r.Default)
+	ctrl.delete(r.Default)
 }

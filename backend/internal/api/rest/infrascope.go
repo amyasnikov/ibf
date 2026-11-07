@@ -281,15 +281,15 @@ func (ctrl *InfraScopeController) doImport(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *InfraScopeController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.getByID(r)
-	ctrl.create(r)
-	ctrl.update(r)
-	ctrl.delete(r)
-	ctrl.deletePreview(r)
-	ctrl.calcDiff(r)
-	ctrl.applyPlanned(r)
-	ctrl.calcImport(r)
-	ctrl.doImport(r)
+func (ctrl *InfraScopeController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.create(r.Default)
+	ctrl.update(r.Default)
+	ctrl.delete(r.Default)
+	ctrl.deletePreview(r.Default)
+	ctrl.calcDiff(r.Workflows)
+	ctrl.applyPlanned(r.Apply)
+	ctrl.calcImport(r.Workflows)
+	ctrl.doImport(r.Workflows)
 }

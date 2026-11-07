@@ -122,3 +122,27 @@ func TestUserCheckPassword(t *testing.T) {
 	assert.False(t, u.CheckPassword("wrongpassword"))
 	assert.False(t, u.CheckPassword(""))
 }
+
+func TestUserTokenRestrictions(t *testing.T) {
+	writeOnly := TokenGrants{Write: true}
+	full := TokenGrants{Write: true, Workflows: true, Apply: true}
+	for _, tc := range []struct {
+		name        string
+		user        User
+		tokenAuth   bool
+		allowsApply bool
+		limited     bool
+	}{
+		{name: "internal caller", user: User{TokenGrants: writeOnly}, allowsApply: true},
+		{name: "session", user: User{AuthMethod: AuthMethodSession}, allowsApply: true},
+		{name: "limited token", user: User{AuthMethod: AuthMethodToken, TokenGrants: writeOnly}, tokenAuth: true, limited: true},
+		{name: "full token", user: User{AuthMethod: AuthMethodToken, TokenGrants: full}, tokenAuth: true, allowsApply: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.tokenAuth, tc.user.IsTokenAuth())
+			assert.True(t, tc.user.Allows(GrantWrite))
+			assert.Equal(t, tc.allowsApply, tc.user.Allows(GrantApply))
+			assert.Equal(t, tc.limited, tc.user.HasLimitedToken())
+		})
+	}
+}

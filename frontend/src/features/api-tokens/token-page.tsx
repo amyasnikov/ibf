@@ -23,6 +23,12 @@ import { UserPicker } from '../admin/user-picker';
 import { useCurrentUser } from '../auth/use-current-user';
 import { ExpiryPicker } from './expiry-picker';
 import {
+  NO_GRANT_FILTERS,
+  TOKEN_GRANTS,
+  grantFiltersFromParams,
+  grantQuery,
+} from './grants';
+import {
   createToken,
   getToken,
   listTokens,
@@ -30,6 +36,20 @@ import {
   type ApiToken,
   type TokenCreate,
 } from './api';
+
+function TokenGrantBadges({ token }: { token: ApiToken }) {
+  const granted = TOKEN_GRANTS.filter((grant) => token[grant.key]);
+  if (granted.length === 0) return <StatusBadge>Read only</StatusBadge>;
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {granted.map((grant) => (
+        <StatusBadge key={grant.key} tone={grant.tone}>
+          {grant.label}
+        </StatusBadge>
+      ))}
+    </span>
+  );
+}
 
 function CreateTokenDialog({
   admin,
@@ -67,7 +87,9 @@ function CreateTokenDialog({
     mutation.mutate({
       name: String(form.get('name')).trim(),
       expires_at: expiry || null,
-      read_only: form.has('read_only'),
+      allow_write: form.has('allow_write'),
+      allow_workflows: form.has('allow_workflows'),
+      allow_apply: form.has('allow_apply'),
       ...(admin ? { user_id: owner } : {}),
     });
   }
@@ -152,14 +174,40 @@ function CreateTokenDialog({
                 message={getApiFieldError(mutation.error, 'expires_at')}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-800">
-              <input
-                className="size-4 rounded border-slate-300"
-                name="read_only"
-                type="checkbox"
-              />
-              Read only
-            </label>
+            <fieldset className="space-y-3 rounded-md border border-slate-200 p-4">
+              <legend className="px-1 text-sm font-semibold text-slate-900">
+                Permissions
+              </legend>
+              <p className="text-sm text-slate-600">
+                Tokens can always read what their user can read. They can never
+                create API tokens or change passwords.
+              </p>
+              {TOKEN_GRANTS.map((grant) => (
+                <div className="flex items-start gap-2" key={grant.key}>
+                  <input
+                    aria-describedby={`token-${grant.key}-hint`}
+                    className="mt-0.5 size-4 rounded border-slate-300"
+                    id={`token-${grant.key}`}
+                    name={grant.key}
+                    type="checkbox"
+                  />
+                  <div>
+                    <label
+                      className="text-sm font-medium text-slate-800"
+                      htmlFor={`token-${grant.key}`}
+                    >
+                      {grant.label}
+                    </label>
+                    <p
+                      className="text-sm text-slate-600"
+                      id={`token-${grant.key}-hint`}
+                    >
+                      {grant.description}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </fieldset>
             {admin ? (
               <div>
                 <span className="icn-label">
@@ -225,7 +273,10 @@ function TokenDetails({ id, onClose }: { id: string; onClose: () => void }) {
           items={[
             { label: 'ID', value: token.data.id },
             { label: 'Name', value: token.data.name },
-            { label: 'Read only', value: token.data.read_only ? 'Yes' : 'No' },
+            {
+              label: 'Permissions',
+              value: <TokenGrantBadges token={token.data} />,
+            },
             {
               label: 'User',
               value: token.data.user?.name || `#${token.data.user?.id}`,
@@ -294,7 +345,7 @@ function TokenManagement({
     : '-created_at';
   const q = params.get('q') ?? '';
   const name = params.get('name') ?? '';
-  const readOnly = params.get('read_only') ?? '';
+  const grantFilters = grantFiltersFromParams(params);
   const owner = admin
     ? positiveInt(params.get('user'), 0) || undefined
     : undefined;
@@ -309,7 +360,7 @@ function TokenManagement({
           q,
           name,
           user: owner,
-          read_only: readOnly === '' ? undefined : readOnly === 'true',
+          ...grantQuery(grantFilters),
         },
         admin,
         signal,
@@ -357,13 +408,9 @@ function TokenManagement({
         ]
       : []),
     {
-      key: 'read_only',
-      label: 'Read only',
-      render: (token) => (
-        <StatusBadge tone={token.read_only ? 'info' : 'neutral'}>
-          {token.read_only ? 'Yes' : 'No'}
-        </StatusBadge>
-      ),
+      key: 'permissions',
+      label: 'Permissions',
+      render: (token) => <TokenGrantBadges token={token} />,
     },
     {
       key: 'created',
@@ -499,11 +546,11 @@ function TokenManagement({
       {filtering ? (
         <FilterDialog
           title="Filter API tokens"
-          initial={{ name, owner, readOnly }}
+          initial={{ name, owner, ...grantFilters }}
           empty={{
             name: '',
             owner: undefined as number | undefined,
-            readOnly: '',
+            ...NO_GRANT_FILTERS,
           }}
           fields={(draft, setDraft) => (
             <>
@@ -517,20 +564,23 @@ function TokenManagement({
                   }
                 />
               </label>
-              <label className="block">
-                <span className="icn-label">Read only</span>
-                <select
-                  className="icn-input"
-                  value={draft.readOnly}
-                  onChange={(event) =>
-                    setDraft({ ...draft, readOnly: event.target.value })
-                  }
-                >
-                  <option value="">All</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              </label>
+              {TOKEN_GRANTS.map((grant) => (
+                <label className="block" key={grant.key}>
+                  <span className="icn-label">{grant.label}</span>
+                  <select
+                    className="icn-input"
+                    name={grant.key}
+                    value={draft[grant.key]}
+                    onChange={(event) =>
+                      setDraft({ ...draft, [grant.key]: event.target.value })
+                    }
+                  >
+                    <option value="">All</option>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
+              ))}
               {admin ? (
                 <div>
                   <span className="icn-label">User</span>
@@ -542,11 +592,11 @@ function TokenManagement({
               ) : null}
             </>
           )}
-          onApply={(draft) => {
+          onApply={({ name, owner, ...grants }) => {
             update({
-              name: draft.name,
-              read_only: draft.readOnly,
-              user: admin ? draft.owner : undefined,
+              name,
+              ...grants,
+              user: admin ? owner : undefined,
               page: 1,
             });
             setFiltering(false);

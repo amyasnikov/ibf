@@ -250,14 +250,14 @@ func (ctrl *TeamController) removeMembers(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *TeamController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.getByID(r)
-	ctrl.create(r)
-	ctrl.update(r)
-	ctrl.delete(r)
-	ctrl.deletePreview(r)
-	ctrl.listMembers(r)
-	ctrl.addMembers(r)
-	ctrl.removeMembers(r)
+func (ctrl *TeamController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.create(r.Default)
+	ctrl.update(r.Default)
+	ctrl.delete(r.Default)
+	ctrl.deletePreview(r.Default)
+	ctrl.listMembers(r.Default)
+	ctrl.addMembers(r.Default)
+	ctrl.removeMembers(r.Default)
 }

@@ -407,3 +407,80 @@ func TestUserService_DeletePropagatesError(t *testing.T) {
 	err := svc.Delete(ctx, caller, 1)
 	assert.ErrorContains(t, err, "delete failed")
 }
+
+func TestUserService_CreateWithApiToken(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		name    string
+		grants  user.TokenGrants
+		wantErr bool
+	}{
+		{name: "limited token", grants: user.TokenGrants{Write: true, Workflows: true}, wantErr: true},
+		{name: "full token", grants: user.TokenGrants{Write: true, Workflows: true, Apply: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			created := false
+			userRepo := fakeUserRepo{
+				createFunc: func(ctx context.Context, u user.User) (meta.WithMeta[user.User], error) {
+					created = true
+					u.ID = 42
+					return meta.NewMeta(u, now, now), nil
+				},
+			}
+			uow := fakeUserUoW{userRepo: userRepo}
+			svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
+			caller := user.User{ID: 1, IsSuperuser: true, AuthMethod: user.AuthMethodToken, TokenGrants: tc.grants}
+
+			_, err := svc.Create(context.Background(), caller, UserCreateRequest{
+				Username: "bob",
+				Email:    "bob@example.com",
+				Password: "securepassword",
+			})
+			if tc.wantErr {
+				assert.ErrorContains(t, err, "requires an API token with all grants")
+				assert.False(t, created)
+				return
+			}
+			assert.NoError(t, err)
+			assert.True(t, created)
+		})
+	}
+}
+
+func TestUserService_UpdateWithApiToken(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	u := newTestUser()
+	var updatedFields []repository.UserField
+	userRepo := fakeUserRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[user.User], error) {
+			return meta.NewMeta(u, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, u user.User, fields ...repository.UserField) error {
+			updatedFields = fields
+			return nil
+		},
+	}
+	uow := fakeUserUoW{userRepo: userRepo}
+	svc := NewUserService(fakeWithUserUoW(uow, nil), fakeWithUserUoW(uow, nil), authz.NewAuthorizer(false))
+	caller := user.User{
+		ID:          1,
+		IsSuperuser: true,
+		AuthMethod:  user.AuthMethodToken,
+		TokenGrants: user.TokenGrants{Write: true, Workflows: true, Apply: true},
+	}
+
+	newPassword := "newsecurepassword"
+	err := svc.Update(ctx, caller, 1, UserUpdateRequest{Password: &newPassword})
+	assert.ErrorContains(t, err, "passwords cannot be changed with API token authentication")
+	assert.Nil(t, updatedFields)
+
+	newEmail := "newalice@example.com"
+	err = svc.Update(ctx, caller, 1, UserUpdateRequest{Email: &newEmail})
+	assert.NoError(t, err)
+	assert.Equal(t, []repository.UserField{repository.UserFieldEmail}, updatedFields)
+}

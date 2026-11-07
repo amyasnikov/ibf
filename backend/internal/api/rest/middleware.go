@@ -1,6 +1,8 @@
 package rest
 
 import (
+	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -62,20 +64,18 @@ func MockAuthMiddleware() gin.HandlerFunc {
 	}
 }
 
-func ReadOnlyMiddleware() gin.HandlerFunc {
-	rwMethods := mapset.NewSet("POST", "PATCH", "PUT", "DELETE")
+// RequireTokenGrant rejects mutating requests whose API token lacks the grant. Safe methods always pass.
+func RequireTokenGrant(grant user.Grant) gin.HandlerFunc {
+	mutatingMethods := mapset.NewSet(http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete)
 
 	return func(c *gin.Context) {
 		caller, ok := user.UserFromContext(c.Request.Context())
-		if !ok {
+		if !ok || !mutatingMethods.Contains(c.Request.Method) || caller.Allows(grant) {
 			c.Next()
-		}
-		if caller.ReadOnly && rwMethods.Contains(c.Request.Method) {
-			err := NewApiError(meta.NewAuthorizationError("write operations are prohibited"))
-			c.AbortWithStatusJSON(err.Code, err)
 			return
 		}
-		c.Next()
+		err := NewApiError(meta.NewAuthorizationError(fmt.Sprintf("API token does not allow %s operations", grant)))
+		c.AbortWithStatusJSON(err.Code, err)
 	}
 }
 

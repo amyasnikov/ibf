@@ -19,6 +19,14 @@ var (
 	IdentitySourceLDAP  IdentitySource = "ldap"
 )
 
+// AuthMethod is how the current request authenticated the user.
+type AuthMethod string
+
+const (
+	AuthMethodSession AuthMethod = "session"
+	AuthMethodToken   AuthMethod = "token"
+)
+
 type User struct {
 	ID             int64
 	Username       string
@@ -26,10 +34,23 @@ type User struct {
 	PasswordHash   string
 	IsSuperuser    bool
 	IdentitySource IdentitySource
-	ReadOnly       bool // comes from token
+	AuthMethod     AuthMethod  // set by request authentication; empty for internal callers
+	TokenGrants    TokenGrants // effective only with AuthMethodToken
 }
 
 func (u User) GetName() string { return u.Username }
+
+func (u User) IsTokenAuth() bool { return u.AuthMethod == AuthMethodToken }
+
+// Allows reports whether the request credential permits the grant. Only API tokens are limited.
+func (u User) Allows(grant Grant) bool {
+	return !u.IsTokenAuth() || u.TokenGrants.Allows(grant)
+}
+
+// HasLimitedToken reports whether the request uses an API token that lacks any grant.
+func (u User) HasLimitedToken() bool {
+	return u.IsTokenAuth() && !u.TokenGrants.IsFull()
+}
 
 func (u User) AsLink() meta.Link {
 	if u.ID == 0 {

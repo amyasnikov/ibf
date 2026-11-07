@@ -1,6 +1,7 @@
 package user
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,5 +29,33 @@ func TestToken(t *testing.T) {
 	} {
 		_, err := ParseToken(raw)
 		assert.Error(t, err, raw)
+	}
+}
+
+func TestTokenGrants(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		grants TokenGrants
+		allows []Grant
+		full   bool
+	}{
+		{name: "none", grants: TokenGrants{}},
+		{name: "write", grants: TokenGrants{Write: true}, allows: []Grant{GrantWrite}},
+		{name: "workflows", grants: TokenGrants{Workflows: true}, allows: []Grant{GrantWorkflows}},
+		{name: "apply", grants: TokenGrants{Apply: true}, allows: []Grant{GrantApply}},
+		{
+			name:   "full",
+			grants: TokenGrants{Write: true, Workflows: true, Apply: true},
+			allows: []Grant{GrantWrite, GrantWorkflows, GrantApply},
+			full:   true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, grant := range []Grant{GrantWrite, GrantWorkflows, GrantApply} {
+				assert.Equal(t, slices.Contains(tc.allows, grant), tc.grants.Allows(grant), grant)
+			}
+			assert.False(t, tc.grants.Allows("unknown"))
+			assert.Equal(t, tc.full, tc.grants.IsFull())
+		})
 	}
 }

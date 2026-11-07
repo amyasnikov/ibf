@@ -26,15 +26,16 @@ func TestTokenService_Create(t *testing.T) {
 	writeErr := errors.New("write failed")
 	for _, tc := range []struct {
 		name       string
-		readOnly   bool
+		grants     user.TokenGrants
 		collisions int
 		writeErr   error
 		wantErr    error
 		wantCalls  int
 	}{
 		{name: "success", wantCalls: 1},
-		{name: "read only", readOnly: true, wantCalls: 1},
-		{name: "three retries succeed", readOnly: true, collisions: 3, wantCalls: 4},
+		{name: "workflows only", grants: user.TokenGrants{Workflows: true}, wantCalls: 1},
+		{name: "full grants", grants: user.TokenGrants{Write: true, Workflows: true, Apply: true}, wantCalls: 1},
+		{name: "three retries succeed", grants: user.TokenGrants{Apply: true}, collisions: 3, wantCalls: 4},
 		{name: "retries exhausted", collisions: 4, wantCalls: 4, wantErr: repository.ErrIDCollision},
 		{name: "other error is not retried", writeErr: writeErr, wantErr: writeErr, wantCalls: 1},
 	} {
@@ -60,7 +61,12 @@ func TestTokenService_Create(t *testing.T) {
 			got, err := svc.Create(
 				context.Background(),
 				caller,
-				ApiTokenCreateRequest{Name: "integration", ReadOnly: tc.readOnly},
+				ApiTokenCreateRequest{
+					Name:           "integration",
+					AllowWrite:     tc.grants.Write,
+					AllowWorkflows: tc.grants.Workflows,
+					AllowApply:     tc.grants.Apply,
+				},
 			)
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Equal(t, tc.wantCalls, calls)
@@ -72,8 +78,10 @@ func TestTokenService_Create(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, saved.ID, parsed.ID)
 			assert.Equal(t, saved.ID, got.ID)
-			assert.Equal(t, tc.readOnly, saved.ReadOnly)
-			assert.Equal(t, tc.readOnly, got.ReadOnly)
+			assert.Equal(t, tc.grants, saved.Grants)
+			assert.Equal(t, tc.grants.Write, got.AllowWrite)
+			assert.Equal(t, tc.grants.Workflows, got.AllowWorkflows)
+			assert.Equal(t, tc.grants.Apply, got.AllowApply)
 			assert.Equal(t, caller.ID, saved.User.ID)
 			assert.True(t, saved.SecretMatches(parsed))
 			assert.False(t, got.CreatedAt.IsZero())
@@ -91,4 +99,22 @@ func TestTokenService_CreateRequiresValidName(t *testing.T) {
 	_, err := svc.Create(context.Background(), user.User{}, ApiTokenCreateRequest{})
 	var validationErr meta.EntityValidationError
 	require.ErrorAs(t, err, &validationErr)
+}
+
+func TestTokenService_CreateRejectsTokenAuth(t *testing.T) {
+	withUoW := func(context.Context, func(TokenUoW) error) error {
+		t.Fatal("token-authenticated requests must not reach persistence")
+		return nil
+	}
+	svc := NewTokenService(withUoW, withUoW)
+	caller := user.User{
+		ID:          1,
+		IsSuperuser: true,
+		AuthMethod:  user.AuthMethodToken,
+		TokenGrants: user.TokenGrants{Write: true, Workflows: true, Apply: true},
+	}
+	_, err := svc.Create(context.Background(), caller, ApiTokenCreateRequest{Name: "escalation"})
+	authErr, ok := errors.AsType[meta.SimpleError](err)
+	require.True(t, ok)
+	assert.Equal(t, meta.ErrorKindAuthorization, authErr.Kind)
 }

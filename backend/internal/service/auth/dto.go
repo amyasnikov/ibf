@@ -77,19 +77,23 @@ type TeamMembersRequest struct {
 }
 
 type ApiTokenDTO struct {
-	ID        int64      `json:"id"`
-	Name      string     `json:"name"`
-	User      meta.Link  `json:"user"`
-	ReadOnly  bool       `json:"read_only"`
-	ExpiresAt *time.Time `json:"expires_at"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID             int64      `json:"id"`
+	Name           string     `json:"name"`
+	User           meta.Link  `json:"user"`
+	AllowWrite     bool       `json:"allow_write"`
+	AllowWorkflows bool       `json:"allow_workflows"`
+	AllowApply     bool       `json:"allow_apply"`
+	ExpiresAt      *time.Time `json:"expires_at"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 type ApiTokenCreateRequest struct {
-	Name      string     `json:"name" binding:"required"`
-	UserID    *int64     `json:"user_id"`
-	ReadOnly  bool       `json:"read_only"`
-	ExpiresAt *time.Time `json:"expires_at"`
+	Name           string     `json:"name"            binding:"required"`
+	UserID         *int64     `json:"user_id"`
+	AllowWrite     bool       `json:"allow_write"`
+	AllowWorkflows bool       `json:"allow_workflows"`
+	AllowApply     bool       `json:"allow_apply"`
+	ExpiresAt      *time.Time `json:"expires_at"`
 }
 
 type ApiTokenCreateResponse struct {

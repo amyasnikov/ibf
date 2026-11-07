@@ -179,6 +179,7 @@ func (s *AuthService) AuthenticateSession(ctx context.Context, sessionID string)
 			return err
 		}
 		u = metaUser.Obj
+		u.AuthMethod = user.AuthMethodSession
 		return nil
 	})
 	return u, err
@@ -209,7 +210,8 @@ func (s *AuthService) AuthenticateToken(ctx context.Context, rawToken string) (u
 			return err
 		}
 		u = metaUser.Obj
-		u.ReadOnly = token.ReadOnly
+		u.AuthMethod = user.AuthMethodToken
+		u.TokenGrants = token.Grants
 		return nil
 	})
 	return u, err
