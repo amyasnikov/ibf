@@ -4160,30 +4160,24 @@ export interface components {
         /** @enum {string} */
         "github_com_amyasnikov_infrabuf_internal_domain_savedfilter.SavedFilterType": "block";
         "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest": {
-            allow_apply?: boolean;
-            allow_workflows?: boolean;
-            allow_write?: boolean;
             expires_at?: string;
+            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
             name: string;
             user_id?: number;
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse": {
-            allow_apply?: boolean;
-            allow_workflows?: boolean;
-            allow_write?: boolean;
             created_at?: string;
             expires_at?: string;
+            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
             id?: number;
             name?: string;
             token?: string;
             user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO": {
-            allow_apply?: boolean;
-            allow_workflows?: boolean;
-            allow_write?: boolean;
             created_at?: string;
             expires_at?: string;
+            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
             id?: number;
             name?: string;
             user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
@@ -4228,6 +4222,11 @@ export interface components {
             allow_create_infra?: boolean;
             full_name?: string;
             short_name?: string;
+        };
+        "github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO": {
+            apply?: boolean;
+            workflows?: boolean;
+            write?: boolean;
         };
         "github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateRequest": {
             email: string;

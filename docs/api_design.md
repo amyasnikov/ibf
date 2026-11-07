@@ -140,19 +140,19 @@ An explicitly supplied invalid authorization header returns `401`, even with a v
 Tokens inherit the owner's current permissions. Browser authentication continues to use sessions.
 
 Creating tokens requires session authentication and creates a token for the current user; bearer requests receive
-`403`. Supply `name`, optional grants `allow_write`, `allow_workflows`, and `allow_apply` (each defaults to `false`),
-and optional `expires_at`; omitted or null expiry means the token never expires. The credential has the format
+`403`. Supply `name`, an optional `grants` object with `write`, `workflows`, and `apply` flags (each defaults to
+`false`), and optional `expires_at`; omitted or null expiry means the token never expires. The credential has the format
 `ibf_<positive integer ID>.<base64url secret>` and is returned only once, in the create response's `token` field.
 Only the secret hash is stored.
 
-Metadata includes `id`, `name`, `user: {id, name}`, `allow_write`, `allow_workflows`, `allow_apply`, `expires_at`,
+Metadata includes `id`, `name`, `user: {id, name}`, `grants: {write, workflows, apply}`, `expires_at`,
 and `created_at`. Every token can read whatever the owner can read. Grants limit protected `POST`, `PATCH`, `PUT`,
 and `DELETE` requests, even for superusers; a missing grant returns `403`:
 
-- `allow_apply`: `POST /api/scopes/:id/applyplanned`.
-- `allow_workflows`: `POST /api/datasources/:id/sync`, `/api/providertypes/:id/schemasync`,
+- `grants.apply`: `POST /api/scopes/:id/applyplanned`.
+- `grants.workflows`: `POST /api/datasources/:id/sync`, `/api/providertypes/:id/schemasync`,
   `/api/scopes/:id/calcdiff`, `/api/scopes/:id/calcimport`, `/api/scopes/:id/doimport`, and `/api/jobs/:id/cancel`.
-- `allow_write`: every other mutating request, including `DELETE /api/jobs/:id` and token revocation. Workflows
+- `grants.write`: every other mutating request, including `DELETE /api/jobs/:id` and token revocation. Workflows
   scheduled as a side effect of a write, such as the schema sync after a provider type create, need only this grant.
 
 A token with all three grants has the owner's normal permissions, except that tokens can never create tokens or

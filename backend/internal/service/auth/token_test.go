@@ -62,10 +62,12 @@ func TestTokenService_Create(t *testing.T) {
 				context.Background(),
 				caller,
 				ApiTokenCreateRequest{
-					Name:           "integration",
-					AllowWrite:     tc.grants.Write,
-					AllowWorkflows: tc.grants.Workflows,
-					AllowApply:     tc.grants.Apply,
+					Name: "integration",
+					Grants: TokenGrantsDTO{
+						Write:     tc.grants.Write,
+						Workflows: tc.grants.Workflows,
+						Apply:     tc.grants.Apply,
+					},
 				},
 			)
 			require.ErrorIs(t, err, tc.wantErr)
@@ -79,9 +81,9 @@ func TestTokenService_Create(t *testing.T) {
 			assert.Equal(t, saved.ID, parsed.ID)
 			assert.Equal(t, saved.ID, got.ID)
 			assert.Equal(t, tc.grants, saved.Grants)
-			assert.Equal(t, tc.grants.Write, got.AllowWrite)
-			assert.Equal(t, tc.grants.Workflows, got.AllowWorkflows)
-			assert.Equal(t, tc.grants.Apply, got.AllowApply)
+			assert.Equal(t, tc.grants.Write, got.Grants.Write)
+			assert.Equal(t, tc.grants.Workflows, got.Grants.Workflows)
+			assert.Equal(t, tc.grants.Apply, got.Grants.Apply)
 			assert.Equal(t, caller.ID, saved.User.ID)
 			assert.True(t, saved.SecretMatches(parsed))
 			assert.False(t, got.CreatedAt.IsZero())

@@ -43,9 +43,9 @@ func (s *TokenService) Create(
 		User:      meta.Link{ID: *tokenReq.UserID},
 		ExpiresAt: tokenReq.ExpiresAt,
 		Grants: user.TokenGrants{
-			Write:     tokenReq.AllowWrite,
-			Workflows: tokenReq.AllowWorkflows,
-			Apply:     tokenReq.AllowApply,
+			Write:     tokenReq.Grants.Write,
+			Workflows: tokenReq.Grants.Workflows,
+			Apply:     tokenReq.Grants.Apply,
 		},
 	}
 	if err := token.Validate(); err != nil {
@@ -131,13 +131,15 @@ func (s *TokenService) Delete(ctx context.Context, caller user.User, id int64) e
 
 func mapApiTokenDTO(t user.ApiToken) ApiTokenDTO {
 	return ApiTokenDTO{
-		ID:             t.ID,
-		Name:           t.Name,
-		User:           t.User,
-		AllowWrite:     t.Grants.Write,
-		AllowWorkflows: t.Grants.Workflows,
-		AllowApply:     t.Grants.Apply,
-		ExpiresAt:      t.ExpiresAt,
-		CreatedAt:      t.CreatedAt,
+		ID:   t.ID,
+		Name: t.Name,
+		User: t.User,
+		Grants: TokenGrantsDTO{
+			Write:     t.Grants.Write,
+			Workflows: t.Grants.Workflows,
+			Apply:     t.Grants.Apply,
+		},
+		ExpiresAt: t.ExpiresAt,
+		CreatedAt: t.CreatedAt,
 	}
 }

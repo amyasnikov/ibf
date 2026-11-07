@@ -27,7 +27,7 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	admin := s.LoginAs("admin", "password123")
 
 	resp := s.PostJSONWithClient(alice, "/api/apitokens", auth.ApiTokenCreateRequest{
-		Name: "alice-token", AllowWrite: true,
+		Name: "alice-token", Grants: auth.TokenGrantsDTO{Write: true},
 	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
@@ -39,9 +39,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Equal(aliceID, created.User.ID)
 	s.False(created.CreatedAt.IsZero())
 	s.Nil(created.ExpiresAt)
-	s.True(created.AllowWrite)
-	s.False(created.AllowWorkflows)
-	s.False(created.AllowApply)
+	s.True(created.Grants.Write)
+	s.False(created.Grants.Workflows)
+	s.False(created.Grants.Apply)
 	header := "Bearer " + created.Token
 
 	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/users/me", header, nil)
@@ -63,7 +63,7 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusForbidden, resp.StatusCode)
 	resp = s.PostJSONWithClient(alice, "/api/apitokens", auth.ApiTokenCreateRequest{
-		Name: "replacement", AllowWrite: true,
+		Name: "replacement", Grants: auth.TokenGrantsDTO{Write: true},
 	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
@@ -80,14 +80,14 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
 	resp = s.PostJSONWithClient(bob, "/api/apitokens", auth.ApiTokenCreateRequest{
-		Name: "bob-token", AllowWorkflows: true,
+		Name: "bob-token", Grants: auth.TokenGrantsDTO{Workflows: true},
 	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var bobsToken auth.ApiTokenCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&bobsToken))
 	resp = s.PostJSONWithClient(admin, "/api/apitokens", auth.ApiTokenCreateRequest{
-		Name: "z-admin-token", AllowWrite: true,
+		Name: "z-admin-token", Grants: auth.TokenGrantsDTO{Write: true},
 	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
@@ -140,7 +140,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		s.Equal(tc.last, listed.LastPage)
 		for _, token := range listed.Items {
 			for param, value := range map[string]bool{
-				"allow_write": token.AllowWrite, "allow_workflows": token.AllowWorkflows, "allow_apply": token.AllowApply,
+				"allow_write":     token.Grants.Write,
+				"allow_workflows": token.Grants.Workflows,
+				"allow_apply":     token.Grants.Apply,
 			} {
 				if strings.Contains(tc.path, param+"=") {
 					s.Equal(strings.Contains(tc.path, param+"=true"), value, param)
@@ -296,12 +298,15 @@ func (s *AuthAPISuite) TestApiTokenGrants() {
 			token string
 		}{
 			{"", s.createApiToken(client, auth.ApiTokenCreateRequest{Name: "none"})},
-			{user.GrantWrite, s.createApiToken(client, auth.ApiTokenCreateRequest{Name: "w", AllowWrite: true})},
+			{user.GrantWrite, s.createApiToken(client,
+				auth.ApiTokenCreateRequest{Name: "w", Grants: auth.TokenGrantsDTO{Write: true}})},
 			{
 				user.GrantWorkflows,
-				s.createApiToken(client, auth.ApiTokenCreateRequest{Name: "wf", AllowWorkflows: true}),
+				s.createApiToken(client,
+					auth.ApiTokenCreateRequest{Name: "wf", Grants: auth.TokenGrantsDTO{Workflows: true}}),
 			},
-			{user.GrantApply, s.createApiToken(client, auth.ApiTokenCreateRequest{Name: "a", AllowApply: true})},
+			{user.GrantApply, s.createApiToken(client,
+				auth.ApiTokenCreateRequest{Name: "a", Grants: auth.TokenGrantsDTO{Apply: true}})},
 		}
 		for _, tc := range []struct {
 			method string
@@ -349,9 +354,10 @@ func (s *AuthAPISuite) TestApiTokenCredentialRestrictions() {
 	adminID := s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
 	admin := s.LoginAs("admin", "password123")
 	full := "Bearer " + s.createApiToken(admin, auth.ApiTokenCreateRequest{
-		Name: "full", AllowWrite: true, AllowWorkflows: true, AllowApply: true,
+		Name: "full", Grants: auth.TokenGrantsDTO{Write: true, Workflows: true, Apply: true},
 	})
-	writeOnly := "Bearer " + s.createApiToken(admin, auth.ApiTokenCreateRequest{Name: "write", AllowWrite: true})
+	writeOnly := "Bearer " + s.createApiToken(admin,
+		auth.ApiTokenCreateRequest{Name: "write", Grants: auth.TokenGrantsDTO{Write: true}})
 	newUser := func(name string) auth.UserCreateRequest {
 		return auth.UserCreateRequest{Username: name, Email: name + "@example.com", Password: "password123"}
 	}
@@ -362,7 +368,8 @@ func (s *AuthAPISuite) TestApiTokenCredentialRestrictions() {
 		body   any
 		status int
 	}{
-		{full, http.MethodPost, "/api/apitokens", auth.ApiTokenCreateRequest{Name: "minted", AllowApply: true},
+		{full, http.MethodPost, "/api/apitokens",
+			auth.ApiTokenCreateRequest{Name: "minted", Grants: auth.TokenGrantsDTO{Apply: true}},
 			http.StatusForbidden},
 		{full, http.MethodPatch, fmt.Sprintf("/api/users/%d", adminID), map[string]string{"password": "changed123"},
 			http.StatusForbidden},

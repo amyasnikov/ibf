@@ -38,7 +38,7 @@ import {
 } from './api';
 
 function TokenGrantBadges({ token }: { token: ApiToken }) {
-  const granted = TOKEN_GRANTS.filter((grant) => token[grant.key]);
+  const granted = TOKEN_GRANTS.filter((grant) => token.grants?.[grant.key]);
   if (granted.length === 0) return <StatusBadge>Read only</StatusBadge>;
   return (
     <span className="inline-flex flex-wrap gap-1">
@@ -87,9 +87,11 @@ function CreateTokenDialog({
     mutation.mutate({
       name: String(form.get('name')).trim(),
       expires_at: expiry || null,
-      allow_write: form.has('allow_write'),
-      allow_workflows: form.has('allow_workflows'),
-      allow_apply: form.has('allow_apply'),
+      grants: {
+        write: form.has('write'),
+        workflows: form.has('workflows'),
+        apply: form.has('apply'),
+      },
       ...(admin ? { user_id: owner } : {}),
     });
   }
@@ -569,10 +571,13 @@ function TokenManagement({
                   <span className="icn-label">{grant.label}</span>
                   <select
                     className="icn-input"
-                    name={grant.key}
-                    value={draft[grant.key]}
+                    name={grant.filterKey}
+                    value={draft[grant.filterKey]}
                     onChange={(event) =>
-                      setDraft({ ...draft, [grant.key]: event.target.value })
+                      setDraft({
+                        ...draft,
+                        [grant.filterKey]: event.target.value,
+                      })
                     }
                   >
                     <option value="">All</option>

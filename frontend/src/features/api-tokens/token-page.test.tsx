@@ -49,7 +49,7 @@ let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 const id = '9223372036854775807';
-const raw = `{"id":${id},"name":"integration","allow_write":true,"allow_workflows":false,"allow_apply":true,"user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
+const raw = `{"id":${id},"name":"integration","grants":{"write":true,"workflows":false,"apply":true},"user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
 const secret = `ibf_${id}.secret`;
 function Probe() {
   return <output>{useLocation().search}</output>;
@@ -205,8 +205,8 @@ it.each([
   'shows permissions with admin=%s, grants=%j',
   async (admin, [write, workflows, apply], expected) => {
     const token = raw.replace(
-      '"allow_write":true,"allow_workflows":false,"allow_apply":true',
-      `"allow_write":${write},"allow_workflows":${workflows},"allow_apply":${apply}`,
+      '"grants":{"write":true,"workflows":false,"apply":true}',
+      `"grants":{"write":${write},"workflows":${workflows},"apply":${apply}}`,
     );
     fetchMock.mockImplementation(() =>
       Promise.resolve(
@@ -262,12 +262,12 @@ it('keeps search, exact-name filters, sort, and page size in the URL', async () 
   expect(container.querySelector('output')?.textContent).toContain('size=25');
 });
 
-const grantNames = ['allow_write', 'allow_workflows', 'allow_apply'] as const;
+const grantNames = ['write', 'workflows', 'apply'] as const;
 
 it.each([
   [false, [] as string[]],
-  [false, ['allow_workflows']],
-  [true, ['allow_write', 'allow_apply']],
+  [false, ['workflows']],
+  [true, ['write', 'apply']],
   [true, [...grantNames]],
 ])(
   'creates with admin=%s, grants=%j and clears the one-time credential',
@@ -303,9 +303,11 @@ it.each([
     expect(JSON.parse(request.body)).toEqual({
       name: 'new token',
       expires_at: null,
-      allow_write: granted.includes('allow_write'),
-      allow_workflows: granted.includes('allow_workflows'),
-      allow_apply: granted.includes('allow_apply'),
+      grants: {
+        write: granted.includes('write'),
+        workflows: granted.includes('workflows'),
+        apply: granted.includes('apply'),
+      },
       ...(admin ? { user_id: 2 } : {}),
     });
     expect(
