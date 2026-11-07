@@ -139,19 +139,28 @@ Protected endpoints accept either a session cookie or `Authorization: Bearer <to
 An explicitly supplied invalid authorization header returns `401`, even with a valid session cookie.
 Tokens inherit the owner's current permissions. Browser authentication continues to use sessions.
 
-Creating tokens accepts session or bearer authentication and creates a token for the current user.
-Supply `name`, optional `read_only` (defaults to `false`), and optional
-`expires_at`; omitted or null expiry means the token never expires. The credential has the format
+Creating tokens requires session authentication and creates a token for the current user; bearer requests receive
+`403`. Supply `name`, an optional `grants` object with `write`, `workflows`, and `apply` flags (each defaults to
+`false`), and optional `expires_at`; omitted or null expiry means the token never expires. The credential has the format
 `ibf_<positive integer ID>.<base64url secret>` and is returned only once, in the create response's `token` field.
 Only the secret hash is stored.
 
-Metadata includes `id`, `name`, `user: {id, name}`, `read_only`, `expires_at`, and `created_at`.
-Read-only bearer tokens receive `403` for protected `POST`, `PATCH`, `PUT`, and `DELETE` requests, even for superusers.
-This includes token creation and revocation. Session authentication retains the owner's normal permissions.
+Metadata includes `id`, `name`, `user: {id, name}`, `grants: {write, workflows, apply}`, `expires_at`,
+and `created_at`. Every token can read whatever the owner can read. Grants limit protected `POST`, `PATCH`, `PUT`,
+and `DELETE` requests, even for superusers; a missing grant returns `403`:
+
+- `grants.apply`: `POST /api/scopes/:id/applyplanned`.
+- `grants.workflows`: `POST /api/datasources/:id/sync`, `/api/providertypes/:id/schemasync`,
+  `/api/scopes/:id/calcdiff`, `/api/scopes/:id/calcimport`, `/api/scopes/:id/doimport`, and `/api/jobs/:id/cancel`.
+- `grants.write`: every other mutating request, including `DELETE /api/jobs/:id` and token revocation. Workflows
+  scheduled as a side effect of a write, such as the schema sync after a provider type create, need only this grant.
+
+A token with all three grants has the owner's normal permissions, except that tokens can never create tokens or
+change passwords (see Users). Session authentication is unaffected by grants.
 Ordinary users can list, read, and delete their own tokens; superusers can list, read, and delete all tokens.
 Listing uses the standard `{total, last_page, items}` response and accepts
-`page`, `size`, `q`, `name`, `user`, `mine`, `read_only`, and `sort`.
-`read_only=true` selects read-only tokens; `read_only=false` selects writable tokens. Omission selects both.
+`page`, `size`, `q`, `name`, `user`, `mine`, `allow_write`, `allow_workflows`, `allow_apply`, and `sort`.
+Each grant filter selects tokens with (`true`) or without (`false`) that grant. Omission selects both.
 The `user` parameter filters by owner ID within the caller's visible tokens.
 `mine=true` limits results to the caller's own tokens, including for superusers.
 `mine=false` or omitting `mine` adds no filter. `mine` and `user` filters combine when both are supplied.
@@ -169,6 +178,8 @@ DELETE /api/apitokens/:id                      # revoke token (204)
 ## Users
 
 Superuser-only for create/update/delete. List is public. Team membership is managed through this API.
+Bearer requests can't change passwords, and creating users requires a token with all three grants; both return
+`403` otherwise.
 
 ```
 GET    /api/users                              # list all users

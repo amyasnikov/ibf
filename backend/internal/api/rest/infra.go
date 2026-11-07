@@ -171,11 +171,11 @@ func (ctrl *InfraController) deletePreview(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *InfraController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.getByID(r)
-	ctrl.create(r)
-	ctrl.update(r)
-	ctrl.delete(r)
-	ctrl.deletePreview(r)
+func (ctrl *InfraController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.create(r.Default)
+	ctrl.update(r.Default)
+	ctrl.delete(r.Default)
+	ctrl.deletePreview(r.Default)
 }

@@ -34,6 +34,9 @@ func (s *UserService) Create(
 	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
 		return res, err
 	}
+	if caller.HasLimitedToken() {
+		return res, meta.NewAuthorizationError("creating users requires an API token with all grants")
+	}
 	e = s.withUoWTX(ctx, func(uow UserUoW) error {
 		u := user.User{
 			Username:       request.Username,
@@ -120,6 +123,9 @@ func (s *UserService) Update(
 	id int64,
 	request UserUpdateRequest,
 ) error {
+	if request.Password != nil && caller.IsTokenAuth() {
+		return meta.NewAuthorizationError("passwords cannot be changed with API token authentication")
+	}
 	return s.withUoWTX(ctx, func(uow UserUoW) error {
 		metaUser, err := uow.UserRepo().GetByID(ctx, id)
 		if err != nil {

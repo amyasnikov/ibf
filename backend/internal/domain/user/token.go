@@ -22,11 +22,43 @@ const (
 	tokenHashBytes    = 16 // 128-bit hash
 )
 
+// Grant is a capability an API token needs beyond reading.
+type Grant string
+
+const (
+	GrantWrite     Grant = "write"
+	GrantWorkflows Grant = "workflows"
+	GrantApply     Grant = "apply"
+)
+
+// TokenGrants lists the grants of an API token. Reading is always allowed.
+type TokenGrants struct {
+	Write     bool
+	Workflows bool
+	Apply     bool
+}
+
+func (g TokenGrants) Allows(grant Grant) bool {
+	switch grant {
+	case GrantWrite:
+		return g.Write
+	case GrantWorkflows:
+		return g.Workflows
+	case GrantApply:
+		return g.Apply
+	}
+	return false
+}
+
+func (g TokenGrants) IsFull() bool {
+	return g.Write && g.Workflows && g.Apply
+}
+
 type ApiToken struct {
 	ID        int64
 	Name      string
 	User      meta.Link
-	ReadOnly  bool
+	Grants    TokenGrants
 	TokenHash []byte
 	ExpiresAt *time.Time
 	CreatedAt time.Time

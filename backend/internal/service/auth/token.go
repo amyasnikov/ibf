@@ -27,6 +27,9 @@ func (s *TokenService) Create(
 	caller user.User,
 	tokenReq ApiTokenCreateRequest,
 ) (res ApiTokenCreateResponse, e error) {
+	if caller.IsTokenAuth() {
+		return res, meta.NewAuthorizationError("API tokens cannot be created with API token authentication")
+	}
 	if tokenReq.UserID != nil && !caller.IsSuperuser && tokenReq.UserID != &caller.ID {
 		return res, meta.NewAuthorizationError(
 			"creation of API Tokens for another user is restricted to superusers only",
@@ -38,8 +41,12 @@ func (s *TokenService) Create(
 	token := user.ApiToken{
 		Name:      tokenReq.Name,
 		User:      meta.Link{ID: *tokenReq.UserID},
-		ReadOnly:  tokenReq.ReadOnly,
 		ExpiresAt: tokenReq.ExpiresAt,
+		Grants: user.TokenGrants{
+			Write:     tokenReq.Grants.Write,
+			Workflows: tokenReq.Grants.Workflows,
+			Apply:     tokenReq.Grants.Apply,
+		},
 	}
 	if err := token.Validate(); err != nil {
 		return res, err
@@ -124,10 +131,14 @@ func (s *TokenService) Delete(ctx context.Context, caller user.User, id int64) e
 
 func mapApiTokenDTO(t user.ApiToken) ApiTokenDTO {
 	return ApiTokenDTO{
-		ID:        t.ID,
-		ReadOnly:  t.ReadOnly,
-		Name:      t.Name,
-		User:      t.User,
+		ID:   t.ID,
+		Name: t.Name,
+		User: t.User,
+		Grants: TokenGrantsDTO{
+			Write:     t.Grants.Write,
+			Workflows: t.Grants.Workflows,
+			Apply:     t.Grants.Apply,
+		},
 		ExpiresAt: t.ExpiresAt,
 		CreatedAt: t.CreatedAt,
 	}

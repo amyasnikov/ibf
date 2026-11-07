@@ -189,11 +189,11 @@ func (ctrl *UserController) delete(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *UserController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.getMe(r)
-	ctrl.getByID(r)
-	ctrl.create(r)
-	ctrl.update(r)
-	ctrl.delete(r)
+func (ctrl *UserController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.getMe(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.create(r.Default)
+	ctrl.update(r.Default)
+	ctrl.delete(r.Default)
 }

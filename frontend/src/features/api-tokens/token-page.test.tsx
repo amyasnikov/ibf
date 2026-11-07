@@ -49,7 +49,7 @@ let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 const id = '9223372036854775807';
-const raw = `{"id":${id},"name":"integration","read_only":true,"user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
+const raw = `{"id":${id},"name":"integration","grants":{"write":true,"workflows":false,"apply":true},"user":{"id":1,"name":"alice"},"expires_at":null,"created_at":"2026-10-06T12:00:00Z"}`;
 const secret = `ibf_${id}.secret`;
 function Probe() {
   return <output>{useLocation().search}</output>;
@@ -173,10 +173,10 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
   expect(container.querySelector('table')?.textContent).not.toContain(id);
   await click('integration');
   expect(document.body.textContent).toContain('API token details');
-  const readOnlyLabel = Array.from(document.querySelectorAll('dt')).find(
-    (item) => item.textContent === 'Read only',
+  const permissionsLabel = Array.from(document.querySelectorAll('dt')).find(
+    (item) => item.textContent === 'Permissions',
   );
-  expect(readOnlyLabel?.nextElementSibling?.textContent).toBe('Yes');
+  expect(permissionsLabel?.nextElementSibling?.textContent).toBe('WriteApply');
   expect(document.body.textContent).not.toContain(secret);
   await click('Close');
   await click('Delete integration');
@@ -196,14 +196,18 @@ it('enforces personal ownership for superusers and views/deletes exact IDs witho
 });
 
 it.each([
-  [false, false],
-  [false, true],
-  [true, false],
-  [true, true],
+  [false, [false, false, false], 'Read only'],
+  [true, [false, false, false], 'Read only'],
+  [false, [true, false, true], 'WriteApply'],
+  [true, [false, true, false], 'Workflows'],
+  [true, [true, true, true], 'WriteWorkflowsApply'],
 ])(
-  'shows read-only status with admin=%s, readOnly=%s',
-  async (admin, readOnly) => {
-    const token = raw.replace('"read_only":true', `"read_only":${readOnly}`);
+  'shows permissions with admin=%s, grants=%j',
+  async (admin, [write, workflows, apply], expected) => {
+    const token = raw.replace(
+      '"grants":{"write":true,"workflows":false,"apply":true}',
+      `"grants":{"write":${write},"workflows":${workflows},"apply":${apply}}`,
+    );
     fetchMock.mockImplementation(() =>
       Promise.resolve(
         new Response(`{"items":[${token}],"total":1,"last_page":true}`),
@@ -211,10 +215,12 @@ it.each([
     );
     await render(admin, admin);
     const headers = Array.from(container.querySelectorAll('th'));
-    const index = headers.findIndex((item) => item.textContent === 'Read only');
+    const index = headers.findIndex(
+      (item) => item.textContent === 'Permissions',
+    );
     expect(index).toBeGreaterThan(-1);
     expect(container.querySelectorAll('tbody tr td')[index]?.textContent).toBe(
-      readOnly ? 'Yes' : 'No',
+      expected,
     );
   },
 );
@@ -256,14 +262,16 @@ it('keeps search, exact-name filters, sort, and page size in the URL', async () 
   expect(container.querySelector('output')?.textContent).toContain('size=25');
 });
 
+const grantNames = ['write', 'workflows', 'apply'] as const;
+
 it.each([
-  [false, false],
-  [false, true],
-  [true, false],
-  [true, true],
+  [false, [] as string[]],
+  [false, ['workflows']],
+  [true, ['write', 'apply']],
+  [true, [...grantNames]],
 ])(
-  'creates with admin=%s, readOnly=%s and clears the one-time credential',
-  async (admin, readOnly) => {
+  'creates with admin=%s, grants=%j and clears the one-time credential',
+  async (admin, granted) => {
     const copy = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -273,11 +281,13 @@ it.each([
     await click('Create API token');
     await act(async () => {
       input('input[name="name"]', 'new token');
-      const checkbox = document.querySelector<HTMLInputElement>(
-        'input[name="read_only"]',
-      )!;
-      expect(checkbox.checked).toBe(false);
-      if (readOnly) checkbox.click();
+      for (const grant of grantNames) {
+        const checkbox = document.querySelector<HTMLInputElement>(
+          `input[name="${grant}"]`,
+        )!;
+        expect(checkbox.checked).toBe(false);
+        if (granted.includes(grant)) checkbox.click();
+      }
       if (admin) {
         const picker = document.querySelector<HTMLSelectElement>(
           '[aria-label="User"]',
@@ -293,7 +303,11 @@ it.each([
     expect(JSON.parse(request.body)).toEqual({
       name: 'new token',
       expires_at: null,
-      read_only: readOnly,
+      grants: {
+        write: granted.includes('write'),
+        workflows: granted.includes('workflows'),
+        apply: granted.includes('apply'),
+      },
       ...(admin ? { user_id: 2 } : {}),
     });
     expect(
@@ -320,10 +334,12 @@ it.each([
     await click('Done');
     await click('Create API token');
     expect(document.body.textContent).not.toContain('Save this token now');
-    expect(
-      document.querySelector<HTMLInputElement>('input[name="read_only"]')
-        ?.checked,
-    ).toBe(false);
+    for (const grant of grantNames) {
+      expect(
+        document.querySelector<HTMLInputElement>(`input[name="${grant}"]`)
+          ?.checked,
+      ).toBe(false);
+    }
     expect(
       document.querySelector<HTMLInputElement>('input[name="name"]')?.value,
     ).toBe('');
@@ -331,32 +347,38 @@ it.each([
 );
 
 it.each([false, true])(
-  'filters read-only tokens with admin=%s',
+  'filters tokens by permissions with admin=%s',
   async (admin) => {
-    await render(admin, admin, '?page=3&read_only=true');
-    expect(fetchMock.mock.calls[0][0]).toContain('read_only=true');
+    await render(admin, admin, '?page=3&allow_apply=true');
+    expect(fetchMock.mock.calls[0][0]).toContain('allow_apply=true');
+    expect(fetchMock.mock.calls[0][0]).not.toContain('allow_write=');
+    const select = (grant: string) =>
+      document.querySelector<HTMLSelectElement>(
+        `dialog select[name="${grant}"]`,
+      )!;
     await click('Filters');
-    const select = document.querySelector<HTMLSelectElement>('dialog select')!;
-    expect(select.value).toBe('true');
+    expect(select('allow_apply').value).toBe('true');
+    expect(select('allow_write').value).toBe('');
     await act(async () => {
-      select.value = 'false';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      select('allow_write').value = 'false';
+      select('allow_write').dispatchEvent(
+        new Event('change', { bubbles: true }),
+      );
     });
     await click('Apply');
-    expect(container.querySelector('output')?.textContent).toContain(
-      'read_only=false',
-    );
-    expect(container.querySelector('output')?.textContent).toContain('page=1');
-    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('read_only=false');
+    const search = container.querySelector('output')?.textContent;
+    expect(search).toContain('allow_write=false');
+    expect(search).toContain('allow_apply=true');
+    expect(search).not.toContain('allow_workflows=');
+    expect(search).toContain('page=1');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('allow_write=false');
     await click('Filters');
-    expect(
-      document.querySelector<HTMLSelectElement>('dialog select')?.value,
-    ).toBe('false');
+    expect(select('allow_write').value).toBe('false');
     await click('Clear');
     expect(container.querySelector('output')?.textContent).not.toContain(
-      'read_only=',
+      'allow_',
     );
-    expect(fetchMock.mock.calls.at(-1)?.[0]).not.toContain('read_only=');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).not.toContain('allow_');
   },
 );
 

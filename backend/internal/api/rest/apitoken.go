@@ -57,7 +57,9 @@ func (ctrl *ApiTokenController) create(r gin.IRouter) {
 // @Param name query string false "Name filter"
 // @Param user query int false "User ID filter"
 // @Param mine query bool false "Only tokens owned by the caller"
-// @Param read_only query bool false "Read-only token filter"
+// @Param allow_write query bool false "Write grant filter"
+// @Param allow_workflows query bool false "Workflows grant filter"
+// @Param allow_apply query bool false "Apply grant filter"
 // @Success 200 {object} ApiTokenListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
@@ -118,9 +120,9 @@ func (ctrl *ApiTokenController) delete(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *ApiTokenController) Register(r gin.IRouter) {
-	ctrl.create(r)
-	ctrl.list(r)
-	ctrl.getByID(r)
-	ctrl.delete(r)
+func (ctrl *ApiTokenController) Register(r ProtectedRoutes) {
+	ctrl.create(r.Default)
+	ctrl.list(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.delete(r.Default)
 }

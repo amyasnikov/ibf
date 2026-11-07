@@ -134,10 +134,10 @@ func (ctrl *JobController) deletePreview(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *JobController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.getByID(r)
-	ctrl.cancel(r)
-	ctrl.delete(r)
-	ctrl.deletePreview(r)
+func (ctrl *JobController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.getByID(r.Default)
+	ctrl.cancel(r.Workflows)
+	ctrl.delete(r.Default)
+	ctrl.deletePreview(r.Default)
 }

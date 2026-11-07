@@ -1,5 +1,6 @@
 import { apiRequest, withQuery } from '../../api/client';
 import type { components } from '../../api/schema';
+import type { TokenGrantFilterKey } from './grants';
 
 type Schemas = components['schemas'];
 type GeneratedToken =
@@ -30,8 +31,7 @@ export type TokenListParams = {
   q?: string;
   name?: string;
   user?: number;
-  read_only?: boolean;
-};
+} & Partial<Record<TokenGrantFilterKey, boolean>>;
 export const tokenKeys = {
   all: ['api-tokens'] as const,
   list: (admin: boolean, query: string) =>

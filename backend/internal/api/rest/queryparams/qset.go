@@ -76,11 +76,13 @@ func (s *baseQSet) SavedFilterID() int64 {
 
 type ApiTokenQSet struct {
 	baseQSet
-	ReadOnly *bool  `form:"read_only"`
-	Sort     string `form:"sort" binding:"omitempty,oneof=id -id name -name created_at -created_at expires_at -expires_at"`
-	Name     string `form:"name"`
-	UserID   int64  `form:"user" field:"user_id"`
-	Mine     bool   `form:"mine" field:"-"`
+	AllowWrite     *bool  `form:"allow_write"`
+	AllowWorkflows *bool  `form:"allow_workflows"`
+	AllowApply     *bool  `form:"allow_apply"`
+	Sort           string `form:"sort" binding:"omitempty,oneof=id -id name -name created_at -created_at expires_at -expires_at"`
+	Name           string `form:"name"`
+	UserID         int64  `form:"user" field:"user_id"`
+	Mine           bool   `form:"mine" field:"-"`
 }
 
 type auditCommonQSet struct {

@@ -63,7 +63,7 @@ func (ctrl *SettingsController) update(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *SettingsController) Register(r gin.IRouter) {
-	ctrl.get(r)
-	ctrl.update(r)
+func (ctrl *SettingsController) Register(r ProtectedRoutes) {
+	ctrl.get(r.Default)
+	ctrl.update(r.Default)
 }

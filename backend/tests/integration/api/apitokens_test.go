@@ -26,7 +26,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	bob := s.LoginAs("bob", "password123")
 	admin := s.LoginAs("admin", "password123")
 
-	resp := s.PostJSONWithClient(alice, "/api/apitokens", auth.ApiTokenCreateRequest{Name: "alice-token"})
+	resp := s.PostJSONWithClient(alice, "/api/apitokens", auth.ApiTokenCreateRequest{
+		Name: "alice-token", Grants: auth.TokenGrantsDTO{Write: true},
+	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var created auth.ApiTokenCreateResponse
@@ -37,7 +39,9 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	s.Equal(aliceID, created.User.ID)
 	s.False(created.CreatedAt.IsZero())
 	s.Nil(created.ExpiresAt)
-	s.False(created.ReadOnly)
+	s.True(created.Grants.Write)
+	s.False(created.Grants.Workflows)
+	s.False(created.Grants.Apply)
 	header := "Bearer " + created.Token
 
 	resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/users/me", header, nil)
@@ -57,6 +61,11 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	resp = s.apiTokenRequest(http.DefaultClient, http.MethodPost, "/api/apitokens", header,
 		auth.ApiTokenCreateRequest{Name: "replacement"})
 	defer resp.Body.Close()
+	s.Require().Equal(http.StatusForbidden, resp.StatusCode)
+	resp = s.PostJSONWithClient(alice, "/api/apitokens", auth.ApiTokenCreateRequest{
+		Name: "replacement", Grants: auth.TokenGrantsDTO{Write: true},
+	})
+	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var replacement auth.ApiTokenCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&replacement))
@@ -70,12 +79,16 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusNoContent, resp.StatusCode)
 
-	resp = s.PostJSONWithClient(bob, "/api/apitokens", auth.ApiTokenCreateRequest{Name: "bob-token", ReadOnly: true})
+	resp = s.PostJSONWithClient(bob, "/api/apitokens", auth.ApiTokenCreateRequest{
+		Name: "bob-token", Grants: auth.TokenGrantsDTO{Workflows: true},
+	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 	var bobsToken auth.ApiTokenCreateResponse
 	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&bobsToken))
-	resp = s.PostJSONWithClient(admin, "/api/apitokens", auth.ApiTokenCreateRequest{Name: "z-admin-token"})
+	resp = s.PostJSONWithClient(admin, "/api/apitokens", auth.ApiTokenCreateRequest{
+		Name: "z-admin-token", Grants: auth.TokenGrantsDTO{Write: true},
+	})
 	defer resp.Body.Close()
 	s.Require().Equal(http.StatusCreated, resp.StatusCode)
 
@@ -89,14 +102,17 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 	}{
 		{alice, "/api/apitokens", 1, 1, true, aliceID},
 		{alice, "/api/apitokens?q=bob", 0, 0, true, 0},
-		{admin, "/api/apitokens?read_only=true", 1, 1, true, bobID},
-		{admin, "/api/apitokens?read_only=false", 2, 2, true, 0},
-		{admin, "/api/apitokens?read_only=false&size=1&sort=name", 2, 1, false, aliceID},
-		{admin, "/api/apitokens?read_only=true&mine=true", 0, 0, true, 0},
-		{admin, fmt.Sprintf("/api/apitokens?read_only=true&user=%d", bobID), 1, 1, true, bobID},
-		{alice, "/api/apitokens?read_only=true", 0, 0, true, 0},
-		{alice, "/api/apitokens?read_only=false", 1, 1, true, aliceID},
-		{bob, "/api/apitokens?read_only=true&name=bob-token", 1, 1, true, bobID},
+		{admin, "/api/apitokens?allow_write=false", 1, 1, true, bobID},
+		{admin, "/api/apitokens?allow_write=true", 2, 2, true, 0},
+		{admin, "/api/apitokens?allow_write=true&size=1&sort=name", 2, 1, false, aliceID},
+		{admin, "/api/apitokens?allow_write=false&mine=true", 0, 0, true, 0},
+		{admin, fmt.Sprintf("/api/apitokens?allow_write=false&user=%d", bobID), 1, 1, true, bobID},
+		{alice, "/api/apitokens?allow_write=false", 0, 0, true, 0},
+		{alice, "/api/apitokens?allow_write=true", 1, 1, true, aliceID},
+		{bob, "/api/apitokens?allow_write=false&name=bob-token", 1, 1, true, bobID},
+		{admin, "/api/apitokens?allow_workflows=true", 1, 1, true, bobID},
+		{admin, "/api/apitokens?allow_workflows=false&allow_apply=false", 2, 2, true, 0},
+		{admin, "/api/apitokens?allow_apply=true", 0, 0, true, 0},
 		{admin, "/api/apitokens?size=1&sort=name", 3, 1, false, aliceID},
 		{admin, "/api/apitokens?size=1&page=2&sort=name", 3, 1, false, bobID},
 		{admin, "/api/apitokens?name=bob-token", 1, 1, true, bobID},
@@ -123,8 +139,14 @@ func (s *AuthAPISuite) TestApiTokenLifecycle() {
 		s.Len(listed.Items, tc.items)
 		s.Equal(tc.last, listed.LastPage)
 		for _, token := range listed.Items {
-			if strings.Contains(tc.path, "read_only=") {
-				s.Equal(strings.Contains(tc.path, "read_only=true"), token.ReadOnly)
+			for param, value := range map[string]bool{
+				"allow_write":     token.Grants.Write,
+				"allow_workflows": token.Grants.Workflows,
+				"allow_apply":     token.Grants.Apply,
+			} {
+				if strings.Contains(tc.path, param+"=") {
+					s.Equal(strings.Contains(tc.path, param+"=true"), value, param)
+				}
 			}
 			if tc.userID != 0 {
 				s.Equal(tc.userID, token.User.ID)
@@ -264,58 +286,116 @@ func (s *AuthAPISuite) TestApiTokenInvalidCredentialsAndValidation() {
 	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
 }
 
-func (s *AuthAPISuite) TestReadOnlyApiToken() {
+func (s *AuthAPISuite) TestApiTokenGrants() {
 	ctx := context.Background()
+	const missing = 999999
 	for _, superuser := range []bool{false, true} {
 		username := fmt.Sprintf("user-%t", superuser)
 		userID := s.CreateUser(ctx, username, username+"@example.com", "password123", superuser)
 		client := s.LoginAs(username, "password123")
-		resp := s.PostJSONWithClient(client, "/api/apitokens", auth.ApiTokenCreateRequest{
-			Name: "read-only", ReadOnly: true,
-		})
-		defer resp.Body.Close()
-		s.Require().Equal(http.StatusCreated, resp.StatusCode)
-		var created auth.ApiTokenCreateResponse
-		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
-		s.True(created.ReadOnly)
-		header := "Bearer " + created.Token
-		path := fmt.Sprintf("/api/apitokens/%d", created.ID)
-
-		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, path, header, nil)
-		defer resp.Body.Close()
-		s.Require().Equal(http.StatusOK, resp.StatusCode)
-		var detail auth.ApiTokenDTO
-		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&detail))
-		s.True(detail.ReadOnly)
-
-		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, "/api/apitokens?mine=true", header, nil)
-		defer resp.Body.Close()
-		s.Require().Equal(http.StatusOK, resp.StatusCode)
-		var listed service.ListContainer[auth.ApiTokenDTO]
-		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&listed))
-		s.Require().Len(listed.Items, 1)
-		s.True(listed.Items[0].ReadOnly)
-
-		for _, write := range []struct {
+		tokens := []struct {
+			grant user.Grant
+			token string
+		}{
+			{"", s.createApiToken(client, auth.ApiTokenCreateRequest{Name: "none"})},
+			{user.GrantWrite, s.createApiToken(client,
+				auth.ApiTokenCreateRequest{Name: "w", Grants: auth.TokenGrantsDTO{Write: true}})},
+			{
+				user.GrantWorkflows,
+				s.createApiToken(client,
+					auth.ApiTokenCreateRequest{Name: "wf", Grants: auth.TokenGrantsDTO{Workflows: true}}),
+			},
+			{user.GrantApply, s.createApiToken(client,
+				auth.ApiTokenCreateRequest{Name: "a", Grants: auth.TokenGrantsDTO{Apply: true}})},
+		}
+		for _, tc := range []struct {
 			method string
 			path   string
 			body   any
+			grant  user.Grant // empty for requests every token may send
+			status int        // status once the grant check passes
 		}{
-			{http.MethodPost, "/api/apitokens", auth.ApiTokenCreateRequest{Name: "escalation"}},
-			{http.MethodPatch, fmt.Sprintf("/api/users/%d", userID), map[string]string{"email": "changed@example.com"}},
-			{http.MethodDelete, path, nil},
+			{http.MethodGet, "/api/users/me", nil, "", http.StatusOK},
+			{http.MethodGet, "/api/jobs", nil, "", http.StatusOK},
+			{http.MethodPatch, fmt.Sprintf("/api/users/%d", userID),
+				map[string]string{"email": "changed-" + username + "@example.com"}, user.GrantWrite, http.StatusOK},
+			{http.MethodDelete, fmt.Sprintf("/api/jobs/%d", missing), nil, user.GrantWrite, http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/jobs/%d/cancel", missing), nil, user.GrantWorkflows, http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/datasources/%d/sync", missing), nil, user.GrantWorkflows,
+				http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/providertypes/%d/schemasync", missing), nil, user.GrantWorkflows,
+				http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/scopes/%d/calcdiff", missing), nil, user.GrantWorkflows,
+				http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/scopes/%d/calcimport", missing),
+				map[string][]int64{"block_ids": {1}}, user.GrantWorkflows, http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/scopes/%d/doimport", missing),
+				map[string]any{"import_resources": []map[string]string{{"name": "a.b", "id": "c"}}},
+				user.GrantWorkflows, http.StatusNotFound},
+			{http.MethodPost, fmt.Sprintf("/api/scopes/%d/applyplanned", missing),
+				map[string]int64{"plan_job_id": 1}, user.GrantApply, http.StatusNotFound},
 		} {
-			resp = s.apiTokenRequest(client, write.method, write.path, header, write.body)
-			defer resp.Body.Close()
-			s.Equal(http.StatusForbidden, resp.StatusCode, write.method)
+			for _, token := range tokens {
+				want := http.StatusForbidden
+				if tc.grant == "" || tc.grant == token.grant {
+					want = tc.status
+				}
+				resp := s.apiTokenRequest(http.DefaultClient, tc.method, tc.path, "Bearer "+token.token, tc.body)
+				resp.Body.Close()
+				s.Equal(want, resp.StatusCode, "%s %s with %q token, superuser=%t",
+					tc.method, tc.path, token.grant, superuser)
+			}
 		}
-		resp = s.DeleteWithClient(client, path)
-		defer resp.Body.Close()
-		s.Require().Equal(http.StatusNoContent, resp.StatusCode)
-		resp = s.apiTokenRequest(http.DefaultClient, http.MethodGet, path, header, nil)
-		defer resp.Body.Close()
-		s.Equal(http.StatusUnauthorized, resp.StatusCode)
 	}
+}
+
+func (s *AuthAPISuite) TestApiTokenCredentialRestrictions() {
+	ctx := context.Background()
+	adminID := s.CreateUser(ctx, "admin", "admin@example.com", "password123", true)
+	admin := s.LoginAs("admin", "password123")
+	full := "Bearer " + s.createApiToken(admin, auth.ApiTokenCreateRequest{
+		Name: "full", Grants: auth.TokenGrantsDTO{Write: true, Workflows: true, Apply: true},
+	})
+	writeOnly := "Bearer " + s.createApiToken(admin,
+		auth.ApiTokenCreateRequest{Name: "write", Grants: auth.TokenGrantsDTO{Write: true}})
+	newUser := func(name string) auth.UserCreateRequest {
+		return auth.UserCreateRequest{Username: name, Email: name + "@example.com", Password: "password123"}
+	}
+	for _, tc := range []struct {
+		header string
+		method string
+		path   string
+		body   any
+		status int
+	}{
+		{full, http.MethodPost, "/api/apitokens",
+			auth.ApiTokenCreateRequest{Name: "minted", Grants: auth.TokenGrantsDTO{Apply: true}},
+			http.StatusForbidden},
+		{full, http.MethodPatch, fmt.Sprintf("/api/users/%d", adminID), map[string]string{"password": "changed123"},
+			http.StatusForbidden},
+		{writeOnly, http.MethodPost, "/api/users", newUser("limited"), http.StatusForbidden},
+		{full, http.MethodPost, "/api/users", newUser("provisioned"), http.StatusCreated},
+	} {
+		resp := s.apiTokenRequest(http.DefaultClient, tc.method, tc.path, tc.header, tc.body)
+		resp.Body.Close()
+		s.Equal(tc.status, resp.StatusCode, "%s %s", tc.method, tc.path)
+	}
+	s.LoginAs("admin", "password123")
+	var tokens, limitedUsers int
+	s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT count(*) FROM api_tokens").Scan(&tokens))
+	s.Equal(2, tokens)
+	s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT count(*) FROM users WHERE username = 'limited'").
+		Scan(&limitedUsers))
+	s.Zero(limitedUsers)
+}
+
+func (s *AuthAPISuite) createApiToken(client *http.Client, request auth.ApiTokenCreateRequest) string {
+	resp := s.PostJSONWithClient(client, "/api/apitokens", request)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created auth.ApiTokenCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	return created.Token
 }
 
 func (s *AuthAPISuite) apiTokenRequest(

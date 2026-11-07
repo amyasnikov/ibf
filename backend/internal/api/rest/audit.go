@@ -150,9 +150,9 @@ func (ctrl *AuditController) getByID(r gin.IRouter) {
 	}))
 }
 
-func (ctrl *AuditController) Register(r gin.IRouter) {
-	ctrl.list(r)
-	ctrl.listByScope(r)
-	ctrl.listByTeam(r)
-	ctrl.getByID(r)
+func (ctrl *AuditController) Register(r ProtectedRoutes) {
+	ctrl.list(r.Default)
+	ctrl.listByScope(r.Default)
+	ctrl.listByTeam(r.Default)
+	ctrl.getByID(r.Default)
 }

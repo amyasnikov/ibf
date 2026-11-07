@@ -1107,14 +1107,18 @@ Routes: `/api-tokens` for personal tokens and `/admin/api-tokens` for superuser 
 
 - The user menu links to personal API tokens. Personal requests always use `mine=true`, including for superusers.
 - Superusers see API Tokens in the Admin sidebar and can manage all tokens or create one for another user.
-- Tables show name first, then read-only status, creation time, expiry, and deletion actions.
+- Tables show name first, then permissions, creation time, expiry, and deletion actions.
   Administration also shows the user.
-- Name search sits above the table. The filters modal provides exact name, Read only (All/Yes/No),
-  and an admin-only user picker.
+- Permissions show one badge per granted permission (Write, Workflows, and Apply, which is highlighted as a
+  warning), or a neutral Read only badge when the token has none.
+- Name search sits above the table. The filters modal provides exact name, Write, Workflows, and Apply
+  (each All/Yes/No), and an admin-only user picker.
 - Search, filters, sorting, and pagination are URL-backed. Lists default to 50 rows, newest first.
 - Clicking a token name opens read-only metadata. Existing token values are never displayed.
-- Creation asks for name, a Read only checkbox (unchecked by default), and an editable expiration date
-  with an English popup calendar. Token details show whether the token is read only.
+- Creation asks for name, a Permissions group, and an editable expiration date with an English popup calendar.
+  The group explains that tokens can always read what their user can read and can never create API tokens or
+  change passwords. It has Write, Workflows, and Apply checkboxes, each with a one-line description and unchecked
+  by default. Token details show the permission badges.
   Expiration defaults to Never expires; the popup includes that option.
   Tokens remain valid through the selected local date.
   Administration also asks for a user, defaulting to the current user. Name and user are marked as required.

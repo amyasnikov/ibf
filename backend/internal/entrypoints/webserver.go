@@ -88,26 +88,26 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	protected := r.Group("/api")
 	if !c.DisableAuth {
 		protected.Use(rest.AuthMiddleware(authSvc))
-		protected.Use(rest.ReadOnlyMiddleware())
 	} else {
 		protected.Use(rest.MockAuthMiddleware())
 	}
+	routes := rest.NewProtectedRoutes(protected)
 
-	c.addDatasources(protected, pool, riverClient, authorizer)
-	c.addJobs(protected, pool, riverClient, authorizer)
-	c.addDatafiles(protected, pool, authorizer)
-	c.addUsers(protected, pool, authorizer)
-	c.addTeams(protected, pool, authorizer)
-	c.addSettings(protected, pool, authorizer)
-	c.addInfras(protected, pool, authorizer)
-	c.addInfraScopes(protected, pool, riverClient, authorizer)
-	c.addSavedFilters(protected, pool, authorizer)
-	c.addAuditEntries(protected, pool, authorizer)
-	c.addProviderTypes(protected, pool, riverClient, authorizer)
-	c.addProviders(protected, pool, authorizer)
-	c.addBlockTemplates(protected, pool, authorizer)
-	c.addBlocks(protected, pool, authorizer)
-	c.addApiTokens(protected, pool)
+	c.addDatasources(routes, pool, riverClient, authorizer)
+	c.addJobs(routes, pool, riverClient, authorizer)
+	c.addDatafiles(routes, pool, authorizer)
+	c.addUsers(routes, pool, authorizer)
+	c.addTeams(routes, pool, authorizer)
+	c.addSettings(routes, pool, authorizer)
+	c.addInfras(routes, pool, authorizer)
+	c.addInfraScopes(routes, pool, riverClient, authorizer)
+	c.addSavedFilters(routes, pool, authorizer)
+	c.addAuditEntries(routes, pool, authorizer)
+	c.addProviderTypes(routes, pool, riverClient, authorizer)
+	c.addProviders(routes, pool, authorizer)
+	c.addBlockTemplates(routes, pool, authorizer)
+	c.addBlocks(routes, pool, authorizer)
+	c.addApiTokens(routes, pool)
 	webui.Register(r)
 	return c.run(ctx, r)
 }
@@ -171,7 +171,7 @@ func (c WebServerConfig) buildAuthService(pool *pgxpool.Pool) *auth.AuthService 
 	return auth.NewAuthService(withReadUoW, withWriteUoW, providers)
 }
 
-func (c WebServerConfig) addApiTokens(r gin.IRouter, pool *pgxpool.Pool) {
+func (c WebServerConfig) addApiTokens(r rest.ProtectedRoutes, pool *pgxpool.Pool) {
 	withReadUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) auth.TokenUoW {
 		return db.NewPgUoW(conn)
 	})
@@ -183,14 +183,14 @@ func (c WebServerConfig) addApiTokens(r gin.IRouter, pool *pgxpool.Pool) {
 	ctrl.Register(r)
 }
 
-func (c WebServerConfig) addSettings(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
+func (c WebServerConfig) addSettings(r rest.ProtectedRoutes, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
 	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) settings.SettingsUoW { return db.NewPgUoW(conn) })
 	write := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) settings.SettingsUoW { return db.NewPgUoW(conn) })
 	rest.NewSettingsController(settings.NewSettingsService(read, write, authorizer)).Register(r)
 }
 
 func (c WebServerConfig) addDatasources(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
@@ -207,7 +207,7 @@ func (c WebServerConfig) addDatasources(
 }
 
 func (c WebServerConfig) addJobs(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
@@ -224,7 +224,7 @@ func (c WebServerConfig) addJobs(
 }
 
 func (c WebServerConfig) addDatafiles(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -240,7 +240,7 @@ func (c WebServerConfig) addDatafiles(
 }
 
 func (c WebServerConfig) addUsers(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -256,7 +256,7 @@ func (c WebServerConfig) addUsers(
 }
 
 func (c WebServerConfig) addTeams(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -272,7 +272,7 @@ func (c WebServerConfig) addTeams(
 }
 
 func (c WebServerConfig) addInfras(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -282,7 +282,7 @@ func (c WebServerConfig) addInfras(
 }
 
 func (c WebServerConfig) addInfraScopes(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
@@ -293,7 +293,7 @@ func (c WebServerConfig) addInfraScopes(
 }
 
 func (c WebServerConfig) addSavedFilters(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -307,7 +307,7 @@ func (c WebServerConfig) addSavedFilters(
 	rest.NewSavedFilterController(svc).Register(r)
 }
 
-func (c WebServerConfig) addAuditEntries(r gin.IRouter, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
+func (c WebServerConfig) addAuditEntries(r rest.ProtectedRoutes, pool *pgxpool.Pool, authorizer *authz.Authorizer) {
 	read := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) audit.UoW {
 		return db.NewPgUoW(conn)
 	})
@@ -315,7 +315,7 @@ func (c WebServerConfig) addAuditEntries(r gin.IRouter, pool *pgxpool.Pool, auth
 }
 
 func (c WebServerConfig) addProviders(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -325,7 +325,7 @@ func (c WebServerConfig) addProviders(
 }
 
 func (c WebServerConfig) addProviderTypes(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
@@ -336,7 +336,7 @@ func (c WebServerConfig) addProviderTypes(
 }
 
 func (c WebServerConfig) addBlockTemplates(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
@@ -346,7 +346,7 @@ func (c WebServerConfig) addBlockTemplates(
 }
 
 func (c WebServerConfig) addBlocks(
-	r gin.IRouter,
+	r rest.ProtectedRoutes,
 	pool *pgxpool.Pool,
 	authorizer *authz.Authorizer,
 ) {
