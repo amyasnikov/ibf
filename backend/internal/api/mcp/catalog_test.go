@@ -34,7 +34,8 @@ func TestCatalogMatchesProtectedOpenAPIOperations(t *testing.T) {
 
 	for path, pathItem := range document.Paths {
 		for method := range pathItem {
-			if path == "/login" || path == "/logout" || strings.HasPrefix(path, "/apitokens") {
+			if path == "/login" || path == "/logout" || strings.HasPrefix(path, "/apitokens") ||
+				(path == "/settings" && strings.EqualFold(method, http.MethodPatch)) {
 				require.NotContains(t, catalogRoutes, strings.ToUpper(method)+" "+path)
 				continue
 			}

@@ -104,8 +104,6 @@ func (c *catalog) addTeamOperations(s *auth.TeamService) {
 
 func (c *catalog) addSettingsOperations(s *settings.SettingsService) {
 	c.add("settings.get", http.MethodGet, "/settings", "Get settings", nil, callerNoInput(s.Get))
-	c.add("settings.update", http.MethodPatch, "/settings", "Update settings", nil,
-		updateSettings(s))
 }
 
 func (c *catalog) addInfraOperations(s *infra.InfraService) {

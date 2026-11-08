@@ -162,12 +162,16 @@ func (s *AuthAPISuite) TestMCPNestedDTOOptionalJobAndSecretRedaction() {
 	defer session.Close()
 	ctx := context.Background()
 
+	client := s.LoginAs("mcp-workflows", "password123")
+	response := s.PatchJSONWithClient(client, "/api/settings", map[string]any{"ldap": map[string]any{
+		"enabled": false, "bind_dn": "cn=admin,dc=example,dc=com", "bind_password": "top-secret",
+	}})
+	response.Body.Close()
+	s.Require().Equal(http.StatusOK, response.StatusCode)
 	updated := s.mcpCall(session, "infrabuf_execute", map[string]any{
-		"operation": "settings.update", "body": map[string]any{"ldap": map[string]any{
-			"enabled": false, "bind_dn": "cn=admin,dc=example,dc=com", "bind_password": "top-secret",
-		}},
+		"operation": "settings.update", "body": map[string]any{"ldap": map[string]any{"enabled": false}},
 	})
-	s.False(updated.IsError)
+	s.True(updated.IsError)
 	settingsResult := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "settings.get"})
 	settingsBody := mcpStructured[map[string]any](s, settingsResult)
 	s.NotContains(fmt.Sprint(settingsBody), "top-secret")

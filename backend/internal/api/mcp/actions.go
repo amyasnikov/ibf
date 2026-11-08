@@ -9,21 +9,7 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/service/auth"
 	"github.com/amyasnikov/infrabuf/internal/service/infra"
 	"github.com/amyasnikov/infrabuf/internal/service/jobs"
-	"github.com/amyasnikov/infrabuf/internal/service/settings"
 )
-
-func updateSettings(s *settings.SettingsService) operationExecutor {
-	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		request, err := decodeBody[settings.SettingsUpdateRequest](input.Body, false)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.Update(ctx, caller, request); err != nil {
-			return nil, err
-		}
-		return rest.MessageResponse{Message: "settings updated"}, nil
-	}
-}
 
 func addMembers(s *auth.TeamService) operationExecutor {
 	return changeMembers("members added", s.AddMembers)
