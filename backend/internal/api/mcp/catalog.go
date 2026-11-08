@@ -26,7 +26,7 @@ var operationNotes = map[string][]string{
 	},
 	"scopes.applyplanned": {
 		"plan_job_id must identify the completed diff job whose reviewed plan you intend to apply.",
-		"Apply is destructive and schedules a background job; never substitute a different or unreviewed plan.",
+		"Apply is destructive and can change or destroy real infrastructure. Execute only after the user explicitly approves applying this exact reviewed plan; never substitute a different or unreviewed plan. This schedules a background job.",
 	},
 	"scopes.calcimport": {
 		"block_ids selects the blocks for which existing resources should be discovered; poll the returned job.",

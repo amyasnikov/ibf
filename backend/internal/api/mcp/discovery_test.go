@@ -41,6 +41,10 @@ func TestDescribeResolvesSchemasAndAddsNotes(t *testing.T) {
 	require.NotEmpty(t, description.Notes)
 	require.NotNil(t, description.Body)
 
+	description, err = catalog.describe(document, "scopes.applyplanned")
+	require.NoError(t, err)
+	require.Contains(t, description.Notes[1], "user explicitly approves")
+
 	description, err = catalog.describe(document, "blocks.create")
 	require.NoError(t, err)
 	require.NotContains(t, description.Body, "$ref")
