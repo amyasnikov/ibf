@@ -54,25 +54,17 @@ func parseOpenAPI(data []byte) (openAPIDocument, error) {
 	return document, nil
 }
 
-func (c *catalog) describe(document openAPIDocument, id string) (Description, error) {
+func (c *catalog) describe(id string) (Description, error) {
 	op, ok := c.byID[id]
 	if !ok {
-		return Description{}, requestError("unknown operation")
-	}
-	pathItem, ok := document.Paths[op.Path]
-	if !ok {
-		return Description{}, fmt.Errorf("operation %s is absent from OpenAPI", id)
-	}
-	spec, ok := pathItem[strings.ToLower(op.Method)]
-	if !ok {
-		return Description{}, fmt.Errorf("operation %s is absent from OpenAPI", id)
+		return Description{}, unknownOperationError()
 	}
 	description := Description{
-		Operation: id, Purpose: spec.Summary, Method: op.Method, Path: op.Path,
+		Operation: id, Purpose: op.spec.Summary, Method: op.Method, Path: op.Path,
 		Notes: op.Notes, Documentation: documentationLinks(op),
 	}
-	for _, parameter := range spec.Parameters {
-		resolved := document.resolve(parameter.Schema)
+	for _, parameter := range op.spec.Parameters {
+		resolved := c.spec.resolve(parameter.Schema)
 		item := map[string]any{
 			"name": parameter.Name, "description": parameter.Description,
 			"required": parameter.Required, "schema": resolved,
@@ -84,11 +76,11 @@ func (c *catalog) describe(document openAPIDocument, id string) (Description, er
 			description.QueryParameters = append(description.QueryParameters, item)
 		}
 	}
-	if spec.RequestBody != nil {
-		content, ok := spec.RequestBody.Content["application/json"]
+	if op.spec.RequestBody != nil {
+		content, ok := op.spec.RequestBody.Content["application/json"]
 		if ok {
 			description.Body = map[string]any{
-				"required": spec.RequestBody.Required, "schema": document.resolve(content.Schema),
+				"required": op.spec.RequestBody.Required, "schema": c.spec.resolve(content.Schema),
 			}
 		}
 	}

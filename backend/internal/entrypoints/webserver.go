@@ -121,9 +121,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 	} else {
 		mcpRoutes.Use(rest.BearerAuthMiddleware(authSvc))
 	}
-	mcpRoutes.POST("", gin.WrapH(mcpHandler))
-	mcpRoutes.GET("", gin.WrapH(mcpHandler))
-	mcpRoutes.DELETE("", gin.WrapH(mcpHandler))
+	mcpRoutes.Match([]string{http.MethodPost, http.MethodGet, http.MethodDelete}, "", gin.WrapH(mcpHandler))
 	webui.Register(r)
 	return c.run(ctx, r)
 }

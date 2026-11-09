@@ -33,10 +33,10 @@ type Services struct {
 }
 
 type ExecuteInput struct {
-	Operation string         `json:"operation"`
-	ID        *int64         `json:"id,omitempty"`
-	Query     map[string]any `json:"query,omitempty"`
-	Body      map[string]any `json:"body,omitempty"`
+	Operation string         `json:"operation" jsonschema:"operation ID returned by infrabuf_search"`
+	ID        *int64         `json:"id,omitempty" jsonschema:"the {id} path parameter, when the path has one"`
+	Query     map[string]any `json:"query,omitempty" jsonschema:"query parameters; use an array for a repeated filter"`
+	Body      map[string]any `json:"body,omitempty" jsonschema:"JSON request body accepted by the REST operation"`
 }
 
 type operationExecutor func(context.Context, user.User, ExecuteInput) (any, error)
@@ -50,10 +50,14 @@ type operation struct {
 	Action   string
 	Keywords []string
 	Notes    []string
-	execute  operationExecutor
+	// Grant is the API-token grant a mutating operation needs; it mirrors the REST route group.
+	Grant   user.Grant
+	spec    openAPIOperation
+	execute operationExecutor
 }
 
 type catalog struct {
 	operations []operation
 	byID       map[string]operation
+	spec       openAPIDocument
 }

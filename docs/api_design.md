@@ -34,8 +34,9 @@ Responses and secret redaction are identical to the corresponding service respon
 
 API-token CRUD is deliberately excluded: `/api/apitokens` remains available only through REST and the UI. Public
 login/logout, health, and Swagger routes are also outside the operation catalog. Every new protected REST operation
-must either join the MCP catalog or be explicitly excluded with its reason; the catalog/OpenAPI consistency test
-enforces this coverage.
+must either join the MCP catalog or be explicitly excluded with its reason. The catalog fails to build when an
+operation is missing from OpenAPI, and a unit test checks that the catalog covers every protected REST route and
+declares the same API-token grant as the route's REST group.
 
 ## Conventions
 

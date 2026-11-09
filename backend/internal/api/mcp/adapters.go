@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/amyasnikov/infrabuf/internal/api/rest"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
@@ -16,7 +17,7 @@ func callerNoInput[T any](fn func(context.Context, user.User) (T, error)) operat
 
 func byID[T any](fn func(context.Context, int64) (T, error)) operationExecutor {
 	return func(ctx context.Context, _ user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
@@ -26,7 +27,7 @@ func byID[T any](fn func(context.Context, int64) (T, error)) operationExecutor {
 
 func callerByID[T any](fn func(context.Context, user.User, int64) (T, error)) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
@@ -39,10 +40,7 @@ func list[Q querySet, T any](
 	fn func(context.Context, repository.QueryOptionSet) (T, error),
 ) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		qset, err := decodeQuery(input.Query, caller, newQuery())
-		if err != nil {
-			return nil, err
-		}
+		qset := decodeQuery(input.Query, caller, newQuery())
 		return fn(ctx, qset)
 	}
 }
@@ -52,10 +50,7 @@ func callerList[Q querySet, T any](
 	fn func(context.Context, user.User, repository.QueryOptionSet) (T, error),
 ) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		qset, err := decodeQuery(input.Query, caller, newQuery())
-		if err != nil {
-			return nil, err
-		}
+		qset := decodeQuery(input.Query, caller, newQuery())
 		return fn(ctx, caller, qset)
 	}
 }
@@ -65,21 +60,18 @@ func scopedList[Q querySet, T any](
 	fn func(context.Context, user.User, int64, repository.QueryOptionSet) (T, error),
 ) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
-		qset, err := decodeQuery(input.Query, caller, newQuery())
-		if err != nil {
-			return nil, err
-		}
+		qset := decodeQuery(input.Query, caller, newQuery())
 		return fn(ctx, caller, id, qset)
 	}
 }
 
-func create[R any, T any](fn func(context.Context, user.User, R) (T, error)) operationExecutor {
+func withBody[R any, T any](fn func(context.Context, user.User, R) (T, error)) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		request, err := decodeBody[R](input.Body, false)
+		request, err := decodeBody[R](input.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -87,15 +79,15 @@ func create[R any, T any](fn func(context.Context, user.User, R) (T, error)) ope
 	}
 }
 
-func scopedCreate[R any, T any](
+func withIDAndBody[R any, T any](
 	fn func(context.Context, user.User, int64, R) (T, error),
 ) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
-		request, err := decodeBody[R](input.Body, false)
+		request, err := decodeBody[R](input.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -105,11 +97,11 @@ func scopedCreate[R any, T any](
 
 func update[R any](message string, fn func(context.Context, user.User, int64, R) error) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
-		request, err := decodeBody[R](input.Body, false)
+		request, err := decodeBody[R](input.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +114,7 @@ func update[R any](message string, fn func(context.Context, user.User, int64, R)
 
 func remove(fn func(context.Context, user.User, int64) error) operationExecutor {
 	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
-		id, err := operationID(input, true)
+		id, err := operationID(input)
 		if err != nil {
 			return nil, err
 		}
@@ -130,5 +122,18 @@ func remove(fn func(context.Context, user.User, int64) error) operationExecutor 
 			return nil, err
 		}
 		return map[string]any{"result": nil}, nil
+	}
+}
+
+func cancelJob(fn func(context.Context, user.User, int64) error) operationExecutor {
+	return func(ctx context.Context, caller user.User, input ExecuteInput) (any, error) {
+		id, err := operationID(input)
+		if err != nil {
+			return nil, err
+		}
+		if err := fn(ctx, caller, id); err != nil {
+			return nil, err
+		}
+		return rest.MessageResponse{Message: fmt.Sprintf("job %d cancelled", id)}, nil
 	}
 }

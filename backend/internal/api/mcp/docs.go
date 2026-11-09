@@ -3,8 +3,11 @@ package mcp
 import (
 	"embed"
 	"io/fs"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
+
+	"github.com/amyasnikov/infrabuf/internal/api/rest"
 )
 
 //go:embed guides/*.md
@@ -16,8 +19,10 @@ type guide struct {
 	Text  string
 }
 
+type guides map[string]guide
+
 type DocsInput struct {
-	Topic string `json:"topic,omitempty"`
+	Topic string `json:"topic,omitempty" jsonschema:"guide topic to read; omit to list topics"`
 }
 
 type DocTopic struct {
@@ -25,35 +30,38 @@ type DocTopic struct {
 	URI   string `json:"uri"`
 }
 
-func loadGuides() (map[string]guide, error) {
+func loadGuides() (guides, error) {
 	entries, err := fs.ReadDir(guideFiles, "guides")
 	if err != nil {
 		return nil, err
 	}
-	guides := make(map[string]guide, len(entries))
+	loaded := make(guides, len(entries))
 	for _, entry := range entries {
 		data, err := guideFiles.ReadFile("guides/" + entry.Name())
 		if err != nil {
 			return nil, err
 		}
 		topic := strings.TrimSuffix(entry.Name(), ".md")
-		guides[topic] = guide{Topic: topic, URI: "infrabuf://docs/" + topic, Text: string(data)}
+		loaded[topic] = guide{Topic: topic, URI: "infrabuf://docs/" + topic, Text: string(data)}
 	}
-	return guides, nil
+	return loaded, nil
 }
 
-func readDocs(guides map[string]guide, input DocsInput) (any, error) {
+func (g guides) topics() []string {
+	return slices.Sorted(maps.Keys(g))
+}
+
+func (g guides) read(input DocsInput) (any, error) {
 	if input.Topic == "" {
-		topics := make([]DocTopic, 0, len(guides))
-		for _, guide := range guides {
-			topics = append(topics, DocTopic{Topic: guide.Topic, URI: guide.URI})
+		topics := make([]DocTopic, 0, len(g))
+		for _, topic := range g.topics() {
+			topics = append(topics, DocTopic{Topic: topic, URI: g[topic].URI})
 		}
-		sort.Slice(topics, func(i, j int) bool { return topics[i].Topic < topics[j].Topic })
 		return map[string]any{"topics": topics}, nil
 	}
-	guide, ok := guides[input.Topic]
+	guide, ok := g[input.Topic]
 	if !ok {
-		return nil, requestError("unknown documentation topic")
+		return nil, requestError{kind: rest.ErrorKindNotFound, detail: "unknown documentation topic"}
 	}
 	return map[string]any{"topic": guide.Topic, "uri": guide.URI, "content": guide.Text}, nil
 }

@@ -1,8 +1,9 @@
 package mcp
 
 import (
+	"cmp"
+	"net/http"
 	"slices"
-	"sort"
 	"strings"
 )
 
@@ -12,10 +13,10 @@ const (
 )
 
 type SearchInput struct {
-	Query  string `json:"query,omitempty"`
-	Entity string `json:"entity,omitempty"`
-	Action string `json:"action,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	Query  string `json:"query,omitempty" jsonschema:"natural-language terms, operation ID, route, or keywords"`
+	Entity string `json:"entity,omitempty" jsonschema:"entity filter, for example scopes or blocks"`
+	Action string `json:"action,omitempty" jsonschema:"action filter, for example list, get, create, or calcdiff"`
+	Limit  int    `json:"limit,omitempty" jsonschema:"maximum number of results, at most 20 (default 10)"`
 }
 
 type SearchResult struct {
@@ -53,11 +54,8 @@ func (c *catalog) search(input SearchInput) SearchResponse {
 			Kind: operationKind(op), score: score,
 		})
 	}
-	sort.Slice(results, func(i, j int) bool {
-		if results[i].score != results[j].score {
-			return results[i].score > results[j].score
-		}
-		return results[i].Operation < results[j].Operation
+	slices.SortFunc(results, func(a, b SearchResult) int {
+		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(a.Operation, b.Operation))
 	})
 	limit := input.Limit
 	if limit <= 0 {
@@ -124,7 +122,7 @@ func (c *catalog) categoryGuidance() []string {
 }
 
 func operationKind(op operation) string {
-	if op.Method == "GET" {
+	if op.Method == http.MethodGet {
 		return "read"
 	}
 	return "write"

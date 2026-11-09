@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -18,8 +17,28 @@ import (
 const sessionCookieName = "session_id"
 
 func AuthMiddleware(authSvc authService) gin.HandlerFunc {
+	return authenticateWith(func(c *gin.Context) (user.User, error) {
+		if _, present := c.Request.Header["Authorization"]; present {
+			return authenticateBearer(c, authSvc)
+		}
+		sessionID, err := c.Cookie(sessionCookieName)
+		if err != nil || sessionID == "" {
+			return user.User{}, meta.NewAuthenticationError("authentication required")
+		}
+		return authSvc.AuthenticateSession(c.Request.Context(), sessionID)
+	})
+}
+
+// BearerAuthMiddleware authenticates requests by API token only; session cookies are ignored.
+func BearerAuthMiddleware(authSvc bearerAuthenticator) gin.HandlerFunc {
+	return authenticateWith(func(c *gin.Context) (user.User, error) {
+		return authenticateBearer(c, authSvc)
+	})
+}
+
+func authenticateWith(authenticate func(*gin.Context) (user.User, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		u, err := authenticateRequest(c, authSvc)
+		u, err := authenticate(c)
 		if err != nil {
 			apiErr := NewApiError(err)
 			c.AbortWithStatusJSON(apiErr.Code, apiErr)
@@ -31,22 +50,8 @@ func AuthMiddleware(authSvc authService) gin.HandlerFunc {
 	}
 }
 
-func authenticateRequest(c *gin.Context, authSvc authService) (user.User, error) {
-	if _, present := c.Request.Header["Authorization"]; present {
-		return AuthenticateBearer(c.Request.Context(), c.Request.Header["Authorization"], authSvc)
-	}
-	sessionID, err := c.Cookie(sessionCookieName)
-	if err != nil || sessionID == "" {
-		return user.User{}, meta.NewAuthenticationError("authentication required")
-	}
-	return authSvc.AuthenticateSession(c.Request.Context(), sessionID)
-}
-
-func AuthenticateBearer(
-	ctx context.Context,
-	headers []string,
-	authSvc BearerAuthenticator,
-) (user.User, error) {
+func authenticateBearer(c *gin.Context, authSvc bearerAuthenticator) (user.User, error) {
+	headers := c.Request.Header["Authorization"]
 	if len(headers) == 0 {
 		return user.User{}, meta.NewAuthenticationError("authentication required")
 	}
@@ -57,20 +62,7 @@ func AuthenticateBearer(
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return user.User{}, meta.NewAuthenticationError("invalid authorization header")
 	}
-	return authSvc.AuthenticateToken(ctx, parts[1])
-}
-
-func BearerAuthMiddleware(authSvc BearerAuthenticator) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		u, err := AuthenticateBearer(c.Request.Context(), c.Request.Header["Authorization"], authSvc)
-		if err != nil {
-			apiErr := NewApiError(err)
-			c.AbortWithStatusJSON(apiErr.Code, apiErr)
-			return
-		}
-		c.Request = c.Request.WithContext(user.ContextWithUser(c.Request.Context(), u))
-		c.Next()
-	}
+	return authSvc.AuthenticateToken(c.Request.Context(), parts[1])
 }
 
 func MockAuthMiddleware() gin.HandlerFunc {

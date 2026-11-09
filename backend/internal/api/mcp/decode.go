@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 
 	"github.com/gin-gonic/gin/binding"
 
+	"github.com/amyasnikov/infrabuf/internal/api/rest"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
 	"github.com/amyasnikov/infrabuf/internal/ports/repository"
@@ -19,12 +21,10 @@ type querySet interface {
 	UpdateRaw(map[string][]string)
 }
 
-func decodeBody[T any](body map[string]any, optional bool) (T, error) {
+// decodeBody mirrors gin's ShouldBindJSON: a missing body is io.EOF, then JSON decoding and binding validation.
+func decodeBody[T any](body map[string]any) (T, error) {
 	var request T
 	if body == nil {
-		if optional {
-			return request, nil
-		}
 		return request, io.EOF
 	}
 	data, err := json.Marshal(body)
@@ -34,40 +34,39 @@ func decodeBody[T any](body map[string]any, optional bool) (T, error) {
 	if err := json.Unmarshal(data, &request); err != nil {
 		return request, err
 	}
-	if err := binding.Validator.ValidateStruct(request); err != nil {
-		return request, err
-	}
-	return request, nil
+	return request, binding.Validator.ValidateStruct(request)
 }
 
-func decodeQuery[Q querySet](query map[string]any, caller user.User, qset Q) (Q, error) {
+func decodeQuery[Q querySet](query map[string]any, caller user.User, qset Q) Q {
 	qset.SetCaller(caller)
 	values := make(url.Values, len(query))
 	for key, value := range query {
-		switch value := value.(type) {
-		case []any:
-			for _, item := range value {
-				values.Add(key, fmt.Sprint(item))
+		if items, ok := value.([]any); ok {
+			for _, item := range items {
+				values.Add(key, queryValue(item))
 			}
-		case []string:
-			values[key] = append(values[key], value...)
-		default:
-			values.Add(key, fmt.Sprint(value))
+			continue
 		}
+		values.Add(key, queryValue(value))
 	}
 	qset.UpdateRaw(values)
-	return qset, nil
+	return qset
 }
 
-func operationID(input ExecuteInput, required bool) (int64, error) {
+// queryValue formats a JSON scalar as a URL query value; JSON numbers must not use exponent notation.
+func queryValue(value any) string {
+	if number, ok := value.(float64); ok {
+		return strconv.FormatFloat(number, 'f', -1, 64)
+	}
+	return fmt.Sprint(value)
+}
+
+func operationID(input ExecuteInput) (int64, error) {
 	if input.ID == nil {
-		if required {
-			return 0, meta.NewEntityValErrorField("Request", "id", "required")
-		}
-		return 0, nil
+		return 0, meta.NewEntityValErrorField("Request", "id", "required")
 	}
 	if *input.ID <= 0 {
-		return 0, malformedError("invalid id")
+		return 0, requestError{kind: rest.ErrorKindMalformed, detail: "invalid id"}
 	}
 	return *input.ID, nil
 }

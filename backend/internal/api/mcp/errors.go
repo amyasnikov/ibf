@@ -5,16 +5,17 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 )
 
-type requestError string
+// requestError reports an invalid MCP tool call in the REST error shape.
+type requestError struct {
+	kind   meta.ErrorKind
+	detail string
+}
 
-func (e requestError) Error() string             { return string(e) }
-func (e requestError) Summary() string           { return string(e) }
-func (e requestError) ErrorKind() meta.ErrorKind { return rest.ErrorKindUnspecified }
+func (e requestError) Error() string             { return e.detail }
+func (e requestError) Summary() string           { return e.detail }
+func (e requestError) ErrorKind() meta.ErrorKind { return e.kind }
 func (e requestError) ErrorExtra() any           { return nil }
 
-type malformedError string
-
-func (e malformedError) Error() string             { return string(e) }
-func (e malformedError) Summary() string           { return string(e) }
-func (e malformedError) ErrorKind() meta.ErrorKind { return rest.ErrorKindMalformed }
-func (e malformedError) ErrorExtra() any           { return nil }
+func unknownOperationError() requestError {
+	return requestError{kind: rest.ErrorKindNotFound, detail: "unknown operation"}
+}
