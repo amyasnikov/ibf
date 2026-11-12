@@ -12,7 +12,6 @@ func TestSearchRanksAndBoundsResults(t *testing.T) {
 	response := catalog.search(SearchInput{Query: "scopes.calcdiff", Limit: 100})
 	require.Len(t, response.Results, 1)
 	require.Equal(t, "scopes.calcdiff", response.Results[0].Operation)
-	require.Equal(t, "write", response.Results[0].Kind)
 
 	response = catalog.search(SearchInput{Action: "get", Limit: 3})
 	require.Len(t, response.Results, 3)

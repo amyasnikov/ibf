@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"cmp"
-	"net/http"
 	"slices"
 	"strings"
 )
@@ -24,7 +23,6 @@ type SearchResult struct {
 	Summary   string `json:"summary"`
 	Method    string `json:"method"`
 	Path      string `json:"path"`
-	Kind      string `json:"kind"`
 	score     int
 }
 
@@ -51,7 +49,7 @@ func (c *catalog) search(input SearchInput) SearchResponse {
 		}
 		results = append(results, SearchResult{
 			Operation: op.ID, Summary: op.Summary, Method: op.Method, Path: op.Path,
-			Kind: operationKind(op), score: score,
+			score: score,
 		})
 	}
 	slices.SortFunc(results, func(a, b SearchResult) int {
@@ -119,11 +117,4 @@ func (c *catalog) categoryGuidance() []string {
 		"Provide search terms, or entity and action filters; empty searches do not return the whole catalog.",
 		"Available entities: " + strings.Join(entities, ", "),
 	}
-}
-
-func operationKind(op operation) string {
-	if op.Method == http.MethodGet {
-		return "read"
-	}
-	return "write"
 }
