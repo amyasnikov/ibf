@@ -11,12 +11,12 @@ import (
 	"github.com/amyasnikov/infrabuf/internal/api/rest"
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
-const serverInstructions = `Infrabuf manages low-code infrastructure changes. Use infrabuf_docs to read the
-overview when needed, infrabuf_search to find an operation, infrabuf_describe to inspect its exact inputs and
-workflow notes, then infrabuf_execute to call it. Prefer small list pages and detail reads only when needed.`
+const serverInstructions = `Infrabuf lets teams manage infrastructure through IaC and securely share reusable
+infrastructure configurations. Use infrabuf_docs to read the overview when needed, infrabuf_search to find
+an operation, infrabuf_describe to inspect its exact inputs and workflow notes, then infrabuf_execute to call it.
+Prefer small list pages and detail reads only when needed.`
 
 type DescribeInput struct {
 	Operation string `json:"operation" jsonschema:"operation ID returned by infrabuf_search"`
@@ -113,7 +113,7 @@ func (s *server) execute(ctx context.Context, input ExecuteInput) (any, error) {
 		return nil, unknownOperationError()
 	}
 	if op.Method != http.MethodGet {
-		if err := authz.RequireTokenGrant(caller, op.Grant); err != nil {
+		if err := caller.RequireGrant(op.Grant); err != nil {
 			return nil, err
 		}
 	}

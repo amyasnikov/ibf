@@ -11,7 +11,6 @@ import (
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
 	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
 )
 
 const sessionCookieName = "session_id"
@@ -89,7 +88,7 @@ func RequireTokenGrant(grant user.Grant) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if err := authz.RequireTokenGrant(caller, grant); err != nil {
+		if err := caller.RequireGrant(grant); err != nil {
 			apiErr := NewApiError(err)
 			c.AbortWithStatusJSON(apiErr.Code, apiErr)
 			return

@@ -17,13 +17,28 @@ requires `apply`. Tokens cannot be created, listed, read, or revoked through MCP
 
 ## Configure a client
 
-Configure a Streamable HTTP connection to your Infrabuf URL and pass the token as a bearer credential. For clients
-that use JSON configuration, the shape is typically:
+Add Infrabuf as a Streamable HTTP server at `https://infrabuf.example.com/mcp` and pass the token as a bearer
+credential. Export the token as `INFRABUF_TOKEN` first, then pick your agent:
+
+{{< tabs >}}
+
+{{% tab "Claude Code" %}}
+Register the server from the command line:
+
+```sh
+export INFRABUF_TOKEN=<your token>
+claude mcp add --transport http infrabuf https://infrabuf.example.com/mcp \
+  --header "Authorization: Bearer $INFRABUF_TOKEN"
+```
+
+Or commit a project-scoped `.mcp.json`. Claude Code expands `${INFRABUF_TOKEN}` when it starts, so the secret stays out
+of the file:
 
 ```json
 {
   "mcpServers": {
     "infrabuf": {
+      "type": "http",
       "url": "https://infrabuf.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${INFRABUF_TOKEN}"
@@ -33,8 +48,70 @@ that use JSON configuration, the shape is typically:
 }
 ```
 
-Consult your client's documentation for environment-variable expansion and secret storage. Use HTTPS and do not
-commit the token. MCP does not accept browser session cookies.
+Run `/mcp` inside Claude Code to check that `infrabuf` is connected.
+{{% /tab %}}
+
+{{% tab "Codex" %}}
+Add the server to `~/.codex/config.toml`. `bearer_token_env_var` names the environment variable holding the token, so
+the secret is never written to the file:
+
+```toml
+[mcp_servers.infrabuf]
+url = "https://infrabuf.example.com/mcp"
+bearer_token_env_var = "INFRABUF_TOKEN"
+```
+
+Run `codex mcp list` to confirm the server is registered, or `/mcp` inside a Codex session to see its tools.
+{{% /tab %}}
+
+{{% tab "OpenCode" %}}
+Add a remote server to `opencode.json` in your project, or to `~/.config/opencode/opencode.json` for all projects.
+OpenCode substitutes `{env:INFRABUF_TOKEN}` from the environment:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "infrabuf": {
+      "type": "remote",
+      "url": "https://infrabuf.example.com/mcp",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer {env:INFRABUF_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Run `opencode mcp list` to check the connection.
+{{% /tab %}}
+
+{{% tab "Cursor" %}}
+Add the server to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for all projects. Cursor expands
+`${env:INFRABUF_TOKEN}`:
+
+```json
+{
+  "mcpServers": {
+    "infrabuf": {
+      "url": "https://infrabuf.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:INFRABUF_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Open **Settings → Tools & MCP** and make sure `infrabuf` is enabled.
+{{% /tab %}}
+
+{{< /tabs >}}
+
+Other clients use a similar shape: a Streamable HTTP URL plus an `Authorization: Bearer` header. Consult your client's
+documentation for environment-variable expansion and secret storage. Use HTTPS and do not commit the token. MCP does
+not accept browser session cookies.
 
 ## Discover and execute operations
 
