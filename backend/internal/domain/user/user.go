@@ -1,6 +1,7 @@
 package user
 
 import (
+	"fmt"
 	"regexp"
 
 	"golang.org/x/crypto/bcrypt"
@@ -45,6 +46,14 @@ func (u User) IsTokenAuth() bool { return u.AuthMethod == AuthMethodToken }
 // Allows reports whether the request credential permits the grant. Only API tokens are limited.
 func (u User) Allows(grant Grant) bool {
 	return !u.IsTokenAuth() || u.TokenGrants.Allows(grant)
+}
+
+// RequireGrant returns an authorization error when the request credential does not permit the grant.
+func (u User) RequireGrant(grant Grant) error {
+	if !u.Allows(grant) {
+		return meta.NewAuthorizationError(fmt.Sprintf("API token does not allow %s operations", grant))
+	}
+	return nil
 }
 
 // HasLimitedToken reports whether the request uses an API token that lacks any grant.

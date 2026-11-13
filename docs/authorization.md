@@ -28,7 +28,10 @@ All entity REST routes are protected by authentication middleware unless auth is
   including for superusers: `allow_apply` for planned applies, `allow_workflows` for other manually started
   workflows and job cancellation, and `allow_write` for everything else. Bearer requests can never create tokens or
   change passwords, and creating users needs a token with all three grants.
-  Session authentication is unaffected. Token secrets are returned only at creation.
+  Session authentication is unaffected. Token secrets are returned only at creation. Over MCP, the same
+  transport-neutral grant check rejects execution without the grant the catalog operation declares (the same as
+  its REST route), including background-job scheduling. Tokens can still search, read guides, and execute GET
+  operations without these grants. MCP accepts bearer tokens only and never authenticates session cookies.
 
 - Users: list and get-by-id are available to any authenticated user.
 

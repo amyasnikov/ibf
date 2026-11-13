@@ -17,6 +17,27 @@ The API has one unversioned contract. Breaking changes require clients to update
 OpenAPI spec: `/api/swagger/openapi.json`
 Swagger UI: `/api/swagger/index.html`
 
+## MCP adapter
+
+The server exposes a Streamable HTTP Model Context Protocol endpoint at `/mcp` using the official Go MCP SDK. It
+accepts only `Authorization: Bearer <API token>` when authentication is enabled; session cookies are not accepted.
+The existing `DisableAuth` mock caller remains available for local development. Authentication failures are HTTP
+401 responses. Operation validation, authorization, conflicts, and domain failures are MCP tool error results with
+the REST error fields `code`, `category`, `detail`, and `extra`.
+
+Exactly four tools are exposed: `infrabuf_search` discovers operations, `infrabuf_describe` returns resolved
+OpenAPI path/query/body schemas and workflow notes, `infrabuf_execute` invokes an operation directly through its
+service, and `infrabuf_docs` lists or reads agent guides. The guides are also resources under `infrabuf://docs/`.
+Execution input is `{operation, id?, query?, body?}`. Stable operation IDs such as `scopes.list` and
+`scopes.applyplanned` map one-to-one to protected REST methods and paths; MCP does not expose a tool per route.
+Responses and secret redaction are identical to the corresponding service responses.
+
+API-token CRUD is deliberately excluded: `/api/apitokens` remains available only through REST and the UI. Public
+login/logout, health, and Swagger routes are also outside the operation catalog. Every new protected REST operation
+must either join the MCP catalog or be explicitly excluded with its reason. The catalog fails to build when an
+operation is missing from OpenAPI, and a unit test checks that the catalog covers every protected REST route and
+declares the same API-token grant as the route's REST group.
+
 ## Conventions
 
 - All entity paths use plural, lowercase, concatenated names
