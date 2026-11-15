@@ -244,5 +244,7 @@ func (c *catalog) addAuditOperations(s *audit.Service) {
 		scopedList(func() *queryparams.ScopeAuditQSet { return &queryparams.ScopeAuditQSet{} }, s.ListByScope))
 	c.add("auditentries.list_team", http.MethodGet, "/teams/{id}/auditentries",
 		scopedList(func() *queryparams.TeamAuditQSet { return &queryparams.TeamAuditQSet{} }, s.ListByTeam))
+	c.add("auditentries.list_user", http.MethodGet, "/users/{id}/auditentries",
+		scopedList(func() *queryparams.UserAuditQSet { return &queryparams.UserAuditQSet{} }, s.ListByUser))
 	c.add("auditentries.get", http.MethodGet, "/auditentries/{id}", callerByID(s.GetByID))
 }

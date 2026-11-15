@@ -43,6 +43,12 @@ type auditService interface {
 		teamID int64,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[domainaudit.Entry], error)
+	ListByUser(
+		ctx context.Context,
+		caller user.User,
+		userID int64,
+		qset repository.QueryOptionSet,
+	) (service.ListContainer[domainaudit.Entry], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (domainaudit.Entry, error)
 }
 

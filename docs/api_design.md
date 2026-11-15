@@ -76,6 +76,7 @@ source sync, and cancellations are not audited. Provider type entries never incl
 ```
 GET /api/scopes/:id/auditentries   # scope consumer or infra owner; superusers bypass
 GET /api/teams/:id/auditentries    # team member; superusers bypass; optional context_infra or context_datasource
+GET /api/users/:id/auditentries    # the user themself; superusers bypass; entries filtered to the path actor
 GET /api/auditentries              # superusers only
 GET /api/auditentries/:id          # recorded reader team member; superusers bypass; includes diff or job arguments
 ```
@@ -96,7 +97,7 @@ specific remaining link, so a block entry shows its infra after its scope is del
 team after its data source is deleted. With no links left, `context` has an empty `entity_type`, `id` 0, and the
 name captured at action time.
 
-Lists return `{total, last_page, items}` with metadata only by default. All three list routes accept `detail=true` to
+Lists return `{total, last_page, items}` with metadata only by default. All four list routes accept `detail=true` to
 return full entries with `details_status` set to `available` or `forbidden`. Available entries include the same
 sanitized `diff` or `job.arguments` as the individual endpoint, including valid empty values. Forbidden entries retain
 their metadata but omit the diff and job arguments. Without `detail=true`, lists omit `details_status`, `diff`, and
@@ -108,20 +109,22 @@ Lists accept `id`, `page`, `size`, `q`, `sort`, `object_type`, `object`, `actor`
 `created_after`, and `created_before`. `id`, `object_type`, `object`, `actor`, `action`, `workflow`, and `job` are
 repeatable and combine values with OR (`?id=10&id=20&id=30`, `?job=10&job=11`). `object` takes `<entity_type>:<id>`,
 so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid value returns a
-`validation` error. `object_type` matches entries of the given entity types. The global list
-also accepts `context_scope`, `context_infra`, `context_team`, and `context_datasource`, which match entries linked to
+`validation` error. `object_type` matches entries of the given entity types. The global and user lists
+also accept `context_scope`, `context_infra`, `context_team`, and `context_datasource`, which match entries linked to
 that scope, infra, team, or data source: an infra filter returns entries of the infra and of its scopes, blocks,
 templates, providers, and provider types; a data source filter returns entries of the data source, its manual data file
 changes, and its sync requests; a team filter returns entries of all its infras, data sources, and data files. The team
-route also accepts `context_scope`, `context_infra`, and `context_datasource`. These filters miss entries of deleted
-entities; find those by `object`, `actor`, or `q`. `q` searches object, actor, and job names, plus context names on the
-global list, and never searches diff content. `sort` takes `id` or `created_at`, with `-` for descending; the default
-is `created_at DESC`. `created_after` and `created_before` take RFC 3339 timestamps and match entries created at or after and at or
-before the given instant, so they bound an inclusive time range. Invalid timestamps return a `malformed` error. The
-scope route returns entries linked to the scope, so block entries and execution entries appear together, ignores context
-parameters, and keeps entries for deleted blocks, along with the scope's own create and update entries. Scope access
-uses the block-list permissions; regular users get 404 for a missing scope. Entries of a deleted scope lose their scope
-link, so the scope route no longer returns them.
+route also accepts `context_scope`, `context_infra`, and `context_datasource`. The user route ignores `actor` because
+its path already fixes the actor; it returns an empty page to a superuser for an unknown user and retains history for
+deleted users. These filters miss entries of deleted entities; find those by `object`, `actor`, or `q`. `q` searches
+object, actor, and job names, plus context names on the global and user lists, and never searches diff content. `sort`
+takes `id` or `created_at`, with `-` for descending; the default is `created_at DESC`. `created_after` and
+`created_before` take RFC 3339 timestamps and match entries created at or after and at or before the given instant, so
+they bound an inclusive time range. Invalid timestamps return a `malformed` error. The scope route returns entries
+linked to the scope, so block entries and execution entries appear together, ignores context parameters, and keeps
+entries for deleted blocks, along with the scope's own create and update entries. Scope access uses the block-list
+permissions; regular users get 404 for a missing scope. Entries of a deleted scope lose their scope link, so the scope
+route no longer returns them.
 
 Entry details of create/update/delete add `diff` with `changes` and `secret_changes`, both always arrays.
 `secret_changes` lists changed fields whose values are never recorded: block and provider secrets, the data source

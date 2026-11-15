@@ -213,6 +213,32 @@ func TestAuditQSetObjectFilter(t *testing.T) {
 	}
 }
 
+func TestUserAuditQSetOmitsActorFilter(t *testing.T) {
+	spec := querySpec(t, &UserAuditQSet{}, map[string]any{
+		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,
+		"context_datasource": 9, "actor": "invalid", "detail": true,
+	})
+	want := []repository.Filter{
+		{Field: "context_scope", Op: repository.OpEq, Value: int64(5)},
+		{Field: "context_infra", Op: repository.OpEq, Value: int64(6)},
+		{Field: "context_team", Op: repository.OpEq, Value: int64(7)},
+		{Field: "context_datasource", Op: repository.OpEq, Value: int64(9)},
+	}
+	if !reflect.DeepEqual(spec.Filters, want) {
+		t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+	}
+	if !slices.Equal(spec.OrderBy, []string{"-created_at"}) {
+		t.Fatalf("order: got %v", spec.OrderBy)
+	}
+	wantSearch := []string{"object_name", "context_name", "actor_name", "job_name"}
+	if spec.Search == nil || !slices.Equal(spec.Search.Fields, wantSearch) {
+		t.Fatalf("search: %#v", spec.Search)
+	}
+	if !spec.AuditDetails {
+		t.Fatal("audit details must be enabled")
+	}
+}
+
 func TestScopeAuditQSetOmitsContextFilters(t *testing.T) {
 	spec := querySpec(t, &ScopeAuditQSet{}, map[string]any{
 		"q": "prod", "sort": "-created_at", "context_scope": 5, "context_infra": 6, "context_team": 7,

@@ -24,7 +24,9 @@ func TestEmbeddedOpenAPISpec(t *testing.T) {
 	if spec.OpenAPI != "3.0.3" {
 		t.Fatalf("openapi = %q, want 3.0.3", spec.OpenAPI)
 	}
-	for _, path := range []string{"/login", "/infras", "/blocks/{id}", "/jobs/{id}/cancel", "/apitokens"} {
+	for _, path := range []string{
+		"/login", "/infras", "/blocks/{id}", "/jobs/{id}/cancel", "/apitokens", "/users/{id}/auditentries",
+	} {
 		if _, ok := spec.Paths[path]; !ok {
 			t.Fatalf("embedded OpenAPI spec is missing path %s", path)
 		}
