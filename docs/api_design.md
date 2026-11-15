@@ -104,11 +104,11 @@ their metadata but omit the diff and job arguments. Without `detail=true`, lists
 page loads its details in the list query and uses one caller-membership query for a non-superuser, rather than one query
 per entry; denied entries do not change totals or pagination.
 
-Lists accept `page`, `size`, `q`, `sort`, `object_type`, `object`, `actor`, `action`, `workflow`, `job`,
-`created_after`, and `created_before`. `object_type`, `object`, `actor`,
-`action`, `workflow`, and `job` are repeatable and combine values with OR (`?job=10&job=11`). `object` takes
-`<entity_type>:<id>`, so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid
-value returns a `validation` error. `object_type` matches entries of the given entity types. The global list
+Lists accept `id`, `page`, `size`, `q`, `sort`, `object_type`, `object`, `actor`, `action`, `workflow`, `job`,
+`created_after`, and `created_before`. `id`, `object_type`, `object`, `actor`, `action`, `workflow`, and `job` are
+repeatable and combine values with OR (`?id=10&id=20&id=30`, `?job=10&job=11`). `object` takes `<entity_type>:<id>`,
+so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid value returns a
+`validation` error. `object_type` matches entries of the given entity types. The global list
 also accepts `context_scope`, `context_infra`, `context_team`, and `context_datasource`, which match entries linked to
 that scope, infra, team, or data source: an infra filter returns entries of the infra and of its scopes, blocks,
 templates, providers, and provider types; a data source filter returns entries of the data source, its manual data file

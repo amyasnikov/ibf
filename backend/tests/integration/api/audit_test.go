@@ -944,6 +944,23 @@ func (s *AuditAPISuite) TestCreatedAtRangeFilters() {
 	s.check(s.GetWithClient(s.admin, "/api/auditentries?created_after=yesterday"), http.StatusBadRequest)
 }
 
+func (s *AuditAPISuite) TestIDFilters() {
+	for _, name := range []string{"first", "second", "third"} {
+		s.createBlock(s.scopeID, name)
+	}
+	all := s.list(s.admin, "/api/auditentries?sort=id", 3)
+	firstID, thirdID := all.Items[0].ID, all.Items[2].ID
+	query := fmt.Sprintf("?id=%d&id=%d&sort=id", firstID, thirdID)
+	expected := []domainaudit.BriefEntry{all.Items[0], all.Items[2]}
+
+	s.Equal(expected, s.list(s.admin, "/api/auditentries"+query, 2).Items)
+	s.Equal(expected, s.list(s.consumer, s.scopePath()+query, 2).Items)
+	teamPath := fmt.Sprintf("/api/teams/%d/auditentries", s.ownerTeamID)
+	s.Equal(expected, s.list(s.owner, teamPath+query, 2).Items)
+	s.list(s.admin, "/api/auditentries?id=999999", 0)
+	s.check(s.GetWithClient(s.admin, "/api/auditentries?id=invalid"), http.StatusBadRequest)
+}
+
 func (s *AuditAPISuite) createBlock(scopeID int64, name string) int64 {
 	resp := s.PostJSONWithClient(s.owner, "/api/blocks", map[string]any{
 		"scope": scopeID, "name": name, "block_template": s.templateID,

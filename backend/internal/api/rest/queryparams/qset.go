@@ -88,6 +88,7 @@ type ApiTokenQSet struct {
 type auditCommonQSet struct {
 	baseQSet
 	Sort          string    `form:"sort" binding:"omitempty,oneof=id -id created_at -created_at action -action"`
+	ID            []int64   `form:"id" op:"in" binding:"omitempty,dive,min=1"`
 	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=data_source data_file infra provider_type provider block_template infra_scope block"`
 	Object        []string  `form:"object" field:"-"`
 	ActorID       []int64   `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`

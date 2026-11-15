@@ -24,6 +24,7 @@ func NewAuditController(svc auditService) *AuditController {
 // @Produce json
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param id query []int false "Audit entry IDs, repeatable (OR)"
 // @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
@@ -64,6 +65,7 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Param id path int true "Scope ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param id query []int false "Audit entry IDs, repeatable (OR)"
 // @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
@@ -100,6 +102,7 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 // @Param id path int true "Team ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param id query []int false "Audit entry IDs, repeatable (OR)"
 // @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
