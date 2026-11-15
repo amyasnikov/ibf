@@ -78,6 +78,24 @@ func (s *Service) ListByTeam(
 	return res, err
 }
 
+func (s *Service) ListByUser(
+	ctx context.Context, caller user.User, userID int64, qset repository.QueryOptionSet,
+) (res service.ListContainer[domainaudit.Entry], err error) {
+	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil && caller.ID != userID {
+		return res, err
+	}
+	opts, err := qset.QueryOptions()
+	if err != nil {
+		return res, err
+	}
+	opts = append(opts, repository.WithAuditActor(userID))
+	err = s.withUoW(ctx, func(uow UoW) error {
+		res, err = list(ctx, caller, uow.AuditRepo(), uow.PermissionRepo(), opts)
+		return err
+	})
+	return res, err
+}
+
 func list(
 	ctx context.Context,
 	caller user.User,

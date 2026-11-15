@@ -314,6 +314,7 @@ CREATE TABLE audit_entries (
 );
 
 CREATE INDEX audit_entries_created_at_idx ON audit_entries (created_at DESC);
+CREATE INDEX audit_entries_actor_id_idx ON audit_entries (actor_id);
 CREATE INDEX audit_entries_context_scope_idx ON audit_entries (context_scope) WHERE context_scope IS NOT NULL;
 CREATE INDEX audit_entries_context_infra_idx ON audit_entries (context_infra) WHERE context_infra IS NOT NULL;
 CREATE INDEX audit_entries_context_team_idx ON audit_entries (context_team) WHERE context_team IS NOT NULL;

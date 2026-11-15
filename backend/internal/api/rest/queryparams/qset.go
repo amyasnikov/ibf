@@ -91,7 +91,6 @@ type auditCommonQSet struct {
 	ID            []int64   `form:"id" op:"in" binding:"omitempty,dive,min=1"`
 	ObjectType    []string  `form:"object_type" op:"in" binding:"omitempty,dive,oneof=data_source data_file infra provider_type provider block_template infra_scope block"`
 	Object        []string  `form:"object" field:"-"`
-	ActorID       []int64   `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`
 	Action        []string  `form:"action" op:"in" binding:"omitempty,dive,oneof=create update delete execute"`
 	Workflow      []string  `form:"workflow" field:"job_name" op:"in"`
 	JobID         []int64   `form:"job" field:"job_id" op:"in" binding:"omitempty,dive,min=1"`
@@ -99,6 +98,11 @@ type auditCommonQSet struct {
 	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
 	Detail        bool      `form:"detail" field:"-"`
 	objects       []repository.AuditObject
+}
+
+type auditActorQSet struct {
+	auditCommonQSet
+	ActorID []int64 `form:"actor" field:"actor_id" op:"in" binding:"omitempty,dive,min=1"`
 }
 
 var auditObjectTypes = []meta.EntityType{
@@ -141,7 +145,7 @@ func (s *auditCommonQSet) parseObjects() error {
 }
 
 type AuditQSet struct {
-	auditCommonQSet
+	auditActorQSet
 	ContextScope      int64 `form:"context_scope" binding:"min=0"`
 	ContextInfra      int64 `form:"context_infra" binding:"min=0"`
 	ContextTeam       int64 `form:"context_team" binding:"min=0"`
@@ -154,7 +158,7 @@ func (s *AuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 // ScopeAuditQSet omits context filters because the scope route fixes the context to one scope.
 type ScopeAuditQSet struct {
-	auditCommonQSet
+	auditActorQSet
 }
 
 func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
@@ -163,13 +167,26 @@ func (s *ScopeAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 // TeamAuditQSet omits the team context filter because the team route fixes the context team.
 type TeamAuditQSet struct {
-	auditCommonQSet
+	auditActorQSet
 	ContextScope      int64 `form:"context_scope" binding:"min=0"`
 	ContextInfra      int64 `form:"context_infra" binding:"min=0"`
 	ContextDataSource int64 `form:"context_datasource" binding:"min=0"`
 }
 
 func (s *TeamAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
+	return s.queryOptions(s, []string{"object_name", "context_name", "actor_name", "job_name"})
+}
+
+// UserAuditQSet omits the actor filter because the user route fixes the actor.
+type UserAuditQSet struct {
+	auditCommonQSet
+	ContextScope      int64 `form:"context_scope" binding:"min=0"`
+	ContextInfra      int64 `form:"context_infra" binding:"min=0"`
+	ContextTeam       int64 `form:"context_team" binding:"min=0"`
+	ContextDataSource int64 `form:"context_datasource" binding:"min=0"`
+}
+
+func (s *UserAuditQSet) QueryOptions() ([]repository.QueryOption, error) {
 	return s.queryOptions(s, []string{"object_name", "context_name", "actor_name", "job_name"})
 }
 

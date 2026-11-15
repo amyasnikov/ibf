@@ -28,6 +28,10 @@ func WithAuditTeam(teamID int64) QueryOption {
 	return WithEqFilter("context_team", teamID)
 }
 
+func WithAuditActor(actorID int64) QueryOption {
+	return WithEqFilter("actor_id", actorID)
+}
+
 // AuditObject identifies an audited object by its entity type and ID.
 type AuditObject struct {
 	EntityType meta.EntityType

@@ -846,6 +846,44 @@ func (s *AuditAPISuite) TestImportAndApplyEachRecordOneExecution() {
 	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/auditentries/%d", entry.ID)), http.StatusForbidden)
 }
 
+func (s *AuditAPISuite) TestUserRoute() {
+	netID := s.createBlock(s.scopeID, "net")
+	otherID := s.createBlock(s.otherScopeID, "other")
+	s.createExecution(`{"block_ids":[]}`, []int64{s.ownerTeamID, s.consumerTeamID}, -100)
+	ownerPath := fmt.Sprintf("/api/users/%d/auditentries", s.ownerID)
+	consumerPath := fmt.Sprintf("/api/users/%d/auditentries", s.consumerID)
+
+	ownerEntries := s.list(s.owner, ownerPath, 2)
+	s.Equal(ownerEntries.Items, s.list(s.admin, ownerPath, 2).Items)
+	s.list(s.consumer, consumerPath, 1)
+	s.list(s.admin, "/api/users/999999/auditentries", 0)
+	s.list(s.owner, ownerPath+"?actor=invalid", 2)
+	s.list(s.owner, ownerPath+"?action=create", 2)
+	s.list(s.owner, ownerPath+fmt.Sprintf("?object=block:%d", netID), 1)
+	s.list(s.owner, ownerPath+fmt.Sprintf("?context_scope=%d", s.scopeID), 1)
+	s.list(s.owner, ownerPath+"?context_scope=999999", 0)
+	s.list(s.owner, ownerPath+"?q=net", 1)
+	page := s.list(s.owner, ownerPath+"?size=1&page=2&sort=id", 2)
+	s.Require().Len(page.Items, 1)
+	s.Equal(otherID, page.Items[0].Object.ID)
+	for _, entry := range s.detailedList(s.owner, ownerPath+"?detail=true", 2).Items {
+		s.Equal(domainaudit.DetailsStatusAvailable, entry.DetailsStatus)
+	}
+
+	s.check(s.GetNoAuth(ownerPath), http.StatusUnauthorized)
+	s.check(s.GetWithClient(s.outsider, ownerPath), http.StatusForbidden)
+	s.check(s.GetWithClient(s.consumer, ownerPath), http.StatusForbidden)
+	s.check(s.GetWithClient(s.outsider, "/api/users/999999/auditentries"), http.StatusForbidden)
+
+	forbiddenID := s.createExecution(`{"token":"not-visible"}`, []int64{s.ownerTeamID}, -101)
+	detailed := s.detailedList(s.consumer, consumerPath+"?detail=true", 2)
+	s.Equal(domainaudit.DetailsStatusForbidden, detailed.Items[0].DetailsStatus)
+	s.Equal(forbiddenID, detailed.Items[0].ID)
+	s.Equal(domainaudit.DetailsStatusAvailable, detailed.Items[1].DetailsStatus)
+	s.exec(`DELETE FROM users WHERE id = $1`, s.ownerID)
+	s.list(s.admin, ownerPath, 2)
+}
+
 func (s *AuditAPISuite) TestTeamRoute() {
 	netID := s.createBlock(s.scopeID, "net")
 	otherID := s.createBlock(s.otherScopeID, "other")
