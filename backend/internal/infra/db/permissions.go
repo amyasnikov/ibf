@@ -134,6 +134,23 @@ func (r *PermissionRepository) GetAllConsumerTeamIDs(
 	return teamIDs, nil
 }
 
+func (r *PermissionRepository) GetUserTeamIDs(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := r.db.getExec().Query(ctx, `SELECT team_id FROM team_users WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var teamIDs []int64
+	for rows.Next() {
+		var teamID int64
+		if err := rows.Scan(&teamID); err != nil {
+			return nil, err
+		}
+		teamIDs = append(teamIDs, teamID)
+	}
+	return teamIDs, rows.Err()
+}
+
 func (r *PermissionRepository) IsUserInTeams(
 	ctx context.Context,
 	userID int64, teamIDs ...int64,

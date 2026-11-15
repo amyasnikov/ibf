@@ -18,7 +18,7 @@ import (
 //go:embed swagger.json
 var OpenAPISpec []byte
 
-type AuditListResponse = service.ListContainer[domainaudit.BriefEntry]
+type AuditListResponse = service.ListContainer[domainaudit.Entry]
 type AuditEntryResponse = domainaudit.Entry
 
 type UserListResponse = service.ListContainer[auth.UserDTO]

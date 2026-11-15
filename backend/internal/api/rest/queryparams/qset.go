@@ -96,6 +96,7 @@ type auditCommonQSet struct {
 	JobID         []int64   `form:"job" field:"job_id" op:"in" binding:"omitempty,dive,min=1"`
 	CreatedAfter  time.Time `form:"created_after" field:"created_at" op:"gte"`
 	CreatedBefore time.Time `form:"created_before" field:"created_at" op:"lte"`
+	Detail        bool      `form:"detail" field:"-"`
 	objects       []repository.AuditObject
 }
 
@@ -113,6 +114,9 @@ func (s *auditCommonQSet) queryOptions(qset qSet, searchFields []string) ([]repo
 	}
 	if len(s.objects) > 0 {
 		opts = append(opts, repository.WithAuditObjects(s.objects))
+	}
+	if s.Detail {
+		opts = append(opts, repository.WithAuditDetails())
 	}
 	return opts, nil
 }

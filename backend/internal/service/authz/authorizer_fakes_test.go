@@ -48,6 +48,10 @@ func (f fakePermissionRepo) GetAllConsumerTeamIDs(
 	panic("GetAllConsumerTeamIDs not implemented")
 }
 
+func (f fakePermissionRepo) GetUserTeamIDs(_ context.Context, _ int64) ([]int64, error) {
+	panic("GetUserTeamIDs not implemented")
+}
+
 func (f fakePermissionRepo) IsUserInTeams(ctx context.Context, userID int64, teamIDs ...int64) (bool, error) {
 	if f.isUserInTeamsFunc != nil {
 		return f.isUserInTeamsFunc(ctx, userID, teamIDs...)

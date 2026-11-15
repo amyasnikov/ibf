@@ -29,9 +29,15 @@ The `context` decides which history shows the entry and who may read it:
   owner and consumer teams as readers.
 - Data source and data file entries use the data source and its team.
 
-Lists return metadata only. The detail endpoint returns the diff and job arguments after checking current permissions
-on the live object, or membership in a recorded reader team when the object is gone. A denial on a live object never
-falls back to recorded teams. Superusers always have access.
+Lists return metadata only by default. All three list routes accept `detail=true` to include full entries with a
+per-entry `details_status`. An `available` entry includes its sanitized diff or job arguments, including valid empty
+values. A `forbidden` entry retains its metadata but omits those details. Without the option, lists omit both the status
+and details.
+
+Detail access requires membership in any recorded reader team; superusers always have access. The detail endpoint and
+detailed lists use the same rule. Detailed list loading fetches a page's details in the list query and retrieves a
+non-superuser's team memberships once, then checks each entry in memory without per-entry SQL. Denied entries remain in
+the page, so totals and pagination are unchanged.
 
 An infra team transfer records both the previous and new owner teams as readers.
 

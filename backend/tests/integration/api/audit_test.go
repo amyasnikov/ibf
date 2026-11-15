@@ -571,6 +571,137 @@ func (s *AuditAPISuite) TestDeleteIncludesRelatedDeletions() {
 	s.NotContains(mustJSON(entry), "initial-private")
 }
 
+func (s *AuditAPISuite) TestDetailedList() {
+	authorizedBlockID := s.createBlock(s.scopeID, "authorized")
+	authorizedID := s.list(
+		s.admin, fmt.Sprintf("/api/auditentries?object=block:%d", authorizedBlockID), 1,
+	).Items[0].ID
+	emptyBlockID := s.createBlock(s.scopeID, "empty")
+	emptyID := s.list(
+		s.admin, fmt.Sprintf("/api/auditentries?object=block:%d", emptyBlockID), 1,
+	).Items[0].ID
+	s.exec(`UPDATE audit_entries SET details = '{"changes":[],"secret_changes":[]}' WHERE id = $1`, emptyID)
+	executeID := s.createExecution(`{"block_ids":[]}`, []int64{s.ownerTeamID, s.consumerTeamID}, -100)
+	forbiddenID := s.createExecution(`{"token":"not-visible"}`, []int64{s.ownerTeamID}, -101)
+
+	metadata := s.list(s.consumer, s.scopePath(), 4)
+	s.Equal(metadata.Items, s.list(s.consumer, s.scopePath()+"?detail=false", 4).Items)
+	detailed := s.detailedList(s.consumer, s.scopePath()+"?detail=true", 4)
+	byID := make(map[int64]domainaudit.Entry, len(detailed.Items))
+	for _, entry := range detailed.Items {
+		byID[entry.ID] = entry
+	}
+	for _, brief := range metadata.Items {
+		entry := byID[brief.ID]
+		if entry.Job != nil {
+			job := *entry.Job
+			job.Arguments = nil
+			entry.Job = &job
+		}
+		s.Equal(brief, entry.BriefEntry)
+	}
+
+	for _, id := range []int64{authorizedID, emptyID, executeID} {
+		entry := byID[id]
+		s.Equal(domainaudit.DetailsStatusAvailable, entry.DetailsStatus)
+		expected := s.detail(s.consumer, id)
+		s.Equal(expected.Diff, entry.Diff)
+		s.Equal(expected.Job, entry.Job)
+	}
+	s.Require().NotNil(byID[emptyID].Diff)
+	s.Empty(byID[emptyID].Diff.Changes)
+	s.Empty(byID[emptyID].Diff.SecretChanges)
+	s.JSONEq(`{"block_ids":[]}`, string(byID[executeID].Job.Arguments))
+
+	forbidden := byID[forbiddenID]
+	s.Equal(domainaudit.DetailsStatusForbidden, forbidden.DetailsStatus)
+	s.Nil(forbidden.Diff)
+	s.Require().NotNil(forbidden.Job)
+	s.Empty(forbidden.Job.Arguments)
+	s.Equal("apply_planned", forbidden.Job.Workflow)
+	s.check(s.GetWithClient(s.consumer, fmt.Sprintf("/api/auditentries/%d", forbiddenID)), http.StatusForbidden)
+	s.check(s.GetWithClient(s.outsider, fmt.Sprintf("/api/auditentries/%d", authorizedID)), http.StatusForbidden)
+
+	firstPage := s.detailedList(s.consumer, s.scopePath()+"?detail=true&size=2&page=1&sort=id", 4)
+	s.Len(firstPage.Items, 2)
+	s.False(firstPage.LastPage)
+	secondPage := s.detailedList(s.consumer, s.scopePath()+"?detail=true&size=2&page=2&sort=id", 4)
+	s.Len(secondPage.Items, 2)
+	s.True(secondPage.LastPage)
+
+	global := s.detailedList(s.admin, "/api/auditentries?detail=true", 4)
+	for _, entry := range global.Items {
+		s.Equal(domainaudit.DetailsStatusAvailable, entry.DetailsStatus)
+		if entry.ID == forbiddenID {
+			s.JSONEq(`{"token":"not-visible"}`, string(entry.Job.Arguments))
+		}
+	}
+	teamPath := fmt.Sprintf("/api/teams/%d/auditentries?detail=true", s.ownerTeamID)
+	for _, entry := range s.detailedList(s.owner, teamPath, 4).Items {
+		s.Equal(domainaudit.DetailsStatusAvailable, entry.DetailsStatus)
+	}
+}
+
+func (s *AuditAPISuite) createExecution(arguments string, ownerTeams []int64, riverJobID int64) int64 {
+	jobID := s.insertID(
+		`INSERT INTO jobs (workflow, status, river_job_id, arguments, output, started_by, owner_teams)
+		VALUES ('apply_planned', 'pending', $1, $2, '{}', 'consumer', $3) RETURNING id`,
+		riverJobID, arguments, ownerTeams,
+	)
+	return s.insertID(
+		`INSERT INTO audit_entries
+		(actor_id, actor_name, object_type, object_id, object_name, context_name,
+		 action, job_name, job_id, details, owner_teams, context_scope, context_infra, context_team)
+		VALUES ($1, 'consumer', 'infra_scope', $2, 'prod', 'prod',
+			'execute', 'apply_planned', $3, $4, $5, $2, $6, $7) RETURNING id`,
+		s.consumerID, s.scopeID, jobID, arguments, ownerTeams, s.infraID, s.ownerTeamID,
+	)
+}
+
+func (s *AuditAPISuite) detailedList(client *http.Client, path string, total int) listResponse[domainaudit.Entry] {
+	resp := s.GetWithClient(client, path)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	payload, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
+	s.NotContains(string(payload), `"owner_teams"`)
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	s.Require().NoError(json.Unmarshal(payload, &raw))
+	for _, item := range raw.Items {
+		var action domainaudit.AuditAction
+		var status domainaudit.DetailsStatus
+		s.Require().NoError(json.Unmarshal(item["action"], &action))
+		s.Require().NoError(json.Unmarshal(item["details_status"], &status))
+		job, hasJob := item["job"]
+		switch status {
+		case domainaudit.DetailsStatusAvailable:
+			if action == domainaudit.ActionExecute {
+				s.Require().True(hasJob)
+				var rawJob map[string]json.RawMessage
+				s.Require().NoError(json.Unmarshal(job, &rawJob))
+				s.Contains(rawJob, "arguments")
+			} else {
+				s.Contains(item, "diff")
+			}
+		case domainaudit.DetailsStatusForbidden:
+			s.NotContains(item, "diff")
+			if hasJob {
+				var rawJob map[string]json.RawMessage
+				s.Require().NoError(json.Unmarshal(job, &rawJob))
+				s.NotContains(rawJob, "arguments")
+			}
+		default:
+			s.Require().FailNow("missing or invalid details_status", string(item["details_status"]))
+		}
+	}
+	var result listResponse[domainaudit.Entry]
+	s.Require().NoError(json.Unmarshal(payload, &result))
+	s.Equal(total, result.Total)
+	return result
+}
+
 func (s *AuditAPISuite) TestReadPermissionsAndHistoricalAccess() {
 	blockID := s.createBlock(s.scopeID, "network")
 	s.createBlock(s.otherScopeID, "other")
@@ -858,7 +989,9 @@ func (s *AuditAPISuite) list(client *http.Client, path string, total int) listRe
 	s.Require().Equal(http.StatusOK, resp.StatusCode)
 	payload, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)
-	for _, field := range []string{`"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"arguments"`, `"secret_changes"`} {
+	for _, field := range []string{
+		`"details_status"`, `"diff"`, `"owner_teams"`, `"scope_id"`, `"changes"`, `"arguments"`, `"secret_changes"`,
+	} {
 		s.NotContains(string(payload), field)
 	}
 	var result listResponse[domainaudit.BriefEntry]

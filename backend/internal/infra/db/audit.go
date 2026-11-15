@@ -119,31 +119,49 @@ func (r *AuditRepository) Count(ctx context.Context, opts ...repository.QueryOpt
 
 func (r *AuditRepository) GetList(
 	ctx context.Context, opts ...repository.QueryOption,
-) (repository.PaginatedList[audit.BriefEntry], error) {
+) (repository.PaginatedList[audit.Entry], error) {
 	spec := repository.NewQuerySpec(opts...)
-	q := psql.Select(sm.Columns(psql.Raw(auditBriefColumns)), sm.From(psql.Raw(auditSource)))
+	columns := auditBriefColumns
+	if spec.AuditDetails {
+		columns += ", a.details, a.owner_teams"
+	}
+	q := psql.Select(sm.Columns(psql.Raw(columns)), sm.From(psql.Raw(auditSource)))
 	applyFiltersAndSearch(q, spec, "a")
 	applyAuditObjectsFilter(q, spec)
 	applyOrder(q, spec.OrderBy, "-created_at", "a")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
-		return repository.PaginatedList[audit.BriefEntry]{}, err
+		return repository.PaginatedList[audit.Entry]{}, err
 	}
 	rows, err := r.db.getExec().Query(ctx, query, args...)
 	if err != nil {
-		return repository.PaginatedList[audit.BriefEntry]{}, err
+		return repository.PaginatedList[audit.Entry]{}, err
 	}
 	defer rows.Close()
-	items := []audit.BriefEntry{}
+	items := []audit.Entry{}
 	for rows.Next() {
-		var row auditBriefRow
-		if err := rows.Scan(row.dest()...); err != nil {
-			return repository.PaginatedList[audit.BriefEntry]{}, err
+		var (
+			row        auditBriefRow
+			details    []byte
+			ownerTeams []int64
+		)
+		dest := row.dest()
+		if spec.AuditDetails {
+			dest = append(dest, &details, &ownerTeams)
 		}
-		items = append(items, row.briefEntry())
+		if err := rows.Scan(dest...); err != nil {
+			return repository.PaginatedList[audit.Entry]{}, err
+		}
+		entry := audit.Entry{BriefEntry: row.briefEntry(), OwnerTeams: ownerTeams}
+		if spec.AuditDetails {
+			if err := setAuditDetails(&entry, details); err != nil {
+				return repository.PaginatedList[audit.Entry]{}, err
+			}
+		}
+		items = append(items, entry)
 	}
-	return repository.PaginatedList[audit.BriefEntry]{
+	return repository.PaginatedList[audit.Entry]{
 		Page:     spec.Page,
 		PageSize: spec.PageSize,
 		Items:    items,

@@ -96,8 +96,16 @@ specific remaining link, so a block entry shows its infra after its scope is del
 team after its data source is deleted. With no links left, `context` has an empty `entity_type`, `id` 0, and the
 name captured at action time.
 
-Lists return `{total, last_page, items}` with metadata only. They accept `page`, `size`, `q`, `sort`, `object_type`,
-`object`, `actor`, `action`, `workflow`, `job`, `created_after`, and `created_before`. `object_type`, `object`, `actor`,
+Lists return `{total, last_page, items}` with metadata only by default. All three list routes accept `detail=true` to
+return full entries with `details_status` set to `available` or `forbidden`. Available entries include the same
+sanitized `diff` or `job.arguments` as the individual endpoint, including valid empty values. Forbidden entries retain
+their metadata but omit the diff and job arguments. Without `detail=true`, lists omit `details_status`, `diff`, and
+`job.arguments`. Detail access requires membership in any team recorded for the entry, or superuser access. A detailed
+page loads its details in the list query and uses one caller-membership query for a non-superuser, rather than one query
+per entry; denied entries do not change totals or pagination.
+
+Lists accept `page`, `size`, `q`, `sort`, `object_type`, `object`, `actor`, `action`, `workflow`, `job`,
+`created_after`, and `created_before`. `object_type`, `object`, `actor`,
 `action`, `workflow`, and `job` are repeatable and combine values with OR (`?job=10&job=11`). `object` takes
 `<entity_type>:<id>`, so `?object=data_source:10&object=infra:20` matches data source 10 and infra 20 only; an invalid
 value returns a `validation` error. `object_type` matches entries of the given entity types. The global list

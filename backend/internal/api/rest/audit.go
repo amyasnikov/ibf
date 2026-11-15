@@ -17,13 +17,14 @@ func NewAuditController(svc auditService) *AuditController {
 	return &AuditController{svc: svc}
 }
 
-// list lists audit metadata for superusers.
+// list lists audit entries for superusers.
 //
 // @Summary List audit entries
 // @Tags auditentries
 // @Produce json
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
 // @Param object_type query []string false "Object entity types, repeatable (OR)"
@@ -55,7 +56,7 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 	}))
 }
 
-// listByScope lists audit metadata for scope consumers and infra owners.
+// listByScope lists audit entries for scope consumers and infra owners.
 //
 // @Summary List scope audit entries
 // @Tags auditentries
@@ -63,6 +64,7 @@ func (ctrl *AuditController) list(r gin.IRouter) {
 // @Param id path int true "Scope ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
 // @Param object_type query []string false "Object entity types, repeatable (OR)"
@@ -90,7 +92,7 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 	}))
 }
 
-// listByTeam lists audit metadata for team members.
+// listByTeam lists audit entries for team members.
 //
 // @Summary List team audit entries
 // @Tags auditentries
@@ -98,6 +100,7 @@ func (ctrl *AuditController) listByScope(r gin.IRouter) {
 // @Param id path int true "Team ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
+// @Param detail query bool false "Include authorized diff or job arguments with per-entry details_status"
 // @Param q query string false "Metadata search"
 // @Param sort query string false "Sort field: id or created_at, prefixed with - for descending"
 // @Param object_type query []string false "Object entity types, repeatable (OR)"

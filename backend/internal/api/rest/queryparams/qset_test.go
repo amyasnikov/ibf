@@ -121,6 +121,33 @@ func TestQSetPaginationAndFalseFilter(t *testing.T) {
 	}
 }
 
+func TestAuditQSetDetail(t *testing.T) {
+	factories := []func() repository.QueryOptionSet{
+		func() repository.QueryOptionSet { return &AuditQSet{} },
+		func() repository.QueryOptionSet { return &ScopeAuditQSet{} },
+		func() repository.QueryOptionSet { return &TeamAuditQSet{} },
+	}
+	for _, newQSet := range factories {
+		for _, tt := range []struct {
+			values map[string]any
+			want   bool
+		}{
+			{values: nil},
+			{values: map[string]any{"detail": false}},
+			{values: map[string]any{"detail": true}, want: true},
+		} {
+			qset := newQSet()
+			spec := querySpec(t, qset, tt.values)
+			if spec.AuditDetails != tt.want {
+				t.Fatalf("%T detail: got %t, want %t", qset, spec.AuditDetails, tt.want)
+			}
+			if len(spec.Filters) != 0 {
+				t.Fatalf("%T detail must not add filters: got %#v", qset, spec.Filters)
+			}
+		}
+	}
+}
+
 func TestAuditQSetContextFilters(t *testing.T) {
 	spec := querySpec(t, &AuditQSet{}, map[string]any{
 		"context_scope": 5, "context_infra": 6, "context_team": 7, "context_datasource": 9, "context": 8,

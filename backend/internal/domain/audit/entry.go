@@ -53,8 +53,16 @@ type Diff struct {
 	SecretChanges []string `json:"secret_changes"`
 }
 
+type DetailsStatus string
+
+const (
+	DetailsStatusAvailable DetailsStatus = "available"
+	DetailsStatusForbidden DetailsStatus = "forbidden"
+)
+
 type Entry struct {
 	BriefEntry
-	Diff       *Diff   `json:"diff,omitempty"`
-	OwnerTeams []int64 `json:"-"`
+	DetailsStatus DetailsStatus `json:"details_status,omitempty"`
+	Diff          *Diff         `json:"diff,omitempty"`
+	OwnerTeams    []int64       `json:"-"`
 }
