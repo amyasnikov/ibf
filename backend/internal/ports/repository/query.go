@@ -37,6 +37,7 @@ type QuerySpec struct {
 	ComplexFilters complexFilters
 	Search         *SearchQuery
 	OrderBy        []string
+	AuditDetails   bool
 }
 
 type QueryOption func(*QuerySpec)

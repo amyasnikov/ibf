@@ -10,8 +10,14 @@ import (
 type AuditRepository interface {
 	Create(ctx context.Context, entry audit.Entry) error
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
-	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[audit.BriefEntry], error)
+	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[audit.Entry], error)
 	GetByID(ctx context.Context, id int64) (audit.Entry, error)
+}
+
+func WithAuditDetails() QueryOption {
+	return func(qs *QuerySpec) {
+		qs.AuditDetails = true
+	}
 }
 
 func WithAuditScope(scopeID int64) QueryOption {

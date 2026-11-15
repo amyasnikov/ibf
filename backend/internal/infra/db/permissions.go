@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/amyasnikov/infrabuf/internal/domain/meta"
@@ -132,6 +133,23 @@ func (r *PermissionRepository) GetAllConsumerTeamIDs(
 		return nil, err
 	}
 	return teamIDs, nil
+}
+
+func (r *PermissionRepository) GetUserTeamIDs(ctx context.Context, userID int64) (mapset.Set[int64], error) {
+	rows, err := r.db.getExec().Query(ctx, `SELECT team_id FROM team_users WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	teamIDs := mapset.NewSet[int64]()
+	for rows.Next() {
+		var teamID int64
+		if err := rows.Scan(&teamID); err != nil {
+			return nil, err
+		}
+		teamIDs.Add(teamID)
+	}
+	return teamIDs, rows.Err()
 }
 
 func (r *PermissionRepository) IsUserInTeams(

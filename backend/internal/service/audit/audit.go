@@ -3,6 +3,8 @@ package audit
 import (
 	"context"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/team"
@@ -23,7 +25,7 @@ func NewService(read withUoW, authorizer *authz.Authorizer) *Service {
 
 func (s *Service) List(
 	ctx context.Context, caller user.User, qset repository.QueryOptionSet,
-) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+) (res service.ListContainer[domainaudit.Entry], err error) {
 	if err := s.authorizer.RequireSuperuser(ctx, caller); err != nil {
 		return res, err
 	}
@@ -32,7 +34,7 @@ func (s *Service) List(
 		return res, err
 	}
 	err = s.withUoW(ctx, func(uow UoW) error {
-		res, err = list(ctx, uow.AuditRepo(), opts)
+		res, err = list(ctx, caller, uow.AuditRepo(), uow.PermissionRepo(), opts)
 		return err
 	})
 	return res, err
@@ -40,7 +42,7 @@ func (s *Service) List(
 
 func (s *Service) ListByScope(
 	ctx context.Context, caller user.User, scopeID int64, qset repository.QueryOptionSet,
-) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+) (res service.ListContainer[domainaudit.Entry], err error) {
 	opts, err := qset.QueryOptions()
 	if err != nil {
 		return res, err
@@ -52,7 +54,7 @@ func (s *Service) ListByScope(
 		); err != nil {
 			return err
 		}
-		res, err = list(ctx, uow.AuditRepo(), opts)
+		res, err = list(ctx, caller, uow.AuditRepo(), uow.PermissionRepo(), opts)
 		return err
 	})
 	return res, err
@@ -60,7 +62,7 @@ func (s *Service) ListByScope(
 
 func (s *Service) ListByTeam(
 	ctx context.Context, caller user.User, teamID int64, qset repository.QueryOptionSet,
-) (res service.ListContainer[domainaudit.BriefEntry], err error) {
+) (res service.ListContainer[domainaudit.Entry], err error) {
 	opts, err := qset.QueryOptions()
 	if err != nil {
 		return res, err
@@ -70,24 +72,69 @@ func (s *Service) ListByTeam(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, team.Team{ID: teamID}); err != nil {
 			return err
 		}
-		res, err = list(ctx, uow.AuditRepo(), opts)
+		res, err = list(ctx, caller, uow.AuditRepo(), uow.PermissionRepo(), opts)
 		return err
 	})
 	return res, err
 }
 
 func list(
-	ctx context.Context, repo repository.AuditRepository, opts []repository.QueryOption,
-) (service.ListContainer[domainaudit.BriefEntry], error) {
+	ctx context.Context,
+	caller user.User,
+	repo repository.AuditRepository,
+	permissions repository.PermissionRepository,
+	opts []repository.QueryOption,
+) (service.ListContainer[domainaudit.Entry], error) {
 	count, err := repo.Count(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[domainaudit.BriefEntry]{}, err
+		return service.ListContainer[domainaudit.Entry]{}, err
 	}
 	items, err := repo.GetList(ctx, opts...)
 	if err != nil {
-		return service.ListContainer[domainaudit.BriefEntry]{}, err
+		return service.ListContainer[domainaudit.Entry]{}, err
+	}
+	if repository.NewQuerySpec(opts...).AuditDetails {
+		if err := setListDetailsAccess(ctx, caller, permissions, items.Items); err != nil {
+			return service.ListContainer[domainaudit.Entry]{}, err
+		}
 	}
 	return service.NewListContainer(count, items.Page, items.PageSize, items.Items), nil
+}
+
+func setListDetailsAccess(
+	ctx context.Context,
+	caller user.User,
+	permissions repository.PermissionRepository,
+	items []domainaudit.Entry,
+) error {
+	callerTeams := mapset.NewSet[int64]()
+	if !caller.IsSuperuser {
+		var err error
+		callerTeams, err = permissions.GetUserTeamIDs(ctx, caller.ID)
+		if err != nil {
+			return err
+		}
+	}
+	for i := range items {
+		entry := &items[i]
+		entry.DetailsStatus = domainaudit.DetailsStatusAvailable
+		allowed := caller.IsSuperuser
+		for _, teamID := range entry.OwnerTeams {
+			if callerTeams.Contains(teamID) {
+				allowed = true
+				break
+			}
+		}
+		if allowed {
+			continue
+		}
+		entry.DetailsStatus = domainaudit.DetailsStatusForbidden
+		entry.Diff = nil
+		if entry.Job != nil {
+			entry.Job.Arguments = nil
+		}
+	}
+	return nil
 }
 
 func (s *Service) GetByID(ctx context.Context, caller user.User, id int64) (res domainaudit.Entry, err error) {
