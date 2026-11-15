@@ -447,33 +447,55 @@ func TestDataFileService_UpdateRejectsNoChanges(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	dsID := int64(5)
-	updated := false
+	stored := datasource.DataFile{ID: 1, Path: "file.txt", Data: []byte("data")}
+	assert.NoError(t, stored.CalculateChecksum())
+	samePath, sameData := stored.Path, string(stored.Data)
+	normalizedPath := "." + string(filepath.Separator) + stored.Path
 
-	repo := fakeDataFileRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
-			df := datasource.DataFile{ID: id, Path: "file.txt", Data: []byte("data")}
-			return newDataFileMeta(df, dsID, now, now), nil
-		},
-		updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
-			updated = true
-			return nil
-		},
-	}
-	dsRepo := fakeDataSourceRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
-			return newLocalDataSourceMeta(id, now), nil
-		},
-	}
-	uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
-	service := NewDataFileService(
-		fakeWithDataFileUoW(uow, nil),
-		fakeWithDataFileUoW(uow, nil),
-		authz.NewAuthorizer(false),
-	)
+	for _, tc := range []struct {
+		name    string
+		request DataFileUpdateRequest
+	}{
+		{"empty request", DataFileUpdateRequest{}},
+		{"identical path", DataFileUpdateRequest{Path: &samePath}},
+		{"identical contents", DataFileUpdateRequest{Data: &sameData}},
+		{"identical path and contents", DataFileUpdateRequest{Path: &samePath, Data: &sameData}},
+		{"path normalizes to existing path", DataFileUpdateRequest{Path: &normalizedPath}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			updated := false
+			repo := fakeDataFileRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.DataFile], error) {
+					df := stored
+					df.Data = nil
+					return newDataFileMeta(df, dsID, now, now), nil
+				},
+				fillContentsFunc: func(ctx context.Context, df *datasource.DataFile) error {
+					df.Data = stored.Data
+					return nil
+				},
+				updateFunc: func(ctx context.Context, datafile datasource.DataFile, fields ...repository.DataFileField) error {
+					updated = true
+					return nil
+				},
+			}
+			dsRepo := fakeDataSourceRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+					return newLocalDataSourceMeta(id, now), nil
+				},
+			}
+			uow := fakeDataFileUoW{dataFileRepo: repo, dataSourceRepo: dsRepo}
+			service := NewDataFileService(
+				fakeWithDataFileUoW(uow, nil),
+				fakeWithDataFileUoW(uow, nil),
+				authz.NewAuthorizer(false),
+			)
 
-	err := service.Update(ctx, superuserCaller, 1, DataFileUpdateRequest{})
-	meta.AssertValidationErrorContains(t, err, "no changes")
-	assert.False(t, updated)
+			err := service.Update(ctx, superuserCaller, 1, tc.request)
+			meta.AssertValidationErrorContains(t, err, "no changes")
+			assert.False(t, updated)
+		})
+	}
 }
 
 func TestDataFileService_UpdateRejectsNonLocalDataSource(t *testing.T) {

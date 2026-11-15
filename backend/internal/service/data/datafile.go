@@ -175,10 +175,7 @@ func (s *DataFileService) Update(
 			return err
 		}
 		before := datafile.Obj
-		changes := applyDataFileUpdate(&datafile.Obj, request)
-		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("Data File", "no changes to update")
-		}
+		applyDataFileUpdate(&datafile.Obj, request)
 		if request.Data == nil {
 			if err := uow.DataFileRepo().FillContents(ctx, &datafile.Obj); err != nil {
 				return err
@@ -192,6 +189,10 @@ func (s *DataFileService) Update(
 		if err := datafile.Obj.Validate(); err != nil {
 			return err
 		}
+		changes := dataFileUpdateFields(before, datafile.Obj)
+		if len(changes) == 0 {
+			return meta.NewEntityValErrorGeneral("Data File", "no changes to update")
+		}
 		if err := uow.DataFileRepo().Update(ctx, datafile.Obj, changes...); err != nil {
 			return err
 		}
@@ -200,14 +201,21 @@ func (s *DataFileService) Update(
 	})
 }
 
-func applyDataFileUpdate(datafile *datasource.DataFile, request DataFileUpdateRequest) []repository.DataFileField {
-	changes := []repository.DataFileField{}
+func applyDataFileUpdate(datafile *datasource.DataFile, request DataFileUpdateRequest) {
 	if request.Path != nil {
 		datafile.Path = *request.Path
-		changes = append(changes, repository.DataFileFieldPath)
 	}
 	if request.Data != nil {
 		datafile.Data = []byte(*request.Data)
+	}
+}
+
+func dataFileUpdateFields(before, after datasource.DataFile) []repository.DataFileField {
+	changes := []repository.DataFileField{}
+	if before.Path != after.Path {
+		changes = append(changes, repository.DataFileFieldPath)
+	}
+	if before.Checksum != after.Checksum {
 		changes = append(changes, repository.DataFileFieldData, repository.DataFileFieldChecksum)
 	}
 	return changes

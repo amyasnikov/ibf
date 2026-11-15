@@ -468,20 +468,18 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 	s.Equal([]domainaudit.Change{{Op: "replace", Path: objectPath + "/path", Old: "a.txt", Value: "b.txt"}},
 		renamed.Diff.Changes)
 
-	s.check(s.PatchJSONWithClient(s.owner, filePath, map[string]any{"data": "second-private"}), http.StatusOK)
-	same := s.detail(s.owner, s.list(s.admin, entriesPath, 4).Items[0].ID)
-	s.Empty(same.Diff.SecretChanges)
-	s.Empty(same.Diff.Changes)
-	s.Equal("b.txt", s.list(s.admin, entriesPath, 4).Items[3].Object.Name)
+	s.check(s.PatchJSONWithClient(s.owner, filePath, map[string]any{"data": "second-private"}),
+		http.StatusUnprocessableEntity)
+	s.Equal("b.txt", s.list(s.admin, entriesPath, 3).Items[2].Object.Name)
 
 	s.check(s.DeleteWithClient(s.owner, filePath), http.StatusNoContent)
-	deleted := s.detail(s.owner, s.list(s.admin, entriesPath, 5).Items[0].ID)
+	deleted := s.detail(s.owner, s.list(s.admin, entriesPath, 4).Items[0].ID)
 	s.Equal(domainaudit.ActionDelete, deleted.Action)
 	s.Equal([]string{dataPath}, deleted.Diff.SecretChanges)
-	for _, entry := range []domainaudit.Entry{created, contents, renamed, same, deleted} {
+	for _, entry := range []domainaudit.Entry{created, contents, renamed, deleted} {
 		s.NotContains(mustJSON(entry), "private")
 	}
-	s.list(s.admin, fmt.Sprintf("/api/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 5)
+	s.list(s.admin, fmt.Sprintf("/api/auditentries?context_team=%d&object_type=data_file", s.ownerTeamID), 4)
 }
 
 func (s *AuditAPISuite) TestDataSourceContextFilter() {
