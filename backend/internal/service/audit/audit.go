@@ -3,6 +3,8 @@ package audit
 import (
 	"context"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
 	"github.com/amyasnikov/infrabuf/internal/domain/infra"
 	"github.com/amyasnikov/infrabuf/internal/domain/team"
@@ -105,14 +107,12 @@ func setListDetailsAccess(
 	permissions repository.PermissionRepository,
 	items []domainaudit.Entry,
 ) error {
-	callerTeams := map[int64]struct{}{}
+	callerTeams := mapset.NewSet[int64]()
 	if !caller.IsSuperuser {
-		teamIDs, err := permissions.GetUserTeamIDs(ctx, caller.ID)
+		var err error
+		callerTeams, err = permissions.GetUserTeamIDs(ctx, caller.ID)
 		if err != nil {
 			return err
-		}
-		for _, teamID := range teamIDs {
-			callerTeams[teamID] = struct{}{}
 		}
 	}
 	for i := range items {
@@ -120,7 +120,7 @@ func setListDetailsAccess(
 		entry.DetailsStatus = domainaudit.DetailsStatusAvailable
 		allowed := caller.IsSuperuser
 		for _, teamID := range entry.OwnerTeams {
-			if _, ok := callerTeams[teamID]; ok {
+			if callerTeams.Contains(teamID) {
 				allowed = true
 				break
 			}

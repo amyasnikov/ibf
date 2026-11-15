@@ -393,7 +393,7 @@ func (f fakePermissionRepo) GetAllConsumerTeamIDs(
 	panic("GetAllConsumerTeamIDs not implemented")
 }
 
-func (f fakePermissionRepo) GetUserTeamIDs(_ context.Context, _ int64) ([]int64, error) {
+func (f fakePermissionRepo) GetUserTeamIDs(_ context.Context, _ int64) (mapset.Set[int64], error) {
 	panic("GetUserTeamIDs not implemented")
 }
 
