@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
-import type { AuditEntryBrief } from '../../api/types';
+import type { AuditEntry, AuditEntryBrief } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { EntityRefLink } from '../../components/entity-link';
 import { FilterDialog } from '../../components/filter-dialog';
@@ -19,7 +19,13 @@ import {
 import { StatusBadge } from '../../components/status-badge';
 import { positiveInt } from '../admin/params';
 import { useCurrentUser } from '../auth/use-current-user';
-import { auditKeys, listAuditEntries, type AuditSource } from './api';
+import {
+  auditKeys,
+  auditListQuery,
+  listAuditEntries,
+  type AuditSource,
+} from './api';
+import { AuditEntryDetails } from './audit-entry-details';
 import { ActiveFilterChips } from './active-filter-chips';
 import { AuditFilterFields } from './audit-filter-fields';
 import {
@@ -124,7 +130,10 @@ export function AuditEntriesList({
   toolbar?: boolean;
 }) {
   const options = auditSourceOptions(source);
+  const queryClient = useQueryClient();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const [batchIds, setBatchIds] = useState<number[]>();
   const page = positiveInt(params.get('page'), 1);
   const size = pageSize ?? positiveInt(params.get('size'), 50);
   const q = params.get('q') ?? '';
@@ -132,11 +141,82 @@ export function AuditEntriesList({
   const criteria = auditCriteria(params, source);
   const filterCount = activeAuditFilterCount(criteria);
   const chips = activeAuditFilterChips(criteria, q);
+  const expansionKey = JSON.stringify([
+    source,
+    page,
+    size,
+    q,
+    sort,
+    criteria.toString(),
+  ]);
+  const listParams = { page, size, q, sort };
   const entries = useQuery({
-    queryKey: auditKeys.list(source, params.toString()),
+    queryKey: auditKeys.list(
+      source,
+      auditListQuery(source, listParams, criteria),
+    ),
     queryFn: ({ signal }) =>
-      listAuditEntries(source, { page, size, q, sort }, criteria, signal),
+      listAuditEntries(source, listParams, criteria, signal),
   });
+  const batchCriteria = new URLSearchParams();
+  for (const id of batchIds ?? []) batchCriteria.append('id', String(id));
+  const batchParams = {
+    page: 1,
+    size: batchIds?.length ?? 0,
+    detail: true,
+  };
+  const batch = useQuery({
+    queryKey: auditKeys.list(
+      source,
+      auditListQuery(source, batchParams, batchCriteria),
+    ),
+    queryFn: ({ signal }) =>
+      listAuditEntries(source, batchParams, batchCriteria, signal),
+    enabled: false,
+    staleTime: Infinity,
+  });
+  const refetchBatch = batch.refetch;
+  const batchItems = batch.data?.items;
+  const batchEntries = new Map(
+    (batchItems ?? [])
+      .filter((entry) => entry.id !== undefined)
+      .map((entry) => [entry.id!, entry]),
+  );
+
+  useEffect(() => {
+    setExpandedIds(new Set());
+    setBatchIds(undefined);
+  }, [expansionKey]);
+
+  useEffect(() => {
+    if (batchIds) void refetchBatch();
+  }, [batchIds, refetchBatch]);
+
+  useEffect(() => {
+    for (const entry of batchItems ?? []) {
+      if (entry.id !== undefined && entry.details_status !== 'forbidden') {
+        queryClient.setQueryData(auditKeys.detail(entry.id), entry);
+      }
+    }
+  }, [batchItems, queryClient]);
+
+  function toggleEntry(id: number) {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function expandPage() {
+    const ids = (entries.data?.items ?? []).flatMap((entry) =>
+      entry.id === undefined ? [] : [entry.id],
+    );
+    if (ids.length === 0) return;
+    setBatchIds(ids);
+    setExpandedIds(new Set(ids));
+  }
 
   function updateParams(changes: Record<string, number | string | undefined>) {
     onParamsChange((current) => {
@@ -170,7 +250,32 @@ export function AuditEntriesList({
     });
   }
 
-  const columns: TableColumn<AuditEntryBrief>[] = [
+  const columns: TableColumn<AuditEntry>[] = [
+    {
+      key: 'expand',
+      label: '',
+      className: 'w-12',
+      render: (entry) => {
+        const expanded = entry.id !== undefined && expandedIds.has(entry.id);
+        return (
+          <button
+            aria-controls={`audit-entry-${entry.id}-details`}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} audit entry #${entry.id}`}
+            className="inline-flex size-7 items-center justify-center rounded-sm text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
+            disabled={entry.id === undefined}
+            onClick={() => toggleEntry(entry.id!)}
+            type="button"
+          >
+            {expanded ? (
+              <ChevronDown aria-hidden="true" className="size-4" />
+            ) : (
+              <ChevronRight aria-hidden="true" className="size-4" />
+            )}
+          </button>
+        );
+      },
+    },
     {
       key: 'id',
       label: 'ID',
@@ -283,6 +388,38 @@ export function AuditEntriesList({
       {toolbar ? (
         <ActiveFilterChips chips={chips} onRemove={removeFilters} />
       ) : null}
+      {entries.data?.items?.length ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3">
+          <button
+            className="icn-button-secondary"
+            disabled={batch.isFetching}
+            onClick={expandPage}
+            type="button"
+          >
+            Expand all
+          </button>
+          <button
+            className="icn-button-secondary"
+            onClick={() => setExpandedIds(new Set())}
+            type="button"
+          >
+            Collapse all
+          </button>
+          {batch.isFetching ? (
+            <span className="text-sm text-slate-600" role="status">
+              Loading details for this page…
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {batch.error ? (
+        <div className="p-5">
+          <ApiErrorBanner
+            error={batch.error}
+            onRetry={() => void batch.refetch()}
+          />
+        </div>
+      ) : null}
       <div className={scrollable ? 'min-h-0 flex-1 overflow-auto' : undefined}>
         {entries.isPending ? (
           <p className="p-5 text-sm text-slate-600" role="status">
@@ -302,8 +439,25 @@ export function AuditEntriesList({
             columns={columns}
             emptyDescription="Try changing the search or filters."
             emptyTitle="No audit entries found"
+            expandedRowId={(entry) => `audit-entry-${entry.id}-details`}
+            isExpanded={(entry) =>
+              entry.id !== undefined && expandedIds.has(entry.id)
+            }
             items={entries.data.items ?? []}
             onSort={(value) => updateParams({ sort: value, page: 1 })}
+            renderExpandedRow={(entry) =>
+              entry.id === undefined ? null : (
+                <AuditEntryDetails
+                  batchEntry={batchEntries.get(entry.id)}
+                  batchError={Boolean(batch.error)}
+                  batchLoading={
+                    batch.isFetching || (!batch.data && !batch.error)
+                  }
+                  batchRequested={batchIds?.includes(entry.id) ?? false}
+                  entry={{ ...entry, id: entry.id }}
+                />
+              )
+            }
             rowKey={(entry) => entry.id ?? `${entry.created_at}`}
             sort={sort}
             stickyHeader={scrollable}

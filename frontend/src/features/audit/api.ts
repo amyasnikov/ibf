@@ -29,6 +29,7 @@ export type AuditSource =
 export type AuditListParams = {
   page: number;
   size: number;
+  detail?: boolean;
   q?: string;
   sort?: string;
 };
@@ -54,12 +55,11 @@ export function auditListPath(source: AuditSource): string {
   return '/auditentries';
 }
 
-export function listAuditEntries(
+export function auditListQuery(
   source: AuditSource,
   params: AuditListParams,
   criteria: URLSearchParams,
-  signal?: AbortSignal,
-): Promise<AuditList> {
+): string {
   const query = new URLSearchParams(criteria);
   if (source.kind === 'block') query.set('object', `block:${source.blockId}`);
   if (source.kind === 'infra') query.set('context_infra', String(source.id));
@@ -69,10 +69,18 @@ export function listAuditEntries(
   if (source.kind === 'object') {
     query.set('object', `${source.entityType}:${source.id}`);
   }
-  return apiRequest<AuditList>(
-    withQuery(auditListPath(source), params, query),
-    { signal },
-  );
+  return withQuery(auditListPath(source), params, query);
+}
+
+export function listAuditEntries(
+  source: AuditSource,
+  params: AuditListParams,
+  criteria: URLSearchParams,
+  signal?: AbortSignal,
+): Promise<AuditList> {
+  return apiRequest<AuditList>(auditListQuery(source, params, criteria), {
+    signal,
+  });
 }
 
 export function getAuditEntry(

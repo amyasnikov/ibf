@@ -130,6 +130,7 @@ async function render(entry: string, element: ReactNode, superuser = true) {
     );
   });
   await act(async () => vi.waitFor(() => expect(client.isFetching()).toBe(0)));
+  return client;
 }
 
 function setInput(input: HTMLInputElement, value: string) {
@@ -426,8 +427,13 @@ it('shows a block changelog without search or filters, in local state, with inli
   );
   expect(
     [...container.querySelectorAll('th')].map((header) => header.textContent),
-  ).toEqual(['ID', 'Time', 'Action', 'Actor']);
+  ).toEqual(['', 'ID', 'Time', 'Action', 'Actor']);
   expect(container.querySelector('select[aria-label="Page size"]')).toBeNull();
+  expect(
+    [...container.querySelectorAll('button')].some(
+      (button) => button.textContent === 'Expand all',
+    ),
+  ).toBe(true);
 
   expect(container.querySelector('input[name="q"]')).toBeNull();
   expect(
@@ -459,6 +465,25 @@ it('shows a block changelog without search or filters, in local state, with inli
   await act(async () =>
     container
       .querySelector<HTMLButtonElement>(
+        'button[aria-label="Expand audit entry #41"]',
+      )!
+      .click(),
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Collapse audit entry #41"]',
+      )!
+      .click(),
+  );
+  expect(container.textContent).not.toContain('values/region');
+
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
         'button[aria-label="Show audit entry #41"]',
       )!
       .click(),
@@ -474,4 +499,407 @@ it('shows a block changelog without search or filters, in local state, with inli
   );
   expect(container.querySelector('th')).not.toBeNull();
   expect(container.textContent).not.toContain('values/region');
+});
+
+function entryButton(id: number, action = 'Expand') {
+  return container.querySelector<HTMLButtonElement>(
+    `button[aria-label="${action} audit entry #${id}"]`,
+  );
+}
+
+async function clickButton(button: HTMLButtonElement | null) {
+  expect(button).not.toBeNull();
+  await act(async () => button!.click());
+}
+
+const updateDetails = {
+  ...listItem,
+  details_status: 'available',
+  diff: {
+    changes: [
+      {
+        op: 'replace',
+        path: '/block/9/values/region',
+        old: 'eu',
+        value: 'us',
+      },
+    ],
+    secret_changes: [],
+  },
+};
+
+it('keeps rows collapsed and caches individual CUD details across collapse', async () => {
+  let resolveDetail!: (value: Response) => void;
+  fetchMock.mockImplementation((path: string) => {
+    if (path === '/api/auditentries/41') {
+      return new Promise<Response>((resolve) => {
+        resolveDetail = resolve;
+      });
+    }
+    return Promise.resolve(
+      response({ items: [listItem], total: 1, last_page: true }),
+    );
+  });
+  await render('/audit', <AuditPage />);
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+
+  expect(entryButton(41)?.getAttribute('aria-expanded')).toBe('false');
+  expect(entryButton(41)?.getAttribute('aria-controls')).toBe(
+    'audit-entry-41-details',
+  );
+  expect(container.querySelector('#audit-entry-41-details')).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    '/api/auditentries/41',
+    expect.anything(),
+  );
+
+  await clickButton(entryButton(41));
+  expect(container.textContent).toContain('Loading audit entry details…');
+  await act(async () => resolveDetail(response(updateDetails)));
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(entryButton(41, 'Collapse')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+  expect(entryButton(41, 'Collapse')?.getAttribute('aria-controls')).toBe(
+    'audit-entry-41-details',
+  );
+  expect(container.querySelector('#audit-entry-41-details')).not.toBeNull();
+
+  await clickButton(entryButton(41, 'Collapse'));
+  expect(container.querySelector('#audit-entry-41-details')).toBeNull();
+  await clickButton(entryButton(41));
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(
+    fetchMock.mock.calls.filter(([path]) => path === '/api/auditentries/41'),
+  ).toHaveLength(1);
+});
+
+it('expands an execute entry into read-only arguments', async () => {
+  details[41] = {
+    ...listItem,
+    action: 'execute',
+    job: { id: 77, workflow: 'apply_planned', arguments: { blocks: [9] } },
+  };
+  await render('/audit', <AuditPage />);
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+  await clickButton(entryButton(41));
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('[aria-label="Arguments for audit entry #41"]')
+        ?.textContent,
+    ).toBe('{"blocks":[9]}'),
+  );
+  expect(container.querySelector('#audit-entry-41-details')).not.toBeNull();
+});
+
+it('shows row detail errors and retries the individual request', async () => {
+  let attempts = 0;
+  fetchMock.mockImplementation((path: string) => {
+    if (path === '/api/auditentries/41') {
+      attempts += 1;
+      return Promise.resolve(
+        attempts === 1
+          ? response({ category: 'internal', detail: 'detail failed' }, 500)
+          : response(updateDetails),
+      );
+    }
+    return Promise.resolve(
+      response({ items: [listItem], total: 1, last_page: true }),
+    );
+  });
+  await render('/audit', <AuditPage />);
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+  await clickButton(entryButton(41));
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('detail failed'),
+  );
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Retry',
+    )!,
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(attempts).toBe(2);
+});
+
+it('expands the current page with one exact-ID request and reconciles by ID', async () => {
+  const items = [
+    listItem,
+    { ...listItem, id: 42, action: 'execute' },
+    { ...listItem, id: 43 },
+    { ...listItem, id: 44 },
+  ];
+  const detailedItems = [
+    {
+      ...listItem,
+      id: 44,
+      details_status: 'available',
+      diff: { changes: [], secret_changes: [] },
+    },
+    { ...listItem, id: 43, details_status: 'forbidden' },
+    {
+      ...listItem,
+      id: 42,
+      action: 'execute',
+      details_status: 'available',
+      job: {
+        id: 77,
+        workflow: 'apply_planned',
+        arguments: { blocks: [42] },
+      },
+    },
+    updateDetails,
+  ];
+  let batchPath = '';
+  fetchMock.mockImplementation((path: string) => {
+    const url = new URL(path, 'http://infrabuf.test');
+    if (url.searchParams.get('detail') === 'true') {
+      batchPath = path;
+      return Promise.resolve(
+        response({ items: detailedItems, total: 4, last_page: true }),
+      );
+    }
+    return Promise.resolve(response({ items, total: 4, last_page: true }));
+  });
+  await render(
+    '/audit?page=2&size=25&q=vm&action=update&sort=id',
+    <AuditPage />,
+  );
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Expand all',
+    )!,
+  );
+  await vi.waitFor(() => {
+    expect(container.textContent).toContain('values/region');
+    expect(container.textContent).toContain('{"blocks":[42]}');
+    expect(container.textContent).toContain(
+      "You do not have permission to view this entry's details.",
+    );
+    expect(container.textContent).toContain('No changes');
+  });
+
+  const batchUrl = new URL(batchPath, 'http://infrabuf.test');
+  expect(batchUrl.pathname).toBe('/api/auditentries');
+  expect(batchUrl.searchParams.get('page')).toBe('1');
+  expect(batchUrl.searchParams.get('size')).toBe('4');
+  expect(batchUrl.searchParams.get('detail')).toBe('true');
+  expect(batchUrl.searchParams.getAll('id')).toEqual(['41', '42', '43', '44']);
+  expect(batchUrl.searchParams.has('q')).toBe(false);
+  expect(batchUrl.searchParams.has('action')).toBe(false);
+  expect(batchUrl.searchParams.has('sort')).toBe(false);
+  expect(
+    fetchMock.mock.calls.filter(([path]) =>
+      /^\/api\/auditentries\/\d+$/.test(path),
+    ),
+  ).toHaveLength(0);
+  for (const id of [41, 42, 43, 44]) {
+    expect(entryButton(id, 'Collapse')?.getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  }
+});
+
+it('keeps batch membership stable when the ordinary list gains an entry', async () => {
+  let items = [listItem];
+  let resolveBatch!: (value: Response) => void;
+  let batchPath = '';
+  fetchMock.mockImplementation((path: string) => {
+    const url = new URL(path, 'http://infrabuf.test');
+    if (url.searchParams.get('detail') === 'true') {
+      batchPath = path;
+      return new Promise<Response>((resolve) => {
+        resolveBatch = resolve;
+      });
+    }
+    return Promise.resolve(
+      response({ items, total: items.length, last_page: true }),
+    );
+  });
+  const client = await render('/audit', <AuditPage />);
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Expand all',
+    )!,
+  );
+  await vi.waitFor(() => expect(batchPath).not.toBe(''));
+
+  items = [...items, { ...listItem, id: 45 }];
+  await act(async () => {
+    await client.refetchQueries({
+      queryKey: [
+        'audit',
+        'list',
+        { kind: 'global' },
+        '/auditentries?page=1&size=50&sort=-created_at',
+      ],
+    });
+  });
+  await vi.waitFor(() => expect(entryButton(45)).not.toBeNull());
+  expect(entryButton(45)?.getAttribute('aria-expanded')).toBe('false');
+  await act(async () =>
+    resolveBatch(
+      response({ items: [updateDetails], total: 1, last_page: true }),
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(
+    new URL(batchPath, 'http://infrabuf.test').searchParams.getAll('id'),
+  ).toEqual(['41']);
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    '/api/auditentries/45',
+    expect.anything(),
+  );
+});
+
+it('retries a batch with the same IDs and collapses without network activity', async () => {
+  let resolveBatch!: (value: Response) => void;
+  const batchPaths: string[] = [];
+  fetchMock.mockImplementation((path: string) => {
+    const url = new URL(path, 'http://infrabuf.test');
+    if (url.searchParams.get('detail') === 'true') {
+      batchPaths.push(path);
+      if (batchPaths.length === 1) {
+        return new Promise<Response>((resolve) => {
+          resolveBatch = resolve;
+        });
+      }
+      return Promise.resolve(
+        response({ items: [updateDetails], total: 1, last_page: true }),
+      );
+    }
+    return Promise.resolve(
+      response({ items: [listItem], total: 1, last_page: true }),
+    );
+  });
+  await render('/audit', <AuditPage />);
+  await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+  const expandAll = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Expand all',
+    )!;
+  await clickButton(expandAll());
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('Loading details for this page…'),
+  );
+  await act(async () =>
+    resolveBatch(
+      response({ category: 'internal', detail: 'batch failed' }, 500),
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('batch failed'),
+  );
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Retry',
+    )!,
+  );
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(batchPaths).toHaveLength(2);
+  expect(batchPaths[1]).toBe(batchPaths[0]);
+
+  const requestCount = fetchMock.mock.calls.length;
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Collapse all',
+    )!,
+  );
+  expect(entryButton(41)?.getAttribute('aria-expanded')).toBe('false');
+  expect(fetchMock.mock.calls).toHaveLength(requestCount);
+  await clickButton(entryButton(41));
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('values/region'),
+  );
+  expect(fetchMock.mock.calls).toHaveLength(requestCount);
+});
+
+it('resets expansion after page, sort, filter, search, and page-size changes', async () => {
+  fetchMock.mockImplementation((path: string) => {
+    if (path === '/api/auditentries/41') {
+      return Promise.resolve(response(updateDetails));
+    }
+    return Promise.resolve(
+      response({ items: [listItem], total: 100, last_page: false }),
+    );
+  });
+  await render('/audit', <AuditPage />);
+  const expectCollapsed = async () => {
+    await vi.waitFor(() =>
+      expect(entryButton(41)?.getAttribute('aria-expanded')).toBe('false'),
+    );
+  };
+  const expand = async () => {
+    await vi.waitFor(() => expect(entryButton(41)).not.toBeNull());
+    await clickButton(entryButton(41));
+    expect(entryButton(41, 'Collapse')).not.toBeNull();
+  };
+  const location = () =>
+    container.querySelector('[data-testid="location"]')?.textContent ?? '';
+
+  await expand();
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Next',
+    )!,
+  );
+  await vi.waitFor(() => expect(location()).toContain('page=2'));
+  await expectCollapsed();
+
+  await expand();
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('th button')].find(
+      (button) => button.textContent === 'Time',
+    )!,
+  );
+  await vi.waitFor(() => expect(location()).toContain('sort=created_at'));
+  await expectCollapsed();
+
+  await expand();
+  await clickButton(
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.includes('Filters'),
+    )!,
+  );
+  const dialog = document.querySelector('dialog')!;
+  const create = [
+    ...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+  ].find((input) => input.parentElement?.textContent === 'Create')!;
+  await act(async () => create.click());
+  await act(async () => dialog.querySelector('form')?.requestSubmit());
+  await vi.waitFor(() => expect(location()).toContain('action=create'));
+  await expectCollapsed();
+
+  await expand();
+  const search = container.querySelector<HTMLInputElement>('input[name="q"]')!;
+  await act(async () => setInput(search, 'vpc'));
+  await act(async () => search.closest('form')?.requestSubmit());
+  await vi.waitFor(() => expect(location()).toContain('q=vpc'));
+  await expectCollapsed();
+
+  await expand();
+  const pageSize = container.querySelector<HTMLSelectElement>(
+    'select[aria-label="Page size"]',
+  )!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLSelectElement.prototype,
+      'value',
+    )?.set?.call(pageSize, '25');
+    pageSize.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await vi.waitFor(() => expect(location()).toContain('size=25'));
+  await expectCollapsed();
 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 
 import { EmptyState } from './page';
@@ -20,6 +20,9 @@ export function ServerTable<Item>({
   emptyTitle = 'No results',
   emptyDescription,
   stickyHeader = false,
+  isExpanded,
+  renderExpandedRow,
+  expandedRowId,
 }: {
   columns: TableColumn<Item>[];
   items: Item[];
@@ -32,6 +35,9 @@ export function ServerTable<Item>({
   // relies on that ancestor for horizontal overflow too, because its own
   // overflow wrapper would become the sticky container.
   stickyHeader?: boolean;
+  isExpanded?: (item: Item) => boolean;
+  renderExpandedRow?: (item: Item) => ReactNode;
+  expandedRowId?: (item: Item) => string;
 }) {
   if (items.length === 0) {
     return <EmptyState description={emptyDescription} title={emptyTitle} />;
@@ -90,16 +96,25 @@ export function ServerTable<Item>({
         </thead>
         <tbody className="divide-y divide-slate-100">
           {items.map((item) => (
-            <tr className="bg-white hover:bg-slate-50/70" key={rowKey(item)}>
-              {columns.map((column) => (
-                <td
-                  className={`px-4 py-3 align-middle text-slate-700 ${column.className ?? ''}`}
-                  key={column.key}
-                >
-                  {column.render(item)}
-                </td>
-              ))}
-            </tr>
+            <Fragment key={rowKey(item)}>
+              <tr className="bg-white hover:bg-slate-50/70">
+                {columns.map((column) => (
+                  <td
+                    className={`px-4 py-3 align-middle text-slate-700 ${column.className ?? ''}`}
+                    key={column.key}
+                  >
+                    {column.render(item)}
+                  </td>
+                ))}
+              </tr>
+              {isExpanded?.(item) && renderExpandedRow ? (
+                <tr className="bg-slate-50/50" id={expandedRowId?.(item)}>
+                  <td className="p-0" colSpan={columns.length}>
+                    {renderExpandedRow(item)}
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
           ))}
         </tbody>
       </table>

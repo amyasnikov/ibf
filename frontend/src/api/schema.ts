@@ -193,6 +193,10 @@ export interface paths {
                     page?: number;
                     /** @description Page size */
                     size?: number;
+                    /** @description Audit entry IDs, repeatable (OR) */
+                    id?: number[];
+                    /** @description Include authorized diff or job arguments with per-entry details_status */
+                    detail?: boolean;
                     /** @description Metadata search */
                     q?: string;
                     /** @description Sort field: id or created_at, prefixed with - for descending */
@@ -2807,6 +2811,10 @@ export interface paths {
                     page?: number;
                     /** @description Page size */
                     size?: number;
+                    /** @description Audit entry IDs, repeatable (OR) */
+                    id?: number[];
+                    /** @description Include authorized diff or job arguments with per-entry details_status */
+                    detail?: boolean;
                     /** @description Metadata search */
                     q?: string;
                     /** @description Sort field: id or created_at, prefixed with - for descending */
@@ -3411,6 +3419,10 @@ export interface paths {
                     page?: number;
                     /** @description Page size */
                     size?: number;
+                    /** @description Audit entry IDs, repeatable (OR) */
+                    id?: number[];
+                    /** @description Include authorized diff or job arguments with per-entry details_status */
+                    detail?: boolean;
                     /** @description Metadata search */
                     q?: string;
                     /** @description Sort field: id or created_at, prefixed with - for descending */
@@ -4002,13 +4014,14 @@ export interface components {
             actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
             context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
             created_at?: string;
+            details_status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus"];
             diff?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Diff"];
             id?: number;
             job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
             object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
         };
         "api_rest.AuditListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.BriefEntry"][];
+            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Entry"][];
             last_page?: boolean;
             total?: number;
         };
@@ -4101,15 +4114,6 @@ export interface components {
         };
         /** @enum {string} */
         "github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction": "create" | "update" | "delete" | "execute";
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.BriefEntry": {
-            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
-            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
-            created_at?: string;
-            id?: number;
-            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
-            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
-        };
         "github_com_amyasnikov_infrabuf_internal_domain_audit.Change": {
             /** @description null for add */
             old?: unknown;
@@ -4119,9 +4123,22 @@ export interface components {
             /** @description null for remove */
             value?: unknown;
         };
+        /** @enum {string} */
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus": "available" | "forbidden";
         "github_com_amyasnikov_infrabuf_internal_domain_audit.Diff": {
             changes?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Change"][];
             secret_changes?: string[];
+        };
+        "github_com_amyasnikov_infrabuf_internal_domain_audit.Entry": {
+            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
+            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            created_at?: string;
+            details_status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus"];
+            diff?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Diff"];
+            id?: number;
+            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
+            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
         };
         "github_com_amyasnikov_infrabuf_internal_domain_audit.Job": {
             arguments?: Record<string, never>;

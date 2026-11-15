@@ -968,8 +968,21 @@ Route: `/audit`
 API: `GET /api/auditentries`
 
 - Superusers only. The sidebar hides the item for other users and the page shows a restriction notice.
-- Columns: ID (links to the detail), Time, Action badge, Object (type and link), Context (type and link),
-  Actor, and Job (workflow and link) for workflow entries.
+- Columns: a narrow row expander, ID (links to the detail), Time, Action badge, Object (type and link),
+  Context (type and link), Actor, and Job (workflow and link) for workflow entries.
+- Rows are collapsed by default. The expander shows a right chevron when collapsed and a down chevron when expanded;
+  its accessible name and expanded state identify the entry, and it controls the following full-width detail row.
+- Create, update, and delete details use the same diff hunks as the full entry page. Execute details show the job
+  arguments in a read-only YAML/JSON editor. Individual expansion uses the entry detail endpoint, with row-local
+  loading and retryable errors. Forbidden details show a permission message without requesting the entry endpoint.
+- "Expand all" captures the rendered entry IDs and makes one request to the same source with
+  `detail=true`, `page=1`, the captured ID count as `size`, and one repeated `id` parameter per captured entry. It does
+  not copy search, filters, dates, or sort. Responses are matched by entry ID, not order, so newly created entries or
+  list reordering cannot change the batch. Batch loading and errors appear at the controls, and retry uses the same IDs.
+- "Collapse all" only hides rows. Expansion and current-page batch state are local, never URL-backed, and reset when
+  the source, page, page size, search, filters, or sort changes. Cached details survive collapse and re-expansion.
+- These controls and inline details apply to every shared audit list, including lists without search and filter
+  toolbars. Existing ID links and full-detail navigation remain available.
 - Sort by `id`, `created_at`, or `action`; the default is `-created_at`.
 - Search maps to `q`. The Filters modal edits search, actions, object types and workflows (multi-select
   dropdowns), actors, job IDs, a created-after/created-before range, and the context team, infra, or scope. The
@@ -1070,11 +1083,11 @@ state saying that outputs appear after a successful apply.
 
 API: `GET /api/scopes/:id/auditentries?object=block:<id>`
 
-- Columns: ID, Time, Action, and Actor. Object, context, and job are always the same block, its scope, and
-  none, so those columns are hidden.
+- Columns: row expander, ID, Time, Action, and Actor. Object, context, and job are always the same block, its scope,
+  and none, so those columns are hidden. Inline and current-page expansion work as in the shared audit list.
 - There is no search or filters; the list only sorts and pages. Sorting and paging stay in the dialog's
   local state, so they never change the page URL and survive switching tabs while the dialog is open. Pages
-  hold 25 entries, with no page-size control.
+  hold 25 entries, with no page-size control. Changing sort or page collapses expanded rows.
 - The dialog caps the list's height. Only the rows scroll, under a sticky column header; pagination stays in
   view. An opened entry likewise keeps its "Back to changelog" bar in view.
 - Selecting an entry ID shows its diff inside the tab with a "Back to changelog" button that returns to the
