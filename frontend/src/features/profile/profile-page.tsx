@@ -4,7 +4,7 @@ import { KeyRound, Save } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { currentUserQueryKey } from '../../api/auth';
-import type { UserUpdate } from '../../api/types';
+import type { User, UserUpdate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { formatDate } from '../../components/format';
 import { PageHeader } from '../../components/page-header';
@@ -14,10 +14,86 @@ import {
   PageContent,
   Panel,
 } from '../../components/page';
+import { SecretInput } from '../../components/secret-input';
 import { StatusBadge } from '../../components/status-badge';
+import { ChangelogPanel, ChangelogTabs } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import { updateProfile } from './api';
-import { SecretInput } from '../../components/secret-input';
+
+function ProfileHeader({ user }: { user: User }) {
+  return (
+    <>
+      <PageHeader
+        badge={
+          user.is_superuser
+            ? { label: 'Superuser', tone: 'info' }
+            : { label: 'User', tone: 'neutral' }
+        }
+        description="Review your account and update your sign-in details."
+        metadata={
+          <span>
+            Created {formatDate(user.created_at)} · Updated{' '}
+            {formatDate(user.updated_at)}
+          </span>
+        }
+        title={user.username ?? 'Profile'}
+      />
+      <ChangelogTabs
+        canRead
+        deniedReason=""
+        entityLabel="Profile"
+        entityTo="/profile"
+      />
+    </>
+  );
+}
+
+export function ProfileChangelogPage() {
+  const currentUser = useCurrentUser();
+
+  if (currentUser.isPending) {
+    return (
+      <>
+        <PageHeader title="Profile" />
+        <PageContent>
+          <p className="text-sm text-slate-600" role="status">
+            Loading your profile…
+          </p>
+        </PageContent>
+      </>
+    );
+  }
+  const item = currentUser.data;
+  if (currentUser.error || !item || item.id === undefined) {
+    return (
+      <>
+        <PageHeader title="Profile" />
+        <PageContent>
+          <ApiErrorBanner
+            error={
+              currentUser.error ?? new Error('Profile data is unavailable.')
+            }
+            onRetry={() => void currentUser.refetch()}
+          />
+        </PageContent>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ProfileHeader user={item} />
+      <PageContent>
+        <ChangelogPanel
+          backLabel="Profile changelog"
+          canRead
+          deniedReason=""
+          source={{ kind: 'user', id: item.id }}
+        />
+      </PageContent>
+    </>
+  );
+}
 
 export function ProfilePage() {
   const queryClient = useQueryClient();
@@ -106,21 +182,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader
-        badge={
-          item.is_superuser
-            ? { label: 'Superuser', tone: 'info' }
-            : { label: 'User', tone: 'neutral' }
-        }
-        description="Review your account and update your sign-in details."
-        metadata={
-          <span>
-            Created {formatDate(item.created_at)} · Updated{' '}
-            {formatDate(item.updated_at)}
-          </span>
-        }
-        title={item.username ?? 'Profile'}
-      />
+      <ProfileHeader user={item} />
       <PageContent>
         <Panel title="Account">
           <DetailGrid

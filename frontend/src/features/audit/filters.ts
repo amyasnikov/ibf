@@ -46,6 +46,7 @@ export function auditFilterKeys(source: AuditSource): readonly string[] {
       if (key === 'object_type') return options.objectTypes.length > 0;
       if (key === 'workflow') return options.workflows.length > 0;
       if (key === 'job') return options.jobFilter;
+      if (key === 'actor') return options.actorFilter;
       return true;
     }),
     ...(options.contextFilters ? contextKeys : []),

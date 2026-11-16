@@ -90,7 +90,8 @@ beforeEach(() => {
     if (
       path.startsWith('/api/auditentries') ||
       path.startsWith('/api/scopes/12/auditentries') ||
-      path.startsWith('/api/teams/1/auditentries')
+      path.startsWith('/api/teams/1/auditentries') ||
+      path.startsWith('/api/users/3/auditentries')
     ) {
       return Promise.resolve(
         response({ items: [listItem], total: 1, last_page: true }),
@@ -319,6 +320,35 @@ it('lists infra entries through the owner team route narrowed to the infra', asy
   );
   expect(headers).toContain('Context');
   expect(headers).toContain('Job');
+});
+
+it('lists user entries with context filters but without the actor filter', async () => {
+  await render(
+    '/audit?action=update&actor=2&context_team=2',
+    <AuditEntriesPanel
+      backLabel="alice changelog"
+      source={{ kind: 'user', id: 3 }}
+    />,
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/users/3/auditentries?page=1&size=50&sort=-created_at' +
+      '&action=update&context_team=2',
+    expect.anything(),
+  );
+  await vi.waitFor(() => expect(container.querySelector('th')).not.toBeNull());
+  expect(
+    [...container.querySelectorAll('th')].map((header) => header.textContent),
+  ).toContain('Actor');
+
+  await act(async () => {
+    [...container.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Filters'))
+      ?.click();
+  });
+  const dialog = document.querySelector('dialog')!;
+  expect(dialog.querySelector('#audit-filter-actors')).toBeNull();
+  expect(dialog.textContent).not.toContain('Actors');
+  expect(dialog.textContent).toContain('Context');
 });
 
 it('renders execute arguments instead of a diff', async () => {

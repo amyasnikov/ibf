@@ -79,6 +79,22 @@ describe('audit filters', () => {
     ).toBe('action=update');
   });
 
+  it('drops actor filters for user sources', () => {
+    const user = { kind: 'user', id: 4 } as const;
+    const url = new URLSearchParams(
+      'actor=2&action=update&context_team=3&context_infra=5',
+    );
+    expect(auditCriteria(url, user).toString()).toBe(
+      'action=update&context_infra=5&context_team=3',
+    );
+    expect(
+      auditFilterParams(
+        { ...emptyAuditFilter, actors: [2], actions: ['update'] },
+        user,
+      ).toString(),
+    ).toBe('action=update');
+  });
+
   it('parses typed dates with an optional 24-hour time', () => {
     expect(parseDateTimeText('2026-03-04', '23:59')).toBe('2026-03-04T23:59');
     expect(parseDateTimeText(' 2026-03-04 07:05 ', '00:00')).toBe(

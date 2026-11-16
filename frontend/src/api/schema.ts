@@ -3994,6 +3994,88 @@ export interface paths {
         };
         trace?: never;
     };
+    "/users/{id}/auditentries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List user audit entries */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Audit entry IDs, repeatable (OR) */
+                    id?: number[];
+                    /** @description Include authorized diff or job arguments with per-entry details_status */
+                    detail?: boolean;
+                    /** @description Metadata search */
+                    q?: string;
+                    /** @description Sort field: id or created_at, prefixed with - for descending */
+                    sort?: string;
+                    /** @description Object entity types, repeatable (OR) */
+                    object_type?: string[];
+                    /** @description Objects as <entity_type>:<id>, e.g. infra:20, repeatable (OR) */
+                    object?: string[];
+                    /** @description Scope ID the entry context is or belongs to */
+                    context_scope?: number;
+                    /** @description Infra ID the entry context is or belongs to */
+                    context_infra?: number;
+                    /** @description Team ID the entry context is or belongs to */
+                    context_team?: number;
+                    /** @description Data source ID of the entry context */
+                    context_datasource?: number;
+                    /** @description Actions: create, update, delete, execute, repeatable (OR) */
+                    action?: string[];
+                    /** @description Workflow names, repeatable (OR) */
+                    workflow?: string[];
+                    /** @description Job IDs, repeatable (OR) */
+                    job?: number[];
+                    /** @description Created at or after this RFC 3339 timestamp */
+                    created_after?: string;
+                    /** @description Created at or before this RFC 3339 timestamp */
+                    created_before?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description User ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.AuditListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {

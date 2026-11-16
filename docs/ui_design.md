@@ -138,6 +138,7 @@ stable and implementation-ready.
 | `/login` | Login |
 | `/` | Consume and Provide home |
 | `/profile` | Current user profile |
+| `/profile/changelog` | Current user changelog |
 | `/settings/ldap` | Global LDAP authentication and team sync settings |
 | `/scopes` | All visible scope list |
 | `/scopes/:scopeId/blocks` | Scope blocks |
@@ -250,12 +251,16 @@ redirect to login.
 
 ### Profile
 
-Route: `/profile`
+Routes: `/profile` (Profile tab) and `/profile/changelog` (Changelog tab).
 
 Purpose:
 
 - Let users update their own email/password.
 - Show username, email, superuser flag, and teams.
+- Show the current user's audit entries through `GET /api/users/:id/auditentries`.
+
+The Changelog tab uses the same user source and filters as the admin user changelog, including context filters and no
+actor filter. It always shows the authenticated user's own entries.
 
 Do not over-invest in profile UX for MVP.
 
@@ -1168,7 +1173,12 @@ tooltips.
 
 ### User Detail
 
-Route: `/admin/users/:userId`
+Routes: `/admin/users/:userId` (User tab) and `/admin/users/:userId/changelog` (Changelog tab).
+
+API:
+
+- `GET /api/users/:id`
+- `GET /api/users/:id/auditentries` (Changelog tab)
 
 Sections:
 
@@ -1177,6 +1187,9 @@ Sections:
 - Deletion
 
 Team membership can be managed here by adding/removing the user from teams.
+The Changelog tab uses the audit list panel with the user source and includes context filters, but no actor filter.
+It is available to the user themself and superusers. For other users, the tab is disabled and the route shows a
+restriction notice without requesting audit entries.
 
 ### Teams
 

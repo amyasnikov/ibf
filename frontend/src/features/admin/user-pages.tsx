@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react';
 import {
@@ -33,6 +33,7 @@ import {
   type TableColumn,
 } from '../../components/server-table';
 import { StatusBadge } from '../../components/status-badge';
+import { ChangelogPanel, ChangelogTabs } from '../audit';
 import { useCurrentUser } from '../auth/use-current-user';
 import {
   addTeamMembers,
@@ -370,6 +371,97 @@ export function UsersPage() {
   );
 }
 
+const USER_CHANGELOG_DENIED =
+  'Only this user and superusers can read the changelog';
+
+function UserHeader({
+  user,
+  canRead,
+  actions,
+}: {
+  user: User;
+  canRead: boolean;
+  actions?: ReactNode;
+}) {
+  const id = user.id!;
+  return (
+    <>
+      <PageHeader
+        actions={actions}
+        badge={
+          user.is_superuser ? { label: 'Superuser', tone: 'info' } : undefined
+        }
+        breadcrumbs={[
+          { label: 'Admin' },
+          { label: 'Users', to: '/admin/users' },
+          { label: user.username ?? `#${id}` },
+        ]}
+        metadata={
+          <span>
+            Created {formatDate(user.created_at)} · Updated{' '}
+            {formatDate(user.updated_at)}
+          </span>
+        }
+        title={user.username ?? `User #${id}`}
+      />
+      <ChangelogTabs
+        canRead={canRead}
+        deniedReason={USER_CHANGELOG_DENIED}
+        entityLabel="User"
+        entityTo={`/admin/users/${id}`}
+      />
+    </>
+  );
+}
+
+export function UserChangelogPage() {
+  const id = positiveInt(useParams().userId ?? null, 0);
+  const currentUser = useCurrentUser();
+  const canRead =
+    currentUser.data?.is_superuser === true || currentUser.data?.id === id;
+  const user = useQuery({
+    queryKey: userKeys.detail(id),
+    queryFn: () => getUser(id),
+    enabled: id > 0,
+  });
+
+  if (id <= 0) {
+    return <InvalidAdminEntity backTo="/admin/users" entity="user" />;
+  }
+  if (user.isPending || user.error || !user.data) {
+    return (
+      <>
+        <PageHeader title={`User #${id}`} />
+        <PageContent>
+          {user.isPending ? (
+            <p className="text-sm text-slate-600" role="status">
+              Loading user…
+            </p>
+          ) : (
+            <ApiErrorBanner
+              error={user.error ?? new Error('User data is unavailable.')}
+              onRetry={() => void user.refetch()}
+            />
+          )}
+        </PageContent>
+      </>
+    );
+  }
+  return (
+    <>
+      <UserHeader canRead={canRead} user={user.data} />
+      <PageContent>
+        <ChangelogPanel
+          backLabel={`${user.data.username ?? `User #${id}`} changelog`}
+          canRead={canRead}
+          deniedReason={USER_CHANGELOG_DENIED}
+          source={{ kind: 'user', id }}
+        />
+      </PageContent>
+    </>
+  );
+}
+
 export function UserDetailPage() {
   const params = useParams();
   const navigate = useNavigate();
@@ -492,7 +584,7 @@ export function UserDetailPage() {
 
   return (
     <>
-      <PageHeader
+      <UserHeader
         actions={
           <button
             className="icn-button-danger"
@@ -507,21 +599,8 @@ export function UserDetailPage() {
             Delete
           </button>
         }
-        badge={
-          item.is_superuser ? { label: 'Superuser', tone: 'info' } : undefined
-        }
-        breadcrumbs={[
-          { label: 'Admin' },
-          { label: 'Users', to: '/admin/users' },
-          { label: item.username ?? `#${id}` },
-        ]}
-        metadata={
-          <span>
-            Created {formatDate(item.created_at)} · Updated{' '}
-            {formatDate(item.updated_at)}
-          </span>
-        }
-        title={item.username ?? `User #${id}`}
+        canRead={superuser || currentUser.data?.id === id}
+        user={item}
       />
       <PageContent>
         {!superuser ? (

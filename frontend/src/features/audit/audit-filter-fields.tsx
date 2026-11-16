@@ -211,20 +211,22 @@ export function AuditFilterFields({
           values={draft.objectTypes}
         />
       ) : null}
-      <div>
-        <label
-          className="mb-1 block text-sm font-medium"
-          htmlFor="audit-filter-actors"
-        >
-          Actors
-        </label>
-        <UserMultiPicker
-          id="audit-filter-actors"
-          label="Actors"
-          onChange={(actors) => set({ actors })}
-          values={draft.actors}
-        />
-      </div>
+      {options.actorFilter ? (
+        <div>
+          <label
+            className="mb-1 block text-sm font-medium"
+            htmlFor="audit-filter-actors"
+          >
+            Actors
+          </label>
+          <UserMultiPicker
+            id="audit-filter-actors"
+            label="Actors"
+            onChange={(actors) => set({ actors })}
+            values={draft.actors}
+          />
+        </div>
+      ) : null}
       {options.workflows.length > 0 ? (
         <StringMultiPicker
           id="audit-filter-workflows"

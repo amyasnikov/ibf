@@ -1,1 +1,1 @@
-export { ProfilePage } from './profile-page';
+export { ProfileChangelogPage, ProfilePage } from './profile-page';

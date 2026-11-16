@@ -7,6 +7,7 @@ import {
   TeamChangelogPage,
   TeamDetailPage,
   TeamsPage,
+  UserChangelogPage,
   UserDetailPage,
   UsersPage,
 } from '../features/admin';
@@ -36,7 +37,7 @@ import {
   ProviderTypeDetailPage,
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
-import { ProfilePage } from '../features/profile';
+import { ProfileChangelogPage, ProfilePage } from '../features/profile';
 import { LDAPSettingsPage } from '../features/settings/settings-page';
 import {
   HomePage,
@@ -60,6 +61,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'profile', element: <ProfilePage /> },
+      { path: 'profile/changelog', element: <ProfileChangelogPage /> },
       { path: 'api-tokens', element: <ApiTokensPage /> },
       { path: 'admin/api-tokens', element: <ApiTokensPage admin /> },
       { path: 'settings', element: <Navigate replace to="ldap" /> },
@@ -138,6 +140,10 @@ export const router = createBrowserRouter([
       { path: 'files/:fileId/changelog', element: <DataFileChangelogPage /> },
       { path: 'admin/users', element: <UsersPage /> },
       { path: 'admin/users/:userId', element: <UserDetailPage /> },
+      {
+        path: 'admin/users/:userId/changelog',
+        element: <UserChangelogPage />,
+      },
       { path: 'admin/teams', element: <TeamsPage /> },
       { path: 'admin/teams/:teamId', element: <TeamDetailPage /> },
       { path: 'admin/teams/:teamId/changelog', element: <TeamChangelogPage /> },

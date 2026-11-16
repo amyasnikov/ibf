@@ -29,6 +29,7 @@ export type AuditSourceOptions = {
   objectTypes: readonly string[];
   workflows: readonly string[];
   jobFilter: boolean;
+  actorFilter: boolean;
   contextFilters: boolean;
   objectColumn: boolean;
   contextColumn: boolean;
@@ -40,6 +41,7 @@ const allOptions: AuditSourceOptions = {
   objectTypes: auditObjectTypes,
   workflows: auditWorkflows,
   jobFilter: true,
+  actorFilter: true,
   contextFilters: false,
   objectColumn: true,
   contextColumn: true,
@@ -52,6 +54,7 @@ const singleObjectOptions: AuditSourceOptions = {
   objectTypes: [],
   workflows: [],
   jobFilter: false,
+  actorFilter: true,
   contextFilters: false,
   objectColumn: false,
   contextColumn: false,
@@ -108,6 +111,8 @@ export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
       return { ...allOptions, contextFilters: true };
     case 'team':
       return allOptions;
+    case 'user':
+      return { ...allOptions, actorFilter: false, contextFilters: true };
   }
 }
 

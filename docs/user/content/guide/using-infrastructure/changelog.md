@@ -63,6 +63,8 @@ Changelogs are tabs on the entity page. A disabled tab means your role can't rea
 | Data source | Data source page, **Changelog** tab | Owning team members and superusers. |
 | Data file | File page, **Changelog** tab | Owning team members and superusers. |
 | Team | **Admin** > **Teams** > team page, **Changelog** tab | Team members and superusers. |
+| Profile | **Profile** > **Changelog** tab | Your own changes. |
+| User | **Admin** > **Users** > user page, **Changelog** tab | That user and superusers. |
 | Audit Log | **Audit** > **Audit Log** | Superusers only. |
 
 Data files in a Git data source have no changelog tab, because only syncs change them. Open the data source's changelog
@@ -77,7 +79,7 @@ What each changelog covers:
 
 ### Search and filters
 
-The Audit Log and the scope, infra, data source, and team changelogs have **Search** and **Filters**.
+The Audit Log and the scope, infra, data source, team, and user changelogs have **Search** and **Filters**.
 
 Search matches object, actor, workflow, and context names. It does not search field values.
 
@@ -87,11 +89,11 @@ Filters narrow the list. The available filters depend on the changelog:
 | --- | --- |
 | **Action** | Created, Updated, Deleted, or Executed. |
 | **Object types** | Entity types, such as Block, Provider, or Data file. |
-| **Actors** | Users who made the change. |
+| **Actors** | Users who made the change. User changelogs do not offer this filter. |
 | **Workflows** | Apply planned, do import, provider type schema sync, or datasource sync. |
 | **Job IDs** | Entries linked to the job IDs you enter, separated by commas or spaces. |
 | **Created after** and **Created before** | A time range. |
-| **Context** | Team, infra, or scope. Only the Audit Log offers this filter. |
+| **Context** | Team, infra, or scope. Only the Audit Log and user changelogs offer this filter. |
 
 Enter dates as `YYYY-MM-DD HH:mm` in 24-hour local time. A date alone means 00:00 for **Created after** and 23:59 for
 **Created before**.

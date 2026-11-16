@@ -17,6 +17,7 @@ export type AuditSource =
   | { kind: 'global' }
   | { kind: 'scope'; id: number }
   | { kind: 'team'; id: number }
+  | { kind: 'user'; id: number }
   // An infra's entries, served by its owner team's list narrowed to the infra.
   | { kind: 'infra'; id: number; teamId: number }
   // A data source's entries, served by its owner team's list narrowed to the data source.
@@ -45,6 +46,7 @@ export function auditListPath(source: AuditSource): string {
   if (source.kind === 'scope') return `/scopes/${source.id}/auditentries`;
   if (source.kind === 'block') return `/scopes/${source.scopeId}/auditentries`;
   if (source.kind === 'team') return `/teams/${source.id}/auditentries`;
+  if (source.kind === 'user') return `/users/${source.id}/auditentries`;
   if (
     source.kind === 'infra' ||
     source.kind === 'datasource' ||
