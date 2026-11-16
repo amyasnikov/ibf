@@ -19,7 +19,6 @@ export function ServerTable<Item>({
   onSort,
   emptyTitle = 'No results',
   emptyDescription,
-  stickyHeader = false,
   isExpanded,
   renderExpandedRow,
   expandedRowId,
@@ -31,10 +30,6 @@ export function ServerTable<Item>({
   onSort?: (sort: string) => void;
   emptyTitle?: string;
   emptyDescription?: string;
-  // Pins the header to the top of the nearest scrolling ancestor. The table then
-  // relies on that ancestor for horizontal overflow too, because its own
-  // overflow wrapper would become the sticky container.
-  stickyHeader?: boolean;
   isExpanded?: (item: Item) => boolean;
   renderExpandedRow?: (item: Item) => ReactNode;
   expandedRowId?: (item: Item) => string;
@@ -43,16 +38,14 @@ export function ServerTable<Item>({
     return <EmptyState description={emptyDescription} title={emptyTitle} />;
   }
 
+  // The header sticks to the top of the nearest scrolling ancestor (the window
+  // on list pages). The table has no overflow wrapper of its own, because that
+  // wrapper would become the sticky container; wide tables rely on the
+  // ancestor for horizontal overflow too.
   return (
-    <div className={stickyHeader ? undefined : 'overflow-x-auto'}>
+    <div>
       <table className="w-full border-collapse text-left text-sm">
-        <thead
-          className={`border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600 ${
-            stickyHeader
-              ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]'
-              : ''
-          }`}
-        >
+        <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600 shadow-[inset_0_-1px_0_var(--color-slate-200)]">
           <tr>
             {columns.map((column) => {
               const active =

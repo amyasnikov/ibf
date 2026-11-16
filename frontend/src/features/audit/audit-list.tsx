@@ -460,7 +460,6 @@ export function AuditEntriesList({
             }
             rowKey={(entry) => entry.id ?? `${entry.created_at}`}
             sort={sort}
-            stickyHeader={scrollable}
           />
         ) : null}
       </div>

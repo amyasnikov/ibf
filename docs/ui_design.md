@@ -188,6 +188,8 @@ Every list screen uses the same table pattern:
 - Pagination uses `page` and `size`; default `size=50`.
 - Preserve table state in the URL query string. For example:
   `/scopes?page=2&size=50&sort=name&q=prod`.
+- The column header row stays pinned to the top of the viewport (or of the scrolling area inside a dialog) while
+  the rows scroll.
 
 "Preserve" means browser back/forward, reload, and shared URLs keep the same
 table view.
