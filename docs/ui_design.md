@@ -1191,7 +1191,8 @@ Sections:
 Team membership can be managed here by adding/removing the user from teams.
 The Changelog tab uses the audit list panel with the user source and includes context filters, but no actor filter.
 It is available to the user themself and superusers. For other users, the tab is disabled and the route shows a
-restriction notice without requesting audit entries.
+restriction notice without requesting audit entries. The notice names the signed-in user and the owner, because MCP
+results link to the API token owner's changelog, which may be opened from a browser signed in as someone else.
 
 ### Teams
 

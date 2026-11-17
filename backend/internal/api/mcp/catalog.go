@@ -120,9 +120,9 @@ func (c *catalog) addInfraOperations(s *infra.InfraService) {
 	c.add("infras.list", http.MethodGet, "/infras",
 		list(func() *queryparams.InfraQSet { return &queryparams.InfraQSet{} }, s.List))
 	c.add("infras.get", http.MethodGet, "/infras/{id}", byID(s.GetByID))
-	c.add("infras.create", http.MethodPost, "/infras", withBody(s.Create))
-	c.add("infras.update", http.MethodPatch, "/infras/{id}", update("infra updated", s.Update))
-	c.add("infras.delete", http.MethodDelete, "/infras/{id}", remove(s.Delete))
+	c.add("infras.create", http.MethodPost, "/infras", audited(withBody(s.Create)))
+	c.add("infras.update", http.MethodPatch, "/infras/{id}", audited(update("infra updated", s.Update)))
+	c.add("infras.delete", http.MethodDelete, "/infras/{id}", audited(remove(s.Delete)))
 	c.add("infras.delete_preview", http.MethodGet, "/infras/{id}/delete-preview", callerByID(s.DeletePreview))
 }
 
@@ -130,9 +130,9 @@ func (c *catalog) addScopeOperations(s *infra.InfraScopeService) {
 	c.add("scopes.list", http.MethodGet, "/scopes",
 		list(func() *queryparams.InfraScopeQSet { return &queryparams.InfraScopeQSet{} }, s.List))
 	c.add("scopes.get", http.MethodGet, "/scopes/{id}", byID(s.GetByID))
-	c.add("scopes.create", http.MethodPost, "/scopes", withBody(s.Create))
-	c.add("scopes.update", http.MethodPatch, "/scopes/{id}", update("scope updated", s.Update))
-	c.add("scopes.delete", http.MethodDelete, "/scopes/{id}", remove(s.Delete))
+	c.add("scopes.create", http.MethodPost, "/scopes", audited(withBody(s.Create)))
+	c.add("scopes.update", http.MethodPatch, "/scopes/{id}", audited(update("scope updated", s.Update)))
+	c.add("scopes.delete", http.MethodDelete, "/scopes/{id}", audited(remove(s.Delete)))
 	c.add("scopes.delete_preview", http.MethodGet, "/scopes/{id}/delete-preview", callerByID(s.DeletePreview))
 	c.addWithGrant(user.GrantWorkflows, "scopes.calcdiff", http.MethodPost, "/scopes/{id}/calcdiff",
 		withIDAndBody(func(
@@ -141,11 +141,11 @@ func (c *catalog) addScopeOperations(s *infra.InfraScopeService) {
 			return s.ScheduleCalcDiff(ctx, caller, id, r.BlockIDs)
 		}), "plan", "terraform", "changes")
 	c.addWithGrant(user.GrantApply, "scopes.applyplanned", http.MethodPost, "/scopes/{id}/applyplanned",
-		withIDAndBody(func(
+		audited(withIDAndBody(func(
 			ctx context.Context, caller user.User, id int64, r infra.InfraScopeApplyPlannedRequest,
 		) (jobs.Job, error) {
 			return s.ScheduleApplyPlanned(ctx, caller, id, r.PlanJobID)
-		}), "apply", "deploy", "reviewed plan")
+		})), "apply", "deploy", "reviewed plan")
 	c.addWithGrant(user.GrantWorkflows, "scopes.calcimport", http.MethodPost, "/scopes/{id}/calcimport",
 		withIDAndBody(func(
 			ctx context.Context, caller user.User, id int64, r infra.InfraScopeCalcImportRequest,
@@ -153,28 +153,33 @@ func (c *catalog) addScopeOperations(s *infra.InfraScopeService) {
 			return s.ScheduleCalcImport(ctx, caller, id, r.BlockIDs)
 		}), "import", "existing resources")
 	c.addWithGrant(user.GrantWorkflows, "scopes.doimport", http.MethodPost, "/scopes/{id}/doimport",
-		withIDAndBody(func(
+		audited(withIDAndBody(func(
 			ctx context.Context, caller user.User, id int64, r infra.InfraScopeDoImportRequest,
 		) (jobs.Job, error) {
 			return s.ScheduleDoImport(ctx, caller, id, r.ImportResources)
-		}), "import", "existing resources")
+		})), "import", "existing resources")
 }
 
 func (c *catalog) addBlockOperations(s *block.BlockService, templates *block.BlockTemplateService) {
 	c.add("blocks.list", http.MethodGet, "/infras/{id}/blocks",
 		scopedList(func() *queryparams.BlockQSet { return &queryparams.BlockQSet{} }, s.List))
 	c.add("blocks.get", http.MethodGet, "/blocks/{id}", callerByID(s.GetByID))
-	c.add("blocks.create", http.MethodPost, "/blocks", withBody(s.Create))
-	c.add("blocks.update", http.MethodPatch, "/blocks/{id}", update("block updated", s.Update))
-	c.add("blocks.delete", http.MethodDelete, "/blocks/{id}", remove(s.Delete))
+	c.add("blocks.create", http.MethodPost, "/blocks", audited(withBody(s.Create)))
+	c.add("blocks.update", http.MethodPatch, "/blocks/{id}", audited(update("block updated", s.Update)))
+	c.add("blocks.delete", http.MethodDelete, "/blocks/{id}", audited(remove(s.Delete)))
 	c.add("blocks.delete_preview", http.MethodGet, "/blocks/{id}/delete-preview", callerByID(s.DeletePreview))
 	c.add("blocktemplates.list", http.MethodGet, "/infras/{id}/blocktemplates",
 		scopedList(func() *queryparams.BlockTemplateQSet { return &queryparams.BlockTemplateQSet{} }, templates.List))
 	c.add("blocktemplates.get", http.MethodGet, "/blocktemplates/{id}", callerByID(templates.GetByID))
-	c.add("blocktemplates.create", http.MethodPost, "/infras/{id}/blocktemplates", withIDAndBody(templates.Create))
+	c.add(
+		"blocktemplates.create",
+		http.MethodPost,
+		"/infras/{id}/blocktemplates",
+		audited(withIDAndBody(templates.Create)),
+	)
 	c.add("blocktemplates.update", http.MethodPatch, "/blocktemplates/{id}",
-		update("block template updated", templates.Update))
-	c.add("blocktemplates.delete", http.MethodDelete, "/blocktemplates/{id}", remove(templates.Delete))
+		audited(update("block template updated", templates.Update)))
+	c.add("blocktemplates.delete", http.MethodDelete, "/blocktemplates/{id}", audited(remove(templates.Delete)))
 	c.add("blocktemplates.delete_preview", http.MethodGet, "/blocktemplates/{id}/delete-preview",
 		callerByID(templates.DeletePreview))
 }
@@ -183,40 +188,45 @@ func (c *catalog) addProviderOperations(s *provider.ProviderService, types *prov
 	c.add("providers.list", http.MethodGet, "/infras/{id}/providers",
 		scopedList(func() *queryparams.ProviderQSet { return &queryparams.ProviderQSet{} }, s.List))
 	c.add("providers.get", http.MethodGet, "/providers/{id}", callerByID(s.GetByID))
-	c.add("providers.create", http.MethodPost, "/infras/{id}/providers", withIDAndBody(s.Create))
-	c.add("providers.update", http.MethodPatch, "/providers/{id}", update("provider updated", s.Update))
-	c.add("providers.delete", http.MethodDelete, "/providers/{id}", remove(s.Delete))
+	c.add("providers.create", http.MethodPost, "/infras/{id}/providers", audited(withIDAndBody(s.Create)))
+	c.add("providers.update", http.MethodPatch, "/providers/{id}", audited(update("provider updated", s.Update)))
+	c.add("providers.delete", http.MethodDelete, "/providers/{id}", audited(remove(s.Delete)))
 	c.add("providers.delete_preview", http.MethodGet, "/providers/{id}/delete-preview", callerByID(s.DeletePreview))
 	c.add("providertypes.list", http.MethodGet, "/infras/{id}/providertypes",
 		scopedList(func() *queryparams.ProviderTypeQSet { return &queryparams.ProviderTypeQSet{} }, types.List))
 	c.add("providertypes.get", http.MethodGet, "/providertypes/{id}", callerByID(types.GetByID))
-	c.add("providertypes.create", http.MethodPost, "/infras/{id}/providertypes", withIDAndBody(types.Create))
+	c.add("providertypes.create", http.MethodPost, "/infras/{id}/providertypes", audited(withIDAndBody(types.Create)))
 	c.add("providertypes.update", http.MethodPatch, "/providertypes/{id}",
-		update("provider type updated", types.Update))
-	c.add("providertypes.delete", http.MethodDelete, "/providertypes/{id}", remove(types.Delete))
+		audited(update("provider type updated", types.Update)))
+	c.add("providertypes.delete", http.MethodDelete, "/providertypes/{id}", audited(remove(types.Delete)))
 	c.add("providertypes.delete_preview", http.MethodGet, "/providertypes/{id}/delete-preview",
 		callerByID(types.DeletePreview))
 	c.addWithGrant(user.GrantWorkflows, "providertypes.schemasync", http.MethodPost,
-		"/providertypes/{id}/schemasync", callerByID(types.ScheduleSchemaSync), "schema", "sync")
+		"/providertypes/{id}/schemasync", audited(callerByID(types.ScheduleSchemaSync)), "schema", "sync")
 }
 
 func (c *catalog) addDataOperations(sources *data.DataSourceService, files *data.DataFileService) {
 	c.add("datasources.list", http.MethodGet, "/teams/{id}/datasources",
 		scopedList(func() *queryparams.DataSourceQSet { return &queryparams.DataSourceQSet{} }, sources.List))
 	c.add("datasources.get", http.MethodGet, "/datasources/{id}", callerByID(sources.GetByID))
-	c.add("datasources.create", http.MethodPost, "/teams/{id}/datasources", withIDAndBody(sources.Create))
-	c.add("datasources.update", http.MethodPatch, "/datasources/{id}", update("data source updated", sources.Update))
-	c.add("datasources.delete", http.MethodDelete, "/datasources/{id}", remove(sources.Delete))
+	c.add("datasources.create", http.MethodPost, "/teams/{id}/datasources", audited(withIDAndBody(sources.Create)))
+	c.add(
+		"datasources.update",
+		http.MethodPatch,
+		"/datasources/{id}",
+		audited(update("data source updated", sources.Update)),
+	)
+	c.add("datasources.delete", http.MethodDelete, "/datasources/{id}", audited(remove(sources.Delete)))
 	c.add("datasources.delete_preview", http.MethodGet, "/datasources/{id}/delete-preview",
 		callerByID(sources.DeletePreview))
 	c.addWithGrant(user.GrantWorkflows, "datasources.sync", http.MethodPost, "/datasources/{id}/sync",
-		callerByID(sources.ScheduleSync), "synchronize", "refresh")
+		audited(callerByID(sources.ScheduleSync)), "synchronize", "refresh")
 	c.add("files.list", http.MethodGet, "/datasources/{id}/files",
 		scopedList(func() *queryparams.DataFileQSet { return &queryparams.DataFileQSet{} }, files.List))
 	c.add("files.get", http.MethodGet, "/files/{id}", callerByID(files.GetByID))
-	c.add("files.create", http.MethodPost, "/datasources/{id}/files", withIDAndBody(files.Create))
-	c.add("files.update", http.MethodPatch, "/files/{id}", update("data file updated", files.Update))
-	c.add("files.delete", http.MethodDelete, "/files/{id}", remove(files.Delete))
+	c.add("files.create", http.MethodPost, "/datasources/{id}/files", audited(withIDAndBody(files.Create)))
+	c.add("files.update", http.MethodPatch, "/files/{id}", audited(update("data file updated", files.Update)))
+	c.add("files.delete", http.MethodDelete, "/files/{id}", audited(remove(files.Delete)))
 }
 
 func (c *catalog) addJobOperations(s *jobs.JobService) {

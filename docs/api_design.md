@@ -32,6 +32,14 @@ Execution input is `{operation, id?, query?, body?}`. Stable operation IDs such 
 `scopes.applyplanned` map one-to-one to protected REST methods and paths; MCP does not expose a tool per route.
 Responses and secret redaction are identical to the corresponding service responses.
 
+A successful `infrabuf_execute` call of an operation that records audit entries is wrapped with `audited(...)` in the
+catalog. Its result keeps the REST-shaped structured content and the matching JSON text block, followed by a second
+text block that names the API token owner and links to
+`<base>/admin/users/<owner ID>/changelog?created_after=<call start, RFC 3339>`. The link names the owner rather than
+using `/profile/changelog`, because the browser may be signed in as a different user. The base is
+`IBF_PUBLIC_URL` when set; otherwise it is derived per request from `X-Forwarded-Proto`/`X-Forwarded-Host`, falling
+back to the request scheme and `Host`. Read operations, failures, and unaudited mutations carry no link.
+
 API-token CRUD is deliberately excluded: `/api/apitokens` remains available only through REST and the UI. Public
 login/logout, health, and Swagger routes are also outside the operation catalog. Every new protected REST operation
 must either join the MCP catalog or be explicitly excluded with its reason. The catalog fails to build when an

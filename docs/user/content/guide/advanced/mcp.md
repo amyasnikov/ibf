@@ -127,6 +127,15 @@ The server has four tools:
 Use small list pages and fetch details only when necessary. Domain and permission failures are tool errors carrying
 `code`, `category`, `detail`, and optional `extra`; invalid or revoked credentials fail the HTTP connection instead.
 
+When a change is recorded in the audit log, the result also links to the
+[changelog](../../using-infrastructure/changelog/) of the token owner at `/admin/users/<id>/changelog`, filtered to
+entries created since that change. The link names the owner, so it shows the token's changes even when your browser
+is signed in as someone else; reading another user's changelog requires a superuser, otherwise the page asks you to
+sign in as the owner. Agents are told to end a task that changed data with the link from its first change, so you
+can review everything they did in one place. Changes to users, teams, settings, saved filters and jobs are not
+audited and carry no link. The link uses `IBF_PUBLIC_URL` when the administrator set it, otherwise the address the
+agent connected to; see [Configuration reference](../../administration/configuration/).
+
 For infrastructure changes, read [Provision → diff → apply](../../using-infrastructure/provision-diff-apply/).
 Calculate a diff, poll its job, review the result, and apply that exact plan. Do not treat scheduling a job as proof
 that it completed. See [jobs and results](../../using-infrastructure/jobs/) for interruption and recovery guidance.
