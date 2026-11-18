@@ -78,7 +78,7 @@ func (s *server) registerTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "infrabuf_execute",
 		Description: "Execute a discovered operation using its single path ID, query values, and REST JSON body.",
-	}, s.executeTool)
+	}, toolAuditHandler(s.execute))
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "infrabuf_docs",
 		Description: "List or read Infrabuf guides: " + strings.Join(s.guides.topics(), ", ") + ".",
@@ -112,18 +112,16 @@ func toolHandler[In any](fn func(context.Context, In) (any, error)) sdk.ToolHand
 	}
 }
 
-// executeTool runs an operation; results of operations that record audit entries also link to the changelog.
-func (s *server) executeTool(
-	ctx context.Context, _ *sdk.CallToolRequest, input ExecuteInput,
-) (*sdk.CallToolResult, any, error) {
-	result, err := s.execute(ctx, input)
-	if err != nil {
-		return errorToolResult(err), nil, nil
+// toolAuditHandler adds a changelog link to audited results.
+func toolAuditHandler[In any](fn func(context.Context, In) (any, error)) sdk.ToolHandlerFor[In, any] {
+	handle := toolHandler(fn)
+	return func(ctx context.Context, req *sdk.CallToolRequest, input In) (*sdk.CallToolResult, any, error) {
+		response, result, err := handle(ctx, req, input)
+		if audited, ok := result.(auditedResult); ok {
+			return changelogToolResult(ctx, audited)
+		}
+		return response, result, err
 	}
-	if audited, ok := result.(auditedResult); ok {
-		return changelogToolResult(ctx, audited)
-	}
-	return nil, result, nil
 }
 
 func (s *server) execute(ctx context.Context, input ExecuteInput) (any, error) {
