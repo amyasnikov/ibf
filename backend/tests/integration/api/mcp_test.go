@@ -295,7 +295,7 @@ func (s *AuthAPISuite) TestMCPChangelogLink() {
 			"type": "terraform", "dedup_length": 3,
 		},
 	})
-	s.Contains(infraResult.Content[1].(*sdk.TextContent).Text, `user "mcp-changelog"`)
+	s.Contains(infraResult.Content[1].(*sdk.TextContent).Text, `token owner "mcp-changelog"`)
 	link, err := url.Parse(s.mcpChangelogLink(infraResult))
 	s.Require().NoError(err)
 	owner := s.mcpUserID("mcp-changelog")

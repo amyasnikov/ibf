@@ -47,6 +47,8 @@ export IBF_CORS_ORIGINS='https://portal.example.com,https://tools.example.com'
 ```
 
 `IBF_PUBLIC_URL` is an `http` or `https` URL, optionally with a path prefix, such as `https://infrabuf.example.com`.
+`run` and `runweb` refuse to start when it is set to anything else, such as a URL with a query, fragment or
+credentials.
 When it is unset, links use the first `X-Forwarded-Proto` and `X-Forwarded-Host` values of the MCP request, or its
 scheme and `Host`. Set it when a proxy in front of Infrabuf does not forward those headers.
 

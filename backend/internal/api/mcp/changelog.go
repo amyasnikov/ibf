@@ -35,22 +35,6 @@ func audited(execute operationExecutor) operationExecutor {
 	}
 }
 
-// parsePublicURL validates the configured public base URL of the web UI; an empty value means "derive per request".
-func parsePublicURL(raw string) (string, error) {
-	if raw == "" {
-		return "", nil
-	}
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return "", fmt.Errorf("invalid public URL %q: %w", raw, err)
-	}
-	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
-		parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", fmt.Errorf("invalid public URL %q: expected http(s)://host[:port][/path]", raw)
-	}
-	return strings.TrimRight(parsed.String(), "/"), nil
-}
-
 // withBaseURL stores the web UI base URL in each request context: the configured one, or one derived from headers.
 func withBaseURL(next http.Handler, publicURL string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -99,10 +83,7 @@ func changelogToolResult(ctx context.Context, audited auditedResult) (*sdk.CallT
 		return nil, nil, err
 	}
 	link := changelogURL(ctx, audited.actor.ID, audited.since)
-	note := fmt.Sprintf("This change is recorded in the changelog of Infrabuf user %[1]q, who owns this API token: "+
-		"%[2]s\nWhen reporting the task result, give the user the changelog link from the task's first change; "+
-		"it lists every change %[1]q made since then. Tell the user that opening it requires signing in to "+
-		"Infrabuf as %[1]q or as a superuser.", audited.actor.Username, link)
+	note := fmt.Sprintf("Changelog of token owner %q: %s", audited.actor.Username, link)
 	return &sdk.CallToolResult{Content: []sdk.Content{
 		&sdk.TextContent{Text: string(data)},
 		&sdk.TextContent{Text: note},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -28,13 +29,9 @@ type server struct {
 	guides  guides
 }
 
-// NewHandler builds the MCP endpoint. publicURL is the web UI base URL used in links; when empty, it is derived
-// from each request's Host and X-Forwarded-* headers.
-func NewHandler(services Services, publicURL string) (http.Handler, error) {
-	publicURL, err := parsePublicURL(publicURL)
-	if err != nil {
-		return nil, err
-	}
+// NewHandler builds the MCP endpoint. publicURL is the validated web UI base URL used in links; when nil, it is
+// derived from each request's Host and X-Forwarded-* headers.
+func NewHandler(services Services, publicURL *url.URL) (http.Handler, error) {
 	spec, err := parseOpenAPI(rest.OpenAPISpec)
 	if err != nil {
 		return nil, err
@@ -58,7 +55,11 @@ func NewHandler(services Services, publicURL string) (http.Handler, error) {
 		func(*http.Request) *sdk.Server { return mcpServer },
 		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true},
 	)
-	return withBaseURL(handler, publicURL), nil
+	base := ""
+	if publicURL != nil {
+		base = publicURL.String()
+	}
+	return withBaseURL(handler, base), nil
 }
 
 func (s *server) registerTools(server *sdk.Server) {

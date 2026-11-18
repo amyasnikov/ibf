@@ -9,28 +9,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
-
-func TestParsePublicURL(t *testing.T) {
-	for raw, want := range map[string]string{
-		"":                                 "",
-		"https://infrabuf.example.com":     "https://infrabuf.example.com",
-		"https://infrabuf.example.com/":    "https://infrabuf.example.com",
-		"http://10.0.0.5:8009/infrabuf/":   "http://10.0.0.5:8009/infrabuf",
-		"https://infrabuf.example.com/ui/": "https://infrabuf.example.com/ui",
-	} {
-		got, err := parsePublicURL(raw)
-		require.NoError(t, err, raw)
-		assert.Equal(t, want, got, raw)
-	}
-	for _, raw := range []string{
-		"infrabuf.example.com", "ftp://infrabuf.example.com", "https://", "https://host/?a=1", "https://host/#x", "://",
-	} {
-		_, err := parsePublicURL(raw)
-		assert.Error(t, err, raw)
-	}
-}
 
 func TestRequestBaseURL(t *testing.T) {
 	plain := httptest.NewRequest(http.MethodPost, "http://infrabuf.local:8009/mcp", http.NoBody)

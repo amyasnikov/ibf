@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -46,8 +47,8 @@ type WebServerConfig struct {
 	Debug              bool
 	DisableAuth        bool
 	CORSAllowedOrigins []string
-	// PublicURL is the web UI base URL used in links; when empty, it is derived from request headers.
-	PublicURL string
+	// PublicURL is the validated web UI base URL used in links; when nil, it is derived from request headers.
+	PublicURL *url.URL
 }
 
 func (c WebServerConfig) StartServer(ctx context.Context) error {
