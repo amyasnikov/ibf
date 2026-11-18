@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -236,4 +239,96 @@ func (s *AuthAPISuite) TestMCPRevokedTokenAndAuthorization() {
 	defer session.Close()
 	result := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "settings.get"})
 	s.True(result.IsError)
+}
+
+type forwardedTransport struct {
+	base  http.RoundTripper
+	proto string
+	host  string
+}
+
+func (t forwardedTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	request = request.Clone(request.Context())
+	request.Header.Set("X-Forwarded-Proto", t.proto)
+	request.Header.Set("X-Forwarded-Host", t.host)
+	return t.base.RoundTrip(request)
+}
+
+// mcpChangelogLink returns the changelog link appended to an execute result, or "" when there is none.
+func (s *AuthAPISuite) mcpChangelogLink(result *sdk.CallToolResult) string {
+	s.Require().False(result.IsError)
+	s.Require().NotEmpty(result.Content)
+	if len(result.Content) == 1 {
+		return ""
+	}
+	s.Require().Len(result.Content, 2)
+	data, err := json.Marshal(result.StructuredContent)
+	s.Require().NoError(err)
+	s.JSONEq(string(data), result.Content[0].(*sdk.TextContent).Text)
+	note := result.Content[1].(*sdk.TextContent).Text
+	start := strings.Index(note, "http")
+	s.Require().GreaterOrEqual(start, 0, note)
+	return strings.Fields(note[start:])[0]
+}
+
+func (s *AuthAPISuite) mcpUserID(username string) int64 {
+	var id int64
+	s.Require().NoError(s.Pool.QueryRow(context.Background(),
+		"SELECT id FROM users WHERE username = $1", username).Scan(&id))
+	return id
+}
+
+func (s *AuthAPISuite) TestMCPChangelogLink() {
+	before := time.Now().Add(-time.Second)
+	token := s.mcpToken("mcp-changelog", true, auth.TokenGrantsDTO{Write: true})
+	session := s.mcpConnect(token.Token)
+	defer session.Close()
+
+	teamResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+		"operation": "teams.create", "body": map[string]any{"short_name": "CL", "full_name": "Changelog Team"},
+	})
+	s.Empty(s.mcpChangelogLink(teamResult), "team changes are not audited")
+	team := mcpStructured[auth.TeamCreateResponse](s, teamResult)
+	infraResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+		"operation": "infras.create", "body": map[string]any{
+			"team": team.ID, "name": "changelog-infra", "executable": "/usr/bin/terraform",
+			"type": "terraform", "dedup_length": 3,
+		},
+	})
+	s.Contains(infraResult.Content[1].(*sdk.TextContent).Text, `token owner "mcp-changelog"`)
+	link, err := url.Parse(s.mcpChangelogLink(infraResult))
+	s.Require().NoError(err)
+	owner := s.mcpUserID("mcp-changelog")
+	s.Equal(fmt.Sprintf("%s/admin/users/%d/changelog", s.BaseURL, owner), link.Scheme+"://"+link.Host+link.Path)
+	since, err := time.Parse(time.RFC3339, link.Query().Get("created_after"))
+	s.Require().NoError(err)
+	s.False(since.Before(before.Truncate(time.Second)))
+	s.False(since.After(time.Now()))
+	infra := mcpStructured[struct {
+		ID int64 `json:"id"`
+	}](s, infraResult)
+
+	got := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "infras.get", "id": infra.ID})
+	s.Empty(s.mcpChangelogLink(got))
+	failed := s.mcpCall(
+		session,
+		"infrabuf_execute",
+		map[string]any{"operation": "infras.delete", "id": infra.ID + 1000},
+	)
+	s.True(failed.IsError)
+	s.Len(failed.Content, 1)
+
+	client := sdk.NewClient(&sdk.Implementation{Name: "integration-test", Version: "1.0.0"}, nil)
+	proxied, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
+		Endpoint: s.BaseURL + "/mcp", DisableStandaloneSSE: true,
+		HTTPClient: &http.Client{Transport: forwardedTransport{
+			base:  bearerTransport{base: http.DefaultTransport, token: token.Token},
+			proto: "https", host: "infrabuf.example.com",
+		}},
+	}, nil)
+	s.Require().NoError(err)
+	defer proxied.Close()
+	deleted := s.mcpCall(proxied, "infrabuf_execute", map[string]any{"operation": "infras.delete", "id": infra.ID})
+	s.True(strings.HasPrefix(s.mcpChangelogLink(deleted),
+		fmt.Sprintf("https://infrabuf.example.com/admin/users/%d/changelog?created_after=", owner)))
 }

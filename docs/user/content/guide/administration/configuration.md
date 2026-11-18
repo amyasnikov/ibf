@@ -35,6 +35,7 @@ Run `./infrabuf <command> --help` to see the flags of any command.
 | --- | --- |
 | `IBF_DBURL` | PostgreSQL connection URL. The `--dburl` flag takes precedence. Required. |
 | `IBF_CORS_ORIGINS` | Comma-separated list of browser origins allowed to call the API. CORS is disabled when unset. |
+| `IBF_PUBLIC_URL` | Public web UI URL for links that MCP returns. Derived from request headers when unset. |
 | `IBF_DEBUG` | Enables debug mode of the web server. |
 | `TMPDIR` | Directory for temporary files such as materialized modules and Terraform working directories. |
 
@@ -44,6 +45,12 @@ Example:
 export IBF_CORS_ORIGINS='https://portal.example.com,https://tools.example.com'
 ./infrabuf runweb --bind 0.0.0.0:8009
 ```
+
+`IBF_PUBLIC_URL` is an `http` or `https` URL, optionally with a path prefix, such as `https://infrabuf.example.com`.
+`run` and `runweb` refuse to start when it is set to anything else, such as a URL with a query, fragment or
+credentials.
+When it is unset, links use the first `X-Forwarded-Proto` and `X-Forwarded-Host` values of the MCP request, or its
+scheme and `Host`. Set it when a proxy in front of Infrabuf does not forward those headers.
 
 CORS origins are scheme, host and port only, without a path. When the UI and the API are served from the same origin,
 no CORS setting is needed. There is no configuration file; the application does not read `.env` files.

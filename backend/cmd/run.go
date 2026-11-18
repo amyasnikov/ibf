@@ -16,6 +16,11 @@ func newRunCommand() *cobra.Command {
 		Short: "Run web server and job worker",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			viper.BindEnv("cors_origins", "IBF_CORS_ORIGINS")
+			viper.BindEnv("public_url", "IBF_PUBLIC_URL")
+			publicURL, err := requirePublicURL()
+			if err != nil {
+				return err
+			}
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err
@@ -45,6 +50,7 @@ func newRunCommand() *cobra.Command {
 					DBString:           dbURL,
 					Debug:              viper.GetBool("mode"),
 					CORSAllowedOrigins: parseCORSOrigins(viper.GetString("cors_origins")),
+					PublicURL:          publicURL,
 				},
 				Worker: entrypoints.WorkerConfig{
 					DBString:    dbURL,

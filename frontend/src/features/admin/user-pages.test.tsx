@@ -104,10 +104,14 @@ it('lets users read their own changelog', async () => {
 });
 
 it('hides the changelog from other users', async () => {
-  client.setQueryData(currentUserQueryKey, { id: 2, is_superuser: false });
+  client.setQueryData(currentUserQueryKey, {
+    id: 2,
+    username: 'bob',
+    is_superuser: false,
+  });
   await render('/admin/users/8/changelog');
   expect(container.textContent).toContain(
-    'Only this user and superusers can read the changelog.',
+    'You are signed in as bob. Only alice and superusers can read this changelog.',
   );
   expect(container.querySelector('[aria-disabled="true"]')).not.toBeNull();
   expect(fetchMock).not.toHaveBeenCalledWith(

@@ -447,14 +447,20 @@ export function UserChangelogPage() {
       </>
     );
   }
+  const owner = user.data.username ?? `User #${id}`;
+  // Changelog links from MCP name the API token owner, who may differ from the signed-in user.
+  const signedInAs = currentUser.data?.username;
+  const deniedReason = signedInAs
+    ? `You are signed in as ${signedInAs}. Only ${owner} and superusers can read this changelog`
+    : USER_CHANGELOG_DENIED;
   return (
     <>
       <UserHeader canRead={canRead} user={user.data} />
       <PageContent>
         <ChangelogPanel
-          backLabel={`${user.data.username ?? `User #${id}`} changelog`}
+          backLabel={`${owner} changelog`}
           canRead={canRead}
-          deniedReason={USER_CHANGELOG_DENIED}
+          deniedReason={deniedReason}
           source={{ kind: 'user', id }}
         />
       </PageContent>

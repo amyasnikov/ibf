@@ -17,6 +17,11 @@ func newWebCommand() *cobra.Command {
 		Short: "Run web server",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			viper.BindEnv("cors_origins", "IBF_CORS_ORIGINS")
+			viper.BindEnv("public_url", "IBF_PUBLIC_URL")
+			publicURL, err := requirePublicURL()
+			if err != nil {
+				return err
+			}
 			dbURL, err := requireDBURL()
 			if err != nil {
 				return err
@@ -37,6 +42,7 @@ func newWebCommand() *cobra.Command {
 				DBString:           dbURL,
 				Debug:              viper.GetBool("mode"),
 				CORSAllowedOrigins: parseCORSOrigins(viper.GetString("cors_origins")),
+				PublicURL:          publicURL,
 			}
 			return cfg.StartServer(ctx)
 		},

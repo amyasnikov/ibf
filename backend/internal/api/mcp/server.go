@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -16,7 +17,8 @@ import (
 const serverInstructions = `Infrabuf lets teams manage infrastructure through IaC and securely share reusable
 infrastructure configurations. Use infrabuf_docs to read the overview when needed, infrabuf_search to find
 an operation, infrabuf_describe to inspect its exact inputs and workflow notes, then infrabuf_execute to call it.
-Prefer small list pages and detail reads only when needed.`
+Prefer small list pages and detail reads only when needed. When a task changed data, end your reply with the
+changelog link from the task's first infrabuf_execute result that includes one.`
 
 type DescribeInput struct {
 	Operation string `json:"operation" jsonschema:"operation ID returned by infrabuf_search"`
@@ -27,7 +29,9 @@ type server struct {
 	guides  guides
 }
 
-func NewHandler(services Services) (http.Handler, error) {
+// NewHandler builds the MCP endpoint. publicURL is the validated web UI base URL used in links; when nil, it is
+// derived from each request's Host and X-Forwarded-* headers.
+func NewHandler(services Services, publicURL *url.URL) (http.Handler, error) {
 	spec, err := parseOpenAPI(rest.OpenAPISpec)
 	if err != nil {
 		return nil, err
@@ -47,10 +51,15 @@ func NewHandler(services Services) (http.Handler, error) {
 	)
 	s.registerTools(mcpServer)
 	s.registerResources(mcpServer)
-	return sdk.NewStreamableHTTPHandler(
+	handler := sdk.NewStreamableHTTPHandler(
 		func(*http.Request) *sdk.Server { return mcpServer },
 		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true},
-	), nil
+	)
+	base := ""
+	if publicURL != nil {
+		base = publicURL.String()
+	}
+	return withBaseURL(handler, base), nil
 }
 
 func (s *server) registerTools(server *sdk.Server) {
@@ -69,7 +78,7 @@ func (s *server) registerTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "infrabuf_execute",
 		Description: "Execute a discovered operation using its single path ID, query values, and REST JSON body.",
-	}, toolHandler(s.execute))
+	}, toolAuditHandler(s.execute))
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "infrabuf_docs",
 		Description: "List or read Infrabuf guides: " + strings.Join(s.guides.topics(), ", ") + ".",
@@ -100,6 +109,18 @@ func toolHandler[In any](fn func(context.Context, In) (any, error)) sdk.ToolHand
 			return errorToolResult(err), nil, nil
 		}
 		return nil, result, nil
+	}
+}
+
+// toolAuditHandler adds a changelog link to audited results.
+func toolAuditHandler[In any](fn func(context.Context, In) (any, error)) sdk.ToolHandlerFor[In, any] {
+	handle := toolHandler(fn)
+	return func(ctx context.Context, req *sdk.CallToolRequest, input In) (*sdk.CallToolResult, any, error) {
+		response, result, err := handle(ctx, req, input)
+		if audited, ok := result.(auditedResult); ok {
+			return changelogToolResult(ctx, audited)
+		}
+		return response, result, err
 	}
 }
 

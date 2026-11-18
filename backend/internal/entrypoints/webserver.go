@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -46,6 +47,8 @@ type WebServerConfig struct {
 	Debug              bool
 	DisableAuth        bool
 	CORSAllowedOrigins []string
+	// PublicURL is the validated web UI base URL used in links; when nil, it is derived from request headers.
+	PublicURL *url.URL
 }
 
 func (c WebServerConfig) StartServer(ctx context.Context) error {
@@ -111,7 +114,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 		Blocks:         c.addBlocks(routes, pool, authorizer),
 	}
 	c.addApiTokens(routes, pool)
-	mcpHandler, err := mcp.NewHandler(services)
+	mcpHandler, err := mcp.NewHandler(services, c.PublicURL)
 	if err != nil {
 		return fmt.Errorf("failed to create MCP handler: %w", err)
 	}
