@@ -3,8 +3,8 @@ package jobrunner
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type JobArgs interface {

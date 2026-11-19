@@ -1019,7 +1019,7 @@ function BlockFormDialog({
               role="alert"
             >
               This Block Template contains unsupported form fields. Block values
-              cannot be safely edited with this version of Infrabuf.
+              cannot be safely edited with this version of InfraBuffet.
             </p>
           ) : null}
           {fields.map((field) => {

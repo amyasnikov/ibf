@@ -688,7 +688,7 @@ it('expands the current page with one exact-ID request and reconciles by ID', as
   ];
   let batchPath = '';
   fetchMock.mockImplementation((path: string) => {
-    const url = new URL(path, 'http://infrabuf.test');
+    const url = new URL(path, 'http://ibf.test');
     if (url.searchParams.get('detail') === 'true') {
       batchPath = path;
       return Promise.resolve(
@@ -716,7 +716,7 @@ it('expands the current page with one exact-ID request and reconciles by ID', as
     expect(container.textContent).toContain('No changes');
   });
 
-  const batchUrl = new URL(batchPath, 'http://infrabuf.test');
+  const batchUrl = new URL(batchPath, 'http://ibf.test');
   expect(batchUrl.pathname).toBe('/api/auditentries');
   expect(batchUrl.searchParams.get('page')).toBe('1');
   expect(batchUrl.searchParams.get('size')).toBe('4');
@@ -742,7 +742,7 @@ it('keeps batch membership stable when the ordinary list gains an entry', async 
   let resolveBatch!: (value: Response) => void;
   let batchPath = '';
   fetchMock.mockImplementation((path: string) => {
-    const url = new URL(path, 'http://infrabuf.test');
+    const url = new URL(path, 'http://ibf.test');
     if (url.searchParams.get('detail') === 'true') {
       batchPath = path;
       return new Promise<Response>((resolve) => {
@@ -784,7 +784,7 @@ it('keeps batch membership stable when the ordinary list gains an entry', async 
     expect(container.textContent).toContain('values/region'),
   );
   expect(
-    new URL(batchPath, 'http://infrabuf.test').searchParams.getAll('id'),
+    new URL(batchPath, 'http://ibf.test').searchParams.getAll('id'),
   ).toEqual(['41']);
   expect(fetchMock).not.toHaveBeenCalledWith(
     '/api/auditentries/45',
@@ -796,7 +796,7 @@ it('retries a batch with the same IDs and collapses without network activity', a
   let resolveBatch!: (value: Response) => void;
   const batchPaths: string[] = [];
   fetchMock.mockImplementation((path: string) => {
-    const url = new URL(path, 'http://infrabuf.test');
+    const url = new URL(path, 'http://ibf.test');
     if (url.searchParams.get('detail') === 'true') {
       batchPaths.push(path);
       if (batchPaths.length === 1) {

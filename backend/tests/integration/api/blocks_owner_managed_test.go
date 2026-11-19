@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"net/http"
 
-	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	domblock "github.com/amyasnikov/ibf/internal/domain/block"
 )
 
 func (s *BlockAPISuite) TestOwnerManagedDependencies() {

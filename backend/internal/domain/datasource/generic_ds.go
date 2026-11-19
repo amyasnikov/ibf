@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type GenericDataSource struct {

@@ -6,12 +6,12 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/utils"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	portsauth "github.com/amyasnikov/ibf/internal/ports/auth"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 // create new user and sync its groups from external IDP

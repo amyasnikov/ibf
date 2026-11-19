@@ -3,7 +3,7 @@ package block
 import (
 	"maps"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
+	"github.com/amyasnikov/ibf/internal/domain/filevalidation"
 )
 
 func newBlockRepr(blk Block) filevalidation.BlockRepr {

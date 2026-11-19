@@ -3,9 +3,9 @@ package infra
 import (
 	"context"
 
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type fakeInfraRepo struct {

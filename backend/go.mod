@@ -1,4 +1,4 @@
-module github.com/amyasnikov/infrabuf
+module github.com/amyasnikov/ibf
 
 go 1.27.1
 

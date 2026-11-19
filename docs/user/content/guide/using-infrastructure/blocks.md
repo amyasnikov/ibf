@@ -45,7 +45,7 @@ cleared to a missing value. Secret masking does not imply that Terraform state o
 ## Outputs
 
 A block's outputs are the values its Terraform module declares with `output`, such as resource IDs or endpoints.
-Infrabuf records them after each successful apply that covers the block, replacing the previous set. Calculating a
+InfraBuffet records them after each successful apply that covers the block, replacing the previous set. Calculating a
 diff does not change them. A block that has never been applied has no outputs. Outputs are read-only, and outputs
 the module marks `sensitive` are not recorded. The block dialog's Outputs tab shows them as YAML or JSON.
 
@@ -60,6 +60,6 @@ that deleting a block will automatically rewrite their inputs.
 
 ## Delete and decommission
 
-Deleting a block removes its desired configuration from Infrabuf. It does not immediately destroy the external
+Deleting a block removes its desired configuration from InfraBuffet. It does not immediately destroy the external
 resources. Use a whole-scope diff to see removals for resources still recorded in state, then review and apply them.
 A targeted plan for unrelated remaining blocks is not a substitute for that whole-scope review.

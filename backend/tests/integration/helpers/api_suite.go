@@ -12,9 +12,9 @@ import (
 	"net/http/cookiejar"
 	"time"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/infra/db"
 )
 
 type APISuite struct {

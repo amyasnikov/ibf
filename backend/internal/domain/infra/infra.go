@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type InfraType string

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest"
+	"github.com/amyasnikov/ibf/internal/api/rest"
 )
 
 //go:embed guides/*.md
@@ -42,7 +42,7 @@ func loadGuides() (guides, error) {
 			return nil, err
 		}
 		topic := strings.TrimSuffix(entry.Name(), ".md")
-		loaded[topic] = guide{Topic: topic, URI: "infrabuf://docs/" + topic, Text: string(data)}
+		loaded[topic] = guide{Topic: topic, URI: "ibf://docs/" + topic, Text: string(data)}
 	}
 	return loaded, nil
 }

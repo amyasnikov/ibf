@@ -11,7 +11,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 // ASCII identifier: first character [A-Za-z_], then [A-Za-z0-9_]*.

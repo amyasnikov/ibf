@@ -1,4 +1,4 @@
-module github.com/amyasnikov/infrabuf/docs/user
+module github.com/amyasnikov/ibf/docs/user
 
 go 1.27.1
 

@@ -17,9 +17,9 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	domblock "github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type BlockRepository struct {

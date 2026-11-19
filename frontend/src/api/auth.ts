@@ -2,11 +2,11 @@ import type { components } from './schema';
 import { apiRequest, postJson } from './client';
 
 export type CurrentUser =
-  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO'];
+  components['schemas']['github_com_amyasnikov_ibf_internal_service_auth.UserDTO'];
 export type LoginRequest =
-  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.LoginRequest'];
+  components['schemas']['github_com_amyasnikov_ibf_internal_service_auth.LoginRequest'];
 export type LoginResponse =
-  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_auth.LoginResponse'];
+  components['schemas']['github_com_amyasnikov_ibf_internal_service_auth.LoginResponse'];
 
 export const currentUserQueryKey = ['auth', 'current-user'] as const;
 

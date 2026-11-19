@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/service/joblock"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
 type lockReleaser func(context.Context, JobUoW) error

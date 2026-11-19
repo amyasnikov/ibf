@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type BlockTemplateCreateRequest struct {

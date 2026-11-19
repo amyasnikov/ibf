@@ -11,7 +11,7 @@ in PostgreSQL and managed through application settings. There is no CLI configur
 
 ## Commands and flags
 
-Run `./infrabuf <command> --help` to see the flags of any command.
+Run `./ibf <command> --help` to see the flags of any command.
 
 | Command | Description | Flags |
 | --- | --- | --- |
@@ -43,14 +43,14 @@ Example:
 
 ```sh
 export IBF_CORS_ORIGINS='https://portal.example.com,https://tools.example.com'
-./infrabuf runweb --bind 0.0.0.0:8009
+./ibf runweb --bind 0.0.0.0:8009
 ```
 
-`IBF_PUBLIC_URL` is an `http` or `https` URL, optionally with a path prefix, such as `https://infrabuf.example.com`.
+`IBF_PUBLIC_URL` is an `http` or `https` URL, optionally with a path prefix, such as `https://ibf.example.com`.
 `run` and `runweb` refuse to start when it is set to anything else, such as a URL with a query, fragment or
 credentials.
 When it is unset, links use the first `X-Forwarded-Proto` and `X-Forwarded-Host` values of the MCP request, or its
-scheme and `Host`. Set it when a proxy in front of Infrabuf does not forward those headers.
+scheme and `Host`. Set it when a proxy in front of InfraBuffet does not forward those headers.
 
 CORS origins are scheme, host and port only, without a path. When the UI and the API are served from the same origin,
 no CORS setting is needed. There is no configuration file; the application does not read `.env` files.
@@ -62,7 +62,7 @@ An infrastructure stores its own executable path, provider versions, and scope d
 Those are application records, not global CLI flags. Every worker needs the selected executable and access to the
 services its providers manage.
 
-The default Terraform adapter forwards `HOME`, `PATH`, and `TMPDIR` when present and supplies an Infrabuf-managed
+The default Terraform adapter forwards `HOME`, `PATH`, and `TMPDIR` when present and supplies an InfraBuffet-managed
 `TF_PLUGIN_CACHE_DIR` under the temporary directory. It does not forward arbitrary `AWS_*`, `TF_VAR_*`, proxy, or
 other worker environment variables. Setting those on the worker alone does not make them available to Terraform.
 Use supported provider configuration/authentication and verify it in a test plan.

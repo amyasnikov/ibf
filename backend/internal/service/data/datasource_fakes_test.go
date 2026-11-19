@@ -3,11 +3,11 @@ package data
 import (
 	"context"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	portsjobrunner "github.com/amyasnikov/ibf/internal/ports/jobrunner"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type fakeDataSourceUoW struct {

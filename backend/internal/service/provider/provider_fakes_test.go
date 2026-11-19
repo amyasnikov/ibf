@@ -5,9 +5,9 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type fakeProviderRepo struct {

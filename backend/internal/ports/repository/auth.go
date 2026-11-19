@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 type TeamMembership struct {

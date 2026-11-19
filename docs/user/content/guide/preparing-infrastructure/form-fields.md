@@ -200,7 +200,7 @@ Choose **Block** when a module input needs an output from another block, such as
 - **Block accessor**: enter the output name, followed by any nested attributes separated by dots.
 
 For example, create a field named `network_id`, select your network template, and set **Block accessor** to
-`network.id`. Consumers then select a network block from the same scope. Infrabuf passes a reference to that block's
+`network.id`. Consumers then select a network block from the same scope. InfraBuffet passes a reference to that block's
 output to the module, and Terraform orders the dependency.
 
 The receiving module declares `network_id` as an ordinary variable and uses the selected output value:
@@ -235,7 +235,7 @@ type: context
 mode: internal
 ```
 
-Infrabuf passes an object with two attributes:
+InfraBuffet passes an object with two attributes:
 
 - `block_name`: the stored name of the block.
 - `deduplicator`: the deduplicator of the block's scope.

@@ -5,9 +5,9 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
 )
 
 var ErrPlanDigestMismatch = meta.SimpleError{

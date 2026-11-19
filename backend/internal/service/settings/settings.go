@@ -3,8 +3,8 @@ package settings
 import (
 	"context"
 
-	domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	domainsettings "github.com/amyasnikov/ibf/internal/domain/settings"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 type SettingsService struct {

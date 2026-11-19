@@ -9,19 +9,19 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/api/rest"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
-const serverInstructions = `Infrabuf lets teams manage infrastructure through IaC and securely share reusable
-infrastructure configurations. Use infrabuf_docs to read the overview when needed, infrabuf_search to find
-an operation, infrabuf_describe to inspect its exact inputs and workflow notes, then infrabuf_execute to call it.
+const serverInstructions = `InfraBuffet lets teams manage infrastructure through IaC and securely share reusable
+infrastructure configurations. Use ibf_docs to read the overview when needed, ibf_search to find
+an operation, ibf_describe to inspect its exact inputs and workflow notes, then ibf_execute to call it.
 Prefer small list pages and detail reads only when needed. When a task changed data, end your reply with the
-changelog link from the task's first infrabuf_execute result that includes one.`
+changelog link from the task's first ibf_execute result that includes one.`
 
 type DescribeInput struct {
-	Operation string `json:"operation" jsonschema:"operation ID returned by infrabuf_search"`
+	Operation string `json:"operation" jsonschema:"operation ID returned by ibf_search"`
 }
 
 type server struct {
@@ -46,7 +46,7 @@ func NewHandler(services Services, publicURL *url.URL) (http.Handler, error) {
 	}
 	s := &server{catalog: catalog, guides: guides}
 	mcpServer := sdk.NewServer(
-		&sdk.Implementation{Name: "infrabuf", Version: "1.0.0"},
+		&sdk.Implementation{Name: "ibf", Version: "1.0.0"},
 		&sdk.ServerOptions{Instructions: serverInstructions},
 	)
 	s.registerTools(mcpServer)
@@ -64,24 +64,24 @@ func NewHandler(services Services, publicURL *url.URL) (http.Handler, error) {
 
 func (s *server) registerTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
-		Name:        "infrabuf_search",
-		Description: "Search Infrabuf operations by terms, entity, action, route, or keywords.",
+		Name:        "ibf_search",
+		Description: "Search InfraBuffet operations by terms, entity, action, route, or keywords.",
 	}, toolHandler(func(_ context.Context, input SearchInput) (any, error) {
 		return s.catalog.search(input), nil
 	}))
 	sdk.AddTool(server, &sdk.Tool{
-		Name:        "infrabuf_describe",
+		Name:        "ibf_describe",
 		Description: "Describe one operation with resolved OpenAPI input schemas and workflow notes.",
 	}, toolHandler(func(_ context.Context, input DescribeInput) (any, error) {
 		return s.catalog.describe(input.Operation)
 	}))
 	sdk.AddTool(server, &sdk.Tool{
-		Name:        "infrabuf_execute",
+		Name:        "ibf_execute",
 		Description: "Execute a discovered operation using its single path ID, query values, and REST JSON body.",
 	}, toolAuditHandler(s.execute))
 	sdk.AddTool(server, &sdk.Tool{
-		Name:        "infrabuf_docs",
-		Description: "List or read Infrabuf guides: " + strings.Join(s.guides.topics(), ", ") + ".",
+		Name:        "ibf_docs",
+		Description: "List or read InfraBuffet guides: " + strings.Join(s.guides.topics(), ", ") + ".",
 	}, toolHandler(func(_ context.Context, input DocsInput) (any, error) {
 		return s.guides.read(input)
 	}))
@@ -91,7 +91,7 @@ func (s *server) registerResources(server *sdk.Server) {
 	for _, topic := range s.guides.topics() {
 		guide := s.guides[topic]
 		server.AddResource(&sdk.Resource{
-			URI: guide.URI, Name: "Infrabuf " + topic, Description: "Agent-facing Infrabuf " + topic + " guide",
+			URI: guide.URI, Name: "InfraBuffet " + topic, Description: "Agent-facing InfraBuffet " + topic + " guide",
 			MIMEType: "text/markdown",
 		}, func(context.Context, *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
 			return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{

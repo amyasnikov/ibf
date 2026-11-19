@@ -1,6 +1,6 @@
 package savedfilter
 
-import "github.com/amyasnikov/infrabuf/internal/domain/meta"
+import "github.com/amyasnikov/ibf/internal/domain/meta"
 
 type SavedFilterType string
 

@@ -14,7 +14,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
 )
 
 type DBSuite struct {
@@ -31,9 +31,9 @@ func (s *DBSuite) SetupSuite() {
 	container, err := postgres.Run(
 		s.Ctx,
 		"postgres:17",
-		postgres.WithDatabase("infrabuf_test"),
-		postgres.WithUsername("infrabuf"),
-		postgres.WithPassword("infrabuf"),
+		postgres.WithDatabase("ibf_test"),
+		postgres.WithUsername("ibf"),
+		postgres.WithPassword("ibf"),
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).WithStartupTimeout(30*time.Second)),

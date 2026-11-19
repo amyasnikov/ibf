@@ -1,6 +1,6 @@
 package audit
 
-import "github.com/amyasnikov/infrabuf/internal/domain/meta"
+import "github.com/amyasnikov/ibf/internal/domain/meta"
 
 // Subject is an entity whose changes are audited.
 type Subject interface {

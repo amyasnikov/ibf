@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/settings"
-	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
+	"github.com/amyasnikov/ibf/internal/domain/settings"
+	portsauth "github.com/amyasnikov/ibf/internal/ports/auth"
 )
 
 func TestLDAPProviderDisabled(t *testing.T) {

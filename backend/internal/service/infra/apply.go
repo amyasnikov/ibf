@@ -7,14 +7,14 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service/joblock"
-	"github.com/amyasnikov/infrabuf/internal/utils"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 type ApplyService struct {

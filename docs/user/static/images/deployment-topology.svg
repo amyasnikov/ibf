@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 700" role="img"
      aria-labelledby="title description">
-  <title id="title">Infrabuf production topology</title>
+  <title id="title">InfraBuffet production topology</title>
   <desc id="description">A load balancer distributes HTTP traffic to several web server processes. Web servers and
     workers all connect to one PostgreSQL database. Each worker runs its own Terraform processes.</desc>
   <defs>
@@ -28,13 +28,13 @@
 
   <rect x="80" y="170" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="180" y="201" text-anchor="middle" class="heading">web</text>
-  <text x="180" y="226" text-anchor="middle" class="note">infrabuf runweb</text>
+  <text x="180" y="226" text-anchor="middle" class="note">ibf runweb</text>
   <rect x="360" y="170" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="460" y="201" text-anchor="middle" class="heading">web</text>
-  <text x="460" y="226" text-anchor="middle" class="note">infrabuf runweb</text>
+  <text x="460" y="226" text-anchor="middle" class="note">ibf runweb</text>
   <rect x="640" y="170" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="740" y="201" text-anchor="middle" class="heading">web</text>
-  <text x="740" y="226" text-anchor="middle" class="note">infrabuf runweb</text>
+  <text x="740" y="226" text-anchor="middle" class="note">ibf runweb</text>
 
   <path d="M180 246 V320" class="link"/>
   <path d="M460 246 V320" class="link"/>
@@ -50,13 +50,13 @@
 
   <rect x="80" y="480" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="180" y="511" text-anchor="middle" class="heading">worker</text>
-  <text x="180" y="536" text-anchor="middle" class="note">infrabuf runworker</text>
+  <text x="180" y="536" text-anchor="middle" class="note">ibf runworker</text>
   <rect x="360" y="480" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="460" y="511" text-anchor="middle" class="heading">worker</text>
-  <text x="460" y="536" text-anchor="middle" class="note">infrabuf runworker</text>
+  <text x="460" y="536" text-anchor="middle" class="note">ibf runworker</text>
   <rect x="640" y="480" width="200" height="76" rx="8" fill="#edf3ff" stroke="#2563eb" stroke-width="2"/>
   <text x="740" y="511" text-anchor="middle" class="heading">worker</text>
-  <text x="740" y="536" text-anchor="middle" class="note">infrabuf runworker</text>
+  <text x="740" y="536" text-anchor="middle" class="note">ibf runworker</text>
 
   <path d="M180 556 V614" class="spawn"/>
   <path d="M460 556 V614" class="spawn"/>

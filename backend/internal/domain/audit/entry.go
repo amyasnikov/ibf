@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type AuditAction string

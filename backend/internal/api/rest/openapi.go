@@ -3,16 +3,16 @@ package rest
 import (
 	_ "embed"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	"github.com/amyasnikov/infrabuf/internal/service/auth"
-	"github.com/amyasnikov/infrabuf/internal/service/block"
-	"github.com/amyasnikov/infrabuf/internal/service/data"
-	"github.com/amyasnikov/infrabuf/internal/service/infra"
-	"github.com/amyasnikov/infrabuf/internal/service/jobs"
-	"github.com/amyasnikov/infrabuf/internal/service/provider"
-	"github.com/amyasnikov/infrabuf/internal/service/savedfilter"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/service"
+	"github.com/amyasnikov/ibf/internal/service/auth"
+	"github.com/amyasnikov/ibf/internal/service/block"
+	"github.com/amyasnikov/ibf/internal/service/data"
+	"github.com/amyasnikov/ibf/internal/service/infra"
+	"github.com/amyasnikov/ibf/internal/service/jobs"
+	"github.com/amyasnikov/ibf/internal/service/provider"
+	"github.com/amyasnikov/ibf/internal/service/savedfilter"
 )
 
 //go:embed swagger.json

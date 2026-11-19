@@ -5,7 +5,7 @@ weight: 7
 
 # MCP for AI agents
 
-Infrabuf provides a Model Context Protocol endpoint at `/mcp`. MCP clients can discover and use the same protected
+InfraBuffet provides a Model Context Protocol endpoint at `/mcp`. MCP clients can discover and use the same protected
 infrastructure and administration operations as the REST API without exposing a separate tool for every route.
 
 ## Create a token
@@ -17,8 +17,8 @@ requires `apply`. Tokens cannot be created, listed, read, or revoked through MCP
 
 ## Configure a client
 
-Add Infrabuf as a Streamable HTTP server at `https://infrabuf.example.com/mcp` and pass the token as a bearer
-credential. Export the token as `INFRABUF_TOKEN` first, then pick your agent:
+Add InfraBuffet as a Streamable HTTP server at `https://ibf.example.com/mcp` and pass the token as a bearer
+credential. Export the token as `IBF_TOKEN` first, then pick your agent:
 
 {{< tabs >}}
 
@@ -26,29 +26,29 @@ credential. Export the token as `INFRABUF_TOKEN` first, then pick your agent:
 Register the server from the command line:
 
 ```sh
-export INFRABUF_TOKEN=<your token>
-claude mcp add --transport http infrabuf https://infrabuf.example.com/mcp \
-  --header "Authorization: Bearer $INFRABUF_TOKEN"
+export IBF_TOKEN=<your token>
+claude mcp add --transport http ibf https://ibf.example.com/mcp \
+  --header "Authorization: Bearer $IBF_TOKEN"
 ```
 
-Or commit a project-scoped `.mcp.json`. Claude Code expands `${INFRABUF_TOKEN}` when it starts, so the secret stays out
+Or commit a project-scoped `.mcp.json`. Claude Code expands `${IBF_TOKEN}` when it starts, so the secret stays out
 of the file:
 
 ```json
 {
   "mcpServers": {
-    "infrabuf": {
+    "ibf": {
       "type": "http",
-      "url": "https://infrabuf.example.com/mcp",
+      "url": "https://ibf.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer ${INFRABUF_TOKEN}"
+        "Authorization": "Bearer ${IBF_TOKEN}"
       }
     }
   }
 }
 ```
 
-Run `/mcp` inside Claude Code to check that `infrabuf` is connected.
+Run `/mcp` inside Claude Code to check that `ibf` is connected.
 {{% /tab %}}
 
 {{% tab "Codex" %}}
@@ -56,9 +56,9 @@ Add the server to `~/.codex/config.toml`. `bearer_token_env_var` names the envir
 the secret is never written to the file:
 
 ```toml
-[mcp_servers.infrabuf]
-url = "https://infrabuf.example.com/mcp"
-bearer_token_env_var = "INFRABUF_TOKEN"
+[mcp_servers.ibf]
+url = "https://ibf.example.com/mcp"
+bearer_token_env_var = "IBF_TOKEN"
 ```
 
 Run `codex mcp list` to confirm the server is registered, or `/mcp` inside a Codex session to see its tools.
@@ -66,18 +66,18 @@ Run `codex mcp list` to confirm the server is registered, or `/mcp` inside a Cod
 
 {{% tab "OpenCode" %}}
 Add a remote server to `opencode.json` in your project, or to `~/.config/opencode/opencode.json` for all projects.
-OpenCode substitutes `{env:INFRABUF_TOKEN}` from the environment:
+OpenCode substitutes `{env:IBF_TOKEN}` from the environment:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "infrabuf": {
+    "ibf": {
       "type": "remote",
-      "url": "https://infrabuf.example.com/mcp",
+      "url": "https://ibf.example.com/mcp",
       "enabled": true,
       "headers": {
-        "Authorization": "Bearer {env:INFRABUF_TOKEN}"
+        "Authorization": "Bearer {env:IBF_TOKEN}"
       }
     }
   }
@@ -89,22 +89,22 @@ Run `opencode mcp list` to check the connection.
 
 {{% tab "Cursor" %}}
 Add the server to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for all projects. Cursor expands
-`${env:INFRABUF_TOKEN}`:
+`${env:IBF_TOKEN}`:
 
 ```json
 {
   "mcpServers": {
-    "infrabuf": {
-      "url": "https://infrabuf.example.com/mcp",
+    "ibf": {
+      "url": "https://ibf.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer ${env:INFRABUF_TOKEN}"
+        "Authorization": "Bearer ${env:IBF_TOKEN}"
       }
     }
   }
 }
 ```
 
-Open **Settings → Tools & MCP** and make sure `infrabuf` is enabled.
+Open **Settings → Tools & MCP** and make sure `ibf` is enabled.
 {{% /tab %}}
 
 {{< /tabs >}}
@@ -117,12 +117,12 @@ not accept browser session cookies.
 
 The server has four tools:
 
-1. `infrabuf_search` finds operation IDs by purpose, entity, action, route, or keyword.
-2. `infrabuf_describe` returns the operation's path, query and body schemas, plus workflow notes.
-3. `infrabuf_execute` accepts `{operation, id?, query?, body?}`. `id` is the route's single path ID; query filters
+1. `ibf_search` finds operation IDs by purpose, entity, action, route, or keyword.
+2. `ibf_describe` returns the operation's path, query and body schemas, plus workflow notes.
+3. `ibf_execute` accepts `{operation, id?, query?, body?}`. `id` is the route's single path ID; query filters
    accept scalar values or arrays, and `body` uses the same JSON fields as REST.
-4. `infrabuf_docs` lists or reads `overview`, `provide`, `consume`, and `api` guides. Clients with resource support
-   can instead read `infrabuf://docs/<topic>`.
+4. `ibf_docs` lists or reads `overview`, `provide`, `consume`, and `api` guides. Clients with resource support
+   can instead read `ibf://docs/<topic>`.
 
 Use small list pages and fetch details only when necessary. Domain and permission failures are tool errors carrying
 `code`, `category`, `detail`, and optional `extra`; invalid or revoked credentials fail the HTTP connection instead.

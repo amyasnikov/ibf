@@ -52,7 +52,7 @@ module's requirements; see [blocks with multiple providers](../../advanced/multi
 
 Changes to provider configuration or versions affect future plans. Review affected scopes before applying.
 
-Infrabuf keeps every provider that a scope's Terraform state refers to configured, so resources of deleted blocks can
+InfraBuffet keeps every provider that a scope's Terraform state refers to configured, so resources of deleted blocks can
 still be destroyed. To protect that state:
 
 - A provider cannot be renamed; its name is the alias Terraform records in state.

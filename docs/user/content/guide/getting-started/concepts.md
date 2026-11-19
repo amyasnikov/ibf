@@ -5,11 +5,11 @@ weight: 3
 
 # Core concepts and entity relationships
 
-Infrabuf helps infrastructure owners build a self-service portal for the infrastructure they manage. Owners decide
+InfraBuffet helps infrastructure owners build a self-service portal for the infrastructure they manage. Owners decide
 what teams can provision and set the forms and validation rules. Consumers use that portal to provision and manage
 resources for their applications, within the boundaries the owners define.
 
-Unlike many other projects that let you bind a script to an UI form, Infrabuf manages the full resource lifecycle,
+Unlike many other projects that let you bind a script to an UI form, InfraBuffet manages the full resource lifecycle,
 letting users review and apply changes to create, update, and remove resources.
 
 ## Main entities
@@ -58,9 +58,9 @@ It does not immediately change the real infrastructure.
 
 A **diff** runs an IaC plan to compare the intended configuration with the managed infrastructure.
 An **apply** runs the reviewed changes. If the underlying infrastructure changes between diff and apply,
-Infrabuf stops without applying the changes.
+InfraBuffet stops without applying the changes.
 
-The scope's **IaC state** records the resources managed by that scope. Infrabuf stores this state for subsequent jobs.
+The scope's **IaC state** records the resources managed by that scope. InfraBuffet stores it for subsequent jobs.
 State tracks managed resources; saved blocks define what you want.
 
 A block stays with its resources throughout their lifecycle: save it and review/apply a diff to create resources,
@@ -77,7 +77,7 @@ until that work is complete. See [provision → diff → apply]({{< relref "prov
 A recorded status is not a continuous check of external infrastructure. Calculate a new diff when you need to see the
 current proposed changes. A diff can mark a block Applied when it finds no changes, even without an apply job.
 
-## Example: an infrastructure buffet
+## Example: self-service DNS with InfraBuffet
 
 The `platform` team runs the authoritative DNS server. It prepares an infrastructure with a DNS provider, a data
 source holding a module and a validator, and a `dns_record` template. It creates an `apps` scope and grants it to the

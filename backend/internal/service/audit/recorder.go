@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service/authz"
 )
 
 // Placement tells which audit history shows an entry and which teams may read it.

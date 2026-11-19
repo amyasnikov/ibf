@@ -15,11 +15,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type DataSourceAPISuite struct {
@@ -505,7 +505,7 @@ func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int
 }
 
 func (s *DataSourceAPISuite) syncTmpDir() string {
-	return filepath.Join(os.TempDir(), "infrabuf_sync_test")
+	return filepath.Join(os.TempDir(), "ibf_sync_test")
 }
 
 func TestDataSourceAPISuite(t *testing.T) {

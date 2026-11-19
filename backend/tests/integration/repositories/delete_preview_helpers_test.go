@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 func previewEntity(section meta.DeletePreviewSection, entity meta.EntityType) (meta.DeletePreviewEntity, bool) {

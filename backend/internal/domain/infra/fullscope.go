@@ -6,9 +6,9 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/utils"
+	"github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 // Infra Scope aggregate for IaC

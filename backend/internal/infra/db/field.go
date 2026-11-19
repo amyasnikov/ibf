@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"strings"
 
-	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	domblock "github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type field interface {

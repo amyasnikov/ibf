@@ -5,9 +5,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/provider"
+	"github.com/amyasnikov/ibf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/service/provider"
 )
 
 type ProviderController struct {

@@ -1,8 +1,8 @@
 {{ define "main" }}
 <article class="docs-home">
   <header class="docs-hero">
-    <span class="docs-eyebrow">INFRABUF / USER DOCUMENTATION</span>
-    <h1>Infrastructure buffet.<br><span>Serve yourself.</span></h1>
+    <span class="docs-eyebrow">IBF / USER DOCUMENTATION</span>
+    <h1>InfraBuffet.<br><span>Serve yourself.</span></h1>
     <div class="docs-lead">{{ .Content }}</div>
     <a class="docs-button" href="{{ ref . "guide/getting-started/quick-start.md" }}">Get started <span aria-hidden="true">→</span></a>
     <span class="docs-hero-note">Prepare infrastructure. Provision blocks. Review and apply.</span>
@@ -10,7 +10,7 @@
 
   <section class="docs-overview" aria-labelledby="overview-title">
     <div class="docs-section-heading">
-      <h2 id="overview-title">How Infrabuf works</h2>
+      <h2 id="overview-title">How InfraBuffet works</h2>
     </div>
     {{ $workflow := resources.Get "images/flow_main.png" }}
     <a href="{{ $workflow.RelPermalink }}" title="Open the workflow illustration at full size">
@@ -30,8 +30,8 @@
         <span class="docs-card-icon" aria-hidden="true">↗</span>
         <span class="docs-card-label">INSTALLATION</span>
         <h3>Run your own instance</h3>
-        <p>Build Infrabuf, connect PostgreSQL, and create your first administrator account.</p>
-        <span class="docs-card-link">Install Infrabuf <span aria-hidden="true">→</span></span>
+        <p>Build InfraBuffet, connect PostgreSQL, and create your first administrator account.</p>
+        <span class="docs-card-link">Install InfraBuffet <span aria-hidden="true">→</span></span>
       </a>
       <a class="docs-card" href="{{ ref . "guide/getting-started/quick-start.md" }}">
         <span class="docs-card-icon" aria-hidden="true">↗</span>

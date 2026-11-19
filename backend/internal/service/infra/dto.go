@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"time"
 
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
-	"github.com/amyasnikov/infrabuf/internal/service"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
+	"github.com/amyasnikov/ibf/internal/service"
 )
 
 type InfraCreateRequest struct {

@@ -16,12 +16,12 @@ import (
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
 
-	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	svcblock "github.com/amyasnikov/infrabuf/internal/service/block"
+	domblock "github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/domain/filevalidation"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	svcblock "github.com/amyasnikov/ibf/internal/service/block"
 )
 
 type BlockTemplateRepository struct {

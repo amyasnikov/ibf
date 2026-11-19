@@ -3,7 +3,7 @@ package provider
 import (
 	"encoding/json"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type Provider struct {

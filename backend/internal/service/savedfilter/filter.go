@@ -4,13 +4,13 @@ import (
 	"context"
 	"reflect"
 
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainsavedfilter "github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainsavedfilter "github.com/amyasnikov/ibf/internal/domain/savedfilter"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service"
+	"github.com/amyasnikov/ibf/internal/service/authz"
 )
 
 type Service struct {

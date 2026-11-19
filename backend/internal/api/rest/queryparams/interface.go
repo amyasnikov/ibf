@@ -1,6 +1,6 @@
 package queryparams
 
-import "github.com/amyasnikov/infrabuf/internal/ports/repository"
+import "github.com/amyasnikov/ibf/internal/ports/repository"
 
 type qSet interface {
 	baseQueryOptions() []repository.QueryOption

@@ -2,8 +2,8 @@ root = "."
 tmp_dir = "/tmp/air"
 
 [build]
-  cmd = "go build -o /tmp/air/infrabuf ./cmd/"
-  entrypoint = ["/tmp/air/infrabuf", "runworker"]
+  cmd = "go build -o /tmp/air/ibf ./cmd/"
+  entrypoint = ["/tmp/air/ibf", "runworker"]
   delay = 1000
   exclude_dir = ["tmp", "vendor", "tests"]
   exclude_regex = ["_test\\.go$"]

@@ -2,7 +2,7 @@
 
 ## Project Context
 
-Infrabuf is a low-code infrastructure change-management application. It has
+InfraBuffet is a low-code infrastructure change-management application. It has
 a Go backend in `backend/` and a React/TypeScript frontend in `frontend/`.
 
 ## Repository Map

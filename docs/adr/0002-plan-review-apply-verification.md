@@ -6,8 +6,8 @@
 ## Context
 
 Users must be able to review an infrastructure plan and later apply only an equivalent plan. Review and apply are
-separate River jobs and may run on different workers. Infrabuf aims to keep workers stateless and avoid infrastructure
-required only for coordinating plan artifacts.
+separate River jobs and may run on different workers. InfraBuffet aims to keep workers stateless and avoid
+infrastructure required only for coordinating plan artifacts.
 
 ## Decision
 

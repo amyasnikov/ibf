@@ -14,9 +14,9 @@ import (
 func TestHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	assets := fstest.MapFS{
-		"index.html":           &fstest.MapFile{Data: []byte("<main>Infrabuf</main>")},
+		"index.html":           &fstest.MapFile{Data: []byte("<main>InfraBuffet</main>")},
 		"assets/app-abc123.js": &fstest.MapFile{Data: []byte("console.log('app')")},
-		"site.webmanifest":     &fstest.MapFile{Data: []byte(`{"name":"Infrabuf"}`)},
+		"site.webmanifest":     &fstest.MapFile{Data: []byte(`{"name":"InfraBuffet"}`)},
 	}
 
 	tests := []struct {
@@ -33,7 +33,7 @@ func TestHandler(t *testing.T) {
 			method:       http.MethodGet,
 			path:         "/",
 			status:       http.StatusOK,
-			body:         "<main>Infrabuf</main>",
+			body:         "<main>InfraBuffet</main>",
 			cacheControl: "no-cache",
 			contentType:  "text/html",
 		},
@@ -42,7 +42,7 @@ func TestHandler(t *testing.T) {
 			method:       http.MethodGet,
 			path:         "/scopes/12/blocks",
 			status:       http.StatusOK,
-			body:         "<main>Infrabuf</main>",
+			body:         "<main>InfraBuffet</main>",
 			cacheControl: "no-cache",
 			contentType:  "text/html",
 		},
@@ -60,7 +60,7 @@ func TestHandler(t *testing.T) {
 			method:       http.MethodGet,
 			path:         "/site.webmanifest",
 			status:       http.StatusOK,
-			body:         `{"name":"Infrabuf"}`,
+			body:         `{"name":"InfraBuffet"}`,
 			cacheControl: "no-cache",
 		},
 		{

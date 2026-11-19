@@ -9,8 +9,8 @@ import (
 
 func newRootCommand() (*cobra.Command, error) {
 	root := &cobra.Command{
-		Use:   "infrabuf",
-		Short: "Infrabuf CLI tool",
+		Use:   "ibf",
+		Short: "InfraBuffet CLI tool",
 	}
 
 	root.PersistentFlags().String("dburl", "", "Database connection string")

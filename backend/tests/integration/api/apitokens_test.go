@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	"github.com/amyasnikov/infrabuf/internal/service/auth"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/service"
+	"github.com/amyasnikov/ibf/internal/service/auth"
 )
 
 func (s *AuthAPISuite) TestApiTokenLifecycle() {

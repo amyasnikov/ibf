@@ -10,15 +10,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
+	"github.com/amyasnikov/ibf/internal/api/rest/queryparams"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	portsjobrunner "github.com/amyasnikov/ibf/internal/ports/jobrunner"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service/authz"
 )
 
 func TestDataSourceService_List(t *testing.T) {

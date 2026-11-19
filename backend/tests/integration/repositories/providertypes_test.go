@@ -10,14 +10,14 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	domblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	domblock "github.com/amyasnikov/ibf/internal/domain/block"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type ProviderTypeRepositorySuite struct {

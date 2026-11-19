@@ -7,7 +7,7 @@
 *.a
 *.o
 *.out
-infrabuf
+ibf
 backend/.air.api.toml
 backend/.air.worker.toml
 .gomodcache/

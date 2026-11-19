@@ -6,8 +6,8 @@ bookHidden: true
 
 # Documentation
 
-Infrabuf means **infrastructure buffet**: owners prepare reusable infrastructure forms and modules, and consumers
-request changes through self-service.
+With InfraBuffet, owners prepare reusable infrastructure forms and modules, and consumers request changes through
+self-service.
 
 Start with [Getting started](getting-started/) for installation, a full walkthrough, and the entity model. Then choose
 [Preparing infrastructure](preparing-infrastructure/) to build the menu or [Using infrastructure](using-infrastructure/)

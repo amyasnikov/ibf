@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
 )
 
 func newMigrateCommand() *cobra.Command {

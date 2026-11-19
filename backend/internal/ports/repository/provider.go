@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
 
 	mapset "github.com/deckarep/golang-set/v2"
 )

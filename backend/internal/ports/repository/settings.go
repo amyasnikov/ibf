@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/settings"
+	"github.com/amyasnikov/ibf/internal/domain/settings"
 )
 
 type SettingsRepository interface {

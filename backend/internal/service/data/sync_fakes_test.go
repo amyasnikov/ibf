@@ -3,7 +3,7 @@ package data
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
 )
 
 type fakeLogger struct {

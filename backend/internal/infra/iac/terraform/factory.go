@@ -3,8 +3,8 @@ package terraform
 import (
 	"fmt"
 
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
 )
 
 type IaCAdapterFactory struct {

@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	portsjobrunner "github.com/amyasnikov/ibf/internal/ports/jobrunner"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 var ErrLockNotOwned = errors.New("entity lock is not owned by this job")

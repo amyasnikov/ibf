@@ -3,8 +3,8 @@ package audit
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service"
 )
 
 type UoW interface {

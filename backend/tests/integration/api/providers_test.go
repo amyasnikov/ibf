@@ -13,10 +13,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type ProviderAPISuite struct {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/wI2L/jsondiff"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 func LinkOf(s Subject) meta.EntityLink {

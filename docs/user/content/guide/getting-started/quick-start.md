@@ -7,7 +7,7 @@ weight: 2
 
 The scenario: the platform team manages the company's DNS server. Application teams need DNS records for their apps.
 
-In this guide, the platform team uses Infrabuf to turn its DNS server into a self-service tool. Application teams
+In this guide, the platform team uses InfraBuffet to turn its DNS server into a self-service tool. Application teams
 can create and update DNS records for their apps without asking the platform team each time. The platform team
 sets the rules and stays in control of what teams can provision.
 
@@ -15,7 +15,7 @@ sets the rules and stays in control of what teams can provision.
 
 You need:
 
-- A running Infrabuf instance and a superuser account for the initial setup.
+- A running InfraBuffet instance and a superuser account for the initial setup.
 - [Docker](https://docs.docker.com/get-started/get-docker/).
 - [Terraform](https://developer.hashicorp.com/terraform/install) installed at a known absolute path.
 - Network access to the Terraform registry for [hashicorp/dns](https://registry.terraform.io/providers/hashicorp/dns/3.6.2/docs) provider and to [hub.docker.com](https://hub.docker.com)
@@ -24,15 +24,15 @@ See [Installation]({{< relref "installation.md" >}}) if you need an instance.
 
 ## Start the DNS server
 
-Infrabuf needs infrastructure to manage. For this guide, we'll run a DNS server in Docker to stand in for the
-platform team's server. Later, application teams will use Infrabuf to create and update records on it.
+InfraBuffet needs infrastructure to manage. For this guide, we'll run a DNS server in Docker to stand in for the
+platform team's server. Later, application teams will use InfraBuffet to create and update records on it.
 
 Create a `dns` directory with these files.
 
 `dns/named.conf`:
 
 ```text
-include "/etc/bind/infrabuf-dns.key";
+include "/etc/bind/ibf-dns.key";
 
 options {
     directory "/var/cache/bind";
@@ -46,7 +46,7 @@ zone "example.com" {
     type primary;
     file "/etc/bind/zones/example.com.zone";
     journal "/var/cache/bind/example.com.jnl";
-    allow-update { key "infrabuf-dns"; };
+    allow-update { key "ibf-dns"; };
 };
 ```
 
@@ -64,11 +64,11 @@ $TTL 300
 ns1 IN A 127.0.0.1
 ```
 
-Generate the TSIG key that Infrabuf uses to sign its updates:
+Generate the TSIG key that InfraBuffet uses to sign its updates:
 
 ```sh
-docker run --rm --entrypoint tsig-keygen internetsystemsconsortium/bind9:9.20 -a hmac-sha256 infrabuf-dns \
-  > dns/infrabuf-dns.key
+docker run --rm --entrypoint tsig-keygen internetsystemsconsortium/bind9:9.20 -a hmac-sha256 ibf-dns \
+  > dns/ibf-dns.key
 ```
 
 Start the server:
@@ -77,7 +77,7 @@ Start the server:
 docker run -d --name owner-dns \
   -p 127.0.0.1:5353:53/udp -p 127.0.0.1:5353:53/tcp \
   -v "$PWD/dns/named.conf:/etc/bind/named.conf:ro" \
-  -v "$PWD/dns/infrabuf-dns.key:/etc/bind/infrabuf-dns.key:ro" \
+  -v "$PWD/dns/ibf-dns.key:/etc/bind/ibf-dns.key:ro" \
   -v "$PWD/dns/zones/example.com.zone:/etc/bind/zones/example.com.zone:ro" \
   internetsystemsconsortium/bind9:9.20
 ```
@@ -91,7 +91,7 @@ docker exec owner-dns dig @127.0.0.1 example.com SOA +short
 Find the TSIG secret in the key file. You will paste it into the provider configuration later:
 
 ```sh
-grep secret dns/infrabuf-dns.key
+grep secret dns/ibf-dns.key
 ```
 
 ## Create the owner and consumer teams
@@ -142,7 +142,7 @@ Open the infrastructure's **Provider Types** tab and choose **Create Provider Ty
 | Version | `3.6.2` |
 | Secret overrides | `/update/*/key_secret` |
 
-The `*` matches each `update` entry, so Infrabuf treats its `key_secret` as a secret and masks it in responses.
+The `*` matches each `update` entry, so InfraBuffet treats its `key_secret` as a secret and masks it in responses.
 
 Creating the type starts a schema synchronization **job**, a background task with a status and logs. Wait for it to
 complete. If it fails, open the linked job, check its logs, correct the executable or network issue, then choose
@@ -157,19 +157,19 @@ Open the infrastructure's **Providers** tab and choose **Create provider**:
 ```yaml
 - server: 127.0.0.1
   port: 5353
-  key_name: infrabuf-dns.
+  key_name: ibf-dns.
   key_algorithm: hmac-sha256
   key_secret: "PASTE_THE_SECRET_HERE"
 ```
 
 > [!NOTE]
-> If Infrabuf runs in a separate Docker container, `127.0.0.1` points to that container, not the DNS server.
+> If InfraBuffet runs in a separate Docker container, `127.0.0.1` points to that container, not the DNS server.
 > Use Docker Compose with a shared network and the DNS service name on port `53`, or use a reachable host interface
 > address such as `192.168.1.10` on port `5353`.
 
 ## Create a data source and add the Terraform module
 
-Infrabuf uses Terraform under the hood, so it needs a terraform module that defines how to create a DNS record.
+InfraBuffet uses Terraform under the hood, so it needs a terraform module that defines how to create a DNS record.
 A **data source** is just a collection of files which can be stored locally or in git. We'll use a **Local** data source this time.
 
 Open **Data Sources** and choose **Create data source**:
@@ -317,7 +317,8 @@ Save the block. Its stored name is `checkout`.
 Next, add a second block named `checkout-legacy` with **FQDN** `checkout.example.com`. Saving it fails with
 "This FQDN is already used in this infrastructure". The same check applies to blocks in any other scope of this infra.
 
-A new block has status **New**. Saving it records the intended configuration inside Infrabuf. It does not create a DNS record.
+A new block has status **New**. Saving it records the intended configuration in InfraBuffet.
+It does not create a DNS record.
 
 ## Review the diff
 

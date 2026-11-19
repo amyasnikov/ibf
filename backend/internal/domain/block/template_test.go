@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/domain/filevalidation"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/ports/api"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/domain/filevalidation"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/ports/api"
 
 	"github.com/stretchr/testify/assert"
 )

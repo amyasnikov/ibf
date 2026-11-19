@@ -6,7 +6,7 @@ weight: 6
 # API access and tokens
 
 Everything you can do in the UI is also available through the REST API, rooted at `/api`. Use it to script
-routine work or to connect Infrabuf to CI pipelines and other tools. Your instance serves an interactive API
+routine work or to connect InfraBuffet to CI pipelines and other tools. Your instance serves an interactive API
 reference at `/api/swagger/` and the machine-readable specification at `/api/swagger/openapi.json`. Treat them as
 the source of truth for routes, request fields, and response schemas.
 
@@ -44,8 +44,8 @@ Deleting a token revokes it immediately.
 Pass the token in the `Authorization` header and always use HTTPS:
 
 ```sh
-curl -H "Authorization: Bearer $INFRABUF_TOKEN" \
-  'https://infrabuf.example.com/api/scopes?mine=true'
+curl -H "Authorization: Bearer $IBF_TOKEN" \
+  'https://ibf.example.com/api/scopes?mine=true'
 ```
 
 Keep the token in a secret store or environment variable rather than in scripts or version control.

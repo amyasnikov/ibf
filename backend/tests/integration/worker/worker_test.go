@@ -13,13 +13,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	infraworker "github.com/amyasnikov/infrabuf/internal/infra/worker"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	"github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	infraworker "github.com/amyasnikov/ibf/internal/infra/worker"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type WorkerIntegrationSuite struct {
@@ -31,7 +31,7 @@ type WorkerIntegrationSuite struct {
 
 func (s *WorkerIntegrationSuite) SetupSuite() {
 	s.DBSuite.SetupSuite()
-	s.tmpDir = filepath.Join(os.TempDir(), "infrabuf_worker_test")
+	s.tmpDir = filepath.Join(os.TempDir(), "ibf_worker_test")
 	s.Require().NoError(os.MkdirAll(s.tmpDir, 0o755))
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -1,8 +1,8 @@
 package mcp
 
 import (
-	"github.com/amyasnikov/infrabuf/internal/api/rest"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/api/rest"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 // requestError reports an invalid MCP tool call in the REST error shape.

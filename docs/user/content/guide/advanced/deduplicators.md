@@ -128,7 +128,7 @@ work out the name themselves.
 
 ## Choose and change deduplicators
 
-- Pick values that fit the naming rules of the external service. Infrabuf checks the length and uniqueness within an
+- Pick values that fit the naming rules of the external service. InfraBuffet checks the length and uniqueness within an
   infrastructure, but not the service's character or total-length limits.
 - The guarantee covers only names built from the block name and the deduplicator. Resources created by hand or by
   other tools can still collide.

@@ -6,8 +6,8 @@
 ## Context
 
 Terraform needs a configuration for every provider recorded in a scope's state. Each resource in state names its
-provider, for example `provider["registry.terraform.io/hashicorp/aws"].prod`, where the alias is the Infrabuf provider
-name. Plan and apply fail when such a provider is missing from the rendered `main.tf.json`.
+provider, for example `provider["registry.terraform.io/hashicorp/aws"].prod`, where the alias is the InfraBuffet
+provider name. Plan and apply fail when such a provider is missing from the rendered `main.tf.json`.
 
 Before this decision, the configuration contained only providers referenced by blocks (block provider fields and the
 scope's default provider). Providers could disappear from the configuration while state still referenced them:

@@ -8,7 +8,7 @@ import (
 //go:generate go run github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc5 init -g main.go -d .,../internal --parseInternal --parseDependency --v3.1 -o ../internal/api/rest --outputTypes json
 //go:generate sed -i "s/\"openapi\": \"3.1.0\"/\"openapi\": \"3.0.3\"/" ../internal/api/rest/swagger.json
 
-// @title Infrabuf API
+// @title InfraBuffet API
 // @version 0.1.0
 // @description API for low-code infrastructure change management.
 // @description Protected endpoints accept the session_id cookie or an API token in the Authorization: Bearer header.

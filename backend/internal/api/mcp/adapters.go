@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/api/rest"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 func callerNoInput[T any](fn func(context.Context, user.User) (T, error)) operationExecutor {

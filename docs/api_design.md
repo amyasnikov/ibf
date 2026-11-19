@@ -25,14 +25,14 @@ The existing `DisableAuth` mock caller remains available for local development. 
 401 responses. Operation validation, authorization, conflicts, and domain failures are MCP tool error results with
 the REST error fields `code`, `category`, `detail`, and `extra`.
 
-Exactly four tools are exposed: `infrabuf_search` discovers operations, `infrabuf_describe` returns resolved
-OpenAPI path/query/body schemas and workflow notes, `infrabuf_execute` invokes an operation directly through its
-service, and `infrabuf_docs` lists or reads agent guides. The guides are also resources under `infrabuf://docs/`.
+Exactly four tools are exposed: `ibf_search` discovers operations, `ibf_describe` returns resolved
+OpenAPI path/query/body schemas and workflow notes, `ibf_execute` invokes an operation directly through its
+service, and `ibf_docs` lists or reads agent guides. The guides are also resources under `ibf://docs/`.
 Execution input is `{operation, id?, query?, body?}`. Stable operation IDs such as `scopes.list` and
 `scopes.applyplanned` map one-to-one to protected REST methods and paths; MCP does not expose a tool per route.
 Responses and secret redaction are identical to the corresponding service responses.
 
-A successful `infrabuf_execute` call of an operation that records audit entries is wrapped with `audited(...)` in the
+A successful `ibf_execute` call of an operation that records audit entries is wrapped with `audited(...)` in the
 catalog. Its result keeps the REST-shaped structured content and the matching JSON text block, followed by a second
 text block that names the API token owner and links to
 `<base>/admin/users/<owner ID>/changelog?created_after=<call start, RFC 3339>`. The link names the owner rather than
@@ -366,7 +366,7 @@ Object fields declare scalar subfields in `schema`; arrays declare the item fiel
 for objects, a nested `schema` list. Nested schemas support only string, number, and boolean fields, without internal
 modes or secrets.
 A `context` field is top-level only, must use `internal` mode when set, and cannot have `verbose_name` or
-`description`. A template may declare at most one. Infrabuf passes it to the module under its name as
+`description`. A template may declare at most one. InfraBuffet passes it to the module under its name as
 `{"block_name": ..., "deduplicator": ...}`; block `values` never contain it, and a submitted value is ignored.
 Required object and array values must be non-empty; optional containers may be empty.
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.

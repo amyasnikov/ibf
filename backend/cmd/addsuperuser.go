@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/amyasnikov/infrabuf/internal/entrypoints"
+	"github.com/amyasnikov/ibf/internal/entrypoints"
 )
 
 func newAddSuperuserCommand() *cobra.Command {

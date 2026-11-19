@@ -24,7 +24,7 @@ Open <http://localhost:1313/>. Hugo reloads pages when you save them. Stop the s
 
 | Path | Purpose |
 | --- | --- |
-| `content/_index.md` | Main page introduction and the infrastructure buffet meaning. |
+| `content/_index.md` | Main page introduction and how InfraBuffet works. |
 | `content/guide/getting-started/` | Installation, quick start, and core concepts. |
 | `content/guide/preparing-infrastructure/` | Owner guides and form field reference. |
 | `content/guide/using-infrastructure/` | Consumer workflows, filters, and jobs. |
@@ -71,7 +71,7 @@ The entity diagram uses an image path relative to the concepts article so it wor
 From `docs/user`, replace the example address with your public URL, including any subdirectory:
 
 ```sh
-hugo --minify --baseURL https://docs.example.com/infrabuf/
+hugo --minify --baseURL https://docs.example.com/ibf/
 ```
 
 Upload the **contents** of `public/` to a static host. The host does not need Go or Hugo.

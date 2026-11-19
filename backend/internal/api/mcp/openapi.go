@@ -136,12 +136,12 @@ func (d openAPIDocument) resolveRef(ref string, resolving map[string]bool) any {
 }
 
 func documentationLinks(op operation) []string {
-	links := []string{"infrabuf://docs/api"}
+	links := []string{"ibf://docs/api"}
 	switch op.Entity {
 	case "infras", "providers", "providertypes", "datasources", "files", "blocktemplates", "teams":
-		links = append([]string{"infrabuf://docs/provide"}, links...)
+		links = append([]string{"ibf://docs/provide"}, links...)
 	case "scopes", "blocks", "savedfilters", "jobs":
-		links = append([]string{"infrabuf://docs/consume"}, links...)
+		links = append([]string{"ibf://docs/consume"}, links...)
 	}
 	return links
 }

@@ -5,7 +5,7 @@ weight: 5
 
 # Blocks that depend on other blocks
 
-A `block` field lets one block use another block's output. You select a block in the same scope. Infrabuf passes the
+A `block` field lets one block use another block's output. You select a block in the same scope. InfraBuffet passes the
 selected module's output as an input, and Terraform orders the work. You do not have to apply blocks in a particular
 sequence.
 
@@ -82,7 +82,7 @@ output "id" {
 ## Create dependent blocks
 
 In a scope, create a network block with CIDR `10.0.0.0/24`. Create a server block named `app01` and select that network
-block. Infrabuf uses each block's name as its Terraform module name. If the network block is named `networkdev`, the
+block. InfraBuffet uses each block's name as its Terraform module name. If the network block is named `networkdev`, the
 server module internally receives:
 
 ```terraform
@@ -99,7 +99,7 @@ Calculate a diff for the whole scope. Terraform creates the network before the s
   brackets are not supported.
 - The output must exist in the module, and its type must match the receiving variable.
 
-## What Infrabuf checks
+## What InfraBuffet checks
 
 - The selected block must exist in the same scope.
 - A block cannot depend on itself, directly or through a chain of blocks. Circular dependencies are rejected, and so

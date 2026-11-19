@@ -3,7 +3,7 @@ package rest
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 // ProtectedRoutes groups authenticated routes by the API token grant their mutating requests need.

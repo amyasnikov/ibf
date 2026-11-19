@@ -5,13 +5,13 @@ weight: 1
 
 # Deployment
 
-Infrabuf consists of two kinds of processes sharing one PostgreSQL database:
+InfraBuffet consists of two kinds of processes sharing one PostgreSQL database:
 
 - **web** serves the UI and the API, and schedules jobs;
 - **worker** picks up jobs from the database and runs Terraform.
 
-Both are the same `infrabuf` binary, which you can download from the
-[GitHub releases page](https://github.com/amyasnikov/infrabuf/releases/latest).
+Both are the same `ibf` binary, which you can download from the
+[GitHub releases page](https://github.com/amyasnikov/ibf/releases/latest).
 
 {{< figure src="../../../images/deployment-topology.svg" alt="Load balancer in front of several web processes; web and worker processes connect to PostgreSQL; each worker runs Terraform" >}}
 
@@ -23,13 +23,13 @@ the Terraform binary installed; see [worker environment](#worker-environment) fo
 Create a PostgreSQL 17+ database and pass its URL to every process via `IBF_DBURL`:
 
 ```sh
-export IBF_DBURL='postgres://infrabuf:<password>@db.example.com:5432/infrabuf'
+export IBF_DBURL='postgres://ibf:<password>@db.example.com:5432/ibf'
 ```
 
 Apply migrations and create the first administrator:
 
 ```sh
-./infrabuf addsuperuser --migrate
+./ibf addsuperuser --migrate
 ```
 
 This step sets up the database (`--migrate` flag) and creates a superuser account (you will be prompted with username, email, and password for the user)
@@ -39,18 +39,18 @@ This step sets up the database (`--migrate` flag) and creates a superuser accoun
 Start web servers and workers separately:
 
 ```sh
-./infrabuf runweb --bind 0.0.0.0:80
-./infrabuf runworker --maxparallel 20
+./ibf runweb --bind 0.0.0.0:80
+./ibf runworker --maxparallel 20
 ```
 
 Run them under a process supervisor (systemd, Kubernetes, etc.) that restarts them on failure and collects logs.
 Jobs are not executed unless at least one worker is running.
 
-For a lab or a single-host setup, `./infrabuf run` starts both in one process.
+For a lab or a single-host setup, `./ibf run` starts both in one process.
 
 ## Load balancer
 
-Infrabuf speaks plain HTTP. Put your load balancer or reverse proxy in front of the web processes, terminate HTTPS
+InfraBuffet speaks plain HTTP. Put your load balancer or reverse proxy in front of the web processes, terminate HTTPS
 there, and forward all paths, including `/api/`, to the web servers. Serve the application at the root of its
 origin.
 

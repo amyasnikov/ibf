@@ -11,7 +11,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 type baseURLKey struct{}

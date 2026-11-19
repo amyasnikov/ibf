@@ -3,7 +3,7 @@ package jobs
 import (
 	"time"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type LogMessage struct {

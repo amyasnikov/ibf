@@ -40,8 +40,8 @@ when the same owner configuration should serve independent Terraform states or c
 
 Jobs use the infrastructure's executable and shared configuration, so changes to these settings apply to future jobs.
 
-Before deletion, Infrabuf shows related records and explains anything that prevents deletion.
+Before deletion, InfraBuffet shows related records and explains anything that prevents deletion.
 
-Deleting an infrastructure or scope from Infrabuf leaves its real resources running. To remove those resources,
+Deleting an infrastructure or scope from InfraBuffet leaves its real resources running. To remove those resources,
 use [diff and apply](../../using-infrastructure/provision-diff-apply/) first and verify that they are gone.
 Keep the scopes and their Terraform state until that work is complete, then delete the infrastructure.

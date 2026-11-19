@@ -1,6 +1,6 @@
-# Infrabuf overview
+# InfraBuffet overview
 
-Infrabuf manages infrastructure changes through reusable block templates and reviewed Terraform/OpenTofu plans.
+InfraBuffet manages infrastructure changes through reusable block templates and reviewed Terraform/OpenTofu plans.
 Teams own infrastructure and data sources. Owner teams prepare provider types, providers, templates, and scopes.
 A scope may be granted to a consumer team, whose members create and manage blocks in that scope.
 
@@ -9,7 +9,7 @@ Owners can keep blocks owner-managed when consumers should not modify them.
 
 ## Entities
 
-- **User**: An account that authenticates to Infrabuf and receives permissions through superuser status or team
+- **User**: An account that authenticates to InfraBuffet and receives permissions through superuser status or team
   membership.
 - **Team**: A group of users that can own infrastructure and data sources or receive access to consume infrastructure.
 - **Settings**: Instance-wide configuration, including the LDAP connection and mapping of LDAP users and groups.
@@ -27,5 +27,5 @@ Owners can keep blocks owner-managed when consumers should not modify them.
 - **Saved filter**: A reusable block-list filter that can be kept for later use or shared with a team.
 - **Audit entry**: A changelog record of who changed an entity, when, what changed, and which workflow ran.
 
-Use `infrabuf_search` to locate operations, `infrabuf_describe` to inspect exact inputs, and `infrabuf_execute` to
+Use `ibf_search` to locate operations, `ibf_describe` to inspect exact inputs, and `ibf_execute` to
 invoke them. Start with small list pages and fetch detail objects only when needed.

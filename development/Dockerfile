@@ -14,5 +14,5 @@ RUN go install github.com/air-verse/air@latest
 
 WORKDIR /app
 
-ENTRYPOINT ["air", "--tmp_dir", "/tmp/air", "--build.cmd", "go build -o /bin/infrabuf ./cmd", \
-    "--build.entrypoint", "/bin/infrabuf", "--"]
+ENTRYPOINT ["air", "--tmp_dir", "/tmp/air", "--build.cmd", "go build -o /bin/ibf ./cmd", \
+    "--build.entrypoint", "/bin/ibf", "--"]

@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
 )
 
 func TestUnmarshalFields(t *testing.T) {

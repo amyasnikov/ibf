@@ -1,6 +1,6 @@
 package settings
 
-import domainsettings "github.com/amyasnikov/infrabuf/internal/domain/settings"
+import domainsettings "github.com/amyasnikov/ibf/internal/domain/settings"
 
 type SettingsDTO struct {
 	LDAP LDAPSettingsDTO `json:"ldap"`

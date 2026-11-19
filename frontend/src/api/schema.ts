@@ -73,7 +73,7 @@ export interface paths {
             /** @description Token creation request */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateRequest"];
                 };
             };
             responses: {
@@ -83,7 +83,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateResponse"];
                     };
                 };
                 default: {
@@ -128,7 +128,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.ApiTokenDTO"];
                     };
                 };
                 default: {
@@ -326,7 +326,7 @@ export interface paths {
             /** @description Block */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockCreateRequest"];
                 };
             };
             responses: {
@@ -336,7 +336,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockCreateResponse"];
                     };
                 };
                 default: {
@@ -381,7 +381,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.Block"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.Block"];
                     };
                 };
                 default: {
@@ -442,7 +442,7 @@ export interface paths {
             /** @description Block patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockUpdateRequest"];
                 };
             };
             responses: {
@@ -540,7 +540,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplate"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockTemplate"];
                     };
                 };
                 default: {
@@ -601,7 +601,7 @@ export interface paths {
             /** @description Block template patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockTemplateUpdateRequest"];
                 };
             };
             responses: {
@@ -699,7 +699,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataSource"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSource"];
                     };
                 };
                 default: {
@@ -760,7 +760,7 @@ export interface paths {
             /** @description Data source patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataSourceUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceUpdateRequest"];
                 };
             };
             responses: {
@@ -897,7 +897,7 @@ export interface paths {
             /** @description Data file */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataFileCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataFileCreateRequest"];
                 };
             };
             responses: {
@@ -907,7 +907,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataFileCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataFileCreateResponse"];
                     };
                 };
                 default: {
@@ -999,7 +999,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataFileFull"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataFileFull"];
                     };
                 };
                 default: {
@@ -1060,7 +1060,7 @@ export interface paths {
             /** @description Data file patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataFileUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataFileUpdateRequest"];
                 };
             };
             responses: {
@@ -1148,7 +1148,7 @@ export interface paths {
             /** @description Infra */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraCreateRequest"];
                 };
             };
             responses: {
@@ -1158,7 +1158,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraCreateResponse"];
                     };
                 };
                 default: {
@@ -1203,7 +1203,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.Infra"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.Infra"];
                     };
                 };
                 default: {
@@ -1264,7 +1264,7 @@ export interface paths {
             /** @description Infra patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraUpdateRequest"];
                 };
             };
             responses: {
@@ -1428,7 +1428,7 @@ export interface paths {
             /** @description Block template */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockTemplateCreateRequest"];
                 };
             };
             responses: {
@@ -1438,7 +1438,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockTemplateCreateResponse"];
                     };
                 };
                 default: {
@@ -1571,7 +1571,7 @@ export interface paths {
             /** @description Provider */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderCreateRequest"];
                 };
             };
             responses: {
@@ -1581,7 +1581,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderCreateResponse"];
                     };
                 };
                 default: {
@@ -1665,7 +1665,7 @@ export interface paths {
             /** @description Provider type */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeCreateRequest"];
                 };
             };
             responses: {
@@ -1675,7 +1675,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeCreateResponse"];
                     };
                 };
                 default: {
@@ -1941,7 +1941,7 @@ export interface paths {
             /** @description Login credentials */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LoginRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.LoginRequest"];
                 };
             };
             responses: {
@@ -1951,7 +1951,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.LoginResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.LoginResponse"];
                     };
                 };
                 default: {
@@ -2040,7 +2040,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.Provider"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.Provider"];
                     };
                 };
                 default: {
@@ -2101,7 +2101,7 @@ export interface paths {
             /** @description Provider patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderUpdateRequest"];
                 };
             };
             responses: {
@@ -2199,7 +2199,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderType"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderType"];
                     };
                 };
                 default: {
@@ -2260,7 +2260,7 @@ export interface paths {
             /** @description Provider type patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeUpdateRequest"];
                 };
             };
             responses: {
@@ -2399,7 +2399,7 @@ export interface paths {
             /** @description Saved filter */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_savedfilter.CreateRequest"];
                 };
             };
             responses: {
@@ -2409,7 +2409,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_savedfilter.CreateResponse"];
                     };
                 };
                 default: {
@@ -2454,7 +2454,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_savedfilter.SavedFilter"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_savedfilter.SavedFilter"];
                     };
                 };
                 default: {
@@ -2515,7 +2515,7 @@ export interface paths {
             /** @description Saved filter patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_savedfilter.UpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_savedfilter.UpdateRequest"];
                 };
             };
             responses: {
@@ -2603,7 +2603,7 @@ export interface paths {
             /** @description Scope */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCreateRequest"];
                 };
             };
             responses: {
@@ -2613,7 +2613,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCreateResponse"];
                     };
                 };
                 default: {
@@ -2658,7 +2658,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScope"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScope"];
                     };
                 };
                 default: {
@@ -2719,7 +2719,7 @@ export interface paths {
             /** @description Scope patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeUpdateRequest"];
                 };
             };
             responses: {
@@ -2767,7 +2767,7 @@ export interface paths {
             /** @description Diff job */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeApplyPlannedRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeApplyPlannedRequest"];
                 };
             };
             responses: {
@@ -2895,7 +2895,7 @@ export interface paths {
             /** @description Block filter */
             requestBody?: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeApplyRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeApplyRequest"];
                 };
             };
             responses: {
@@ -2947,7 +2947,7 @@ export interface paths {
             /** @description New blocks */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCalcImportRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCalcImportRequest"];
                 };
             };
             responses: {
@@ -3046,7 +3046,7 @@ export interface paths {
             /** @description Resource imports */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeDoImportRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeDoImportRequest"];
                 };
             };
             responses: {
@@ -3179,7 +3179,7 @@ export interface paths {
             /** @description Partial application settings */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.SettingsUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.SettingsUpdateRequest"];
                 };
             };
             responses: {
@@ -3263,7 +3263,7 @@ export interface paths {
             /** @description Team */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamCreateRequest"];
                 };
             };
             responses: {
@@ -3273,7 +3273,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamCreateResponse"];
                     };
                 };
                 default: {
@@ -3318,7 +3318,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamDTO"];
                     };
                 };
                 default: {
@@ -3379,7 +3379,7 @@ export interface paths {
             /** @description Team patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamUpdateRequest"];
                 };
             };
             responses: {
@@ -3553,7 +3553,7 @@ export interface paths {
             /** @description Data source */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataSourceCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateRequest"];
                 };
             };
             responses: {
@@ -3563,7 +3563,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataSourceCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateResponse"];
                     };
                 };
                 default: {
@@ -3655,7 +3655,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO"][];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserDTO"][];
                     };
                 };
                 default: {
@@ -3683,7 +3683,7 @@ export interface paths {
             /** @description Members */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamMembersRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamMembersRequest"];
                 };
             };
             responses: {
@@ -3720,7 +3720,7 @@ export interface paths {
             /** @description Members */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamMembersRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamMembersRequest"];
                 };
             };
             responses: {
@@ -3809,7 +3809,7 @@ export interface paths {
             /** @description User */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserCreateRequest"];
                 };
             };
             responses: {
@@ -3819,7 +3819,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateResponse"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserCreateResponse"];
                     };
                 };
                 default: {
@@ -3861,7 +3861,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserDTO"];
                     };
                 };
                 default: {
@@ -3908,7 +3908,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO"];
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserDTO"];
                     };
                 };
                 default: {
@@ -3969,7 +3969,7 @@ export interface paths {
             /** @description User patch */
             requestBody: {
                 content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserUpdateRequest"];
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserUpdateRequest"];
                 };
             };
             responses: {
@@ -4081,70 +4081,70 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         "api_rest.ApiError": {
-            category?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.ErrorKind"];
+            category?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.ErrorKind"];
             code?: number;
             detail?: string;
             extra?: unknown;
         };
         "api_rest.ApiTokenListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.ApiTokenDTO"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.AuditEntryResponse": {
-            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
-            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            action?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.AuditAction"];
+            actor?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            context?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityLink"];
             created_at?: string;
-            details_status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus"];
-            diff?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Diff"];
+            details_status?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.DetailsStatus"];
+            diff?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Diff"];
             id?: number;
-            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
-            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Job"];
+            object?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityLink"];
         };
         "api_rest.AuditListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Entry"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Entry"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.BlockListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.BlockTemplateListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.BlockTemplateBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.DataFileListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataFileBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataFileBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.DataSourceListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_data.DataSourceBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.DeletePreviewResponse": {
             can_delete?: boolean;
-            cascade_deleted?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewSection"];
-            preventing_deletion?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewSection"];
-            target?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewTarget"];
+            cascade_deleted?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewSection"];
+            preventing_deletion?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewSection"];
+            target?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewTarget"];
         };
         "api_rest.InfraListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.InfraScopeListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.InfraScopeBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.JobListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_jobs.JobBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_jobs.JobBrief"][];
             last_page?: boolean;
             total?: number;
         };
@@ -4154,12 +4154,12 @@ export interface components {
             };
             finished_at?: string;
             id?: number;
-            logs?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_jobs.LogMessage"][];
+            logs?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_jobs.LogMessage"][];
             output?: {
                 [key: string]: unknown;
             };
             started_at?: string;
-            started_by?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            started_by?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             status?: string;
             workflow?: string;
         };
@@ -4167,36 +4167,36 @@ export interface components {
             message?: string;
         };
         "api_rest.ProviderListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.ProviderTypeListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeBrief"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeBrief"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.SavedFilterListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_savedfilter.SavedFilter"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_savedfilter.SavedFilter"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.SettingsResponse": {
-            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsDTO"];
+            ldap?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPSettingsDTO"];
         };
         "api_rest.TeamListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TeamDTO"][];
             last_page?: boolean;
             total?: number;
         };
         "api_rest.UserListResponse": {
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO"][];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.UserDTO"][];
             last_page?: boolean;
             total?: number;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction": "create" | "update" | "delete" | "execute";
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.Change": {
+        "github_com_amyasnikov_ibf_internal_domain_audit.AuditAction": "create" | "update" | "delete" | "execute";
+        "github_com_amyasnikov_ibf_internal_domain_audit.Change": {
             /** @description null for add */
             old?: unknown;
             /** @enum {string} */
@@ -4206,105 +4206,105 @@ export interface components {
             value?: unknown;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus": "available" | "forbidden";
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.Diff": {
-            changes?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Change"][];
+        "github_com_amyasnikov_ibf_internal_domain_audit.DetailsStatus": "available" | "forbidden";
+        "github_com_amyasnikov_ibf_internal_domain_audit.Diff": {
+            changes?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Change"][];
             secret_changes?: string[];
         };
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.Entry": {
-            action?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.AuditAction"];
-            actor?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            context?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+        "github_com_amyasnikov_ibf_internal_domain_audit.Entry": {
+            action?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.AuditAction"];
+            actor?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            context?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityLink"];
             created_at?: string;
-            details_status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.DetailsStatus"];
-            diff?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Diff"];
+            details_status?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.DetailsStatus"];
+            diff?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Diff"];
             id?: number;
-            job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_audit.Job"];
-            object?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink"];
+            job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_audit.Job"];
+            object?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityLink"];
         };
-        "github_com_amyasnikov_infrabuf_internal_domain_audit.Job": {
+        "github_com_amyasnikov_ibf_internal_domain_audit.Job": {
             arguments?: Record<string, never>;
             id?: number;
             workflow?: string;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus": "new" | "applied" | "changed";
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewEntity": {
-            entity?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
-            items?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"][];
+        "github_com_amyasnikov_ibf_internal_domain_block.BlockStatus": "new" | "applied" | "changed";
+        "github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewEntity": {
+            entity?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityType"];
+            items?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"][];
             total?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewSection": {
-            entities?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewEntity"][];
+        "github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewSection": {
+            entities?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewEntity"][];
             total?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.DeletePreviewTarget": {
-            entity?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
+        "github_com_amyasnikov_ibf_internal_domain_meta.DeletePreviewTarget": {
+            entity?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityType"];
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.EntityLink": {
-            entity_type?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType"];
-            id?: number;
-            name?: string;
-        };
-        /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_scope" | "block" | "saved_filter" | "job";
-        /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked" | "conflict";
-        "github_com_amyasnikov_infrabuf_internal_domain_meta.Link": {
+        "github_com_amyasnikov_ibf_internal_domain_meta.EntityLink": {
+            entity_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.EntityType"];
             id?: number;
             name?: string;
         };
         /** @enum {string} */
-        "github_com_amyasnikov_infrabuf_internal_domain_savedfilter.SavedFilterType": "block";
-        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_domain_meta.EntityType": "user" | "team" | "data_source" | "data_file" | "infra" | "provider_type" | "provider" | "block_template" | "infra_scope" | "block" | "saved_filter" | "job";
+        /** @enum {string} */
+        "github_com_amyasnikov_ibf_internal_domain_meta.ErrorKind": "validation" | "authentication" | "authorization" | "deletion_blocked" | "entity_locked" | "conflict";
+        "github_com_amyasnikov_ibf_internal_domain_meta.Link": {
+            id?: number;
+            name?: string;
+        };
+        /** @enum {string} */
+        "github_com_amyasnikov_ibf_internal_domain_savedfilter.SavedFilterType": "block";
+        "github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateRequest": {
             expires_at?: string;
-            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
+            grants?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TokenGrantsDTO"];
             name: string;
             user_id?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateResponse": {
             created_at?: string;
             expires_at?: string;
-            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
+            grants?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TokenGrantsDTO"];
             id?: number;
             name?: string;
             token?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            user?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO": {
+        "github_com_amyasnikov_ibf_internal_service_auth.ApiTokenDTO": {
             created_at?: string;
             expires_at?: string;
-            grants?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO"];
+            grants?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_auth.TokenGrantsDTO"];
             id?: number;
             name?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            user?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LoginRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.LoginRequest": {
             password: string;
             username: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.LoginResponse": {
+        "github_com_amyasnikov_ibf_internal_service_auth.LoginResponse": {
             created_at?: string;
             email?: string;
             id?: number;
             identity_source?: string;
             is_superuser?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"][];
+            teams?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"][];
             updated_at?: string;
             username?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TeamCreateRequest": {
             allow_create_infra?: boolean;
             full_name: string;
             short_name: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TeamCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TeamCreateResponse": {
             id?: number;
             short_name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TeamDTO": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TeamDTO": {
             allow_create_infra?: boolean;
             created_at?: string;
             external_id?: string;
@@ -4314,74 +4314,74 @@ export interface components {
             short_name?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TeamMembersRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TeamMembersRequest": {
             users: number[];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TeamUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TeamUpdateRequest": {
             allow_create_infra?: boolean;
             full_name?: string;
             short_name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.TokenGrantsDTO": {
+        "github_com_amyasnikov_ibf_internal_service_auth.TokenGrantsDTO": {
             apply?: boolean;
             workflows?: boolean;
             write?: boolean;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.UserCreateRequest": {
             email: string;
             is_superuser?: boolean;
             password: string;
             username: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.UserCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_auth.UserCreateResponse": {
             id?: number;
             username?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.UserDTO": {
+        "github_com_amyasnikov_ibf_internal_service_auth.UserDTO": {
             created_at?: string;
             email?: string;
             id?: number;
             identity_source?: string;
             is_superuser?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"][];
+            teams?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"][];
             updated_at?: string;
             username?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_auth.UserUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_auth.UserUpdateRequest": {
             email?: string;
             is_superuser?: boolean;
             password?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.Block": {
-            block_template?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+        "github_com_amyasnikov_ibf_internal_service_block.Block": {
+            block_template?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             created_at?: string;
             defined_secrets?: string[];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             outputs?: {
                 [key: string]: unknown;
             };
             owner_managed?: boolean;
-            scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
+            scope?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            status?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_block.BlockStatus"];
             updated_at?: string;
             values?: {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockBrief": {
-            block_template?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+        "github_com_amyasnikov_ibf_internal_service_block.BlockBrief": {
+            block_template?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             created_at?: string;
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             owner_managed?: boolean;
-            scope?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            status?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_block.BlockStatus"];
+            scope?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            status?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_block.BlockStatus"];
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockCreateRequest": {
             block_template: number;
             name: string;
             owner_managed?: boolean;
@@ -4390,67 +4390,67 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockCreateResponse": {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplate": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockTemplate": {
             created_at?: string;
             form_field_count?: number;
             form_fields?: unknown[];
-            iac?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.IaC"];
+            iac?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.IaC"];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             updated_at?: string;
-            validator?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.Validator"];
+            validator?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.Validator"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateBrief": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockTemplateBrief": {
             created_at?: string;
             form_field_count?: number;
-            iac?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.IaC"];
+            iac?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.IaC"];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             updated_at?: string;
-            validator?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.ValidatorBrief"];
+            validator?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.ValidatorBrief"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockTemplateCreateRequest": {
             form_fields?: unknown[];
-            iac: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.IaCCreateRequest"];
+            iac: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.IaCCreateRequest"];
             name: string;
-            validator?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.ValidatorCreateRequest"];
+            validator?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.ValidatorCreateRequest"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockTemplateCreateResponse": {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockTemplateUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockTemplateUpdateRequest": {
             form_fields?: unknown[];
-            iac?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.IaCUpdateRequest"];
+            iac?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.IaCUpdateRequest"];
             name?: string;
-            validator?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_block.ValidatorUpdateRequest"];
+            validator?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_block.ValidatorUpdateRequest"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.BlockUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.BlockUpdateRequest": {
             name?: string;
             values?: {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.IaC": {
-            data_source?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+        "github_com_amyasnikov_ibf_internal_service_block.IaC": {
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             path?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.IaCCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.IaCCreateRequest": {
             data_source: number;
             path: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.IaCUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.IaCUpdateRequest": {
             data_source?: number;
             path?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.Validator": {
-            data_source?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+        "github_com_amyasnikov_ibf_internal_service_block.Validator": {
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             error?: string;
             path?: string;
             type?: string;
@@ -4458,12 +4458,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.ValidatorBrief": {
-            data_source?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+        "github_com_amyasnikov_ibf_internal_service_block.ValidatorBrief": {
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             path?: string;
             type?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.ValidatorCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.ValidatorCreateRequest": {
             data_source: number;
             path: string;
             type: string;
@@ -4471,7 +4471,7 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_block.ValidatorUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_block.ValidatorUpdateRequest": {
             data_source: number;
             path: string;
             type: string;
@@ -4479,86 +4479,86 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataFileBrief": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataFileBrief": {
             checksum?: string;
             created_at?: string;
-            data_source?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             id?: number;
             path?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataFileCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataFileCreateRequest": {
             data: string;
             path: string;
             validate_contents?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataFileCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataFileCreateResponse": {
             checksum?: string;
             id?: number;
             path?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataFileFull": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataFileFull": {
             checksum?: string;
             created_at?: string;
             data?: string;
-            data_source?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             id?: number;
             path?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataFileUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataFileUpdateRequest": {
             data?: string;
             path?: string;
             validate_contents?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataSource": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataSource": {
             created_at?: string;
             data_file_count?: number;
             id?: number;
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             syncable?: boolean;
-            team?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            team?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             type?: string;
             type_values?: {
                 [key: string]: unknown;
             };
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataSourceBrief": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataSourceBrief": {
             created_at?: string;
             data_file_count?: number;
             id?: number;
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             syncable?: boolean;
-            team?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            team?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             type?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataSourceCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateRequest": {
             name: string;
             type: string;
             type_values?: {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataSourceCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateResponse": {
             id?: number;
             name?: string;
-            team?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            team?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_data.DataSourceUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_data.DataSourceUpdateRequest": {
             name?: string;
             type_values?: {
                 [key: string]: unknown;
             };
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.ImportResource": {
+        "github_com_amyasnikov_ibf_internal_service_infra.ImportResource": {
             id: string;
             name: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.Infra": {
+        "github_com_amyasnikov_ibf_internal_service_infra.Infra": {
             created_at?: string;
             dedup_length?: number;
             description?: string;
@@ -4566,22 +4566,22 @@ export interface components {
             id?: number;
             name?: string;
             scope_count?: number;
-            team?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            team?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             type?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraBrief": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraBrief": {
             created_at?: string;
             dedup_length?: number;
             executable?: string;
             id?: number;
             name?: string;
             scope_count?: number;
-            team?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            team?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             type?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraCreateRequest": {
             dedup_length: number;
             description?: string;
             executable: string;
@@ -4589,64 +4589,64 @@ export interface components {
             team: number;
             type: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraCreateResponse": {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScope": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScope": {
             created_at?: string;
             deduplicator?: string;
-            default_provider?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            granted_to?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            default_provider?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            granted_to?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             state?: Record<string, never>;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeApplyPlannedRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeApplyPlannedRequest": {
             plan_job_id: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeApplyRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeApplyRequest": {
             block_ids?: number[];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeBrief": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeBrief": {
             created_at?: string;
             deduplicator?: string;
-            default_provider?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            granted_to?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            default_provider?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            granted_to?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCalcImportRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCalcImportRequest": {
             block_ids: number[];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCreateRequest": {
             deduplicator: string;
             default_provider?: number;
             granted_to?: number;
             infra: number;
             name: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeCreateResponse": {
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeDoImportRequest": {
-            import_resources: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_infra.ImportResource"][];
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeDoImportRequest": {
+            import_resources: components["schemas"]["github_com_amyasnikov_ibf_internal_service_infra.ImportResource"][];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraScopeUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraScopeUpdateRequest": {
             deduplicator?: string;
             default_provider?: components["schemas"]["service.OptionalInt64"];
             granted_to?: components["schemas"]["service.OptionalInt64"];
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_infra.InfraUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_infra.InfraUpdateRequest": {
             dedup_length?: number;
             description?: string;
             executable?: string;
@@ -4654,18 +4654,18 @@ export interface components {
             team?: number;
             type?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_jobs.JobBrief": {
+        "github_com_amyasnikov_ibf_internal_service_jobs.JobBrief": {
             arguments?: {
                 [key: string]: unknown;
             };
             finished_at?: string;
             id?: number;
             started_at?: string;
-            started_by?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            started_by?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             status?: string;
             workflow?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_jobs.LogMessage": {
+        "github_com_amyasnikov_ibf_internal_service_jobs.LogMessage": {
             extra?: {
                 [key: string]: unknown;
             };
@@ -4673,121 +4673,121 @@ export interface components {
             message?: string;
             timestamp?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.Provider": {
+        "github_com_amyasnikov_ibf_internal_service_provider.Provider": {
             created_at?: string;
             defined_secrets?: string[];
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
-            provider_type?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             updated_at?: string;
             values?: Record<string, never>;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderBrief": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderBrief": {
             created_at?: string;
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
-            provider_type?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             updated_at?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderCreateRequest": {
             name: string;
             provider_type: number;
             values: Record<string, never>;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderCreateResponse": {
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderType": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderType": {
             created_at?: string;
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             link?: string;
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             schema?: Record<string, never>;
             secret_overrides?: string[];
             updated_at?: string;
             version?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeBrief": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeBrief": {
             created_at?: string;
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             link?: string;
-            locked_by_job?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             updated_at?: string;
             version?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeCreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeCreateRequest": {
             link: string;
             name: string;
             secret_overrides?: string[];
             version: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeCreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeCreateResponse": {
             id?: number;
-            infra?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_meta.Link"];
+            infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderTypeUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeUpdateRequest": {
             secret_overrides?: string[];
             version?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_provider.ProviderUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_provider.ProviderUpdateRequest": {
             values?: Record<string, never>;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_savedfilter.CreateRequest": {
             belongs_to_owner?: boolean;
             bound_to?: number;
             filters: Record<string, never>;
             name: string;
-            type: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_savedfilter.SavedFilterType"];
+            type: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_savedfilter.SavedFilterType"];
             weight?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_savedfilter.CreateResponse": {
+        "github_com_amyasnikov_ibf_internal_service_savedfilter.CreateResponse": {
             id?: number;
             name?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_savedfilter.SavedFilter": {
+        "github_com_amyasnikov_ibf_internal_service_savedfilter.SavedFilter": {
             belongs_to_owner?: boolean;
             bound_to?: number;
             created_at?: string;
             filters?: Record<string, never>;
             id?: number;
             name?: string;
-            type?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_domain_savedfilter.SavedFilterType"];
+            type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_savedfilter.SavedFilterType"];
             updated_at?: string;
             weight?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_savedfilter.UpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_savedfilter.UpdateRequest": {
             belongs_to_owner?: boolean;
             filters?: Record<string, never>;
             name?: string;
             weight?: number;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsDTO": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPSettingsDTO": {
             bind_dn?: string;
             ca_certificate?: string;
             enabled?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsDTO"];
+            teams?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPTeamSettingsDTO"];
             url?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsDTO"];
+            user?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPUserSettingsDTO"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPSettingsUpdateRequest": {
             bind_dn?: string;
             bind_password?: string;
             ca_certificate?: string;
             enabled?: boolean;
-            teams?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsUpdateRequest"];
+            teams?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPTeamSettingsUpdateRequest"];
             url?: string;
-            user?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsUpdateRequest"];
+            user?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPUserSettingsUpdateRequest"];
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsDTO": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPTeamSettingsDTO": {
             base_dn?: string;
             filter?: string;
             match_regex?: string;
@@ -4795,7 +4795,7 @@ export interface components {
             recursive?: boolean;
             regex_applies_to?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPTeamSettingsUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPTeamSettingsUpdateRequest": {
             base_dn?: string;
             filter?: string;
             match_regex?: string;
@@ -4803,20 +4803,20 @@ export interface components {
             recursive?: boolean;
             regex_applies_to?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsDTO": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPUserSettingsDTO": {
             base_dn?: string;
             email_attribute?: string;
             filter?: string;
             username_attribute?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.LDAPUserSettingsUpdateRequest": {
+        "github_com_amyasnikov_ibf_internal_service_settings.LDAPUserSettingsUpdateRequest": {
             base_dn?: string;
             email_attribute?: string;
             filter?: string;
             username_attribute?: string;
         };
-        "github_com_amyasnikov_infrabuf_internal_service_settings.SettingsUpdateRequest": {
-            ldap?: components["schemas"]["github_com_amyasnikov_infrabuf_internal_service_settings.LDAPSettingsUpdateRequest"];
+        "github_com_amyasnikov_ibf_internal_service_settings.SettingsUpdateRequest": {
+            ldap?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_settings.LDAPSettingsUpdateRequest"];
         };
         "service.OptionalInt64": Record<string, never>;
     };

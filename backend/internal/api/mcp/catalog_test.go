@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/api/rest"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 func testCatalog(t *testing.T) *catalog {

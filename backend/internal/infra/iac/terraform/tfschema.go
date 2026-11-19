@@ -8,7 +8,7 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
 )
 
 // ConvertTFSchema translates a single tfjson.Schema (provider config, resource,

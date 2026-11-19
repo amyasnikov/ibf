@@ -1,6 +1,6 @@
 baseURL: https://example.org/
 locale: en
-title: Infrabuf User Guide
+title: InfraBuffet User Guide
 
 module:
   mounts:

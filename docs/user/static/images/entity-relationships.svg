@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 700" role="img"
      aria-labelledby="title description">
-  <title id="title">Infrabuf ownership hierarchy and references</title>
+  <title id="title">InfraBuffet ownership hierarchy and references</title>
   <desc id="description">An owner team contains data sources and an infrastructure. The infrastructure contains
     provider types, providers, block templates, and scopes. Scopes contain blocks. Dashed arrows show data sources
     supplying templates, providers using types, blocks using templates and providers, and a consumer team's

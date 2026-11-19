@@ -6,8 +6,8 @@ import (
 
 	"github.com/go-openapi/jsonpointer"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/utils"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 var EmptyProviderSchema = ProviderSchema{

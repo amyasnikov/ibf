@@ -5,7 +5,8 @@ weight: 2
 
 # Validation API client reference
 
-Inside `validate(block, context)`, `context.client.get(path, query)` reads Infrabuf records. It is not an HTTP client.
+Inside `validate(block, context)`, `context.client.get(path, query)` reads InfraBuffet records.
+It is not an HTTP client.
 It needs no API token, and it can only read the routes listed below.
 
 The client does not check the permissions of the user who saves the block. Inside the current infrastructure it can

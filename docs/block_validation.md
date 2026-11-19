@@ -15,7 +15,7 @@ function validate(block, context) {
 - `block`: current block data with `id`, `name`, `template`, `scope`, `infra`, and `values`. `template`, `scope`,
   and `infra` are objects with `id` and `name` (e.g. `block.scope.id`).
 - `context.userContext`: custom JSON configured on the block template validator.
-- `context.client`: a scoped API client for reading existing Infrabuf entities during validation.
+- `context.client`: a scoped API client for reading existing InfraBuffet entities during validation.
 
 Return nothing, `null`, `false`, or another falsy value when validation passes. Return a string to reject the block with that message.
 

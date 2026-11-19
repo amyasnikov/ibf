@@ -3,11 +3,11 @@ package auth
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	portsauth "github.com/amyasnikov/infrabuf/internal/ports/auth"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	portsauth "github.com/amyasnikov/ibf/internal/ports/auth"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 type fakeIdentityProvider func(context.Context, string, string) (portsauth.Identity, error)

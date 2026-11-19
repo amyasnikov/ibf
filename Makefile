@@ -1,6 +1,6 @@
 BACKEND_DIR := backend
 DIST_DIR := dist
-APP := infrabuf
+APP := ibf
 
 .PHONY: build build-dev build-prod dev-build frontend-build production-build openapi test test-unit test-integration
 

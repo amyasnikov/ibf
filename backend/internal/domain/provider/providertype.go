@@ -5,7 +5,7 @@ import (
 
 	"github.com/go-openapi/jsonpointer"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 var (

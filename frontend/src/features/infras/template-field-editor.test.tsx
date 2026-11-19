@@ -368,7 +368,7 @@ describe('TemplateFieldEditor context fields', () => {
     ).toEqual(['block_name', 'deduplicator']);
   });
 
-  it('summarizes context fields as values supplied by Infrabuf', () => {
+  it('summarizes context fields as values supplied by InfraBuffet', () => {
     act(() =>
       root.render(
         <TemplateFieldsView

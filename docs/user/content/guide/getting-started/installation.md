@@ -5,12 +5,13 @@ weight: 1
 
 # Installation
 
-Infrabuf has two external dependencies:
+InfraBuffet has two external dependencies:
 
 1. PostgreSQL 17+
-2. Terraform (any version you want). `terraform` binary must be installed on the same machine with infrabuf worker.
+2. Terraform (any version). Install the `terraform` binary on the same machine as the InfraBuffet worker.
 
-You can download `infrabuf` binary for your particular platform from the [Github releases page](https://github.com/amyasnikov/infrabuf/releases/latest)
+Download the `ibf` binary for your platform from
+the [GitHub releases page](https://github.com/amyasnikov/ibf/releases/latest)
 
 
 ## Start PostgreSQL
@@ -20,9 +21,9 @@ installation.
 
 ```sh
 docker run --name ibfdb \
-  -e POSTGRES_USER=infrabuf \
+  -e POSTGRES_USER=ibf \
   -e POSTGRES_PASSWORD=ibfpasswd \
-  -e POSTGRES_DB=infrabuf \
+  -e POSTGRES_DB=ibf \
   -p 127.0.0.1:5432:5432 \
   -v ibfdb:/var/lib/postgresql/data \
   -d postgres:17
@@ -31,7 +32,7 @@ docker run --name ibfdb \
 Set the database connection for the CLI and server:
 
 ```sh
-export IBF_DBURL='postgres://infrabuf:ibfpasswd@127.0.0.1:5432/infrabuf?sslmode=disable'
+export IBF_DBURL='postgres://ibf:ibfpasswd@127.0.0.1:5432/ibf?sslmode=disable'
 ```
 
 ## Initialize the database and first account
@@ -39,7 +40,7 @@ export IBF_DBURL='postgres://infrabuf:ibfpasswd@127.0.0.1:5432/infrabuf?sslmode=
 `addsuperuser` command creates superuser account. `--migrate` flag applies pending DB migrations if there are any:
 
 ```sh
-./infrabuf addsuperuser --migrate
+./ibf addsuperuser --migrate
 
 username: admin
 email: admin@example.com
@@ -49,18 +50,18 @@ password:
 
 A superuser can create teams and users, assign memberships, and administer infrastructure.
 
-## Run Infrabuf
+## Run InfraBuffet
 
 ```sh
-./infrabuf run --bind 127.0.0.1:8009
+./ibf run --bind 127.0.0.1:8009
 ```
 
 > [!NOTE]  
 > `run` starts both webserver and job worker in a single process which is convenient for a lab setup. For a production deployment it's highly recommended to start 2 separate processes with the following commands:
 >
 > ```sh
-> ./infrabuf runweb --bind 127.0.0.1:8009
-> ./infrabuf runworker
+> ./ibf runweb --bind 127.0.0.1:8009
+> ./ibf runworker
 > ```
 
 

@@ -12,14 +12,14 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	tf "github.com/amyasnikov/infrabuf/internal/infra/iac/terraform"
-	"github.com/amyasnikov/infrabuf/internal/infra/worker"
-	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
-	"github.com/amyasnikov/infrabuf/internal/service/data"
-	svcinfra "github.com/amyasnikov/infrabuf/internal/service/infra"
-	svcprovider "github.com/amyasnikov/infrabuf/internal/service/provider"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	tf "github.com/amyasnikov/ibf/internal/infra/iac/terraform"
+	"github.com/amyasnikov/ibf/internal/infra/worker"
+	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
+	"github.com/amyasnikov/ibf/internal/service/data"
+	svcinfra "github.com/amyasnikov/ibf/internal/service/infra"
+	svcprovider "github.com/amyasnikov/ibf/internal/service/provider"
 )
 
 type SyncConfig struct {
@@ -113,7 +113,7 @@ func (c WorkerConfig) fileMaterializer(pool *pgxpool.Pool) tf.FileMaterializer {
 		return db.NewPgUoW(conn)
 	})
 	return func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (dir string, err error) {
-		fileDir, err := filepath.Abs(filepath.Join(c.SyncConfig.TmpDir, "infrabuf", "datasources"))
+		fileDir, err := filepath.Abs(filepath.Join(c.SyncConfig.TmpDir, "ibf", "datasources"))
 		if err != nil {
 			return "", err
 		}

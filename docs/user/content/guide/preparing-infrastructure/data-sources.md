@@ -8,7 +8,7 @@ weight: 2
 A data source stores the module and validator files used by block templates. It belongs to a team. Templates can use
 module and validator files from different data sources, but they must belong to the infrastructure's owning team.
 
-The two source types are **Local**, whose files you edit in Infrabuf, and **Git**, whose files are imported from a
+The two source types are **Local**, whose files you edit in InfraBuffet, and **Git**, whose files are imported from a
 repository. Jobs use the stored files; a Git commit does not affect a job until the source is synchronized.
 
 ## Create a data source
@@ -41,7 +41,7 @@ will not match files.
 
 Run **Sync** and wait for its job to finish. Synchronization creates or updates included files and removes stored files
 that disappeared or no longer match. Inspect the imported file list before configuring a template. Git files are
-read-only in Infrabuf; edit them in Git and synchronize again.
+read-only in InfraBuffet; edit them in Git and synchronize again.
 
 ## Organize module paths
 

@@ -49,7 +49,7 @@ Both inputs are required. Apply and Save do not proceed while a row is incomplet
 
 ### Value types
 
-The form always takes text. Infrabuf compares that text with the value the block stores, so type each value the way
+The form always takes text. InfraBuffet compares that text with the value the block stores, so type each value the way
 the block displays it:
 
 | Stored type | Type in **Field value** | Example | Notes |

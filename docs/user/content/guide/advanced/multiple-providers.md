@@ -49,8 +49,8 @@ output "names" {
 }
 ```
 
-The module declares the aliases in `configuration_aliases`, but it does not declare the configured providers. Infrabuf
-supplies those from the infrastructure's providers.
+The module declares the aliases in `configuration_aliases`, but it does not declare the configured providers.
+InfraBuffet supplies those from the infrastructure's providers.
 
 Create a template for that module. In **Form fields**, add three required fields:
 
@@ -100,7 +100,7 @@ providers = {
 }
 ```
 
-The left side is the module's alias. The right side is the configured provider in Infrabuf. The form keys
+The left side is the module's alias. The right side is the configured provider in InfraBuffet. The form keys
 `east_provider` and `west_provider` are not module variables.
 
 ## Rules
@@ -109,8 +109,8 @@ The left side is the module's alias. The right side is the configured provider i
   aliased provider. For an unaliased provider, leave it empty.
 - The provider name the module uses must match the provider type's name, such as `aws`. The module's source and
   version must be compatible with the provider type's version.
-- Infrabuf checks that the selected provider exists in the same infrastructure. It does not check that the provider's
+- InfraBuffet checks that the selected provider exists in the same infrastructure. It does not check that the provider's
   type matches the field's **Provider type**. A wrong choice only shows up in Terraform, so check the diff.
 - An empty optional provider field adds no binding. Make a field required if the module needs that binding.
-- Once a block has any provider binding, Infrabuf stops adding the scope's default provider to it. Bind every provider
-  the module needs, including an unaliased one.
+- Once a block has any provider binding, InfraBuffet stops adding the scope's default provider to it. Bind every
+  provider the module needs, including an unaliased one.

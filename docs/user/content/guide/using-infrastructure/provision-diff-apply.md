@@ -5,13 +5,13 @@ weight: 1
 
 # Provision → diff → apply
 
-Infrabuf separates recording desired configuration from changing infrastructure. An owner first prepares an
+InfraBuffet separates recording desired configuration from changing infrastructure. An owner first prepares an
 infrastructure, scope, providers, and templates; an owner or a member of the scope's consumer team then uses them.
 
 ## 1. Provision a block
 
 Open your scope through **Consume** tab on the home page, choose **Create block**, select a template, and fill in its
-form. Save the block. Infrabuf checks its name, field types and constraints, references, custom validation, and
+form. Save the block. InfraBuffet checks its name, field types and constraints, references, custom validation, and
 dependency cycles.
 
 Saving creates an application record. It does not run Terraform or create external resources. Edit blocks in the
@@ -19,7 +19,7 @@ same way when you want to change desired configuration.
 
 ## 2. Calculate and review the diff
 
-Choose **Diff & apply**. Infrabuf schedules a job, materializes the scope's module configuration and stored state,
+Choose **Diff & apply**. InfraBuffet schedules a job, materializes the scope's module configuration and stored state,
 and asks Terraform to calculate the proposed changes. Wait for completion and read the result.
 Check additions, updates, replacements, and removals.
 
@@ -46,7 +46,7 @@ If the meaningful plan changed midway, apply is rejected; calculate a new diff a
 
 This check helps prevent applying an outdated proposal. It does not make an external infrastructure transaction:
 providers can fail after some resources have changed. Follow the job result and inspect failures before retrying.
-After a successful apply, Infrabuf refreshes the diff and records the scope's state and block statuses.
+After a successful apply, InfraBuffet refreshes the diff and records the scope's state and block statuses.
 
 ## Import existing resources
 

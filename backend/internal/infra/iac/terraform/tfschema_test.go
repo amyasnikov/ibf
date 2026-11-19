@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zclconf/go-cty/cty"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/provider"
 )
 
 func mustJSON(t *testing.T, v any) string {

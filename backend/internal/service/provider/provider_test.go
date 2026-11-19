@@ -8,12 +8,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
+	"github.com/amyasnikov/ibf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service/authz"
 )
 
 var providerCaller = user.User{ID: 1, IsSuperuser: true}

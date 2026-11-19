@@ -14,9 +14,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type DataFileAPISuite struct {

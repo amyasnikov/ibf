@@ -30,7 +30,7 @@ export function PlaceholderPage({
               Page not found
             </h2>
             <p className="mt-1 max-w-md text-sm text-slate-600">
-              The address does not match an Infrabuf screen. Return home and
+              The address does not match an InfraBuffet screen. Return home and
               choose a section from the sidebar.
             </p>
             <Link className="icn-button-primary mt-5" to="/">

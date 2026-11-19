@@ -5,7 +5,7 @@ weight: 3
 
 # Authentication and LDAP
 
-Infrabuf supports local accounts and LDAP password authentication. Browser login creates an HTTP-only session cookie;
+InfraBuffet supports local accounts and LDAP password authentication. Browser login creates an HTTP-only session cookie;
 API integrations can use [API tokens](../../advanced/api-access/). Team membership determines ownership and scope
 access. With LDAP enabled, teams are also created from directory groups when users sign in.
 
@@ -22,14 +22,14 @@ so authorization uses current account and team information rather than a frozen 
 ## How LDAP login works
 
 When LDAP is enabled and a user signs in with a username that has no local account (or whose account came from LDAP),
-Infrabuf does the following:
+InfraBuffet does the following:
 
 1. Connects to the server and binds with the **service account** (bind DN and password).
 2. Searches the user base DN with the user filter. The search must match exactly one entry; zero or several matches
    fail the login.
-3. Verifies the password by binding as the DN of the entry that was found. Infrabuf never stores LDAP passwords.
+3. Verifies the password by binding as the DN of the entry that was found. InfraBuffet never stores LDAP passwords.
 4. Searches the group base DN with the team filter to find the user's groups, keeps those that pass the optional
-   regular expression, and maps each to an Infrabuf team.
+   regular expression, and maps each to an InfraBuffet team.
 5. Creates or updates the local user and teams and replaces the user's LDAP team memberships with the result.
 
 The user is rejected if the entry lacks the username or email attribute, or if no group is admitted (step 4).
@@ -47,7 +47,7 @@ DNs, attributes, and filters when you save.
 | Bind DN, Bind password | A read-only service account. Leave the password blank when editing to keep the current one. |
 | CA certificate | Optional PEM bundle for a server with a private CA; requires `ldaps://`. |
 
-Use `ldaps://` in production. `ldap://` sends the service and user passwords unencrypted, and Infrabuf does not
+Use `ldaps://` in production. `ldap://` sends the service and user passwords unencrypted, and InfraBuffet does not
 support StartTLS.
 
 ### User search
@@ -59,7 +59,7 @@ support StartTLS.
 | Username attribute | Attribute holding the canonical login name, such as `uid` or `sAMAccountName`. |
 | Email attribute | Attribute holding the email, such as `mail`. Users without it cannot sign in. |
 
-The canonical username from the directory, not the text typed at login, becomes the Infrabuf username.
+The canonical username from the directory, not the text typed at login, becomes the InfraBuffet username.
 
 ### Team search
 
@@ -73,7 +73,7 @@ The canonical username from the directory, not the text typed at login, becomes 
 | Apply regular expression to | Match against the group DN (**external ID**) or the group name. |
 
 Every group the filter returns is a candidate team. In a large directory, use the regular expression to admit only the
-groups meant for Infrabuf, for example `^cn=infra-` applied to the group DN, or `^infra-` applied to the name.
+groups meant for InfraBuffet, for example `^cn=infra-` applied to the group DN, or `^infra-` applied to the name.
 When following parent groups, a group that fails the regular expression is still traversed, so a parent group
 that does match is found through it.
 
@@ -96,10 +96,10 @@ An existing local account authenticates locally. Existing LDAP accounts authenti
 and an unknown username is looked up there. A user who is rejected for having no admitted group is not created.
 
 LDAP login is the only synchronization: it is not a periodic import of the whole directory. Users and teams appear
-in Infrabuf only after someone first signs in, and a user's memberships are refreshed on each login. Changes made in the
-directory take effect when the user signs in again; existing sessions are not re-checked against LDAP, so removing
+in InfraBuffet only after someone first signs in, and a user's memberships are refreshed on each login. Changes made in
+the directory take effect when the user signs in again; existing sessions are not re-checked against LDAP, so removing
 someone from a group or disabling them in the directory does not end a session already open (up to 30 days) or revoke
-their API tokens. Remove the user in Infrabuf as well when access must stop immediately.
+their API tokens. Remove the user in InfraBuffet as well when access must stop immediately.
 
 LDAP teams carry their identity source and external ID (the group DN); ownership and permission grants refer to
 the team's database ID.

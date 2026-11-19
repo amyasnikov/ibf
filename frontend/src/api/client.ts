@@ -153,7 +153,7 @@ export async function apiRequest<T>(
     throw new ApiRequestError({
       status: 0,
       detail:
-        'Could not connect to the Infrabuf API. Check that it is running.',
+        'Could not connect to the InfraBuffet API. Check that it is running.',
     });
   }
 

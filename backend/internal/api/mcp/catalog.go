@@ -6,17 +6,17 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/amyasnikov/infrabuf/internal/api/rest/queryparams"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/service/audit"
-	"github.com/amyasnikov/infrabuf/internal/service/auth"
-	"github.com/amyasnikov/infrabuf/internal/service/block"
-	"github.com/amyasnikov/infrabuf/internal/service/data"
-	"github.com/amyasnikov/infrabuf/internal/service/infra"
-	"github.com/amyasnikov/infrabuf/internal/service/jobs"
-	"github.com/amyasnikov/infrabuf/internal/service/provider"
-	"github.com/amyasnikov/infrabuf/internal/service/savedfilter"
-	"github.com/amyasnikov/infrabuf/internal/service/settings"
+	"github.com/amyasnikov/ibf/internal/api/rest/queryparams"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/service/auth"
+	"github.com/amyasnikov/ibf/internal/service/block"
+	"github.com/amyasnikov/ibf/internal/service/data"
+	"github.com/amyasnikov/ibf/internal/service/infra"
+	"github.com/amyasnikov/ibf/internal/service/jobs"
+	"github.com/amyasnikov/ibf/internal/service/provider"
+	"github.com/amyasnikov/ibf/internal/service/savedfilter"
+	"github.com/amyasnikov/ibf/internal/service/settings"
 )
 
 var operationNotes = map[string][]string{

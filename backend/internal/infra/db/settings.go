@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/settings"
+	"github.com/amyasnikov/ibf/internal/domain/settings"
 )
 
 type SettingsRepository struct{ db *connProxy }

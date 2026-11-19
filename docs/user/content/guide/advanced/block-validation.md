@@ -5,7 +5,7 @@ weight: 1
 
 # Block validation with JavaScript
 
-A block template can run a JavaScript validator. Infrabuf calls it when someone creates or edits a block, after the
+A block template can run a JavaScript validator. InfraBuffet calls it when someone creates or edits a block, after the
 normal checks on names, field types, and references. Use it for rules a form schema cannot express, and to compute
 values the module needs.
 
@@ -44,7 +44,7 @@ Inside the function:
 | `block.values` | Field values keyed by field name. Secret values are included. |
 | `block.template`, `block.scope`, `block.infra` | Objects with `id` and `name`. |
 | `context.userContext` | The object entered as the template's validator user context. |
-| `context.client.get(path, query)` | Read-only access to Infrabuf records. See the [client reference](../validation-api-client/). |
+| `context.client.get(path, query)` | Read-only access to InfraBuffet records. [Reference](../validation-api-client/). |
 
 You can change `block.name` and `block.values`, and those changes are saved. Other properties are ignored, so you
 cannot move a block to another scope or template. Keep `values` an object. Keys that are not form fields are dropped.

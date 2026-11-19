@@ -4,7 +4,7 @@ import type { components } from '../../api/schema';
 export type SettingsResponse =
   components['schemas']['api_rest.SettingsResponse'];
 export type SettingsUpdate =
-  components['schemas']['github_com_amyasnikov_infrabuf_internal_service_settings.SettingsUpdateRequest'];
+  components['schemas']['github_com_amyasnikov_ibf_internal_service_settings.SettingsUpdateRequest'];
 
 export function settingsPayload(form: FormData): SettingsUpdate {
   const value = (name: string) => String(form.get(name) ?? '');

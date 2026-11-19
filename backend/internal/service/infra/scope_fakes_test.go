@@ -3,17 +3,17 @@ package infra
 import (
 	"context"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	portsjobrunner "github.com/amyasnikov/infrabuf/internal/ports/jobrunner"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	portsjobrunner "github.com/amyasnikov/ibf/internal/ports/jobrunner"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service/authz"
 
 	mapset "github.com/deckarep/golang-set/v2"
 )

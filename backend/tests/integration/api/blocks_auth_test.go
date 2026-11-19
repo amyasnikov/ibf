@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type BlockAuthAPISuite struct {

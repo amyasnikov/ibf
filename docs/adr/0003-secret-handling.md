@@ -5,11 +5,11 @@
 
 ## Context
 
-Provider and block configuration may contain credentials and other secret values. Infrabuf must prevent API and UI
+Provider and block configuration may contain credentials and other secret values. InfraBuffet must prevent API and UI
 reads from disclosing those values while still allowing users to create, replace, preserve, clear, and detect configured
 secrets.
 
-Encrypting secrets in the application database would require Infrabuf deployments to provision and manage a separate
+Encrypting secrets in the application database would require InfraBuffet deployments to provision and manage a separate
 encryption key. That requirement conflicts with the goal of keeping deployment simple.
 
 ## Decision
@@ -41,7 +41,7 @@ Import/apply audit entries contain selected scheduling parameters, not job logs/
 
 ## Consequences
 
-- Infrabuf does not require a separate encryption key to start or run.
+- InfraBuffet does not require a separate encryption key to start or run.
 - Database contents and backups can contain plaintext secrets and must be protected accordingly.
 - API clients cannot retrieve a stored secret after writing it, but can determine whether it is configured.
 - Clients must send `null`, rather than omit a field, when they intend to clear an optional secret.

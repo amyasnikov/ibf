@@ -12,21 +12,21 @@ import (
 )
 
 func TestRequestBaseURL(t *testing.T) {
-	plain := httptest.NewRequest(http.MethodPost, "http://infrabuf.local:8009/mcp", http.NoBody)
-	assert.Equal(t, "http://infrabuf.local:8009", requestBaseURL(plain))
+	plain := httptest.NewRequest(http.MethodPost, "http://ibf.local:8009/mcp", http.NoBody)
+	assert.Equal(t, "http://ibf.local:8009", requestBaseURL(plain))
 
-	direct := httptest.NewRequest(http.MethodPost, "https://infrabuf.local/mcp", http.NoBody)
+	direct := httptest.NewRequest(http.MethodPost, "https://ibf.local/mcp", http.NoBody)
 	direct.TLS = &tls.ConnectionState{}
-	assert.Equal(t, "https://infrabuf.local", requestBaseURL(direct))
+	assert.Equal(t, "https://ibf.local", requestBaseURL(direct))
 
 	proxied := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8009/mcp", http.NoBody)
 	proxied.Header.Set("X-Forwarded-Proto", "HTTPS, http")
-	proxied.Header.Set("X-Forwarded-Host", "infrabuf.example.com, proxy.internal")
-	assert.Equal(t, "https://infrabuf.example.com", requestBaseURL(proxied))
+	proxied.Header.Set("X-Forwarded-Host", "ibf.example.com, proxy.internal")
+	assert.Equal(t, "https://ibf.example.com", requestBaseURL(proxied))
 
-	bogus := httptest.NewRequest(http.MethodPost, "http://infrabuf.local/mcp", http.NoBody)
+	bogus := httptest.NewRequest(http.MethodPost, "http://ibf.local/mcp", http.NoBody)
 	bogus.Header.Set("X-Forwarded-Proto", "javascript")
-	assert.Equal(t, "http://infrabuf.local", requestBaseURL(bogus))
+	assert.Equal(t, "http://ibf.local", requestBaseURL(bogus))
 }
 
 func TestWithBaseURL(t *testing.T) {
@@ -38,10 +38,10 @@ func TestWithBaseURL(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8009/mcp", http.NoBody)
 	request.Header.Set("X-Forwarded-Host", "forwarded.example.com")
 
-	withBaseURL(capture, "https://infrabuf.example.com/ui").ServeHTTP(httptest.NewRecorder(), request)
+	withBaseURL(capture, "https://ibf.example.com/ui").ServeHTTP(httptest.NewRecorder(), request)
 	assert.Equal(
 		t,
-		"https://infrabuf.example.com/ui/admin/users/8/changelog?created_after=2026-11-17T09%3A30%3A15Z",
+		"https://ibf.example.com/ui/admin/users/8/changelog?created_after=2026-11-17T09%3A30%3A15Z",
 		link,
 	)
 

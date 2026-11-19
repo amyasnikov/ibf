@@ -18,8 +18,8 @@ services:
   ldap:
     image: osixia/openldap:1.5.0
     environment:
-      LDAP_ORGANISATION: Infrabuf
-      LDAP_DOMAIN: infrabuf.test
+      LDAP_ORGANISATION: InfraBuffet
+      LDAP_DOMAIN: ibf.test
       LDAP_ADMIN_PASSWORD: admin
       LDAP_TLS: "false"
     command: ["--copy-service"]

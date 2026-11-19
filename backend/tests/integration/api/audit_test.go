@@ -14,10 +14,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	domainaudit "github.com/amyasnikov/infrabuf/internal/domain/audit"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/infra/db"
-	"github.com/amyasnikov/infrabuf/tests/integration/helpers"
+	domainaudit "github.com/amyasnikov/ibf/internal/domain/audit"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/infra/db"
+	"github.com/amyasnikov/ibf/tests/integration/helpers"
 )
 
 type AuditAPISuite struct {

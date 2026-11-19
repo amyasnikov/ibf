@@ -3,14 +3,14 @@ package provider
 import (
 	"context"
 
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
-	"github.com/amyasnikov/infrabuf/internal/utils"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service"
+	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 type ProviderService struct {

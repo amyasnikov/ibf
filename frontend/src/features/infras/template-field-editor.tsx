@@ -985,8 +985,8 @@ const inlineCodeClassName =
 function ContextOptions() {
   return (
     <p className="text-sm text-slate-600">
-      Infrabuf passes an object to the IaC module under the name of this field,
-      with <code className={inlineCodeClassName}>block_name</code> and{' '}
+      InfraBuffet passes an object to the IaC module under the name of this
+      field, with <code className={inlineCodeClassName}>block_name</code> and{' '}
       <code className={inlineCodeClassName}>deduplicator</code>. Users do not
       enter a value.
     </p>

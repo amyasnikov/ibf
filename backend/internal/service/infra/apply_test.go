@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	domainjob "github.com/amyasnikov/infrabuf/internal/domain/job"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	domainprovider "github.com/amyasnikov/infrabuf/internal/domain/provider"
-	portsiac "github.com/amyasnikov/infrabuf/internal/ports/iac"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
+	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
 const applyTestJobID int64 = 88

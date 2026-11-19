@@ -38,7 +38,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/amyasnikov/infrabuf
+        - github.com/amyasnikov/ibf
     golines:
       max-len: 120
       reformat-tags: false

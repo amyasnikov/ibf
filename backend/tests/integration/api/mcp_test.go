@@ -13,7 +13,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/amyasnikov/infrabuf/internal/service/auth"
+	"github.com/amyasnikov/ibf/internal/service/auth"
 )
 
 type bearerTransport struct {
@@ -79,15 +79,15 @@ func (s *AuthAPISuite) TestMCPDiscoveryAndExecution() {
 	s.Require().NoError(err)
 	s.Require().Len(tools.Tools, 4)
 	for _, tool := range tools.Tools {
-		s.Contains([]string{"infrabuf_search", "infrabuf_describe", "infrabuf_execute", "infrabuf_docs"}, tool.Name)
+		s.Contains([]string{"ibf_search", "ibf_describe", "ibf_execute", "ibf_docs"}, tool.Name)
 	}
 	resources, err := session.ListResources(context.Background(), nil)
 	s.Require().NoError(err)
 	s.Len(resources.Resources, 4)
 
-	docs := s.mcpCall(session, "infrabuf_docs", map[string]any{"topic": "overview"})
+	docs := s.mcpCall(session, "ibf_docs", map[string]any{"topic": "overview"})
 	s.Contains(mcpStructured[map[string]any](s, docs)["content"], "team")
-	search := s.mcpCall(session, "infrabuf_search", map[string]any{"query": "create team"})
+	search := s.mcpCall(session, "ibf_search", map[string]any{"query": "create team"})
 	results := mcpStructured[struct {
 		Results []struct {
 			Operation string `json:"operation"`
@@ -95,29 +95,29 @@ func (s *AuthAPISuite) TestMCPDiscoveryAndExecution() {
 	}](s, search)
 	s.Require().NotEmpty(results.Results)
 	s.Equal("teams.create", results.Results[0].Operation)
-	description := s.mcpCall(session, "infrabuf_describe", map[string]any{"operation": "teams.create"})
+	description := s.mcpCall(session, "ibf_describe", map[string]any{"operation": "teams.create"})
 	s.Contains(mcpStructured[map[string]any](s, description)["body"], "schema")
 
-	created := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	created := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.create", "body": map[string]any{"short_name": "MCP", "full_name": "MCP Team"},
 	})
 	team := mcpStructured[auth.TeamCreateResponse](s, created)
 	s.NotZero(team.ID)
-	listed := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	listed := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.list", "query": map[string]any{"short_name": "MCP", "page": 1, "size": 5},
 	})
 	list := mcpStructured[listResponse[auth.TeamDTO]](s, listed)
 	s.Require().Len(list.Items, 1)
 	s.Equal(team.ID, list.Items[0].ID)
-	updated := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	updated := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.update", "id": team.ID, "body": map[string]any{"full_name": "MCP Updated"},
 	})
 	s.False(updated.IsError)
-	deleted := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "teams.delete", "id": team.ID})
+	deleted := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "teams.delete", "id": team.ID})
 	s.False(deleted.IsError)
 
 	for _, operation := range []string{"apitokens.list", "apitokens.create", "apitokens.get", "apitokens.delete"} {
-		result := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": operation})
+		result := s.mcpCall(session, "ibf_execute", map[string]any{"operation": operation})
 		s.True(result.IsError)
 	}
 }
@@ -142,12 +142,12 @@ func (s *AuthAPISuite) TestMCPAuthenticationAndTokenWithoutGrants() {
 
 	session := s.mcpConnect(token.Token)
 	defer session.Close()
-	s.False(s.mcpCall(session, "infrabuf_search", map[string]any{"query": "users"}).IsError)
-	s.False(s.mcpCall(session, "infrabuf_docs", map[string]any{}).IsError)
-	me := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "users.me"})
+	s.False(s.mcpCall(session, "ibf_search", map[string]any{"query": "users"}).IsError)
+	s.False(s.mcpCall(session, "ibf_docs", map[string]any{}).IsError)
+	me := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "users.me"})
 	s.False(me.IsError)
 	for _, operation := range []string{"teams.create", "scopes.calcdiff", "scopes.applyplanned", "jobs.cancel"} {
-		result := s.mcpCall(session, "infrabuf_execute", map[string]any{
+		result := s.mcpCall(session, "ibf_execute", map[string]any{
 			"operation": operation, "id": 1, "body": map[string]any{},
 		})
 		s.Require().True(result.IsError)
@@ -171,26 +171,26 @@ func (s *AuthAPISuite) TestMCPNestedDTOOptionalJobAndSecretRedaction() {
 	}})
 	response.Body.Close()
 	s.Require().Equal(http.StatusOK, response.StatusCode)
-	updated := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	updated := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "settings.update", "body": map[string]any{"ldap": map[string]any{"enabled": false}},
 	})
 	s.True(updated.IsError)
-	settingsResult := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "settings.get"})
+	settingsResult := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "settings.get"})
 	settingsBody := mcpStructured[map[string]any](s, settingsResult)
 	s.NotContains(fmt.Sprint(settingsBody), "top-secret")
 
-	infraResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	infraResult := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "infras.create", "body": map[string]any{
 			"team": 1, "name": "mcp-infra", "executable": "terraform", "type": "terraform", "dedup_length": 3,
 		},
 	})
 	s.True(infraResult.IsError)
 
-	teamResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	teamResult := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.create", "body": map[string]any{"short_name": "WF", "full_name": "Workflow Team"},
 	})
 	team := mcpStructured[auth.TeamCreateResponse](s, teamResult)
-	infraResult = s.mcpCall(session, "infrabuf_execute", map[string]any{
+	infraResult = s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "infras.create", "body": map[string]any{
 			"team":         team.ID,
 			"name":         "mcp-infra",
@@ -202,7 +202,7 @@ func (s *AuthAPISuite) TestMCPNestedDTOOptionalJobAndSecretRedaction() {
 	infra := mcpStructured[struct {
 		ID int64 `json:"id"`
 	}](s, infraResult)
-	scopeResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	scopeResult := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "scopes.create", "body": map[string]any{
 			"infra": infra.ID, "name": "prod", "deduplicator": "prd",
 		},
@@ -210,7 +210,7 @@ func (s *AuthAPISuite) TestMCPNestedDTOOptionalJobAndSecretRedaction() {
 	scope := mcpStructured[struct {
 		ID int64 `json:"id"`
 	}](s, scopeResult)
-	jobResult := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "scopes.calcdiff", "id": scope.ID})
+	jobResult := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "scopes.calcdiff", "id": scope.ID})
 	job := mcpStructured[struct {
 		ID int64 `json:"id"`
 	}](s, jobResult)
@@ -237,7 +237,7 @@ func (s *AuthAPISuite) TestMCPRevokedTokenAndAuthorization() {
 	ordinary := s.mcpToken("mcp-ordinary", false, auth.TokenGrantsDTO{Write: true, Workflows: true, Apply: true})
 	session := s.mcpConnect(ordinary.Token)
 	defer session.Close()
-	result := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "settings.get"})
+	result := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "settings.get"})
 	s.True(result.IsError)
 }
 
@@ -284,12 +284,12 @@ func (s *AuthAPISuite) TestMCPChangelogLink() {
 	session := s.mcpConnect(token.Token)
 	defer session.Close()
 
-	teamResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	teamResult := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.create", "body": map[string]any{"short_name": "CL", "full_name": "Changelog Team"},
 	})
 	s.Empty(s.mcpChangelogLink(teamResult), "team changes are not audited")
 	team := mcpStructured[auth.TeamCreateResponse](s, teamResult)
-	infraResult := s.mcpCall(session, "infrabuf_execute", map[string]any{
+	infraResult := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "infras.create", "body": map[string]any{
 			"team": team.ID, "name": "changelog-infra", "executable": "/usr/bin/terraform",
 			"type": "terraform", "dedup_length": 3,
@@ -308,11 +308,11 @@ func (s *AuthAPISuite) TestMCPChangelogLink() {
 		ID int64 `json:"id"`
 	}](s, infraResult)
 
-	got := s.mcpCall(session, "infrabuf_execute", map[string]any{"operation": "infras.get", "id": infra.ID})
+	got := s.mcpCall(session, "ibf_execute", map[string]any{"operation": "infras.get", "id": infra.ID})
 	s.Empty(s.mcpChangelogLink(got))
 	failed := s.mcpCall(
 		session,
-		"infrabuf_execute",
+		"ibf_execute",
 		map[string]any{"operation": "infras.delete", "id": infra.ID + 1000},
 	)
 	s.True(failed.IsError)
@@ -323,12 +323,12 @@ func (s *AuthAPISuite) TestMCPChangelogLink() {
 		Endpoint: s.BaseURL + "/mcp", DisableStandaloneSSE: true,
 		HTTPClient: &http.Client{Transport: forwardedTransport{
 			base:  bearerTransport{base: http.DefaultTransport, token: token.Token},
-			proto: "https", host: "infrabuf.example.com",
+			proto: "https", host: "ibf.example.com",
 		}},
 	}, nil)
 	s.Require().NoError(err)
 	defer proxied.Close()
-	deleted := s.mcpCall(proxied, "infrabuf_execute", map[string]any{"operation": "infras.delete", "id": infra.ID})
+	deleted := s.mcpCall(proxied, "ibf_execute", map[string]any{"operation": "infras.delete", "id": infra.ID})
 	s.True(strings.HasPrefix(s.mcpChangelogLink(deleted),
-		fmt.Sprintf("https://infrabuf.example.com/admin/users/%d/changelog?created_after=", owner)))
+		fmt.Sprintf("https://ibf.example.com/admin/users/%d/changelog?created_after=", owner)))
 }

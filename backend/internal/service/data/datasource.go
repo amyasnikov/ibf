@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/datasource"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/team"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
-	"github.com/amyasnikov/infrabuf/internal/service/joblock"
-	"github.com/amyasnikov/infrabuf/internal/service/jobs"
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/team"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service"
+	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
+	"github.com/amyasnikov/ibf/internal/service/jobs"
 )
 
 type DataSourceService struct {

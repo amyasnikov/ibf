@@ -7,17 +7,17 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 
-	domainblock "github.com/amyasnikov/infrabuf/internal/domain/block"
-	domaininfra "github.com/amyasnikov/infrabuf/internal/domain/infra"
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
-	"github.com/amyasnikov/infrabuf/internal/domain/savedfilter"
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
-	"github.com/amyasnikov/infrabuf/internal/ports/api"
-	"github.com/amyasnikov/infrabuf/internal/ports/repository"
-	"github.com/amyasnikov/infrabuf/internal/service"
-	serviceaudit "github.com/amyasnikov/infrabuf/internal/service/audit"
-	"github.com/amyasnikov/infrabuf/internal/service/authz"
-	"github.com/amyasnikov/infrabuf/internal/service/joblock"
+	domainblock "github.com/amyasnikov/ibf/internal/domain/block"
+	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/savedfilter"
+	"github.com/amyasnikov/ibf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/ports/api"
+	"github.com/amyasnikov/ibf/internal/ports/repository"
+	"github.com/amyasnikov/ibf/internal/service"
+	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/service/authz"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
 type BlockService struct {

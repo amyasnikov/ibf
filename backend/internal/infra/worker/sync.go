@@ -5,8 +5,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/job"
-	svcdata "github.com/amyasnikov/infrabuf/internal/service/data"
+	"github.com/amyasnikov/ibf/internal/domain/job"
+	svcdata "github.com/amyasnikov/ibf/internal/service/data"
 )
 
 type SyncWorker struct {

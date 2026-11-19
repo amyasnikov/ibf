@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/user"
+	"github.com/amyasnikov/ibf/internal/domain/user"
 )
 
 var ErrUserNotFound = errors.New("user not found")

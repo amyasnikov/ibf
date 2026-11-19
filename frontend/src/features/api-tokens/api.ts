@@ -4,13 +4,13 @@ import type { TokenGrantFilterKey } from './grants';
 
 type Schemas = components['schemas'];
 type GeneratedToken =
-  Schemas['github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenDTO'];
+  Schemas['github_com_amyasnikov_ibf_internal_service_auth.ApiTokenDTO'];
 export type ApiToken = Omit<GeneratedToken, 'id' | 'expires_at'> & {
   id: string;
   expires_at?: string | null;
 };
 export type TokenCreate = Omit<
-  Schemas['github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateRequest'],
+  Schemas['github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateRequest'],
   'expires_at'
 > & {
   expires_at?: string | null;
@@ -21,7 +21,7 @@ type TokenList = Omit<Schemas['api_rest.ApiTokenListResponse'], 'items'> & {
 };
 type TokenCreated = ApiToken &
   Pick<
-    Schemas['github_com_amyasnikov_infrabuf_internal_service_auth.ApiTokenCreateResponse'],
+    Schemas['github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateResponse'],
     'token'
   >;
 export type TokenListParams = {

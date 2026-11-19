@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/settings"
+	"github.com/amyasnikov/ibf/internal/domain/settings"
 )
 
 func (s *AuthAPISuite) TestSettingsUpdate() {

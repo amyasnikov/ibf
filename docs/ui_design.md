@@ -1,4 +1,4 @@
-# Infrabuf UI Design
+# InfraBuffet UI Design
 
 This document describes the first frontend design for the current API only.
 It is the handoff artifact for frontend development: screen map, workflows,
@@ -46,7 +46,7 @@ interaction rules, and component inventory.
 
 All authenticated pages share the same shell:
 
-- Left sidebar with Infrabuf branding and primary sections.
+- Left sidebar with InfraBuffet branding and primary sections.
 - Main content area with breadcrumb, title, contextual role badge, and primary
   actions.
 - Top-right username menu with Profile and Logout.
@@ -423,7 +423,7 @@ Generated field controls:
 - `array`: ordered repeatable items with add, remove, and move controls; object
   items use a nested fieldset.
 - `internal`: visible but UI-locked for MVP.
-- `context`: no control and omitted from block forms, because Infrabuf supplies
+- `context`: no control and omitted from block forms, because InfraBuffet supplies
   its value to the module.
 
 Object subfields and object array-item subfields support only `string`, `number`,

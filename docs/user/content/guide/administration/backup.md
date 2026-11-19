@@ -5,7 +5,7 @@ weight: 5
 
 # Backup and recovery
 
-PostgreSQL is the one and only permanent storage used for infrabuf data.
+PostgreSQL is the one and only permanent storage used for InfraBuffet data.
 Users, teams, credentials/settings, source files, templates, block values, jobs, and each scope's Terraform state live there.
 
 ## Back up
@@ -16,7 +16,7 @@ as sensitive data: they can contain provider/source credentials, secret block va
 For a custom-format database archive, using an already configured private database URL:
 
 ```sh
-pg_dump --dbname="$IBF_DBURL" --format=custom --file=infrabuf.dump
+pg_dump --dbname="$IBF_DBURL" --format=custom --file=ibf.dump
 ```
 
 Check the command's exit status and diagnostics. `pg_dump` provides a consistent database snapshot, but that snapshot
@@ -34,7 +34,7 @@ data source files or state.
 2. Restore the archive, using a database URL for that destination:
 
 ```sh
-pg_restore --dbname="$INFRABUF_RESTORE_DBURL" --exit-on-error infrabuf.dump
+pg_restore --dbname="$IBF_RESTORE_DBURL" --exit-on-error ibf.dump
 ```
 
 3. Start the matching application build against the restored database before considering an upgrade.

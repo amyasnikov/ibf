@@ -3,7 +3,7 @@ package db
 import (
 	"context"
 
-	"github.com/amyasnikov/infrabuf/internal/domain/meta"
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 func deletePreviewEntity(
