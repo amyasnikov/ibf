@@ -259,6 +259,11 @@ DELETE /api/teams/:id/members                  # delete existing user(s) from a 
 Top-level, owned by a Team. List is public.
 Create and update payloads use `team` for the owning team ID.
 Creation by non-superusers requires the owning team to have `allow_create_infra=true`. Superusers bypass this setting.
+The `type` field accepts `terraform` or `opentofu` and cannot be changed after creation. PATCH may omit it or
+submit the existing value; attempting to change it returns a field-level `validation` error and persists none of the
+requested changes. The `executable` remains editable and must be a normalized absolute POSIX path, such as
+`/usr/bin/terraform` or `/usr/bin/tofu`. Every worker must provide a Terraform-compatible CLI at that path with
+JSON version output (`version -json`). All OpenTofu releases support this interface.
 
 ```
 GET    /api/infras                             # list all infras

@@ -142,6 +142,9 @@ func (s *InfraService) Update(
 }
 
 func updateInfra(ctx context.Context, uow InfraUoW, i *domaininfra.Infra, request InfraUpdateRequest) error {
+	if request.Type != nil && domaininfra.InfraType(*request.Type) != i.Type {
+		return meta.NewEntityValErrorField("Infra", "type", "cannot be changed after creation")
+	}
 	changes := []repository.InfraField{}
 	if request.TeamID != nil && *request.TeamID != i.Team.ID {
 		uteam, err := uow.TeamRepo().GetByID(ctx, *request.TeamID)
@@ -162,10 +165,6 @@ func updateInfra(ctx context.Context, uow InfraUoW, i *domaininfra.Infra, reques
 	if request.Executable != nil && *request.Executable != i.Executable {
 		i.Executable = *request.Executable
 		changes = append(changes, repository.InfraFieldExecutable)
-	}
-	if request.Type != nil && domaininfra.InfraType(*request.Type) != i.Type {
-		i.Type = domaininfra.InfraType(*request.Type)
-		changes = append(changes, repository.InfraFieldType)
 	}
 	if request.DedupLength != nil && *request.DedupLength != i.DedupLength {
 		i.DedupLength = *request.DedupLength

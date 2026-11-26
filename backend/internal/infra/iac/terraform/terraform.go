@@ -1,3 +1,4 @@
+// Package terraform executes Terraform-compatible CLIs, including Terraform and OpenTofu.
 package terraform
 
 import (
@@ -25,7 +26,7 @@ const terraformPluginCacheEnv = "TF_PLUGIN_CACHE_DIR"
 // FileMaterializer writes a data-source path to disk and returns its absolute directory.
 type FileMaterializer func(ctx context.Context, source datasource.GenericDataSource, dsPath string) (string, error)
 
-// TerraformAdapter runs Terraform CLI operations.
+// TerraformAdapter runs operations with a Terraform-compatible CLI.
 type TerraformAdapter struct {
 	terraformPath   string
 	envVars         map[string]string
@@ -44,6 +45,7 @@ func defaultTerraformEnvVars() map[string]string {
 	return envVars
 }
 
+// NewTerraformAdapter creates an adapter for a Terraform-compatible CLI.
 func NewTerraformAdapter(
 	terraformPath string,
 	envVars map[string]string,

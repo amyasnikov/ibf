@@ -17,15 +17,19 @@ infrastructures; a superuser can manage this setting. Membership in the owning t
 | --- | --- |
 | Name | Display name, 1–255 characters. |
 | Description | Optional explanation of the infrastructure's purpose. |
-| Type | `terraform`, the currently supported integration. |
-| Executable | Normalized absolute POSIX path, such as `/usr/bin/terraform`. |
+| Type | `terraform` for Terraform or `opentofu` for OpenTofu. |
+| Executable | Normalized absolute POSIX path, such as `/usr/bin/terraform` or `/usr/bin/tofu`. |
 | Deduplicator length | Scope deduplicators must have exactly this many characters; allowed length is 1–5. |
 
 See [deduplicators]({{< relref "/guide/advanced/deduplicators.md" >}}) for how modules avoid resource-name collisions.
 
 The executable must exist and be executable on every worker that handles this infrastructure. A relative name such as
 `terraform`, a path containing backslashes, or an unnormalized path such as `/usr/bin/../bin/terraform` is rejected.
-Saving the infrastructure does not install or run the executable; a later job can still fail if it is unavailable.
+The CLI must support JSON version output through `version -json`; all OpenTofu releases support it. Saving the
+infrastructure does not install or run the executable; a later job can still fail if it is unavailable.
+
+The type cannot be changed after creation because existing scope state belongs to that execution type. Create a
+separate infrastructure to use the other CLI. The executable path and other non-type settings remain editable.
 
 ## Prepare it for use
 

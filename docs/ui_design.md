@@ -520,7 +520,7 @@ Filters:
 
 - Search `q`
 - `name`
-- `type`
+- `type`, with Terraform and OpenTofu options
 - `mine`, checked by default; uncheck it to include every visible infra
 
 Create Infra:
@@ -533,9 +533,13 @@ Required create fields:
 - Team
 - Name
 - Description
-- Type, currently `terraform`
+- Type: `terraform` or `opentofu`
 - Executable, absolute POSIX path
 - Dedup length, 1 to 5
+
+The executable defaults to `/usr/bin/terraform` for Terraform and `/usr/bin/tofu` for OpenTofu. Changing the type
+updates the executable only when it still contains the previous type's default; a custom path is preserved. Infra
+settings do not offer a type editor, but the executable and other non-type fields remain editable.
 
 ### Infra Overview
 

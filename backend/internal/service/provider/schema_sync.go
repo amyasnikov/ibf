@@ -50,8 +50,8 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 		if err != nil {
 			return err
 		}
-		if infra.Obj.Type != domaininfra.InfraTypeTerraform {
-			return fmt.Errorf("only terraform is supported for provider type schema sync")
+		if infra.Obj.Type != domaininfra.InfraTypeTerraform && infra.Obj.Type != domaininfra.InfraTypeOpenTofu {
+			return fmt.Errorf("only terraform and opentofu are supported for provider type schema sync")
 		}
 		if err := s.withAdapter(infra.Obj, func(adapter portsiac.IaCAdapter) error {
 			return adapter.FillProviderSchema(ctx, &item.Obj)

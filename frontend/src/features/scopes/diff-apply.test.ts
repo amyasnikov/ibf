@@ -60,6 +60,24 @@ describe('diff and apply workflow', () => {
     ]);
   });
 
+  it('highlights OpenTofu plans while preserving the exact text', () => {
+    const text = [
+      'OpenTofu will perform the following actions:',
+      '  + resource "test" "new" {',
+      '      ~ size = "small" -> "large"',
+      'Plan: 1 to add, 1 to change, 0 to destroy.',
+      '',
+    ].join('\n');
+    const tokens = diffTokens('tf-plan', text);
+
+    expect(tokens.map((token) => token.text).join('')).toBe(text);
+    expect(tokens).toContainEqual({ text: '1 to add', tone: 'create' });
+    expect(tokens).toContainEqual({ text: '1 to change', tone: 'update' });
+    expect(tokens).toContainEqual({ text: '0 to destroy', tone: 'delete' });
+    expect(tokens).toContainEqual({ text: '"large"', tone: 'create' });
+    expect(tokens).toContainEqual({ text: '"small"', tone: 'delete' });
+  });
+
   it('leaves missing and unsupported formats as raw text', () => {
     const text = '  + resource "test" "new" {}\n';
 

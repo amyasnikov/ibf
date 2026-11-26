@@ -70,6 +70,11 @@ func TestInfraValidate(t *testing.T) {
 			wantErrText: "",
 		},
 		{
+			name:        "valid opentofu infra",
+			opts:        []infraOption{withType(InfraTypeOpenTofu)},
+			wantErrText: "",
+		},
+		{
 			name:        "empty name",
 			opts:        []infraOption{withName("")},
 			wantErrText: "field is required",
@@ -92,7 +97,7 @@ func TestInfraValidate(t *testing.T) {
 		{
 			name:        "unsupported infra type",
 			opts:        []infraOption{withType("unknown")},
-			wantErrText: "only terraform is supported",
+			wantErrText: "only terraform and opentofu are supported",
 		},
 		{
 			name:        "empty executable",

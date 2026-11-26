@@ -563,65 +563,70 @@ func newSchemaSyncService(
 func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 	t.Parallel()
 
-	ctx := providerSchemaSyncContext()
-	now := time.Now().UTC()
-	var updatedPT domainprovider.ProviderType
-	var updatedPTFields []repository.ProviderTypeField
-	var clearedEntityID, clearedJobID int64
-	svc := newSchemaSyncService(
-		fakeProviderTypeRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
-				return meta.NewMeta(domainprovider.ProviderType{
-					ID:              id,
-					Name:            "aws",
-					Link:            "hashicorp/aws",
-					Version:         "1.2.3",
-					SecretOverrides: []string{"/secret_key"},
-					LockedByJob:     meta.Link{ID: providerSchemaSyncJobID},
-				}, now, now,
-					meta.RelatedField{FieldName: "Infra", ID: 3},
-				), nil
-			},
-			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
-				updatedPT = pt
-				updatedPTFields = fields
-				return nil
-			},
-			clearLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) (bool, error) {
-				clearedEntityID = entityID
-				clearedJobID = jobID
-				return true, nil
-			},
-		},
-		fakeInfraRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
-				return meta.NewMeta(domaininfra.Infra{
-					ID:   id,
-					Name: "core",
-					Type: domaininfra.InfraTypeTerraform,
-				}, now, now), nil
-			},
-		},
-		fakeTerraformProviderSchemaFiller{
-			fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
-				pt.Schema = domainprovider.ProviderSchema{Provider: []byte(`{"filled":true}`)}
-				return nil
-			},
-		},
-	)
-	logger := &fakeLogger{}
+	for _, infraType := range []domaininfra.InfraType{
+		domaininfra.InfraTypeTerraform,
+		domaininfra.InfraTypeOpenTofu,
+	} {
+		t.Run(string(infraType), func(t *testing.T) {
+			ctx := providerSchemaSyncContext()
+			now := time.Now().UTC()
+			var updatedPT domainprovider.ProviderType
+			var updatedPTFields []repository.ProviderTypeField
+			var clearedEntityID, clearedJobID int64
+			svc := newSchemaSyncService(
+				fakeProviderTypeRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+						return meta.NewMeta(domainprovider.ProviderType{
+							ID:              id,
+							Name:            "aws",
+							Link:            "hashicorp/aws",
+							Version:         "1.2.3",
+							SecretOverrides: []string{"/secret_key"},
+							LockedByJob:     meta.Link{ID: providerSchemaSyncJobID},
+						}, now, now,
+							meta.RelatedField{FieldName: "Infra", ID: 3},
+						), nil
+					},
+					updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
+						updatedPT = pt
+						updatedPTFields = fields
+						return nil
+					},
+					clearLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) (bool, error) {
+						clearedEntityID = entityID
+						clearedJobID = jobID
+						return true, nil
+					},
+				},
+				fakeInfraRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+						return meta.NewMeta(domaininfra.Infra{
+							ID: id, Name: "core", Type: infraType,
+						}, now, now), nil
+					},
+				},
+				fakeTerraformProviderSchemaFiller{
+					fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
+						pt.Schema = domainprovider.ProviderSchema{Provider: []byte(`{"filled":true}`)}
+						return nil
+					},
+				},
+			)
+			logger := &fakeLogger{}
 
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
-	assert.NoError(t, err)
-	assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
-	assert.Equal(t, []string{"/secret_key"}, updatedPT.SecretOverrides)
-	assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldSchema}, updatedPTFields)
-	assert.Equal(t, int64(5), clearedEntityID)
-	assert.Equal(t, providerSchemaSyncJobID, clearedJobID)
-	assert.Empty(t, logger.errors)
+			err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+			assert.NoError(t, err)
+			assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
+			assert.Equal(t, []string{"/secret_key"}, updatedPT.SecretOverrides)
+			assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldSchema}, updatedPTFields)
+			assert.Equal(t, int64(5), clearedEntityID)
+			assert.Equal(t, providerSchemaSyncJobID, clearedJobID)
+			assert.Empty(t, logger.errors)
+		})
+	}
 }
 
-func TestProviderTypeSchemaSyncService_RejectsNonTerraformInfra(t *testing.T) {
+func TestProviderTypeSchemaSyncService_RejectsUnsupportedInfra(t *testing.T) {
 	t.Parallel()
 
 	ctx := providerSchemaSyncContext()
@@ -654,7 +659,7 @@ func TestProviderTypeSchemaSyncService_RejectsNonTerraformInfra(t *testing.T) {
 	logger := &fakeLogger{}
 
 	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
-	assert.ErrorContains(t, err, "only terraform is supported")
+	assert.ErrorContains(t, err, "only terraform and opentofu are supported")
 	assert.True(t, cleared, "lock must still be released")
 }
 

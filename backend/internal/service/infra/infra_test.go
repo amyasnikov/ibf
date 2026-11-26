@@ -317,6 +317,81 @@ func TestInfraService_UpdateKeepsCurrentTeamWhenOmitted(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestInfraService_UpdateOpenTofuExecutable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	sameType := string(domaininfra.InfraTypeOpenTofu)
+	newExecutable := "/opt/bin/tofu"
+	var updated domaininfra.Infra
+	var updatedFields []repository.InfraField
+	repo := fakeInfraRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+			return meta.NewMeta(domaininfra.Infra{
+				ID: id, Name: "core", Executable: "/usr/bin/tofu",
+				Type: domaininfra.InfraTypeOpenTofu, DedupLength: 3, Team: meta.Link{ID: 1},
+			}, now, now), nil
+		},
+		updateFunc: func(ctx context.Context, i domaininfra.Infra, fields ...repository.InfraField) error {
+			updated = i
+			updatedFields = fields
+			return nil
+		},
+	}
+	uow := fakeInfraUoW{infraRepo: repo}
+	svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
+
+	err := svc.Update(ctx, infraSuperuserCaller, 1, InfraUpdateRequest{
+		Type: &sameType, Executable: &newExecutable,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, domaininfra.InfraTypeOpenTofu, updated.Type)
+	assert.Equal(t, newExecutable, updated.Executable)
+	assert.Equal(t, []repository.InfraField{repository.InfraFieldExecutable}, updatedFields)
+}
+
+func TestInfraService_UpdateRejectsTypeChange(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		from domaininfra.InfraType
+		to   domaininfra.InfraType
+	}{
+		{name: "terraform to opentofu", from: domaininfra.InfraTypeTerraform, to: domaininfra.InfraTypeOpenTofu},
+		{name: "opentofu to terraform", from: domaininfra.InfraTypeOpenTofu, to: domaininfra.InfraTypeTerraform},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Now().UTC()
+			newName := "must-not-persist"
+			newType := string(tc.to)
+			updateCalled := false
+			repo := fakeInfraRepo{
+				getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
+					return meta.NewMeta(domaininfra.Infra{
+						ID: id, Name: "core", Executable: "/usr/bin/terraform",
+						Type: tc.from, DedupLength: 3, Team: meta.Link{ID: 1},
+					}, now, now), nil
+				},
+				updateFunc: func(context.Context, domaininfra.Infra, ...repository.InfraField) error {
+					updateCalled = true
+					return nil
+				},
+			}
+			uow := fakeInfraUoW{infraRepo: repo}
+			svc := NewInfraService(fakeWithInfraUoW(uow, nil), fakeWithInfraUoW(uow, nil), authz.NewAuthorizer(false))
+
+			err := svc.Update(context.Background(), infraSuperuserCaller, 1, InfraUpdateRequest{
+				Name: &newName, Type: &newType,
+			})
+			meta.AssertValidationErrorContains(t, err, "type", "cannot be changed after creation")
+			assert.IsType(t, meta.EntityValidationError{}, err)
+			assert.False(t, updateCalled)
+		})
+	}
+}
+
 func TestInfraService_Delete(t *testing.T) {
 	t.Parallel()
 

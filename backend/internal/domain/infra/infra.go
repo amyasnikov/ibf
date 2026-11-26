@@ -11,6 +11,7 @@ type InfraType string
 
 const (
 	InfraTypeTerraform InfraType = "terraform"
+	InfraTypeOpenTofu  InfraType = "opentofu"
 )
 
 type Infra struct {
@@ -57,8 +58,8 @@ func (i *Infra) Validate() error {
 	errs := meta.NewEntityValidationError("Infra")
 	errs.AddError(meta.ValidateFieldLength("name", i.Name, 1, 255))
 	errs.AddError(i.validateExecutable())
-	if i.Type != InfraTypeTerraform {
-		errs.AddError(meta.NewFieldError("type", "only terraform is supported"))
+	if i.Type != InfraTypeTerraform && i.Type != InfraTypeOpenTofu {
+		errs.AddError(meta.NewFieldError("type", "only terraform and opentofu are supported"))
 	}
 	errs.AddError(i.validateDedupLength())
 	return errs.Err()
