@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	mapset "github.com/deckarep/golang-set/v2"
+	"github.com/hashicorp/terraform-exec/tfexec"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,12 +25,55 @@ import (
 	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
 )
 
-func TestFillProviderSchema_TLS(t *testing.T) {
-	tfPath, err := exec.LookPath("terraform")
+func TestTerraformExecVersionWithOpenTofu(t *testing.T) {
+	tofuPath, err := exec.LookPath("tofu")
 	if err != nil {
-		t.Skip("terraform binary not found in PATH")
+		t.Skip("tofu binary not found in PATH")
 	}
 
+	tofu, err := tfexec.NewTerraform(t.TempDir(), tofuPath)
+	require.NoError(t, err)
+	version, _, err := tofu.Version(context.Background(), false)
+	require.NoError(t, err)
+	assert.NotNil(t, version)
+}
+
+func TestTerraformAdapterDiffWithOpenTofu(t *testing.T) {
+	tofuPath, err := exec.LookPath("tofu")
+	if err != nil {
+		t.Skip("tofu binary not found in PATH")
+	}
+
+	moduleRoot := t.TempDir()
+	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
+	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+	adapter, err := tf.NewTerraformAdapter(
+		tofuPath,
+		nil,
+		recordingFileMaterializer(t, moduleSource, moduleRoot, map[string]int{}),
+	)
+	require.NoError(t, err)
+	scope := fullScopeWithSimpleBlocks(
+		moduleSource,
+		terraformProvider(10, "main-provider", builtinProviderType()),
+		[]namedValue{{name: "simple"}},
+		nil,
+	)
+
+	diff, err := adapter.GetDiff(context.Background(), &scope, nil)
+	require.NoError(t, err)
+	assert.True(t, diff.HasDiff)
+	assert.Contains(t, diff.Text, "OpenTofu will perform the following actions")
+	assert.Contains(t, diff.Text, "Plan: 1 to add")
+}
+
+func TestFillProviderSchema_TLS(t *testing.T) {
+	forEachTerraformCompatibleExecutable(t, func(t *testing.T, _ dominfra.InfraType, tfPath string) {
+		testFillProviderSchemaTLS(t, tfPath)
+	})
+}
+
+func testFillProviderSchemaTLS(t *testing.T, tfPath string) {
 	cacheDir, err := os.MkdirTemp("", "ibf-tf-cache-*")
 	require.NoError(t, err)
 	defer os.RemoveAll(cacheDir)
@@ -77,28 +121,29 @@ func TestFillProviderSchema_TLS(t *testing.T) {
 }
 
 func TestIaCAdapterFactoryCreatesTerraformAdapter(t *testing.T) {
-	tfPath := requireTerraform(t)
-	expected := errors.New("write down failed")
-	moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
-	factory := tf.NewIaCAdapterFactory(
-		func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
-			assert.Equal(t, moduleSource, source)
-			assert.Equal(t, "network", dsPath)
-			return "", expected
-		},
-	)
-	scope := scopeWithModule(moduleSource)
+	forEachTerraformCompatibleExecutable(t, func(t *testing.T, infraType dominfra.InfraType, tfPath string) {
+		expected := errors.New("write down failed")
+		moduleSource := datasource.GenericDataSource{ID: 1, Name: "modules"}
+		factory := tf.NewIaCAdapterFactory(
+			func(_ context.Context, source datasource.GenericDataSource, dsPath string) (string, error) {
+				assert.Equal(t, moduleSource, source)
+				assert.Equal(t, "network", dsPath)
+				return "", expected
+			},
+		)
+		scope := scopeWithModule(moduleSource)
 
-	err := factory.WithAdapter(
-		dominfra.Infra{Type: dominfra.InfraTypeTerraform, Executable: tfPath},
-		func(adapter portsiac.IaCAdapter) error {
-			_, err := adapter.GetDiff(context.Background(), &scope, nil)
-			return err
-		},
-	)
+		err := factory.WithAdapter(
+			dominfra.Infra{Type: infraType, Executable: tfPath},
+			func(adapter portsiac.IaCAdapter) error {
+				_, err := adapter.GetDiff(context.Background(), &scope, nil)
+				return err
+			},
+		)
 
-	assert.ErrorIs(t, err, expected)
-	assert.Empty(t, scope.State)
+		assert.ErrorIs(t, err, expected)
+		assert.Empty(t, scope.State)
+	})
 }
 
 func TestIaCAdapterFactoryRejectsUnsupportedInfra(t *testing.T) {
@@ -118,7 +163,12 @@ func TestIaCAdapterFactoryRejectsUnsupportedInfra(t *testing.T) {
 }
 
 func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
-	tfPath := requireTerraform(t)
+	forEachTerraformCompatibleExecutable(t, func(t *testing.T, _ dominfra.InfraType, tfPath string) {
+		testTerraformAdapterApplyAndDiffBuiltinProvider(t, tfPath)
+	})
+}
+
+func testTerraformAdapterApplyAndDiffBuiltinProvider(t *testing.T, tfPath string) {
 	moduleRoot := t.TempDir()
 	writeAliasedTerraformDataModule(t, filepath.Join(moduleRoot, "aliased"))
 	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
@@ -245,7 +295,12 @@ func TestTerraformAdapterApplyAndDiff_BuiltinProvider(t *testing.T) {
 }
 
 func TestTerraformAdapterImportContinuesAfterFailure(t *testing.T) {
-	tfPath := requireTerraform(t)
+	forEachTerraformCompatibleExecutable(t, func(t *testing.T, _ dominfra.InfraType, tfPath string) {
+		testTerraformAdapterImportContinuesAfterFailure(t, tfPath)
+	})
+}
+
+func testTerraformAdapterImportContinuesAfterFailure(t *testing.T, tfPath string) {
 	moduleRoot := t.TempDir()
 	writeSimpleTerraformDataModule(t, filepath.Join(moduleRoot, "simple"))
 
@@ -449,7 +504,12 @@ func TestTerraformAdapterTargetedApplyDoesNotChangeUnselectedBlocks(t *testing.T
 }
 
 func TestTerraformAdapterApplyVerifiedReturnsBlockOutputs(t *testing.T) {
-	tfPath := requireTerraform(t)
+	forEachTerraformCompatibleExecutable(t, func(t *testing.T, _ dominfra.InfraType, tfPath string) {
+		testTerraformAdapterApplyVerifiedReturnsBlockOutputs(t, tfPath)
+	})
+}
+
+func testTerraformAdapterApplyVerifiedReturnsBlockOutputs(t *testing.T, tfPath string) {
 	moduleRoot := t.TempDir()
 	writeOutputsTerraformModule(t, filepath.Join(moduleRoot, "first"))
 	writeOutputsTerraformModule(t, filepath.Join(moduleRoot, "second"))
@@ -552,6 +612,29 @@ func requireTerraform(t *testing.T) string {
 		t.Skip("terraform binary not found in PATH")
 	}
 	return tfPath
+}
+
+func forEachTerraformCompatibleExecutable(
+	t *testing.T,
+	testFn func(t *testing.T, infraType dominfra.InfraType, executable string),
+) {
+	t.Helper()
+	for _, tc := range []struct {
+		name      string
+		binary    string
+		infraType dominfra.InfraType
+	}{
+		{name: "terraform", binary: "terraform", infraType: dominfra.InfraTypeTerraform},
+		{name: "opentofu", binary: "tofu", infraType: dominfra.InfraTypeOpenTofu},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			executable, err := exec.LookPath(tc.binary)
+			if err != nil {
+				t.Skipf("%s binary not found in PATH", tc.binary)
+			}
+			testFn(t, tc.infraType, executable)
+		})
+	}
 }
 
 func builtinProviderType() provider.ProviderType {

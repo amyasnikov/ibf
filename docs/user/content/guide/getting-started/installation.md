@@ -8,7 +8,10 @@ weight: 1
 InfraBuffet has two external dependencies:
 
 1. PostgreSQL 17+
-2. Terraform (any version). Install the `terraform` binary on the same machine as the InfraBuffet worker.
+2. Terraform or OpenTofu. Install the `terraform` or `tofu` binary on the same machine as the InfraBuffet worker.
+
+The worker requires a Terraform-compatible CLI that supports JSON version output through `version -json`. All
+OpenTofu releases provide this interface. Configure the binary's absolute path when creating an infrastructure.
 
 Download the `ibf` binary for your platform from
 the [GitHub releases page](https://github.com/amyasnikov/ibf/releases/latest)

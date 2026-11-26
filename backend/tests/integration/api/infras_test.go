@@ -220,6 +220,86 @@ func (s *InfraAPISuite) TestCreateInfraUnsupportedType() {
 	s.assertError(resp, "validation")
 }
 
+func (s *InfraAPISuite) TestOpenTofuInfraLifecycleAndFilter() {
+	body := infraCreateRequest{
+		TeamID:      s.teamID,
+		Name:        "core-tofu",
+		Description: "OpenTofu infra",
+		Executable:  "/usr/bin/tofu",
+		Type:        "opentofu",
+		DedupLength: 3,
+	}
+	resp := s.http.postJSON("/api/infras", body)
+	defer resp.Body.Close()
+	s.Equal(http.StatusCreated, resp.StatusCode)
+
+	var created infraCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	got := s.fetchInfra(created.ID)
+	s.Equal("opentofu", got.Type)
+	s.Equal("/usr/bin/tofu", got.Executable)
+
+	filtered := s.fetchInfrasQuery(url.Values{"type": {"opentofu"}, "page": {"1"}, "size": {"10"}})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal("core-tofu", filtered.Items[0].Name)
+	s.Equal("opentofu", filtered.Items[0].Type)
+
+	newName := "core-tofu-updated"
+	newExecutable := "/opt/bin/tofu"
+	updateResp := s.http.patchJSON(fmt.Sprintf("/api/infras/%d", created.ID), infraUpdateRequest{
+		Name: &newName, Executable: &newExecutable,
+	})
+	defer updateResp.Body.Close()
+	s.Equal(http.StatusOK, updateResp.StatusCode)
+
+	updated := s.fetchInfra(created.ID)
+	s.Equal(newName, updated.Name)
+	s.Equal(newExecutable, updated.Executable)
+	s.Equal("opentofu", updated.Type)
+}
+
+func (s *InfraAPISuite) TestUpdateInfraRejectsTypeChange() {
+	for _, tc := range []struct {
+		name     string
+		from     domaininfra.InfraType
+		fromPath string
+		to       domaininfra.InfraType
+	}{
+		{
+			name: "terraform to opentofu", from: domaininfra.InfraTypeTerraform,
+			fromPath: "/usr/bin/terraform", to: domaininfra.InfraTypeOpenTofu,
+		},
+		{
+			name: "opentofu to terraform", from: domaininfra.InfraTypeOpenTofu,
+			fromPath: "/usr/bin/tofu", to: domaininfra.InfraTypeTerraform,
+		},
+	} {
+		s.Run(tc.name, func() {
+			id := s.createInfraForTeamWithType(
+				context.Background(), s.teamID, "immutable-"+string(tc.from), "Immutable infra", tc.from, tc.fromPath,
+			)
+			before := s.fetchInfra(id)
+			newName := "must-not-persist"
+			newType := string(tc.to)
+			resp := s.http.patchJSON(fmt.Sprintf("/api/infras/%d", id), infraUpdateRequest{
+				Name: &newName, Type: &newType,
+			})
+			defer resp.Body.Close()
+			s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+
+			var errResp errorResponse
+			s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+			s.Equal("validation", errResp.Category)
+			s.Require().Len(errResp.Extra.FieldErrors, 1)
+			s.Equal("type", errResp.Extra.FieldErrors[0].FieldName)
+
+			after := s.fetchInfra(id)
+			s.Equal(before, after)
+		})
+	}
+}
+
 func (s *InfraAPISuite) TestDeleteInfraValidationFailed() {
 	resp := s.http.delete("/api/infras/0")
 	defer resp.Body.Close()
@@ -469,6 +549,19 @@ func (s *InfraAPISuite) createInfraForTeam(
 	name string,
 	description string,
 ) int64 {
+	return s.createInfraForTeamWithType(
+		ctx, teamID, name, description, domaininfra.InfraTypeTerraform, "/usr/bin/terraform",
+	)
+}
+
+func (s *InfraAPISuite) createInfraForTeamWithType(
+	ctx context.Context,
+	teamID int64,
+	name string,
+	description string,
+	infraType domaininfra.InfraType,
+	executable string,
+) int64 {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
@@ -478,8 +571,8 @@ func (s *InfraAPISuite) createInfraForTeam(
 		Team:        meta.Link{ID: teamID},
 		Name:        name,
 		Description: description,
-		Executable:  "/usr/bin/terraform",
-		Type:        domaininfra.InfraTypeTerraform,
+		Executable:  executable,
+		Type:        infraType,
 		DedupLength: 3,
 	})
 	s.Require().NoError(err)

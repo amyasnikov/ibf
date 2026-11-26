@@ -168,6 +168,7 @@ export function InfraListPage() {
               >
                 <option value="">All types</option>
                 <option value="terraform">Terraform</option>
+                <option value="opentofu">OpenTofu</option>
               </select>
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
@@ -223,7 +224,19 @@ export function InfraListPage() {
   );
 }
 
+const INFRA_EXECUTABLE_DEFAULTS = {
+  terraform: '/usr/bin/terraform',
+  opentofu: '/usr/bin/tofu',
+} as const;
+
+type SupportedInfraType = keyof typeof INFRA_EXECUTABLE_DEFAULTS;
+
 function InfraFields({ teamPicker }: { teamPicker: EntityPickerProps }) {
+  const [infraType, setInfraType] = useState<SupportedInfraType>('terraform');
+  const [executable, setExecutable] = useState<string>(
+    INFRA_EXECUTABLE_DEFAULTS.terraform,
+  );
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <label htmlFor="infra-owner-team">
@@ -255,8 +268,22 @@ function InfraFields({ teamPicker }: { teamPicker: EntityPickerProps }) {
           Type
           <RequiredMark />
         </span>
-        <select className="icn-input" defaultValue="terraform" name="type">
+        <select
+          className="icn-input"
+          name="type"
+          onChange={(event) => {
+            const nextType = event.currentTarget.value as SupportedInfraType;
+            setExecutable((current) =>
+              current === INFRA_EXECUTABLE_DEFAULTS[infraType]
+                ? INFRA_EXECUTABLE_DEFAULTS[nextType]
+                : current,
+            );
+            setInfraType(nextType);
+          }}
+          value={infraType}
+        >
           <option value="terraform">Terraform</option>
+          <option value="opentofu">OpenTofu</option>
         </select>
       </label>
       <label>
@@ -266,9 +293,10 @@ function InfraFields({ teamPicker }: { teamPicker: EntityPickerProps }) {
         </span>
         <input
           className="icn-input font-mono"
-          defaultValue="/usr/bin/terraform"
           name="executable"
+          onChange={(event) => setExecutable(event.currentTarget.value)}
           required
+          value={executable}
         />
       </label>
       <InfraDeduplicationFields />

@@ -9,7 +9,7 @@ bookCollapseSection: true
 Infrastructure owners turn Terraform modules into forms that other teams can use. Prepare the shared objects first,
 then grant a scope to a consumer team. Owners can also provision and apply blocks themselves.
 
-1. [Create an infrastructure](infrastructures/) and choose the worker's Terraform executable.
+1. [Create an infrastructure](infrastructures/) and choose the worker's Terraform or OpenTofu executable.
 2. [Prepare a data source](data-sources/) containing modules and, optionally, JavaScript validators.
 3. [Configure provider types and providers](providers/) for the services the modules manage.
 4. [Create scopes](scopes/) to separate Terraform state and grant access.

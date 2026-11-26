@@ -13,15 +13,17 @@ type IaCAdapterFactory struct {
 }
 
 func NewIaCAdapterFactory(fileMaterializer FileMaterializer) *IaCAdapterFactory {
+	newAdapter := func(
+		infra domaininfra.Infra,
+		materializePath FileMaterializer,
+	) (portsiac.IaCAdapter, error) {
+		return NewTerraformAdapter(infra.Executable, nil, materializePath)
+	}
 	return &IaCAdapterFactory{
 		fileMaterializer: fileMaterializer,
 		adapterMap: map[domaininfra.InfraType]func(domaininfra.Infra, FileMaterializer) (portsiac.IaCAdapter, error){
-			domaininfra.InfraTypeTerraform: func(
-				infra domaininfra.Infra,
-				materializePath FileMaterializer,
-			) (portsiac.IaCAdapter, error) {
-				return NewTerraformAdapter(infra.Executable, nil, materializePath)
-			},
+			domaininfra.InfraTypeTerraform: newAdapter,
+			domaininfra.InfraTypeOpenTofu:  newAdapter,
 		},
 	}
 }
