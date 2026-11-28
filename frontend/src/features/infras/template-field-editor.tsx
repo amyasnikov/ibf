@@ -970,7 +970,7 @@ function BlockOptions({
           className="icn-input font-mono"
           onChange={(event) => onPatch({ block_accessor: event.target.value })}
           pattern="[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*"
-          placeholder="output.name"
+          placeholder="name"
           required
           value={field.block_accessor ?? ''}
         />
