@@ -422,7 +422,8 @@ Generated field controls:
 - `object`: a nested fieldset with generated controls for its scalar subfields.
 - `array`: ordered repeatable items with add, remove, and move controls; object
   items use a nested fieldset.
-- `internal`: visible but UI-locked for MVP.
+- `internal`: omitted when creating a block. Existing blocks show internal values
+  in a collapsed, read-only section below all configurable fields.
 - `context`: no control and omitted from block forms, because InfraBuffet supplies
   its value to the module.
 
@@ -661,8 +662,9 @@ Visual form editing:
   the type sets the name to `ctx`; users can change it.
 - Relation options use provider types and block templates from the same
   infra. A template cannot select itself as a block relation.
-- Internal fields remain visible in this editor and read-only template details,
-  but are locked in generated block forms.
+- Internal fields remain visible in this editor and read-only template details.
+  Generated block forms omit them during creation and place them in a collapsed,
+  read-only section when viewing or editing an existing block.
 - Context fields remain visible in this editor and read-only template details,
   but are omitted from generated block forms.
 - Object and array fields follow the generated-control behavior described in

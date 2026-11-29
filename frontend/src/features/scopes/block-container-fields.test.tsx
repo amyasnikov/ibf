@@ -710,6 +710,95 @@ describe('Block container fields', () => {
     );
   });
 
+  it('hides internal fields when creating a Block', async () => {
+    apiMocks.getTemplate.mockResolvedValue({
+      form_fields: [
+        { name: 'region', type: 'string', mode: 'required' },
+        { name: 'revision', type: 'string', mode: 'internal' },
+      ],
+    });
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    await renderScopeBlocks(job, { id: 3 });
+    act(() => {
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent?.includes('Add Block'))
+        ?.click();
+    });
+    setSelect('block-template-picker', '12');
+    await vi.waitFor(() =>
+      expect(document.getElementById('block-field-region')).not.toBeNull(),
+    );
+
+    expect(document.getElementById('block-field-revision')).toBeNull();
+    expect(document.getElementById('block-internal-fields')).toBeNull();
+  });
+
+  it('keeps internal fields collapsed when viewing and editing a Block', async () => {
+    apiMocks.getBlock.mockResolvedValue({
+      id: 9,
+      name: 'application',
+      block_template: { id: 12, name: 'Application' },
+      values: { region: 'eu-central-1', revision: 'v1' },
+    });
+    apiMocks.getTemplate.mockResolvedValue({
+      form_fields: [
+        { name: 'region', type: 'string', mode: 'required' },
+        { name: 'revision', type: 'string', mode: 'internal' },
+      ],
+    });
+    const job = {
+      isActive: false,
+      startDiff: vi.fn(),
+      startImportDiscovery: vi.fn(),
+    } as unknown as ScopeJobController;
+    await renderScopeBlocks(job, { id: 3 });
+    act(() => {
+      [...container.querySelectorAll<HTMLButtonElement>('tbody button')]
+        .find((button) => button.textContent === 'application')
+        ?.click();
+    });
+    await vi.waitFor(() =>
+      expect(document.getElementById('block-internal-fields')).not.toBeNull(),
+    );
+
+    const details = document.getElementById(
+      'block-internal-fields',
+    ) as HTMLDetailsElement;
+    const region = document.getElementById(
+      'block-field-region',
+    ) as HTMLInputElement;
+    const revision = document.getElementById(
+      'block-field-revision',
+    ) as HTMLInputElement;
+    expect(details.open).toBe(false);
+    expect(details.contains(region)).toBe(false);
+    expect(details.contains(revision)).toBe(true);
+    expect(region.disabled).toBe(true);
+    expect(revision.disabled).toBe(true);
+    expect(container.textContent).not.toContain('(locked)');
+
+    act(() => {
+      [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] button',
+        ),
+      ]
+        .find((button) => button.textContent?.trim() === 'Edit')
+        ?.click();
+    });
+    expect(details.open).toBe(false);
+    expect(region.disabled).toBe(false);
+    expect(revision.disabled).toBe(true);
+
+    act(() => details.querySelector<HTMLElement>('summary')!.click());
+    expect(details.open).toBe(true);
+    expect(revision.value).toBe('v1');
+  });
+
   it('omits context fields from the generated form and the saved values', async () => {
     apiMocks.getTemplate.mockResolvedValue({
       form_fields: [

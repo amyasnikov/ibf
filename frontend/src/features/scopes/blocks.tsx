@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
   Pencil,
   Plus,
   SlidersHorizontal,
@@ -783,6 +784,12 @@ function BlockFormDialog({
   const fields = (parsedFields ?? []).filter(
     (field) => field.type !== 'context',
   );
+  const configurableFields = fields.filter(
+    (field) => field.mode !== 'internal',
+  );
+  const internalFields = block
+    ? fields.filter((field) => field.mode === 'internal')
+    : [];
   const unsupportedTemplateSchema = Boolean(template.data && !parsedFields);
   const nextValues = blockValuesFor(fields, values, block !== undefined);
   const dirty =
@@ -828,6 +835,97 @@ function BlockFormDialog({
   const fieldsDisabled = readOnly || save.isPending;
   const nameError = getApiFieldError(save.error, 'name');
   const templateError = getApiFieldError(save.error, 'block_template');
+
+  function renderField(field: FormField) {
+    const internal = field.mode === 'internal';
+    const secretEdit =
+      block !== undefined && field.type === 'string' && field.secret === true;
+    const value =
+      secretEdit && values[field.name] === undefined
+        ? undefined
+        : blockFieldValue(field, values);
+    const secretDefined = block?.defined_secrets?.includes(
+      secretPath(field.name),
+    );
+    const schemaPath = `$.${field.name}`;
+    const getSchemaError = (path: string) =>
+      getApiFieldError(save.error, 'values', path);
+    const message = getSchemaError(schemaPath);
+    const fieldId = controlId(schemaPath);
+    const errorId = `${fieldId}-error`;
+    return (
+      <div key={field.name}>
+        <label
+          className={
+            internal
+              ? 'icn-label text-sm font-medium text-slate-600'
+              : 'icn-label text-base font-semibold text-slate-950'
+          }
+          htmlFor={fieldId}
+        >
+          {field.verbose_name || field.name}
+          {field.mode === 'required' ? <RequiredMark /> : null}
+          {field.type === 'string' && field.secret ? (
+            <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
+              Secret
+            </span>
+          ) : null}
+        </label>
+        {readOnly && field.secret ? (
+          <input
+            className="icn-input text-amber-800"
+            disabled
+            id={fieldId}
+            value={secretDefined ? 'Defined' : 'Not set'}
+          />
+        ) : (
+          <div>
+            <FieldControl
+              currentBlockId={block?.id}
+              disabled={internal || fieldsDisabled}
+              field={field}
+              getSchemaError={getSchemaError}
+              id={fieldId}
+              infraId={infraId}
+              invalid={Boolean(message)}
+              errorId={message ? errorId : undefined}
+              onChange={(next) =>
+                setValues((current) => ({
+                  ...current,
+                  [field.name]: next,
+                }))
+              }
+              onlyOwnerManaged={ownerManaged}
+              scopeId={scopeId}
+              schemaPath={schemaPath}
+              secretEdit={secretEdit}
+              secretDefined={secretDefined === true}
+              value={value}
+            />
+          </div>
+        )}
+        {secretEdit && field.mode === 'optional' && !internal ? (
+          <button
+            className="icn-button-secondary mt-2"
+            disabled={fieldsDisabled}
+            onClick={() =>
+              setValues((current) => ({
+                ...current,
+                [field.name]: value === null ? undefined : null,
+              }))
+            }
+            type="button"
+          >
+            {value === null ? 'Keep existing value' : 'Clear value'}
+          </button>
+        ) : null}
+        {field.description ? (
+          <p className="mt-1 text-xs text-slate-500">{field.description}</p>
+        ) : null}
+        <FormFieldError id={errorId} message={message} />
+      </div>
+    );
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -931,7 +1029,7 @@ function BlockFormDialog({
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           {save.error ? <FormErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
-          <label>
+          <label className="block">
             <span className="icn-label text-base font-semibold text-slate-950">
               Name
               <RequiredMark />
@@ -946,7 +1044,7 @@ function BlockFormDialog({
             />
             <FormFieldError id="block-name-error" message={nameError} />
           </label>
-          <label htmlFor="block-template-picker">
+          <label className="block" htmlFor="block-template-picker">
             <span className="icn-label text-base font-semibold text-slate-950">
               Block Template
               <RequiredMark />
@@ -1022,101 +1120,28 @@ function BlockFormDialog({
               cannot be safely edited with this version of InfraBuffet.
             </p>
           ) : null}
-          {fields.map((field) => {
-            const internal = field.mode === 'internal';
-            const secretEdit =
-              block !== undefined &&
-              field.type === 'string' &&
-              field.secret === true;
-            const value =
-              secretEdit && values[field.name] === undefined
-                ? undefined
-                : blockFieldValue(field, values);
-            const secretDefined = block?.defined_secrets?.includes(
-              secretPath(field.name),
-            );
-            const schemaPath = `$.${field.name}`;
-            const getSchemaError = (path: string) =>
-              getApiFieldError(save.error, 'values', path);
-            const message = getSchemaError(schemaPath);
-            const fieldId = controlId(schemaPath);
-            const errorId = `${fieldId}-error`;
-            return (
-              <div key={field.name}>
-                <label
-                  className="icn-label text-base font-semibold text-slate-950"
-                  htmlFor={fieldId}
-                >
-                  {field.verbose_name || field.name}
-                  {field.mode === 'required' ? <RequiredMark /> : null}
-                  {internal ? ' (locked)' : ''}
-                  {field.type === 'string' && field.secret ? (
-                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
-                      Secret
-                    </span>
-                  ) : null}
-                </label>
-                {readOnly && field.secret ? (
-                  <input
-                    className="icn-input text-amber-800"
-                    disabled
-                    id={fieldId}
-                    value={secretDefined ? 'Defined' : 'Not set'}
-                  />
-                ) : (
-                  <div>
-                    <FieldControl
-                      currentBlockId={block?.id}
-                      disabled={internal || fieldsDisabled}
-                      field={field}
-                      getSchemaError={getSchemaError}
-                      id={fieldId}
-                      infraId={infraId}
-                      invalid={Boolean(message)}
-                      errorId={message ? errorId : undefined}
-                      onChange={(next) =>
-                        setValues((current) => ({
-                          ...current,
-                          [field.name]: next,
-                        }))
-                      }
-                      onlyOwnerManaged={ownerManaged}
-                      scopeId={scopeId}
-                      schemaPath={schemaPath}
-                      secretEdit={secretEdit}
-                      secretDefined={secretDefined === true}
-                      value={value}
-                    />
-                  </div>
-                )}
-                {secretEdit && field.mode === 'optional' && !internal ? (
-                  <button
-                    className="icn-button-secondary mt-2"
-                    disabled={fieldsDisabled}
-                    onClick={() =>
-                      setValues((current) => ({
-                        ...current,
-                        [field.name]: value === null ? undefined : null,
-                      }))
-                    }
-                    type="button"
-                  >
-                    {value === null ? 'Keep existing value' : 'Clear value'}
-                  </button>
-                ) : null}
-                {field.description ? (
-                  <p className="mt-1 text-xs text-slate-500">
-                    {field.description}
-                  </p>
-                ) : null}
-                <FormFieldError id={errorId} message={message} />
-              </div>
-            );
-          })}
-          {template.data && parsedFields && fields.length === 0 ? (
+          {configurableFields.map(renderField)}
+          {template.data && parsedFields && configurableFields.length === 0 ? (
             <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-600">
               This template has no configurable fields.
             </p>
+          ) : null}
+          {internalFields.length > 0 ? (
+            <details className="group mt-6" id="block-internal-fields">
+              <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-700 [&::-webkit-details-marker]:hidden">
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 text-slate-500 transition group-open:rotate-180"
+                />
+                Internal fields
+              </summary>
+              <div className="space-y-4 border-t border-slate-200 px-3 py-4">
+                <p className="text-xs text-slate-500">
+                  Values managed by InfraBuffet, shown for reference.
+                </p>
+                {internalFields.map(renderField)}
+              </div>
+            </details>
           ) : null}
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
