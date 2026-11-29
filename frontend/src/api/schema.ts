@@ -1300,6 +1300,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Block ID */
+                    id?: number;
                     /** @description Page number */
                     page?: number;
                     /** @description Page size */
@@ -1374,6 +1376,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Block template ID */
+                    id?: number;
                     /** @description Page number */
                     page?: number;
                     /** @description Page size */
@@ -1515,6 +1519,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Provider ID */
+                    id?: number;
                     /** @description Page number */
                     page?: number;
                     /** @description Page size */
@@ -1611,6 +1617,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Provider type ID */
+                    id?: number;
                     /** @description Page number */
                     page?: number;
                     /** @description Page size */

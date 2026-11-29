@@ -1,8 +1,22 @@
 /** @vitest-environment jsdom */
 
+import {
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import {
   newBlockTemplateField,
@@ -13,23 +27,43 @@ import {
   TemplateFieldsView,
 } from './template-field-editor';
 
-vi.mock('./api', () => ({}));
+const apiMocks = vi.hoisted(() => ({
+  findBlockTemplateBrief: vi.fn(),
+  findProviderTypeBrief: vi.fn(),
+}));
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./api')>()),
+  ...apiMocks,
+}));
 
 let container: HTMLDivElement;
 let root: Root;
+
+beforeAll(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  notifyManager.setNotifyFunction((callback) => act(callback));
+});
+
+afterAll(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = false;
+  notifyManager.setNotifyFunction((callback) => callback());
+});
 
 beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.clearAllMocks();
 });
 
 function Harness({
@@ -156,7 +190,7 @@ describe('TemplateFieldEditor container fields', () => {
         },
       },
     ];
-    act(() => root.render(<TemplateFieldsView fields={fields} />));
+    act(() => root.render(<TemplateFieldsView fields={fields} infraId={1} />));
 
     expect(container.textContent).toContain('Object subfields');
     expect(container.textContent).toContain('Parameter 1');
@@ -170,6 +204,78 @@ describe('TemplateFieldEditor container fields', () => {
     expect(container.textContent).toContain('Minimum: 2');
     expect(container.textContent).toContain('Maximum: 6');
     expect(container.textContent).toContain('Values: Integers only');
+  });
+});
+
+describe('TemplateFieldEditor relation fields', () => {
+  beforeEach(() => {
+    apiMocks.findProviderTypeBrief.mockResolvedValue({ id: 5, name: 'AWS' });
+    apiMocks.findBlockTemplateBrief.mockResolvedValue({
+      id: 12,
+      name: 'Network',
+    });
+  });
+
+  const fields: BlockTemplateField[] = [
+    {
+      ...newBlockTemplateField('provider', { name: 'cloud' }),
+      provider_type: 5,
+    },
+    {
+      ...newBlockTemplateField('block', { name: 'network' }),
+      block_accessor: 'id',
+      block_template: 12,
+    },
+  ];
+
+  it('shows relation names instead of IDs in selected picker values', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Harness initial={fields} onChange={vi.fn()} />
+        </QueryClientProvider>,
+      );
+    });
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('AWS');
+      expect(container.textContent).toContain('Network');
+    });
+    expect(container.textContent).not.toContain('Provider type #5');
+    expect(container.textContent).not.toContain('Block template #12');
+    expect(apiMocks.findProviderTypeBrief).toHaveBeenCalledWith(
+      1,
+      5,
+      expect.any(AbortSignal),
+    );
+    expect(apiMocks.findBlockTemplateBrief).toHaveBeenCalledWith(
+      1,
+      12,
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('shows relation names instead of IDs in the read-only summary', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <TemplateFieldsView fields={fields} infraId={1} />
+        </QueryClientProvider>,
+      );
+    });
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('AWS (5)');
+      expect(container.textContent).toContain('Network (12)');
+    });
+    expect(container.textContent).not.toContain('#5');
+    expect(container.textContent).not.toContain('#12');
   });
 });
 
@@ -212,6 +318,7 @@ describe('TemplateFieldEditor number fields', () => {
     act(() =>
       root.render(
         <TemplateFieldsView
+          infraId={1}
           fields={[
             {
               ...newBlockTemplateField('number', { name: 'ratio' }),
@@ -372,6 +479,7 @@ describe('TemplateFieldEditor context fields', () => {
     act(() =>
       root.render(
         <TemplateFieldsView
+          infraId={1}
           fields={[newBlockTemplateField('context', { name: 'ctx' })]}
         />,
       ),

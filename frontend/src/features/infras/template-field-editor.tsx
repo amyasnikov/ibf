@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 
@@ -25,7 +26,12 @@ import {
   EntityPicker,
   toEntityPage,
 } from '../../components/entity-picker';
-import { listBlockTemplates, listProviderTypes } from './api';
+import {
+  findBlockTemplateBrief,
+  findProviderTypeBrief,
+  listBlockTemplates,
+  listProviderTypes,
+} from './api';
 import { RequiredMark } from './shared';
 
 const fieldTypes: { label: string; value: FieldType }[] = [
@@ -1003,7 +1009,38 @@ type RelationSelectProps = {
   value?: number;
 };
 
+function useRelationOption(
+  type: RelationSelectProps['type'],
+  infraId: number,
+  value: number | undefined,
+) {
+  return useQuery({
+    queryKey: ['infras', infraId, type, 'brief', value],
+    queryFn: ({ signal }) =>
+      type === 'provider-type'
+        ? findProviderTypeBrief(infraId, value!, signal)
+        : findBlockTemplateBrief(infraId, value!, signal),
+    enabled: value !== undefined && infraId > 0,
+    retry: false,
+  });
+}
+
+function relationName(
+  relation: ReturnType<typeof useRelationOption>,
+  value: number | undefined,
+  includeId = false,
+): string {
+  if (value === undefined) return '—';
+  const name = relation.data
+    ? (relation.data.name ?? 'Unnamed')
+    : relation.isPending
+      ? 'Loading…'
+      : 'Unavailable';
+  return includeId && relation.data ? `${name} (${value})` : name;
+}
+
 function RelationSelect(props: RelationSelectProps) {
+  const selected = useRelationOption(props.type, props.infraId, props.value);
   return (
     <label>
       <span className="icn-label">
@@ -1044,7 +1081,10 @@ function RelationSelect(props: RelationSelectProps) {
         required
         selectedOption={
           props.value
-            ? { value: props.value, label: `${props.label} #${props.value}` }
+            ? {
+                value: props.value,
+                label: relationName(selected, props.value),
+              }
             : undefined
         }
         value={props.value}
@@ -1053,7 +1093,7 @@ function RelationSelect(props: RelationSelectProps) {
   );
 }
 
-function fieldDetails(field: FormField): [string, string][] {
+function fieldDetails(field: FormField, relatedName = '—'): [string, string][] {
   const details: [string, string][] = [];
   if (field.type === 'string') {
     if (typeof field.default === 'string')
@@ -1070,11 +1110,11 @@ function fieldDetails(field: FormField): [string, string][] {
   } else if (field.type === 'boolean' && typeof field.default === 'boolean') {
     details.push(['Default', String(field.default)]);
   } else if (field.type === 'provider') {
-    details.push(['Provider type', `#${field.provider_type}`]);
+    details.push(['Provider type', relatedName]);
     if (field.provider_alias)
       details.push(['Provider alias', field.provider_alias]);
   } else if (field.type === 'block') {
-    details.push(['Block template', `#${field.block_template}`]);
+    details.push(['Block template', relatedName]);
     details.push(['Block accessor', field.block_accessor ?? '—']);
   } else if (field.type === 'context') {
     details.push(['Value', 'Block name and scope deduplicator']);
@@ -1082,10 +1122,30 @@ function fieldDetails(field: FormField): [string, string][] {
   return details;
 }
 
+function RelationFieldDetails({
+  field,
+  infraId,
+}: {
+  field: BlockTemplateField;
+  infraId: number;
+}) {
+  const type = field.type === 'provider' ? 'provider-type' : 'block-template';
+  const value =
+    field.type === 'provider' ? field.provider_type : field.block_template;
+  const relation = useRelationOption(type, infraId, value);
+  return (
+    <FieldDetailList
+      details={fieldDetails(field, relationName(relation, value, true))}
+    />
+  );
+}
+
 export function TemplateFieldsView({
   fields,
+  infraId,
 }: {
   fields: BlockTemplateField[];
+  infraId: number;
 }) {
   if (fields.length === 0) {
     return (
@@ -1100,6 +1160,7 @@ export function TemplateFieldsView({
         <FieldSummary
           field={field}
           index={index}
+          infraId={infraId}
           key={`${field.name}-${index}`}
         />
       ))}
@@ -1110,11 +1171,16 @@ export function TemplateFieldsView({
 function FieldSummary({
   field,
   index,
+  infraId,
 }: {
   field: BlockTemplateField;
   index: number;
+  infraId: number;
 }) {
-  const details = fieldDetails(field);
+  const details =
+    field.type === 'provider' || field.type === 'block'
+      ? []
+      : fieldDetails(field);
   const item = field.type === 'array' ? arrayItemSchema(field) : undefined;
   const subfields =
     field.type === 'object'
@@ -1161,6 +1227,9 @@ function FieldSummary({
       </div>
       {field.description ? (
         <p className="mt-3 text-sm text-slate-600">{field.description}</p>
+      ) : null}
+      {field.type === 'provider' || field.type === 'block' ? (
+        <RelationFieldDetails field={field} infraId={infraId} />
       ) : null}
       {details.length ? <FieldDetailList details={details} /> : null}
       {itemDetails.length ? (

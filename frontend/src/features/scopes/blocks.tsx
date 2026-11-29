@@ -44,6 +44,8 @@ import { StatusBadge } from '../../components/status-badge';
 import {
   createBlock,
   listSavedFilters,
+  findBlockOption,
+  findProviderOption,
   getBlock,
   getTemplate,
   listBlocks,
@@ -172,6 +174,41 @@ function RelationPicker(props: RelationPickerProps) {
   const blockTemplate =
     field.type === 'block' ? field.block_template : undefined;
   const label = field.type === 'provider' ? 'Provider' : 'Block';
+  const selectedEntity = useQuery({
+    queryKey:
+      field.type === 'provider'
+        ? ['infras', infraId, 'providers', 'brief', selected, providerType]
+        : [
+            'infras',
+            infraId,
+            'blocks',
+            'brief',
+            selected,
+            scopeId,
+            blockTemplate,
+            onlyOwnerManaged,
+          ],
+    queryFn: ({ signal }) =>
+      field.type === 'provider'
+        ? findProviderOption(infraId, selected!, providerType, signal)
+        : findBlockOption(
+            infraId,
+            selected!,
+            {
+              scope: scopeId,
+              blockTemplate,
+              ownerManaged: onlyOwnerManaged || undefined,
+            },
+            signal,
+          ),
+    enabled: selected !== undefined && Boolean(providerType ?? blockTemplate),
+    retry: false,
+  });
+  const selectedName = selectedEntity.data
+    ? (selectedEntity.data.name ?? 'Unnamed')
+    : selectedEntity.isPending
+      ? 'Loading…'
+      : 'Unavailable';
 
   return (
     <EntityPicker
@@ -192,9 +229,7 @@ function RelationPicker(props: RelationPickerProps) {
         onlyOwnerManaged,
       ]}
       selectedOption={
-        selected
-          ? { value: selected, label: `${label} #${selected}` }
-          : undefined
+        selected ? { value: selected, label: selectedName } : undefined
       }
       value={selected}
     />

@@ -267,7 +267,10 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 
 func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
 	ctx := context.Background()
-	_ = s.createProviderTypeViaRepo(ctx, provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.0.0"})
+	awsID := s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.0.0"},
+	)
 	_ = s.createProviderTypeViaRepo(
 		ctx,
 		provider.ProviderType{Name: "google", Link: "hashicorp/google", Version: "2.0.0"},
@@ -281,6 +284,11 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
 	s.Equal(1, got.Total)
 	s.Require().Len(got.Items, 1)
 	s.Equal("google", got.Items[0].Name)
+
+	got = s.fetchProviderTypesQuery(url.Values{"id": {fmt.Sprint(awsID)}})
+	s.Equal(1, got.Total)
+	s.Require().Len(got.Items, 1)
+	s.Equal("aws", got.Items[0].Name)
 }
 
 type providerTypeCreateRequest struct {

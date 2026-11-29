@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createValidatorDataFile,
+  findBlockTemplateBrief,
   listDataFiles,
   listInfras,
   updateValidatorDataFile,
@@ -28,6 +29,31 @@ describe('infra API', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/datasources/42/files?page=2&size=10&q=validator&sort=path',
+      expect.objectContaining({
+        credentials: 'include',
+        signal: controller.signal,
+      }),
+    );
+  });
+
+  it('loads a block template relation label with one exact-ID brief request', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          '{"items":[{"id":2,"name":"Database"}],"total":1,"last_page":true}',
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+
+    await expect(
+      findBlockTemplateBrief(4, 2, controller.signal),
+    ).resolves.toEqual({ id: 2, name: 'Database' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/infras/4/blocktemplates?page=1&size=1&sort=name&id=2',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,

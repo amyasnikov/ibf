@@ -1,6 +1,7 @@
 import { apiRequest, patchJson, postJson, withQuery } from '../../api/client';
 import type {
   Block,
+  BlockBrief,
   BlockCreate,
   BlockList,
   BlockTemplate,
@@ -11,6 +12,7 @@ import type {
   Job,
   ListResult,
   Provider,
+  ProviderBrief,
   Team,
   Scope,
   ScopeCreate,
@@ -117,6 +119,7 @@ export function getInfra(id: number): Promise<Infra> {
 export function listBlocks(
   infraId: number,
   params: PageParams & {
+    id?: number;
     scope: number;
     blockTemplate?: number;
     ownerManaged?: boolean;
@@ -134,6 +137,7 @@ export function listBlocks(
         q: params.q,
         sort: params.sort,
         name: params.name,
+        id: params.id,
         scope: params.scope,
         block_template: params.blockTemplate,
         owner_managed: params.ownerManaged,
@@ -143,6 +147,20 @@ export function listBlocks(
     ),
     { signal },
   );
+}
+
+export async function findBlockOption(
+  infraId: number,
+  id: number,
+  params: { scope: number; blockTemplate?: number; ownerManaged?: boolean },
+  signal?: AbortSignal,
+): Promise<BlockBrief | undefined> {
+  const result = await listBlocks(
+    infraId,
+    { ...params, id, page: 1, size: 1, sort: 'name' },
+    signal,
+  );
+  return result.items?.[0];
 }
 
 export async function listSavedFilters(
@@ -216,16 +234,35 @@ export function listTemplateOptions(
 
 export function listProviderOptions(
   infraId: number,
-  params: PageParams & { providerType?: number },
+  params: PageParams & { id?: number; providerType?: number },
   signal?: AbortSignal,
 ): Promise<ListResult<Provider>> {
   return apiRequest(
     withQuery(`/infras/${infraId}/providers`, {
-      ...params,
+      page: params.page,
+      size: params.size,
+      q: params.q,
+      sort: params.sort,
+      name: params.name,
+      id: params.id,
       provider_type: params.providerType,
     }),
     { signal },
   );
+}
+
+export async function findProviderOption(
+  infraId: number,
+  id: number,
+  providerType?: number,
+  signal?: AbortSignal,
+): Promise<ProviderBrief | undefined> {
+  const result = await listProviderOptions(
+    infraId,
+    { id, providerType, page: 1, size: 1, sort: 'name' },
+    signal,
+  );
+  return result.items?.[0];
 }
 
 export function calculateScopeDiff(

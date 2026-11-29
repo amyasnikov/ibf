@@ -24,6 +24,7 @@ func NewBlockController(svc blockService) *BlockController {
 // @Tags blocks
 // @Produce json
 // @Param id path int true "Infra ID"
+// @Param id query int false "Block ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"

@@ -1,7 +1,5 @@
 # To-do list
 
-* block forms - references to block type and provider type show their ids instead of names
-* block create form - name and block template fields should have more space between them
 * block field and provider field should have a default value
 * secrets inside block/provider values - on update we must compare values with no secrets. otherwise user can type exactly the same secret value as it already was and get validation error. this reveals current value of a secret
 

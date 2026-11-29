@@ -27,6 +27,8 @@ import { ScopeBlocksPanel } from './blocks';
 
 const apiMocks = vi.hoisted(() => ({
   createBlock: vi.fn(),
+  findBlockOption: vi.fn(),
+  findProviderOption: vi.fn(),
   getBlock: vi.fn(),
   getTemplate: vi.fn(),
   listBlocks: vi.fn(),
@@ -39,7 +41,6 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   ...apiMocks,
 }));
-
 const pickerLoaders = vi.hoisted(
   () =>
     new Map<
@@ -180,6 +181,11 @@ beforeEach(() => {
         },
       },
     ],
+  });
+  apiMocks.findBlockOption.mockResolvedValue({ id: 7, name: 'network' });
+  apiMocks.findProviderOption.mockResolvedValue({
+    id: 4,
+    name: 'AWS production',
   });
   apiMocks.updateBlock.mockResolvedValue({});
   apiMocks.createBlock.mockResolvedValue({});
@@ -567,6 +573,36 @@ describe('Block container fields', () => {
     });
     await vi.waitFor(() =>
       expect(pickerLoaders.has('block-field-cloud')).toBe(true),
+    );
+    await vi.waitFor(() => {
+      expect(
+        document.getElementById('block-field-cloud')?.textContent,
+      ).toContain('AWS production');
+      expect(
+        document.getElementById('block-field-parent')?.textContent,
+      ).toContain('network');
+    });
+    expect(
+      document.getElementById('block-field-cloud')?.textContent,
+    ).not.toContain('Provider #4');
+    expect(
+      document.getElementById('block-field-parent')?.textContent,
+    ).not.toContain('Block #7');
+    expect(apiMocks.findProviderOption).toHaveBeenCalledWith(
+      2,
+      4,
+      5,
+      expect.any(AbortSignal),
+    );
+    expect(apiMocks.findBlockOption).toHaveBeenCalledWith(
+      2,
+      7,
+      {
+        scope: 3,
+        blockTemplate: 15,
+        ownerManaged: true,
+      },
+      expect.any(AbortSignal),
     );
 
     apiMocks.listBlocks.mockClear();

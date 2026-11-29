@@ -166,13 +166,15 @@ function ValidatorPanel({ template }: { template: BlockTemplate }) {
 
 function FormFieldsPanel({
   displayFields,
+  infraId,
 }: {
   displayFields: BlockTemplateField[] | null;
+  infraId: number;
 }) {
   return (
     <Panel title="Form fields">
       {displayFields ? (
-        <TemplateFieldsView fields={displayFields} />
+        <TemplateFieldsView fields={displayFields} infraId={infraId} />
       ) : (
         <p className="p-5 text-sm text-red-700" role="alert">
           This template contains an unsupported form field.
@@ -193,7 +195,10 @@ export function BlockTemplateReadOnlyContent({
     <div className="grid gap-6 xl:grid-cols-2">
       <div className="space-y-6">
         <IaCModulePanel template={template} />
-        <FormFieldsPanel displayFields={displayFields} />
+        <FormFieldsPanel
+          displayFields={displayFields}
+          infraId={template.infra?.id ?? 0}
+        />
       </div>
       <ValidatorPanel template={template} />
     </div>

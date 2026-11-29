@@ -279,7 +279,7 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidFormFieldsJ
 
 func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndSearch() {
 	ctx := context.Background()
-	_ = s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
+	networkID := s.createBlockTemplateViaRepo(ctx, "network", []domblock.Field{})
 	_ = s.createBlockTemplateViaRepo(ctx, "database", []domblock.Field{})
 	_ = s.createBlockTemplateViaRepo(ctx, "cache", []domblock.Field{})
 
@@ -298,6 +298,11 @@ func (s *BlockTemplateAPISuite) TestListBlockTemplatesPaginationAndSearch() {
 	s.Equal(1, filtered.Total)
 	s.Require().Len(filtered.Items, 1)
 	s.Equal("database", filtered.Items[0].Name)
+
+	filtered = s.fetchBlockTemplatesQuery(url.Values{"id": {fmt.Sprint(networkID)}})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal("network", filtered.Items[0].Name)
 }
 
 func (s *BlockTemplateAPISuite) TestListBlockTemplatesOmitsHeavyFields() {

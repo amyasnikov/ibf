@@ -112,6 +112,26 @@ func TestQSetContracts(t *testing.T) {
 	}
 }
 
+func TestRelationQSetIDFilters(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		qset repository.QueryOptionSet
+	}{
+		{"provider types", &ProviderTypeQSet{}},
+		{"providers", &ProviderQSet{}},
+		{"block templates", &BlockTemplateQSet{}},
+		{"blocks", &BlockQSet{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := querySpec(t, tt.qset, map[string]any{"id": 42})
+			want := []repository.Filter{{Field: "id", Op: repository.OpEq, Value: int64(42)}}
+			if !reflect.DeepEqual(spec.Filters, want) {
+				t.Fatalf("filters: got %#v, want %#v", spec.Filters, want)
+			}
+		})
+	}
+}
+
 func TestQSetPaginationAndFalseFilter(t *testing.T) {
 	spec := querySpec(t, &UserQSet{}, map[string]any{"page": "2", "size": float64(25), "is_superuser": false})
 	if spec.Page != 2 || spec.PageSize != 25 || !reflect.DeepEqual(spec.Filters, []repository.Filter{
