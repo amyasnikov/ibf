@@ -305,6 +305,7 @@ func (s *DataFileQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type ProviderTypeQSet struct {
 	baseQSet
+	ID   int64  `form:"id" binding:"omitempty,min=1"`
 	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id link -link"`
 	Name string `form:"name"`
 }
@@ -316,6 +317,7 @@ func (s *ProviderTypeQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type ProviderQSet struct {
 	baseQSet
+	ID           int64  `form:"id" binding:"omitempty,min=1"`
 	Sort         string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at provider_type -provider_type id -id"`
 	ProviderType int64  `form:"provider_type" field:"provider_type_id"`
 	Name         string `form:"name"`
@@ -333,6 +335,7 @@ func (s *ProviderQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type BlockTemplateQSet struct {
 	baseQSet
+	ID   int64  `form:"id" binding:"omitempty,min=1"`
 	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
 	Name string `form:"name"`
 }
@@ -344,6 +347,7 @@ func (s *BlockTemplateQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type BlockQSet struct {
 	baseQSet
+	ID              int64   `form:"id" binding:"omitempty,min=1"`
 	Sort            string  `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at id -id"`
 	ScopeID         int64   `form:"scope" field:"scope_id"`
 	ScopeIn         []int64 `form:"scope__in" field:"scope_id" op:"in"`

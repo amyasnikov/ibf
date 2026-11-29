@@ -3,6 +3,7 @@ import type { components } from '../../api/schema';
 import type {
   BlockList,
   BlockTemplate,
+  BlockTemplateBrief,
   BlockTemplateCreate,
   BlockTemplateList,
   DataFile,
@@ -19,6 +20,7 @@ import type {
   Provider,
   ProviderList,
   ProviderType,
+  ProviderTypeBrief,
   ProviderTypeCreate,
   ProviderTypeList,
   TeamList,
@@ -125,12 +127,25 @@ export function createScope(
 
 export function listBlockTemplates(
   infraId: number,
-  params: ListParams,
+  params: ListParams & { id?: number },
   signal?: AbortSignal,
 ): Promise<BlockTemplateList> {
   return apiRequest(withQuery(`/infras/${infraId}/blocktemplates`, params), {
     signal,
   });
+}
+
+export async function findBlockTemplateBrief(
+  infraId: number,
+  id: number,
+  signal?: AbortSignal,
+): Promise<BlockTemplateBrief | undefined> {
+  const result = await listBlockTemplates(
+    infraId,
+    { page: 1, size: 1, q: '', sort: 'name', id },
+    signal,
+  );
+  return result.items?.[0];
 }
 
 export function getBlockTemplate(id: number): Promise<BlockTemplate> {
@@ -166,12 +181,25 @@ export function listTemplateBlocks(
 
 export function listProviderTypes(
   infraId: number,
-  params: ListParams,
+  params: ListParams & { id?: number },
   signal?: AbortSignal,
 ): Promise<ProviderTypeList> {
   return apiRequest(withQuery(`/infras/${infraId}/providertypes`, params), {
     signal,
   });
+}
+
+export async function findProviderTypeBrief(
+  infraId: number,
+  id: number,
+  signal?: AbortSignal,
+): Promise<ProviderTypeBrief | undefined> {
+  const result = await listProviderTypes(
+    infraId,
+    { page: 1, size: 1, q: '', sort: 'name', id },
+    signal,
+  );
+  return result.items?.[0];
 }
 
 export function getProviderType(id: number): Promise<ProviderType> {

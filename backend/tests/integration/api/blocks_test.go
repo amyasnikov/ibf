@@ -367,7 +367,7 @@ func (s *BlockAPISuite) TestListBlocksByScopePaginationAndSearch() {
 	ctx := context.Background()
 	tmpl := s.createBlockTemplate(ctx, "network", []domblock.Field{})
 	otherTemplate := s.createBlockTemplate(ctx, "database", []domblock.Field{})
-	_ = s.createBlockViaRepo(ctx, "alpha", tmpl, map[string]any{})
+	alphaID := s.createBlockViaRepo(ctx, "alpha", tmpl, map[string]any{})
 	_ = s.createBlockViaRepo(ctx, "beta", tmpl, map[string]any{})
 	_ = s.createBlockViaRepo(ctx, "gamma", tmpl, map[string]any{})
 	_ = s.createBlockViaRepo(ctx, "alpha-other", otherTemplate, map[string]any{})
@@ -397,6 +397,11 @@ func (s *BlockAPISuite) TestListBlocksByScopePaginationAndSearch() {
 	})
 	s.Equal(2, filtered.Total)
 	s.Require().Len(filtered.Items, 2)
+
+	filtered = s.fetchBlocksQuery(url.Values{"id": {fmt.Sprint(alphaID)}})
+	s.Equal(1, filtered.Total)
+	s.Require().Len(filtered.Items, 1)
+	s.Equal("alpha", filtered.Items[0].Name)
 }
 
 func (s *BlockAPISuite) TestListBlocksByStatus() {

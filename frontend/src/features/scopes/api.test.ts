@@ -4,6 +4,8 @@ import {
   applyScopePlan,
   calculateScopeDiff,
   calculateScopeImport,
+  findBlockOption,
+  findProviderOption,
   importScopeResources,
   listBlocks,
   listScopes,
@@ -37,6 +39,61 @@ describe('scope API', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/infras/4/blocks?page=2&size=10&q=network&sort=name&scope=12&block_template=34',
+      expect.objectContaining({
+        credentials: 'include',
+        signal: controller.signal,
+      }),
+    );
+  });
+
+  it('loads a selected block name with one filtered exact-ID brief request', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          '{"items":[{"id":56,"name":"network"}],"total":1,"last_page":true}',
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+
+    await expect(
+      findBlockOption(
+        4,
+        56,
+        { scope: 12, blockTemplate: 34, ownerManaged: true },
+        controller.signal,
+      ),
+    ).resolves.toEqual({ id: 56, name: 'network' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/infras/4/blocks?page=1&size=1&sort=name&id=56&scope=12&block_template=34&owner_managed=true',
+      expect.objectContaining({
+        credentials: 'include',
+        signal: controller.signal,
+      }),
+    );
+  });
+
+  it('loads a selected provider name with one filtered exact-ID brief request', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          '{"items":[{"id":8,"name":"AWS production"}],"total":1,"last_page":true}',
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+
+    await expect(
+      findProviderOption(4, 8, 5, controller.signal),
+    ).resolves.toEqual({ id: 8, name: 'AWS production' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/infras/4/providers?page=1&size=1&sort=name&id=8&provider_type=5',
       expect.objectContaining({
         credentials: 'include',
         signal: controller.signal,
