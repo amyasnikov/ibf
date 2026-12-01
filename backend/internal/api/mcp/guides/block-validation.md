@@ -43,7 +43,7 @@ function validate(block, context) {
   if (block.values.vlan === 200) return "VLAN 200 is reserved";
   var prefix = context.userContext.name_prefix;
   if (!prefix) return "Configure name_prefix on the template";
-  block.values.bridge_name = prefix + "-" + block.name;
+  block.values.bridge_name = prefix + "-" + block.name;  // bridge_name is a field with mode=internal
   return null;
 }
 ```

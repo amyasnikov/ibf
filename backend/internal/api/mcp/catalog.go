@@ -24,7 +24,8 @@ var templateWriteNotes = []string{
 	"form_fields defines module inputs. Use unique names and a type of string, number, boolean, object, array, " +
 		"provider, block, or context. Modes are required, optional, and internal. Use [] for an empty form.",
 	"Object schema lists scalar subfields. Array item_schema selects a scalar or object type and takes no name, mode, " +
-		"or default. A block field takes a block_template ID and a dotted block_accessor starting at a module output.",
+		"or default. A block field takes a block_template ID and a block_accessor. Use the output name directly, " +
+		"such as id, and append any nested attributes with dots, as in pool.id.",
 	"Provider fields take a provider_type ID and optional provider_alias and inject Terraform provider bindings. " +
 		"Validator configuration takes type javascript, a data_source ID, a path, and optional user_context.",
 	`For example, send {"name":"listener","iac":{"data_source":1,"path":"modules/listener"},"form_fields":[` +

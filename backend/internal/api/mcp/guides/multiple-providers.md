@@ -20,4 +20,5 @@ bindings `random.east = random.random-east` and `random.west = random.random-wes
 InfraBuffet checks that each selected provider belongs to the current infrastructure and has the required type.
 An unset optional provider field adds no binding. As soon as a block has any explicit provider binding, declare every
 binding the module needs, including any unaliased one. InfraBuffet uses the scope's default provider for a block with
-no valued provider fields.
+no valued provider fields. If a provider is explicitly defined for a block, the default provider is not supplied for the
+terraform module.

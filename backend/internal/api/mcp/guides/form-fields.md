@@ -14,7 +14,7 @@ use ASCII letters, digits, or underscores. Optional `verbose_name` and `descript
 
 | Type | Additional keys and behavior |
 | --- | --- |
-| `string` | `default`, `choices` (unique nonempty strings), `regex` (Go syntax), and `secret`. |
+| `string` | `default`, `choices` (unique nonempty strings), `regex` (Go syntax), and `secret` (boolean). |
 | `number` | `default`, inclusive `min` and `max`. Set `float: true` to allow fractional values and constraints. |
 | `boolean` | Optional boolean `default`. |
 | `object` | A nonempty `schema` array of scalar subfields. |
@@ -47,7 +47,7 @@ This array of listener settings uses a required numeric subfield.
 ]
 ```
 
-With this schema, a block can send `"values": {"listeners": [{"port": 443}]}`. For relation fields, send the ID
+With this schema, a block can send `"values": {"listeners": [{"port": 443}, {"port": 80}]}`. For relation fields, send the ID
 of the selected block or provider under the field name. Reads omit secret values. Omit an existing secret when
 editing to retain it, or send null to clear an optional secret.
 
