@@ -117,7 +117,8 @@ not accept browser session cookies.
 
 The server has four tools:
 
-1. `ibf_search` finds operation IDs by purpose, entity, action, route, or keyword.
+1. `ibf_search` finds operation IDs by purpose, entity, action, route, or keyword. For a route shared by several
+   operations, include the HTTP method, for example `GET /api/teams/42/members`.
 2. `ibf_describe` returns the operation's path, query and body schemas, plus workflow notes.
 3. `ibf_execute` accepts `{operation, id?, query?, body?}`. `id` is the route's single path ID; query filters
    accept scalar values or arrays, and `body` uses the same JSON fields as REST.

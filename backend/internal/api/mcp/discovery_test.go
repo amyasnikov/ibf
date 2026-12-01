@@ -17,33 +17,90 @@ func TestSearchNaturalOperationNames(t *testing.T) {
 	}{
 		{"block templates list", "blocktemplates.list"},
 		{"list block template", "blocktemplates.list"},
+		{"block templates", "blocktemplates.list"},
+		{"provider types", "providertypes.list"},
 		{"data sources", "datasources.list"},
 		{"datasources", "datasources.list"},
+		{"list datafiles", "files.list"},
+		{"list datafile", "files.list"},
 		{"teams.list_members", "teams.list_members"},
 	} {
 		t.Run(test.query, func(t *testing.T) {
 			results := catalog.search(SearchInput{Query: test.query}).Results
 			require.NotEmpty(t, results)
-			if test.first == "datasources.list" {
-				require.True(t, strings.HasPrefix(results[0].Operation, "datasources."))
-				return
-			}
 			require.Equal(t, test.first, results[0].Operation)
 		})
 	}
-	results := catalog.search(SearchInput{Query: "scopes list create"}).Results
-	require.Len(t, results, 2)
-	require.ElementsMatch(
-		t,
-		[]string{"scopes.list", "scopes.create"},
-		[]string{results[0].Operation, results[1].Operation},
-	)
-	results = catalog.search(SearchInput{Entity: "Block Template", Action: "list"}).Results
-	require.Len(t, results, 1)
-	require.Equal(t, "blocktemplates.list", results[0].Operation)
-	results = catalog.search(SearchInput{Query: "/api/infras/{id}/blocktemplates", Action: "list"}).Results
-	require.NotEmpty(t, results)
-	require.Equal(t, "blocktemplates.list", results[0].Operation)
+	for entity, operation := range map[string]string{
+		"Block Template": "blocktemplates.list",
+		"Datafiles":      "files.list",
+	} {
+		results := catalog.search(SearchInput{Entity: entity, Action: "list"}).Results
+		require.Len(t, results, 1)
+		require.Equal(t, operation, results[0].Operation)
+	}
+}
+
+func TestSearchMatchesAnyRequestedAction(t *testing.T) {
+	catalog := testCatalog(t)
+	for query, want := range map[string][]string{
+		"scopes list create":             {"scopes.list", "scopes.create"},
+		"scopes list and create":         {"scopes.list", "scopes.create"},
+		"list or create scopes":          {"scopes.list", "scopes.create"},
+		"scope get delete preview":       {"scopes.get", "scopes.delete_preview"},
+		"teams list_members add_members": {"teams.list_members", "teams.add_members"},
+		"list user and create":           {"users.list", "users.create"},
+	} {
+		t.Run(query, func(t *testing.T) {
+			results := catalog.search(SearchInput{Query: query}).Results
+			var operations []string
+			for _, result := range results {
+				operations = append(operations, result.Operation)
+			}
+			require.ElementsMatch(t, want, operations)
+		})
+	}
+}
+
+func TestSearchRanksExactIDsAndRoutes(t *testing.T) {
+	catalog := testCatalog(t)
+	for _, op := range catalog.operations {
+		route := "/api" + op.Path
+		for _, input := range []SearchInput{
+			{Query: op.ID},
+			{Query: route, Action: op.Action},
+			{Query: strings.Replace(route, "{id}", "42", 1), Action: op.Action},
+			{Query: op.Method + " " + route},
+			{Query: op.Method + " " + strings.Replace(route, "{id}", "42", 1)},
+		} {
+			results := catalog.search(input).Results
+			require.NotEmpty(t, results, "%+v", input)
+			require.Equal(t, op.ID, results[0].Operation, "%+v", input)
+		}
+	}
+	template := catalog.search(SearchInput{Query: "/api/teams/{id}/members"}).Results
+	concrete := catalog.search(SearchInput{Query: "/api/teams/42/members"}).Results
+	require.Len(t, template, 3)
+	require.Equal(t, template, concrete)
+}
+
+func TestSearchDoesNotBroadenEmptyNormalizedFilters(t *testing.T) {
+	catalog := testCatalog(t)
+	for _, input := range []SearchInput{
+		{Action: "?"},
+		{Entity: "..."},
+		{Query: "scopes", Action: "?"},
+	} {
+		require.Empty(t, catalog.search(input).Results)
+	}
+	for _, input := range []SearchInput{
+		{Entity: " ", Action: "\t"},
+		{Query: "/api/"},
+	} {
+		response := catalog.search(input)
+		require.Empty(t, response.Results)
+		require.NotEmpty(t, response.Guidance)
+	}
 }
 
 func TestSearchRanksAndBoundsResults(t *testing.T) {

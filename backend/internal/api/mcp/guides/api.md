@@ -9,6 +9,9 @@ Typical discovery:
 - `ibf_describe` with `{"operation":"scopes.calcdiff"}`
 - `ibf_execute` with `{"operation":"scopes.calcdiff","id":1,"body":{}}`
 
+Search accepts concrete paths such as `/api/teams/42/members` and templates such as `/api/teams/{id}/members`.
+Add an HTTP method to narrow matches on a shared route, for example `GET /api/teams/42/members`.
+
 Execution uses one optional path `id`. Query values may be scalars or arrays for repeatable filters. Lists accept
 `page`, `size`, `q`, and supported filters. Keep pages small. `teams.list_members` returns a JSON object with an
 `items` array. Use `ibf_describe` to find the accepted body keys. REST and MCP ignore unsupported keys in
