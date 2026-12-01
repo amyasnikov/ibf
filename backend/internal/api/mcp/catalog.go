@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/amyasnikov/ibf/internal/api/rest/queryparams"
@@ -19,7 +20,41 @@ import (
 	"github.com/amyasnikov/ibf/internal/service/settings"
 )
 
+var templateWriteNotes = []string{
+	"form_fields defines module inputs. Use unique names and a type of string, number, boolean, object, array, " +
+		"provider, block, or context. Modes are required, optional, and internal. Use [] for an empty form.",
+	"Object schema lists scalar subfields. Array item_schema selects a scalar or object type and takes no name, mode, " +
+		"or default. A block field takes a block_template ID and a block_accessor. Use the output name directly, " +
+		"such as id, and append any nested attributes with dots, as in pool.id.",
+	"Provider fields take a provider_type ID and optional provider_alias and inject Terraform provider bindings. " +
+		"Validator configuration takes type javascript, a data_source ID, a path, and optional user_context.",
+	`For example, send {"name":"listener","iac":{"data_source":1,"path":"modules/listener"},"form_fields":[` +
+		`{"name":"pool","type":"block","mode":"required","block_template":2,"block_accessor":"pool.id"},` +
+		`{"name":"target","type":"provider","mode":"required","provider_type":3,"provider_alias":"west"},` +
+		`{"name":"ports","type":"array","mode":"optional","item_schema":{"type":"number","min":1}}],` +
+		`"validator":{"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}}`,
+}
+
 var operationNotes = map[string][]string{
+	"blocktemplates.create": templateWriteNotes,
+	"blocktemplates.update": slices.Concat(templateWriteNotes, []string{
+		"Omit form_fields or validator to retain it. Supplying form_fields replaces the array. Set validator to null to clear it.",
+	}),
+	"teams.list_members": {
+		"The MCP response is an object containing an items array, which is empty for a team with no members.",
+	},
+	"providertypes.create": {
+		"Set name and link at creation. Creation automatically schedules schema sync. " +
+			"Use providertypes.get and poll jobs.get with locked_by_job.id while the job runs.",
+	},
+	"providertypes.update": {
+		"PATCH supports version and secret_overrides. Creation-only keys name and link are ignored on PATCH. " +
+			"A version change automatically schedules schema sync; changing only secret_overrides takes effect immediately.",
+	},
+	"providertypes.schemasync": {
+		"Schedule an explicit refresh or retry. If the provider type is locked, the 409 entity_locked error " +
+			"contains extra.job_id. Poll that job with jobs.get.",
+	},
 	"scopes.calcdiff": {
 		"Omit block_ids to diff every block in the scope; provide block_ids to diff only those blocks.",
 		"This schedules a background job. Poll jobs.get until it finishes, then inspect its result before applying.",
@@ -34,9 +69,8 @@ var operationNotes = map[string][]string{
 	"scopes.doimport": {
 		"Use resource references returned by scopes.calcimport and poll the returned import job.",
 	},
-	"datasources.sync":         {"This schedules a background job; poll jobs.get for completion."},
-	"providertypes.schemasync": {"This schedules a background job; poll jobs.get for completion."},
-	"jobs.get":                 {"Poll this operation to follow asynchronous diff, import, sync, and apply jobs."},
+	"datasources.sync": {"This schedules a background job; poll jobs.get for completion."},
+	"jobs.get":         {"Poll this operation to follow asynchronous diff, import, sync, and apply jobs."},
 }
 
 func newCatalog(s Services, document openAPIDocument) (*catalog, error) {
@@ -106,7 +140,12 @@ func (c *catalog) addTeamOperations(s *auth.TeamService) {
 	c.add("teams.update", http.MethodPatch, "/teams/{id}", update("team updated", s.Update))
 	c.add("teams.delete", http.MethodDelete, "/teams/{id}", remove(s.Delete))
 	c.add("teams.delete_preview", http.MethodGet, "/teams/{id}/delete-preview", callerByID(s.DeletePreview))
-	c.add("teams.list_members", http.MethodGet, "/teams/{id}/members", byID(s.ListMembers))
+	c.add("teams.list_members", http.MethodGet, "/teams/{id}/members", byID(func(
+		ctx context.Context, id int64,
+	) (map[string]any, error) {
+		items, err := s.ListMembers(ctx, id)
+		return map[string]any{"items": items}, err
+	}))
 	c.add("teams.add_members", http.MethodPost, "/teams/{id}/members", update("members added", s.AddMembers))
 	c.add("teams.remove_members", http.MethodDelete, "/teams/{id}/members",
 		update("members removed", s.RemoveMembers))

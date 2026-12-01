@@ -82,6 +82,7 @@ function CreateTokenDialog({
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mutation.isPending || (admin && !owner)) return;
     const form = new FormData(event.currentTarget);
     const expiry = String(form.get('expires_at') ?? '');
     mutation.mutate({
@@ -159,8 +160,7 @@ function CreateTokenDialog({
                 className="icn-input"
                 autoFocus
                 name="name"
-                required
-                maxLength={255}
+                aria-required="true"
                 aria-describedby="token-name-error"
                 aria-invalid={!!getApiFieldError(mutation.error, 'name')}
               />

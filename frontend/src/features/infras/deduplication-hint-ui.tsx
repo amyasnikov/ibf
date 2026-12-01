@@ -6,12 +6,14 @@ import {
 } from './deduplication-hint';
 
 export function ScopeDeduplicatorHint({
+  id,
   infra,
 }: {
+  id: string;
   infra?: InfraDeduplicationSettings | null;
 }) {
   return (
-    <span className="mt-1 block text-xs text-slate-500">
+    <span className="mt-1 block text-xs text-slate-500" id={id}>
       {scopeDeduplicatorHint(infra)}
     </span>
   );

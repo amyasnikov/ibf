@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import { DEDUPLICATOR_LENGTH_HINT } from './deduplication-hint';
 import { FieldHint } from './deduplication-hint-ui';
 import { RequiredMark } from './shared';
@@ -13,6 +15,8 @@ export function InfraDeduplicationFields({
   disabled = false,
   lengthRequired = true,
 }: InfraDeduplicationFieldsProps) {
+  const lengthId = useId();
+
   return (
     <fieldset
       className="space-y-4 rounded-md border border-slate-200 p-4 sm:col-span-2"
@@ -21,23 +25,22 @@ export function InfraDeduplicationFields({
       <legend className="px-1 text-sm font-semibold text-slate-900">
         Deduplication
       </legend>
-      <label>
-        <span className="icn-label inline-flex items-center gap-1.5">
-          Length
+      <div>
+        <div className="icn-label inline-flex items-center gap-1.5">
+          <label htmlFor={lengthId}>Length</label>
           {lengthRequired ? <RequiredMark /> : null}
           <FieldHint text={DEDUPLICATOR_LENGTH_HINT} />
-        </span>
+        </div>
         <input
           className="icn-input max-w-32"
           defaultValue={defaultLength}
           disabled={disabled}
-          max="5"
-          min="1"
+          id={lengthId}
           name="dedup_length"
           required={lengthRequired}
           type="number"
         />
-      </label>
+      </div>
     </fieldset>
   );
 }

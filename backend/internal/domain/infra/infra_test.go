@@ -120,14 +120,18 @@ func TestInfraValidate(t *testing.T) {
 			wantErrText: "must point to a binary file",
 		},
 		{
+			name: "maximum deduplicator length",
+			opts: []infraOption{withDedupLength(5)},
+		},
+		{
 			name:        "zero dedup length",
 			opts:        []infraOption{withDedupLength(0)},
-			wantErrText: "must be greater than 0",
+			wantErrText: "must be between 1 and 5 inclusive",
 		},
 		{
 			name:        "dedup length too large",
 			opts:        []infraOption{withDedupLength(6)},
-			wantErrText: "must be less than 5",
+			wantErrText: "must be between 1 and 5 inclusive",
 		},
 	}
 

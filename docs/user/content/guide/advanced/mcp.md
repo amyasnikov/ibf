@@ -117,12 +117,14 @@ not accept browser session cookies.
 
 The server has four tools:
 
-1. `ibf_search` finds operation IDs by purpose, entity, action, route, or keyword.
+1. `ibf_search` finds operation IDs by purpose, entity, action, route, or keyword. For a route shared by several
+   operations, include the HTTP method, for example `GET /api/teams/42/members`.
 2. `ibf_describe` returns the operation's path, query and body schemas, plus workflow notes.
 3. `ibf_execute` accepts `{operation, id?, query?, body?}`. `id` is the route's single path ID; query filters
    accept scalar values or arrays, and `body` uses the same JSON fields as REST.
-4. `ibf_docs` lists or reads `overview`, `provide`, `consume`, and `api` guides. Clients with resource support
-   can instead read `ibf://docs/<topic>`.
+4. `ibf_docs` lists or reads guides. Topics include form fields, block validation, dependencies, multiple providers,
+   deduplicators, and permissions. Omit the topic to list them. Clients with resource support can read
+   `ibf://docs/<topic>`.
 
 Use small list pages and fetch details only when necessary. Domain and permission failures are tool errors carrying
 `code`, `category`, `detail`, and optional `extra`; invalid or revoked credentials fail the HTTP connection instead.

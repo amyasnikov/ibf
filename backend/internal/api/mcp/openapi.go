@@ -136,12 +136,29 @@ func (d openAPIDocument) resolveRef(ref string, resolving map[string]bool) any {
 }
 
 func documentationLinks(op operation) []string {
-	links := []string{"ibf://docs/api"}
+	var topics []string
 	switch op.Entity {
-	case "infras", "providers", "providertypes", "datasources", "files", "blocktemplates", "teams":
-		links = append([]string{"ibf://docs/provide"}, links...)
-	case "scopes", "blocks", "savedfilters", "jobs":
-		links = append([]string{"ibf://docs/consume"}, links...)
+	case "blocktemplates":
+		topics = []string{"form-fields", "block-validation", "validation-api-client", "block-dependencies",
+			"multiple-providers", "naming", "provide"}
+	case "blocks":
+		topics = []string{"block-validation", "block-dependencies", "form-fields", "consume"}
+	case "providers", "providertypes":
+		topics = []string{"provide", "multiple-providers", "naming"}
+	case "scopes":
+		topics = []string{"consume", "deduplicators", "permissions", "naming"}
+	case "infras":
+		topics = []string{"provide", "deduplicators", "permissions"}
+	case "datasources", "files":
+		topics = []string{"provide", "naming"}
+	case "teams":
+		topics = []string{"provide", "permissions"}
+	case "savedfilters", "jobs":
+		topics = []string{"consume"}
+	}
+	links := make([]string, 0, len(topics)+1)
+	for _, topic := range append(topics, "api") {
+		links = append(links, "ibf://docs/"+topic)
 	}
 	return links
 }

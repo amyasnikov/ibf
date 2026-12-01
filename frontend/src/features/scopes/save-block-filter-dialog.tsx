@@ -44,7 +44,7 @@ export function SaveBlockFilterDialog({
   const [belongsToOwner, setBelongsToOwner] = useState(
     filter?.belongs_to_owner ?? false,
   );
-  const [weight, setWeight] = useState(filter?.weight ?? 1000);
+  const [weight, setWeight] = useState(String(filter?.weight ?? 1000));
   const [localError, setLocalError] = useState('');
   const readOnly = Boolean(filter && !canEdit);
   const filters = filter
@@ -62,7 +62,8 @@ export function SaveBlockFilterDialog({
     filter &&
       name.trim() === filter.name &&
       belongsToOwner === filter.belongs_to_owner &&
-      weight === filter.weight &&
+      weight !== '' &&
+      Number(weight) === filter.weight &&
       JSON.stringify([...filters].sort()) ===
         JSON.stringify([...savedBlockParams(filter.filters ?? {})].sort()),
   );
@@ -72,7 +73,7 @@ export function SaveBlockFilterDialog({
         await updateSavedFilter(filter.id, {
           name: name.trim(),
           belongs_to_owner: belongsToOwner,
-          weight,
+          weight: Number(weight),
           filters: savedBlockFilters(filters),
         });
         return filter.id;
@@ -82,7 +83,7 @@ export function SaveBlockFilterDialog({
         bound_to: scopeId,
         name: name.trim(),
         belongs_to_owner: belongsToOwner,
-        weight,
+        weight: Number(weight),
         filters: savedBlockFilters(filters),
       });
       return result.id;
@@ -100,10 +101,8 @@ export function SaveBlockFilterDialog({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (readOnly || unchanged) return;
-    if (!name.trim()) return setLocalError('Name is required.');
-    if (!filters.size && !draft.search.trim())
-      return setLocalError('Add a filter or search query before saving.');
+    if (readOnly || unchanged || saving.isPending) return;
+    if (weight === '') return setLocalError('Enter an order for this filter.');
     if (draft.values.some(({ key, value }) => !key.trim() || !value.trim()))
       return setLocalError('Fill both key and value in each value filter.');
     setLocalError('');
@@ -122,14 +121,15 @@ export function SaveBlockFilterDialog({
           : 'Add saved filter'
       }
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           <label className="block text-sm font-medium">
             Name
             <input
+              aria-describedby="filter-name-error"
+              aria-invalid={Boolean(getApiFieldError(saving.error, 'name'))}
               className="icn-input mt-1 w-full"
               disabled={readOnly}
-              maxLength={40}
               onChange={(event) => setName(event.target.value)}
               required
               value={name}
@@ -154,7 +154,7 @@ export function SaveBlockFilterDialog({
                 onChange={(event) => {
                   const owner = event.target.value === 'owner';
                   setBelongsToOwner(owner);
-                  setWeight(owner ? 0 : 1000);
+                  setWeight(owner ? '0' : '1000');
                 }}
                 value={belongsToOwner ? 'owner' : 'consumer'}
               >
@@ -169,9 +169,7 @@ export function SaveBlockFilterDialog({
               <input
                 className="icn-input mt-1 w-full"
                 disabled={readOnly}
-                max={belongsToOwner ? 999 : 1999}
-                min={belongsToOwner ? 0 : 1000}
-                onChange={(event) => setWeight(Number(event.target.value))}
+                onChange={(event) => setWeight(event.target.value)}
                 required
                 type="number"
                 value={weight}
@@ -187,6 +185,10 @@ export function SaveBlockFilterDialog({
               {localError}
             </p>
           ) : null}
+          <FormFieldError
+            id="filter-criteria-error"
+            message={getApiFieldError(saving.error, 'filters')}
+          />
           {saving.error ? <FormErrorBanner error={saving.error} /> : null}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 p-5">

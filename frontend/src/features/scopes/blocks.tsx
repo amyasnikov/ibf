@@ -33,7 +33,7 @@ import {
 import { Modal } from '../../components/modal';
 import { SecretInput } from '../../components/secret-input';
 import { Panel } from '../../components/page';
-import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
+import { FormFieldError } from '../../components/form-errors';
 import {
   Pagination,
   SearchForm,
@@ -1055,6 +1055,7 @@ function BlockFormDialog({
       ) : null}
       {/* Hidden rather than unmounted so unsaved edits survive tab switches. */}
       <form
+        noValidate
         aria-labelledby={block?.id ? 'block-block-tab' : undefined}
         hidden={tab !== 'block'}
         id="block-block-panel"
@@ -1062,7 +1063,7 @@ function BlockFormDialog({
         role={block?.id ? 'tabpanel' : undefined}
       >
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
-          {save.error ? <FormErrorBanner error={save.error} /> : null}
+          {save.error ? <ApiErrorBanner error={save.error} /> : null}
           {template.error ? <ApiErrorBanner error={template.error} /> : null}
           <label className="block">
             <span className="icn-label text-base font-semibold text-slate-950">

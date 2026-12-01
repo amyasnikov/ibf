@@ -52,10 +52,7 @@ import {
   updateInfra,
   type ListParams,
 } from './api';
-import {
-  SCOPE_DEDUPLICATOR_HINT,
-  scopeDeduplicatorInputProps,
-} from './deduplication-hint';
+import { SCOPE_DEDUPLICATOR_HINT } from './deduplication-hint';
 import { FieldHint, ScopeDeduplicatorHint } from './deduplication-hint-ui';
 import { InfraDeduplicationFields } from './infra-deduplication-fields';
 import {
@@ -357,6 +354,7 @@ export function InfraCreatePage() {
             />
           ) : (
             <form
+              noValidate
               className="space-y-6 p-5"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -524,7 +522,6 @@ export function InfraOverviewPage() {
 export function InfraScopesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
-  const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('name');
   const queryClient = useQueryClient();
   const infra = useQuery({
@@ -562,10 +559,12 @@ export function InfraScopesPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner || create.isPending || (creating && !createValid)}
+          disabled={!owner || create.isPending}
           form={creating ? 'create-scope-form' : undefined}
-          onClick={() => {
-            if (!creating) setCreateValid(false);
+          onClick={(event) => {
+            if (creating) return;
+            // Opening changes this button into a submit button during the click.
+            event.preventDefault();
             setCreating(true);
           }}
           title={owner ? undefined : 'Only the infra owner can create scopes.'}
@@ -585,11 +584,9 @@ export function InfraScopesPage() {
       {creating ? (
         <Panel title="Create scope">
           <form
+            noValidate
             className="space-y-5 p-5"
             id="create-scope-form"
-            onChange={(event) =>
-              setCreateValid(event.currentTarget.checkValidity())
-            }
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -612,20 +609,24 @@ export function InfraScopesPage() {
                 </span>
                 <input className="icn-input" name="name" required />
               </label>
-              <label>
-                <span className="icn-label inline-flex items-center gap-1.5">
-                  Deduplicator
+              <div>
+                <div className="icn-label inline-flex items-center gap-1.5">
+                  <label htmlFor="infra-scope-deduplicator">Deduplicator</label>
                   <RequiredMark />
                   <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
-                </span>
+                </div>
                 <input
+                  aria-describedby="infra-scope-deduplicator-hint"
                   className="icn-input"
+                  id="infra-scope-deduplicator"
                   name="deduplicator"
                   required
-                  {...scopeDeduplicatorInputProps(infra.data)}
                 />
-                <ScopeDeduplicatorHint infra={infra.data} />
-              </label>
+                <ScopeDeduplicatorHint
+                  id="infra-scope-deduplicator-hint"
+                  infra={infra.data}
+                />
+              </div>
               <label htmlFor="infra-scope-granted-team">
                 <span className="icn-label">Granted team</span>
                 <EntityPicker
@@ -691,7 +692,7 @@ export function InfraScopesPage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={create.isPending || !createValid}
+                disabled={create.isPending}
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
@@ -908,6 +909,7 @@ export function InfraSettingsPage() {
         title="Infra settings"
       >
         <form
+          noValidate
           className="space-y-6 p-5"
           key={`${infra.data.updated_at}-${editing}`}
           onSubmit={(event) => {

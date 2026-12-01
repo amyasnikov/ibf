@@ -235,11 +235,13 @@ it('saves a Custom view from the icon beside its tab', async () => {
   );
   await vi.waitFor(() =>
     expect(
-      document.querySelector('dialog input[maxlength="40"]'),
+      document.querySelector(
+        'dialog input[aria-describedby="filter-name-error"]',
+      ),
     ).not.toBeNull(),
   );
   const name = document.querySelector<HTMLInputElement>(
-    'dialog input[maxlength="40"]',
+    'dialog input[aria-describedby="filter-name-error"]',
   )!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(
@@ -291,7 +293,7 @@ it('opens and updates the active saved filter', async () => {
     'Edit saved filter',
   );
   const name = document.querySelector<HTMLInputElement>(
-    'dialog input[maxlength="40"]',
+    'dialog input[aria-describedby="filter-name-error"]',
   )!;
   expect(name.value).toBe('New blocks');
   const search = [
@@ -356,8 +358,9 @@ it('shows an owner filter without edit or delete access for a consumer', async (
   ).toBe('owner');
   expect(document.querySelector('dialog button[type="submit"]')).toBeNull();
   expect(
-    document.querySelector<HTMLInputElement>('dialog input[maxlength="40"]')
-      ?.disabled,
+    document.querySelector<HTMLInputElement>(
+      'dialog input[aria-describedby="filter-name-error"]',
+    )?.disabled,
   ).toBe(true);
 });
 

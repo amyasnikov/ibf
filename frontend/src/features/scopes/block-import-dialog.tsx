@@ -90,11 +90,10 @@ function ImportDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!calculatedResources?.length) return;
+    if (!calculatedResources?.length || submitting) return;
     const importResources: ImportResource[] = calculatedResources.map(
       ({ resource }) => ({ id: ids[resource]?.trim() ?? '', name: resource }),
     );
-    if (importResources.some((resource) => !resource.id)) return;
     onDiscovered(calculatedResources);
     setSubmitting(true);
     void controller.startImport(importResources).catch(() => {
@@ -109,7 +108,7 @@ function ImportDialog({
       open={open}
       title="Import Blocks"
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="space-y-4 p-5">
           {controller.error ? (
             <ApiErrorBanner error={controller.error} />
@@ -191,7 +190,6 @@ function ImportDialog({
                             [resource.resource]: event.target.value,
                           }))
                         }
-                        pattern=".*\S.*"
                         placeholder="Resource ID"
                         required
                         title="Enter a resource ID"

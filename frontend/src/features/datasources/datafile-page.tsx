@@ -88,7 +88,7 @@ export function DataFilePage() {
 
   return (
     <>
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <PageHeader
           actions={
             <>

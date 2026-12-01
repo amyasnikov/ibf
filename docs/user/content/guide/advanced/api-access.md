@@ -58,6 +58,7 @@ If a request carries an invalid token, it fails even when it also has a valid se
 - **`mine=true`:** on infrastructures and scopes, this filter returns only those of teams you actually belong to,
   even if you are a superuser.
 - **PATCH:** only the fields you send are updated. Some nullable settings can be cleared by sending `null`.
+- **Request fields.** Use the request schema to find supported keys. `POST` and `PATCH` ignore unsupported keys.
 - **Block `values`:** they are replaced as a whole rather than merged, although secrets you omit are preserved.
   See [working with blocks](../../using-infrastructure/blocks/).
 - **Error format:** errors carry `code`, `category`, and `detail`, plus field information where relevant.

@@ -86,11 +86,8 @@ func (i *Infra) validateExecutable() error {
 }
 
 func (i *Infra) validateDedupLength() error {
-	if i.DedupLength < 1 {
-		return meta.NewFieldError("dedup_length", "must be greater than 0")
-	}
-	if i.DedupLength > 5 {
-		return meta.NewFieldError("dedup_length", "must be less than 5")
+	if i.DedupLength < 1 || i.DedupLength > 5 {
+		return meta.NewFieldError("dedup_length", "must be between 1 and 5 inclusive")
 	}
 	return nil
 }

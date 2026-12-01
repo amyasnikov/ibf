@@ -83,7 +83,7 @@ function CreateUserDialog({
       open
       title="Create user"
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="space-y-4 p-5">
           {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
           <label className="block">
@@ -93,7 +93,6 @@ function CreateUserDialog({
               autoFocus
               className="icn-input"
               disabled={mutation.isPending}
-              maxLength={255}
               onChange={(event) => setUsername(event.target.value)}
               required
               value={username}
@@ -105,7 +104,6 @@ function CreateUserDialog({
               autoComplete="off"
               className="icn-input"
               disabled={mutation.isPending}
-              maxLength={255}
               onChange={(event) => setEmail(event.target.value)}
               required
               type="email"
@@ -117,7 +115,6 @@ function CreateUserDialog({
             <SecretInput
               autoComplete="new-password"
               disabled={mutation.isPending}
-              minLength={8}
               onChange={(event) => setPassword(event.target.value)}
               required
               revealLabel="password"
@@ -637,7 +634,7 @@ export function UserDetailPage() {
           title="Profile fields"
         >
           {editing ? (
-            <form onSubmit={save}>
+            <form noValidate onSubmit={save}>
               <div className="space-y-4 p-5">
                 {formError ? (
                   <p className="text-sm text-red-700" role="alert">
@@ -660,7 +657,6 @@ export function UserDetailPage() {
                   <input
                     className="icn-input"
                     disabled={updateMutation.isPending}
-                    maxLength={255}
                     onChange={(event) => setEmail(event.target.value)}
                     type="email"
                     value={email}
@@ -671,7 +667,6 @@ export function UserDetailPage() {
                   <SecretInput
                     autoComplete="new-password"
                     disabled={updateMutation.isPending}
-                    minLength={8}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Leave blank to keep the current password"
                     revealLabel="password"

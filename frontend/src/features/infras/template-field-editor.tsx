@@ -14,9 +14,6 @@ import type {
 import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
-  contextFieldsValid,
-  duplicateFieldNames,
-  fieldSchemasValid,
   arrayItemSchema,
   newBlockTemplateField,
   newSubField,
@@ -74,9 +71,6 @@ function optionalNumber(value: string): number | undefined {
 
 export function TemplateFieldEditor(props: EditorProps) {
   const [addedIndex, setAddedIndex] = useState<number>();
-  const duplicates = duplicateFieldNames(props.fields);
-  const validSchemas = fieldSchemasValid(props.fields);
-  const validContext = contextFieldsValid(props.fields);
 
   function replace(index: number, field: BlockTemplateField) {
     props.onChange(props.fields.map((item, i) => (i === index ? field : item)));
@@ -107,7 +101,6 @@ export function TemplateFieldEditor(props: EditorProps) {
       {props.fields.map((field, index) => (
         <FieldCard
           currentTemplateId={props.currentTemplateId}
-          duplicateName={duplicates.has(field.name)}
           field={field}
           focusOnMount={addedIndex === index}
           index={index}
@@ -129,22 +122,6 @@ export function TemplateFieldEditor(props: EditorProps) {
         <Plus aria-hidden="true" className="size-4" />
         {props.fields.length === 0 ? 'Add field' : 'Add another field'}
       </button>
-      {duplicates.size > 0 ? (
-        <p className="text-sm text-red-700" role="alert">
-          Field names must be unique: {[...duplicates].join(', ')}.
-        </p>
-      ) : null}
-      {!validSchemas ? (
-        <p className="text-sm text-red-700" role="alert">
-          Object schemas and arrays of objects must each contain at least one
-          uniquely named subfield.
-        </p>
-      ) : null}
-      {!validContext ? (
-        <p className="text-sm text-red-700" role="alert">
-          Only one context field is allowed per block template.
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -167,7 +144,6 @@ function EditorHeader() {
 
 type FieldCardProps = {
   currentTemplateId?: number;
-  duplicateName: boolean;
   field: BlockTemplateField;
   focusOnMount: boolean;
   index: number;
@@ -197,15 +173,9 @@ function FieldCard(props: FieldCardProps) {
       ref={cardRef}
     >
       <FieldCardHeader {...props} />
-      <fieldset
-        className="border-t-2 border-slate-200 p-5"
-        onInvalid={() => {
-          if (cardRef.current) cardRef.current.open = true;
-        }}
-      >
+      <fieldset className="border-t-2 border-slate-200 p-5">
         <legend className="sr-only">Field {props.index + 1}</legend>
         <CommonFieldControls
-          duplicateName={props.duplicateName}
           field={props.field}
           onChange={props.onChange}
           onPatch={patch}
@@ -289,7 +259,6 @@ function FieldActions(props: FieldCardProps) {
 }
 
 type CommonControlsProps = {
-  duplicateName: boolean;
   field: BlockTemplateField;
   onChange: (field: BlockTemplateField) => void;
   onPatch: (value: Partial<BlockTemplateField>) => void;
@@ -337,10 +306,8 @@ function NameControl(props: CommonControlsProps) {
         <RequiredMark />
       </span>
       <input
-        aria-invalid={props.duplicateName}
         className="icn-input font-mono"
         onChange={(event) => props.onPatch({ name: event.target.value })}
-        pattern="[A-Za-z_][A-Za-z0-9_]*"
         placeholder="IaC engine variable name"
         required
         title="Start with a letter or underscore; use only letters, digits, and underscores."
@@ -505,7 +472,6 @@ function NestedSchemaEditor({
   fields: FormField[];
   onChange: (fields: FormField[]) => void;
 }) {
-  const duplicates = duplicateFieldNames(fields);
   const replace = (index: number, field: FormField) =>
     onChange(fields.map((item, i) => (i === index ? field : item)));
   return (
@@ -521,7 +487,6 @@ function NestedSchemaEditor({
       ) : null}
       {fields.map((field, index) => (
         <NestedFieldEditor
-          duplicateName={duplicates.has(field.name)}
           field={field}
           index={index}
           key={index}
@@ -538,11 +503,6 @@ function NestedSchemaEditor({
           total={fields.length}
         />
       ))}
-      {duplicates.size > 0 ? (
-        <p className="text-sm text-red-700" role="alert">
-          Subfield names must be unique: {[...duplicates].join(', ')}.
-        </p>
-      ) : null}
       <button
         className="icn-button-secondary"
         onClick={() => onChange([...fields, newSubField()])}
@@ -557,7 +517,6 @@ function NestedSchemaEditor({
 function NestedFieldEditor({
   field,
   index,
-  duplicateName,
   onMove,
   onChange,
   onDelete,
@@ -565,7 +524,6 @@ function NestedFieldEditor({
 }: {
   field: FormField;
   index: number;
-  duplicateName: boolean;
   onMove: (offset: -1 | 1) => void;
   onChange: (field: FormField) => void;
   onDelete: () => void;
@@ -587,10 +545,8 @@ function NestedFieldEditor({
         <label className="md:col-span-4">
           <span className="icn-label">Subfield name</span>
           <input
-            aria-invalid={duplicateName}
             className="icn-input font-mono"
             onChange={(event) => patch({ name: event.target.value })}
-            pattern="[A-Za-z_][A-Za-z0-9_]*"
             required
             value={field.name}
           />
@@ -939,7 +895,6 @@ function ProviderOptions({
         <input
           className="icn-input font-mono"
           onChange={(event) => onPatch({ provider_alias: event.target.value })}
-          pattern="[A-Za-z_][A-Za-z0-9_]*"
           placeholder="primary"
           value={field.provider_alias ?? ''}
         />
@@ -975,7 +930,6 @@ function BlockOptions({
         <input
           className="icn-input font-mono"
           onChange={(event) => onPatch({ block_accessor: event.target.value })}
-          pattern="[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*"
           placeholder="name"
           required
           value={field.block_accessor ?? ''}

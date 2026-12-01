@@ -17,7 +17,7 @@ The validator does not run when someone calculates a diff or applies a plan.
 2. Reference checks: a selected provider or block must exist in the infrastructure or scope.
 3. Your `validate` function.
 4. Field checks again, so values your function sets are checked too.
-5. Circular dependency checks.
+5. Reference type, owner-managed dependency, and circular dependency checks.
 
 ## Write the function
 
@@ -86,8 +86,8 @@ This function reads the blocks in the same scope and rejects a VLAN that another
 
 ```javascript
 function validate(block, context) {
-  var answer = context.client.get("/api/infras/" + block.infra.iD + "/blocks", {
-    scope: block.scope.iD,
+  var answer = context.client.get("/api/infras/" + block.infra.id + "/blocks", {
+    scope: block.scope.id,
     values__vlan: String(block.values.vlan),
     size: 2
   });

@@ -183,6 +183,33 @@ func (s *BlockTemplateAPISuite) TestCreateBlockTemplateValidationFailed() {
 	s.assertBlockTemplateError(resp, "validation")
 }
 
+func (s *BlockTemplateAPISuite) TestBlockTemplateRequestsRejectNonObjectValidatorContext() {
+	id := s.createBlockTemplateViaRepo(s.Ctx, "network", []domblock.Field{})
+	validator := map[string]any{
+		"type":         "javascript",
+		"data_source":  s.dataSourceID,
+		"path":         "validate.js",
+		"user_context": []string{"unexpected"},
+	}
+
+	for _, resp := range []*http.Response{
+		s.http.postJSON(fmt.Sprintf("/api/infras/%d/blocktemplates", s.infraID), map[string]any{
+			"name":      "database",
+			"iac":       blockTemplateIaCRequest{DataSourceID: s.dataSourceID, Path: "modules/database"},
+			"validator": validator,
+		}),
+		s.http.patchJSON(fmt.Sprintf("/api/blocktemplates/%d", id), map[string]any{"validator": validator}),
+	} {
+		defer resp.Body.Close()
+		s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+		var got errorResponse
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+		s.Equal("validation", got.Category)
+		s.Require().Len(got.Extra.FieldErrors, 1)
+		s.Equal("validator.user_context", got.Extra.FieldErrors[0].FieldName)
+	}
+}
+
 func (s *BlockTemplateAPISuite) TestCreateBlockTemplateRejectsInvalidIaCPath() {
 	for name, path := range map[string]string{
 		"empty":    "",

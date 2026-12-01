@@ -5,10 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import type { BlockTemplate, BlockTemplateCreate } from '../../api/types';
 import {
-  duplicateFieldNames,
   blockTemplateFields,
-  contextFieldsValid,
-  fieldSchemasValid,
   type BlockTemplateField,
 } from '../../api/template-fields';
 import { ApiErrorBanner } from '../../components/api-error-banner';
@@ -57,10 +54,6 @@ import { ValidatorFileSection } from './validator-file-section';
 function routeId(value: string | undefined): number {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : 0;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function stableEqual(left: unknown, right: unknown): boolean {
@@ -208,40 +201,19 @@ function TemplateForm({
   );
   const selectedValidatorFileId =
     validatorFileId ?? selectedValidatorFile.data?.items?.[0]?.id;
-  const validatorFileReady =
-    !validatorEnabled ||
-    (validatorPath !== '' && selectedValidatorFileId !== undefined);
-  const valid =
-    parsedFields !== null &&
-    duplicateFieldNames(formFields).size === 0 &&
-    fieldSchemasValid(formFields) &&
-    contextFieldsValid(formFields) &&
-    (!validatorEnabled ||
-      (contextValid && isObject(validatorContext) && validatorFileReady)) &&
-    !iacFiles.isPending &&
-    !iacFiles.error;
+  const ready = parsedFields !== null && (!validatorEnabled || contextValid);
   useEffect(() => {
-    onValidityChange?.(valid);
-  }, [onValidityChange, valid]);
+    onValidityChange?.(ready);
+  }, [onValidityChange, ready]);
 
   return (
     <form
+      noValidate
       className="space-y-6 p-5"
       id={formId}
       onSubmit={(event) => {
         event.preventDefault();
-        if (
-          parsedFields === null ||
-          duplicateFieldNames(formFields).size > 0 ||
-          !fieldSchemasValid(formFields) ||
-          !contextFieldsValid(formFields) ||
-          (validatorEnabled &&
-            (!contextValid ||
-              !isObject(validatorContext) ||
-              !validatorFileReady))
-        ) {
-          return;
-        }
+        if (submitting || !ready) return;
         const form = new FormData(event.currentTarget);
         const validator = validatorEnabled
           ? {
@@ -420,13 +392,8 @@ function TemplateForm({
                 value={validatorContext}
               />
               <p className="mt-2 text-xs text-slate-500">
-                Optional extra context passed to the validator.
+                Optional YAML or JSON object passed to the validator.
               </p>
-              {!isObject(validatorContext) ? (
-                <p className="mt-2 text-sm text-red-700" role="alert">
-                  Validator user context must be a YAML or JSON object.
-                </p>
-              ) : null}
             </div>
           </>
         ) : null}
@@ -464,7 +431,7 @@ function TemplateForm({
         </button>
         <button
           className="icn-button-primary"
-          disabled={submitting || !valid}
+          disabled={submitting || !ready}
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />

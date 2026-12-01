@@ -15,8 +15,9 @@ import (
 )
 
 const serverInstructions = `InfraBuffet lets teams manage infrastructure through IaC and securely share reusable
-infrastructure configurations. Use ibf_docs to read the overview when needed, ibf_search to find
-an operation, ibf_describe to inspect its exact inputs and workflow notes, then ibf_execute to call it.
+infrastructure configurations. Use ibf_search to find an operation, ibf_describe to inspect its inputs and workflow
+notes, and ibf_execute to call it. Read the relevant guides with ibf_docs before configuring templates, validators,
+providers, or scopes. Omit the topic to list the guides.
 Prefer small list pages and detail reads only when needed. When a task changed data, end your reply with the
 changelog link from the task's first ibf_execute result that includes one.`
 

@@ -65,7 +65,6 @@ function routeId(value: string | undefined): number {
 export function InfraProviderTypesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
-  const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('-created_at');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -110,10 +109,12 @@ export function InfraProviderTypesPage() {
       actions={
         <button
           className="icn-button-primary"
-          disabled={!owner || create.isPending || (creating && !createValid)}
+          disabled={!owner || create.isPending}
           form={creating ? 'create-provider-type-form' : undefined}
-          onClick={() => {
-            if (!creating) setCreateValid(false);
+          onClick={(event) => {
+            if (creating) return;
+            // Opening changes this button into a submit button during the click.
+            event.preventDefault();
             setCreating(true);
           }}
           title={
@@ -137,11 +138,9 @@ export function InfraProviderTypesPage() {
       {creating ? (
         <Panel title="Create provider type">
           <form
+            noValidate
             className="space-y-5 p-5"
             id="create-provider-type-form"
-            onChange={(event) =>
-              setCreateValid(event.currentTarget.checkValidity())
-            }
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -218,7 +217,7 @@ export function InfraProviderTypesPage() {
               </button>
               <button
                 className="icn-button-primary"
-                disabled={create.isPending || !createValid}
+                disabled={create.isPending}
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
@@ -479,6 +478,7 @@ export function ProviderTypeDetailPage() {
         {editing ? (
           <Panel title="Edit provider type">
             <form
+              noValidate
               className="space-y-5 p-5"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -624,16 +624,18 @@ function ProviderEditor({
     retry: false,
   });
   const schema = providerConfigSchema(providerType.data?.schema);
+  const ready = !providerTypeId || (valid && Boolean(schema));
   useEffect(() => {
-    onValidityChange?.(valid && Boolean(schema));
-  }, [onValidityChange, schema, valid]);
+    onValidityChange?.(ready);
+  }, [onValidityChange, ready]);
   return (
     <form
+      noValidate
       className="space-y-6 p-5"
       id={formId}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!valid || !schema) return;
+        if (submitting || !ready) return;
         const form = new FormData(event.currentTarget);
         onSubmit(
           initial
@@ -761,7 +763,7 @@ function ProviderEditor({
         </button>
         <button
           className="icn-button-primary"
-          disabled={submitting || !valid || !schema}
+          disabled={submitting || !ready}
           type="submit"
         >
           <Save aria-hidden="true" className="size-4" />

@@ -3,9 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   changeBlockTemplateFieldMode,
   changeBlockTemplateFieldType,
-  contextFieldsValid,
-  duplicateFieldNames,
-  fieldSchemasValid,
   newBlockTemplateField,
   blockTemplateFields,
 } from './template-fields';
@@ -249,19 +246,12 @@ describe('block template field changes', () => {
     });
   });
 
-  it('creates required strings and finds duplicate non-empty names', () => {
+  it('creates required strings', () => {
     expect(newBlockTemplateField()).toEqual({
       name: '',
       type: 'string',
       mode: 'required',
     });
-    expect([
-      ...duplicateFieldNames([
-        newBlockTemplateField('string', { name: '' }),
-        newBlockTemplateField('string', { name: 'region' }),
-        newBlockTemplateField('number', { name: 'region' }),
-      ]),
-    ]).toEqual(['region']);
   });
 
   it('creates editable object and array field schemas', () => {
@@ -273,32 +263,6 @@ describe('block template field changes', () => {
       type: 'array',
       item_schema: { type: 'string' },
     });
-  });
-
-  it('requires non-empty, unique nested schemas', () => {
-    expect(
-      fieldSchemasValid([
-        {
-          name: 'settings',
-          type: 'object',
-          mode: 'required',
-          schema: [
-            { name: 'region', type: 'string' },
-            { name: 'region', type: 'boolean' },
-          ],
-        },
-      ]),
-    ).toBe(false);
-    expect(
-      fieldSchemasValid([
-        {
-          name: 'instances',
-          type: 'array',
-          mode: 'optional',
-          item_schema: { type: 'object', schema: [] },
-        },
-      ]),
-    ).toBe(false);
   });
 
   it('keeps array item constraints and drops name, mode, and default', () => {
@@ -367,20 +331,5 @@ describe('block template field changes', () => {
         'context',
       ),
     ).toEqual({ name: 'ctx', type: 'context', mode: 'internal' });
-  });
-
-  it('allows at most one context field per template', () => {
-    expect(
-      contextFieldsValid([
-        newBlockTemplateField('context', { name: 'ctx' }),
-        newBlockTemplateField('string', { name: 'region' }),
-      ]),
-    ).toBe(true);
-    expect(
-      contextFieldsValid([
-        newBlockTemplateField('context', { name: 'ctx' }),
-        newBlockTemplateField('context', { name: 'module_ctx' }),
-      ]),
-    ).toBe(false);
   });
 });

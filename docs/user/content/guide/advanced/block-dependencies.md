@@ -93,8 +93,8 @@ Calculate a diff for the whole scope. Terraform creates the network before the s
 
 ## Accessors
 
-- `block_accessor` starts at a module output. `network.id` reads attribute `id` of output `network`. A plain `id` reads
-  output `id`.
+- For **Block accessor**, enter the output name directly. Use `id` for an output named `id`, or `network.id` for the
+  `id` attribute of output `network`.
 - Each dot-separated part must be a plain name: letters, digits, and underscores, not starting with a digit. Indexes and
   brackets are not supported.
 - The output must exist in the module, and its type must match the receiving variable.
