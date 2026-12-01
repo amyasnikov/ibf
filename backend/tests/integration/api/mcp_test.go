@@ -13,7 +13,10 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/amyasnikov/ibf/internal/domain/meta"
 	"github.com/amyasnikov/ibf/internal/service/auth"
+	infrasvc "github.com/amyasnikov/ibf/internal/service/infra"
+	"github.com/amyasnikov/ibf/internal/service/provider"
 )
 
 type bearerTransport struct {
@@ -83,7 +86,13 @@ func (s *AuthAPISuite) TestMCPDiscoveryAndExecution() {
 	}
 	resources, err := session.ListResources(context.Background(), nil)
 	s.Require().NoError(err)
-	s.Len(resources.Resources, 4)
+	s.Len(resources.Resources, 12)
+	resource, err := session.ReadResource(context.Background(), &sdk.ReadResourceParams{
+		URI: "ibf://docs/validation-api-client",
+	})
+	s.Require().NoError(err)
+	s.Require().Len(resource.Contents, 1)
+	s.Contains(resource.Contents[0].Text, "context.client.get")
 
 	docs := s.mcpCall(session, "ibf_docs", map[string]any{"topic": "overview"})
 	s.Contains(mcpStructured[map[string]any](s, docs)["content"], "team")
@@ -103,6 +112,7 @@ func (s *AuthAPISuite) TestMCPDiscoveryAndExecution() {
 	})
 	team := mcpStructured[auth.TeamCreateResponse](s, created)
 	s.NotZero(team.ID)
+	s.checkMCPTeamMembers(session, team.ID)
 	listed := s.mcpCall(session, "ibf_execute", map[string]any{
 		"operation": "teams.list", "query": map[string]any{"short_name": "MCP", "page": 1, "size": 5},
 	})
@@ -120,6 +130,67 @@ func (s *AuthAPISuite) TestMCPDiscoveryAndExecution() {
 		result := s.mcpCall(session, "ibf_execute", map[string]any{"operation": operation})
 		s.True(result.IsError)
 	}
+}
+
+func (s *AuthAPISuite) checkMCPTeamMembers(session *sdk.ClientSession, teamID int64) {
+	list := map[string]any{"operation": "teams.list_members", "id": teamID}
+	members := mcpStructured[map[string]any](s, s.mcpCall(session, "ibf_execute", list))
+	s.Equal([]any{}, members["items"])
+
+	me := mcpStructured[auth.UserDTO](s, s.mcpCall(session, "ibf_execute", map[string]any{"operation": "users.me"}))
+	added := s.mcpCall(session, "ibf_execute", map[string]any{
+		"operation": "teams.add_members", "id": teamID, "body": map[string]any{"users": []int64{me.ID}},
+	})
+	s.Require().False(added.IsError)
+	listed := mcpStructured[struct {
+		Items []auth.UserDTO `json:"items"`
+	}](s, s.mcpCall(session, "ibf_execute", list))
+	s.Require().Len(listed.Items, 1)
+	s.Equal(me.ID, listed.Items[0].ID)
+}
+
+func (s *AuthAPISuite) TestMCPSchemaSyncConflictIdentifiesActiveJob() {
+	token := s.mcpToken("mcp-schema-sync", true, auth.TokenGrantsDTO{Write: true, Workflows: true})
+	session := s.mcpConnect(token.Token)
+	defer session.Close()
+	team := mcpStructured[auth.TeamCreateResponse](s, s.mcpCall(session, "ibf_execute", map[string]any{
+		"operation": "teams.create", "body": map[string]any{"short_name": "MCP", "full_name": "MCP Team"},
+	}))
+	infra := mcpStructured[infrasvc.InfraCreateResponse](s, s.mcpCall(session, "ibf_execute", map[string]any{
+		"operation": "infras.create", "body": map[string]any{
+			"team": team.ID, "name": "schema-sync", "executable": "/usr/bin/terraform", "type": "terraform",
+			"dedup_length": 5,
+		},
+	}))
+	created := mcpStructured[provider.ProviderTypeCreateResponse](s, s.mcpCall(session, "ibf_execute", map[string]any{
+		"operation": "providertypes.create", "id": infra.ID,
+		"body": map[string]any{"name": "random", "link": "hashicorp/random", "version": "3.6.3"},
+	}))
+	item := mcpStructured[provider.ProviderType](s, s.mcpCall(session, "ibf_execute", map[string]any{
+		"operation": "providertypes.get", "id": created.ID,
+	}))
+	s.Require().NotZero(item.LockedByJob.ID)
+	for range 2 {
+		result := s.mcpCall(session, "ibf_execute", map[string]any{
+			"operation": "providertypes.schemasync", "id": created.ID,
+		})
+		s.Require().True(result.IsError)
+		var conflict struct {
+			Code     int                    `json:"code"`
+			Category string                 `json:"category"`
+			Extra    meta.EntityLockedError `json:"extra"`
+		}
+		data, err := json.Marshal(result.StructuredContent)
+		s.Require().NoError(err)
+		s.Require().NoError(json.Unmarshal(data, &conflict))
+		s.Equal(http.StatusConflict, conflict.Code)
+		s.Equal("entity_locked", conflict.Category)
+		s.Equal(item.LockedByJob.ID, conflict.Extra.JobID)
+	}
+	var count int
+	s.Require().NoError(s.Pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM jobs WHERE workflow = 'provider_type_schema_sync'").Scan(&count))
+	s.Equal(1, count)
 }
 
 func (s *AuthAPISuite) TestMCPAuthenticationAndTokenWithoutGrants() {

@@ -77,7 +77,7 @@ export function LDAPSettingsPage() {
             onRetry={() => void settings.refetch()}
           />
         ) : (
-          <form onSubmit={submit}>
+          <form noValidate onSubmit={submit}>
             <fieldset className="space-y-6" disabled={update.isPending}>
               {update.error ? <FormErrorBanner error={update.error} /> : null}
               {update.isSuccess ? (
@@ -121,7 +121,6 @@ export function LDAPSettingsPage() {
                         aria-invalid={Boolean(errors.url)}
                         className="icn-input"
                         defaultValue={ldap.url}
-                        maxLength={2048}
                         name="url"
                         placeholder="ldaps://ldap.example.com:636"
                         type="url"
@@ -140,7 +139,6 @@ export function LDAPSettingsPage() {
                         aria-invalid={Boolean(errors.bindDN)}
                         className="icn-input"
                         defaultValue={ldap.bind_dn}
-                        maxLength={2048}
                         name="bind_dn"
                         placeholder="cn=service,ou=users,dc=example,dc=com"
                       />
@@ -161,7 +159,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.bindPassword)}
                       autoComplete="new-password"
                       className="icn-input"
-                      maxLength={4096}
                       name="bind_password"
                       placeholder="Leave blank to keep the current value"
                       revealLabel="bind password"
@@ -182,7 +179,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.caCertificate)}
                       className="icn-input min-h-32 font-mono"
                       defaultValue={ldap.ca_certificate}
-                      maxLength={65536}
                       name="ca_certificate"
                       placeholder="Optional PEM certificate for an ldaps:// server"
                     />
@@ -210,7 +206,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.userBaseDN)}
                       className="icn-input"
                       defaultValue={ldap.user?.base_dn}
-                      maxLength={2048}
                       name="user_base_dn"
                       placeholder="ou=people,dc=example,dc=com"
                     />
@@ -228,7 +223,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.userFilter)}
                       className="icn-input min-h-24 font-mono"
                       defaultValue={ldap.user?.filter}
-                      maxLength={4096}
                       name="user_filter"
                       placeholder="(&(objectClass=person)(uid={{username}}))"
                     />
@@ -248,7 +242,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.usernameAttribute)}
                       className="icn-input"
                       defaultValue={ldap.user?.username_attribute}
-                      maxLength={255}
                       name="username_attribute"
                       placeholder="uid"
                     />
@@ -268,7 +261,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.emailAttribute)}
                       className="icn-input"
                       defaultValue={ldap.user?.email_attribute}
-                      maxLength={255}
                       name="email_attribute"
                       placeholder="mail"
                     />
@@ -296,7 +288,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.teamBaseDN)}
                       className="icn-input"
                       defaultValue={ldap.teams?.base_dn}
-                      maxLength={2048}
                       name="team_base_dn"
                       placeholder="ou=groups,dc=example,dc=com"
                     />
@@ -314,7 +305,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.teamFilter)}
                       className="icn-input min-h-24 font-mono"
                       defaultValue={ldap.teams?.filter}
-                      maxLength={4096}
                       name="team_filter"
                       placeholder="(&(objectClass=groupOfNames)(member={{member_dn}}))"
                     />
@@ -338,7 +328,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.nameAttribute)}
                       className="icn-input"
                       defaultValue={ldap.teams?.name_attribute}
-                      maxLength={255}
                       name="name_attribute"
                       placeholder="cn"
                     />
@@ -367,7 +356,6 @@ export function LDAPSettingsPage() {
                       aria-invalid={Boolean(errors.matchRegex)}
                       className="icn-input font-mono"
                       defaultValue={ldap.teams?.match_regex}
-                      maxLength={4096}
                       name="match_regex"
                       placeholder="Leave blank to include all groups"
                     />

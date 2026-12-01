@@ -79,16 +79,6 @@ function containsSecret(schema: ProviderValueSchema): boolean {
   return Object.values(schema.properties ?? {}).some(containsSecret);
 }
 
-function hasRequiredValue(
-  value: unknown,
-  schema: ProviderValueSchema,
-  mode: Mode,
-) {
-  if (mode === 'edit' && schema['x-secret'] && value === undefined) return true;
-  if (value === undefined || value === null) return false;
-  return schema.type !== 'string' || value !== '';
-}
-
 function fieldValueLabel(value: unknown) {
   if (value === undefined || value === null || value === '') return 'Not set';
   if (typeof value === 'boolean') return value ? 'True' : 'False';
@@ -416,12 +406,7 @@ export function ProviderValuesForm({
   const [fieldValidity, setFieldValidity] = useState<Record<string, boolean>>(
     {},
   );
-  const valid = fields.every(([name, fieldSchema]) => {
-    if (fieldValidity[name] === false) return false;
-    return (
-      !required.has(name) || hasRequiredValue(values[name], fieldSchema, mode)
-    );
-  });
+  const valid = !Object.values(fieldValidity).includes(false);
 
   useEffect(() => onValidityChange?.(valid), [onValidityChange, valid]);
   useEffect(() => setFieldValidity({}), [schema]);

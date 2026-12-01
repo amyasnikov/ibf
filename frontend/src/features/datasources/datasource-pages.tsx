@@ -107,6 +107,7 @@ function DataSourceForm({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [type, setType] = useState(source?.type ?? 'local');
+  const [teamId, setTeamId] = useState<number>();
   const values = record(source?.type_values);
   const teamPicker: EntityPickerProps = useRemoteTeams
     ? {
@@ -179,7 +180,7 @@ function DataSourceForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const teamId = source?.team?.id ?? Number(data.get('team'));
+    if (mutation.isPending || (!source?.id && !teamId)) return;
     const nextType = source?.type ?? String(data.get('type'));
     const password = String(data.get('password') ?? '');
     const typeValues =
@@ -197,7 +198,7 @@ function DataSourceForm({
           }
         : {};
     mutation.mutate({
-      teamId,
+      teamId: source?.team?.id ?? teamId ?? 0,
       name: String(data.get('name') ?? '').trim(),
       type: nextType,
       typeValues,
@@ -215,7 +216,7 @@ function DataSourceForm({
       open={open}
       title={source ? 'Edit data source' : 'Create data source'}
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="space-y-4 p-5">
           {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
           {!source ? (
@@ -225,6 +226,7 @@ function DataSourceForm({
                 {...teamPicker}
                 id="data-source-team"
                 name="team"
+                onValueChange={setTeamId}
                 placeholder="Select a team"
                 required
               />
@@ -235,7 +237,6 @@ function DataSourceForm({
             <input
               className="icn-input"
               defaultValue={source?.name}
-              maxLength={255}
               name="name"
               required
             />
@@ -264,7 +265,6 @@ function DataSourceForm({
                   className="icn-input"
                   defaultValue={stringValue(values, 'url')}
                   name="url"
-                  pattern="https?://.*"
                   placeholder="https://example.com/team/repository.git"
                   required
                   type="url"
@@ -329,7 +329,7 @@ function DataSourceForm({
           </button>
           <button
             className="icn-button-primary"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || (!source?.id && !teamId)}
             type="submit"
           >
             {mutation.isPending ? 'Saving…' : 'Save'}
@@ -705,6 +705,7 @@ function CreateFileForm({
       title="Create data file"
     >
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);

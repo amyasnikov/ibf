@@ -85,7 +85,7 @@ function CreateTeamDialog({
       open
       title="Create team"
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="space-y-4 p-5">
           {mutation.error ? <FormErrorBanner error={mutation.error} /> : null}
           <label className="block">
@@ -115,7 +115,6 @@ function CreateTeamDialog({
               aria-invalid={Boolean(fullNameError)}
               className="icn-input"
               disabled={mutation.isPending}
-              maxLength={255}
               onChange={(event) => setFullName(event.target.value)}
               required
               value={fullName}
@@ -644,7 +643,7 @@ export function TeamDetailPage() {
           title="Team fields"
         >
           {editing ? (
-            <form onSubmit={save}>
+            <form noValidate onSubmit={save}>
               <div className="space-y-4 p-5">
                 {formError ? (
                   <p className="text-sm text-red-700" role="alert">
@@ -680,7 +679,6 @@ export function TeamDetailPage() {
                     aria-invalid={Boolean(fullNameError)}
                     className="icn-input"
                     disabled={updateMutation.isPending}
-                    maxLength={255}
                     onChange={(event) => setFullName(event.target.value)}
                     required
                     value={fullName}

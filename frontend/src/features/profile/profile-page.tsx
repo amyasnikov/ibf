@@ -205,7 +205,7 @@ export function ProfilePage() {
           description="Username and global role changes require a superuser."
           title="Email and password"
         >
-          <form onSubmit={submit}>
+          <form noValidate onSubmit={submit}>
             <div className="space-y-4 p-5">
               {formError ? (
                 <p className="text-sm text-red-700" role="alert">
@@ -229,7 +229,6 @@ export function ProfilePage() {
                   autoComplete="email"
                   className="icn-input"
                   disabled={updateMutation.isPending}
-                  maxLength={255}
                   onChange={(event) => setEmail(event.target.value)}
                   required
                   type="email"
@@ -248,7 +247,6 @@ export function ProfilePage() {
                       autoComplete="new-password"
                       className="icn-input pl-9"
                       disabled={updateMutation.isPending}
-                      minLength={8}
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder="At least 8 characters"
                       revealLabel="new password"
@@ -261,7 +259,6 @@ export function ProfilePage() {
                   <SecretInput
                     autoComplete="new-password"
                     disabled={updateMutation.isPending}
-                    minLength={8}
                     onChange={(event) =>
                       setPasswordConfirmation(event.target.value)
                     }

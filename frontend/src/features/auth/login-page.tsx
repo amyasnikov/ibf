@@ -90,7 +90,7 @@ export function LoginPage() {
               <ApiErrorBanner error={loginMutation.error} />
             </div>
           ) : null}
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form noValidate className="space-y-5" onSubmit={handleSubmit}>
             <div>
               <label
                 className="block text-sm font-medium text-slate-800"

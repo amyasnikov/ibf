@@ -4,11 +4,23 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
 	defaultSearchLimit = 10
 	maximumSearchLimit = 20
+)
+
+var searchAliases = strings.NewReplacer(
+	" block templates ", " blocktemplates ", " block template ", " blocktemplates ",
+	" provider types ", " providertypes ", " provider type ", " providertypes ",
+	" data sources ", " datasources ", " data source ", " datasources ",
+	" saved filters ", " savedfilters ", " saved filter ", " savedfilters ",
+	" audit entries ", " auditentries ", " audit entry ", " auditentries ",
+	" data files ", " files ", " data file ", " files ",
+	" infrastructures ", " infras ", " infrastructure ", " infras ",
+	" auditentry ", " auditentries ",
 )
 
 type SearchInput struct {
@@ -36,14 +48,25 @@ func (c *catalog) search(input SearchInput) SearchResponse {
 	if isBroadSearch(input, query) {
 		return SearchResponse{Guidance: c.categoryGuidance()}
 	}
-	terms := strings.Fields(query)
+	query = strings.TrimPrefix(query, "/api/")
+	terms := searchTerms(query)
+	entity := strings.Join(searchTerms(input.Entity), "")
+	action := strings.Join(tokenize(input.Action), "_")
+	actionEntity, actions := c.entityActions(terms)
 	results := make([]SearchResult, 0)
 	for i := range c.operations {
 		op := c.operations[i]
-		if !matchesFilter(op, input) {
+		if !matchesFilter(op, entity, action) {
 			continue
 		}
-		score := searchScore(op, query, terms)
+		matchedTerms := terms
+		if actionEntity != "" {
+			if op.Entity != actionEntity || !slices.Contains(actions, op.Action) {
+				continue
+			}
+			matchedTerms = []string{op.Entity, op.Action}
+		}
+		score := searchScore(op, query, matchedTerms)
 		if score == 0 && query != "" {
 			continue
 		}
@@ -68,24 +91,62 @@ func isBroadSearch(input SearchInput, query string) bool {
 		(query == "" || slices.Contains([]string{"*", "all", "operation", "operations"}, query))
 }
 
-func matchesFilter(op operation, input SearchInput) bool {
-	return (input.Entity == "" || strings.EqualFold(op.Entity, input.Entity)) &&
-		(input.Action == "" || strings.EqualFold(op.Action, input.Action))
+func matchesFilter(op operation, entity, action string) bool {
+	return (entity == "" || op.Entity == entity || strings.TrimSuffix(op.Entity, "s") == entity) &&
+		(action == "" || op.Action == action)
+}
+
+func tokenize(value string) []string {
+	return strings.FieldsFunc(strings.ToLower(value), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	})
+}
+
+func searchTerms(value string) []string {
+	return strings.Fields(searchAliases.Replace(" " + strings.Join(tokenize(value), " ") + " "))
+}
+
+// A query consisting of an entity and several operation actions requests any of those actions.
+func (c *catalog) entityActions(terms []string) (string, []string) {
+	if len(terms) < 3 {
+		return "", nil
+	}
+	var entity string
+	var actions []string
+	for _, term := range terms {
+		switch {
+		case slices.ContainsFunc(c.operations, func(op operation) bool { return op.Action == term }):
+			actions = append(actions, term)
+		case entity == "":
+			entity = term
+		default:
+			return "", nil
+		}
+	}
+	for i := range c.operations {
+		op := &c.operations[i]
+		if len(actions) >= 2 && (op.Entity == entity || strings.TrimSuffix(op.Entity, "s") == entity) {
+			return op.Entity, actions
+		}
+	}
+	return "", nil
 }
 
 func searchScore(op operation, query string, terms []string) int {
-	if query == "" {
-		return 1
-	}
-	id := strings.ToLower(op.ID)
+	id := op.ID
 	haystack := strings.ToLower(strings.Join([]string{
 		op.ID, op.Summary, op.Method, op.Path, op.Entity, op.Action, strings.Join(op.Keywords, " "),
 	}, " "))
 	score := 0
-	if id == query {
+	if id == query || strings.TrimPrefix(op.Path, "/") == strings.TrimPrefix(query, "/") {
 		score += 1000
+	} else if query == "" {
+		return 1
 	} else if strings.HasPrefix(id, query) {
 		score += 300
+	}
+	if len(terms) == 1 && (op.Entity == terms[0] || strings.TrimSuffix(op.Entity, "s") == terms[0]) {
+		score += 100
 	}
 	for _, term := range terms {
 		if !strings.Contains(haystack, term) {

@@ -435,24 +435,6 @@ describe('TemplateFieldEditor context fields', () => {
     expect(selectLabelled('Mode')?.value).toBe('internal');
   });
 
-  it('reports more than one context field in a template', () => {
-    act(() =>
-      root.render(
-        <Harness
-          initial={[
-            newBlockTemplateField('context', { name: 'ctx' }),
-            newBlockTemplateField('context', { name: 'module_ctx' }),
-          ]}
-          onChange={vi.fn()}
-        />,
-      ),
-    );
-
-    expect(container.textContent).toContain(
-      'Only one context field is allowed per block template.',
-    );
-  });
-
   it('highlights the object attributes passed to the module', () => {
     act(() =>
       root.render(

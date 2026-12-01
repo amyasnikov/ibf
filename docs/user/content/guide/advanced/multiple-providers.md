@@ -12,8 +12,8 @@ and optionally to an alias.
 ## Example: two configurations of one provider type
 
 This example uses the `random` provider, which needs no credentials. Create a provider type `random` with source
-`hashicorp/random` and version `3.6.3`, and sync its schema. Create two providers, `random-east` and `random-west`, with
-empty configuration objects.
+`hashicorp/random` and version `3.6.3`. Wait for its schema synchronization job to finish, then create two providers,
+`random-east` and `random-west`, with empty configuration objects.
 
 Store `modules/dual_names/main.tf`:
 
@@ -109,8 +109,8 @@ The left side is the module's alias. The right side is the configured provider i
   aliased provider. For an unaliased provider, leave it empty.
 - The provider name the module uses must match the provider type's name, such as `aws`. The module's source and
   version must be compatible with the provider type's version.
-- InfraBuffet checks that the selected provider exists in the same infrastructure. It does not check that the provider's
-  type matches the field's **Provider type**. A wrong choice only shows up in Terraform, so check the diff.
+- InfraBuffet checks that the selected provider exists in the same infrastructure and matches the field's
+  **Provider type**.
 - An empty optional provider field adds no binding. Make a field required if the module needs that binding.
 - Once a block has any provider binding, InfraBuffet stops adding the scope's default provider to it. Bind every
   provider the module needs, including an unaliased one.

@@ -30,7 +30,8 @@ OpenAPI path/query/body schemas and workflow notes, `ibf_execute` invokes an ope
 service, and `ibf_docs` lists or reads agent guides. The guides are also resources under `ibf://docs/`.
 Execution input is `{operation, id?, query?, body?}`. Stable operation IDs such as `scopes.list` and
 `scopes.applyplanned` map one-to-one to protected REST methods and paths; MCP does not expose a tool per route.
-Responses and secret redaction are identical to the corresponding service responses.
+MCP preserves service response fields and secret redaction. Its `teams.list_members` result wraps the member array
+in `{ "items": [...] }`.
 
 A successful `ibf_execute` call of an operation that records audit entries is wrapped with `audited(...)` in the
 catalog. Its result keeps the REST-shaped structured content and the matching JSON text block, followed by a second
@@ -60,6 +61,8 @@ declares the same API-token grant as the route's REST group.
 - Relation fields use the relation name without an `_id` suffix. Write payloads pass IDs directly
   (for example, `"team": 10`), while read payloads and create responses expose relation links
   (for example, `"team": {"id": 10, "name": "TST"}`).
+- `POST` and `PATCH` ignore unsupported request-body keys and process supported keys normally. Use the operation's
+  request schema to find supported keys. Structured values such as block values follow their own schema rules.
 - List responses are summaries. Use the entity detail route for job output and logs, data source
   type values, provider values, provider-type schemas, block values, template form fields and
   validator context, scope state, and infra descriptions. Job arguments, infra executable and
@@ -312,13 +315,16 @@ Dependent on Infra.
 Client can create a provider type with `name`, `link`, `version`, and optional
 `secret_overrides`. Secret overrides are JSON Pointers to provider values and
 may use `*` to traverse one collection level. `version` and `secret_overrides`
-are patchable afterwards; an empty override list clears all overrides.
+are patchable afterwards. An empty override list clears all overrides. Set `name` and `link` at creation.
+A PATCH with no effective changes returns a validation error.
 `schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
 [ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version
 change. Override-only changes take effect immediately without refreshing the
 stored provider schema. Provider type detail responses return the overrides and
 an effective schema with resolved overrides marked as `x-secret`.
+Manual schema sync is for an explicit refresh or retry. While a job holds the lock, the request returns
+`409 entity_locked` with the active job ID in `extra.job_id`.
 Create responses include the parent infra as `infra`.
 A provider type cannot be deleted while providers use it or while a block uses a block template that relies on it:
 its delete preview lists them under `preventing_deletion` and `DELETE` returns `409` (`deletion_blocked`). Block
@@ -376,6 +382,7 @@ A `context` field is top-level only, must use `internal` mode when set, and cann
 Required object and array values must be non-empty; optional containers may be empty.
 Validator payloads use `validator: {"type":"javascript","data_source":1,"path":"validate.js","user_context":{}}`.
 Omit `validator` or set it to `null` for templates without a validator.
+Optional `validator.user_context` accepts a JSON object or `null`. Other JSON values return a field-level `422`.
 `iac.path` is a local relative directory within its data source; use `.` for the data source root.
 A block template cannot be deleted while a block uses it or while a block uses a template that depends on it. Its
 delete preview lists those blocks under `preventing_deletion` and `DELETE` returns `409` (`deletion_blocked`).

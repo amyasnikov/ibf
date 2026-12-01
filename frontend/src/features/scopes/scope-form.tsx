@@ -30,10 +30,7 @@ import {
   updateScope,
 } from './api';
 import { canManage, type ScopeRole } from './model';
-import {
-  SCOPE_DEDUPLICATOR_HINT,
-  scopeDeduplicatorInputProps,
-} from '../infras/deduplication-hint';
+import { SCOPE_DEDUPLICATOR_HINT } from '../infras/deduplication-hint';
 import {
   FieldHint,
   ScopeDeduplicatorHint,
@@ -70,12 +67,12 @@ export function ScopeCreateDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!infraId) return;
+    if (creation.isPending) return;
     const form = new FormData(event.currentTarget);
     const grantedTo = optionalID(form, 'granted_to');
     const defaultProvider = optionalID(form, 'default_provider');
     const body: ScopeCreate = {
-      infra: infraId,
+      infra: infraId ?? 0,
       name: String(form.get('name') ?? ''),
       deduplicator: String(form.get('deduplicator') ?? ''),
       ...(grantedTo ? { granted_to: grantedTo } : {}),
@@ -91,7 +88,7 @@ export function ScopeCreateDialog({
       open
       title="Create scope"
     >
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="space-y-4 p-5">
           {creation.error ? <ApiErrorBanner error={creation.error} /> : null}
           <label htmlFor="scope-create-infra">
@@ -134,19 +131,23 @@ export function ScopeCreateDialog({
             <span className="icn-label">Name</span>
             <input className="icn-input" name="name" required />
           </label>
-          <label>
-            <span className="icn-label inline-flex items-center gap-1.5">
-              Deduplicator
+          <div>
+            <div className="icn-label inline-flex items-center gap-1.5">
+              <label htmlFor="scope-create-deduplicator">Deduplicator</label>
               <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
-            </span>
+            </div>
             <input
+              aria-describedby="scope-create-deduplicator-hint"
               className="icn-input"
+              id="scope-create-deduplicator"
               name="deduplicator"
               required
-              {...scopeDeduplicatorInputProps(infra)}
             />
-            <ScopeDeduplicatorHint infra={infra} />
-          </label>
+            <ScopeDeduplicatorHint
+              id="scope-create-deduplicator-hint"
+              infra={infra}
+            />
+          </div>
           <label htmlFor="scope-create-team">
             <span className="icn-label">Granted to team</span>
             <EntityPicker
@@ -214,7 +215,7 @@ export function ScopeCreateDialog({
           </button>
           <button
             className="icn-button-primary"
-            disabled={creation.isPending || !infraId}
+            disabled={creation.isPending}
             type="submit"
           >
             <Plus aria-hidden="true" className="size-4" />
@@ -339,7 +340,7 @@ export function ScopeSettingsPanel({
         }
         title="Scope settings"
       >
-        <form onSubmit={submit}>
+        <form noValidate onSubmit={submit}>
           <div className="grid gap-5 p-5 sm:grid-cols-2">
             <label>
               <span className="icn-label">Name</span>
@@ -351,21 +352,27 @@ export function ScopeSettingsPanel({
                 value={name}
               />
             </label>
-            <label>
-              <span className="icn-label inline-flex items-center gap-1.5">
-                Deduplicator
+            <div>
+              <div className="icn-label inline-flex items-center gap-1.5">
+                <label htmlFor="scope-settings-deduplicator">
+                  Deduplicator
+                </label>
                 <FieldHint text={SCOPE_DEDUPLICATOR_HINT} />
-              </span>
+              </div>
               <input
+                aria-describedby="scope-settings-deduplicator-hint"
                 className="icn-input"
                 disabled={!editing}
+                id="scope-settings-deduplicator"
                 onChange={(event) => setDeduplicator(event.target.value)}
                 required
                 value={deduplicator}
-                {...scopeDeduplicatorInputProps(infra)}
               />
-              <ScopeDeduplicatorHint infra={infra} />
-            </label>
+              <ScopeDeduplicatorHint
+                id="scope-settings-deduplicator-hint"
+                infra={infra}
+              />
+            </div>
             <label htmlFor="scope-settings-team">
               <span className="icn-label">Granted to team</span>
               <EntityPicker

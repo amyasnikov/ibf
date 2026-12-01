@@ -24,12 +24,13 @@ Names start with a lowercase letter and contain only lowercase letters, digits, 
 Use a concrete version; the version field accepts letters, digits, `_`, `.`, and `-`, not version constraint syntax
 such as `>= 3.0`. The source cannot contain spaces.
 
-After a provider type is created, **Sync schema** job starts. The worker runs the infrastructure's executable
+Creating a provider type or changing its version starts a **Sync schema** job. Set the name and link when you create
+the type. Editing lets you change the version and secret overrides. The worker runs the infrastructure's executable
 to obtain the provider schema. It needs access to the provider installation source. Synchronization supplies
 the schema used to build and validate provider configuration forms.
 
-The provider type can be locked while synchronization runs. Use its linked job to inspect a failure, rather than
-repeatedly scheduling more jobs.
+Open the provider type's linked job to follow synchronization or inspect a failure. Use **Sync schema** for an
+explicit refresh or retry after the job finishes.
 
 ## Create a configured provider
 

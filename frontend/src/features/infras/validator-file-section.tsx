@@ -103,8 +103,6 @@ export function ValidatorFileSection({
     mutationFn: async () => {
       if (inlineMode === 'create') {
         const normalized = normalizeValidatorPath(draftPath);
-        if (!normalized) throw new Error('Enter a path.');
-        if (!draftContent.trim()) throw new Error('Enter validator code.');
         const created = await createValidatorDataFile(
           validatorSourceId,
           normalized,
@@ -117,7 +115,6 @@ export function ValidatorFileSection({
         };
       }
       if (!selectedFileId) throw new Error('Select a validator file to edit.');
-      if (!draftContent.trim()) throw new Error('Enter validator code.');
       await updateValidatorDataFile(selectedFileId, draftContent);
       return { fileId: selectedFileId, path };
     },

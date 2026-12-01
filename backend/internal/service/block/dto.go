@@ -25,7 +25,7 @@ func (r *BlockTemplateCreateRequest) UnmarshalJSON(data []byte) error {
 		IaC        IaCCreateRequest        `json:"iac"`
 	}{}
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return err
+		return validatorContextError(err)
 	}
 	r.Name = payload.Name
 	r.Validator = payload.Validator
@@ -87,10 +87,18 @@ func (r *BlockTemplateUpdateRequest) UnmarshalJSON(data []byte) error {
 	}
 	var validator ValidatorUpdateRequest
 	if err := json.Unmarshal(payload.Validator, &validator); err != nil {
-		return err
+		return validatorContextError(err)
 	}
 	r.Validator = &validator
 	return nil
+}
+
+func validatorContextError(err error) error {
+	if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); ok &&
+		(typeErr.Field == "validator.user_context" || typeErr.Field == "user_context") {
+		return meta.NewEntityValErrorField("BlockTemplate", "validator.user_context", "must be a JSON object")
+	}
+	return err
 }
 
 func (r BlockTemplateUpdateRequest) ValidatorIsSet() bool {
