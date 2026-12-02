@@ -1,10 +1,10 @@
-# InfraBuffet (IBF)
+# InfraBuffet
 
 **Make your infrastructure self-service.**
 
-InfraBuffet is a self-hosted web app that lets a team safely share part of the infrastructure it owns. The owner
-chooses who gets access and what they can change. Those teams can then make changes themselves via web forms provided
-by the owner team.
+![Owners share forms. Teams enter values, review the plan, and apply changes.](docs/user/static/images/ibf-workflow.png)
+
+Safely share part of your infrastructure so other teams can make changes through a web form.
 
 [How it works](#how-it-works) · [See it in action](#see-it-in-action) · [Install InfraBuffet](#try-it-yourself)
 
