@@ -1,0 +1,53 @@
+name: Release binaries
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            backend/go.sum
+            go.work.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Generate OpenAPI and build frontend
+        run: make openapi frontend-build
+
+      - name: Build and zip binaries
+        run: |
+          for platform in linux-amd64 darwin-arm64; do
+            GOOS="${platform%-*}" GOARCH="${platform#*-}" make build-prod-binary
+            zip -j -T "dist/ibf-$platform.zip" dist/ibf
+          done
+
+      - name: Attach archives to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name' -- "$GITHUB_REF_NAME")
+          for archive in dist/ibf-linux-amd64.zip dist/ibf-darwin-arm64.zip; do
+            if ! grep -Fxq -- "${archive##*/}" <<< "$assets"; then
+              gh release upload -- "$GITHUB_REF_NAME" "$archive"
+            fi
+          done

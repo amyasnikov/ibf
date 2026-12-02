@@ -13,9 +13,24 @@ InfraBuffet has two external dependencies:
 The worker requires a Terraform-compatible CLI that supports JSON version output through `version -json`. All
 OpenTofu releases provide this interface. Configure the binary's absolute path when creating an infrastructure.
 
-Download the `ibf` binary for your platform from
-the [GitHub releases page](https://github.com/amyasnikov/ibf/releases/latest)
+Download `ibf-linux-amd64.zip` for 64-bit x86 Linux or `ibf-darwin-arm64.zip` for Apple Silicon macOS from the
+[GitHub releases page](https://github.com/amyasnikov/ibf/releases/latest). Extract the archive to get the `ibf` binary.
 
+{{< details "Build from source" >}}
+
+<p>Install Git, Make, Go 1.27.1 or later, and Node.js 18.19.1 with npm.
+On macOS, make sure <code>sed</code> on your <code>PATH</code> is GNU sed.</p>
+
+{{< highlight sh >}}
+git clone https://github.com/amyasnikov/ibf.git
+cd ibf
+make build-prod
+{{< /highlight >}}
+
+<p>The build produces <code>dist/ibf</code> with the web UI embedded.
+Run the <code>./ibf</code> commands below from <code>dist/</code>.</p>
+
+{{< /details >}}
 
 ## Start PostgreSQL
 
