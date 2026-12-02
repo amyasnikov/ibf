@@ -18,7 +18,7 @@ requires `apply`. Tokens cannot be created, listed, read, or revoked through MCP
 ## Configure a client
 
 Add InfraBuffet as a Streamable HTTP server at `https://ibf.example.com/mcp` and pass the token as a bearer
-credential. Export the token as `IBF_TOKEN` first, then pick your agent:
+credential. If your configuration uses `IBF_TOKEN`, export it before starting your client.
 
 {{< tabs >}}
 
@@ -52,13 +52,24 @@ Run `/mcp` inside Claude Code to check that `ibf` is connected.
 {{% /tab %}}
 
 {{% tab "Codex" %}}
-Add the server to `~/.codex/config.toml`. `bearer_token_env_var` names the environment variable holding the token, so
-the secret is never written to the file:
+Choose one of these configurations for `~/.codex/config.toml`.
+
+**Read the token from `IBF_TOKEN`**
 
 ```toml
 [mcp_servers.ibf]
 url = "https://ibf.example.com/mcp"
 bearer_token_env_var = "IBF_TOKEN"
+```
+
+**Set the token directly in the config file**
+
+Replace `<your token>` with your InfraBuffet API token.
+
+```toml
+[mcp_servers.ibf]
+url = "https://ibf.example.com/mcp"
+http_headers = { Authorization = "Bearer <your token>" }
 ```
 
 Run `codex mcp list` to confirm the server is registered, or `/mcp` inside a Codex session to see its tools.
