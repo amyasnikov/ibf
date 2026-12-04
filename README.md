@@ -2,11 +2,13 @@
 
 **Make your infrastructure self-service.**
 
-![Owners share forms. Teams enter values, review the plan, and apply changes.](docs/user/static/images/ibf-workflow.png)
-
 Safely share part of your infrastructure so other teams can make changes through a web form.
 
 [How it works](#how-it-works) · [See it in action](#see-it-in-action) · [Install InfraBuffet](#try-it-yourself)
+
+
+![Owners share forms. Teams enter values, review the plan, and apply changes.](docs/user/static/images/ibf-workflow.png)
+
 
 ## How it works
 
