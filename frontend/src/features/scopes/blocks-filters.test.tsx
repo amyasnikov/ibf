@@ -373,6 +373,95 @@ it('disables resource import for a consumer', async () => {
   expect(button?.title).toBe('Your role cannot import Blocks');
 });
 
+it('updates Diff & apply and Import selected after direct and cascade deletes', async () => {
+  const network = { id: 1, name: 'network' };
+  const app = { id: 2, name: 'app', status: 'new' };
+  const database = { id: 3, name: 'database', status: 'new' };
+  let items = [network, app, database];
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.startsWith('/api/infras/4/blocks?')) {
+      return response({ items, total: items.length, last_page: true });
+    }
+    if (path === '/api/blocks/1/delete-preview') {
+      return response({
+        can_delete: true,
+        target: { entity: 'block', ...network },
+        cascade_deleted: {
+          total: 1,
+          entities: [{ entity: 'block', total: 1, items: [app] }],
+        },
+      });
+    }
+    if (path === '/api/blocks/3/delete-preview') {
+      return response({
+        can_delete: true,
+        target: { entity: 'block', ...database },
+      });
+    }
+    if (path === '/api/blocks/1' || path === '/api/blocks/3') {
+      if (init?.method === 'DELETE') {
+        items = path.endsWith('/1') ? [database] : [];
+        return new Response(null, { status: 204 });
+      }
+      return response({ scope: { id: 12 } });
+    }
+    return base(path, init);
+  });
+
+  const diffButton = () => container.querySelector('button.icn-button-job');
+  const importButton = () =>
+    [...container.querySelectorAll('button')].find((item) =>
+      item.textContent?.startsWith('Import selected'),
+    );
+  const selection = (name: string) =>
+    container.querySelector<HTMLInputElement>(`[aria-label="Select ${name}"]`);
+  async function deleteBlock(name: string) {
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(`[aria-label="Delete ${name}"]`)!
+        .click(),
+    );
+    const confirm = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        'dialog .icn-button-danger',
+      );
+      expect(button?.disabled).toBe(false);
+      return button!;
+    });
+    await act(async () => confirm.click());
+    await vi.waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+  }
+
+  await renderPanel();
+  await vi.waitFor(() => expect(selection('app')).not.toBeNull());
+  await act(async () => {
+    selection('app')!.click();
+    selection('database')!.click();
+  });
+  expect(diffButton()?.textContent).toBe('Diff & apply selected (2)');
+  expect(importButton()).toMatchObject({
+    textContent: 'Import selected (2)',
+    disabled: false,
+  });
+
+  await deleteBlock('network');
+  expect(selection('app')).toBeNull();
+  expect(selection('database')?.checked).toBe(true);
+  expect(diffButton()?.textContent).toBe('Diff & apply selected (1)');
+  expect(importButton()).toMatchObject({
+    textContent: 'Import selected (1)',
+    disabled: false,
+  });
+
+  await deleteBlock('database');
+  expect(diffButton()?.textContent).toBe('Diff & apply');
+  expect(importButton()).toMatchObject({
+    textContent: 'Import selected (0)',
+    disabled: true,
+  });
+});
+
 it('confirms deletion from the active saved tab without fetching a preview', async () => {
   await renderPanel('/scopes/12/blocks?saved_filter=7');
   await vi.waitFor(() =>

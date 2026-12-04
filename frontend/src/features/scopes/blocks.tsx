@@ -1764,10 +1764,17 @@ export function ScopeBlocksPanel({
         <DeletePreviewDialog
           invalidate={[scopeKeys.all]}
           onClose={() => setDeleting(undefined)}
-          onDeleted={() => {
+          onDeleted={(preview) => {
+            const cascades = preview?.cascade_deleted?.entities ?? [];
             setSelected((current) => {
               const next = new Map(current);
               next.delete(deleting.id!);
+              for (const { entity, items } of cascades) {
+                if (entity !== 'block') continue;
+                for (const { id } of items ?? []) {
+                  if (id !== undefined) next.delete(id);
+                }
+              }
               return next;
             });
           }}

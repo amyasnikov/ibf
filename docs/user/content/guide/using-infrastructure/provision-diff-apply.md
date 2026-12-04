@@ -32,6 +32,8 @@ If there are no changes, there is nothing to apply.
 
 With no selected rows, **Diff & apply** plans the entire scope. A list filter does **not** restrict that operation to
 the visible blocks. To request a targeted plan, select rows and choose **Diff & apply selected**.
+Deleting a block removes it and any deleted dependent blocks from the selection. If no selection remains, the button
+returns to **Diff & apply**.
 
 Selected IDs become Terraform module targets. Terraform can include dependencies, so selection is not a promise that
 only those blocks' resources appear in the plan. Review the actual plan, and calculate a whole-scope diff afterward

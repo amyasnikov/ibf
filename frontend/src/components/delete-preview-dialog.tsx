@@ -148,7 +148,7 @@ export function DeletePreviewDialog({
   target?: ConfirmationTarget;
   invalidate?: readonly (readonly unknown[])[];
   onClose: () => void;
-  onDeleted?: () => void;
+  onDeleted?: (preview: DeletePreview | undefined) => void;
 }) {
   const queryClient = useQueryClient();
   const preview = useQuery({
@@ -158,15 +158,19 @@ export function DeletePreviewDialog({
     retry: false,
   });
   const deletion = useMutation({
-    mutationFn: () => deleteJson(path),
-    onSuccess: async () => {
+    mutationFn: async () => {
+      const confirmedPreview = previewEnabled ? preview.data : undefined;
+      await deleteJson(path);
+      return confirmedPreview;
+    },
+    onSuccess: async (confirmedPreview) => {
       await Promise.all(
         invalidate.map((queryKey) =>
           queryClient.invalidateQueries({ queryKey: [...queryKey] }),
         ),
       );
       onClose();
-      onDeleted?.();
+      onDeleted?.(confirmedPreview);
     },
   });
   const data:
