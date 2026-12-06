@@ -848,6 +848,10 @@ Editable fields:
 
 - Version
 - Secret overrides
+- Default values as a schema-driven form, available after a usable schema has synced
+
+Saving only defaults does not start schema synchronization. Default secrets are blank on edit; blank input preserves
+a defined secret, new input replaces it, and explicit clear removes it.
 
 Detail route:
 
@@ -856,8 +860,11 @@ Detail route:
 Detail sections:
 
 - Summary
+- Read-only default values, with empty and schema-unavailable states
 - Schema inspector
 - Active job link and cancellation while schema sync is running
+
+The default-values panel shows ordinary values and Defined/Not set states for secrets without exposing secret values.
 
 Schema inspector:
 
@@ -885,18 +892,27 @@ Create/edit fields:
 
 - Name
 - Provider type select
-- Values as a form generated from the selected provider type's `schema.provider`:
+- Effective values as a form generated from the selected provider type's `schema.provider`:
   - top-level strings, numbers and booleans use native controls;
   - top-level objects, arrays, maps and untyped values use individual YAML editors;
   - each YAML field provides a help dialog showing that field's JSON Schema as YAML;
   - saving is disabled until the selected provider type has a usable synced schema.
-- Provider attributes marked as secrets by the synced schema are omitted from read responses. On update, omitted
-  secrets are preserved, supplied secrets are replaced, and `null` clears an optional secret. Secret controls are
-  empty on edit, explain that new input overwrites and blank input preserves when a value is defined, and allow
-  optional secrets to be explicitly cleared.
+- Inherited values have a **Provider type** origin badge. Ordinary local values have no origin decoration. Editing an
+  inherited value creates a local override; clearing a non-secret override removes the key and restores the default.
+  Create and edit submit only explicit overrides, never inherited presentation values.
+- Required values inherited from the provider type can be submitted without a local override. Schema validation errors
+  remain backend-authoritative.
+- Provider attributes marked as secrets by the synced schema are omitted from read responses. Local and inherited
+  secrets show only Defined with their origin; absent secrets show Not set. Secret controls are empty on edit, explain
+  that new input overwrites and blank input preserves when a value is defined, and allow optional secrets to be
+  explicitly cleared. A local secret override can instead use the provider-type default, including for required
+  secrets, without exposing the default.
+- Blank or whitespace-only complex YAML deletes the local key. Explicit YAML `null`, `{}`, and `[]` remain intentional
+  values. Blank complex secret input preserves the secret rather than clearing it.
 
-The provider detail values panel uses the same schema-based layout in read-only mode. It identifies secret fields and
-shows whether each visible secret, or any nested secret, is defined without disclosing its value.
+The provider detail values panel uses the same schema-based layout in read-only mode and shows one effective
+configuration. It identifies inherited origins and shows whether each visible secret, or any nested secret, is defined
+without disclosing its value.
 
 ## Jobs
 

@@ -79,9 +79,9 @@ func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 
 	got := s.fetchProvider(created.ID)
 	s.Equal("my-provider", got.Name)
-	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
-	s.Empty(got.DefinedSecrets)
-	s.NotNil(got.DefinedSecrets)
+	s.JSONEq(`{"region":"us-east-1"}`, string(got.EffectiveValues))
+	s.Empty(got.ValueMeta)
+	s.NotNil(got.ValueMeta)
 	s.Equal(s.providerTypeID, got.ProviderType.ID)
 	s.Equal("aws", got.ProviderType.Name)
 }
@@ -96,11 +96,11 @@ func (s *ProviderAPISuite) TestGetProviderByID() {
 
 	got := s.fetchProvider(id)
 	s.Equal("my-provider", got.Name)
-	s.JSONEq(`{"region":"us-east-1"}`, string(got.Values))
+	s.JSONEq(`{"region":"us-east-1"}`, string(got.EffectiveValues))
 	s.Equal(s.providerTypeID, got.ProviderType.ID)
 	s.Equal("aws", got.ProviderType.Name)
 	s.Equal(s.infraID, got.Infra.ID)
-	s.Equal([]string{"/token"}, got.DefinedSecrets)
+	s.Equal(map[string]provider.ValueMeta{"/token": {Secret: true}}, got.ValueMeta)
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
@@ -120,9 +120,11 @@ func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
 	s.Equal(http.StatusOK, resp.StatusCode)
 
 	got := s.fetchProvider(id)
-	s.JSONEq(`{"region":"new"}`, string(got.Values))
+	s.JSONEq(`{"region":"new"}`, string(got.EffectiveValues))
 	stored := s.fetchStoredProvider(ctx, id)
-	s.JSONEq(`{"region":"new","token":"secret"}`, string(stored.Values))
+	storedValues, err := json.Marshal(stored.Values)
+	s.Require().NoError(err)
+	s.JSONEq(`{"region":"new","token":"secret"}`, string(storedValues))
 }
 
 func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
@@ -151,7 +153,7 @@ func (s *ProviderAPISuite) TestUpdateProviderHappyPath() {
 
 	got := s.fetchProvider(id)
 	s.Equal("my-provider", got.Name)
-	s.JSONEq(`{"region":"eu-west-1"}`, string(got.Values))
+	s.JSONEq(`{"region":"eu-west-1"}`, string(got.EffectiveValues))
 }
 
 func (s *ProviderAPISuite) TestDeleteProviderHappyPath() {
@@ -220,14 +222,14 @@ type providerCreateResponse struct {
 }
 
 type providerResponse struct {
-	ID             int64           `json:"id"`
-	Infra          jsonLink        `json:"infra"`
-	ProviderType   jsonLink        `json:"provider_type"`
-	Name           string          `json:"name"`
-	Values         json.RawMessage `json:"values"`
-	DefinedSecrets []string        `json:"defined_secrets"`
-	CreatedAt      time.Time       `json:"created_at"`
-	UpdatedAt      time.Time       `json:"updated_at"`
+	ID              int64                         `json:"id"`
+	Infra           jsonLink                      `json:"infra"`
+	ProviderType    jsonLink                      `json:"provider_type"`
+	Name            string                        `json:"name"`
+	EffectiveValues json.RawMessage               `json:"effective_values"`
+	ValueMeta       map[string]provider.ValueMeta `json:"value_meta"`
+	CreatedAt       time.Time                     `json:"created_at"`
+	UpdatedAt       time.Time                     `json:"updated_at"`
 }
 
 // --- helpers ---
@@ -275,9 +277,11 @@ func (s *ProviderAPISuite) createProviderViaRepo(ctx context.Context, name strin
 	defer conn.Release()
 
 	uow := db.NewPgUoW(conn)
+	var decodedValues map[string]any
+	s.Require().NoError(json.Unmarshal(values, &decodedValues))
 	p := provider.Provider{
 		Name:   name,
-		Values: values,
+		Values: decodedValues,
 		Type:   provider.ProviderType{ID: s.providerTypeID},
 	}
 	created, err := uow.ProviderRepo().Create(ctx, s.infraID, p)
@@ -337,4 +341,37 @@ func (s *ProviderAPISuite) createProviderType(pt provider.ProviderType) int64 {
 
 func TestProviderAPISuite(t *testing.T) {
 	suite.Run(t, new(ProviderAPISuite))
+}
+
+func (s *ProviderAPISuite) TestProviderUsesDefaultsAndLocalOverrides() {
+	typeID := s.createProviderType(provider.ProviderType{
+		Name: "defaulted", Link: "hashicorp/aws", Version: "5.0.0",
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{"region":{"type":"string"},"token":{"type":"string","x-secret":true}},
+			"required":["region"]
+		}`)},
+		DefaultValues: map[string]any{"region": "eu-central-1", "token": "default"},
+	})
+	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providers", s.infraID), providerCreateRequest{
+		Name: "defaulted", ProviderTypeID: typeID, Values: json.RawMessage(`{"region":"us-east-1"}`),
+	})
+	defer resp.Body.Close()
+	s.Equal(http.StatusCreated, resp.StatusCode)
+	var created providerCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	got := s.fetchProvider(created.ID)
+	s.JSONEq(`{"region":"us-east-1"}`, string(got.EffectiveValues))
+	s.Equal(map[string]provider.ValueMeta{
+		"/token": {Secret: true, Source: provider.ProviderTypeValueSource},
+	}, got.ValueMeta)
+}
+
+func (s *ProviderAPISuite) TestCreateProviderRejectsNonObjectValues() {
+	resp := s.http.postJSON(
+		fmt.Sprintf("/api/infras/%d/providers", s.infraID),
+		json.RawMessage(fmt.Sprintf(`{"name":"aws","provider_type":%d,"values":[]}`, s.providerTypeID)),
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
 }

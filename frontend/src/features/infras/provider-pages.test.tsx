@@ -1,0 +1,276 @@
+/** @vitest-environment jsdom */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { currentUserQueryKey } from '../../api/auth';
+import {
+  InfraProvidersPage,
+  InfraProviderTypesPage,
+  ProviderDetailPage,
+  ProviderTypeDetailPage,
+} from './provider-pages';
+
+vi.mock('../../components/structured-editor', () => ({
+  StructuredEditor: ({ value }: { value: unknown }) => (
+    <pre>{JSON.stringify(value)}</pre>
+  ),
+}));
+
+vi.mock('../../components/entity-picker', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../components/entity-picker')>();
+  return {
+    ...actual,
+    EntityPicker: ({
+      name,
+      onValueChange,
+      selectedOption,
+    }: {
+      name: string;
+      onValueChange: (value: number | undefined) => void;
+      selectedOption?: { value: number; label: string };
+    }) => (
+      <select
+        aria-label="Provider type"
+        name={name}
+        onChange={(event) =>
+          onValueChange(Number(event.target.value) || undefined)
+        }
+        value={selectedOption?.value ?? undefined}
+      >
+        <option value="">Select provider type</option>
+        <option value="5">aws</option>
+      </select>
+    ),
+  };
+});
+
+const schema = {
+  provider: {
+    type: 'object',
+    required: ['region', 'token'],
+    properties: {
+      region: { type: 'string' },
+      token: { type: 'string', 'x-secret': true },
+      endpoint: { type: 'string' },
+    },
+  },
+};
+const providerType = {
+  id: 5,
+  name: 'aws',
+  link: 'hashicorp/aws',
+  version: '1.2.3',
+  infra: { id: 3, name: 'core' },
+  schema,
+  default_values: { region: 'eu-central-1' },
+  default_value_meta: {
+    '/token': { secret: true },
+  },
+  secret_overrides: [],
+};
+const provider = {
+  id: 8,
+  name: 'aws-main',
+  infra: { id: 3, name: 'core' },
+  provider_type: { id: 5, name: 'aws' },
+  effective_values: { region: 'eu-central-1', endpoint: 'local' },
+  value_meta: {
+    '/region': { source: 'provider_type' },
+    '/token': { secret: true, source: 'provider_type' },
+  },
+};
+
+let root: Root;
+let container: HTMLDivElement;
+let client: QueryClient;
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(currentUserQueryKey, { id: 1, is_superuser: true });
+  fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    const method = init?.method ?? 'GET';
+    if (method === 'PATCH') return Promise.resolve(Response.json({}));
+    if (method === 'POST' && path.endsWith('/providers')) {
+      return Promise.resolve(
+        Response.json(
+          { id: 9, name: 'created', infra: { id: 3, name: 'core' } },
+          { status: 201 },
+        ),
+      );
+    }
+    if (path === '/api/infras/3') {
+      return Promise.resolve(
+        Response.json({ id: 3, name: 'core', team: { id: 1 } }),
+      );
+    }
+    if (path === '/api/providertypes/5') {
+      return Promise.resolve(Response.json(providerType));
+    }
+    if (path === '/api/providers/8') {
+      return Promise.resolve(Response.json(provider));
+    }
+    if (path.includes('/providertypes')) {
+      return Promise.resolve(
+        Response.json({ items: [providerType], total: 1, last_page: true }),
+      );
+    }
+    if (path.includes('/providers')) {
+      return Promise.resolve(
+        Response.json({ items: [provider], total: 1, last_page: true }),
+      );
+    }
+    return Promise.resolve(Response.json({ items: [], total: 0 }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  client.clear();
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+async function render(path: string) {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              element={<InfraProviderTypesPage />}
+              path="/infras/:infraId/provider-types"
+            />
+            <Route
+              element={<InfraProvidersPage />}
+              path="/infras/:infraId/providers"
+            />
+            <Route
+              element={<ProviderTypeDetailPage />}
+              path="/provider-types/:providerTypeId"
+            />
+            <Route
+              element={<ProviderDetailPage />}
+              path="/providers/:providerId"
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  );
+}
+
+function button(label: string) {
+  return [...container.querySelectorAll('button')].find(
+    (item) => item.textContent === label,
+  );
+}
+
+function change(selector: string, value: string) {
+  const control = container.querySelector<
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  >(selector)!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(control),
+      'value',
+    )?.set?.call(control, value);
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+function request(path: string, method: string) {
+  return fetchMock.mock.calls.find(
+    ([input, init]) =>
+      String(input) === path && (init?.method ?? 'GET') === method,
+  );
+}
+
+it('keeps default values out of provider type creation', async () => {
+  await render('/infras/3/provider-types');
+  await vi.waitFor(() =>
+    expect(button('Create Provider Type')?.disabled).toBe(false),
+  );
+  await act(async () => button('Create Provider Type')?.click());
+
+  expect(container.textContent).toContain('Create provider type');
+  expect(container.textContent).not.toContain('Default values');
+});
+
+it('saves provider type defaults without starting schema sync', async () => {
+  await render('/provider-types/5');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  await act(async () => button('Edit')?.click());
+  await vi.waitFor(() =>
+    expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+  );
+  change('input[id$="-region"]', 'us-east-1');
+  await act(async () => button('Save changes')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providertypes/5', 'PATCH')).toBeDefined(),
+  );
+  const body = JSON.parse(
+    String(request('/api/providertypes/5', 'PATCH')?.[1]?.body),
+  );
+  expect(body.default_values).toEqual({ region: 'us-east-1' });
+  expect(
+    fetchMock.mock.calls.some(([path]) => String(path).includes('schemasync')),
+  ).toBe(false);
+});
+
+it('shows effective provider values and submits only local edit overrides', async () => {
+  await render('/providers/8');
+  await vi.waitFor(() => expect(container.textContent).toContain('local'));
+  expect(container.textContent).toContain('Provider type');
+  expect(container.textContent).toContain('Defined');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+
+  await act(async () => button('Edit')?.click());
+  await vi.waitFor(() => expect(button('Save provider')).toBeDefined());
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  const body = JSON.parse(
+    String(request('/api/providers/8', 'PATCH')?.[1]?.body),
+  );
+  expect(body).toEqual({ values: { endpoint: 'local' } });
+});
+
+it('creates a provider with explicit overrides but no inherited values', async () => {
+  await render('/infras/3/providers');
+  await vi.waitFor(() =>
+    expect(button('Create Provider')?.disabled).toBe(false),
+  );
+  await act(async () => button('Create Provider')?.click());
+  change('input[name="name"]', 'created');
+  change('select[name="provider_type"]', '5');
+  await vi.waitFor(() =>
+    expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+  );
+  change('input[id$="-region"]', 'us-west-2');
+  await act(async () => button('Create Provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/infras/3/providers', 'POST')).toBeDefined(),
+  );
+  const body = JSON.parse(
+    String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
+  );
+  expect(body.values).toEqual({ region: 'us-west-2' });
+});

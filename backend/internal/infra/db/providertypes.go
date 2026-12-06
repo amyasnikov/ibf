@@ -100,6 +100,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		infraID        int64
 		infraName      string
 		schemaJSON     []byte
+		defaultsJSON   []byte
 		createdAt      time.Time
 		updatedAt      time.Time
 		lockedByJobID  *int64
@@ -114,7 +115,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		&pt.Version,
 	}
 	if includeSchema {
-		fields = append(fields, &schemaJSON, &pt.SecretOverrides)
+		fields = append(fields, &schemaJSON, &defaultsJSON, &pt.SecretOverrides)
 	}
 	fields = append(fields,
 		&createdAt,
@@ -129,6 +130,11 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		return meta.WithMeta[provider.ProviderType]{}, err
 	}
 	if includeSchema {
+		var err error
+		pt.DefaultValues, err = decodeValueObject(defaultsJSON, "provider type default values")
+		if err != nil {
+			return meta.WithMeta[provider.ProviderType]{}, err
+		}
 		if len(schemaJSON) == 0 {
 			pt.Schema = provider.EmptyProviderSchema
 		} else if err := json.Unmarshal(schemaJSON, &pt.Schema); err != nil {
@@ -150,7 +156,7 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides,
+		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.default_values, pt.secret_overrides,
 		        pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow
 		 FROM provider_types pt
 		 INNER JOIN infras i ON pt.infra_id = i.id
@@ -169,16 +175,24 @@ func (r *ProviderTypeRepository) Create(
 	if pt.SecretOverrides == nil {
 		pt.SecretOverrides = []string{}
 	}
+	if pt.DefaultValues == nil {
+		pt.DefaultValues = map[string]any{}
+	}
+	encodedDefaults, err := providerValuesBytes(pt.DefaultValues)
+	if err != nil {
+		return meta.WithMeta[provider.ProviderType]{}, err
+	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO provider_types (infra_id, name, link, version, schema, secret_overrides)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO provider_types (infra_id, name, link, version, schema, default_values, secret_overrides)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id, created_at, updated_at`,
 		infraID,
 		pt.Name,
 		pt.Link,
 		pt.Version,
 		schemaBytes(pt.Schema),
+		encodedDefaults,
 		pt.SecretOverrides,
 	)
 	var metaProviderType meta.WithMeta[provider.ProviderType]

@@ -94,6 +94,9 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 		repository.ProviderTypeFieldSchema: withNilError(
 			func(pt domainprovider.ProviderType) any { return schemaBytes(pt.Schema) },
 		),
+		repository.ProviderTypeFieldDefaultValues: func(pt domainprovider.ProviderType) (any, error) {
+			return providerValuesBytes(pt.DefaultValues)
+		},
 		repository.ProviderTypeFieldSecretOverrides: withNilError(
 			func(pt domainprovider.ProviderType) any { return pt.SecretOverrides },
 		),
@@ -102,9 +105,9 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 
 var providerFieldResolver fieldResolver[domainprovider.Provider, repository.ProviderField] = fieldResolver[domainprovider.Provider, repository.ProviderField]{
 	extractMapping: map[repository.ProviderField]func(domainprovider.Provider) (any, error){
-		repository.ProviderFieldValues: withNilError(
-			func(p domainprovider.Provider) any { return valuesBytes(p.Values) },
-		),
+		repository.ProviderFieldValues: func(p domainprovider.Provider) (any, error) {
+			return providerValuesBytes(p.Values)
+		},
 	},
 }
 

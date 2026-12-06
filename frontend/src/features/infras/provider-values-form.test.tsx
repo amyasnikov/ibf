@@ -1,12 +1,15 @@
 /** @vitest-environment jsdom */
 
-import { act, useState, type ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ProviderValuesForm,
+  inheritedProviderTypeMeta,
+  localProviderValues,
   providerConfigSchema,
+  type ProviderValueMeta,
   type ProviderValueSchema,
 } from './provider-values-form';
 
@@ -46,33 +49,45 @@ function change(selector: string, value: string) {
   });
 }
 
+function clickButton(label: string) {
+  act(() =>
+    [...container.querySelectorAll('button')]
+      .find((button) => button.textContent === label)
+      ?.click(),
+  );
+}
+
 function Harness({
-  definedSecrets,
+  inheritedValueMeta,
   initial = {},
   mode = 'create',
   onChange = vi.fn(),
   schema,
+  valueMeta,
 }: {
-  definedSecrets?: string[];
+  inheritedValueMeta?: ProviderValueMeta;
   initial?: Record<string, unknown>;
   mode?: 'create' | 'edit' | 'read';
   onChange?: (value: Record<string, unknown>) => void;
   schema: ProviderValueSchema;
+  valueMeta?: ProviderValueMeta;
 }) {
-  const [value, setValue] = useState(initial);
   return (
     <ProviderValuesForm
-      definedSecrets={definedSecrets}
+      inheritedValueMeta={inheritedValueMeta}
       mode={mode}
-      onChange={(next) => {
-        setValue(next);
-        onChange(next);
-      }}
+      onChange={onChange}
       schema={schema}
-      value={value}
+      value={initial}
+      valueMeta={valueMeta}
     />
   );
 }
+
+const secretSchema: ProviderValueSchema = {
+  type: 'object',
+  properties: { token: { type: 'string', 'x-secret': true } },
+};
 
 describe('ProviderValuesForm', () => {
   it('accepts only usable top-level provider schemas', () => {
@@ -119,41 +134,56 @@ describe('ProviderValuesForm', () => {
     });
   });
 
-  it('preserves, replaces, and clears an optional secret on edit', () => {
+  it('shows defaults but emits only entered local overrides', () => {
     const onChange = vi.fn();
     const schema: ProviderValueSchema = {
       type: 'object',
-      properties: { token: { type: 'string', 'x-secret': true } },
+      required: ['region', 'token'],
+      properties: {
+        region: { type: 'string' },
+        token: { type: 'string', 'x-secret': true },
+      },
     };
-    act(() =>
-      root.render(<Harness mode="edit" onChange={onChange} schema={schema} />),
-    );
-
-    expect(container.querySelector('input')?.getAttribute('placeholder')).toBe(
-      'Enter a value',
-    );
-    change('input', 'replacement');
-    expect(onChange).toHaveBeenLastCalledWith({ token: 'replacement' });
-    change('input', '');
-    expect(onChange).toHaveBeenLastCalledWith({});
-    act(() =>
-      [...container.querySelectorAll('button')]
-        .find((button) => button.textContent === 'Clear value')
-        ?.click(),
-    );
-    expect(onChange).toHaveBeenLastCalledWith({ token: null });
-  });
-
-  it('explains how to replace a defined secret', () => {
+    const valueMeta: ProviderValueMeta = {
+      '/region': { source: 'provider_type' },
+      '/token': { secret: true, source: 'provider_type' },
+    };
     act(() =>
       root.render(
         <Harness
-          definedSecrets={['/token']}
+          initial={{ region: 'eu-central-1' }}
           mode="edit"
-          schema={{
-            type: 'object',
-            properties: { token: { type: 'string', 'x-secret': true } },
-          }}
+          onChange={onChange}
+          schema={schema}
+          valueMeta={valueMeta}
+        />,
+      ),
+    );
+
+    const region =
+      container.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const token = container.querySelectorAll<HTMLInputElement>('input')[1]!;
+    expect(region.value).toBe('eu-central-1');
+    expect(container.textContent).toContain('Provider type');
+    expect(token.required).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    change('input[type="text"]', 'us-east-1');
+    expect(onChange).toHaveBeenLastCalledWith({ region: 'us-east-1' });
+    change('input[type="text"]', '');
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(region.value).toBe('eu-central-1');
+  });
+
+  it('preserves, replaces, and clears a local secret on edit', () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Harness
+          mode="edit"
+          onChange={onChange}
+          schema={secretSchema}
+          valueMeta={{ '/token': { secret: true } }}
         />,
       ),
     );
@@ -161,6 +191,31 @@ describe('ProviderValuesForm', () => {
     expect(container.querySelector('input')?.getAttribute('placeholder')).toBe(
       'Enter a new value to overwrite; leave blank to keep existing',
     );
+    change('input', 'replacement');
+    expect(onChange).toHaveBeenLastCalledWith({ token: 'replacement' });
+    change('input', '');
+    expect(onChange).toHaveBeenLastCalledWith({});
+    clickButton('Clear value');
+    expect(onChange).toHaveBeenLastCalledWith({ token: null });
+  });
+
+  it('allows a required local secret to use its provider type default', () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Harness
+          inheritedValueMeta={{ '/token': { secret: true } }}
+          mode="edit"
+          onChange={onChange}
+          schema={{ ...secretSchema, required: ['token'] }}
+          valueMeta={{ '/token': { secret: true } }}
+        />,
+      ),
+    );
+
+    clickButton('Use provider type default');
+    expect(onChange).toHaveBeenLastCalledWith({ token: null });
+    expect(container.textContent).toContain('Provider type');
   });
 
   it('shows whether secrets are defined without rendering their values', () => {
@@ -178,13 +233,16 @@ describe('ProviderValuesForm', () => {
     act(() =>
       root.render(
         <Harness
-          definedSecrets={['/config/password', '/token']}
           initial={{
             token: 'hidden-token',
             credentials: { key: 'hidden-key' },
           }}
           mode="read"
           schema={schema}
+          valueMeta={{
+            '/config/password': { secret: true, source: 'provider_type' },
+            '/token': { secret: true },
+          }}
         />,
       ),
     );
@@ -194,5 +252,55 @@ describe('ProviderValuesForm', () => {
     expect(container.textContent).toContain('Defined');
     expect(container.textContent).toContain('Not set');
     expect(container.textContent).toContain('At least one is defined.');
+  });
+
+  it('deletes blank complex values but preserves explicit YAML values', () => {
+    const onChange = vi.fn();
+    const schema: ProviderValueSchema = {
+      type: 'object',
+      properties: { tags: { type: 'array' }, config: { type: 'object' } },
+    };
+    act(() =>
+      root.render(
+        <Harness
+          initial={{ tags: ['core'], config: { enabled: true } }}
+          onChange={onChange}
+          schema={schema}
+        />,
+      ),
+    );
+
+    change('textarea[id$="-tags"]', '   ');
+    expect(onChange).toHaveBeenLastCalledWith({ config: { enabled: true } });
+    change('textarea[id$="-tags"]', '[]');
+    expect(onChange).toHaveBeenLastCalledWith({
+      config: { enabled: true },
+      tags: [],
+    });
+    change('textarea[id$="-tags"]', 'null');
+    expect(onChange).toHaveBeenLastCalledWith({
+      config: { enabled: true },
+      tags: null,
+    });
+    change('textarea[id$="-config"]', '{}');
+    expect(onChange).toHaveBeenLastCalledWith({ config: {}, tags: null });
+  });
+
+  it('derives local values and provider type metadata from responses', () => {
+    expect(
+      localProviderValues(
+        { region: 'default', endpoint: 'local' },
+        { '/region': { source: 'provider_type' } },
+      ),
+    ).toEqual({ endpoint: 'local' });
+    expect(
+      inheritedProviderTypeMeta(
+        { region: 'default' },
+        { '/token': { secret: true } },
+      ),
+    ).toEqual({
+      '/region': { source: 'provider_type' },
+      '/token': { secret: true, source: 'provider_type' },
+    });
   });
 });

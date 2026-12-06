@@ -817,3 +817,70 @@ func assertEntityLockedError(t *testing.T, err error) {
 		assert.Equal(t, meta.ErrorKindEntityLocked, e.ErrorKind())
 	}
 }
+
+func TestProviderTypeServiceUpdateDefaultsDoesNotScheduleSchemaSync(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	var updated domainprovider.ProviderType
+	var updatedFields []repository.ProviderTypeField
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				Schema: domainprovider.ProviderSchema{Provider: []byte(`{
+					"type":"object",
+					"properties":{"region":{"type":"string"},"token":{"type":"string","x-secret":true}}
+				}`)},
+				DefaultValues: map[string]any{"token": "old"},
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+		},
+		updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
+			updated = pt
+			updatedFields = fields
+			return nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		fakeWithProviderTypeUoW(uow, nil), fakeWithProviderTypeUoW(uow, nil), authz.NewAuthorizer(false),
+	)
+	defaults := map[string]any{"region": "eu-central-1"}
+	err := svc.Update(
+		context.Background(),
+		providerSuperuserCaller,
+		5,
+		ProviderTypeUpdateRequest{DefaultValues: &defaults},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"region": "eu-central-1", "token": "old"}, updated.DefaultValues)
+	assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldDefaultValues}, updatedFields)
+}
+
+func TestProviderTypeServiceGetByIDReturnsSafeDefaults(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	repo := fakeProviderTypeRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
+			return meta.NewMeta(domainprovider.ProviderType{
+				ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+				Schema: domainprovider.ProviderSchema{Provider: []byte(`{
+					"type":"object",
+					"properties":{"token":{"type":"string","x-secret":true}}
+				}`)},
+				DefaultValues: map[string]any{"region": "eu", "token": "hidden"},
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+		},
+	}
+	uow := fakeProviderTypeUoW{providerTypeRepo: repo}
+	svc := NewProviderTypeService(
+		fakeWithProviderTypeUoW(uow, nil), fakeWithProviderTypeUoW(uow, nil), authz.NewAuthorizer(false),
+	)
+	result, err := svc.GetByID(context.Background(), providerSuperuserCaller, 5)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"region": "eu"}, result.DefaultValues)
+	assert.Equal(t, map[string]domainprovider.ValueMeta{
+		"/token": {Secret: true},
+	}, result.DefaultValueMeta)
+}

@@ -16,7 +16,13 @@ export type ProviderValueSchema = {
 };
 
 type ProviderValues = Record<string, unknown>;
+export type ProviderValueMeta = Record<
+  string,
+  { secret?: boolean; source?: string }
+>;
 type Mode = 'create' | 'edit' | 'read';
+
+const providerTypeSource = 'provider_type';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -112,11 +118,46 @@ function yamlValue(value: unknown, schema: ProviderValueSchema) {
   return stringify(value ?? empty).trimEnd();
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function localProviderValues(
+  value: unknown,
+  valueMeta: ProviderValueMeta = {},
+): ProviderValues {
+  return Object.fromEntries(
+    Object.entries(providerValues(value)).filter(
+      ([name]) => valueMeta[secretPath(name)]?.source !== providerTypeSource,
+    ),
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function inheritedProviderTypeMeta(
+  defaults: unknown,
+  defaultValueMeta: ProviderValueMeta = {},
+): ProviderValueMeta {
+  const result: ProviderValueMeta = {};
+  for (const name of Object.keys(providerValues(defaults))) {
+    result[secretPath(name)] = { source: providerTypeSource };
+  }
+  for (const [path, metadata] of Object.entries(defaultValueMeta)) {
+    result[path] = { ...metadata, source: providerTypeSource };
+  }
+  return result;
+}
+
 function SecretBadge() {
   return (
     <span className="ml-2 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium normal-case text-amber-800">
       <KeyRound aria-hidden="true" className="size-3" />
       Secret
+    </span>
+  );
+}
+
+function OriginBadge() {
+  return (
+    <span className="ml-2 inline-flex rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium normal-case text-blue-700">
+      Provider type
     </span>
   );
 }
@@ -133,6 +174,7 @@ function ScalarControl({
   required,
   schema,
   secretDefined,
+  secretInherited,
   value,
 }: {
   id: string;
@@ -142,6 +184,7 @@ function ScalarControl({
   required: boolean;
   schema: ProviderValueSchema;
   secretDefined: boolean;
+  secretInherited: boolean;
   value: unknown;
 }) {
   if (mode === 'read') {
@@ -209,13 +252,13 @@ function ScalarControl({
         id={id}
         onChange={(event) => onChange(event.target.value || undefined)}
         placeholder={
-          mode === 'edit'
-            ? secretDefined
+          secretInherited
+            ? 'Enter a local override; leave blank to use the provider type default'
+            : mode === 'edit' && secretDefined
               ? 'Enter a new value to overwrite; leave blank to keep existing'
               : 'Enter a value'
-            : undefined
         }
-        required={required && mode === 'create'}
+        required={required && !secretDefined}
         revealLabel={name}
         value={typeof value === 'string' ? value : ''}
       />
@@ -243,6 +286,7 @@ function ComplexControl({
   required,
   schema,
   secretDefined,
+  secretInherited,
   nestedSecretsDefined,
   value,
 }: {
@@ -254,6 +298,7 @@ function ComplexControl({
   required: boolean;
   schema: ProviderValueSchema;
   secretDefined: boolean;
+  secretInherited: boolean;
   nestedSecretsDefined: boolean;
   value: unknown;
 }) {
@@ -275,7 +320,7 @@ function ComplexControl({
   function update(next: string) {
     setText(next);
     try {
-      const parsed = parse(next);
+      const parsed = next.trim() === '' ? undefined : parse(next);
       lastValue.current = parsed;
       setError(undefined);
       onValidityChange(true);
@@ -294,6 +339,7 @@ function ComplexControl({
             {fieldLabel(name)}
             {required ? <RequiredMark /> : null}
             {secret ? <SecretBadge /> : null}
+            {secretInherited ? <OriginBadge /> : null}
           </label>
           <button
             aria-label={`Show schema for ${name}`}
@@ -381,27 +427,45 @@ function ComplexControl({
 }
 
 export function ProviderValuesForm({
-  definedSecrets = [],
+  inheritedValueMeta = {},
   mode,
   onChange,
   onValidityChange,
   schema,
   value,
+  valueMeta = {},
 }: {
-  definedSecrets?: string[];
+  inheritedValueMeta?: ProviderValueMeta;
   mode: Mode;
   onChange?: (value: ProviderValues) => void;
   onValidityChange?: (valid: boolean) => void;
   schema: ProviderValueSchema;
   value: unknown;
+  valueMeta?: ProviderValueMeta;
 }) {
   const idPrefix = useId();
-  const values = providerValues(value);
+  const effectiveValues = providerValues(value);
+  const [localValues, setLocalValues] = useState(() =>
+    localProviderValues(value, valueMeta),
+  );
+  const [inheritedValues] = useState(() =>
+    Object.fromEntries(
+      Object.entries(effectiveValues).filter(
+        ([name]) => valueMeta[secretPath(name)]?.source === providerTypeSource,
+      ),
+    ),
+  );
+  const [clearedSecrets, setClearedSecrets] = useState<Set<string>>(new Set());
   const fields = useMemo(() => sortedProperties(schema), [schema]);
   const required = useMemo(() => new Set(schema.required ?? []), [schema]);
   const definedSecretPaths = useMemo(
-    () => new Set(definedSecrets),
-    [definedSecrets],
+    () =>
+      new Set(
+        Object.entries(valueMeta)
+          .filter(([, metadata]) => metadata.secret)
+          .map(([path]) => path),
+      ),
+    [valueMeta],
   );
   const [fieldValidity, setFieldValidity] = useState<Record<string, boolean>>(
     {},
@@ -412,10 +476,22 @@ export function ProviderValuesForm({
   useEffect(() => setFieldValidity({}), [schema]);
 
   function setValue(name: string, next: unknown) {
-    const updated = { ...values };
+    const updated = { ...localValues };
     if (next === undefined) delete updated[name];
     else updated[name] = next;
+    setLocalValues(updated);
     onChange?.(updated);
+  }
+
+  function toggleSecretClear(path: string, name: string) {
+    const clearing = clearedSecrets.has(path);
+    setValue(name, clearing ? undefined : null);
+    setClearedSecrets((current) => {
+      const updated = new Set(current);
+      if (clearing) updated.delete(path);
+      else updated.add(path);
+      return updated;
+    });
   }
 
   if (fields.length === 0) {
@@ -431,12 +507,43 @@ export function ProviderValuesForm({
     const requiredField = required.has(name);
     const secret = fieldSchema['x-secret'] === true;
     const complex = !isScalar(fieldSchema);
-    const filled = hasValue(values[name]);
     const path = secretPath(name);
-    const secretDefined = definedSecretPaths.has(path);
+    const hasLocalValue = Object.hasOwn(localValues, name);
+    const initialLocalSecret =
+      valueMeta[path]?.secret === true &&
+      valueMeta[path]?.source !== providerTypeSource;
+    const defaultSecret =
+      inheritedValueMeta[path]?.secret === true ||
+      (valueMeta[path]?.secret === true &&
+        valueMeta[path]?.source === providerTypeSource);
+    const localSecret =
+      !clearedSecrets.has(path) &&
+      (initialLocalSecret || (hasLocalValue && localValues[name] != null));
+    const inheritedSecret = !localSecret && defaultSecret;
+    const inherited = secret
+      ? inheritedSecret
+      : valueMeta[path]?.source === providerTypeSource && !hasLocalValue;
+    const secretDefined =
+      mode === 'read'
+        ? valueMeta[path]?.secret === true
+        : localSecret || inheritedSecret;
+    const displayValue =
+      mode === 'read'
+        ? effectiveValues[name]
+        : hasLocalValue
+          ? localValues[name]
+          : inherited
+            ? inheritedValues[name]
+            : undefined;
     const nestedSecretsDefined = [...definedSecretPaths].some((secretPath) =>
       secretPath.startsWith(`${path}/`),
     );
+    const clearing = clearedSecrets.has(path);
+    const showClear =
+      mode === 'edit' &&
+      secret &&
+      (localSecret || hasLocalValue || clearing) &&
+      (!requiredField || defaultSecret || clearing);
     return (
       <div
         className={
@@ -444,7 +551,7 @@ export function ProviderValuesForm({
             ? undefined
             : secret
               ? 'rounded-md border border-amber-200 bg-amber-50/50 px-4 py-3'
-              : filled
+              : hasValue(displayValue)
                 ? 'rounded-md border border-slate-200 border-l-4 border-l-blue-500 bg-white px-4 py-3 shadow-sm'
                 : 'rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3'
         }
@@ -457,12 +564,14 @@ export function ProviderValuesForm({
           >
             {fieldLabel(name)}
             {secret ? <SecretBadge /> : null}
+            {inherited ? <OriginBadge /> : null}
           </div>
         ) : !complex ? (
           <label className="icn-label" htmlFor={fieldId}>
             {fieldLabel(name)}
             {requiredField ? <RequiredMark /> : null}
             {secret ? <SecretBadge /> : null}
+            {inherited ? <OriginBadge /> : null}
           </label>
         ) : null}
         {complex ? (
@@ -477,8 +586,9 @@ export function ProviderValuesForm({
             required={requiredField}
             schema={fieldSchema}
             secretDefined={secretDefined}
+            secretInherited={inherited}
             nestedSecretsDefined={nestedSecretsDefined}
-            value={values[name]}
+            value={displayValue}
           />
         ) : (
           <ScalarControl
@@ -489,18 +599,21 @@ export function ProviderValuesForm({
             required={requiredField}
             schema={fieldSchema}
             secretDefined={secretDefined}
-            value={values[name]}
+            secretInherited={inheritedSecret}
+            value={displayValue}
           />
         )}
-        {mode === 'edit' && secret && !requiredField ? (
+        {showClear ? (
           <button
             className="icn-button-secondary mt-2"
-            onClick={() =>
-              setValue(name, values[name] === null ? undefined : null)
-            }
+            onClick={() => toggleSecretClear(path, name)}
             type="button"
           >
-            {values[name] === null ? 'Keep existing value' : 'Clear value'}
+            {clearing
+              ? 'Undo clear'
+              : defaultSecret
+                ? 'Use provider type default'
+                : 'Clear value'}
           </button>
         ) : null}
       </div>

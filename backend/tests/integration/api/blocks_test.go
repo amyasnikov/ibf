@@ -853,7 +853,7 @@ func (s *BlockAPISuite) createProvider(name string, providerTypeID int64) int64 
 	uow := db.NewPgUoW(conn)
 	created, err := uow.ProviderRepo().Create(s.Ctx, s.infraID, provider.Provider{
 		Name:   name,
-		Values: json.RawMessage(`{}`),
+		Values: map[string]any{},
 		Type:   provider.ProviderType{ID: providerTypeID},
 	})
 	s.Require().NoError(err)

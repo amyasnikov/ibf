@@ -138,3 +138,33 @@ func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
 	err := pt.Validate()
 	meta.AssertValidationErrorContains(t, err, "must contain only")
 }
+
+func TestProviderTypeValidateDefaultValues(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+		Schema: ProviderSchema{Provider: []byte(`{
+			"type":"object",
+			"properties":{"region":{"type":"string"}},
+			"required":["region"]
+		}`)},
+		DefaultValues: map[string]any{"region": "eu-central-1"},
+	}
+	assert.NoError(t, pt.Validate())
+	pt.DefaultValues = map[string]any{"region": 42}
+	assert.Error(t, pt.Validate())
+}
+
+func TestProviderTypeValidateDefaultsRequireSyncedSchema(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+		DefaultValues: map[string]any{"region": "eu-central-1"},
+	}
+	meta.AssertValidationErrorContains(t, pt.Validate(), "provider schema is not synchronized")
+	pt.DefaultValues = nil
+	assert.NoError(t, pt.Validate())
+	assert.NotNil(t, pt.DefaultValues)
+}

@@ -4264,6 +4264,10 @@ export interface components {
             id?: number;
             name?: string;
         };
+        "github_com_amyasnikov_ibf_internal_domain_provider.ValueMeta": {
+            secret?: boolean;
+            source?: string;
+        };
         /** @enum {string} */
         "github_com_amyasnikov_ibf_internal_domain_savedfilter.SavedFilterType": "block";
         "github_com_amyasnikov_ibf_internal_service_auth.ApiTokenCreateRequest": {
@@ -4683,13 +4687,15 @@ export interface components {
         };
         "github_com_amyasnikov_ibf_internal_service_provider.Provider": {
             created_at?: string;
-            defined_secrets?: string[];
+            effective_values?: Record<string, never>;
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
             provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             updated_at?: string;
-            values?: Record<string, never>;
+            value_meta?: {
+                [key: string]: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.ValueMeta"];
+            };
         };
         "github_com_amyasnikov_ibf_internal_service_provider.ProviderBrief": {
             created_at?: string;
@@ -4711,6 +4717,10 @@ export interface components {
         };
         "github_com_amyasnikov_ibf_internal_service_provider.ProviderType": {
             created_at?: string;
+            default_value_meta?: {
+                [key: string]: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.ValueMeta"];
+            };
+            default_values?: Record<string, never>;
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             link?: string;
@@ -4743,6 +4753,7 @@ export interface components {
             name?: string;
         };
         "github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeUpdateRequest": {
+            default_values?: Record<string, never>;
             secret_overrides?: string[];
             version?: string;
         };

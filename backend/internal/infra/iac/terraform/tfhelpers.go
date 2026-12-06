@@ -375,15 +375,7 @@ func terraformTargets(scope *infra.FullInfraScope, blockIDs []int64) ([]string, 
 }
 
 func providerConfig(p provider.Provider) (map[string]any, error) {
-	config := map[string]any{}
-	if len(bytes.TrimSpace(p.Values)) > 0 {
-		if err := json.Unmarshal(p.Values, &config); err != nil {
-			return nil, fmt.Errorf("provider %q values: %w", p.Name, err)
-		}
-		if config == nil {
-			config = map[string]any{}
-		}
-	}
+	config := p.EffectiveValues()
 	config["alias"] = p.Name
 	return config, nil
 }

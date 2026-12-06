@@ -4,7 +4,6 @@ package repositories
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -87,7 +86,7 @@ func (s *ProviderRepositorySuite) TestGetByID() {
 	s.withRepo(ctx, func(repo repository.ProviderRepository) {
 		p := provider.Provider{
 			Name:   "my-provider",
-			Values: json.RawMessage(`{"region":"us-east-1"}`),
+			Values: map[string]any{"region": "us-east-1"},
 			Type:   provider.ProviderType{ID: s.providerTypeID},
 		}
 		created, err := repo.Create(ctx, s.infraID, p)
@@ -97,7 +96,7 @@ func (s *ProviderRepositorySuite) TestGetByID() {
 		s.Require().NoError(err)
 		s.Equal(created.Obj.ID, got.Obj.ID)
 		s.Equal("my-provider", got.Obj.Name)
-		s.JSONEq(`{"region":"us-east-1"}`, string(got.Obj.Values))
+		s.Equal(map[string]any{"region": "us-east-1"}, got.Obj.Values)
 		s.Equal(s.providerTypeID, got.Obj.Type.ID)
 		s.Equal("aws", got.Obj.Type.Name)
 		s.Equal(s.infraID, got.GetLink("Infra").ID)
@@ -132,14 +131,14 @@ func (s *ProviderRepositorySuite) TestUpdate() {
 
 		updated := created.Obj
 		updated.Name = "renamed"
-		updated.Values = json.RawMessage(`{"region":"eu-west-1"}`)
+		updated.Values = map[string]any{"region": "eu-west-1"}
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
 
 		got, err := repo.GetByID(ctx, updated.ID)
 		s.Require().NoError(err)
 		s.Equal("my-provider", got.Obj.Name, "the name is immutable")
-		s.JSONEq(`{"region":"eu-west-1"}`, string(got.Obj.Values))
+		s.Equal(map[string]any{"region": "eu-west-1"}, got.Obj.Values)
 	})
 }
 
@@ -440,7 +439,7 @@ func (s *ProviderRepositorySuite) blockExists(id int64) bool {
 func newProvider(name string, providerTypeID int64) provider.Provider {
 	return provider.Provider{
 		Name:   name,
-		Values: json.RawMessage(`{}`),
+		Values: map[string]any{},
 		Type:   provider.ProviderType{ID: providerTypeID},
 	}
 }

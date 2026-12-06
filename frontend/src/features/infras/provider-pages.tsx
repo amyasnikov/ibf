@@ -49,6 +49,8 @@ import {
 import { useIsInfraOwner, useListParams } from './hooks';
 import {
   ProviderValuesForm,
+  inheritedProviderTypeMeta,
+  localProviderValues,
   providerConfigSchema,
 } from './provider-values-form';
 import { FieldHint } from './deduplication-hint-ui';
@@ -325,6 +327,10 @@ export function ProviderTypeDetailPage() {
   const providerTypeId = routeId(useParams().providerTypeId);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [defaultValues, setDefaultValues] = useState<Record<string, unknown>>(
+    {},
+  );
+  const [defaultsValid, setDefaultsValid] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const providerType = useQuery({
@@ -355,6 +361,7 @@ export function ProviderTypeDetailPage() {
       await queryClient.invalidateQueries({
         queryKey: ['infras', infraId, 'provider-types'],
       });
+      await queryClient.invalidateQueries({ queryKey: ['providers'] });
       setEditing(false);
     },
   });
@@ -385,6 +392,10 @@ export function ProviderTypeDetailPage() {
   if (!providerType.data) return null;
   const item = providerType.data;
   const syncing = sync.isPending || tracked.isActive;
+  const providerSchema = providerConfigSchema(item.schema);
+  const hasDefaults =
+    Object.keys(item.default_values ?? {}).length > 0 ||
+    Object.keys(item.default_value_meta ?? {}).length > 0;
 
   return (
     <>
@@ -394,7 +405,18 @@ export function ProviderTypeDetailPage() {
             <button
               className="icn-button-secondary"
               disabled={!owner || (syncing && !editing)}
-              onClick={() => setEditing((value) => !value)}
+              onClick={() => {
+                if (!editing) {
+                  setDefaultValues(
+                    localProviderValues(
+                      item.default_values,
+                      item.default_value_meta,
+                    ),
+                  );
+                  setDefaultsValid(true);
+                }
+                setEditing((value) => !value);
+              }}
               title={
                 !owner
                   ? 'Only the infra owner can edit provider types.'
@@ -485,6 +507,7 @@ export function ProviderTypeDetailPage() {
                 const form = new FormData(event.currentTarget);
                 update.mutate({
                   version: String(form.get('version') ?? ''),
+                  default_values: defaultValues,
                   secret_overrides: parseSecretOverrides(
                     form.get('secret_overrides'),
                   ),
@@ -512,13 +535,42 @@ export function ProviderTypeDetailPage() {
                   placeholder={'/access_key\n/credentials/*/secret_key'}
                 />
               </label>
+              <section aria-labelledby="default-values-heading">
+                <h3
+                  className="mb-3 text-sm font-semibold text-slate-900"
+                  id="default-values-heading"
+                >
+                  Default values
+                </h3>
+                {providerSchema ? (
+                  <ProviderValuesForm
+                    mode="edit"
+                    onChange={setDefaultValues}
+                    onValidityChange={setDefaultsValid}
+                    schema={providerSchema}
+                    value={item.default_values ?? {}}
+                    valueMeta={item.default_value_meta}
+                  />
+                ) : (
+                  <p className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                    Synchronize the provider schema before editing default
+                    values.
+                  </p>
+                )}
+              </section>
               <p className="text-sm text-slate-600">
                 Changing the version immediately starts schema synchronization.
+                Saving only default values does not.
               </p>
               {update.error ? <ApiErrorBanner error={update.error} /> : null}
               <button
                 className="icn-button-primary"
-                disabled={syncing || update.isPending}
+                disabled={
+                  syncing ||
+                  update.isPending ||
+                  !providerSchema ||
+                  !defaultsValid
+                }
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
@@ -568,6 +620,30 @@ export function ProviderTypeDetailPage() {
           />
         </Panel>
         <Panel
+          description="Shared values inherited by providers unless they supply a top-level override."
+          title="Default values"
+        >
+          <div className="p-5">
+            {!providerSchema ? (
+              <p className="text-sm text-slate-600">
+                Default values are unavailable until the provider schema is
+                synchronized.
+              </p>
+            ) : !hasDefaults ? (
+              <p className="text-sm text-slate-600">
+                No default values configured.
+              </p>
+            ) : (
+              <ProviderValuesForm
+                mode="read"
+                schema={providerSchema}
+                value={item.default_values ?? {}}
+                valueMeta={item.default_value_meta}
+              />
+            )}
+          </div>
+        </Panel>
+        <Panel
           description="Provider configuration schema returned by the IaC executable."
           title="Schema inspector"
         >
@@ -612,7 +688,9 @@ function ProviderEditor({
   onCancel: () => void;
   onSubmit: (payload: ProviderCreate | ProviderUpdate) => void;
 }) {
-  const [values, setValues] = useState<unknown>(initial?.values ?? {});
+  const [values, setValues] = useState<Record<string, unknown>>(() =>
+    localProviderValues(initial?.effective_values, initial?.value_meta),
+  );
   const [valid, setValid] = useState(false);
   const [providerTypeId, setProviderTypeId] = useState(
     initial?.provider_type?.id,
@@ -743,12 +821,25 @@ function ProviderEditor({
         ) : null}
         {schema ? (
           <ProviderValuesForm
-            definedSecrets={initial?.defined_secrets}
+            inheritedValueMeta={providerType.data?.default_value_meta}
+            key={providerTypeId}
             mode={initial ? 'edit' : 'create'}
             onChange={setValues}
             onValidityChange={setValid}
             schema={schema}
-            value={values}
+            value={
+              initial
+                ? (initial.effective_values ?? {})
+                : (providerType.data?.default_values ?? {})
+            }
+            valueMeta={
+              initial
+                ? initial.value_meta
+                : inheritedProviderTypeMeta(
+                    providerType.data?.default_values,
+                    providerType.data?.default_value_meta,
+                  )
+            }
           />
         ) : null}
       </section>
@@ -1086,10 +1177,10 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
                 ) : null}
                 {providerSchema ? (
                   <ProviderValuesForm
-                    definedSecrets={provider.defined_secrets}
                     mode="read"
                     schema={providerSchema}
-                    value={provider.values ?? {}}
+                    value={provider.effective_values ?? {}}
+                    valueMeta={provider.value_meta}
                   />
                 ) : null}
               </div>

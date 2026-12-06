@@ -299,8 +299,9 @@ type providerTypeCreateRequest struct {
 }
 
 type providerTypeUpdateRequest struct {
-	Version         *string   `json:"version,omitempty"`
-	SecretOverrides *[]string `json:"secret_overrides,omitempty"`
+	Version         *string          `json:"version,omitempty"`
+	DefaultValues   *json.RawMessage `json:"default_values,omitempty"`
+	SecretOverrides *[]string        `json:"secret_overrides,omitempty"`
 }
 
 type providerTypeCreateResponse struct {
@@ -310,16 +311,18 @@ type providerTypeCreateResponse struct {
 }
 
 type providerTypeResponse struct {
-	ID              int64                   `json:"id"`
-	Infra           jsonLink                `json:"infra"`
-	Name            string                  `json:"name"`
-	Link            string                  `json:"link"`
-	Version         string                  `json:"version"`
-	Schema          provider.ProviderSchema `json:"schema"`
-	SecretOverrides []string                `json:"secret_overrides"`
-	LockedByJob     *jsonLink               `json:"locked_by_job"`
-	CreatedAt       time.Time               `json:"created_at"`
-	UpdatedAt       time.Time               `json:"updated_at"`
+	ID               int64                         `json:"id"`
+	Infra            jsonLink                      `json:"infra"`
+	Name             string                        `json:"name"`
+	Link             string                        `json:"link"`
+	Version          string                        `json:"version"`
+	Schema           provider.ProviderSchema       `json:"schema"`
+	DefaultValues    json.RawMessage               `json:"default_values"`
+	DefaultValueMeta map[string]provider.ValueMeta `json:"default_value_meta"`
+	SecretOverrides  []string                      `json:"secret_overrides"`
+	LockedByJob      *jsonLink                     `json:"locked_by_job"`
+	CreatedAt        time.Time                     `json:"created_at"`
+	UpdatedAt        time.Time                     `json:"updated_at"`
 }
 
 func (s *ProviderTypeAPISuite) fetchProviderType(id int64) providerTypeResponse {
@@ -444,4 +447,41 @@ func (s *ProviderTypeAPISuite) createInfra(name string) int64 {
 
 func TestProviderTypeAPISuite(t *testing.T) {
 	suite.Run(t, new(ProviderTypeAPISuite))
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateDefaultValuesOnly() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{"region":{"type":"string"},"token":{"type":"string","x-secret":true}}
+		}`)},
+		DefaultValues: map[string]any{"token": "old"},
+	})
+	defaults := json.RawMessage(`{"region":"eu-central-1"}`)
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/providertypes/%d", id),
+		providerTypeUpdateRequest{DefaultValues: &defaults},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	got := s.fetchProviderType(id)
+	s.JSONEq(`{"region":"eu-central-1"}`, string(got.DefaultValues))
+	s.Equal(map[string]provider.ValueMeta{"/token": {Secret: true}}, got.DefaultValueMeta)
+	var jobCount int
+	s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM jobs").Scan(&jobCount))
+	s.Zero(jobCount)
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateDefaultValuesRejectsNonObject() {
+	ctx := context.Background()
+	id := s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{"type":"object"}`)},
+	})
+	resp := s.http.patchJSON(fmt.Sprintf("/api/providertypes/%d", id), json.RawMessage(`{"default_values":[]}`))
+	defer resp.Body.Close()
+	s.Equal(http.StatusBadRequest, resp.StatusCode)
 }

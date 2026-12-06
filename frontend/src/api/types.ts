@@ -95,8 +95,13 @@ export type BlockTemplateUpdate = Omit<
 
 type GeneratedProviderType =
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderType'>;
-export type ProviderType = Omit<GeneratedProviderType, 'schema'> & {
+export type ProviderType = Omit<
+  GeneratedProviderType,
+  'schema' | 'default_values'
+> & {
   schema?: unknown;
+  default_values?: Record<string, unknown>;
+  default_value_meta?: Record<string, { secret?: boolean; source?: string }>;
 };
 export type ProviderTypeBrief =
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeBrief'>;
@@ -110,7 +115,10 @@ export type ProviderTypeCreate =
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeCreateRequest'>;
 type GeneratedProvider =
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.Provider'>;
-export type Provider = Omit<GeneratedProvider, 'values'> & { values?: unknown };
+export type Provider = Omit<GeneratedProvider, 'effective_values'> & {
+  effective_values?: Record<string, unknown>;
+  value_meta?: Record<string, { secret?: boolean; source?: string }>;
+};
 export type ProviderBrief =
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderBrief'>;
 export type ProviderList = Omit<

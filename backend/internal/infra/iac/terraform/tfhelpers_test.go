@@ -105,8 +105,8 @@ func TestRenderTerraformConfigExportsBlockOutputs(t *testing.T) {
 func testStateProviders() []provider.Provider {
 	aws := provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "6.0.0"}
 	return []provider.Provider{
-		{ID: 1, Name: "prod", Values: json.RawMessage(`{"region":"eu-west-1"}`), Type: aws},
-		{ID: 2, Name: "dev", Values: json.RawMessage(`{}`), Type: aws},
+		{ID: 1, Name: "prod", Values: map[string]any{"region": "eu-west-1"}, Type: aws},
+		{ID: 2, Name: "dev", Values: map[string]any{}, Type: aws},
 	}
 }
 
@@ -318,4 +318,20 @@ func TestRenderTerraformModulePassesContextField(t *testing.T) {
 	data, err := json.Marshal(module)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"source":"./database","ctx":{"block_name":"database","deduplicator":"abc"}}`, string(data))
+}
+
+func TestProviderConfigMergesDefaultsAndOverrides(t *testing.T) {
+	t.Parallel()
+
+	defaults := map[string]any{"region": "eu-central-1", "endpoint": "shared"}
+	local := map[string]any{"region": "us-east-1"}
+	config, err := providerConfig(provider.Provider{
+		Name: "prod", Values: local, Type: provider.ProviderType{DefaultValues: defaults},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"alias": "prod", "region": "us-east-1", "endpoint": "shared",
+	}, config)
+	assert.Equal(t, map[string]any{"region": "eu-central-1", "endpoint": "shared"}, defaults)
+	assert.Equal(t, map[string]any{"region": "us-east-1"}, local)
 }

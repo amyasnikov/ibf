@@ -18,6 +18,22 @@ import (
 
 var providerCaller = user.User{ID: 1, IsSuperuser: true}
 
+func testServiceProviderValues(raw string) map[string]any {
+	var values map[string]any
+	if err := json.Unmarshal([]byte(raw), &values); err != nil {
+		panic(err)
+	}
+	return values
+}
+
+func serviceProviderValuesJSON(values map[string]any) string {
+	encoded, err := json.Marshal(values)
+	if err != nil {
+		panic(err)
+	}
+	return string(encoded)
+}
+
 func testProviderType() domainprovider.ProviderType {
 	return domainprovider.ProviderType{
 		ID:   5,
@@ -75,7 +91,7 @@ func TestProviderService_CreateHappyPath(t *testing.T) {
 	res, err := svc.Create(ctx, providerCaller, 3, ProviderCreateRequest{
 		Name:           "aws-main",
 		ProviderTypeID: 5,
-		Values:         json.RawMessage(`{"region":"us-east-1"}`),
+		Values:         testServiceProviderValues(`{"region":"us-east-1"}`),
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), res.ID)
@@ -104,7 +120,7 @@ func TestProviderService_CreateRejectsProviderTypeFromDifferentInfra(t *testing.
 	_, err := svc.Create(ctx, providerCaller, 3, ProviderCreateRequest{
 		Name:           "aws-main",
 		ProviderTypeID: 5,
-		Values:         json.RawMessage(`{}`),
+		Values:         testServiceProviderValues(`{}`),
 	})
 	meta.AssertValidationErrorContains(t, err, "provider type does not belong to this infra")
 }
@@ -128,7 +144,7 @@ func TestProviderService_CreateValidatesName(t *testing.T) {
 	_, err := svc.Create(ctx, providerCaller, 3, ProviderCreateRequest{
 		Name:           "Invalid-Name",
 		ProviderTypeID: 5,
-		Values:         json.RawMessage(`{}`),
+		Values:         testServiceProviderValues(`{}`),
 	})
 	meta.AssertValidationErrorContains(t, err, "must start with a lowercase letter")
 }
@@ -159,7 +175,7 @@ func TestProviderService_CreateValidatesValuesAgainstSchema(t *testing.T) {
 	_, err := svc.Create(ctx, providerCaller, 3, ProviderCreateRequest{
 		Name:           "aws-main",
 		ProviderTypeID: 5,
-		Values:         json.RawMessage(`{}`),
+		Values:         testServiceProviderValues(`{}`),
 	})
 	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }
@@ -179,7 +195,7 @@ func TestProviderService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 			return []meta.WithMeta[domainprovider.Provider]{
 				meta.NewMeta(domainprovider.Provider{
 					ID: 10, Name: "aws-main",
-					Values: json.RawMessage(`{}`), Type: pt,
+					Values: testServiceProviderValues(`{}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}),
 			}, nil
 		},
@@ -232,7 +248,7 @@ func TestProviderService_GetByIDUsesAnyConsumerAuthorization(t *testing.T) {
 		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 			return meta.NewMeta(domainprovider.Provider{
 				ID: id, Name: "aws-main",
-				Values: json.RawMessage(`{"region":"eu-central-1","token":"secret"}`), Type: pt,
+				Values: testServiceProviderValues(`{"region":"eu-central-1","token":"secret"}`), Type: pt,
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},
 	}
@@ -262,7 +278,7 @@ func TestProviderService_GetByIDUsesAnyConsumerAuthorization(t *testing.T) {
 	assert.Equal(t, int64(10), res.ID)
 	assert.Equal(t, int64(5), res.ProviderType.ID)
 	assert.Equal(t, "aws", res.ProviderType.Name)
-	assert.JSONEq(t, `{"region":"eu-central-1"}`, string(res.Values))
+	assert.JSONEq(t, `{"region":"eu-central-1"}`, serviceProviderValuesJSON(res.EffectiveValues))
 }
 
 func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
@@ -283,7 +299,7 @@ func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
 			getByIDFunc: func(context.Context, int64) (meta.WithMeta[domainprovider.Provider], error) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: 10, Name: "aws-main", Type: pt,
-					Values: json.RawMessage(`{"region":"old","token":"secret"}`),
+					Values: testServiceProviderValues(`{"region":"old","token":"secret"}`),
 				}, time.Now(), time.Now(), meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(_ context.Context, p domainprovider.Provider, _ ...repository.ProviderField) error {
@@ -294,9 +310,9 @@ func TestProviderServiceUpdateValuesPreservesSecrets(t *testing.T) {
 		fakeProviderTypeRepo{},
 	)
 
-	values := json.RawMessage(`{"region":"new"}`)
+	values := testServiceProviderValues(`{"region":"new"}`)
 	assert.NoError(t, svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values}))
-	assert.JSONEq(t, `{"region":"new","token":"secret"}`, string(updated.Values))
+	assert.JSONEq(t, `{"region":"new","token":"secret"}`, serviceProviderValuesJSON(updated.Values))
 }
 
 func TestProviderService_UpdateChangesValuesOnly(t *testing.T) {
@@ -312,7 +328,7 @@ func TestProviderService_UpdateChangesValuesOnly(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-old",
-					Values: json.RawMessage(`{"region":"us-west-2"}`), Type: pt,
+					Values: testServiceProviderValues(`{"region":"us-west-2"}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			updateFunc: func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error {
@@ -324,11 +340,11 @@ func TestProviderService_UpdateChangesValuesOnly(t *testing.T) {
 		fakeProviderTypeRepo{},
 	)
 
-	values := json.RawMessage(`{"region":"eu-west-1"}`)
+	values := testServiceProviderValues(`{"region":"eu-west-1"}`)
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	assert.NoError(t, err)
 	assert.Equal(t, "aws-old", updated.Name)
-	assert.JSONEq(t, `{"region":"eu-west-1"}`, string(updated.Values))
+	assert.JSONEq(t, `{"region":"eu-west-1"}`, serviceProviderValuesJSON(updated.Values))
 	assert.Equal(t, []repository.ProviderField{repository.ProviderFieldValues}, updatedFields)
 }
 
@@ -343,7 +359,7 @@ func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
-					Values: json.RawMessage(`{}`), Type: pt,
+					Values: testServiceProviderValues(`{}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
@@ -372,14 +388,14 @@ func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
-					Values: json.RawMessage(`{"region":"us-east-1"}`), Type: pt,
+					Values: testServiceProviderValues(`{"region":"us-east-1"}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 		},
 		fakeProviderTypeRepo{},
 	)
 
-	values := json.RawMessage(`{"wrong":"field"}`)
+	values := testServiceProviderValues(`{"wrong":"field"}`)
 	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
 	meta.AssertValidationErrorContains(t, err, "invalid schema")
 }
@@ -396,7 +412,7 @@ func TestProviderService_DeleteHappyPath(t *testing.T) {
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
 				return meta.NewMeta(domainprovider.Provider{
 					ID: id, Name: "aws-main",
-					Values: json.RawMessage(`{}`), Type: pt,
+					Values: testServiceProviderValues(`{}`), Type: pt,
 				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 			},
 			getDeletePreviewFunc: func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
@@ -413,4 +429,61 @@ func TestProviderService_DeleteHappyPath(t *testing.T) {
 	err := svc.Delete(ctx, providerCaller, 10)
 	assert.NoError(t, err)
 	assert.Equal(t, int64(10), deletedID)
+}
+
+func TestProviderServiceGetByIDReturnsEffectiveValuesAndMetadata(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	pt := testProviderType()
+	pt.Schema = domainprovider.ProviderSchema{Provider: json.RawMessage(`{
+		"type":"object",
+		"properties":{"region":{"type":"string"},"token":{"type":"string","x-secret":true}}
+	}`)}
+	pt.DefaultValues = map[string]any{"region": "eu-central-1", "token": "default"}
+	repo := fakeProviderRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+			return meta.NewMeta(domainprovider.Provider{
+				ID: id, Name: "aws-main", Type: pt, Values: map[string]any{},
+			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+		},
+	}
+	svc := newProviderService(repo, fakeProviderTypeRepo{})
+	result, err := svc.GetByID(context.Background(), providerCaller, 10)
+	assert.NoError(t, err)
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, result.EffectiveValues)
+	assert.Equal(t, map[string]domainprovider.ValueMeta{
+		"/region": {Source: domainprovider.ProviderTypeValueSource},
+		"/token":  {Secret: true, Source: domainprovider.ProviderTypeValueSource},
+	}, result.ValueMeta)
+}
+
+func TestProviderServiceCreateDefaultsSatisfyRequiredValues(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	var created domainprovider.Provider
+	providerRepo := fakeProviderRepo{createFunc: func(
+		ctx context.Context, infraID int64, p domainprovider.Provider,
+	) (meta.WithMeta[domainprovider.Provider], error) {
+		created = p
+		return meta.NewMeta(p, now, now), nil
+	}}
+	typeRepo := fakeProviderTypeRepo{getByIDFunc: func(
+		ctx context.Context, id int64,
+	) (meta.WithMeta[domainprovider.ProviderType], error) {
+		return meta.NewMeta(domainprovider.ProviderType{
+			ID: id, Name: "aws", Link: "hashicorp/aws",
+			Schema: domainprovider.ProviderSchema{Provider: json.RawMessage(`{
+				"type":"object","properties":{"region":{"type":"string"}},"required":["region"]
+			}`)},
+			DefaultValues: map[string]any{"region": "eu-central-1"},
+		}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+	}}
+	svc := newProviderService(providerRepo, typeRepo)
+	_, err := svc.Create(context.Background(), providerCaller, 3, ProviderCreateRequest{
+		Name: "aws-main", ProviderTypeID: 5, Values: map[string]any{},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, map[string]any{}, created.Values)
 }
