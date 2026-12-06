@@ -140,11 +140,11 @@ func documentationLinks(op operation) []string {
 	switch op.Entity {
 	case "blocktemplates":
 		topics = []string{"form-fields", "block-validation", "validation-api-client", "block-dependencies",
-			"multiple-providers", "naming", "provide"}
+			"providers", "naming", "provide"}
 	case "blocks":
 		topics = []string{"block-validation", "block-dependencies", "form-fields", "consume"}
 	case "providers", "providertypes":
-		topics = []string{"provide", "multiple-providers", "naming"}
+		topics = []string{"providers", "naming", "provide"}
 	case "scopes":
 		topics = []string{"consume", "deduplicators", "permissions", "naming"}
 	case "infras":
