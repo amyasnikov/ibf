@@ -22,6 +22,7 @@ type ProviderType struct {
 	Version         string
 	Schema          ProviderSchema
 	effectiveSchema ProviderSchema
+	DefaultValues   map[string]any
 	SecretOverrides []string
 	LockedByJob     meta.Link
 }
@@ -40,20 +41,29 @@ func (p ProviderType) AsLink() meta.Link {
 // Snapshot returns the audit representation of the provider type.
 // The synced schema is omitted: it can be huge and is never edited manually.
 func (p ProviderType) Snapshot() (any, error) {
+	defaults, err := p.GetSafeDefaultValues()
+	if err != nil {
+		return nil, err
+	}
 	return struct {
-		Name            string   `json:"name"`
-		Link            string   `json:"link"`
-		Version         string   `json:"version"`
-		SecretOverrides []string `json:"secret_overrides"`
+		Name            string         `json:"name"`
+		Link            string         `json:"link"`
+		Version         string         `json:"version"`
+		DefaultValues   map[string]any `json:"default_values"`
+		SecretOverrides []string       `json:"secret_overrides"`
 	}{
 		Name:            p.Name,
 		Link:            p.Link,
 		Version:         p.Version,
+		DefaultValues:   defaults,
 		SecretOverrides: p.SecretOverrides,
 	}, nil
 }
 
 func (p *ProviderType) Validate() error {
+	if p.DefaultValues == nil {
+		p.DefaultValues = map[string]any{}
+	}
 	errs := meta.NewEntityValidationError("Provider Type")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))
 	if p.Name != "" && !providerTypeNamePattern.MatchString(p.Name) {
@@ -72,9 +82,6 @@ func (p *ProviderType) Validate() error {
 		)
 	}
 
-	if p.Schema.IsEmpty() {
-		p.Schema = EmptyProviderSchema
-	}
 	errs.AddError(p.validateSecretOverrides())
 	return errs.Err()
 }

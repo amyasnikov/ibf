@@ -30,12 +30,42 @@ to obtain the provider schema. It needs access to the provider installation sour
 the schema used to build and validate provider configuration forms.
 
 Open the provider type's linked job to follow synchronization or inspect a failure. Use **Sync schema** for an
-explicit refresh or retry after the job finishes.
+explicit refresh or retry after the job finishes. If the first sync failed because of an incorrect version, edit
+the version to start another sync.
+
+## Set shared defaults
+
+After the schema has synchronized, edit the provider type to set **Default values**. Use this for configuration shared
+by most providers, such as a region, endpoint, or common credential. Provider-type creation does not include defaults.
+Saving only defaults does not start another schema-sync job.
+
+Set only the values you want to share. Required fields can be supplied by each provider that uses the type.
+The defaults form uses the same schema-driven controls as provider configuration. Secret values are never displayed:
+a defined secret appears as **Defined**, and blank input preserves it while editing. Enter a new value to replace it or
+use the clear control to remove the default. Non-secret default values are visible on the provider-type detail page.
+
+Defaults are merged with each provider's explicit values one key at a time. A provider value overrides the default at
+the same top-level key; if both values are objects, the provider object replaces the whole default object. Explicit
+`null`, false, zero, empty strings, `{}`, and `[]` are also overrides. Defaults can satisfy required schema fields.
 
 ## Create a configured provider
 
 Create a provider, select its type, and fill in the configuration fields exposed by the schema. Provider names follow
 the same lowercase naming rule as provider types.
+
+Values supplied by the provider type appear with a **Provider type** badge. Leave them unchanged to inherit the
+default; the provider stores only values you explicitly enter. Change an inherited value to create an override, or
+clear a non-secret override to return to the default. Required fields with defaults need no provider override.
+
+Secrets show only **Defined** or **Not set**, together with their origin. Blank secret input preserves an existing
+value. Use **Use provider type default** to remove a local secret override and inherit the default, including for a
+required secret. Use **Clear value** to remove an optional secret with no default. Blank or whitespace-only YAML for a
+non-secret object or array removes that local key; enter `null`, `{}`, or `[]` when that exact value is intended.
+If you override a YAML value, enter any nested secrets your configuration needs. The override replaces the whole
+default, including its hidden secrets.
+
+Provider detail shows the resulting effective configuration, including inherited origins and secret-definition states.
+It never reveals secret values.
 
 For example, the [quick start]({{< relref "../getting-started/quick-start.md" >}}) creates `dns-main` from
 the `dns` type, with an `update` list that names the DNS server and its TSIG key. A cloud provider will instead

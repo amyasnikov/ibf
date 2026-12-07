@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
@@ -179,6 +180,14 @@ func (s *ProviderTypeService) Update(
 			changes = append(changes, repository.ProviderTypeFieldVersion)
 			versionChanged = true
 		}
+		if request.DefaultValues != nil {
+			if err := pt.UpdateDefaultValues(*request.DefaultValues); err != nil {
+				return err
+			}
+			if !reflect.DeepEqual(pt.DefaultValues, item.Obj.DefaultValues) {
+				changes = append(changes, repository.ProviderTypeFieldDefaultValues)
+			}
+		}
 		if request.SecretOverrides != nil &&
 			!slices.Equal(*request.SecretOverrides, item.Obj.SecretOverrides) {
 			pt.SecretOverrides = *request.SecretOverrides
@@ -334,9 +343,19 @@ func mapProviderType(item meta.WithMeta[domainprovider.ProviderType]) (ProviderT
 	if err != nil {
 		return ProviderType{}, err
 	}
+	defaults, err := item.Obj.GetSafeDefaultValues()
+	if err != nil {
+		return ProviderType{}, err
+	}
+	defaultMeta, err := item.Obj.DefaultValueMeta()
+	if err != nil {
+		return ProviderType{}, err
+	}
 	return ProviderType{
 		ProviderTypeBrief: mapProviderTypeBrief(item),
 		Schema:            schema,
+		DefaultValues:     defaults,
+		DefaultValueMeta:  defaultMeta,
 		SecretOverrides:   item.Obj.SecretOverrides,
 	}, nil
 }

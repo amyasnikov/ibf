@@ -32,6 +32,7 @@ var (
 
 	ProviderTypeFieldVersion         ProviderTypeField = "version"
 	ProviderTypeFieldSchema          ProviderTypeField = "schema"
+	ProviderTypeFieldDefaultValues   ProviderTypeField = "default_values"
 	ProviderTypeFieldSecretOverrides ProviderTypeField = "secret_overrides"
 
 	ProviderFieldValues ProviderField = "values"
@@ -96,6 +97,7 @@ var AllDataSourceUpdateFields []DataSourceField = []DataSourceField{
 var AllProviderTypeUpdateFields []ProviderTypeField = []ProviderTypeField{
 	ProviderTypeFieldVersion,
 	ProviderTypeFieldSchema,
+	ProviderTypeFieldDefaultValues,
 	ProviderTypeFieldSecretOverrides,
 }
 

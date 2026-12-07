@@ -650,7 +650,7 @@ func terraformProvider(id int64, name string, pt provider.ProviderType) provider
 		ID:     id,
 		Name:   name,
 		Type:   pt,
-		Values: json.RawMessage(`{}`),
+		Values: map[string]any{},
 	}
 }
 

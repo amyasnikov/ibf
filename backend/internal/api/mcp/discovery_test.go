@@ -172,11 +172,11 @@ func TestDocumentationLookup(t *testing.T) {
 		"consume",
 		"deduplicators",
 		"form-fields",
-		"multiple-providers",
 		"naming",
 		"overview",
 		"permissions",
 		"provide",
+		"providers",
 		"validation-api-client",
 	}, guides.topics())
 

@@ -39,8 +39,10 @@ export type ProviderUpdate = Omit<
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderUpdateRequest'>,
   'values'
 > & { values?: unknown };
-export type ProviderTypeUpdate =
-  Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeUpdateRequest'>;
+export type ProviderTypeUpdate = Omit<
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderTypeUpdateRequest'>,
+  'default_values'
+> & { default_values?: Record<string, unknown> };
 export type BlockTemplateUpdate = Omit<
   Schema<'github_com_amyasnikov_ibf_internal_service_block.BlockTemplateUpdateRequest'>,
   'validator'

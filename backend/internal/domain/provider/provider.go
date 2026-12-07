@@ -2,6 +2,7 @@ package provider
 
 import (
 	"encoding/json"
+	"maps"
 
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
@@ -9,7 +10,7 @@ import (
 type Provider struct {
 	ID     int64
 	Name   string
-	Values json.RawMessage
+	Values map[string]any
 	Type   ProviderType
 }
 
@@ -24,6 +25,15 @@ func (p Provider) AsLink() meta.Link {
 	return meta.Link{ID: p.ID, Name: p.Name}
 }
 
+func (p Provider) EffectiveValues() map[string]any {
+	result := maps.Clone(p.Type.DefaultValues)
+	if result == nil {
+		result = map[string]any{}
+	}
+	maps.Copy(result, p.Values)
+	return result
+}
+
 // Snapshot returns the audit representation of the provider without schema-marked secrets.
 func (p Provider) Snapshot() (any, error) {
 	values, err := p.GetSafeValues()
@@ -31,9 +41,9 @@ func (p Provider) Snapshot() (any, error) {
 		return nil, err
 	}
 	return struct {
-		Name         string          `json:"name"`
-		ProviderType meta.Link       `json:"provider_type"`
-		Values       json.RawMessage `json:"values"`
+		Name         string         `json:"name"`
+		ProviderType meta.Link      `json:"provider_type"`
+		Values       map[string]any `json:"values"`
 	}{
 		Name:         p.Name,
 		ProviderType: p.Type.AsLink(),
@@ -42,6 +52,9 @@ func (p Provider) Snapshot() (any, error) {
 }
 
 func (p *Provider) Validate() error {
+	if p.Values == nil {
+		p.Values = map[string]any{}
+	}
 	errs := meta.NewEntityValidationError("Provider")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))
 	if p.Name != "" && !providerTypeNamePattern.MatchString(p.Name) {
@@ -53,7 +66,11 @@ func (p *Provider) Validate() error {
 	if p.Type.ID == 0 {
 		errs.AddError(meta.NewFieldError("values", "provider type is not set"))
 	} else if len(p.Type.Schema.Provider) > 0 {
-		schemaErrors, err := p.Type.Schema.ValidateProvider(p.Values)
+		values, err := json.Marshal(p.EffectiveValues())
+		if err != nil {
+			return err
+		}
+		schemaErrors, err := p.Type.Schema.ValidateProvider(values)
 		if err != nil {
 			return err
 		}

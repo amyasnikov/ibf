@@ -369,7 +369,7 @@ func (s *AuditAPISuite) TestProviderTypeCUDOmitsSchema() {
 	created := s.detail(s.owner, s.list(s.admin, entriesPath, 1).Items[0].ID)
 	s.Equal(domainaudit.ActionCreate, created.Action)
 	s.Equal(meta.EntityLink{EntityType: meta.EntityTypeInfra, ID: s.infraID, Name: "core"}, created.Context)
-	s.JSONEq(`{"name":"aws","link":"hashicorp/aws","version":"1.0.0","secret_overrides":[]}`,
+	s.JSONEq(`{"name":"aws","link":"hashicorp/aws","version":"1.0.0","default_values":{},"secret_overrides":[]}`,
 		mustJSON(s.change(created, objectPath).Value))
 
 	s.exec(`UPDATE provider_types SET schema = $1, locked_by_job_id = NULL WHERE id = $2`,

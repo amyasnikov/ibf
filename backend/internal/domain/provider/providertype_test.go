@@ -138,3 +138,36 @@ func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
 	err := pt.Validate()
 	meta.AssertValidationErrorContains(t, err, "must contain only")
 }
+
+func TestProviderTypeUpdateDefaultValuesValidatesPartialConfig(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+		Schema: ProviderSchema{Provider: []byte(`{
+			"type":"object",
+			"properties":{
+				"region":{"type":"string"},
+				"account":{"type":"string"},
+				"config":{"type":"object","required":["endpoint"]}
+			},
+			"required":["region","account"],
+			"additionalProperties":false
+		}`)},
+	}
+	assert.NoError(t, pt.UpdateDefaultValues(map[string]any{"region": "eu-central-1"}))
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"region": 42}), "$.region")
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"config": map[string]any{}}), "endpoint")
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"unknown": true}), "additionalProperties")
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, pt.DefaultValues)
+}
+
+func TestProviderTypeUpdateDefaultsRequiresSyncedSchema(t *testing.T) {
+	t.Parallel()
+
+	pt := ProviderType{
+		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
+	}
+	err := pt.UpdateDefaultValues(map[string]any{"region": "eu-central-1"})
+	meta.AssertValidationErrorContains(t, err, "provider schema is not synchronized")
+}

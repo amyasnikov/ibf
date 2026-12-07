@@ -28,7 +28,8 @@ patterns over new abstractions.
 - Use the existing repository and Unit of Work patterns for persistence. Do not add direct database access outside `internal/infra/db`.
 - Enforce permissions through the existing authorization service and the team/user model described in `../docs/authorization.md`.
 - Follow `../docs/api_design.md` for route naming, CRUD conventions, and custom actions. Update the docs when API behavior changes.
-- Edit Goose migration `0001` for schema changes; the project is not released yet.
+- Don't create new goose migration files unless explicitly asked. The common approach is to edit the last existing
+  migration because it was not yet released. Name of the migration can be adjusted if it is suitable.
 - Avoid broad refactors, dependency churn, or touching generated/binary artifacts unless the task requires it.
 
 ## Commands

@@ -52,4 +52,4 @@ of the selected block or provider under the field name. Reads omit secret values
 editing to retain it, or send null to clear an optional secret.
 
 Related guides include [block validation](ibf://docs/block-validation),
-[block dependencies](ibf://docs/block-dependencies), and [multiple providers](ibf://docs/multiple-providers).
+[block dependencies](ibf://docs/block-dependencies), and [providers](ibf://docs/providers).

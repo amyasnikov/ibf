@@ -12,38 +12,47 @@ import (
 	"strings"
 )
 
-// GetSafeValues returns provider values with schema-marked secrets omitted.
-func (p Provider) GetSafeValues() (json.RawMessage, error) {
-	effective, err := p.Type.EffectiveSchema()
-	if err != nil {
-		return nil, err
-	}
-	if effective.IsEmpty() {
-		return p.Values, nil
-	}
-	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
-	if err != nil {
-		return nil, err
-	}
-	safe, _ := removeSecrets(schema, values)
-	return json.Marshal(safe)
+const ProviderTypeValueSource = "provider_type"
+
+type ValueMeta struct {
+	Secret bool   `json:"secret,omitempty"`
+	Source string `json:"source,omitempty"`
 }
 
-// GetDefinedSecrets returns JSON Pointers to non-null schema-marked secrets.
+// GetSafeValues returns local provider values with schema-marked secrets omitted.
+func (p Provider) GetSafeValues() (map[string]any, error) {
+	return redactProviderValues(p.Type, p.Values)
+}
+
+func (p Provider) GetSafeEffectiveValues() (map[string]any, error) {
+	return redactProviderValues(p.Type, p.EffectiveValues())
+}
+
+func (p ProviderType) GetSafeDefaultValues() (map[string]any, error) {
+	return redactProviderValues(p, p.DefaultValues)
+}
+
+func redactProviderValues(pt ProviderType, values map[string]any) (map[string]any, error) {
+	schema, err := pt.providerSchema()
+	if err != nil || schema == nil {
+		return cloneValues(values), err
+	}
+	safe, _ := removeSecrets(schema, cloneValues(values))
+	result, _ := safe.(map[string]any)
+	if result == nil {
+		result = map[string]any{}
+	}
+	return result, nil
+}
+
+// GetDefinedSecrets returns JSON Pointers to non-null local schema-marked secrets.
 func (p Provider) GetDefinedSecrets() ([]string, error) {
-	effective, err := p.Type.EffectiveSchema()
-	if err != nil {
-		return nil, err
+	schema, err := p.Type.providerSchema()
+	if err != nil || schema == nil {
+		return []string{}, err
 	}
 	result := []string{}
-	if effective.IsEmpty() {
-		return result, nil
-	}
-	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
-	if err != nil {
-		return nil, err
-	}
-	walkSecrets(schema, values, nil, func(pointer string, value any) {
+	walkSecrets(schema, p.Values, nil, func(pointer string, _ []string, value any) {
 		if value != nil {
 			result = append(result, pointer)
 		}
@@ -52,70 +61,128 @@ func (p Provider) GetDefinedSecrets() ([]string, error) {
 	return result, nil
 }
 
-// SecretValues maps JSON Pointers of present schema-marked secrets, including null ones, to their values.
-func (p Provider) SecretValues() (map[string]any, error) {
-	effective, err := p.Type.EffectiveSchema()
-	if err != nil {
-		return nil, err
+func (p Provider) EffectiveValueMeta() (map[string]ValueMeta, error) {
+	schema, err := p.Type.providerSchema()
+	if err != nil || schema == nil {
+		return map[string]ValueMeta{}, err
 	}
-	result := map[string]any{}
-	if effective.IsEmpty() {
-		return result, nil
+	effective := p.EffectiveValues()
+	result := map[string]ValueMeta{}
+	for key := range p.Type.DefaultValues {
+		_, local := p.Values[key]
+		childSchema := schemaForObjectKey(schema, key)
+		if !local && (childSchema == nil || !isSecret(childSchema)) {
+			result[jsonPointer([]string{key})] = ValueMeta{Source: ProviderTypeValueSource}
+		}
 	}
-	schema, values, err := decodeSecretDocuments(effective.Provider, p.Values)
-	if err != nil {
-		return nil, err
-	}
-	walkSecrets(schema, values, nil, func(pointer string, value any) {
-		result["/values"+pointer] = value
+	walkSecrets(schema, effective, nil, func(pointer string, path []string, value any) {
+		if value == nil {
+			return
+		}
+		entry := ValueMeta{Secret: true}
+		if inheritedValue(p.Values, p.Type.DefaultValues, path) {
+			entry.Source = ProviderTypeValueSource
+		}
+		result[pointer] = entry
 	})
 	return result, nil
 }
 
-// UpdateValues replaces provider values while preserving omitted schema-marked secrets.
-func (p *Provider) UpdateValues(newValues json.RawMessage) error {
-	effective, err := p.Type.EffectiveSchema()
-	if err != nil {
-		return err
+func (p ProviderType) DefaultValueMeta() (map[string]ValueMeta, error) {
+	schema, err := p.providerSchema()
+	if err != nil || schema == nil {
+		return map[string]ValueMeta{}, err
 	}
-	if effective.IsEmpty() {
-		if _, err := decodeJSONDocument(newValues); err != nil {
-			return fmt.Errorf("decode new provider values: %w", err)
+	result := map[string]ValueMeta{}
+	walkSecrets(schema, p.DefaultValues, nil, func(pointer string, _ []string, value any) {
+		if value != nil {
+			result[pointer] = ValueMeta{Secret: true}
 		}
-		p.Values = newValues
-		return nil
+	})
+	return result, nil
+}
+
+func inheritedValue(local, defaults map[string]any, path []string) bool {
+	if len(path) == 0 {
+		return len(local) == 0 && len(defaults) > 0
 	}
-	schema, current, err := decodeSecretDocuments(effective.Provider, p.Values)
+	_, localExists := local[path[0]]
+	_, defaultExists := defaults[path[0]]
+	return !localExists && defaultExists
+}
+
+// SecretValues maps JSON Pointers of present local schema-marked secrets, including null ones, to their values.
+func (p Provider) SecretValues() (map[string]any, error) {
+	return secretValues(p.Type, p.Values, "/values")
+}
+
+func (p ProviderType) SecretValues() (map[string]any, error) {
+	return secretValues(p, p.DefaultValues, "/default_values")
+}
+
+func secretValues(pt ProviderType, values map[string]any, prefix string) (map[string]any, error) {
+	schema, err := pt.providerSchema()
+	if err != nil || schema == nil {
+		return map[string]any{}, err
+	}
+	result := map[string]any{}
+	walkSecrets(schema, values, nil, func(pointer string, _ []string, value any) {
+		result[prefix+pointer] = value
+	})
+	return result, nil
+}
+
+// UpdateValues replaces provider values while preserving omitted local schema-marked secrets.
+func (p *Provider) UpdateValues(newValues map[string]any) error {
+	values, err := mergeUpdatedValues(p.Type, p.Values, newValues)
+	if err == nil {
+		p.Values = values
+	}
+	return err
+}
+
+func (p *ProviderType) UpdateDefaultValues(newValues map[string]any) error {
+	values, err := mergeUpdatedValues(*p, p.DefaultValues, newValues)
 	if err != nil {
 		return err
 	}
-	submitted, err := decodeJSONDocument(newValues)
-	if err != nil {
-		return fmt.Errorf("decode new provider values: %w", err)
-	}
-	merged := mergeSecrets(schema, current, submitted)
-	values, err := json.Marshal(merged)
-	if err != nil {
+	if err := p.Schema.validateDefaults(values); err != nil {
 		return err
 	}
-	p.Values = values
+	p.DefaultValues = values
 	return nil
 }
 
-func decodeSecretDocuments(schemaJSON, valuesJSON json.RawMessage) (map[string]any, any, error) {
-	rawSchema, err := decodeJSONDocument(schemaJSON)
+func mergeUpdatedValues(pt ProviderType, current, submitted map[string]any) (map[string]any, error) {
+	if submitted == nil {
+		submitted = map[string]any{}
+	}
+	schema, err := pt.providerSchema()
+	if err != nil || schema == nil {
+		return cloneValues(submitted), err
+	}
+	merged := mergeSecrets(schema, cloneValues(current), submitted)
+	result, ok := merged.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("merge provider values: expected object")
+	}
+	return result, nil
+}
+
+func (p ProviderType) providerSchema() (map[string]any, error) {
+	effective, err := p.EffectiveSchema()
+	if err != nil || effective.IsEmpty() {
+		return nil, err
+	}
+	rawSchema, err := decodeJSONDocument(effective.Provider)
 	if err != nil {
-		return nil, nil, fmt.Errorf("decode provider schema: %w", err)
+		return nil, fmt.Errorf("decode provider schema: %w", err)
 	}
 	schema, ok := rawSchema.(map[string]any)
 	if !ok {
-		return nil, nil, fmt.Errorf("decode provider schema: expected object")
+		return nil, fmt.Errorf("decode provider schema: expected object")
 	}
-	values, err := decodeJSONDocument(valuesJSON)
-	if err != nil {
-		return nil, nil, fmt.Errorf("decode provider values: %w", err)
-	}
-	return schema, values, nil
+	return schema, nil
 }
 
 func decodeJSONDocument(raw json.RawMessage) (any, error) {
@@ -129,6 +196,14 @@ func decodeJSONDocument(raw json.RawMessage) (any, error) {
 		return nil, errors.New("multiple JSON values")
 	}
 	return value, nil
+}
+
+func cloneValues(values map[string]any) map[string]any {
+	result := maps.Clone(values)
+	if result == nil {
+		return map[string]any{}
+	}
+	return result
 }
 
 func removeSecrets(schema map[string]any, value any) (any, bool) {
@@ -146,9 +221,17 @@ func removeSecrets(schema map[string]any, value any) (any, bool) {
 }
 
 // walkSecrets calls visit with the JSON Pointer and value of every present schema-marked secret.
-func walkSecrets(schema map[string]any, value any, path []string, visit func(pointer string, value any)) {
+func walkSecrets(
+	schema map[string]any,
+	value any,
+	path []string,
+	visit func(pointer string, path []string, value any),
+) {
 	if isSecret(schema) {
-		visit(jsonPointer(path), value)
+		if object, ok := value.(map[string]any); ok && object == nil {
+			value = nil
+		}
+		visit(jsonPointer(path), path, value)
 		return
 	}
 	switch typed := value.(type) {
@@ -304,7 +387,6 @@ func schemaForObjectKey(schema map[string]any, key string) map[string]any {
 	if property := schemaProperties(schema)[key]; property != nil {
 		return property
 	}
-	// all not explicitly listed properties fall under "additionalProperties"
 	additional, _ := schema["additionalProperties"].(map[string]any)
 	return additional
 }

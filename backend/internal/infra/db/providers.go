@@ -1,10 +1,12 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"time"
 
@@ -24,7 +26,7 @@ type ProviderRepository struct {
 	db *connProxy
 }
 
-const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, p.created_at, p.updated_at,
+const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, pt.default_values, p.created_at, p.updated_at,
         pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id
  FROM providers p
  INNER JOIN provider_types pt ON p.provider_type_id = pt.id
@@ -114,6 +116,13 @@ func (r *ProviderRepository) Create(
 	infraID int64,
 	p provider.Provider,
 ) (meta.WithMeta[provider.Provider], error) {
+	if p.Values == nil {
+		p.Values = map[string]any{}
+	}
+	encodedValues, err := providerValuesBytes(p.Values)
+	if err != nil {
+		return meta.WithMeta[provider.Provider]{}, err
+	}
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`INSERT INTO providers (infra_id, provider_type_id, name, values)
@@ -122,7 +131,7 @@ func (r *ProviderRepository) Create(
 		infraID,
 		p.Type.ID,
 		p.Name,
-		valuesBytes(p.Values),
+		encodedValues,
 	)
 	var result meta.WithMeta[provider.Provider]
 	if err := row.Scan(&p.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
@@ -229,14 +238,15 @@ func (r *ProviderRepository) Exist(
 
 func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Provider], error) {
 	var (
-		p          provider.Provider
-		infraID    int64
-		infraName  string
-		valuesJSON []byte
-		schemaJSON []byte
-		lockedBy   *int64
-		createdAt  time.Time
-		updatedAt  time.Time
+		p            provider.Provider
+		infraID      int64
+		infraName    string
+		valuesJSON   []byte
+		defaultsJSON []byte
+		schemaJSON   []byte
+		lockedBy     *int64
+		createdAt    time.Time
+		updatedAt    time.Time
 	)
 	fields := []any{
 		&p.ID,
@@ -245,7 +255,7 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 		&p.Name,
 	}
 	if includeDetails {
-		fields = append(fields, &valuesJSON)
+		fields = append(fields, &valuesJSON, &defaultsJSON)
 	}
 	fields = append(fields,
 		&createdAt,
@@ -270,10 +280,14 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 		return meta.WithMeta[provider.Provider]{}, err
 	}
 	if includeDetails {
-		if len(valuesJSON) == 0 {
-			p.Values = json.RawMessage("{}")
-		} else {
-			p.Values = valuesJSON
+		var err error
+		p.Values, err = decodeValueObject(valuesJSON, "provider values")
+		if err != nil {
+			return meta.WithMeta[provider.Provider]{}, err
+		}
+		p.Type.DefaultValues, err = decodeValueObject(defaultsJSON, "provider type default values")
+		if err != nil {
+			return meta.WithMeta[provider.Provider]{}, err
 		}
 		if len(schemaJSON) == 0 {
 			p.Type.Schema = provider.EmptyProviderSchema
@@ -289,11 +303,41 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 	), nil
 }
 
-func valuesBytes(v json.RawMessage) []byte {
-	if len(v) == 0 {
+func valuesBytes(value json.RawMessage) []byte {
+	if len(value) == 0 {
 		return []byte("{}")
 	}
-	return v
+	return value
+}
+
+func providerValuesBytes(values map[string]any) ([]byte, error) {
+	if values == nil {
+		values = map[string]any{}
+	}
+	encoded, err := json.Marshal(values)
+	if err != nil {
+		return nil, fmt.Errorf("encode provider values: %w", err)
+	}
+	return encoded, nil
+}
+
+func decodeValueObject(data []byte, field string) (map[string]any, error) {
+	if len(data) == 0 {
+		return map[string]any{}, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var values map[string]any
+	if err := decoder.Decode(&values); err != nil {
+		return nil, fmt.Errorf("decode %s as object: %w", field, err)
+	}
+	if values == nil {
+		return nil, fmt.Errorf("decode %s as object: expected object", field)
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("decode %s as object: multiple JSON values", field)
+	}
+	return values, nil
 }
 
 func mapProviderDuplicate(err error, p provider.Provider, infraID int64) error {

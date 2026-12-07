@@ -169,6 +169,7 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		}
 		updated.SecretOverrides = []string{"/token"}
+		updated.DefaultValues = map[string]any{"region": "eu-central-1"}
 		err = repo.Update(ctx, updated)
 		s.Require().NoError(err)
 
@@ -176,6 +177,7 @@ func (s *ProviderTypeRepositorySuite) TestUpdate() {
 		s.Require().NoError(err)
 		s.Equal("1.2.4", got.Obj.Version)
 		s.Equal([]string{"/token"}, got.Obj.SecretOverrides)
+		s.Equal(map[string]any{"region": "eu-central-1"}, got.Obj.DefaultValues)
 		wantUpd, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"Updated"}`),
 		})
@@ -447,7 +449,7 @@ func (s *ProviderTypeRepositorySuite) createProvider(ctx context.Context, name s
 	uow := db.NewPgUoW(conn)
 	created, err := uow.ProviderRepo().Create(ctx, s.infraID, provider.Provider{
 		Name:   name,
-		Values: json.RawMessage(`{}`),
+		Values: map[string]any{},
 		Type:   provider.ProviderType{ID: providerTypeID},
 	})
 	s.Require().NoError(err)

@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"reflect"
 
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
@@ -10,7 +11,6 @@ import (
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	"github.com/amyasnikov/ibf/internal/service"
 	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
-	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 type ProviderService struct {
@@ -159,7 +159,7 @@ func (s *ProviderService) Update(
 			if err := p.UpdateValues(*request.Values); err != nil {
 				return err
 			}
-			if !utils.JSONEqual(p.Values, item.Obj.Values) {
+			if !reflect.DeepEqual(p.Values, item.Obj.Values) {
 				changes = append(changes, repository.ProviderFieldValues)
 			}
 		}
@@ -243,17 +243,17 @@ func mapProviderBrief(item meta.WithMeta[domainprovider.Provider]) ProviderBrief
 }
 
 func mapProvider(item meta.WithMeta[domainprovider.Provider]) (Provider, error) {
-	values, err := item.Obj.GetSafeValues()
+	values, err := item.Obj.GetSafeEffectiveValues()
 	if err != nil {
 		return Provider{}, err
 	}
-	definedSecrets, err := item.Obj.GetDefinedSecrets()
+	valueMeta, err := item.Obj.EffectiveValueMeta()
 	if err != nil {
 		return Provider{}, err
 	}
 	return Provider{
-		ProviderBrief:  mapProviderBrief(item),
-		Values:         values,
-		DefinedSecrets: definedSecrets,
+		ProviderBrief:   mapProviderBrief(item),
+		EffectiveValues: values,
+		ValueMeta:       valueMeta,
 	}, nil
 }

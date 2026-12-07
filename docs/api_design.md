@@ -314,15 +314,19 @@ Dependent on Infra.
 
 Client can create a provider type with `name`, `link`, `version`, and optional
 `secret_overrides`. Secret overrides are JSON Pointers to provider values and
-may use `*` to traverse one collection level. `version` and `secret_overrides`
-are patchable afterwards. An empty override list clears all overrides. Set `name` and `link` at creation.
-A PATCH with no effective changes returns a validation error.
+may use `*` to traverse one collection level. `version`, `secret_overrides`, and
+`default_values` are patchable afterwards; create requests do not accept defaults. An empty override list clears all
+overrides. Set `name` and `link` at creation. A PATCH with no effective changes returns a validation error.
+`default_values` must be a JSON object and requires a usable synced provider schema. Supplied fields must conform to
+that schema. Top-level required fields are checked when creating or updating each provider's effective configuration.
+Omitted secrets are preserved, supplied secrets are replaced, and explicit `null` clears a default secret.
 `schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
 [ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version
-change. Override-only changes take effect immediately without refreshing the
-stored provider schema. Provider type detail responses return the overrides and
-an effective schema with resolved overrides marked as `x-secret`.
+change. Override-only and default-only changes take effect immediately without refreshing the stored provider schema.
+Provider type detail responses return the overrides and an effective schema with resolved overrides marked as
+`x-secret`. They also return recursively secret-redacted `default_values` and `default_value_meta`. The metadata
+contains only defined secrets, keyed by JSON Pointer, with `secret: true`; undefined secrets are omitted.
 Manual schema sync is for an explicit refresh or retry. While a job holds the lock, the request returns
 `409 entity_locked` with the active job ID in `extra.job_id`.
 Create responses include the parent infra as `infra`.
@@ -345,9 +349,18 @@ POST   /api/providertypes/:id/schemasync       # start schema syncing
 
 Dependent on Infra.
 Create payloads use `provider_type` for the provider type ID. Create responses include the parent infra as `infra`.
-Provider detail responses include read-only `defined_secrets`, a sorted list of JSON Pointers to non-null secret
-values that are currently defined. Secret values remain omitted from `values`.
-Update patches only `values`.
+Create and update `values` must be JSON objects containing explicit local overrides. Effective configuration is a
+shallow merge of provider-type defaults followed by provider values: every supplied local value wins, including
+`null`, false, zero, empty strings, and empty containers. Local objects replace default objects rather than merging
+recursively. Defaults can satisfy required schema fields.
+Provider detail responses return recursively secret-redacted `effective_values` and read-only `value_meta`, not local
+`values` or `defined_secrets`. Metadata is exception-only: inherited non-secret values have
+`{"source":"provider_type"}`, local defined secrets have `{"secret":true}`, and inherited defined secrets have both
+fields. A wholly secret inherited value needs only its secret entry. Ordinary local values and undefined secrets have
+no metadata entry. Nested paths use JSON Pointer escaping and array indices; ordinary children of an inherited
+top-level object inherit its origin without duplicate entries.
+Update patches only `values`. Omitted local secrets are preserved, supplied secrets are replaced, and explicit `null`
+clears the local secret. Clearing an override can therefore expose a provider-type default again.
 A provider cannot be deleted while it is recorded in the IaC state of a scope (a resource of that scope still uses
 it): its delete preview lists such scopes under `preventing_deletion` and `DELETE` returns `409`
 (`deletion_blocked`). Destroy the resources by applying the scope without the blocks using the provider first.
