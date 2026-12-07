@@ -55,9 +55,6 @@ func (p *Provider) Validate() error {
 	if p.Values == nil {
 		p.Values = map[string]any{}
 	}
-	if p.Type.DefaultValues == nil {
-		p.Type.DefaultValues = map[string]any{}
-	}
 	errs := meta.NewEntityValidationError("Provider")
 	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))
 	if p.Name != "" && !providerTypeNamePattern.MatchString(p.Name) {

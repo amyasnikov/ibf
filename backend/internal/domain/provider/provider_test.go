@@ -171,7 +171,6 @@ func TestProviderValidateNormalizesValuesAndUsesDefaults(t *testing.T) {
 	p := Provider{Name: "aws", Type: validProviderType()}
 	assert.NoError(t, p.Validate())
 	assert.NotNil(t, p.Values)
-	assert.NotNil(t, p.Type.DefaultValues)
 
 	p.Type.Schema = ProviderSchema{Provider: json.RawMessage(`{
 		"type":"object",

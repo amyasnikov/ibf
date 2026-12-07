@@ -68,14 +68,11 @@ func (p Provider) EffectiveValueMeta() (map[string]ValueMeta, error) {
 	}
 	effective := p.EffectiveValues()
 	result := map[string]ValueMeta{}
-	for key, value := range p.Type.DefaultValues {
+	for key := range p.Type.DefaultValues {
 		_, local := p.Values[key]
 		childSchema := schemaForObjectKey(schema, key)
 		if !local && (childSchema == nil || !isSecret(childSchema)) {
 			result[jsonPointer([]string{key})] = ValueMeta{Source: ProviderTypeValueSource}
-		}
-		if !local && childSchema != nil && isSecret(childSchema) && value == nil {
-			delete(result, jsonPointer([]string{key}))
 		}
 	}
 	walkSecrets(schema, effective, nil, func(pointer string, path []string, value any) {

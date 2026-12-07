@@ -49,15 +49,18 @@ Metadata is exception-only and uses JSON Pointer paths, including escaped path s
   only this secret entry, not a duplicate top-level source entry.
 - `default_value_meta` contains only defined secret entries and never `source`, because all its values are defaults.
 
-Presence of secret metadata means the secret is defined; no separate `defined` flag is needed. Nested objects, arrays,
-dynamic properties, and wildcard overrides use the same path conventions.
+Presence of secret metadata means the secret is defined. Nested objects, arrays, dynamic properties, and
+wildcard overrides use the same path conventions.
 
 ## Bind providers to blocks
 
 A scope's default provider supplies the unaliased binding for a block with no valued provider fields. Use provider
-fields when a module needs explicit or multiple configurations. Declare one field for each configuration:
+fields when a module needs explicit or multiple configurations.Declare one field for each configuration:
 `provider_type` identifies the required type, and `provider_alias` is the alias declared by the module. Omit
 `provider_alias` for an unaliased provider.
+
+**Note:** If a block template declares an explicit provider field, the scope's default provider is not supplied to the
+module.
 
 Suppose provider type 10 is `random`, and providers 41 and 42 are `random-east` and `random-west`. Create both
 providers after the type's automatic schema sync completes. Add these fields to the template:
