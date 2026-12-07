@@ -160,6 +160,7 @@ function ScalarControl({
   schema,
   secretDefined,
   secretInherited,
+  showUnset,
   value,
 }: {
   id: string;
@@ -170,9 +171,14 @@ function ScalarControl({
   schema: ProviderValueSchema;
   secretDefined: boolean;
   secretInherited: boolean;
+  showUnset: boolean;
   value: unknown;
 }) {
   if (mode === 'read') {
+    const readValue =
+      !showUnset && (value === null || value === '')
+        ? JSON.stringify(value)
+        : value;
     return schema['x-secret'] ? (
       <p className="text-sm font-medium text-amber-800">
         {secretDefined ? 'Defined' : 'Not set'}
@@ -180,12 +186,12 @@ function ScalarControl({
     ) : (
       <p
         className={
-          hasValue(value)
+          hasValue(readValue)
             ? 'text-sm font-medium text-slate-950'
             : 'text-sm italic text-slate-400'
         }
       >
-        {fieldValueLabel(value)}
+        {fieldValueLabel(readValue)}
       </p>
     );
   }
@@ -429,6 +435,7 @@ export function ProviderValuesForm({
   onValidityChange,
   partial = false,
   schema,
+  showUnset = true,
   value,
   valueMeta = {},
 }: {
@@ -439,6 +446,7 @@ export function ProviderValuesForm({
   onValidityChange?: (valid: boolean) => void;
   partial?: boolean;
   schema: ProviderValueSchema;
+  showUnset?: boolean;
   value: unknown;
   valueMeta?: ProviderValueMeta;
 }) {
@@ -464,14 +472,6 @@ export function ProviderValuesForm({
     else updated[name] = next;
     setLocalValues(updated);
     onChange?.(updated);
-  }
-
-  if (fields.length === 0) {
-    return (
-      <p className="text-sm text-slate-600">
-        This provider has no configurable values.
-      </p>
-    );
   }
 
   function renderField([name, fieldSchema]: [string, ProviderValueSchema]) {
@@ -508,6 +508,12 @@ export function ProviderValuesForm({
           : inherited
             ? defaults[name]
             : undefined;
+    const hideUnset = mode === 'read' && !showUnset;
+    const hasDisplayValue = hideUnset
+      ? Object.hasOwn(effectiveValues, name)
+      : hasValue(displayValue);
+    if (hideUnset && !(secret ? secretDefined : hasDisplayValue)) return null;
+
     const hasNestedSecret = (meta: ProviderValueMeta, localOnly = false) =>
       Object.entries(meta).some(
         ([key, { secret, source }]) =>
@@ -534,7 +540,7 @@ export function ProviderValuesForm({
             ? undefined
             : secret
               ? 'rounded-md border border-amber-200 bg-amber-50/50 px-4 py-3'
-              : hasValue(displayValue)
+              : hasDisplayValue
                 ? 'rounded-md border border-slate-200 border-l-4 border-l-blue-500 bg-white px-4 py-3 shadow-sm'
                 : 'rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3'
         }
@@ -584,6 +590,7 @@ export function ProviderValuesForm({
             schema={fieldSchema}
             secretDefined={secretDefined}
             secretInherited={inheritedSecret}
+            showUnset={showUnset}
             value={displayValue}
           />
         )}
@@ -604,10 +611,21 @@ export function ProviderValuesForm({
     );
   }
 
-  if (mode === 'read') {
+  const readFields =
+    mode === 'read'
+      ? fields.map(renderField).filter((field) => field !== null)
+      : [];
+  if (fields.length === 0 || (mode === 'read' && readFields.length === 0)) {
     return (
-      <div className="grid gap-5 sm:grid-cols-2">{fields.map(renderField)}</div>
+      <p className="text-sm text-slate-600">
+        {mode === 'read' && !showUnset
+          ? 'No values configured.'
+          : 'This provider has no configurable values.'}
+      </p>
     );
+  }
+  if (mode === 'read') {
+    return <div className="grid gap-5 sm:grid-cols-2">{readFields}</div>;
   }
 
   const scalarFields = fields.filter(([, fieldSchema]) =>

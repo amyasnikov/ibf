@@ -858,6 +858,9 @@ Detail route:
 
 - `/provider-types/:providerTypeId`
 
+Selecting **Edit** opens the edit form in place of the detail cards. Saving or canceling returns to the detail view.
+Provider and provider type edits can be saved from the page header or the bottom of the form.
+
 Detail sections:
 
 - Summary
@@ -865,7 +868,7 @@ Detail sections:
 - Schema inspector
 - Active job link and cancellation while schema sync is running
 
-The default-values panel shows ordinary values and Defined/Not set states for secrets without exposing secret values.
+The default-values panel shows only configured defaults. Configured secrets appear as **Defined**.
 
 Schema inspector:
 

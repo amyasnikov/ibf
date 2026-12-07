@@ -210,27 +210,100 @@ it('keeps default values out of provider type creation', async () => {
   expect(container.textContent).not.toContain('Default values');
 });
 
-it('saves provider type defaults without starting schema sync', async () => {
+it('replaces provider type detail cards with the edit form until canceled', async () => {
   await render('/provider-types/5');
   await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
-  await act(async () => button('Edit')?.click());
-  await vi.waitFor(() =>
-    expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
-  );
-  change('input[id$="-region"]', 'us-east-1');
-  await act(async () => button('Save changes')?.click());
+  const panelTitles = () =>
+    [...container.querySelectorAll('main h2')].map(
+      (heading) => heading.textContent,
+    );
+  const detailTitles = ['Summary', 'Default values', 'Schema inspector'];
+  expect(panelTitles()).toEqual(detailTitles);
 
-  await vi.waitFor(() =>
-    expect(request('/api/providertypes/5', 'PATCH')).toBeDefined(),
+  await act(async () => button('Edit')?.click());
+  expect(panelTitles()).toEqual(['Edit provider type']);
+  expect(container.querySelector('#default-values-heading')?.textContent).toBe(
+    'Default values',
   );
-  const body = JSON.parse(
-    String(request('/api/providertypes/5', 'PATCH')?.[1]?.body),
-  );
-  expect(body.default_values).toEqual({ region: 'us-east-1' });
-  expect(
-    fetchMock.mock.calls.some(([path]) => String(path).includes('schemasync')),
-  ).toBe(false);
+
+  await act(async () => button('Cancel edit')?.click());
+  expect(panelTitles()).toEqual(detailTitles);
 });
+
+it('shows only configured defaults on the provider type detail page', async () => {
+  fetchMock.mockImplementationOnce(() =>
+    Promise.resolve(
+      Response.json({
+        ...providerType,
+        schema: {
+          provider: {
+            ...schema.provider,
+            properties: {
+              ...schema.provider.properties,
+              enabled: { type: 'boolean' },
+              retries: { type: 'integer' },
+              alias: { type: 'string' },
+              password: { type: 'string', 'x-secret': true },
+            },
+          },
+        },
+        default_values: {
+          ...providerType.default_values,
+          enabled: false,
+          retries: 0,
+          alias: '',
+        },
+      }),
+    ),
+  );
+  await render('/provider-types/5');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+
+  expect(container.querySelector('[title="endpoint"]')).toBeNull();
+  expect(container.querySelector('[title="password"]')).toBeNull();
+  expect(container.textContent).not.toContain('Not set');
+  expect(container.querySelector('[title="token"] + p')?.textContent).toBe(
+    'Defined',
+  );
+  expect(container.querySelector('[title="enabled"] + p')?.textContent).toBe(
+    'False',
+  );
+  expect(container.querySelector('[title="retries"] + p')?.textContent).toBe(
+    '0',
+  );
+  expect(container.querySelector('[title="alias"] + p')?.textContent).toBe(
+    '""',
+  );
+});
+
+it.each(['Save', 'Save changes'])(
+  'saves provider type defaults via %s without starting schema sync',
+  async (label) => {
+    await render('/provider-types/5');
+    await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+    expect(button(label)).toBeUndefined();
+    await act(async () => button('Edit')?.click());
+    await vi.waitFor(() =>
+      expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+    );
+    change('input[id$="-region"]', 'us-east-1');
+    expect(button(label)?.disabled).toBe(false);
+    await act(async () => button(label)?.click());
+
+    await vi.waitFor(() =>
+      expect(request('/api/providertypes/5', 'PATCH')).toBeDefined(),
+    );
+    const body = JSON.parse(
+      String(request('/api/providertypes/5', 'PATCH')?.[1]?.body),
+    );
+    expect(body.default_values).toEqual({ region: 'us-east-1' });
+    expect(
+      fetchMock.mock.calls.some(([path]) =>
+        String(path).includes('schemasync'),
+      ),
+    ).toBe(false);
+  },
+);
 
 it('allows correcting the version when no schema has synchronized', async () => {
   fetchMock.mockImplementationOnce(() =>
@@ -254,25 +327,29 @@ it('allows correcting the version when no schema has synchronized', async () => 
   expect(body).toEqual({ version: '1.2.4', secret_overrides: [] });
 });
 
-it('shows effective provider values and submits only local edit overrides', async () => {
-  await render('/providers/8');
-  await vi.waitFor(() => expect(container.textContent).toContain('local'));
-  expect(container.textContent).toContain('Provider type');
-  expect(container.textContent).toContain('Defined');
-  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+it.each(['Save', 'Save provider'])(
+  'shows effective provider values and submits only local overrides via %s',
+  async (label) => {
+    await render('/providers/8');
+    await vi.waitFor(() => expect(container.textContent).toContain('local'));
+    expect(container.textContent).toContain('Provider type');
+    expect(container.textContent).toContain('Defined');
+    await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+    expect(button(label)).toBeUndefined();
 
-  await act(async () => button('Edit')?.click());
-  await vi.waitFor(() => expect(button('Save provider')).toBeDefined());
-  await act(async () => button('Save provider')?.click());
+    await act(async () => button('Edit')?.click());
+    await vi.waitFor(() => expect(button(label)?.disabled).toBe(false));
+    await act(async () => button(label)?.click());
 
-  await vi.waitFor(() =>
-    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
-  );
-  const body = JSON.parse(
-    String(request('/api/providers/8', 'PATCH')?.[1]?.body),
-  );
-  expect(body).toEqual({ values: { endpoint: 'local' } });
-});
+    await vi.waitFor(() =>
+      expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+    );
+    const body = JSON.parse(
+      String(request('/api/providers/8', 'PATCH')?.[1]?.body),
+    );
+    expect(body).toEqual({ values: { endpoint: 'local' } });
+  },
+);
 
 it('creates a provider with explicit overrides but no inherited values', async () => {
   await render('/infras/3/providers');
