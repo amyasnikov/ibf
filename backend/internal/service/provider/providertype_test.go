@@ -267,7 +267,11 @@ func TestProviderTypeService_UpdateVersionSchedulesSchemaSync(t *testing.T) {
 				Link:    "hashicorp/aws",
 				Version: "1.2.3",
 				Schema: domainprovider.ProviderSchema{
-					Provider: []byte(`{"title":"old"}`),
+					Provider: []byte(`{
+						"type":"object",
+						"required":["region"],
+						"properties":{"region":{"type":"string"}}
+					}`),
 				},
 			}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
 		},

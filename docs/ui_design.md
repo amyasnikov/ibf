@@ -850,8 +850,9 @@ Editable fields:
 - Secret overrides
 - Default values as a schema-driven form, available after a usable schema has synced
 
-Saving only defaults does not start schema synchronization. Default secrets are blank on edit; blank input preserves
-a defined secret, new input replaces it, and explicit clear removes it.
+Version and secret overrides remain editable when the schema is unavailable. Saving only defaults does not start
+schema synchronization. Default secrets are blank on edit. Blank input preserves a defined secret, new input replaces
+it, and explicit clear removes it.
 
 Detail route:
 
@@ -909,6 +910,8 @@ Create/edit fields:
   secrets, without exposing the default.
 - Blank or whitespace-only complex YAML deletes the local key. Explicit YAML `null`, `{}`, and `[]` remain intentional
   values. Blank complex secret input preserves the secret rather than clearing it.
+- If an inherited YAML value contains a nested secret, warn that a local override replaces the entire value. Once
+  overridden, the form stops counting the inherited secrets as defined.
 
 The provider detail values panel uses the same schema-based layout in read-only mode and shows one effective
 configuration. It identifies inherited origins and shows whether each visible secret, or any nested secret, is defined

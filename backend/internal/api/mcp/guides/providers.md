@@ -19,8 +19,9 @@ returns `409 entity_locked`, poll `extra.job_id` with `jobs.get`.
 ## Values and defaults
 
 Provider-type `default_values` contain shared configuration and require a usable synchronized schema. Defaults are
-validated against that schema. Create providers with `provider_type`, a name, and a `values` object containing only
-explicit local configuration. Provider updates patch only `values`.
+validated as partial configuration. Top-level required fields are checked on each provider's effective configuration.
+Create providers with `provider_type`, a name, and a `values` object containing only explicit local configuration.
+Provider updates patch only `values`.
 
 Effective provider configuration is a **shallow** merge of type defaults followed by local values. Every supplied local
 value wins, including `null`, false, zero, empty strings, and empty containers. A local object or array replaces the

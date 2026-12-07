@@ -348,20 +348,42 @@ func (s *ProviderAPISuite) TestProviderUsesDefaultsAndLocalOverrides() {
 		Name: "defaulted", Link: "hashicorp/aws", Version: "5.0.0",
 		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
 			"type":"object",
-			"properties":{"region":{"type":"string"},"token":{"type":"string","x-secret":true}},
-			"required":["region"]
+			"properties":{
+				"region":{"type":"string"},
+				"account":{"type":"string"},
+				"token":{"type":"string","x-secret":true}
+			},
+			"required":["region","account"]
 		}`)},
 		DefaultValues: map[string]any{"region": "eu-central-1", "token": "default"},
 	})
-	resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providers", s.infraID), providerCreateRequest{
-		Name: "defaulted", ProviderTypeID: typeID, Values: json.RawMessage(`{"region":"us-east-1"}`),
-	})
+	create := func(name, values string) int64 {
+		resp := s.http.postJSON(fmt.Sprintf("/api/infras/%d/providers", s.infraID), providerCreateRequest{
+			Name: name, ProviderTypeID: typeID, Values: json.RawMessage(values),
+		})
+		defer resp.Body.Close()
+		s.Require().Equal(http.StatusCreated, resp.StatusCode)
+		var created providerCreateResponse
+		s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+		return created.ID
+	}
+	inheriting := create("inheriting", `{"account":"first"}`)
+	overriding := create("overriding", `{"account":"second","region":"us-east-1"}`)
+
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/providertypes/%d", typeID),
+		json.RawMessage(`{"default_values":{"region":"eu-west-1"}}`),
+	)
 	defer resp.Body.Close()
-	s.Equal(http.StatusCreated, resp.StatusCode)
-	var created providerCreateResponse
-	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
-	got := s.fetchProvider(created.ID)
-	s.JSONEq(`{"region":"us-east-1"}`, string(got.EffectiveValues))
+	s.Require().Equal(http.StatusOK, resp.StatusCode)
+	got := s.fetchProvider(inheriting)
+	s.JSONEq(`{"account":"first","region":"eu-west-1"}`, string(got.EffectiveValues))
+	s.Equal(map[string]provider.ValueMeta{
+		"/region": {Source: provider.ProviderTypeValueSource},
+		"/token":  {Secret: true, Source: provider.ProviderTypeValueSource},
+	}, got.ValueMeta)
+	got = s.fetchProvider(overriding)
+	s.JSONEq(`{"account":"second","region":"us-east-1"}`, string(got.EffectiveValues))
 	s.Equal(map[string]provider.ValueMeta{
 		"/token": {Secret: true, Source: provider.ProviderTypeValueSource},
 	}, got.ValueMeta)

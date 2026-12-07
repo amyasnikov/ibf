@@ -317,8 +317,9 @@ Client can create a provider type with `name`, `link`, `version`, and optional
 may use `*` to traverse one collection level. `version`, `secret_overrides`, and
 `default_values` are patchable afterwards; create requests do not accept defaults. An empty override list clears all
 overrides. Set `name` and `link` at creation. A PATCH with no effective changes returns a validation error.
-`default_values` must be a JSON object and is validated against the synced provider schema. It requires a usable
-schema. Omitted secrets are preserved, supplied secrets are replaced, and explicit `null` clears a default secret.
+`default_values` must be a JSON object and requires a usable synced provider schema. Supplied fields must conform to
+that schema. Top-level required fields are checked when creating or updating each provider's effective configuration.
+Omitted secrets are preserved, supplied secrets are replaced, and explicit `null` clears a default secret.
 `schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
 [ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version

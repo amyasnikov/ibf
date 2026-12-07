@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"encoding/json"
 	"regexp"
 
 	"github.com/go-openapi/jsonpointer"
@@ -83,24 +82,6 @@ func (p *ProviderType) Validate() error {
 		)
 	}
 
-	if p.Schema.IsEmpty() {
-		p.Schema = EmptyProviderSchema
-		if len(p.DefaultValues) > 0 {
-			errs.AddError(meta.NewFieldError("default_values", "provider schema is not synchronized"))
-		}
-	} else {
-		defaults, err := json.Marshal(p.DefaultValues)
-		if err != nil {
-			return err
-		}
-		schemaErrors, err := p.Schema.ValidateProvider(defaults)
-		if err != nil {
-			return err
-		}
-		if len(schemaErrors) > 0 {
-			errs.AddError(meta.NewFieldSchemaError("default_values", schemaErrors))
-		}
-	}
 	errs.AddError(p.validateSecretOverrides())
 	return errs.Err()
 }

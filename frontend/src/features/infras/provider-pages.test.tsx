@@ -232,6 +232,28 @@ it('saves provider type defaults without starting schema sync', async () => {
   ).toBe(false);
 });
 
+it('allows correcting the version when no schema has synchronized', async () => {
+  fetchMock.mockImplementationOnce(() =>
+    Promise.resolve(Response.json({ ...providerType, schema: undefined })),
+  );
+  await render('/provider-types/5');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  await act(async () => button('Edit')?.click());
+  expect(container.textContent).toContain(
+    'Synchronize the provider schema before editing default values.',
+  );
+  expect(button('Save changes')?.disabled).toBe(false);
+  change('input[name="version"]', '1.2.4');
+  await act(async () => button('Save changes')?.click());
+  await vi.waitFor(() =>
+    expect(request('/api/providertypes/5', 'PATCH')).toBeDefined(),
+  );
+  const body = JSON.parse(
+    String(request('/api/providertypes/5', 'PATCH')?.[1]?.body),
+  );
+  expect(body).toEqual({ version: '1.2.4', secret_overrides: [] });
+});
+
 it('shows effective provider values and submits only local edit overrides', async () => {
   await render('/providers/8');
   await vi.waitFor(() => expect(container.textContent).toContain('local'));

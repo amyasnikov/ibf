@@ -139,32 +139,35 @@ func TestProviderTypeValidateRejectsBadVersion(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "must contain only")
 }
 
-func TestProviderTypeValidateDefaultValues(t *testing.T) {
+func TestProviderTypeUpdateDefaultValuesValidatesPartialConfig(t *testing.T) {
 	t.Parallel()
 
 	pt := ProviderType{
 		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
 		Schema: ProviderSchema{Provider: []byte(`{
 			"type":"object",
-			"properties":{"region":{"type":"string"}},
-			"required":["region"]
+			"properties":{
+				"region":{"type":"string"},
+				"account":{"type":"string"},
+				"config":{"type":"object","required":["endpoint"]}
+			},
+			"required":["region","account"],
+			"additionalProperties":false
 		}`)},
-		DefaultValues: map[string]any{"region": "eu-central-1"},
 	}
-	assert.NoError(t, pt.Validate())
-	pt.DefaultValues = map[string]any{"region": 42}
-	assert.Error(t, pt.Validate())
+	assert.NoError(t, pt.UpdateDefaultValues(map[string]any{"region": "eu-central-1"}))
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"region": 42}), "$.region")
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"config": map[string]any{}}), "endpoint")
+	assert.ErrorContains(t, pt.UpdateDefaultValues(map[string]any{"unknown": true}), "additionalProperties")
+	assert.Equal(t, map[string]any{"region": "eu-central-1"}, pt.DefaultValues)
 }
 
-func TestProviderTypeValidateDefaultsRequireSyncedSchema(t *testing.T) {
+func TestProviderTypeUpdateDefaultsRequiresSyncedSchema(t *testing.T) {
 	t.Parallel()
 
 	pt := ProviderType{
 		Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
-		DefaultValues: map[string]any{"region": "eu-central-1"},
 	}
-	meta.AssertValidationErrorContains(t, pt.Validate(), "provider schema is not synchronized")
-	pt.DefaultValues = nil
-	assert.NoError(t, pt.Validate())
-	assert.NotNil(t, pt.DefaultValues)
+	err := pt.UpdateDefaultValues(map[string]any{"region": "eu-central-1"})
+	meta.AssertValidationErrorContains(t, err, "provider schema is not synchronized")
 }

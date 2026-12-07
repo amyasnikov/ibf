@@ -143,10 +143,14 @@ func (p *Provider) UpdateValues(newValues map[string]any) error {
 
 func (p *ProviderType) UpdateDefaultValues(newValues map[string]any) error {
 	values, err := mergeUpdatedValues(*p, p.DefaultValues, newValues)
-	if err == nil {
-		p.DefaultValues = values
+	if err != nil {
+		return err
 	}
-	return err
+	if err := p.Schema.validateDefaults(values); err != nil {
+		return err
+	}
+	p.DefaultValues = values
+	return nil
 }
 
 func mergeUpdatedValues(pt ProviderType, current, submitted map[string]any) (map[string]any, error) {

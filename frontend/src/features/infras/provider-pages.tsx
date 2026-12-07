@@ -49,7 +49,6 @@ import {
 import { useIsInfraOwner, useListParams } from './hooks';
 import {
   ProviderValuesForm,
-  inheritedProviderTypeMeta,
   localProviderValues,
   providerConfigSchema,
 } from './provider-values-form';
@@ -327,9 +326,7 @@ export function ProviderTypeDetailPage() {
   const providerTypeId = routeId(useParams().providerTypeId);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [defaultValues, setDefaultValues] = useState<Record<string, unknown>>(
-    {},
-  );
+  const [defaultValues, setDefaultValues] = useState<Record<string, unknown>>();
   const [defaultsValid, setDefaultsValid] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -393,6 +390,10 @@ export function ProviderTypeDetailPage() {
   const item = providerType.data;
   const syncing = sync.isPending || tracked.isActive;
   const providerSchema = providerConfigSchema(item.schema);
+  const saveDisabled =
+    syncing ||
+    update.isPending ||
+    (providerSchema !== undefined && !defaultsValid);
   const hasDefaults =
     Object.keys(item.default_values ?? {}).length > 0 ||
     Object.keys(item.default_value_meta ?? {}).length > 0;
@@ -407,12 +408,7 @@ export function ProviderTypeDetailPage() {
               disabled={!owner || (syncing && !editing)}
               onClick={() => {
                 if (!editing) {
-                  setDefaultValues(
-                    localProviderValues(
-                      item.default_values,
-                      item.default_value_meta,
-                    ),
-                  );
+                  setDefaultValues(undefined);
                   setDefaultsValid(true);
                 }
                 setEditing((value) => !value);
@@ -504,10 +500,11 @@ export function ProviderTypeDetailPage() {
               className="space-y-5 p-5"
               onSubmit={(event) => {
                 event.preventDefault();
+                if (saveDisabled) return;
                 const form = new FormData(event.currentTarget);
                 update.mutate({
                   version: String(form.get('version') ?? ''),
-                  default_values: defaultValues,
+                  default_values: providerSchema ? defaultValues : undefined,
                   secret_overrides: parseSecretOverrides(
                     form.get('secret_overrides'),
                   ),
@@ -547,6 +544,7 @@ export function ProviderTypeDetailPage() {
                     mode="edit"
                     onChange={setDefaultValues}
                     onValidityChange={setDefaultsValid}
+                    partial
                     schema={providerSchema}
                     value={item.default_values ?? {}}
                     valueMeta={item.default_value_meta}
@@ -565,12 +563,7 @@ export function ProviderTypeDetailPage() {
               {update.error ? <ApiErrorBanner error={update.error} /> : null}
               <button
                 className="icn-button-primary"
-                disabled={
-                  syncing ||
-                  update.isPending ||
-                  !providerSchema ||
-                  !defaultsValid
-                }
+                disabled={saveDisabled}
                 type="submit"
               >
                 <Save aria-hidden="true" className="size-4" />
@@ -821,25 +814,15 @@ function ProviderEditor({
         ) : null}
         {schema ? (
           <ProviderValuesForm
+            inheritedValues={providerType.data?.default_values}
             inheritedValueMeta={providerType.data?.default_value_meta}
             key={providerTypeId}
             mode={initial ? 'edit' : 'create'}
             onChange={setValues}
             onValidityChange={setValid}
             schema={schema}
-            value={
-              initial
-                ? (initial.effective_values ?? {})
-                : (providerType.data?.default_values ?? {})
-            }
-            valueMeta={
-              initial
-                ? initial.value_meta
-                : inheritedProviderTypeMeta(
-                    providerType.data?.default_values,
-                    providerType.data?.default_value_meta,
-                  )
-            }
+            value={initial?.effective_values}
+            valueMeta={initial?.value_meta}
           />
         ) : null}
       </section>

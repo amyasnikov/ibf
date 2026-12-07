@@ -115,7 +115,7 @@ function fieldLabel(name: string) {
 
 function yamlValue(value: unknown, schema: ProviderValueSchema) {
   const empty = schema.type === 'array' ? [] : {};
-  return stringify(value ?? empty).trimEnd();
+  return stringify(value === undefined ? empty : value).trimEnd();
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -128,21 +128,6 @@ export function localProviderValues(
       ([name]) => valueMeta[secretPath(name)]?.source !== providerTypeSource,
     ),
   );
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function inheritedProviderTypeMeta(
-  defaults: unknown,
-  defaultValueMeta: ProviderValueMeta = {},
-): ProviderValueMeta {
-  const result: ProviderValueMeta = {};
-  for (const name of Object.keys(providerValues(defaults))) {
-    result[secretPath(name)] = { source: providerTypeSource };
-  }
-  for (const [path, metadata] of Object.entries(defaultValueMeta)) {
-    result[path] = { ...metadata, source: providerTypeSource };
-  }
-  return result;
 }
 
 function SecretBadge() {
@@ -287,6 +272,7 @@ function ComplexControl({
   schema,
   secretDefined,
   secretInherited,
+  nestedSecretsInDefault,
   nestedSecretsDefined,
   value,
 }: {
@@ -299,6 +285,7 @@ function ComplexControl({
   schema: ProviderValueSchema;
   secretDefined: boolean;
   secretInherited: boolean;
+  nestedSecretsInDefault: boolean;
   nestedSecretsDefined: boolean;
   value: unknown;
 }) {
@@ -403,13 +390,21 @@ function ComplexControl({
           ) : null}
         </>
       )}
-      {containsSecret(schema) && !secret ? (
+      {!secret &&
+      (containsSecret(schema) ||
+        nestedSecretsDefined ||
+        nestedSecretsInDefault) ? (
         <p className="mt-1.5 text-xs text-slate-500">
-          Nested secret values are omitted from responses and preserved when
-          omitted.{' '}
+          Stored nested secrets are hidden.{' '}
           {nestedSecretsDefined
             ? 'At least one is defined.'
             : 'None are defined.'}
+        </p>
+      ) : null}
+      {nestedSecretsInDefault && mode !== 'read' ? (
+        <p className="mt-1.5 text-xs text-amber-800">
+          A local override replaces this entire value, including any nested
+          secrets from the provider type. Enter any secrets the override needs.
         </p>
       ) : null}
       <Modal
@@ -427,46 +422,34 @@ function ComplexControl({
 }
 
 export function ProviderValuesForm({
+  inheritedValues,
   inheritedValueMeta = {},
   mode,
   onChange,
   onValidityChange,
+  partial = false,
   schema,
   value,
   valueMeta = {},
 }: {
+  inheritedValues?: unknown;
   inheritedValueMeta?: ProviderValueMeta;
   mode: Mode;
   onChange?: (value: ProviderValues) => void;
   onValidityChange?: (valid: boolean) => void;
+  partial?: boolean;
   schema: ProviderValueSchema;
   value: unknown;
   valueMeta?: ProviderValueMeta;
 }) {
   const idPrefix = useId();
   const effectiveValues = providerValues(value);
+  const defaults = providerValues(inheritedValues);
   const [localValues, setLocalValues] = useState(() =>
     localProviderValues(value, valueMeta),
   );
-  const [inheritedValues] = useState(() =>
-    Object.fromEntries(
-      Object.entries(effectiveValues).filter(
-        ([name]) => valueMeta[secretPath(name)]?.source === providerTypeSource,
-      ),
-    ),
-  );
-  const [clearedSecrets, setClearedSecrets] = useState<Set<string>>(new Set());
   const fields = useMemo(() => sortedProperties(schema), [schema]);
   const required = useMemo(() => new Set(schema.required ?? []), [schema]);
-  const definedSecretPaths = useMemo(
-    () =>
-      new Set(
-        Object.entries(valueMeta)
-          .filter(([, metadata]) => metadata.secret)
-          .map(([path]) => path),
-      ),
-    [valueMeta],
-  );
   const [fieldValidity, setFieldValidity] = useState<Record<string, boolean>>(
     {},
   );
@@ -483,17 +466,6 @@ export function ProviderValuesForm({
     onChange?.(updated);
   }
 
-  function toggleSecretClear(path: string, name: string) {
-    const clearing = clearedSecrets.has(path);
-    setValue(name, clearing ? undefined : null);
-    setClearedSecrets((current) => {
-      const updated = new Set(current);
-      if (clearing) updated.delete(path);
-      else updated.add(path);
-      return updated;
-    });
-  }
-
   if (fields.length === 0) {
     return (
       <p className="text-sm text-slate-600">
@@ -504,25 +476,26 @@ export function ProviderValuesForm({
 
   function renderField([name, fieldSchema]: [string, ProviderValueSchema]) {
     const fieldId = `${idPrefix}-${name}`;
-    const requiredField = required.has(name);
+    const requiredField = !partial && required.has(name);
     const secret = fieldSchema['x-secret'] === true;
     const complex = !isScalar(fieldSchema);
     const path = secretPath(name);
     const hasLocalValue = Object.hasOwn(localValues, name);
+    const clearing = secret && hasLocalValue && localValues[name] === null;
     const initialLocalSecret =
       valueMeta[path]?.secret === true &&
       valueMeta[path]?.source !== providerTypeSource;
-    const defaultSecret =
-      inheritedValueMeta[path]?.secret === true ||
-      (valueMeta[path]?.secret === true &&
-        valueMeta[path]?.source === providerTypeSource);
+    const defaultSecret = inheritedValueMeta[path]?.secret === true;
     const localSecret =
-      !clearedSecrets.has(path) &&
+      !clearing &&
       (initialLocalSecret || (hasLocalValue && localValues[name] != null));
     const inheritedSecret = !localSecret && defaultSecret;
-    const inherited = secret
-      ? inheritedSecret
-      : valueMeta[path]?.source === providerTypeSource && !hasLocalValue;
+    const inherited =
+      mode === 'read'
+        ? valueMeta[path]?.source === providerTypeSource
+        : secret
+          ? inheritedSecret
+          : !hasLocalValue && Object.hasOwn(defaults, name);
     const secretDefined =
       mode === 'read'
         ? valueMeta[path]?.secret === true
@@ -533,12 +506,22 @@ export function ProviderValuesForm({
         : hasLocalValue
           ? localValues[name]
           : inherited
-            ? inheritedValues[name]
+            ? defaults[name]
             : undefined;
-    const nestedSecretsDefined = [...definedSecretPaths].some((secretPath) =>
-      secretPath.startsWith(`${path}/`),
-    );
-    const clearing = clearedSecrets.has(path);
+    const hasNestedSecret = (meta: ProviderValueMeta, localOnly = false) =>
+      Object.entries(meta).some(
+        ([key, { secret, source }]) =>
+          key.startsWith(`${path}/`) &&
+          secret &&
+          (!localOnly || source !== providerTypeSource),
+      );
+    const nestedSecretsInDefault = hasNestedSecret(inheritedValueMeta);
+    const nestedSecretsDefined =
+      mode === 'read'
+        ? hasNestedSecret(valueMeta)
+        : inherited
+          ? nestedSecretsInDefault
+          : hasLocalValue && hasNestedSecret(valueMeta, true);
     const showClear =
       mode === 'edit' &&
       secret &&
@@ -587,6 +570,7 @@ export function ProviderValuesForm({
             schema={fieldSchema}
             secretDefined={secretDefined}
             secretInherited={inherited}
+            nestedSecretsInDefault={nestedSecretsInDefault}
             nestedSecretsDefined={nestedSecretsDefined}
             value={displayValue}
           />
@@ -606,7 +590,7 @@ export function ProviderValuesForm({
         {showClear ? (
           <button
             className="icn-button-secondary mt-2"
-            onClick={() => toggleSecretClear(path, name)}
+            onClick={() => setValue(name, clearing ? undefined : null)}
             type="button"
           >
             {clearing

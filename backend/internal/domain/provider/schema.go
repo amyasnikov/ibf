@@ -63,6 +63,34 @@ func (p ProviderType) calcEffectiveSchema() (ProviderSchema, error) {
 	return ProviderSchema{Provider: effective}, nil
 }
 
+func (s ProviderSchema) validateDefaults(values map[string]any) error {
+	if s.IsEmpty() {
+		return meta.NewEntityValErrorField("Provider Type", "default_values", "provider schema is not synchronized")
+	}
+	var schema map[string]json.RawMessage
+	if err := json.Unmarshal(s.Provider, &schema); err != nil {
+		return err
+	}
+	// Only top-level keys can be supplied by an individual provider.
+	delete(schema, "required")
+	partial, err := json.Marshal(schema)
+	if err != nil {
+		return err
+	}
+	defaults, err := json.Marshal(values)
+	if err != nil {
+		return err
+	}
+	schemaErrors, err := utils.ValidateAgainstSchema(partial, defaults)
+	if err != nil {
+		return err
+	}
+	if len(schemaErrors) > 0 {
+		return meta.NewFieldSchemaError("default_values", schemaErrors).AsValidationError("Provider Type")
+	}
+	return nil
+}
+
 func markSecretOverride(schema map[string]any, tokens []string) {
 	if len(tokens) == 0 {
 		schema[SecretSchemaAttribute] = true

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ProviderValuesForm,
-  inheritedProviderTypeMeta,
   localProviderValues,
   providerConfigSchema,
   type ProviderValueMeta,
@@ -58,25 +57,31 @@ function clickButton(label: string) {
 }
 
 function Harness({
+  inheritedValues,
   inheritedValueMeta,
   initial = {},
   mode = 'create',
   onChange = vi.fn(),
+  partial,
   schema,
   valueMeta,
 }: {
+  inheritedValues?: Record<string, unknown>;
   inheritedValueMeta?: ProviderValueMeta;
   initial?: Record<string, unknown>;
   mode?: 'create' | 'edit' | 'read';
   onChange?: (value: Record<string, unknown>) => void;
+  partial?: boolean;
   schema: ProviderValueSchema;
   valueMeta?: ProviderValueMeta;
 }) {
   return (
     <ProviderValuesForm
+      inheritedValues={inheritedValues}
       inheritedValueMeta={inheritedValueMeta}
       mode={mode}
       onChange={onChange}
+      partial={partial}
       schema={schema}
       value={initial}
       valueMeta={valueMeta}
@@ -134,7 +139,7 @@ describe('ProviderValuesForm', () => {
     });
   });
 
-  it('shows defaults but emits only entered local overrides', () => {
+  it('shows an inherited default after clearing an existing override', () => {
     const onChange = vi.fn();
     const schema: ProviderValueSchema = {
       type: 'object',
@@ -145,13 +150,14 @@ describe('ProviderValuesForm', () => {
       },
     };
     const valueMeta: ProviderValueMeta = {
-      '/region': { source: 'provider_type' },
       '/token': { secret: true, source: 'provider_type' },
     };
     act(() =>
       root.render(
         <Harness
-          initial={{ region: 'eu-central-1' }}
+          inheritedValues={{ region: 'eu-central-1' }}
+          inheritedValueMeta={{ '/token': { secret: true } }}
+          initial={{ region: 'us-west-2' }}
           mode="edit"
           onChange={onChange}
           schema={schema}
@@ -163,8 +169,8 @@ describe('ProviderValuesForm', () => {
     const region =
       container.querySelector<HTMLInputElement>('input[type="text"]')!;
     const token = container.querySelectorAll<HTMLInputElement>('input')[1]!;
-    expect(region.value).toBe('eu-central-1');
-    expect(container.textContent).toContain('Provider type');
+    expect(region.value).toBe('us-west-2');
+    expect(region.labels?.[0]?.textContent).not.toContain('Provider type');
     expect(token.required).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
 
@@ -173,16 +179,18 @@ describe('ProviderValuesForm', () => {
     change('input[type="text"]', '');
     expect(onChange).toHaveBeenLastCalledWith({});
     expect(region.value).toBe('eu-central-1');
+    expect(region.labels?.[0]?.textContent).toContain('Provider type');
   });
 
-  it('preserves, replaces, and clears a local secret on edit', () => {
+  it('preserves, replaces, and clears a default secret for a required provider field', () => {
     const onChange = vi.fn();
     act(() =>
       root.render(
         <Harness
           mode="edit"
           onChange={onChange}
-          schema={secretSchema}
+          partial
+          schema={{ ...secretSchema, required: ['token'] }}
           valueMeta={{ '/token': { secret: true } }}
         />,
       ),
@@ -197,6 +205,12 @@ describe('ProviderValuesForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({});
     clickButton('Clear value');
     expect(onChange).toHaveBeenLastCalledWith({ token: null });
+    expect(container.textContent).toContain('Undo clear');
+    change('input', 'replacement');
+    change('input', '');
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(container.textContent).not.toContain('Undo clear');
+    expect(container.textContent).toContain('Clear value');
   });
 
   it('allows a required local secret to use its provider type default', () => {
@@ -286,21 +300,56 @@ describe('ProviderValuesForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ config: {}, tags: null });
   });
 
-  it('derives local values and provider type metadata from responses', () => {
+  it('warns that a local YAML override replaces inherited nested secrets', () => {
+    const onChange = vi.fn();
+    const schema: ProviderValueSchema = {
+      type: 'object',
+      properties: {
+        config: {
+          type: 'object',
+          properties: { password: { type: 'string', 'x-secret': true } },
+        },
+      },
+    };
+    const defaults = { config: { endpoint: 'shared' } };
+    act(() =>
+      root.render(
+        <Harness
+          inheritedValues={defaults}
+          inheritedValueMeta={{ '/config/password': { secret: true } }}
+          initial={defaults}
+          mode="edit"
+          onChange={onChange}
+          schema={schema}
+          valueMeta={{
+            '/config': { source: 'provider_type' },
+            '/config/password': { secret: true, source: 'provider_type' },
+          }}
+        />,
+      ),
+    );
+    expect(container.textContent).toContain('At least one is defined.');
+    expect(container.textContent).toContain(
+      'A local override replaces this entire value',
+    );
+    change('textarea', 'endpoint: local');
+    expect(onChange).toHaveBeenLastCalledWith({
+      config: { endpoint: 'local' },
+    });
+    expect(container.textContent).toContain('None are defined.');
+    expect(container.textContent).not.toContain('At least one is defined.');
+    change('textarea', '');
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(container.querySelector('textarea')?.value).toBe('endpoint: shared');
+    expect(container.textContent).toContain('At least one is defined.');
+  });
+
+  it('derives local values from effective responses', () => {
     expect(
       localProviderValues(
         { region: 'default', endpoint: 'local' },
         { '/region': { source: 'provider_type' } },
       ),
     ).toEqual({ endpoint: 'local' });
-    expect(
-      inheritedProviderTypeMeta(
-        { region: 'default' },
-        { '/token': { secret: true } },
-      ),
-    ).toEqual({
-      '/region': { source: 'provider_type' },
-      '/token': { secret: true, source: 'provider_type' },
-    });
   });
 });
