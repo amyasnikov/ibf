@@ -834,6 +834,7 @@ Columns:
 - Name
 - Link
 - Version
+- Providers (`provider_count`); positive counts link to the providers tab filtered by that provider type, while zero is plain text
 - Schema sync state
 - Active sync job (`locked_by_job`)
 

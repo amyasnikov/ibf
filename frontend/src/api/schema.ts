@@ -4726,6 +4726,7 @@ export interface components {
             link?: string;
             locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
+            provider_count?: number;
             schema?: Record<string, never>;
             secret_overrides?: string[];
             updated_at?: string;
@@ -4738,6 +4739,7 @@ export interface components {
             link?: string;
             locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             name?: string;
+            provider_count?: number;
             updated_at?: string;
             version?: string;
         };

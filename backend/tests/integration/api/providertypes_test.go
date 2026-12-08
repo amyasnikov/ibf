@@ -28,7 +28,7 @@ type ProviderTypeAPISuite struct {
 }
 
 func (s *ProviderTypeAPISuite) SetupTest() {
-	s.TruncateTables("jobs", "provider_types", "infras", "teams", "users")
+	s.TruncateTables("jobs", "providers", "provider_types", "infras", "teams", "users")
 	s.EnsureMockAuthUser()
 	s.teamID = s.createTeam()
 	s.infraID = s.createInfra("core")
@@ -240,7 +240,12 @@ func (s *ProviderTypeAPISuite) TestDeleteProviderTypeHappyPath() {
 
 func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 	ctx := context.Background()
-	_ = s.createProviderTypeViaRepo(ctx, provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.2.3"})
+	awsID := s.createProviderTypeViaRepo(
+		ctx,
+		provider.ProviderType{Name: "aws", Link: "hashicorp/aws", Version: "1.2.3"},
+	)
+	s.createProviderViaRepo(ctx, "aws-main", awsID)
+	s.createProviderViaRepo(ctx, "aws-backup", awsID)
 	_ = s.createProviderTypeViaRepo(
 		ctx,
 		provider.ProviderType{Name: "azure", Link: "hashicorp/azurerm", Version: "3.4.5"},
@@ -260,9 +265,12 @@ func (s *ProviderTypeAPISuite) TestListProviderTypesPagination() {
 	s.True(secondPage.LastPage)
 	s.Equal(3, secondPage.Total)
 	s.Len(secondPage.Items, 1)
+	providerCounts := map[string]int{}
 	for _, item := range append(firstPage.Items, secondPage.Items...) {
 		s.Nil(item.SecretOverrides)
+		providerCounts[item.Name] = item.ProviderCount
 	}
+	s.Equal(map[string]int{"aws": 2, "azure": 0, "google": 0}, providerCounts)
 }
 
 func (s *ProviderTypeAPISuite) TestListProviderTypesSearchByName() {
@@ -316,6 +324,7 @@ type providerTypeResponse struct {
 	Name             string                        `json:"name"`
 	Link             string                        `json:"link"`
 	Version          string                        `json:"version"`
+	ProviderCount    int                           `json:"provider_count"`
 	Schema           provider.ProviderSchema       `json:"schema"`
 	DefaultValues    json.RawMessage               `json:"default_values"`
 	DefaultValueMeta map[string]provider.ValueMeta `json:"default_value_meta"`
@@ -374,6 +383,20 @@ func (s *ProviderTypeAPISuite) createProviderTypeViaRepo(
 	created, err := uow.ProviderTypeRepo().Create(ctx, s.infraID, pt)
 	s.Require().NoError(err)
 	return created.Obj.ID
+}
+
+func (s *ProviderTypeAPISuite) createProviderViaRepo(ctx context.Context, name string, providerTypeID int64) {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+
+	uow := db.NewPgUoW(conn)
+	_, err = uow.ProviderRepo().Create(ctx, s.infraID, provider.Provider{
+		Name:   name,
+		Values: map[string]any{},
+		Type:   provider.ProviderType{ID: providerTypeID},
+	})
+	s.Require().NoError(err)
 }
 
 func (s *ProviderTypeAPISuite) setProviderTypeLocked(ctx context.Context, providerTypeID int64) {

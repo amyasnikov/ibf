@@ -69,6 +69,7 @@ const providerType = {
   name: 'aws',
   link: 'hashicorp/aws',
   version: '1.2.3',
+  provider_count: 2,
   infra: { id: 3, name: 'core' },
   schema,
   default_values: { region: 'eu-central-1' },
@@ -128,7 +129,14 @@ beforeEach(() => {
     }
     if (path.includes('/providertypes')) {
       return Promise.resolve(
-        Response.json({ items: [providerType], total: 1, last_page: true }),
+        Response.json({
+          items: [
+            providerType,
+            { ...providerType, id: 6, name: 'unused', provider_count: 0 },
+          ],
+          total: 2,
+          last_page: true,
+        }),
       );
     }
     if (path.includes('/providers')) {
@@ -354,6 +362,39 @@ it.each(['Save', 'Save provider'])(
     expect(body).toEqual({ values: { endpoint: 'local' } });
   },
 );
+
+it('links positive provider counts to filtered providers and leaves zero unlinked', async () => {
+  await render('/infras/3/provider-types');
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('a[href="/infras/3/providers?provider_type=5"]'),
+    ).not.toBeNull(),
+  );
+  const countLink = container.querySelector<HTMLAnchorElement>(
+    'a[href="/infras/3/providers?provider_type=5"]',
+  );
+  expect(countLink?.textContent).toBe('2');
+  const unusedRow = [...container.querySelectorAll('tr')].find((row) =>
+    row.textContent?.includes('unused'),
+  );
+  expect(unusedRow?.textContent).toContain('0');
+  expect(unusedRow?.querySelector('a[href*="provider_type=6"]')).toBeNull();
+
+  await act(async () => countLink?.click());
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
+  expect(
+    container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Filter by provider type"]',
+    )?.value,
+  ).toBe('5');
+});
 
 it('filters providers by provider type and resets pagination', async () => {
   await render('/infras/3/providers?page=2');

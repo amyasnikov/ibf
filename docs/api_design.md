@@ -326,6 +326,7 @@ Omitted secrets are preserved, supplied secrets are replaced, and explicit `null
 [ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version
 change. Override-only and default-only changes take effect immediately without refreshing the stored provider schema.
+Provider type list and detail responses include `provider_count`, the number of providers using the type.
 Provider type detail responses return the overrides and an effective schema with resolved overrides marked as
 `x-secret`. They also return recursively secret-redacted `default_values` and `default_value_meta`. The metadata
 contains only defined secrets, keyed by JSON Pointer, with `secret: true`; undefined secrets are omitted.

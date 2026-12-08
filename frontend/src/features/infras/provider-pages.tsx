@@ -278,6 +278,21 @@ export function InfraProviderTypesPage() {
                   render: (type) => type.version ?? '—',
                 },
                 {
+                  key: 'providers',
+                  label: 'Providers',
+                  render: (type) =>
+                    type.id && (type.provider_count ?? 0) > 0 ? (
+                      <Link
+                        className="icn-link"
+                        to={`/infras/${infraId}/providers?provider_type=${type.id}`}
+                      >
+                        {type.provider_count}
+                      </Link>
+                    ) : (
+                      (type.provider_count ?? 0)
+                    ),
+                },
+                {
                   key: 'sync',
                   label: 'Schema sync',
                   render: (type) => (
@@ -902,6 +917,9 @@ export function InfraProvidersPage() {
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({
         queryKey: ['infras', infraId, 'providers'],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'provider-types'],
       });
       setCreating(false);
       if (created.id) navigate(`/providers/${created.id}`);

@@ -114,7 +114,10 @@ func TestProviderTypeService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 					Name:    "aws",
 					Link:    "hashicorp/aws",
 					Version: "1.2.3",
-				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}),
+				}, now, now,
+					meta.RelatedField{FieldName: "Infra", ID: 3},
+					meta.Counter{Name: "Provider", Count: 2},
+				),
 			}, nil
 		},
 	}
@@ -155,6 +158,7 @@ func TestProviderTypeService_ListUsesAnyConsumerAuthorization(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, anyConsumerCalled)
 	assert.Len(t, res.Items, 1)
+	assert.Equal(t, 2, res.Items[0].ProviderCount)
 }
 
 func TestProviderTypeService_GetByIDUsesAnyConsumerAuthorization(t *testing.T) {
