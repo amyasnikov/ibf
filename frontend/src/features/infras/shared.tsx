@@ -93,6 +93,12 @@ export function RequiredMark() {
 
 // Tabs of an infra entity's detail page; the changelog needs the infra owner team.
 // Child tabs sit between the entity and its changelog.
+export type EntityChildTab = {
+  label: string;
+  segment: string;
+  count?: number;
+};
+
 export function EntityChangelogTabs({
   base,
   entityLabel,
@@ -102,7 +108,7 @@ export function EntityChangelogTabs({
   base: string;
   entityLabel: string;
   owner: boolean;
-  childTabs?: { label: string; segment: string }[];
+  childTabs?: EntityChildTab[];
 }) {
   if (childTabs.length === 0) {
     return (
@@ -122,6 +128,7 @@ export function EntityChangelogTabs({
         ...childTabs.map((tab) => ({
           label: tab.label,
           to: `${base}/${tab.segment}`,
+          count: tab.count,
         })),
         changelogTab(`${base}/changelog`, owner, INFRA_CHANGELOG_DENIED),
       ]}

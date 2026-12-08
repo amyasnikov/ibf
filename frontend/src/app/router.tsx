@@ -35,6 +35,7 @@ import {
   ProviderDetailPage,
   ProviderTypeChangelogPage,
   ProviderTypeDetailPage,
+  ProviderTypeProvidersPage,
 } from '../features/infras';
 import { JobDetailPage, JobsPage } from '../features/jobs';
 import { ProfileChangelogPage, ProfilePage } from '../features/profile';
@@ -109,6 +110,10 @@ export const router = createBrowserRouter([
       {
         path: 'provider-types/:providerTypeId',
         element: <ProviderTypeDetailPage />,
+      },
+      {
+        path: 'provider-types/:providerTypeId/providers',
+        element: <ProviderTypeProvidersPage />,
       },
       { path: 'providers/:providerId', element: <ProviderDetailPage /> },
       {

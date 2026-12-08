@@ -54,7 +54,7 @@ export function BlockTemplateChangelogPage() {
         param: 'blockTemplateId',
         queryKey: infraKeys.template,
         get: getBlockTemplate,
-        childTabs: BLOCK_TEMPLATE_CHILD_TABS,
+        childTabs: () => BLOCK_TEMPLATE_CHILD_TABS,
       }}
     />
   );
@@ -72,6 +72,13 @@ export function ProviderTypeChangelogPage() {
         param: 'providerTypeId',
         queryKey: infraKeys.providerType,
         get: getProviderType,
+        childTabs: (providerType) => [
+          {
+            label: 'Providers',
+            segment: 'providers',
+            count: providerType.provider_count ?? 0,
+          },
+        ],
       }}
     />
   );

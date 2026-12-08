@@ -32,8 +32,8 @@ import {
   getProvider,
   getProviderType,
   infraKeys,
-  listProviderTypes,
   listProviders,
+  listProviderTypes,
   syncProviderType,
   updateProvider,
   updateProviderType,
@@ -55,6 +55,7 @@ import {
   providerConfigSchema,
 } from './provider-values-form';
 import { FieldHint } from './deduplication-hint-ui';
+import { InfraEntitySubPage } from './entity-subpage';
 import { parseSecretOverrides } from './secret-overrides';
 
 const SECRET_OVERRIDES_HINT =
@@ -502,6 +503,13 @@ export function ProviderTypeDetailPage() {
       />
       <EntityChangelogTabs
         base={`/provider-types/${item.id}`}
+        childTabs={[
+          {
+            label: 'Providers',
+            segment: 'providers',
+            count: item.provider_count ?? 0,
+          },
+        ]}
         entityLabel="Provider Type"
         owner={owner}
       />
@@ -684,6 +692,36 @@ export function ProviderTypeDetailPage() {
         />
       </PageContent>
     </>
+  );
+}
+
+export function ProviderTypeProvidersPage() {
+  return (
+    <InfraEntitySubPage
+      config={{
+        label: 'Provider Type',
+        plural: 'Provider Types',
+        segment: 'provider-types',
+        listSegment: 'provider-types',
+        param: 'providerTypeId',
+        queryKey: infraKeys.providerType,
+        get: getProviderType,
+        childTabs: (providerType) => [
+          {
+            label: 'Providers',
+            segment: 'providers',
+            count: providerType.provider_count ?? 0,
+          },
+        ],
+      }}
+    >
+      {({ id, infraId, infraError }) => (
+        <>
+          {infraError ? <ApiErrorBanner error={infraError} /> : null}
+          <ProvidersPanel fixedProviderTypeId={id} infraId={infraId} />
+        </>
+      )}
+    </InfraEntitySubPage>
   );
 }
 
@@ -882,28 +920,24 @@ function ProviderEditor({
   );
 }
 
-export function InfraProvidersPage() {
-  const infraId = routeId(useParams().infraId);
-  const [creating, setCreating] = useState(false);
-  const [createValid, setCreateValid] = useState(false);
+function ProvidersPanel({
+  infraId,
+  fixedProviderTypeId,
+}: {
+  infraId: number;
+  fixedProviderTypeId?: number;
+}) {
   const listState = useListParams('name');
-  const providerTypeId = routeId(listState.value('provider_type'));
+  const selectedTypeId = routeId(listState.value('provider_type'));
+  const providerTypeId = fixedProviderTypeId ?? selectedTypeId;
   const params = {
     ...listState.params,
     provider_type: providerTypeId || undefined,
   };
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const infra = useQuery({
-    queryKey: infraKeys.detail(infraId),
-    queryFn: () => getInfra(infraId),
-    enabled: infraId > 0,
-  });
-  const owner = useIsInfraOwner(infra.data);
   const selectedProviderType = useQuery({
     queryKey: infraKeys.providerType(providerTypeId),
     queryFn: () => getProviderType(providerTypeId),
-    enabled: providerTypeId > 0,
+    enabled: fixedProviderTypeId === undefined && providerTypeId > 0,
     retry: false,
   });
   const providers = useQuery({
@@ -912,6 +946,141 @@ export function InfraProvidersPage() {
     enabled: infraId > 0,
     retry: false,
   });
+
+  return (
+    <Panel>
+      <SearchForm
+        onSearch={listState.setSearch}
+        placeholder="Search providers"
+        value={listState.params.q}
+      >
+        {fixedProviderTypeId === undefined ? (
+          <label>
+            <span className="icn-label">Provider type</span>
+            <EntityPicker
+              aria-label="Filter by provider type"
+              className="min-w-52"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listProviderTypes(
+                    infraId,
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'name',
+                    },
+                    signal,
+                  ),
+                  (type) => ({ value: type.id!, label: type.name ?? '' }),
+                )
+              }
+              onValueChange={(value) =>
+                listState.setValue('provider_type', value?.toString() ?? '')
+              }
+              placeholder="All provider types"
+              queryKey={[
+                'infras',
+                infraId,
+                'provider-types',
+                'provider-filter',
+              ]}
+              selectedOption={
+                providerTypeId
+                  ? {
+                      value: providerTypeId,
+                      label:
+                        selectedProviderType.data?.name ??
+                        `Provider type #${providerTypeId}`,
+                    }
+                  : undefined
+              }
+              value={providerTypeId || undefined}
+            />
+          </label>
+        ) : null}
+      </SearchForm>
+      {providers.isPending ? (
+        <p className="p-5 text-sm text-slate-600" role="status">
+          Loading providers…
+        </p>
+      ) : null}
+      {providers.error ? (
+        <div className="p-5">
+          <ApiErrorBanner
+            error={providers.error}
+            onRetry={() => void providers.refetch()}
+          />
+        </div>
+      ) : null}
+      {providers.data ? (
+        <>
+          <ServerTable
+            columns={[
+              {
+                key: 'name',
+                label: 'Name',
+                sortKey: 'name',
+                render: (provider) => (
+                  <Link className="icn-link" to={`/providers/${provider.id}`}>
+                    {displayName(provider.name)}
+                  </Link>
+                ),
+              },
+              {
+                key: 'type',
+                label: 'Provider type',
+                sortKey: 'provider_type',
+                render: (provider) =>
+                  provider.provider_type?.id ? (
+                    <Link
+                      className="icn-link"
+                      to={`/provider-types/${provider.provider_type.id}`}
+                    >
+                      {displayName(provider.provider_type.name)}
+                    </Link>
+                  ) : (
+                    '—'
+                  ),
+              },
+              {
+                key: 'updated',
+                label: 'Updated',
+                sortKey: 'updated_at',
+                render: (provider) => formatDate(provider.updated_at),
+              },
+            ]}
+            emptyDescription="Create a provider to supply values to block templates and scopes."
+            emptyTitle="No providers found"
+            items={providers.data.items ?? []}
+            onSort={listState.setSort}
+            rowKey={(provider) => provider.id ?? provider.name ?? ''}
+            sort={listState.params.sort}
+          />
+          <Pagination
+            lastPage={Boolean(providers.data.last_page)}
+            onPage={listState.setPage}
+            page={listState.params.page}
+            total={providers.data.total}
+          />
+        </>
+      ) : null}
+    </Panel>
+  );
+}
+
+export function InfraProvidersPage() {
+  const infraId = routeId(useParams().infraId);
+  const [creating, setCreating] = useState(false);
+  const [createValid, setCreateValid] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const infra = useQuery({
+    queryKey: infraKeys.detail(infraId),
+    queryFn: () => getInfra(infraId),
+    enabled: infraId > 0,
+  });
+  const owner = useIsInfraOwner(infra.data);
   const create = useMutation({
     mutationFn: (payload: ProviderCreate) => createProvider(infraId, payload),
     onSuccess: async (created) => {
@@ -974,122 +1143,7 @@ export function InfraProvidersPage() {
           />
         </Panel>
       ) : null}
-      <Panel>
-        <SearchForm
-          onSearch={listState.setSearch}
-          placeholder="Search providers"
-          value={listState.params.q}
-        >
-          <label>
-            <span className="icn-label">Provider type</span>
-            <EntityPicker
-              aria-label="Filter by provider type"
-              className="min-w-52"
-              loadOptions={async (query, page, signal) =>
-                toEntityPage(
-                  await listProviderTypes(
-                    infraId,
-                    {
-                      page,
-                      size: ENTITY_PICKER_PAGE_SIZE,
-                      q: query,
-                      sort: 'name',
-                    },
-                    signal,
-                  ),
-                  (type) => ({ value: type.id!, label: type.name ?? '' }),
-                )
-              }
-              onValueChange={(value) =>
-                listState.setValue('provider_type', value?.toString() ?? '')
-              }
-              placeholder="All provider types"
-              queryKey={[
-                'infras',
-                infraId,
-                'provider-types',
-                'provider-filter',
-              ]}
-              selectedOption={
-                providerTypeId
-                  ? {
-                      value: providerTypeId,
-                      label:
-                        selectedProviderType.data?.name ??
-                        `Provider type #${providerTypeId}`,
-                    }
-                  : undefined
-              }
-              value={providerTypeId || undefined}
-            />
-          </label>
-        </SearchForm>
-        {providers.isPending ? (
-          <p className="p-5 text-sm text-slate-600" role="status">
-            Loading providers…
-          </p>
-        ) : null}
-        {providers.error ? (
-          <div className="p-5">
-            <ApiErrorBanner
-              error={providers.error}
-              onRetry={() => void providers.refetch()}
-            />
-          </div>
-        ) : null}
-        {providers.data ? (
-          <>
-            <ServerTable
-              columns={[
-                {
-                  key: 'name',
-                  label: 'Name',
-                  sortKey: 'name',
-                  render: (provider) => (
-                    <Link className="icn-link" to={`/providers/${provider.id}`}>
-                      {displayName(provider.name)}
-                    </Link>
-                  ),
-                },
-                {
-                  key: 'type',
-                  label: 'Provider type',
-                  sortKey: 'provider_type',
-                  render: (provider) =>
-                    provider.provider_type?.id ? (
-                      <Link
-                        className="icn-link"
-                        to={`/provider-types/${provider.provider_type.id}`}
-                      >
-                        {displayName(provider.provider_type.name)}
-                      </Link>
-                    ) : (
-                      '—'
-                    ),
-                },
-                {
-                  key: 'updated',
-                  label: 'Updated',
-                  sortKey: 'updated_at',
-                  render: (provider) => formatDate(provider.updated_at),
-                },
-              ]}
-              emptyDescription="Create a provider to supply values to block templates and scopes."
-              emptyTitle="No providers found"
-              items={providers.data.items ?? []}
-              onSort={listState.setSort}
-              rowKey={(provider) => provider.id ?? provider.name ?? ''}
-              sort={listState.params.sort}
-            />
-            <Pagination
-              lastPage={Boolean(providers.data.last_page)}
-              onPage={listState.setPage}
-              page={listState.params.page}
-              total={providers.data.total}
-            />
-          </>
-        ) : null}
-      </Panel>
+      <ProvidersPanel infraId={infraId} />
     </InfraChrome>
   );
 }

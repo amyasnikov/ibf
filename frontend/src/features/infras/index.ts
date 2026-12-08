@@ -21,4 +21,5 @@ export {
   InfraProviderTypesPage,
   ProviderDetailPage,
   ProviderTypeDetailPage,
+  ProviderTypeProvidersPage,
 } from './provider-pages';

@@ -7,13 +7,19 @@ import { PageContent } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import { getInfra, infraKeys } from './api';
 import { useIsInfraOwner } from './hooks';
-import { EntityChangelogTabs, RouteError, RouteLoading } from './shared';
+import {
+  EntityChangelogTabs,
+  RouteError,
+  RouteLoading,
+  type EntityChildTab,
+} from './shared';
 
 type InfraEntity = {
   id?: number;
   name?: string;
   created_at?: string;
   updated_at?: string;
+  provider_count?: number;
   infra?: { id?: number; name?: string };
 };
 
@@ -27,7 +33,7 @@ export type InfraEntityConfig = {
   param: string;
   queryKey: (id: number) => readonly unknown[];
   get: (id: number) => Promise<InfraEntity>;
-  childTabs?: { label: string; segment: string }[];
+  childTabs?: (entity: InfraEntity) => EntityChildTab[];
 };
 
 export type InfraEntityContext = {
@@ -103,7 +109,7 @@ export function InfraEntitySubPage({
       />
       <EntityChangelogTabs
         base={`/${config.segment}/${id}`}
-        childTabs={config.childTabs}
+        childTabs={config.childTabs?.(item)}
         entityLabel={config.label}
         owner={owner}
       />

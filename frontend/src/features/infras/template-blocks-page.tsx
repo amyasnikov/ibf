@@ -131,7 +131,7 @@ export function BlockTemplateBlocksPage() {
         param: 'blockTemplateId',
         queryKey: infraKeys.template,
         get: getBlockTemplate,
-        childTabs: BLOCK_TEMPLATE_CHILD_TABS,
+        childTabs: () => BLOCK_TEMPLATE_CHILD_TABS,
       }}
     >
       {({ id, infraId }) => (

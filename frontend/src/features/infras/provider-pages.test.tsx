@@ -12,6 +12,7 @@ import {
   InfraProviderTypesPage,
   ProviderDetailPage,
   ProviderTypeDetailPage,
+  ProviderTypeProvidersPage,
 } from './provider-pages';
 
 vi.mock('../../components/structured-editor', () => ({
@@ -175,6 +176,10 @@ async function render(path: string) {
               path="/provider-types/:providerTypeId"
             />
             <Route
+              element={<ProviderTypeProvidersPage />}
+              path="/provider-types/:providerTypeId/providers"
+            />
+            <Route
               element={<ProviderDetailPage />}
               path="/providers/:providerId"
             />
@@ -240,6 +245,60 @@ it('replaces provider type detail cards with the edit form until canceled', asyn
 
   await act(async () => button('Cancel edit')?.click());
   expect(panelTitles()).toEqual(detailTitles);
+});
+
+it('lists the current provider type from a counted tab with no type filter', async () => {
+  await render('/provider-types/5');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+
+  const tabs = [
+    ...container.querySelectorAll<HTMLAnchorElement>(
+      'nav[aria-label="Provider Type sections"] a',
+    ),
+  ];
+  expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
+    'Provider Type',
+    'Providers (2)',
+    'Changelog',
+  ]);
+  const providersTab = tabs[1];
+  expect(providersTab.getAttribute('href')).toBe('/provider-types/5/providers');
+  expect(
+    providersTab.querySelector('span[aria-hidden="true"]')?.textContent,
+  ).toBe('2');
+
+  await act(async () => providersTab.click());
+
+  await vi.waitFor(() => expect(container.textContent).toContain('aws-main'));
+  expect(
+    request(
+      '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+      'GET',
+    ),
+  ).toBeDefined();
+  expect(
+    container.querySelector('select[aria-label="Filter by provider type"]'),
+  ).toBeNull();
+  expect(
+    container
+      .querySelector('a[aria-label="Providers (2)"]')
+      ?.getAttribute('aria-current'),
+  ).toBe('page');
+  const headers = [...container.querySelectorAll('th')].map(
+    (heading) => heading.textContent,
+  );
+  expect(headers).toEqual(['Name', 'Provider type', 'Updated']);
+
+  change('input[name="q"]', 'main');
+  await act(async () => button('Search')?.click());
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&q=main&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
 });
 
 it('shows only configured defaults on the provider type detail page', async () => {

@@ -160,6 +160,7 @@ stable and implementation-ready.
 | `/block-templates/:blockTemplateId` | Block template detail |
 | `/block-templates/:blockTemplateId/blocks` | Blocks using a block template |
 | `/provider-types/:providerTypeId` | Provider type detail |
+| `/provider-types/:providerTypeId/providers` | Providers using a provider type |
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
 | `/datasources/:dataSourceId/files` | Data source files |
@@ -855,9 +856,13 @@ Version and secret overrides remain editable when the schema is unavailable. Sav
 schema synchronization. Default secrets are blank on edit. Blank input preserves a defined secret, new input replaces
 it, and explicit clear removes it.
 
-Detail route:
+Detail routes:
 
 - `/provider-types/:providerTypeId`
+- `/provider-types/:providerTypeId/providers`
+
+The Providers tab sits before Changelog and shows `provider_count` in a badge. It uses the infra providers table,
+fixed to the current provider type, with search, sorting, and pagination but no provider-type filter control.
 
 Selecting **Edit** opens the edit form in place of the detail cards. Saving or canceling returns to the detail view.
 Provider and provider type edits can be saved from the page header or the bottom of the form.
@@ -1051,7 +1056,8 @@ API: `GET /api/scopes/:id/auditentries`
 ### Infra Entity Changelogs
 
 Block template, provider type, and provider detail pages have tabs for the entity (named after it, for example
-"Provider") and Changelog. Block templates also have a Blocks tab between them.
+"Provider") and Changelog. Block templates also have a Blocks tab between them. Provider types have a Providers tab
+with a related-provider count badge in the same position.
 
 Routes: `/block-templates/:id/changelog`, `/provider-types/:id/changelog`, `/providers/:id/changelog`.
 
