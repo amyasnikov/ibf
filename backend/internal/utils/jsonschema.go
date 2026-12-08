@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"strconv"
 	"strings"
 
+	"github.com/go-openapi/jsonpointer"
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v5"
 
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
+// ValidateAgainstSchema validates a JSON document and returns schema violations with JSON paths.
 func ValidateAgainstSchema(schema, data json.RawMessage) ([]meta.SchemaError, error) {
 	c := jsonschema.NewCompiler()
 	if err := c.AddResource("schema.json", bytes.NewReader(schema)); err != nil {
@@ -40,6 +41,8 @@ func ValidateAgainstSchema(schema, data json.RawMessage) ([]meta.SchemaError, er
 	return nil, nil
 }
 
+// flattenValidationErrorLeaves flattens the validator's error tree and expands each required-keyword
+// error into one error per missing property.
 func flattenValidationErrorLeaves(
 	ve *jsonschema.ValidationError,
 	schemaDoc any,
@@ -73,6 +76,8 @@ func flattenValidationErrorLeaves(
 	return out
 }
 
+// missingRequiredPropertyErrors resolves the submitted object and its schema at the validation error's
+// locations, then returns an error for each absent required property. Other validation errors return nil.
 func missingRequiredPropertyErrors(
 	ve *jsonschema.ValidationError,
 	schemaDoc any,
@@ -113,26 +118,15 @@ func missingRequiredPropertyErrors(
 }
 
 func jsonPointerValue(doc any, pointer string) any {
-	if pointer == "" {
-		return doc
+	parsed, err := jsonpointer.New(pointer)
+	if err != nil {
+		return nil
 	}
-	current := doc
-	for _, raw := range strings.Split(strings.TrimPrefix(pointer, "/"), "/") {
-		key := unescapeJSONPointer(raw)
-		switch node := current.(type) {
-		case map[string]any:
-			current = node[key]
-		case []any:
-			index, err := strconv.Atoi(key)
-			if err != nil || index < 0 || index >= len(node) {
-				return nil
-			}
-			current = node[index]
-		default:
-			return nil
-		}
+	value, _, err := parsed.Get(doc)
+	if err != nil {
+		return nil
 	}
-	return current
+	return value
 }
 
 // instanceLocationSegments converts a JSON pointer instance location
