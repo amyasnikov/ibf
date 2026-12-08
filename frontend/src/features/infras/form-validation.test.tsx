@@ -224,13 +224,24 @@ it('submits an incomplete template field and shows the returned schema error', a
 });
 
 it('lets the API report required provider values', async () => {
-  patch = () => invalid('values', 'region is required');
+  patch = () => invalid('values', 'field is required', '$.region');
   await render('/providers/5');
   await click('Edit');
   await click('Save provider');
 
   await vi.waitFor(() =>
-    expect(container.textContent).toContain('region is required'),
+    expect(container.textContent).toContain('field is required'),
+  );
+  const region = container.querySelector<HTMLInputElement>(
+    'input[id$="-region"]',
+  )!;
+  expect(region.getAttribute('aria-invalid')).toBe('true');
+  expect(
+    document.getElementById(region.getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toBe('field is required');
+  expect(container.textContent).not.toContain(
+    'Please correct the highlighted details',
   );
   expect(submittedBody('/api/providers/5')).toEqual({ values: {} });
   expect(container.textContent).toContain('Edit provider');

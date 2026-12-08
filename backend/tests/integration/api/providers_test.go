@@ -60,6 +60,50 @@ func (s *ProviderAPISuite) TestCreateProviderValidationFailed() {
 	s.assertProviderError(resp, "validation")
 }
 
+func (s *ProviderAPISuite) TestCreateProviderReportsEachMissingRequiredValue() {
+	typeID := s.createProviderType(provider.ProviderType{
+		Name: "routeros", Link: "hashicorp/aws", Version: "2.0.0",
+		Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+			"type":"object",
+			"properties":{"hosturl":{"type":"string"},"username":{"type":"string"}},
+			"required":["hosturl","username"]
+		}`)},
+	})
+	resp := s.http.postJSON(
+		fmt.Sprintf("/api/infras/%d/providers", s.infraID),
+		providerCreateRequest{
+			Name:           "routeros",
+			ProviderTypeID: typeID,
+			Values:         json.RawMessage(`{}`),
+		},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	var got struct {
+		Category string `json:"category"`
+		Extra    struct {
+			FieldErrors []struct {
+				FieldName    string `json:"field_name"`
+				SchemaErrors []struct {
+					Path    string `json:"path"`
+					Message string `json:"message"`
+				} `json:"schema_errors"`
+			} `json:"field_errors"`
+		} `json:"extra"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&got))
+	s.Equal("validation", got.Category)
+	s.Require().Len(got.Extra.FieldErrors, 1)
+	s.Equal("values", got.Extra.FieldErrors[0].FieldName)
+	schemaErrors := got.Extra.FieldErrors[0].SchemaErrors
+	s.Require().Len(schemaErrors, 2)
+	s.Equal("$.hosturl", schemaErrors[0].Path)
+	s.Equal("field is required", schemaErrors[0].Message)
+	s.Equal("$.username", schemaErrors[1].Path)
+	s.Equal("field is required", schemaErrors[1].Message)
+}
+
 func (s *ProviderAPISuite) TestCreateProviderHappyPath() {
 	body := providerCreateRequest{
 		Name:           "my-provider",

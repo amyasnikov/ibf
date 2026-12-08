@@ -4,6 +4,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiRequestError } from '../../api/client';
 import {
   ProviderValuesForm,
   localProviderValues,
@@ -57,6 +58,7 @@ function clickButton(label: string) {
 }
 
 function Harness({
+  error,
   inheritedValues,
   inheritedValueMeta,
   initial = {},
@@ -66,6 +68,7 @@ function Harness({
   schema,
   valueMeta,
 }: {
+  error?: unknown;
   inheritedValues?: Record<string, unknown>;
   inheritedValueMeta?: ProviderValueMeta;
   initial?: Record<string, unknown>;
@@ -77,6 +80,7 @@ function Harness({
 }) {
   return (
     <ProviderValuesForm
+      error={error}
       inheritedValues={inheritedValues}
       inheritedValueMeta={inheritedValueMeta}
       mode={mode}
@@ -137,6 +141,54 @@ describe('ProviderValuesForm', () => {
       count: 3.5,
       tags: ['core'],
     });
+  });
+
+  it('attaches backend schema errors to their fields', () => {
+    const error = new ApiRequestError({
+      status: 422,
+      category: 'validation',
+      detail: 'Provider validation failed.',
+      extra: {
+        field_errors: [
+          {
+            field_name: 'values',
+            error_message: 'invalid schema',
+            schema_errors: [
+              { path: '$.hosturl', message: 'field is required' },
+              { path: '$.username', message: 'field is required' },
+            ],
+          },
+        ],
+      },
+    });
+    act(() =>
+      root.render(
+        <Harness
+          error={error}
+          schema={{
+            type: 'object',
+            required: ['hosturl', 'username'],
+            properties: {
+              hosturl: { type: 'string' },
+              username: { type: 'string' },
+            },
+          }}
+        />,
+      ),
+    );
+
+    for (const name of ['hosturl', 'username']) {
+      const input = container.querySelector<HTMLInputElement>(
+        `input[id$="-${name}"]`,
+      )!;
+      const errorId = input.getAttribute('aria-describedby');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(errorId).toBe(`${input.id}-error`);
+      expect(document.getElementById(errorId!)?.textContent).toBe(
+        'field is required',
+      );
+    }
+    expect(container.textContent?.match(/field is required/g)).toHaveLength(2);
   });
 
   it('shows an inherited default after clearing an existing override', () => {

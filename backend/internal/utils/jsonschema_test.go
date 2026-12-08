@@ -2,7 +2,6 @@ package utils
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,23 +29,18 @@ func TestValidateAgainstSchema_validationErrors(t *testing.T) {
 		"properties": {
 			"name": { "type": "string" }
 		},
-		"required": ["name"]
+		"required": ["name", "username"]
 	}`)
 
-	t.Run("missing required field", func(t *testing.T) {
+	t.Run("missing required fields", func(t *testing.T) {
 		data := json.RawMessage(`{}`)
 		got, err := ValidateAgainstSchema(schema, data)
 		require.NoError(t, err)
-		require.NotEmpty(t, got)
-		var found bool
-		for _, e := range got {
-			msg := strings.ToLower(e.Message)
-			if e.Path() == "$" && (strings.Contains(msg, "name") || strings.Contains(msg, "required")) {
-				found = true
-				break
-			}
-		}
-		assert.True(t, found, "expected a schema error about missing required name, got %#v", got)
+		require.Len(t, got, 2)
+		assert.Equal(t, "$.name", got[0].Path())
+		assert.Equal(t, "field is required", got[0].Message)
+		assert.Equal(t, "$.username", got[1].Path())
+		assert.Equal(t, "field is required", got[1].Message)
 	})
 
 	t.Run("wrong type", func(t *testing.T) {
