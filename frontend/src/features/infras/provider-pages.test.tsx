@@ -26,21 +26,25 @@ vi.mock('../../components/entity-picker', async (importOriginal) => {
   return {
     ...actual,
     EntityPicker: ({
+      'aria-label': ariaLabel,
       name,
       onValueChange,
       selectedOption,
+      value,
     }: {
-      name: string;
+      'aria-label'?: string;
+      name?: string;
       onValueChange: (value: number | undefined) => void;
       selectedOption?: { value: number; label: string };
+      value?: number;
     }) => (
       <select
-        aria-label="Provider type"
+        aria-label={ariaLabel ?? 'Provider type'}
         name={name}
         onChange={(event) =>
           onValueChange(Number(event.target.value) || undefined)
         }
-        value={selectedOption?.value ?? undefined}
+        value={value ?? selectedOption?.value ?? ''}
       >
         <option value="">Select provider type</option>
         <option value="5">aws</option>
@@ -350,6 +354,32 @@ it.each(['Save', 'Save provider'])(
     expect(body).toEqual({ values: { endpoint: 'local' } });
   },
 );
+
+it('filters providers by provider type and resets pagination', async () => {
+  await render('/infras/3/providers?page=2');
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('select[aria-label="Filter by provider type"]'),
+    ).not.toBeNull(),
+  );
+
+  change('select[aria-label="Filter by provider type"]', '5');
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
+
+  change('select[aria-label="Filter by provider type"]', '');
+  await vi.waitFor(() =>
+    expect(
+      request('/api/infras/3/providers?page=1&size=50&sort=name', 'GET'),
+    ).toBeDefined(),
+  );
+});
 
 it('creates a provider with explicit overrides but no inherited values', async () => {
   await render('/infras/3/providers');

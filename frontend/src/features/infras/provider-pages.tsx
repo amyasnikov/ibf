@@ -872,6 +872,11 @@ export function InfraProvidersPage() {
   const [creating, setCreating] = useState(false);
   const [createValid, setCreateValid] = useState(false);
   const listState = useListParams('name');
+  const providerTypeId = routeId(listState.value('provider_type'));
+  const params = {
+    ...listState.params,
+    provider_type: providerTypeId || undefined,
+  };
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const infra = useQuery({
@@ -880,9 +885,15 @@ export function InfraProvidersPage() {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
+  const selectedProviderType = useQuery({
+    queryKey: infraKeys.providerType(providerTypeId),
+    queryFn: () => getProviderType(providerTypeId),
+    enabled: providerTypeId > 0,
+    retry: false,
+  });
   const providers = useQuery({
-    queryKey: infraKeys.providers(infraId, listState.params),
-    queryFn: () => listProviders(infraId, listState.params),
+    queryKey: infraKeys.providers(infraId, params),
+    queryFn: () => listProviders(infraId, params),
     enabled: infraId > 0,
     retry: false,
   });
@@ -950,7 +961,51 @@ export function InfraProvidersPage() {
           onSearch={listState.setSearch}
           placeholder="Search providers"
           value={listState.params.q}
-        />
+        >
+          <label>
+            <span className="icn-label">Provider type</span>
+            <EntityPicker
+              aria-label="Filter by provider type"
+              className="min-w-52"
+              loadOptions={async (query, page, signal) =>
+                toEntityPage(
+                  await listProviderTypes(
+                    infraId,
+                    {
+                      page,
+                      size: ENTITY_PICKER_PAGE_SIZE,
+                      q: query,
+                      sort: 'name',
+                    },
+                    signal,
+                  ),
+                  (type) => ({ value: type.id!, label: type.name ?? '' }),
+                )
+              }
+              onValueChange={(value) =>
+                listState.setValue('provider_type', value?.toString() ?? '')
+              }
+              placeholder="All provider types"
+              queryKey={[
+                'infras',
+                infraId,
+                'provider-types',
+                'provider-filter',
+              ]}
+              selectedOption={
+                providerTypeId
+                  ? {
+                      value: providerTypeId,
+                      label:
+                        selectedProviderType.data?.name ??
+                        `Provider type #${providerTypeId}`,
+                    }
+                  : undefined
+              }
+              value={providerTypeId || undefined}
+            />
+          </label>
+        </SearchForm>
         {providers.isPending ? (
           <p className="p-5 text-sm text-slate-600" role="status">
             Loading providers…
