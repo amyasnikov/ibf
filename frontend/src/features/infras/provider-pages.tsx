@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import { getApiFieldError } from '../../api/client';
 import type { Provider, ProviderTypeCreate } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
+import { FormErrorBanner, FormFieldError } from '../../components/form-errors';
 import {
   ENTITY_PICKER_PAGE_SIZE,
   EntityPicker,
@@ -673,7 +675,7 @@ export function ProviderTypeDetailPage() {
 function ProviderEditor({
   initial,
   infraId,
-  formId,
+  formId = 'provider-form',
   onValidityChange,
   submitting,
   error,
@@ -704,6 +706,7 @@ function ProviderEditor({
   });
   const schema = providerConfigSchema(providerType.data?.schema);
   const ready = !providerTypeId || (valid && Boolean(schema));
+  const nameError = getApiFieldError(error, 'name');
   useEffect(() => {
     onValidityChange?.(ready);
   }, [onValidityChange, ready]);
@@ -734,12 +737,15 @@ function ProviderEditor({
             <RequiredMark />
           </span>
           <input
+            aria-describedby={nameError ? `${formId}-name-error` : undefined}
+            aria-invalid={Boolean(nameError)}
             className="icn-input"
             defaultValue={initial?.name}
             disabled={Boolean(initial)}
             name="name"
             required
           />
+          <FormFieldError id={`${formId}-name-error`} message={nameError} />
         </label>
         <label>
           <span className="icn-label">
@@ -822,6 +828,7 @@ function ProviderEditor({
         ) : null}
         {schema ? (
           <ProviderValuesForm
+            error={error}
             inheritedValues={providerType.data?.default_values}
             inheritedValueMeta={providerType.data?.default_value_meta}
             key={providerTypeId}
@@ -834,7 +841,7 @@ function ProviderEditor({
           />
         ) : null}
       </section>
-      {error ? <ApiErrorBanner error={error} /> : null}
+      {error ? <FormErrorBanner error={error} /> : null}
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
         <button
           className="icn-button-secondary"

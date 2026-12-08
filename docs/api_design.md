@@ -71,6 +71,8 @@ declares the same API-token grant as the route's REST group.
   return JSON request paths in `extra.field_errors[].field_name`.
 - Error `detail` is a one-line summary, for example `Block validation failed.`; it does not repeat the specifics in
   `extra`, such as field errors, schema errors, or lock details.
+- JSON Schema violations use JSON paths in `extra.field_errors[].schema_errors`. Each missing required property is
+  reported separately at its property path with the message `field is required`.
 
 
 ## Audit history

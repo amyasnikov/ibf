@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { HelpCircle, KeyRound } from 'lucide-react';
 import { parse, stringify } from 'yaml';
 
+import { getApiFieldError } from '../../api/client';
+import { FormFieldError } from '../../components/form-errors';
 import { Modal } from '../../components/modal';
 import { SecretInput } from '../../components/secret-input';
 import { RequiredMark } from './shared';
@@ -152,6 +154,7 @@ function secretPath(name: string) {
 }
 
 function ScalarControl({
+  errorId,
   id,
   mode,
   name,
@@ -163,6 +166,7 @@ function ScalarControl({
   showUnset,
   value,
 }: {
+  errorId?: string;
   id: string;
   mode: Mode;
   name: string;
@@ -199,6 +203,8 @@ function ScalarControl({
   if (schema.type === 'boolean') {
     return (
       <select
+        aria-describedby={errorId}
+        aria-invalid={Boolean(errorId)}
         className="icn-input"
         id={id}
         onChange={(event) =>
@@ -221,6 +227,8 @@ function ScalarControl({
   if (schema.type === 'number' || schema.type === 'integer') {
     return (
       <input
+        aria-describedby={errorId}
+        aria-invalid={Boolean(errorId)}
         className="icn-input"
         id={id}
         onChange={(event) =>
@@ -239,6 +247,8 @@ function ScalarControl({
   if (schema['x-secret'] === true) {
     return (
       <SecretInput
+        aria-describedby={errorId}
+        aria-invalid={Boolean(errorId)}
         autoComplete="new-password"
         id={id}
         onChange={(event) => onChange(event.target.value || undefined)}
@@ -258,6 +268,8 @@ function ScalarControl({
 
   return (
     <input
+      aria-describedby={errorId}
+      aria-invalid={Boolean(errorId)}
       className="icn-input"
       id={id}
       onChange={(event) => onChange(event.target.value || undefined)}
@@ -269,6 +281,7 @@ function ScalarControl({
 }
 
 function ComplexControl({
+  errorId,
   id,
   mode,
   name,
@@ -282,6 +295,7 @@ function ComplexControl({
   nestedSecretsDefined,
   value,
 }: {
+  errorId?: string;
   id: string;
   mode: Mode;
   name: string;
@@ -378,22 +392,19 @@ function ComplexControl({
       ) : (
         <>
           <textarea
-            aria-describedby={error ? `${id}-error` : undefined}
+            aria-describedby={
+              [error ? `${id}-yaml-error` : undefined, errorId]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            aria-invalid={Boolean(error || errorId)}
             className="icn-input min-h-24 resize-y font-mono"
             id={id}
             onChange={(event) => update(event.target.value)}
             spellCheck={false}
             value={text}
           />
-          {error ? (
-            <p
-              className="mt-1.5 text-sm text-red-700"
-              id={`${id}-error`}
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
+          <FormFieldError id={`${id}-yaml-error`} message={error} />
         </>
       )}
       {!secret &&
@@ -428,6 +439,7 @@ function ComplexControl({
 }
 
 export function ProviderValuesForm({
+  error,
   inheritedValues,
   inheritedValueMeta = {},
   mode,
@@ -439,6 +451,7 @@ export function ProviderValuesForm({
   value,
   valueMeta = {},
 }: {
+  error?: unknown;
   inheritedValues?: unknown;
   inheritedValueMeta?: ProviderValueMeta;
   mode: Mode;
@@ -476,6 +489,8 @@ export function ProviderValuesForm({
 
   function renderField([name, fieldSchema]: [string, ProviderValueSchema]) {
     const fieldId = `${idPrefix}-${name}`;
+    const message = getApiFieldError(error, 'values', name);
+    const errorId = message ? `${fieldId}-error` : undefined;
     const requiredField = !partial && required.has(name);
     const secret = fieldSchema['x-secret'] === true;
     const complex = !isScalar(fieldSchema);
@@ -565,6 +580,7 @@ export function ProviderValuesForm({
         ) : null}
         {complex ? (
           <ComplexControl
+            errorId={errorId}
             id={fieldId}
             mode={mode}
             name={name}
@@ -582,6 +598,7 @@ export function ProviderValuesForm({
           />
         ) : (
           <ScalarControl
+            errorId={errorId}
             id={fieldId}
             mode={mode}
             name={name}
@@ -594,6 +611,7 @@ export function ProviderValuesForm({
             value={displayValue}
           />
         )}
+        <FormFieldError id={errorId ?? `${fieldId}-error`} message={message} />
         {showClear ? (
           <button
             className="icn-button-secondary mt-2"
