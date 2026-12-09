@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { Pencil, Plug, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { getApiFieldError } from '../../api/client';
@@ -69,6 +69,7 @@ function routeId(value: string | undefined): number {
 export function InfraProviderTypesPage() {
   const infraId = routeId(useParams().infraId);
   const [creating, setCreating] = useState(false);
+  const providerCreation = useProviderCreation();
   const listState = useListParams('-created_at');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -231,6 +232,7 @@ export function InfraProviderTypesPage() {
           </form>
         </Panel>
       ) : null}
+      {providerCreation.panel(infraId)}
       <Panel>
         <SearchForm
           onSearch={listState.setSearch}
@@ -305,19 +307,25 @@ export function InfraProviderTypesPage() {
                   ),
                 },
                 {
-                  key: 'job',
-                  label: 'Active job',
-                  render: (type) =>
-                    type.locked_by_job?.id ? (
-                      <Link
-                        className="icn-link"
-                        to={`/jobs/${type.locked_by_job.id}`}
+                  key: 'actions',
+                  label: 'Actions',
+                  className: 'text-right',
+                  render: ({ id, name }) =>
+                    id ? (
+                      <button
+                        aria-label={`Create provider for ${displayName(name)}`}
+                        className="icn-button-secondary gap-0.5"
+                        disabled={!owner || !providerCreation.canOpen}
+                        onClick={() => providerCreation.open(id)}
+                        title={
+                          owner ? 'Create provider' : CREATE_PROVIDER_OWNER_ONLY
+                        }
+                        type="button"
                       >
-                        Job #{type.locked_by_job.id}
-                      </Link>
-                    ) : (
-                      '—'
-                    ),
+                        <Plug aria-hidden="true" className="size-4" />
+                        <Plus aria-hidden="true" className="size-3" />
+                      </button>
+                    ) : null,
                 },
               ]}
               emptyDescription="Create a provider type before configuring providers."
@@ -799,6 +807,7 @@ function ProviderEditor({
           <input
             aria-describedby={nameError ? `${formId}-name-error` : undefined}
             aria-invalid={Boolean(nameError)}
+            autoFocus={!initial}
             className="icn-input"
             defaultValue={initial?.name}
             disabled={Boolean(initial)}
@@ -931,8 +940,10 @@ function ProviderEditor({
   );
 }
 
+const CREATE_PROVIDER_OWNER_ONLY = 'Only the infra owner can create providers.';
+
 function useProviderCreation() {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<{ fixedProviderTypeId?: number }>();
   const [valid, setValid] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -954,22 +965,26 @@ function useProviderCreation() {
       await queryClient.invalidateQueries({
         queryKey: infraKeys.providerType(payload.provider_type),
       });
-      setCreating(false);
+      setCreating(undefined);
       if (created.id) navigate(`/providers/${created.id}`);
     },
   });
+  const open = (fixedProviderTypeId?: number) => {
+    create.reset();
+    setValid(false);
+    setCreating({ fixedProviderTypeId });
+  };
 
   return {
+    open,
+    canOpen: !creating && !create.isPending,
     button: (owner: boolean) => (
       <button
         className="icn-button-primary"
         disabled={!owner || create.isPending || (creating && !valid)}
         form={creating ? 'create-provider-form' : undefined}
-        onClick={() => {
-          if (!creating) setValid(false);
-          setCreating(true);
-        }}
-        title={owner ? undefined : 'Only the infra owner can create providers.'}
+        onClick={creating ? undefined : () => open()}
+        title={owner ? undefined : CREATE_PROVIDER_OWNER_ONLY}
         type={creating ? 'submit' : 'button'}
       >
         {creating ? (
@@ -980,7 +995,10 @@ function useProviderCreation() {
         Create Provider
       </button>
     ),
-    panel: (infraId: number, fixedProviderTypeId?: number) =>
+    panel: (
+      infraId: number,
+      fixedProviderTypeId = creating?.fixedProviderTypeId,
+    ) =>
       creating ? (
         <Panel title="Create provider">
           <ProviderEditor
@@ -988,7 +1006,7 @@ function useProviderCreation() {
             fixedProviderTypeId={fixedProviderTypeId}
             formId="create-provider-form"
             infraId={infraId}
-            onCancel={() => setCreating(false)}
+            onCancel={() => setCreating(undefined)}
             onSubmit={(payload) =>
               create.mutate({ infraId, payload: payload as ProviderCreate })
             }

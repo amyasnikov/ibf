@@ -305,40 +305,61 @@ it('lists the current provider type from a counted tab with no type filter', asy
   );
 });
 
-it('creates a provider from the Providers tab with the type preselected', async () => {
-  await render('/provider-types/5/providers');
-  await vi.waitFor(() =>
-    expect(button('Create Provider')?.disabled).toBe(false),
-  );
-  await act(async () => button('Create Provider')?.click());
+it.each([
+  ['/provider-types/5/providers', 'header button'],
+  ['/infras/3/provider-types', 'row button'],
+])(
+  'creates a provider from %s with the %s and a fixed type',
+  async (path, action) => {
+    await render(path);
+    const createButton = () =>
+      action === 'row button'
+        ? container.querySelector<HTMLButtonElement>(
+            'button[aria-label="Create provider for aws"]',
+          )
+        : button('Create Provider');
+    await vi.waitFor(() => expect(createButton()?.disabled).toBe(false));
+    await act(async () => createButton()?.click());
 
-  const typePicker = container.querySelector<HTMLSelectElement>(
-    'select[name="provider_type"]',
-  );
-  expect(typePicker?.value).toBe('5');
-  expect(typePicker?.disabled).toBe(true);
-  change('input[name="name"]', 'created-by-type');
-  await vi.waitFor(() =>
-    expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
-  );
-  change('input[id$="-region"]', 'eu-west-1');
-  await vi.waitFor(() =>
-    expect(button('Create Provider')?.disabled).toBe(false),
-  );
-  await act(async () => button('Create Provider')?.click());
+    if (action === 'row button') {
+      const headers = [...container.querySelectorAll('th')].map(
+        (heading) => heading.textContent,
+      );
+      expect(headers).toContain('Actions');
+      expect(headers).not.toContain('Active job');
+      expect(document.activeElement).toBe(
+        container.querySelector('#create-provider-form input[name="name"]'),
+      );
+    }
 
-  await vi.waitFor(() =>
-    expect(request('/api/infras/3/providers', 'POST')).toBeDefined(),
-  );
-  const body = JSON.parse(
-    String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
-  );
-  expect(body).toEqual({
-    name: 'created-by-type',
-    provider_type: 5,
-    values: { region: 'eu-west-1' },
-  });
-});
+    const typePicker = container.querySelector<HTMLSelectElement>(
+      'select[name="provider_type"]',
+    );
+    expect(typePicker?.value).toBe('5');
+    expect(typePicker?.disabled).toBe(true);
+    change('input[name="name"]', 'created-by-type');
+    await vi.waitFor(() =>
+      expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+    );
+    change('input[id$="-region"]', 'eu-west-1');
+    const submitLabel =
+      action === 'row button' ? 'Create provider' : 'Create Provider';
+    await vi.waitFor(() => expect(button(submitLabel)?.disabled).toBe(false));
+    await act(async () => button(submitLabel)?.click());
+
+    await vi.waitFor(() =>
+      expect(request('/api/infras/3/providers', 'POST')).toBeDefined(),
+    );
+    const body = JSON.parse(
+      String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
+    );
+    expect(body).toEqual({
+      name: 'created-by-type',
+      provider_type: 5,
+      values: { region: 'eu-west-1' },
+    });
+  },
+);
 
 it('shows only configured defaults on the provider type detail page', async () => {
   fetchMock.mockImplementationOnce(() =>

@@ -835,9 +835,10 @@ Columns:
 - Name
 - Link
 - Version
-- Providers (`provider_count`); positive counts link to the providers tab filtered by that provider type, while zero is plain text
+- Providers (`provider_count`). Positive counts link to the providers tab filtered by that provider type.
+  Zero appears as plain text.
 - Schema sync state
-- Active sync job (`locked_by_job`)
+- Actions. The plug-and-plus icon opens the **Create provider** form with the row's type selected for infra owners.
 
 Create fields:
 
