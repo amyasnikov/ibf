@@ -696,6 +696,7 @@ export function ProviderTypeDetailPage() {
 }
 
 export function ProviderTypeProvidersPage() {
+  const { button, panel } = useProviderCreation();
   return (
     <InfraEntitySubPage
       config={{
@@ -706,6 +707,7 @@ export function ProviderTypeProvidersPage() {
         param: 'providerTypeId',
         queryKey: infraKeys.providerType,
         get: getProviderType,
+        actions: ({ owner }) => button(owner),
         childTabs: (providerType) => [
           {
             label: 'Providers',
@@ -718,6 +720,7 @@ export function ProviderTypeProvidersPage() {
       {({ id, infraId, infraError }) => (
         <>
           {infraError ? <ApiErrorBanner error={infraError} /> : null}
+          {panel(infraId, id)}
           <ProvidersPanel fixedProviderTypeId={id} infraId={infraId} />
         </>
       )}
@@ -728,6 +731,7 @@ export function ProviderTypeProvidersPage() {
 function ProviderEditor({
   initial,
   infraId,
+  fixedProviderTypeId,
   formId = 'provider-form',
   onValidityChange,
   submitting,
@@ -737,6 +741,7 @@ function ProviderEditor({
 }: {
   initial?: Provider;
   infraId: number;
+  fixedProviderTypeId?: number;
   formId?: string;
   onValidityChange?: (valid: boolean) => void;
   submitting: boolean;
@@ -749,8 +754,10 @@ function ProviderEditor({
   );
   const [valid, setValid] = useState(false);
   const [providerTypeId, setProviderTypeId] = useState(
-    initial?.provider_type?.id,
+    initial?.provider_type?.id ?? fixedProviderTypeId,
   );
+  const selectedProviderTypeId =
+    initial?.provider_type?.id ?? fixedProviderTypeId;
   const providerType = useQuery({
     queryKey: infraKeys.providerType(providerTypeId ?? 0),
     queryFn: () => getProviderType(providerTypeId ?? 0),
@@ -806,8 +813,8 @@ function ProviderEditor({
             <RequiredMark />
           </span>
           <EntityPicker
-            defaultValue={initial?.provider_type?.id}
-            disabled={Boolean(initial)}
+            defaultValue={selectedProviderTypeId}
+            disabled={selectedProviderTypeId !== undefined}
             id="provider-type-picker"
             loadOptions={async (query, page, signal) =>
               toEntityPage(
@@ -826,7 +833,7 @@ function ProviderEditor({
             }
             name="provider_type"
             onValueChange={(next) => {
-              if (initial) return;
+              if (selectedProviderTypeId !== undefined) return;
               setProviderTypeId(next);
               setValues({});
               setValid(false);
@@ -835,13 +842,17 @@ function ProviderEditor({
             queryKey={['infras', infraId, 'provider-types', 'provider-form']}
             required
             selectedOption={
-              initial?.provider_type?.id
+              selectedProviderTypeId
                 ? {
-                    value: initial.provider_type.id,
-                    label: initial.provider_type.name ?? '',
+                    value: selectedProviderTypeId,
+                    label:
+                      initial?.provider_type?.name ??
+                      providerType.data?.name ??
+                      `Provider type #${selectedProviderTypeId}`,
                   }
                 : undefined
             }
+            value={selectedProviderTypeId}
           />
         </label>
       </div>
@@ -918,6 +929,75 @@ function ProviderEditor({
       </div>
     </form>
   );
+}
+
+function useProviderCreation() {
+  const [creating, setCreating] = useState(false);
+  const [valid, setValid] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const create = useMutation({
+    mutationFn: ({
+      infraId,
+      payload,
+    }: {
+      infraId: number;
+      payload: ProviderCreate;
+    }) => createProvider(infraId, payload),
+    onSuccess: async (created, { infraId, payload }) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'providers'],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['infras', infraId, 'provider-types'],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: infraKeys.providerType(payload.provider_type),
+      });
+      setCreating(false);
+      if (created.id) navigate(`/providers/${created.id}`);
+    },
+  });
+
+  return {
+    button: (owner: boolean) => (
+      <button
+        className="icn-button-primary"
+        disabled={!owner || create.isPending || (creating && !valid)}
+        form={creating ? 'create-provider-form' : undefined}
+        onClick={() => {
+          if (!creating) setValid(false);
+          setCreating(true);
+        }}
+        title={owner ? undefined : 'Only the infra owner can create providers.'}
+        type={creating ? 'submit' : 'button'}
+      >
+        {creating ? (
+          <Save aria-hidden="true" className="size-4" />
+        ) : (
+          <Plus aria-hidden="true" className="size-4" />
+        )}
+        Create Provider
+      </button>
+    ),
+    panel: (infraId: number, fixedProviderTypeId?: number) =>
+      creating ? (
+        <Panel title="Create provider">
+          <ProviderEditor
+            error={create.error}
+            fixedProviderTypeId={fixedProviderTypeId}
+            formId="create-provider-form"
+            infraId={infraId}
+            onCancel={() => setCreating(false)}
+            onSubmit={(payload) =>
+              create.mutate({ infraId, payload: payload as ProviderCreate })
+            }
+            onValidityChange={setValid}
+            submitting={create.isPending}
+          />
+        </Panel>
+      ) : null,
+  };
 }
 
 function ProvidersPanel({
@@ -1071,29 +1151,13 @@ function ProvidersPanel({
 
 export function InfraProvidersPage() {
   const infraId = routeId(useParams().infraId);
-  const [creating, setCreating] = useState(false);
-  const [createValid, setCreateValid] = useState(false);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const { button, panel } = useProviderCreation();
   const infra = useQuery({
     queryKey: infraKeys.detail(infraId),
     queryFn: () => getInfra(infraId),
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
-  const create = useMutation({
-    mutationFn: (payload: ProviderCreate) => createProvider(infraId, payload),
-    onSuccess: async (created) => {
-      await queryClient.invalidateQueries({
-        queryKey: ['infras', infraId, 'providers'],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ['infras', infraId, 'provider-types'],
-      });
-      setCreating(false);
-      if (created.id) navigate(`/providers/${created.id}`);
-    },
-  });
 
   if (!infraId) return <RouteError error={new Error('Invalid infra ID.')} />;
   if (infra.isPending) return <RouteLoading label="Loading providers…" />;
@@ -1104,45 +1168,8 @@ export function InfraProvidersPage() {
   if (!infra.data) return null;
 
   return (
-    <InfraChrome
-      actions={
-        <button
-          className="icn-button-primary"
-          disabled={!owner || create.isPending || (creating && !createValid)}
-          form={creating ? 'create-provider-form' : undefined}
-          onClick={() => {
-            if (!creating) setCreateValid(false);
-            setCreating(true);
-          }}
-          title={
-            owner ? undefined : 'Only the infra owner can create providers.'
-          }
-          type={creating ? 'submit' : 'button'}
-        >
-          {creating ? (
-            <Save aria-hidden="true" className="size-4" />
-          ) : (
-            <Plus aria-hidden="true" className="size-4" />
-          )}
-          Create Provider
-        </button>
-      }
-      infra={infra.data}
-      section="Providers"
-    >
-      {creating ? (
-        <Panel title="Create provider">
-          <ProviderEditor
-            error={create.error}
-            formId="create-provider-form"
-            infraId={infraId}
-            onCancel={() => setCreating(false)}
-            onSubmit={(payload) => create.mutate(payload as ProviderCreate)}
-            onValidityChange={setCreateValid}
-            submitting={create.isPending}
-          />
-        </Panel>
-      ) : null}
+    <InfraChrome actions={button(owner)} infra={infra.data} section="Providers">
+      {panel(infraId)}
       <ProvidersPanel infraId={infraId} />
     </InfraChrome>
   );

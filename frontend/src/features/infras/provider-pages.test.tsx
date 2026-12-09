@@ -28,12 +28,14 @@ vi.mock('../../components/entity-picker', async (importOriginal) => {
     ...actual,
     EntityPicker: ({
       'aria-label': ariaLabel,
+      disabled,
       name,
       onValueChange,
       selectedOption,
       value,
     }: {
       'aria-label'?: string;
+      disabled?: boolean;
       name?: string;
       onValueChange: (value: number | undefined) => void;
       selectedOption?: { value: number; label: string };
@@ -41,6 +43,7 @@ vi.mock('../../components/entity-picker', async (importOriginal) => {
     }) => (
       <select
         aria-label={ariaLabel ?? 'Provider type'}
+        disabled={disabled}
         name={name}
         onChange={(event) =>
           onValueChange(Number(event.target.value) || undefined)
@@ -250,6 +253,7 @@ it('replaces provider type detail cards with the edit form until canceled', asyn
 it('lists the current provider type from a counted tab with no type filter', async () => {
   await render('/provider-types/5');
   await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(button('Create Provider')).toBeUndefined();
 
   const tabs = [
     ...container.querySelectorAll<HTMLAnchorElement>(
@@ -299,6 +303,41 @@ it('lists the current provider type from a counted tab with no type filter', asy
       ),
     ).toBeDefined(),
   );
+});
+
+it('creates a provider from the Providers tab with the type preselected', async () => {
+  await render('/provider-types/5/providers');
+  await vi.waitFor(() =>
+    expect(button('Create Provider')?.disabled).toBe(false),
+  );
+  await act(async () => button('Create Provider')?.click());
+
+  const typePicker = container.querySelector<HTMLSelectElement>(
+    'select[name="provider_type"]',
+  );
+  expect(typePicker?.value).toBe('5');
+  expect(typePicker?.disabled).toBe(true);
+  change('input[name="name"]', 'created-by-type');
+  await vi.waitFor(() =>
+    expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+  );
+  change('input[id$="-region"]', 'eu-west-1');
+  await vi.waitFor(() =>
+    expect(button('Create Provider')?.disabled).toBe(false),
+  );
+  await act(async () => button('Create Provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/infras/3/providers', 'POST')).toBeDefined(),
+  );
+  const body = JSON.parse(
+    String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
+  );
+  expect(body).toEqual({
+    name: 'created-by-type',
+    provider_type: 5,
+    values: { region: 'eu-west-1' },
+  });
 });
 
 it('shows only configured defaults on the provider type detail page', async () => {

@@ -862,7 +862,8 @@ Detail routes:
 - `/provider-types/:providerTypeId/providers`
 
 The Providers tab sits before Changelog and shows `provider_count` in a badge. It uses the infra providers table,
-fixed to the current provider type, with search, sorting, and pagination but no provider-type filter control.
+fixed to the current provider type, with search, sorting, and pagination but no provider-type filter control. Its
+**Create Provider** action uses the standard provider creation form with the current provider type preselected.
 
 Selecting **Edit** opens the edit form in place of the detail cards. Saving or canceling returns to the detail view.
 Provider and provider type edits can be saved from the page header or the bottom of the form.

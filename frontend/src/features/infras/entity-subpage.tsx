@@ -34,6 +34,7 @@ export type InfraEntityConfig = {
   queryKey: (id: number) => readonly unknown[];
   get: (id: number) => Promise<InfraEntity>;
   childTabs?: (entity: InfraEntity) => EntityChildTab[];
+  actions?: (context: InfraEntityContext) => ReactNode;
 };
 
 export type InfraEntityContext = {
@@ -45,7 +46,7 @@ export type InfraEntityContext = {
   infraError: unknown;
 };
 
-// A read-only tab of an infra entity's detail page: its header, tabs, and the tab body.
+// Shared header, tabs, actions, and body for a child page of an infra entity.
 export function InfraEntitySubPage({
   config,
   children,
@@ -88,10 +89,19 @@ export function InfraEntitySubPage({
   }
   const item = entity.data;
   const title = item.name ?? `${config.label} #${id}`;
+  const context = {
+    id,
+    title,
+    infraId,
+    teamId: infra.data?.team?.id,
+    owner,
+    infraError: infra.error,
+  };
 
   return (
     <>
       <PageHeader
+        actions={config.actions?.(context)}
         badge={{
           label: owner ? 'Owner' : 'Read-only',
           tone: owner ? 'success' : 'neutral',
@@ -113,16 +123,7 @@ export function InfraEntitySubPage({
         entityLabel={config.label}
         owner={owner}
       />
-      <PageContent>
-        {children({
-          id,
-          title,
-          infraId,
-          teamId: infra.data?.team?.id,
-          owner,
-          infraError: infra.error,
-        })}
-      </PageContent>
+      <PageContent>{children(context)}</PageContent>
     </>
   );
 }
