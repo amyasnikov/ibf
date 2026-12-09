@@ -64,10 +64,12 @@ func (s *ProviderTypeRepositorySuite) TestCount() {
 func (s *ProviderTypeRepositorySuite) TestGetList() {
 	ctx := context.Background()
 	s.withRepo(ctx, func(repo repository.ProviderTypeRepository) {
-		_, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
+		aws, err := repo.Create(ctx, s.infraID, newProviderType("aws", "hashicorp/aws", "1.2.3"))
 		s.Require().NoError(err)
 		_, err = repo.Create(ctx, s.infraID, newProviderType("azure", "hashicorp/azurerm", "3.4.5"))
 		s.Require().NoError(err)
+		s.createProvider(ctx, "aws-main", aws.Obj.ID)
+		s.createProvider(ctx, "aws-backup", aws.Obj.ID)
 
 		list, err := repo.GetList(
 			ctx,
@@ -77,6 +79,11 @@ func (s *ProviderTypeRepositorySuite) TestGetList() {
 		)
 		s.Require().NoError(err)
 		s.Len(list.Items, 2)
+		providerCounts := map[string]int{}
+		for _, item := range list.Items {
+			providerCounts[item.Obj.Name] = item.GetRelatedCounter("Provider")
+		}
+		s.Equal(map[string]int{"aws": 2, "azure": 0}, providerCounts)
 	})
 }
 
@@ -93,6 +100,8 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 			},
 		})
 		s.Require().NoError(err)
+		s.createProvider(ctx, "aws-main", created.Obj.ID)
+		s.createProvider(ctx, "aws-backup", created.Obj.ID)
 
 		got, err := repo.GetByID(ctx, created.Obj.ID)
 		s.Require().NoError(err)
@@ -100,6 +109,7 @@ func (s *ProviderTypeRepositorySuite) TestGetByID() {
 		s.Equal("aws", got.Obj.Name)
 		s.Equal("hashicorp/aws", got.Obj.Link)
 		s.Equal("1.2.3", got.Obj.Version)
+		s.Equal(2, got.GetRelatedCounter("Provider"))
 		s.Equal([]string{"/secret_key"}, got.Obj.SecretOverrides)
 		wantSchema, err := json.Marshal(provider.ProviderSchema{
 			Provider: json.RawMessage(`{"title":"AWS"}`),

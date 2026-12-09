@@ -29,9 +29,9 @@ the type. Editing lets you change the version and secret overrides. The worker r
 to obtain the provider schema. It needs access to the provider installation source. Synchronization supplies
 the schema used to build and validate provider configuration forms.
 
-Open the provider type's linked job to follow synchronization or inspect a failure. Use **Sync schema** for an
-explicit refresh or retry after the job finishes. If the first sync failed because of an incorrect version, edit
-the version to start another sync.
+Open the linked job on the provider type's detail page to follow synchronization or inspect a failure. Use
+**Sync schema** for an explicit refresh or retry after the job finishes. If the first sync failed because of an
+incorrect version, edit the version to start another sync.
 
 ## Set shared defaults
 
@@ -50,8 +50,9 @@ the same top-level key; if both values are objects, the provider object replaces
 
 ## Create a configured provider
 
-Create a provider, select its type, and fill in the configuration fields exposed by the schema. Provider names follow
-the same lowercase naming rule as provider types.
+In the infrastructure's **Provider Types** tab, select the plug-and-plus **Create provider** icon in the row for the
+type you want. The form opens with that type selected. Enter a name and fill in the configuration fields exposed by the
+schema. Provider names follow the same lowercase naming rule as provider types.
 
 Values supplied by the provider type appear with a **Provider type** badge. Leave them unchanged to inherit the
 default; the provider stores only values you explicitly enter. Change an inherited value to create an override, or

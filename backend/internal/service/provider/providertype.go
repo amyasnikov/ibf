@@ -327,14 +327,15 @@ func mapProviderTypes(items []meta.WithMeta[domainprovider.ProviderType]) []Prov
 
 func mapProviderTypeBrief(item meta.WithMeta[domainprovider.ProviderType]) ProviderTypeBrief {
 	return ProviderTypeBrief{
-		ID:          item.Obj.ID,
-		Infra:       item.GetLink("Infra"),
-		Name:        item.Obj.Name,
-		Link:        item.Obj.Link,
-		Version:     item.Obj.Version,
-		CreatedAt:   item.CreatedAt,
-		UpdatedAt:   item.UpdatedAt,
-		LockedByJob: item.Obj.LockedByJob,
+		ID:            item.Obj.ID,
+		Infra:         item.GetLink("Infra"),
+		Name:          item.Obj.Name,
+		Link:          item.Obj.Link,
+		Version:       item.Obj.Version,
+		ProviderCount: item.GetRelatedCounter("Provider"),
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
+		LockedByJob:   item.Obj.LockedByJob,
 	}
 }
 

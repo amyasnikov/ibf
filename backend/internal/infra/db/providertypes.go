@@ -61,10 +61,15 @@ func (r *ProviderTypeRepository) GetList(
 			"pt.updated_at",
 			"pt.locked_by_job_id",
 			"lj.workflow",
+			psql.Raw("COUNT(p.id) AS provider_count"),
 		),
 		sm.From("provider_types AS pt"),
 		sm.InnerJoin("infras AS i").On(psql.Quote("pt", "infra_id").EQ(psql.Quote("i", "id"))),
 		sm.LeftJoin("jobs AS lj").On(psql.Quote("pt", "locked_by_job_id").EQ(psql.Quote("lj", "id"))),
+		sm.LeftJoin("providers AS p").On(psql.Quote("p", "provider_type_id").EQ(psql.Quote("pt", "id"))),
+		sm.GroupBy(psql.Raw(
+			"pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow",
+		)),
 	)
 	applyFiltersAndSearch(q, spec, "pt")
 	applyOrder(q, spec.OrderBy, "-created_at", "pt")
@@ -106,6 +111,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		lockedByJobID  *int64
 		lockedWorkflow *string
 	)
+	providerCount := meta.Counter{Name: "Provider"}
 	fields := []any{
 		&pt.ID,
 		&infraID,
@@ -122,6 +128,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		&updatedAt,
 		&lockedByJobID,
 		&lockedWorkflow,
+		&providerCount.Count,
 	)
 	if err := row.Scan(fields...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -146,6 +153,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		pt,
 		createdAt,
 		updatedAt,
+		providerCount,
 		meta.RelatedField{FieldName: "Infra", ID: infraID, DisplayName: infraName},
 	), nil
 }
@@ -157,11 +165,14 @@ func (r *ProviderTypeRepository) GetByID(
 	row := r.db.getExec().QueryRow(
 		ctx,
 		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.default_values, pt.secret_overrides,
-		        pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow
+		        pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow, COUNT(p.id) AS provider_count
 		 FROM provider_types pt
 		 INNER JOIN infras i ON pt.infra_id = i.id
 		 LEFT JOIN jobs lj ON pt.locked_by_job_id = lj.id
-		 WHERE pt.id = $1`,
+		 LEFT JOIN providers p ON p.provider_type_id = pt.id
+		 WHERE pt.id = $1
+		 GROUP BY pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.default_values, pt.secret_overrides,
+		          pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow`,
 		id,
 	)
 	return scanProviderType(row, true)

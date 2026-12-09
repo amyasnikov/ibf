@@ -171,14 +171,15 @@ type Provider struct {
 }
 
 type ProviderTypeBrief struct {
-	ID          int64     `json:"id"`
-	Infra       meta.Link `json:"infra"`
-	Name        string    `json:"name"`
-	Link        string    `json:"link"`
-	Version     string    `json:"version"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	LockedByJob meta.Link `json:"locked_by_job"`
+	ID            int64     `json:"id"`
+	Infra         meta.Link `json:"infra"`
+	Name          string    `json:"name"`
+	Link          string    `json:"link"`
+	Version       string    `json:"version"`
+	ProviderCount int       `json:"provider_count"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	LockedByJob   meta.Link `json:"locked_by_job"`
 }
 
 type ProviderType struct {

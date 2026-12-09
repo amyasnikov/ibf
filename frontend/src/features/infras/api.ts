@@ -88,7 +88,7 @@ export const infraKeys = {
   providerTypes: (id: number, params: ListParams) =>
     ['infras', id, 'provider-types', params] as const,
   providerType: (id: number) => ['provider-types', id] as const,
-  providers: (id: number, params: ListParams) =>
+  providers: (id: number, params: ListParams & { provider_type?: number }) =>
     ['infras', id, 'providers', params] as const,
   provider: (id: number) => ['providers', id] as const,
   dataSources: (teamId: number) => ['teams', teamId, 'data-sources'] as const,

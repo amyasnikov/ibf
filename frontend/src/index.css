@@ -168,7 +168,12 @@ button:disabled {
   }
 }
 
-/* Unlayered: overrides tom-select.default.css caret (::after) rules. */
+/* Unlayered: overrides tom-select.default.css dropdown and caret rules. */
+.ts-wrapper.icn-entity-picker .ts-dropdown,
+.ts-dropdown.icn-entity-picker {
+  z-index: 50;
+}
+
 .ts-wrapper.icn-entity-picker.plugin-clear_button .clear-button {
   top: 50%;
   right: calc(0.75rem + 1rem + 0.5rem);

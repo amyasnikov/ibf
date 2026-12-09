@@ -12,6 +12,7 @@ import {
   InfraProviderTypesPage,
   ProviderDetailPage,
   ProviderTypeDetailPage,
+  ProviderTypeProvidersPage,
 } from './provider-pages';
 
 vi.mock('../../components/structured-editor', () => ({
@@ -26,21 +27,28 @@ vi.mock('../../components/entity-picker', async (importOriginal) => {
   return {
     ...actual,
     EntityPicker: ({
+      'aria-label': ariaLabel,
+      disabled,
       name,
       onValueChange,
       selectedOption,
+      value,
     }: {
-      name: string;
+      'aria-label'?: string;
+      disabled?: boolean;
+      name?: string;
       onValueChange: (value: number | undefined) => void;
       selectedOption?: { value: number; label: string };
+      value?: number;
     }) => (
       <select
-        aria-label="Provider type"
+        aria-label={ariaLabel ?? 'Provider type'}
+        disabled={disabled}
         name={name}
         onChange={(event) =>
           onValueChange(Number(event.target.value) || undefined)
         }
-        value={selectedOption?.value ?? undefined}
+        value={value ?? selectedOption?.value ?? ''}
       >
         <option value="">Select provider type</option>
         <option value="5">aws</option>
@@ -65,6 +73,7 @@ const providerType = {
   name: 'aws',
   link: 'hashicorp/aws',
   version: '1.2.3',
+  provider_count: 2,
   infra: { id: 3, name: 'core' },
   schema,
   default_values: { region: 'eu-central-1' },
@@ -124,7 +133,14 @@ beforeEach(() => {
     }
     if (path.includes('/providertypes')) {
       return Promise.resolve(
-        Response.json({ items: [providerType], total: 1, last_page: true }),
+        Response.json({
+          items: [
+            providerType,
+            { ...providerType, id: 6, name: 'unused', provider_count: 0 },
+          ],
+          total: 2,
+          last_page: true,
+        }),
       );
     }
     if (path.includes('/providers')) {
@@ -161,6 +177,10 @@ async function render(path: string) {
             <Route
               element={<ProviderTypeDetailPage />}
               path="/provider-types/:providerTypeId"
+            />
+            <Route
+              element={<ProviderTypeProvidersPage />}
+              path="/provider-types/:providerTypeId/providers"
             />
             <Route
               element={<ProviderDetailPage />}
@@ -229,6 +249,117 @@ it('replaces provider type detail cards with the edit form until canceled', asyn
   await act(async () => button('Cancel edit')?.click());
   expect(panelTitles()).toEqual(detailTitles);
 });
+
+it('lists the current provider type from a counted tab with no type filter', async () => {
+  await render('/provider-types/5');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(button('Create Provider')).toBeUndefined();
+
+  const tabs = [
+    ...container.querySelectorAll<HTMLAnchorElement>(
+      'nav[aria-label="Provider Type sections"] a',
+    ),
+  ];
+  expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
+    'Provider Type',
+    'Providers (2)',
+    'Changelog',
+  ]);
+  const providersTab = tabs[1];
+  expect(providersTab.getAttribute('href')).toBe('/provider-types/5/providers');
+  expect(
+    providersTab.querySelector('span[aria-hidden="true"]')?.textContent,
+  ).toBe('2');
+
+  await act(async () => providersTab.click());
+
+  await vi.waitFor(() => expect(container.textContent).toContain('aws-main'));
+  expect(
+    request(
+      '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+      'GET',
+    ),
+  ).toBeDefined();
+  expect(
+    container.querySelector('select[aria-label="Filter by provider type"]'),
+  ).toBeNull();
+  expect(
+    container
+      .querySelector('a[aria-label="Providers (2)"]')
+      ?.getAttribute('aria-current'),
+  ).toBe('page');
+  const headers = [...container.querySelectorAll('th')].map(
+    (heading) => heading.textContent,
+  );
+  expect(headers).toEqual(['Name', 'Provider type', 'Updated']);
+
+  change('input[name="q"]', 'main');
+  await act(async () => button('Search')?.click());
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&q=main&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
+});
+
+it.each([
+  ['/provider-types/5/providers', 'header button'],
+  ['/infras/3/provider-types', 'row button'],
+])(
+  'creates a provider from %s with the %s and a fixed type',
+  async (path, action) => {
+    await render(path);
+    const createButton = () =>
+      action === 'row button'
+        ? container.querySelector<HTMLButtonElement>(
+            'button[aria-label="Create provider for aws"]',
+          )
+        : button('Create Provider');
+    await vi.waitFor(() => expect(createButton()?.disabled).toBe(false));
+    await act(async () => createButton()?.click());
+
+    if (action === 'row button') {
+      const headers = [...container.querySelectorAll('th')].map(
+        (heading) => heading.textContent,
+      );
+      expect(headers).toContain('Actions');
+      expect(headers).not.toContain('Active job');
+      expect(document.activeElement).toBe(
+        container.querySelector('#create-provider-form input[name="name"]'),
+      );
+    }
+
+    const typePicker = container.querySelector<HTMLSelectElement>(
+      'select[name="provider_type"]',
+    );
+    expect(typePicker?.value).toBe('5');
+    expect(typePicker?.disabled).toBe(true);
+    change('input[name="name"]', 'created-by-type');
+    await vi.waitFor(() =>
+      expect(container.querySelector('input[id$="-region"]')).not.toBeNull(),
+    );
+    change('input[id$="-region"]', 'eu-west-1');
+    const submitLabel =
+      action === 'row button' ? 'Create provider' : 'Create Provider';
+    await vi.waitFor(() => expect(button(submitLabel)?.disabled).toBe(false));
+    await act(async () => button(submitLabel)?.click());
+
+    await vi.waitFor(() =>
+      expect(request('/api/infras/3/providers', 'POST')).toBeDefined(),
+    );
+    const body = JSON.parse(
+      String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
+    );
+    expect(body).toEqual({
+      name: 'created-by-type',
+      provider_type: 5,
+      values: { region: 'eu-west-1' },
+    });
+  },
+);
 
 it('shows only configured defaults on the provider type detail page', async () => {
   fetchMock.mockImplementationOnce(() =>
@@ -350,6 +481,65 @@ it.each(['Save', 'Save provider'])(
     expect(body).toEqual({ values: { endpoint: 'local' } });
   },
 );
+
+it('links positive provider counts to filtered providers and leaves zero unlinked', async () => {
+  await render('/infras/3/provider-types');
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('a[href="/infras/3/providers?provider_type=5"]'),
+    ).not.toBeNull(),
+  );
+  const countLink = container.querySelector<HTMLAnchorElement>(
+    'a[href="/infras/3/providers?provider_type=5"]',
+  );
+  expect(countLink?.textContent).toBe('2');
+  const unusedRow = [...container.querySelectorAll('tr')].find((row) =>
+    row.textContent?.includes('unused'),
+  );
+  expect(unusedRow?.textContent).toContain('0');
+  expect(unusedRow?.querySelector('a[href*="provider_type=6"]')).toBeNull();
+
+  await act(async () => countLink?.click());
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
+  expect(
+    container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Filter by provider type"]',
+    )?.value,
+  ).toBe('5');
+});
+
+it('filters providers by provider type and resets pagination', async () => {
+  await render('/infras/3/providers?page=2');
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('select[aria-label="Filter by provider type"]'),
+    ).not.toBeNull(),
+  );
+
+  change('select[aria-label="Filter by provider type"]', '5');
+  await vi.waitFor(() =>
+    expect(
+      request(
+        '/api/infras/3/providers?page=1&size=50&sort=name&provider_type=5',
+        'GET',
+      ),
+    ).toBeDefined(),
+  );
+
+  change('select[aria-label="Filter by provider type"]', '');
+  await vi.waitFor(() =>
+    expect(
+      request('/api/infras/3/providers?page=1&size=50&sort=name', 'GET'),
+    ).toBeDefined(),
+  );
+});
 
 it('creates a provider with explicit overrides but no inherited values', async () => {
   await render('/infras/3/providers');

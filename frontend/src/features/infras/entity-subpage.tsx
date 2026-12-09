@@ -7,13 +7,19 @@ import { PageContent } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import { getInfra, infraKeys } from './api';
 import { useIsInfraOwner } from './hooks';
-import { EntityChangelogTabs, RouteError, RouteLoading } from './shared';
+import {
+  EntityChangelogTabs,
+  RouteError,
+  RouteLoading,
+  type EntityChildTab,
+} from './shared';
 
 type InfraEntity = {
   id?: number;
   name?: string;
   created_at?: string;
   updated_at?: string;
+  provider_count?: number;
   infra?: { id?: number; name?: string };
 };
 
@@ -27,7 +33,8 @@ export type InfraEntityConfig = {
   param: string;
   queryKey: (id: number) => readonly unknown[];
   get: (id: number) => Promise<InfraEntity>;
-  childTabs?: { label: string; segment: string }[];
+  childTabs?: (entity: InfraEntity) => EntityChildTab[];
+  actions?: (context: InfraEntityContext) => ReactNode;
 };
 
 export type InfraEntityContext = {
@@ -39,7 +46,7 @@ export type InfraEntityContext = {
   infraError: unknown;
 };
 
-// A read-only tab of an infra entity's detail page: its header, tabs, and the tab body.
+// Shared header, tabs, actions, and body for a child page of an infra entity.
 export function InfraEntitySubPage({
   config,
   children,
@@ -82,10 +89,19 @@ export function InfraEntitySubPage({
   }
   const item = entity.data;
   const title = item.name ?? `${config.label} #${id}`;
+  const context = {
+    id,
+    title,
+    infraId,
+    teamId: infra.data?.team?.id,
+    owner,
+    infraError: infra.error,
+  };
 
   return (
     <>
       <PageHeader
+        actions={config.actions?.(context)}
         badge={{
           label: owner ? 'Owner' : 'Read-only',
           tone: owner ? 'success' : 'neutral',
@@ -103,20 +119,11 @@ export function InfraEntitySubPage({
       />
       <EntityChangelogTabs
         base={`/${config.segment}/${id}`}
-        childTabs={config.childTabs}
+        childTabs={config.childTabs?.(item)}
         entityLabel={config.label}
         owner={owner}
       />
-      <PageContent>
-        {children({
-          id,
-          title,
-          infraId,
-          teamId: infra.data?.team?.id,
-          owner,
-          infraError: infra.error,
-        })}
-      </PageContent>
+      <PageContent>{children(context)}</PageContent>
     </>
   );
 }
