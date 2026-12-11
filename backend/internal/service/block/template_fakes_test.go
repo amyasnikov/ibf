@@ -448,6 +448,7 @@ func (u fakeBlockTemplateUoW) InfraRepo() repository.InfraRepository {
 }
 
 type fakeBlockTemplateInfraRepo struct {
+	repository.InfraRepository
 	lockForUpdateFunc                func(ctx context.Context, id int64) error
 	applyDataSourceRefCountDeltaFunc func(
 		ctx context.Context,

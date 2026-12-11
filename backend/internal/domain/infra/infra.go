@@ -15,13 +15,15 @@ const (
 )
 
 type Infra struct {
-	ID          int64
-	Name        string
-	Description string
-	Executable  string
-	Type        InfraType
-	DedupLength int
-	Team        meta.Link
+	ID                     int64
+	Name                   string
+	Description            string
+	Executable             string
+	Type                   InfraType
+	DedupLength            int
+	Team                   meta.Link
+	ProviderSyncDataSource meta.Link
+	LockedByJob            meta.Link
 }
 
 func (i Infra) GetID() int64             { return i.ID }
@@ -38,19 +40,21 @@ func (i Infra) AsLink() meta.Link {
 // Snapshot returns the audit representation of the infra.
 func (i Infra) Snapshot() (any, error) {
 	return struct {
-		Name        string    `json:"name"`
-		Description string    `json:"description"`
-		Executable  string    `json:"executable"`
-		Type        InfraType `json:"type"`
-		DedupLength int       `json:"dedup_length"`
-		Team        meta.Link `json:"team"`
+		Name                   string    `json:"name"`
+		Description            string    `json:"description"`
+		Executable             string    `json:"executable"`
+		Type                   InfraType `json:"type"`
+		DedupLength            int       `json:"dedup_length"`
+		Team                   meta.Link `json:"team"`
+		ProviderSyncDataSource meta.Link `json:"provider_sync_data_source,omitzero"`
 	}{
-		Name:        i.Name,
-		Description: i.Description,
-		Executable:  i.Executable,
-		Type:        i.Type,
-		DedupLength: i.DedupLength,
-		Team:        i.Team,
+		Name:                   i.Name,
+		Description:            i.Description,
+		Executable:             i.Executable,
+		Type:                   i.Type,
+		DedupLength:            i.DedupLength,
+		Team:                   i.Team,
+		ProviderSyncDataSource: i.ProviderSyncDataSource,
 	}, nil
 }
 

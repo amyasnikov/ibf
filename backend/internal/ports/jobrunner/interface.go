@@ -17,7 +17,7 @@ type JobRunner interface {
 }
 
 type JobCanceller interface {
-	CancelJob(ctx context.Context, jobID int64) error
+	CancelJob(ctx context.Context, jobID int64) (awaitWorker bool, err error)
 }
 
 type JobGovernor interface {

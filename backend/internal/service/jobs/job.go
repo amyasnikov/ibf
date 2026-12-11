@@ -107,8 +107,12 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 		if err != nil {
 			return err
 		}
-		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
+		awaitWorker, err := uow.JobCanceller().CancelJob(ctx, item.ID)
+		if err != nil {
 			return err
+		}
+		if awaitWorker {
+			return nil
 		}
 		if err := releaseTarget(ctx, uow); err != nil {
 			return err

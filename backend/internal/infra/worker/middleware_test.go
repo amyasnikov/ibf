@@ -18,7 +18,12 @@ func TestJobLogMiddlewareAddsJobIDToContext(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{
+			ID:        55,
+			Workflow:  domainjob.WorkflowApplyPlanned,
+			Arguments: []byte(`{"scope_id":99}`),
+			Status:    domainjob.JobStatusPending,
+		},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -59,7 +64,12 @@ func TestJobLogMiddlewareCompletesPartially(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowDoImport, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{
+			ID:        55,
+			Workflow:  domainjob.WorkflowDoImport,
+			Arguments: []byte(`{"scope_id":99}`),
+			Status:    domainjob.JobStatusPending,
+		},
 	}
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
@@ -85,7 +95,12 @@ func TestJobLogMiddlewarePersistsFailedOutput(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowDoImport, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{
+			ID:        55,
+			Workflow:  domainjob.WorkflowDoImport,
+			Arguments: []byte(`{"scope_id":99}`),
+			Status:    domainjob.JobStatusPending,
+		},
 	}
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
 		return fn(fakeMiddlewareJobUoW{jobRepo: repo})
@@ -109,7 +124,12 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusCancelled},
+		jb: domainjob.Job{
+			ID:        55,
+			Workflow:  domainjob.WorkflowApplyPlanned,
+			Arguments: []byte(`{"scope_id":99}`),
+			Status:    domainjob.JobStatusCancelled,
+		},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -128,14 +148,19 @@ func TestJobLogMiddlewareCancelsRemoteJob(t *testing.T) {
 	assert.Error(t, err)
 	assert.True(t, errors.Is(err, river.ErrJobCancelledRemotely))
 	assert.Equal(t, domainjob.JobStatusCancelled, repo.jb.Status)
-	assert.Equal(t, 1, transactions)
+	assert.Equal(t, 2, transactions)
 }
 
 func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
 	t.Parallel()
 
 	repo := &fakeMiddlewareJobRepo{
-		jb: domainjob.Job{ID: 55, Workflow: domainjob.WorkflowApplyPlanned, Status: domainjob.JobStatusPending},
+		jb: domainjob.Job{
+			ID:        55,
+			Workflow:  domainjob.WorkflowApplyPlanned,
+			Arguments: []byte(`{"scope_id":99}`),
+			Status:    domainjob.JobStatusPending,
+		},
 	}
 	transactions := 0
 	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
@@ -166,13 +191,30 @@ func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
 }
 
 type fakeMiddlewareJobUoW struct {
-	jobRepo repository.JobRepository
+	jobRepo   repository.JobRepository
+	infraRepo repository.InfraRepository
+	scopeRepo repository.InfraScopeRepository
 }
 
-func (f fakeMiddlewareJobUoW) Begin(ctx context.Context) error    { return nil }
-func (f fakeMiddlewareJobUoW) Commit(ctx context.Context) error   { return nil }
-func (f fakeMiddlewareJobUoW) Rollback(ctx context.Context) error { return nil }
-func (f fakeMiddlewareJobUoW) JobRepo() repository.JobRepository  { return f.jobRepo }
+func (f fakeMiddlewareJobUoW) Begin(ctx context.Context) error       { return nil }
+func (f fakeMiddlewareJobUoW) Commit(ctx context.Context) error      { return nil }
+func (f fakeMiddlewareJobUoW) Rollback(ctx context.Context) error    { return nil }
+func (f fakeMiddlewareJobUoW) JobRepo() repository.JobRepository     { return f.jobRepo }
+func (f fakeMiddlewareJobUoW) InfraRepo() repository.InfraRepository { return f.infraRepo }
+func (f fakeMiddlewareJobUoW) InfraScopeRepo() repository.InfraScopeRepository {
+	if f.scopeRepo == nil {
+		return fakeMiddlewareScopeRepo{}
+	}
+	return f.scopeRepo
+}
+
+type fakeMiddlewareScopeRepo struct {
+	repository.InfraScopeRepository
+}
+
+func (fakeMiddlewareScopeRepo) ClearLockedByJobID(context.Context, int64, int64) (bool, error) {
+	return true, nil
+}
 
 type fakeMiddlewareJobRepo struct {
 	jb      domainjob.Job

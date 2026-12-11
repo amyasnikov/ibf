@@ -82,6 +82,7 @@ func newCatalog(s Services, document openAPIDocument) (*catalog, error) {
 	c.addScopeOperations(s.Scopes)
 	c.addBlockOperations(s.Blocks, s.BlockTemplates)
 	c.addProviderOperations(s.Providers, s.ProviderTypes)
+	c.addProviderSyncOperations(s.ProviderSync)
 	c.addDataOperations(s.DataSources, s.DataFiles)
 	c.addJobOperations(s.Jobs)
 	c.addSavedFilterOperations(s.SavedFilters)
@@ -163,6 +164,15 @@ func (c *catalog) addInfraOperations(s *infra.InfraService) {
 	c.add("infras.update", http.MethodPatch, "/infras/{id}", audited(update("infra updated", s.Update)))
 	c.add("infras.delete", http.MethodDelete, "/infras/{id}", audited(remove(s.Delete)))
 	c.add("infras.delete_preview", http.MethodGet, "/infras/{id}/delete-preview", callerByID(s.DeletePreview))
+}
+
+func (c *catalog) addProviderSyncOperations(s *provider.SyncService) {
+	const route = "/infras/{id}/providersync"
+	c.add("infras.get_provider_sync", http.MethodGet, route, callerByID(s.GetConfig), "providers", "inventory")
+	c.add("infras.update_provider_sync", http.MethodPatch, route,
+		audited(update("provider sync configuration updated", s.PatchConfig)), "providers", "inventory")
+	c.addWithGrant(user.GrantWorkflows, "infras.sync_providers", http.MethodPost, route,
+		audited(withIDAndBody(s.Schedule)), "providers", "inventory")
 }
 
 func (c *catalog) addScopeOperations(s *infra.InfraScopeService) {

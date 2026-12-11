@@ -57,6 +57,7 @@ func (r *ProviderTypeRepository) GetList(
 			"pt.name",
 			"pt.link",
 			"pt.version",
+			"pt.sync_rule",
 			"pt.created_at",
 			"pt.updated_at",
 			"pt.locked_by_job_id",
@@ -119,6 +120,7 @@ func scanProviderType(row scannable, includeSchema bool) (meta.WithMeta[provider
 		&pt.Name,
 		&pt.Link,
 		&pt.Version,
+		&pt.SyncRule,
 	}
 	if includeSchema {
 		fields = append(fields, &schemaJSON, &defaultsJSON, &pt.SecretOverrides)
@@ -164,7 +166,7 @@ func (r *ProviderTypeRepository) GetByID(
 ) (meta.WithMeta[provider.ProviderType], error) {
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.schema, pt.default_values, pt.secret_overrides,
+		`SELECT pt.id, pt.infra_id, i.name, pt.name, pt.link, pt.version, pt.sync_rule, pt.schema, pt.default_values, pt.secret_overrides,
 		        pt.created_at, pt.updated_at, pt.locked_by_job_id, lj.workflow, COUNT(p.id) AS provider_count
 		 FROM provider_types pt
 		 INNER JOIN infras i ON pt.infra_id = i.id
@@ -195,8 +197,8 @@ func (r *ProviderTypeRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO provider_types (infra_id, name, link, version, schema, default_values, secret_overrides)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`INSERT INTO provider_types (infra_id, name, link, version, schema, default_values, secret_overrides, sync_rule)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		 RETURNING id, created_at, updated_at`,
 		infraID,
 		pt.Name,
@@ -205,6 +207,7 @@ func (r *ProviderTypeRepository) Create(
 		schemaBytes(pt.Schema),
 		encodedDefaults,
 		pt.SecretOverrides,
+		pt.SyncRule,
 	)
 	var metaProviderType meta.WithMeta[provider.ProviderType]
 	if err := row.Scan(&pt.ID, &metaProviderType.CreatedAt, &metaProviderType.UpdatedAt); err != nil {

@@ -9,6 +9,7 @@ import (
 )
 
 type fakeInfraRepo struct {
+	repository.InfraRepository
 	countFunc   func(ctx context.Context, opts ...repository.QueryOption) (int, error)
 	getListFunc func(
 		ctx context.Context,
@@ -20,6 +21,10 @@ type fakeInfraRepo struct {
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	deleteFunc           func(ctx context.Context, id int64) error
 	lockForUpdateFunc    func(ctx context.Context, id int64) error
+}
+
+func (f fakeInfraRepo) FindLockedScope(context.Context, int64) (int64, meta.Link, error) {
+	return 0, meta.EmptyLink, nil
 }
 
 func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {

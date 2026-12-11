@@ -33,6 +33,15 @@ type ProviderUoW interface {
 
 type withProviderUoW func(context.Context, func(ProviderUoW) error) error
 
+type SyncUoW interface {
+	ProviderUoW
+	DataFileRepo() repository.DataFileRepository
+	DataSourceRepo() repository.DataSourceRepository
+	JobRunner() jobrunner.JobRunner
+}
+
+type withSyncUoW func(context.Context, func(SyncUoW) error) error
+
 type infraOwnerAuthorizer interface {
 	RequireOwner(
 		ctx context.Context,

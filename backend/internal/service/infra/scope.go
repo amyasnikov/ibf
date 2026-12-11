@@ -207,6 +207,9 @@ func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
+		if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), item.Obj.Infra.ID); err != nil {
+			return err
+		}
 		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
@@ -267,11 +270,7 @@ func (s *InfraScopeService) ScheduleCalcDiff(
 		if err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
+		jb, err := scheduleScopeJob(ctx, uow, item.Obj.Infra.ID,
 			joblock.ScheduleInput{
 				EntityID:   id,
 				StartedBy:  caller.AsLink(),
@@ -313,11 +312,7 @@ func (s *InfraScopeService) ScheduleApplyPlanned(
 		if err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
+		jb, err := scheduleScopeJob(ctx, uow, item.Obj.Infra.ID,
 			joblock.ScheduleInput{
 				EntityID:   id,
 				StartedBy:  caller.AsLink(),
@@ -365,11 +360,7 @@ func (s *InfraScopeService) ScheduleCalcImport(
 		if err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
+		jb, err := scheduleScopeJob(ctx, uow, scope.Obj.Infra.ID,
 			joblock.ScheduleInput{
 				EntityID:   id,
 				StartedBy:  caller.AsLink(),
@@ -407,11 +398,7 @@ func (s *InfraScopeService) ScheduleDoImport(
 		if err != nil {
 			return err
 		}
-		jb, err := joblock.Schedule(
-			ctx,
-			joblock.InfraScopeLocker(uow.InfraScopeRepo()),
-			uow.JobRepo(),
-			uow.JobRunner(),
+		jb, err := scheduleScopeJob(ctx, uow, item.Obj.Infra.ID,
 			joblock.ScheduleInput{
 				EntityID:   id,
 				StartedBy:  caller.AsLink(),
@@ -433,6 +420,18 @@ func (s *InfraScopeService) ScheduleDoImport(
 		return err
 	})
 	return res, e
+}
+
+func scheduleScopeJob(
+	ctx context.Context,
+	uow InfraScopeUoW,
+	infraID int64,
+	input joblock.ScheduleInput,
+) (domainjob.Job, error) {
+	if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), infraID); err != nil {
+		return domainjob.Job{}, err
+	}
+	return joblock.Schedule(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), uow.JobRepo(), uow.JobRunner(), input)
 }
 
 func validateCalcImportBlocksForSchedule(

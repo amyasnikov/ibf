@@ -12,7 +12,6 @@ import (
 
 	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
@@ -26,8 +25,8 @@ type ProviderRepository struct {
 	db *connProxy
 }
 
-const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, pt.default_values, p.created_at, p.updated_at,
-        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id
+const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.managed_by_sync, p.values, pt.default_values, p.created_at, p.updated_at,
+        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id, pt.sync_rule
  FROM providers p
  INNER JOIN provider_types pt ON p.provider_type_id = pt.id
  INNER JOIN infras i ON p.infra_id = i.id`
@@ -62,6 +61,7 @@ func (r *ProviderRepository) GetList(
 			"p.infra_id",
 			"i.name",
 			"p.name",
+			"p.managed_by_sync",
 			"p.created_at",
 			"p.updated_at",
 			"pt.id",
@@ -125,18 +125,20 @@ func (r *ProviderRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO providers (infra_id, provider_type_id, name, values)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO providers (infra_id, provider_type_id, name, values, managed_by_sync)
+		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (infra_id, name) DO NOTHING
 		 RETURNING id, created_at, updated_at`,
 		infraID,
 		p.Type.ID,
 		p.Name,
 		encodedValues,
+		p.ManagedBySync,
 	)
 	var result meta.WithMeta[provider.Provider]
 	if err := row.Scan(&p.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
-		if dupErr := mapProviderDuplicate(err, p, infraID); dupErr != nil {
-			return result, dupErr
+		if errors.Is(err, pgx.ErrNoRows) {
+			return result, duplicateProviderName(p, infraID)
 		}
 		return result, err
 	}
@@ -171,19 +173,42 @@ func (r *ProviderRepository) Update(
 	return nil
 }
 
+func (r *ProviderRepository) UpdateSyncValues(ctx context.Context, id int64, values map[string]any) (bool, error) {
+	encoded, err := providerValuesBytes(values)
+	if err != nil {
+		return false, err
+	}
+	tag, err := r.db.getExec().Exec(ctx, `
+		UPDATE providers SET values = $2::jsonb, updated_at = DEFAULT
+		WHERE id = $1 AND values IS DISTINCT FROM $2::jsonb`, id, encoded,
+	)
+	return tag.RowsAffected() != 0, err
+}
+
 func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return r.getDeletePreview(ctx, id, false)
+}
+
+func (r *ProviderRepository) GetSyncDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
+	return r.getDeletePreview(ctx, id, true)
+}
+
+func (r *ProviderRepository) getDeletePreview(
+	ctx context.Context,
+	id int64,
+	includeDefaults bool,
+) (meta.DeletePreviewImpact, error) {
 	preventingDeletion := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,
 		r.db,
 		&preventingDeletion,
 		meta.EntityTypeInfraScope,
-		`SELECT s.id, s.name
-		 FROM infra_scope_providers isp
-		 INNER JOIN infra_scopes s ON s.id = isp.scope_id
-		 WHERE isp.provider_id = $1
+		`SELECT s.id, s.name FROM infra_scopes s
+		 WHERE s.id IN (SELECT scope_id FROM infra_scope_providers WHERE provider_id = $1)
+		    OR ($2 AND s.default_provider_id = $1)
 		 ORDER BY s.name, s.id`,
-		id,
+		id, includeDefaults,
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
@@ -204,6 +229,15 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 		return meta.DeletePreviewImpact{}, err
 	}
 	return meta.NewDeletePreviewImpact(preventingDeletion, nil), nil
+}
+
+func (r *ProviderRepository) LockForUpdate(ctx context.Context, id int64) error {
+	var lockedID int64
+	err := r.db.getExec().QueryRow(ctx, "SELECT id FROM providers WHERE id = $1 FOR UPDATE", id).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return repository.ErrNotFound
+	}
+	return err
 }
 
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
@@ -253,6 +287,7 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 		&infraID,
 		&infraName,
 		&p.Name,
+		&p.ManagedBySync,
 	}
 	if includeDetails {
 		fields = append(fields, &valuesJSON, &defaultsJSON)
@@ -271,6 +306,7 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 			&schemaJSON,
 			&p.Type.SecretOverrides,
 			&lockedBy,
+			&p.Type.SyncRule,
 		)
 	}
 	if err := row.Scan(fields...); err != nil {
@@ -340,16 +376,9 @@ func decodeValueObject(data []byte, field string) (map[string]any, error) {
 	return values, nil
 }
 
-func mapProviderDuplicate(err error, p provider.Provider, infraID int64) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
-		return nil
-	}
-	if pgErr.ConstraintName == "providers_infra_name_uniq" {
-		return meta.NewDuplicateFieldError("Provider", map[string]string{
-			"InfraID": strconv.FormatInt(infraID, 10),
-			"Name":    p.Name,
-		})
-	}
-	return nil
+func duplicateProviderName(p provider.Provider, infraID int64) error {
+	return meta.NewDuplicateFieldError("Provider", map[string]string{
+		"InfraID": strconv.FormatInt(infraID, 10),
+		"Name":    p.Name,
+	})
 }

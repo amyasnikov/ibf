@@ -100,6 +100,9 @@ var providerTypeFieldResolver fieldResolver[domainprovider.ProviderType, reposit
 		repository.ProviderTypeFieldSecretOverrides: withNilError(
 			func(pt domainprovider.ProviderType) any { return pt.SecretOverrides },
 		),
+		repository.ProviderTypeFieldSyncRule: withNilError(
+			func(pt domainprovider.ProviderType) any { return pt.SyncRule },
+		),
 	},
 }
 
@@ -108,6 +111,9 @@ var providerFieldResolver fieldResolver[domainprovider.Provider, repository.Prov
 		repository.ProviderFieldValues: func(p domainprovider.Provider) (any, error) {
 			return providerValuesBytes(p.Values)
 		},
+		repository.ProviderFieldManagedBySync: withNilError(
+			func(p domainprovider.Provider) any { return p.ManagedBySync },
+		),
 	},
 }
 
@@ -119,6 +125,9 @@ var infraFieldResolver fieldResolver[domaininfra.Infra, repository.InfraField] =
 		repository.InfraFieldExecutable:  withNilError(func(i domaininfra.Infra) any { return i.Executable }),
 		repository.InfraFieldType:        withNilError(func(i domaininfra.Infra) any { return i.Type }),
 		repository.InfraFieldDedupLength: withNilError(func(i domaininfra.Infra) any { return i.DedupLength }),
+		repository.InfraFieldProviderSyncDataSource: withNilError(
+			func(i domaininfra.Infra) any { return i.ProviderSyncDataSource.IDPtr() },
+		),
 	},
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	"github.com/amyasnikov/ibf/internal/service"
 	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
 type InfraService struct {
@@ -186,6 +187,12 @@ func (s *InfraService) Delete(ctx context.Context, caller user.User, id int64) e
 			return err
 		}
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
+			return err
+		}
+		if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), id); err != nil {
+			return err
+		}
+		if err := joblock.RejectLockedScopes(ctx, uow.InfraRepo(), id); err != nil {
 			return err
 		}
 		preview, err := service.GetDeletePreview(ctx, uow.InfraRepo(), item.Obj)

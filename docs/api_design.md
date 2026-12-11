@@ -78,8 +78,9 @@ declares the same API-token grant as the route's REST group.
 ## Audit history
 
 Audit history records explicit create/update/delete of infras, infra scopes, block templates, providers, provider
-types, blocks, data sources, and data files, and accepted manual planned-apply, import, provider type schema sync, and
-data source sync requests, with one entry per request. Workflow entries link to their job. Infra, block template,
+types, blocks, data sources, and data files, and accepted manual planned-apply, import, provider type schema sync,
+provider sync, and data source sync requests. A provider sync configuration PATCH records changes to the infra and
+provider types whose configuration changed. Workflow entries link to their job. Infra, block template,
 provider, and provider type entries use the owning infra as context; scope entries use the scope itself; data source
 and data file entries use the data source. A delete entry also lists the entities removed with it. Other entity
 changes, calculations, schema syncs scheduled by provider type create or version change, files written by a data
@@ -101,7 +102,8 @@ both object and context. Both have no `job`. Workflow entries have action `execu
 `apply_planned` and `do_import` entries use the scope as object and context; `job.arguments` holds plan job and
 block IDs or import resource names and IDs. `provider_type_schema_sync` entries use the provider type as object and
 its infra as context, with `job.arguments` `{"provider_type_id": ...}`. `datasource_sync` entries use the data source
-as object and context, with `job.arguments` `{"data_source_id": ...}`.
+as object and context, with `job.arguments` `{"data_source_id": ...}`. Provider sync uses the infra as object and
+context. Its job arguments identify the infra and any selected provider types.
 
 Each entry links its context and the context's ancestors: a scope context links the scope, its infra, and the
 infra's team; an infra context links the infra and its team; a data source context links the data source and its team;
@@ -196,6 +198,7 @@ and `DELETE` requests, even for superusers; a missing grant returns `403`:
 
 - `grants.apply`: `POST /api/scopes/:id/applyplanned`.
 - `grants.workflows`: `POST /api/datasources/:id/sync`, `/api/providertypes/:id/schemasync`,
+  `/api/infras/:id/providersync`,
   `/api/scopes/:id/calcdiff`, `/api/scopes/:id/calcimport`, `/api/scopes/:id/doimport`, and `/api/jobs/:id/cancel`.
 - `grants.write`: every other mutating request, including `DELETE /api/jobs/:id` and token revocation. Workflows
   scheduled as a side effect of a write, such as the schema sync after a provider type create, need only this grant.
@@ -243,7 +246,8 @@ Team create payloads accept `allow_create_infra` (defaults to `false`); list and
 Team PATCH accepts `allow_create_infra`, including `false`; omission preserves the current value.
 New LDAP-synchronized teams also default to `false`. Only superusers can create, update, or delete teams.
 Team membership writes use `{"users": [1, 2]}`.
-Delete returns `409 Conflict` if the team deletion would delete a data source used by a block template.
+Delete returns `409 deletion_blocked` while a team owns any infrastructure or its data sources are referenced by
+block templates or provider sync. The delete preview lists the blocking infrastructure and templates.
 
 ```
 GET    /api/teams                              # list all teams
@@ -362,8 +366,8 @@ Provider detail responses return recursively secret-redacted `effective_values` 
 fields. A wholly secret inherited value needs only its secret entry. Ordinary local values and undefined secrets have
 no metadata entry. Nested paths use JSON Pointer escaping and array indices; ordinary children of an inherited
 top-level object inherit its origin without duplicate entries.
-Update patches only `values`. Omitted local secrets are preserved, supplied secrets are replaced, and explicit `null`
-clears the local secret. Clearing an override can therefore expose a provider-type default again.
+Update patches `values` and `managed_by_sync`. Omitted local secrets are preserved, supplied secrets are replaced, and
+explicit `null` clears the local secret. Clearing an override can therefore expose a provider-type default again.
 A provider cannot be deleted while it is recorded in the IaC state of a scope (a resource of that scope still uses
 it): its delete preview lists such scopes under `preventing_deletion` and `DELETE` returns `409`
 (`deletion_blocked`). Destroy the resources by applying the scope without the blocks using the provider first.
@@ -378,6 +382,51 @@ PATCH  /api/providers/:id                      # update provider
 GET    /api/providers/:id/delete-preview       # preview deletion impact
 DELETE /api/providers/:id                      # delete provider
 ```
+
+### Provider sync
+
+Infra owners use one endpoint to read the shared source and rules, edit them, or enqueue a job.
+
+```text
+GET    /api/infras/:id/providersync
+PATCH  /api/infras/:id/providersync
+POST   /api/infras/:id/providersync
+```
+
+GET returns `data_source`, `rules`, and `locked_by_job`. Rule entries include a `provider_type` link.
+PATCH accepts a `data_source` ID, rule patches in `upsert_rules`, and provider type IDs in `remove_rules`.
+Send just the rules and fields to change. A supplied `fields` array replaces that rule's bindings.
+New rules default to disabled. The source must belong to the infra's owner team.
+
+```json
+{
+  "data_source": 42,
+  "upsert_rules": [{
+    "provider_type": 17,
+    "enabled": true,
+    "path": "devices.json",
+    "name_path": "/name",
+    "fields": [{"field_name": "host", "path": "/address"}]
+  }]
+}
+```
+
+The file contains a JSON array of records. A rule reads names and field values through JSON Pointers.
+Provider types need a stored schema. Each required property needs a binding or a valid provider-type
+default. A source change requires detaching any managed providers in the infra. A rule's file can be
+changed or the rule removed once its type has no managed providers. Send `data_source: null` after
+removing all rules, or include their removal in the same PATCH.
+
+POST accepts an optional `provider_type_ids` list. Omitting it selects all enabled rules. Use the job
+response to follow the sync. Results in `output.provider_types` include counts, conflicts, retained
+providers and their blockers, and per-type errors. A failed file leaves its type untouched.
+Each successful type reconciles by provider name. It skips collisions with manual providers and other
+types. It deletes missing managed providers only when they have no block, scope default, or saved
+state reference. An empty array is a valid inventory.
+
+Provider responses expose `managed_by_sync`. Owners can set it in either direction through provider PATCH.
+Setting it to true requires a rule for that type. Sync replaces a managed provider's local values from
+the file. Saving rule configuration and running sync are separate requests.
 
 
 ## Block Templates

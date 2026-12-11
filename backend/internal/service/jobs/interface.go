@@ -11,12 +11,17 @@ import (
 
 type JobUoW interface {
 	service.BaseUoW
+	InfraWorkLockUoW
 	JobRepo() repository.JobRepository
 	PermissionRepo() repository.PermissionRepository
 	DataSourceRepo() repository.DataSourceRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
-	InfraScopeRepo() repository.InfraScopeRepository
 	JobCanceller() jobrunner.JobCanceller
+}
+
+type InfraWorkLockUoW interface {
+	InfraRepo() repository.InfraRepository
+	InfraScopeRepo() repository.InfraScopeRepository
 }
 
 type withJobUoW func(context.Context, func(JobUoW) error) error

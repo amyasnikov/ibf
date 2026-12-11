@@ -57,6 +57,9 @@ All entity REST routes are protected by authentication middleware unless auth is
 
 - Providers: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any scope in that infra.
 
+- Provider sync: reading or changing configuration and starting a job require infra ownership. The source must belong
+  to the infra owner team. Inventory files follow the data source's file access permissions.
+
 - Block templates: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a member of any team granted access to any scope in that infra.
 
 - Blocks: list for an infra and get-by-id require the caller to be a superuser, a member of the infra owner team, or a

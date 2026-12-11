@@ -21,7 +21,7 @@ returns `409 entity_locked`, poll `extra.job_id` with `jobs.get`.
 Provider-type `default_values` contain shared configuration and require a usable synchronized schema. Defaults are
 validated as partial configuration. Top-level required fields are checked on each provider's effective configuration.
 Create providers with `provider_type`, a name, and a `values` object containing only explicit local configuration.
-Provider updates patch only `values`.
+Provider updates patch `values` and the optional `managed_by_sync` marker.
 
 Effective provider configuration is a **shallow** merge of type defaults followed by local values. Every supplied local
 value wins, including `null`, false, zero, empty strings, and empty containers. A local object or array replaces the
@@ -52,6 +52,17 @@ Metadata is exception-only and uses JSON Pointer paths, including escaped path s
 
 Presence of secret metadata means the secret is defined. Nested objects, arrays, dynamic properties, and
 wildcard overrides use the same path conventions.
+
+## Sync providers from an inventory file
+
+Use `infras.get_provider_sync` to read the shared source and rules. Use `infras.update_provider_sync` to select
+an owner-team data source and add or change a rule. Each rule selects a file containing a JSON array, a
+`name_path` JSON Pointer, and field bindings with `field_name` and `path`. Inherited defaults can supply required
+fields. Set `enabled: true` to include the rule in sync.
+
+Use `infras.sync_providers` to start the job and `jobs.get` to read its results. Supply `provider_type_ids` to
+select specific enabled rules. Sync can delete unused managed providers whose names are missing from the
+file. It reports name collisions and retains missing providers with block, scope default, or state references.
 
 ## Bind providers to blocks
 

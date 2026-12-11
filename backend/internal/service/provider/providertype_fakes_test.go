@@ -335,6 +335,7 @@ func (f fakeAuthorizer) RequireAnyConsumer(
 }
 
 type fakeInfraRepo struct {
+	repository.InfraRepository
 	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
 }
 
@@ -387,7 +388,7 @@ func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
 }
 
 func (f fakeInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
-	panic("LockForUpdate not implemented")
+	return nil
 }
 
 func (f fakeInfraRepo) ApplyDataSourceRefCountDelta(

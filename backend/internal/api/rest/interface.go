@@ -222,6 +222,12 @@ type providerService interface {
 	DeletePreview(ctx context.Context, caller user.User, id int64) (meta.DeletePreview, error)
 }
 
+type providerSyncService interface {
+	GetConfig(context.Context, user.User, int64) (providersvc.SyncConfig, error)
+	PatchConfig(context.Context, user.User, int64, providersvc.SyncConfigPatch) error
+	Schedule(context.Context, user.User, int64, providersvc.SyncRequest) (jobs.Job, error)
+}
+
 type providerTypeService interface {
 	List(
 		ctx context.Context,

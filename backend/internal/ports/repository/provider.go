@@ -36,9 +36,12 @@ type ProviderRepository interface {
 	Count(ctx context.Context, opts ...QueryOption) (int, error)
 	GetList(ctx context.Context, opts ...QueryOption) (PaginatedList[meta.WithMeta[provider.Provider]], error)
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.Provider], error)
+	LockForUpdate(ctx context.Context, id int64) error
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
 	Update(ctx context.Context, p provider.Provider, fields ...ProviderField) error
+	UpdateSyncValues(ctx context.Context, id int64, values map[string]any) (changed bool, err error)
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	GetSyncDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	Exist(
 		ctx context.Context,

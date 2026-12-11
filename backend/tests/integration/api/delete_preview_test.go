@@ -178,6 +178,27 @@ func (s *DeletePreviewAPISuite) TestDataSourceDeletePreviewShowsBlockersAndCasca
 	s.NotContains(encoded, `"via"`)
 }
 
+func (s *DeletePreviewAPISuite) TestTeamDeletionKeepsOwnedInfra() {
+	team := fmt.Sprintf("/api/teams/%d", s.ids.teamID)
+	infra := fmt.Sprintf("/api/infras/%d", s.ids.infraID)
+	preview, _ := s.fetchDeletePreview(team + "/delete-preview")
+	s.False(preview.CanDelete)
+	infras := s.requirePreviewEntity(preview.PreventingDeletion, meta.EntityTypeInfra)
+	s.Require().Equal([]meta.Link{{ID: s.ids.infraID, Name: "core"}}, infras.Items)
+
+	resp := s.http.delete(team)
+	defer resp.Body.Close()
+	s.Equal(http.StatusConflict, resp.StatusCode)
+
+	removed := s.http.delete(infra)
+	defer removed.Body.Close()
+	s.Require().Equal(http.StatusNoContent, removed.StatusCode)
+
+	resp = s.http.delete(team)
+	defer resp.Body.Close()
+	s.Equal(http.StatusNoContent, resp.StatusCode)
+}
+
 func (s *DeletePreviewAPISuite) TestProviderDeleteBlockedByScopeState() {
 	_, err := s.Pool.Exec(
 		s.Ctx,

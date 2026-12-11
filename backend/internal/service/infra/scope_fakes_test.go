@@ -352,6 +352,7 @@ func (f fakeScopeTeamRepo) GetTeamLinksByUserIDs(
 }
 
 type fakeScopeProviderRepo struct {
+	repository.ProviderRepository
 	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
 }
 

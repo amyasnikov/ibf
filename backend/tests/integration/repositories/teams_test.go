@@ -297,14 +297,15 @@ func (s *TeamRepositorySuite) TestGetDeletePreviewShowsBlockersAndCascades() {
 		preview, err := repo.GetDeletePreview(ctx, created.Obj.ID)
 		s.Require().NoError(err)
 
-		s.Equal(1, preview.PreventingDeletion.Total)
+		s.Equal(2, preview.PreventingDeletion.Total)
 		blockTemplates, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeBlockTemplate)
 		s.Require().True(ok)
 		s.Equal([]int64{blockTemplateID}, previewLinkIDs(blockTemplates))
 
-		infras, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeInfra)
+		infras, ok := previewEntity(preview.PreventingDeletion, meta.EntityTypeInfra)
 		s.Require().True(ok)
 		s.Equal([]int64{ownedInfraID}, previewLinkIDs(infras))
+		s.Equal(2, preview.CascadeDeleted.Total)
 		dataSources, ok := previewEntity(preview.CascadeDeleted, meta.EntityTypeDataSource)
 		s.Require().True(ok)
 		s.Equal([]int64{dataSourceID}, previewLinkIDs(dataSources))
