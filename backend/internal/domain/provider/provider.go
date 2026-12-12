@@ -8,10 +8,11 @@ import (
 )
 
 type Provider struct {
-	ID     int64
-	Name   string
-	Values map[string]any
-	Type   ProviderType
+	ID            int64
+	Name          string
+	Values        map[string]any
+	Type          ProviderType
+	ManagedBySync bool
 }
 
 func (p Provider) GetID() int64             { return p.ID }
@@ -41,13 +42,15 @@ func (p Provider) Snapshot() (any, error) {
 		return nil, err
 	}
 	return struct {
-		Name         string         `json:"name"`
-		ProviderType meta.Link      `json:"provider_type"`
-		Values       map[string]any `json:"values"`
+		Name          string         `json:"name"`
+		ProviderType  meta.Link      `json:"provider_type"`
+		Values        map[string]any `json:"values"`
+		ManagedBySync bool           `json:"managed_by_sync,omitempty"`
 	}{
-		Name:         p.Name,
-		ProviderType: p.Type.AsLink(),
-		Values:       values,
+		Name:          p.Name,
+		ProviderType:  p.Type.AsLink(),
+		Values:        values,
+		ManagedBySync: p.ManagedBySync,
 	}, nil
 }
 
@@ -56,13 +59,7 @@ func (p *Provider) Validate() error {
 		p.Values = map[string]any{}
 	}
 	errs := meta.NewEntityValidationError("Provider")
-	errs.AddError(meta.ValidateFieldLength("name", p.Name, 1, 255))
-	if p.Name != "" && !providerTypeNamePattern.MatchString(p.Name) {
-		errs.AddError(meta.NewFieldError(
-			"name",
-			"must start with a lowercase letter and contain only lowercase letters, digits, or hyphens",
-		))
-	}
+	errs.AddError(validateProviderName(p.Name))
 	if p.Type.ID == 0 {
 		errs.AddError(meta.NewFieldError("values", "provider type is not set"))
 	} else if len(p.Type.Schema.Provider) > 0 {
@@ -79,4 +76,17 @@ func (p *Provider) Validate() error {
 		}
 	}
 	return errs.Err()
+}
+
+func validateProviderName(name string) error {
+	if err := meta.ValidateFieldLength("name", name, 1, 255); err != nil {
+		return err
+	}
+	if !providerTypeNamePattern.MatchString(name) {
+		return meta.NewFieldError(
+			"name",
+			"must start with a lowercase letter and contain only lowercase letters, digits, or hyphens",
+		)
+	}
+	return nil
 }

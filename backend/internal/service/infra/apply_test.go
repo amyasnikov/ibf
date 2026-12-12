@@ -95,8 +95,8 @@ func TestApplyServiceCalcDiffSavesDiffAndUpdatesBlockStatuses(t *testing.T) {
 	output, err := svc.CalcDiff(ctx, scopeID, nil)
 
 	require.NoError(t, err)
-	assert.Equal(t, scopeID, clearedScope)
-	assert.Equal(t, applyTestJobID, clearedJobID)
+	assert.Zero(t, clearedScope)
+	assert.Zero(t, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
 	assert.Equal(t, []repository.InfraScopeField{
@@ -227,7 +227,7 @@ func TestApplyServiceDoImportPersistsPartialStateAndMapsResults(t *testing.T) {
 	}}, output)
 }
 
-func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
+func TestApplyServiceCalcDiffLeavesLockForWorkerOnAdapterError(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -264,7 +264,7 @@ func TestApplyServiceCalcDiffReleasesLockOnAdapterError(t *testing.T) {
 	_, err := svc.CalcDiff(ctx, scopeID, nil)
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, scopeID, clearedScope)
+	assert.Zero(t, clearedScope)
 }
 
 func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing.T) {
@@ -331,8 +331,8 @@ func TestApplyServiceApplyPlannedRefreshesDiffAndUpdatesBlockStatuses(t *testing
 	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.NoError(t, err)
-	assert.Equal(t, scopeID, clearedScope)
-	assert.Equal(t, applyTestJobID, clearedJobID)
+	assert.Zero(t, clearedScope)
+	assert.Zero(t, clearedJobID)
 	assert.Equal(t, domaininfra.InfraTypeTerraform, gotInfraType)
 	assert.JSONEq(t, `{"terraform_version":"1.0.0"}`, string(savedScope.State))
 	assert.Equal(t, []repository.InfraScopeField{
@@ -398,7 +398,7 @@ func TestApplyServiceApplyPlannedReconcilesAllBlockStatuses(t *testing.T) {
 	}
 }
 
-func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
+func TestApplyServiceApplyPlannedLeavesLockForWorkerOnAdapterError(t *testing.T) {
 	t.Parallel()
 
 	ctx := applyTestContext()
@@ -437,7 +437,7 @@ func TestApplyServiceApplyPlannedReleasesLockOnAdapterError(t *testing.T) {
 	err := svc.ApplyPlanned(ctx, scopeID, nil, []byte("digest"))
 
 	require.ErrorIs(t, err, adapterErr)
-	assert.Equal(t, scopeID, clearedScope)
+	assert.Zero(t, clearedScope)
 }
 
 func TestApplyServiceApplyPlannedReturnsPlanDigestMismatch(t *testing.T) {

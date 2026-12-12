@@ -109,6 +109,7 @@ func (c WebServerConfig) startServer(ctx context.Context, pool *pgxpool.Pool) er
 		SavedFilters:   c.addSavedFilters(routes, pool, authorizer),
 		Audit:          c.addAuditEntries(routes, pool, authorizer),
 		ProviderTypes:  c.addProviderTypes(routes, pool, riverClient, authorizer),
+		ProviderSync:   c.addProviderSync(routes, pool, riverClient, authorizer),
 		Providers:      c.addProviders(routes, pool, authorizer),
 		BlockTemplates: c.addBlockTemplates(routes, pool, authorizer),
 		Blocks:         c.addBlocks(routes, pool, authorizer),
@@ -301,6 +302,23 @@ func (c WebServerConfig) addInfras(
 ) *svcinfra.InfraService {
 	svc := c.buildInfraService(pool, authorizer)
 	rest.NewInfraController(svc).Register(r)
+	return svc
+}
+
+func (c WebServerConfig) addProviderSync(
+	r rest.ProtectedRoutes,
+	pool *pgxpool.Pool,
+	riverClient *river.Client[pgx.Tx],
+	authorizer *authz.Authorizer,
+) *svcprovider.SyncService {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
+		return db.NewPgUoW(conn)
+	})
+	withUoWTX := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
+		return db.NewPgUoWWithJobRunner(conn, riverClient)
+	})
+	svc := svcprovider.NewSyncService(withUoW, withUoWTX, authorizer)
+	rest.NewProviderSyncController(svc).Register(r)
 	return svc
 }
 

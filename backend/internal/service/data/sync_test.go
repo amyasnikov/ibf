@@ -150,22 +150,17 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	service := &GitSyncService{
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			callCount++
-			if callCount == 1 {
-				// First call: the sync transaction
-				uow.beginFunc = func(ctx context.Context) error { syncBeginCalls++; return nil }
-				uow.commitFunc = func(ctx context.Context) error { syncCommitCalls++; return nil }
-				uow.rollbackFunc = func(ctx context.Context) error { syncRollbackCalls++; return nil }
-				if err := uow.Begin(ctx); err != nil {
-					return err
-				}
-				if err := fn(uow); err != nil {
-					_ = uow.Rollback(ctx)
-					return err
-				}
-				return uow.Commit(ctx)
+			uow.beginFunc = func(ctx context.Context) error { syncBeginCalls++; return nil }
+			uow.commitFunc = func(ctx context.Context) error { syncCommitCalls++; return nil }
+			uow.rollbackFunc = func(ctx context.Context) error { syncRollbackCalls++; return nil }
+			if err := uow.Begin(ctx); err != nil {
+				return err
 			}
-			// Second call: the setSyncing cleanup
-			return fn(uow)
+			if err := fn(uow); err != nil {
+				_ = uow.Rollback(ctx)
+				return err
+			}
+			return uow.Commit(ctx)
 		},
 		tmpDir:    "tmp",
 		batchSize: 1,
@@ -178,7 +173,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	require.Equal(t, 1, syncBeginCalls)
 	require.Equal(t, 0, syncCommitCalls)
 	require.Equal(t, 1, syncRollbackCalls)
-	require.Equal(t, 2, callCount) // sync + setSyncing
+	require.Equal(t, 1, callCount) // the worker middleware releases the lock
 }
 
 func TestGitSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
@@ -370,62 +365,6 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
-}
-
-func TestGitSyncService_Sync_ClearsLockOnSuccess(t *testing.T) {
-	setTempWorkingDir(t)
-
-	var clearedEntityID, clearedJobID int64
-	dataSourceRepo := fakeDataSourceRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
-			return lockedDataSourceMeta(gitGenericDataSource(1, "", []string{"*.tf"})), nil
-		},
-		clearLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) (bool, error) {
-			clearedEntityID = entityID
-			clearedJobID = jobID
-			return true, nil
-		},
-	}
-
-	dataFileRepo := fakeDataFileRepo{
-		getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.DataFile], error) {
-			return nil, nil
-		},
-		bulkCreateFunc: func(ctx context.Context, datasourceId int64, datafiles []datasource.DataFile) error {
-			return nil
-		},
-		bulkDeleteFunc: func(ctx context.Context, ids []int64) error {
-			return nil
-		},
-	}
-
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
-	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
-
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), clearedEntityID)
-	assert.Equal(t, syncTestJobID, clearedJobID)
-}
-
-func TestGitSyncService_Sync_ClearsLockOnFailure(t *testing.T) {
-	expected := errors.New("get by id error")
-
-	var cleared bool
-	dataSourceRepo := fakeDataSourceRepo{
-		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
-			return meta.WithMeta[datasource.GenericDataSource]{}, expected
-		},
-		clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-			cleared = true
-			return true, nil
-		},
-	}
-
-	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
-	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
-
-	assert.ErrorIs(t, err, expected)
-	assert.True(t, cleared)
 }
 
 func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {

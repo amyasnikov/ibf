@@ -1606,6 +1606,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/infras/{id}/providersync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read provider sync configuration */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Infra ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.SyncConfig"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Schedule provider sync */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Infra ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Provider types to sync */
+            requestBody?: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.SyncRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.JobResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update provider sync configuration */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Infra ID */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Provider sync configuration changes */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.SyncConfigUpdate"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.MessageResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/infras/{id}/providertypes": {
         parameters: {
             query?: never;
@@ -4264,6 +4383,10 @@ export interface components {
             id?: number;
             name?: string;
         };
+        "github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding": {
+            field_name?: string;
+            path?: string;
+        };
         "github_com_amyasnikov_ibf_internal_domain_provider.ValueMeta": {
             secret?: boolean;
             source?: string;
@@ -4690,6 +4813,7 @@ export interface components {
             effective_values?: Record<string, never>;
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            managed_by_sync?: boolean;
             name?: string;
             provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             updated_at?: string;
@@ -4701,6 +4825,7 @@ export interface components {
             created_at?: string;
             id?: number;
             infra?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            managed_by_sync?: boolean;
             name?: string;
             provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
             updated_at?: string;
@@ -4760,7 +4885,34 @@ export interface components {
             version?: string;
         };
         "github_com_amyasnikov_ibf_internal_service_provider.ProviderUpdateRequest": {
+            managed_by_sync?: boolean;
             values?: Record<string, never>;
+        };
+        "github_com_amyasnikov_ibf_internal_service_provider.SyncConfig": {
+            data_source?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            locked_by_job?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+            rules?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.SyncRuleEntry"][];
+        };
+        "github_com_amyasnikov_ibf_internal_service_provider.SyncConfigUpdate": {
+            data_source?: number;
+            rules?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_provider.SyncRuleRequest"][];
+        };
+        "github_com_amyasnikov_ibf_internal_service_provider.SyncRequest": {
+            provider_type_ids?: number[];
+        };
+        "github_com_amyasnikov_ibf_internal_service_provider.SyncRuleEntry": {
+            enabled?: boolean;
+            fields?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding"][];
+            name_path?: string;
+            path?: string;
+            provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
+        };
+        "github_com_amyasnikov_ibf_internal_service_provider.SyncRuleRequest": {
+            enabled?: boolean;
+            fields?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding"][];
+            name_path?: string;
+            path?: string;
+            provider_type?: number;
         };
         "github_com_amyasnikov_ibf_internal_service_savedfilter.CreateRequest": {
             belongs_to_owner?: boolean;

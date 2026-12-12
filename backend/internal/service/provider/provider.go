@@ -11,6 +11,7 @@ import (
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	"github.com/amyasnikov/ibf/internal/service"
 	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
+	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
 type ProviderService struct {
@@ -152,32 +153,70 @@ func (s *ProviderService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-
-		p := item.Obj
-		changes := []repository.ProviderField{}
-		if request.Values != nil {
-			if err := p.UpdateValues(*request.Values); err != nil {
+		infraID := item.GetLink("Infra").ID
+		if request.ManagedBySync != nil {
+			// A running provider sync reads the managed flags before it locks individual providers.
+			infraLocker := joblock.InfraLocker(uow.InfraRepo())
+			if err := joblock.LockAvailable(ctx, infraLocker, uow.JobRepo(), infraID); err != nil {
 				return err
 			}
-			if !reflect.DeepEqual(p.Values, item.Obj.Values) {
-				changes = append(changes, repository.ProviderFieldValues)
-			}
 		}
-		if len(changes) == 0 {
-			return meta.NewEntityValErrorGeneral("Provider", "no changes to update")
+		if err := uow.ProviderRepo().LockForUpdate(ctx, id); err != nil {
+			return err
 		}
-		if err := p.Validate(); err != nil {
+		item, err = uow.ProviderRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		p, changes, err := updateProvider(item.Obj, request)
+		if err != nil {
 			return err
 		}
 		if err := uow.ProviderRepo().Update(ctx, p, changes...); err != nil {
 			return err
 		}
-		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, item.GetLink("Infra").ID)
+		recorder, err := serviceaudit.NewInfraRecorder(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
 		return recorder.Updated(ctx, item.Obj, p)
 	})
+}
+
+// updateProvider applies the request. Sync owns the values of a managed provider, so values can change only together
+// with or after clearing managed_by_sync.
+func updateProvider(current domainprovider.Provider, request ProviderUpdateRequest) (
+	domainprovider.Provider, []repository.ProviderField, error,
+) {
+	p := current
+	var changes []repository.ProviderField
+	if request.ManagedBySync != nil && *request.ManagedBySync != p.ManagedBySync {
+		if *request.ManagedBySync && p.Type.SyncRule == nil {
+			return p, nil, meta.NewEntityValErrorField("Provider", "managed_by_sync", "provider type has no sync rule")
+		}
+		p.ManagedBySync = *request.ManagedBySync
+		changes = append(changes, repository.ProviderFieldManagedBySync)
+	}
+	if request.Values != nil {
+		if p.ManagedBySync {
+			return p, nil, meta.NewEntityValErrorField("Provider", "values", "cannot change while managed by sync")
+		}
+		if err := p.UpdateValues(*request.Values); err != nil {
+			return p, nil, err
+		}
+		if !reflect.DeepEqual(p.Values, current.Values) {
+			changes = append(changes, repository.ProviderFieldValues)
+		}
+	}
+	if len(changes) == 0 {
+		return p, nil, meta.NewEntityValErrorGeneral("Provider", "no changes to update")
+	}
+	if request.Values != nil {
+		if err := p.Validate(); err != nil {
+			return p, nil, err
+		}
+	}
+	return p, changes, nil
 }
 
 func (s *ProviderService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -233,12 +272,13 @@ func mapProviders(items []meta.WithMeta[domainprovider.Provider]) []ProviderBrie
 
 func mapProviderBrief(item meta.WithMeta[domainprovider.Provider]) ProviderBrief {
 	return ProviderBrief{
-		ID:           item.Obj.ID,
-		Infra:        item.GetLink("Infra"),
-		ProviderType: item.Obj.Type.AsLink(),
-		Name:         item.Obj.Name,
-		CreatedAt:    item.CreatedAt,
-		UpdatedAt:    item.UpdatedAt,
+		ID:            item.Obj.ID,
+		Infra:         item.GetLink("Infra"),
+		ProviderType:  item.Obj.Type.AsLink(),
+		Name:          item.Obj.Name,
+		ManagedBySync: item.Obj.ManagedBySync,
+		CreatedAt:     item.CreatedAt,
+		UpdatedAt:     item.UpdatedAt,
 	}
 }
 

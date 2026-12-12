@@ -3,11 +3,13 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/amyasnikov/ibf/internal/domain/job"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
@@ -93,10 +95,10 @@ func (r *RiverRunner) RunJob(
 	}, nil
 }
 
-func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
+func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) (bool, error) {
 	tx, err := r.txProvider.CurrentTx()
 	if err != nil {
-		return err
+		return false, err
 	}
 	var riverJobID int64
 	var status job.JobStatus
@@ -105,14 +107,18 @@ func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
 		"SELECT river_job_id, status FROM jobs WHERE id = $1 FOR UPDATE",
 		jobID,
 	).Scan(&riverJobID, &status); err != nil {
-		return err
+		return false, err
 	}
 	if status != job.JobStatusPending && status != job.JobStatusRunning {
-		return meta.NewConflictError("job is no longer pending or running")
+		return false, meta.NewConflictError("job is no longer pending or running")
 	}
-	_, err = r.client.JobCancel(ctx, riverJobID)
-	if err != nil {
-		return err
+	riverJob, err := r.client.JobCancelTx(ctx, tx, riverJobID)
+	// River removes finalized jobs after a retention period; such a job has no worker left to wait for.
+	if err != nil && !errors.Is(err, river.ErrNotFound) {
+		return false, err
+	}
+	if err == nil && riverJob.State == rivertype.JobStateRunning {
+		return true, nil
 	}
 	_, err = tx.Exec(
 		ctx,
@@ -120,5 +126,5 @@ func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) error {
 		jobID,
 		job.JobStatusCancelled,
 	)
-	return err
+	return false, err
 }

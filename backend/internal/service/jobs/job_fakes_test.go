@@ -73,6 +73,7 @@ func (f fakeJobRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeJobUoW struct {
+	infraRepo        repository.InfraRepository
 	jobRepo          repository.JobRepository
 	permissionRepo   repository.PermissionRepository
 	dataSourceRepo   repository.DataSourceRepository
@@ -83,6 +84,8 @@ type fakeJobUoW struct {
 	commitFunc       func(ctx context.Context) error
 	rollbackFunc     func(ctx context.Context) error
 }
+
+func (u fakeJobUoW) InfraRepo() repository.InfraRepository { return u.infraRepo }
 
 func (u fakeJobUoW) Begin(ctx context.Context) error {
 	if u.beginFunc != nil {
@@ -130,7 +133,8 @@ func (u fakeJobUoW) JobCanceller() jobrunner.JobCanceller {
 }
 
 type fakeJobCanceller struct {
-	cancelFunc func(ctx context.Context, id int64) error
+	cancelFunc  func(ctx context.Context, id int64) error
+	awaitWorker bool
 }
 
 type fakeJobPermissionRepo struct {
@@ -164,6 +168,15 @@ func (f fakeProviderTypeRepo) ClearLockedByJobID(ctx context.Context, id, jobID 
 	return f.clearFunc(ctx, id, jobID)
 }
 
+type fakeInfraRepo struct {
+	repository.InfraRepository
+	clearFunc func(ctx context.Context, id, jobID int64) (bool, error)
+}
+
+func (f fakeInfraRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	return f.clearFunc(ctx, id, jobID)
+}
+
 type fakeInfraScopeRepo struct {
 	repository.InfraScopeRepository
 	clearFunc func(ctx context.Context, id, jobID int64) (bool, error)
@@ -173,9 +186,9 @@ func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID in
 	return f.clearFunc(ctx, id, jobID)
 }
 
-func (f fakeJobCanceller) CancelJob(ctx context.Context, id int64) error {
+func (f fakeJobCanceller) CancelJob(ctx context.Context, id int64) (bool, error) {
 	if f.cancelFunc != nil {
-		return f.cancelFunc(ctx, id)
+		return f.awaitWorker, f.cancelFunc(ctx, id)
 	}
 	panic("CancelJob not implemented")
 }

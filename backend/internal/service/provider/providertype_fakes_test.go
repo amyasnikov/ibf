@@ -335,6 +335,7 @@ func (f fakeAuthorizer) RequireAnyConsumer(
 }
 
 type fakeInfraRepo struct {
+	repository.InfraRepository
 	getByIDFunc func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error)
 }
 

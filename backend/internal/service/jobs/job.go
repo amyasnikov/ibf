@@ -103,17 +103,12 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 		if item.Status != domainjob.JobStatusPending && item.Status != domainjob.JobStatusRunning {
 			return meta.NewConflictError("job is not pending or running")
 		}
-		releaseTarget, err := entityReleaser(item)
-		if err != nil {
+		// A running worker finishes the job and releases its lock when it returns.
+		awaitWorker, err := uow.JobCanceller().CancelJob(ctx, item.ID)
+		if err != nil || awaitWorker {
 			return err
 		}
-		if err := uow.JobCanceller().CancelJob(ctx, item.ID); err != nil {
-			return err
-		}
-		if err := releaseTarget(ctx, uow); err != nil {
-			return err
-		}
-		return nil
+		return ReleaseJobLock(ctx, uow, item)
 	})
 }
 

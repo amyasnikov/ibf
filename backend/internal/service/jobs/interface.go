@@ -11,12 +11,18 @@ import (
 
 type JobUoW interface {
 	service.BaseUoW
+	JobLockUoW
 	JobRepo() repository.JobRepository
 	PermissionRepo() repository.PermissionRepository
+	JobCanceller() jobrunner.JobCanceller
+}
+
+// JobLockUoW gives access to every entity a job can lock.
+type JobLockUoW interface {
 	DataSourceRepo() repository.DataSourceRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
+	InfraRepo() repository.InfraRepository
 	InfraScopeRepo() repository.InfraScopeRepository
-	JobCanceller() jobrunner.JobCanceller
 }
 
 type withJobUoW func(context.Context, func(JobUoW) error) error

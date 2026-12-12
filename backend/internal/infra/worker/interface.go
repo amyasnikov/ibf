@@ -3,9 +3,12 @@ package worker
 import (
 	"context"
 
+	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
 	portslogger "github.com/amyasnikov/ibf/internal/ports/logger"
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	svcinfra "github.com/amyasnikov/ibf/internal/service/infra"
+	"github.com/amyasnikov/ibf/internal/service/jobs"
+	svcprovider "github.com/amyasnikov/ibf/internal/service/provider"
 )
 
 type syncService interface {
@@ -13,11 +16,11 @@ type syncService interface {
 }
 
 type providerTypeSchemaSyncService interface {
-	SyncProviderTypeSchema(
-		ctx context.Context,
-		logger portslogger.Logger,
-		providerTypeID int64,
-	) error
+	SyncProviderTypeSchema(ctx context.Context, providerTypeID int64) error
+}
+
+type providerSyncService interface {
+	Run(context.Context, *domainjob.JobKeeper, svcprovider.SyncArgs) error
 }
 
 type scopeApplyService interface {
@@ -39,6 +42,7 @@ type baseUoW interface {
 
 type JobUoW interface {
 	baseUoW
+	jobs.JobLockUoW
 	JobRepo() repository.JobRepository
 }
 

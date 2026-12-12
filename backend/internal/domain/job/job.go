@@ -23,6 +23,7 @@ type Workflow string
 const (
 	WorkflowDSSync                 Workflow = "datasource_sync"
 	WorkflowProviderTypeSchemaSync Workflow = "provider_type_schema_sync"
+	WorkflowProviderSync           Workflow = "provider_sync"
 	WorkflowCalcDiff               Workflow = "calc_diff"
 	WorkflowApplyPlanned           Workflow = "apply_planned"
 	WorkflowCalcImport             Workflow = "calc_import"

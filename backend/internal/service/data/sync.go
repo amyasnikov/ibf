@@ -39,7 +39,7 @@ func (s *GitSyncService) Sync(
 	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	syncErr := s.withUoWTX(ctx, func(db DataFileUoW) error {
+	return s.withUoWTX(ctx, func(db DataFileUoW) error {
 		dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
 		if err != nil {
 			return err
@@ -52,17 +52,6 @@ func (s *GitSyncService) Sync(
 			return err
 		}
 		return s.sync(ctx, logger, datasourceId, db)
-	})
-	if err := s.releaseLock(ctx, datasourceId, jobID); err != nil {
-		logger.LogError("failed to release data source lock", "error", err)
-	}
-	return syncErr
-}
-
-func (s *GitSyncService) releaseLock(ctx context.Context, datasourceID, jobID int64) error {
-	return s.withUoWTX(ctx, func(db DataFileUoW) error {
-		_, err := db.DataSourceRepo().ClearLockedByJobID(ctx, datasourceID, jobID)
-		return err
 	})
 }
 

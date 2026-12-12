@@ -7,7 +7,6 @@ import (
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
 	portsiac "github.com/amyasnikov/ibf/internal/ports/iac"
-	portslogger "github.com/amyasnikov/ibf/internal/ports/logger"
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
@@ -27,16 +26,12 @@ func NewProviderTypeSchemaSyncService(
 	}
 }
 
-func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
-	ctx context.Context,
-	logger portslogger.Logger,
-	providerTypeID int64,
-) error {
+func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(ctx context.Context, providerTypeID int64) error {
 	jobID := domainjob.JobIDFromContext(ctx)
 	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	syncErr := s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
+	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
 		item, err := uow.ProviderTypeRepo().GetByID(ctx, providerTypeID)
 		if err != nil {
 			return err
@@ -66,19 +61,5 @@ func (s *ProviderTypeSchemaSyncService) SyncProviderTypeSchema(
 			return err
 		}
 		return nil
-	})
-	if err := s.releaseLock(ctx, providerTypeID, jobID); err != nil {
-		logger.LogError("failed to release provider type lock", "error", err)
-	}
-	return syncErr
-}
-
-func (s *ProviderTypeSchemaSyncService) releaseLock(
-	ctx context.Context,
-	providerTypeID, jobID int64,
-) error {
-	return s.withUoWTX(ctx, func(uow ProviderTypeUoW) error {
-		_, err := uow.ProviderTypeRepo().ClearLockedByJobID(ctx, providerTypeID, jobID)
-		return err
 	})
 }

@@ -11,6 +11,7 @@ import (
 )
 
 type fakeProviderRepo struct {
+	repository.ProviderRepository
 	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
 	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.Provider], error)
 	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
@@ -20,6 +21,8 @@ type fakeProviderRepo struct {
 	deleteFunc           func(ctx context.Context, id int64) error
 	existFunc            func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 }
+
+func (f fakeProviderRepo) LockForUpdate(context.Context, int64) error { return nil }
 
 func (f fakeProviderRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	if f.countFunc != nil {
@@ -113,6 +116,8 @@ type fakeProviderUoW struct {
 func (fakeProviderUoW) InfraRepo() repository.InfraRepository { return fakeInfraRepo{} }
 
 func (fakeProviderUoW) AuditRepo() repository.AuditRepository { return fakeAuditRepo{} }
+
+func (fakeProviderUoW) JobRepo() repository.JobRepository { return nil }
 
 func (u fakeProviderUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeProviderUoW) Commit(ctx context.Context) error   { return nil }

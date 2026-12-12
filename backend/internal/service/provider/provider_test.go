@@ -487,3 +487,34 @@ func TestProviderServiceCreateDefaultsSatisfyRequiredValues(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, map[string]any{}, created.Values)
 }
+
+func TestUpdateProviderKeepsSyncOwnedValues(t *testing.T) {
+	t.Parallel()
+
+	managed := domainprovider.Provider{
+		ID: 1, Name: "switch", ManagedBySync: true, Values: map[string]any{"host": "a"},
+		Type: domainprovider.ProviderType{ID: 2, SyncRule: &domainprovider.SyncRule{}},
+	}
+	values := map[string]any{"host": "b"}
+	no, yes := false, true
+
+	_, _, err := updateProvider(managed, ProviderUpdateRequest{Values: &values})
+	assert.ErrorContains(t, err, "cannot change while managed by sync")
+
+	p, changes, err := updateProvider(managed, ProviderUpdateRequest{Values: &values, ManagedBySync: &no})
+	assert.NoError(t, err)
+	assert.False(t, p.ManagedBySync)
+	assert.Equal(t, "b", p.Values["host"])
+	assert.Equal(t, []repository.ProviderField{
+		repository.ProviderFieldManagedBySync, repository.ProviderFieldValues,
+	}, changes)
+
+	manual := managed
+	manual.ManagedBySync = false
+	_, _, err = updateProvider(manual, ProviderUpdateRequest{Values: &values, ManagedBySync: &yes})
+	assert.ErrorContains(t, err, "cannot change while managed by sync")
+
+	manual.Type.SyncRule = nil
+	_, _, err = updateProvider(manual, ProviderUpdateRequest{ManagedBySync: &yes})
+	assert.ErrorContains(t, err, "no sync rule")
+}
