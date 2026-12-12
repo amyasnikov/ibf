@@ -47,3 +47,29 @@ func TestSyncRuleCopiesNestedValuesAndDistinguishesNullFromMissing(t *testing.T)
 	_, err = rule.RecordValues(record)
 	require.ErrorContains(t, err, "/address/ip")
 }
+
+func TestSyncRuleStructureIsValidatedWithoutSchema(t *testing.T) {
+	t.Parallel()
+	rule := SyncRule{Path: "devices.json", NamePath: "/name", Fields: []FieldBinding{{FieldName: "gone", Path: "/ip"}}}
+	require.NoError(t, rule.Validate(), "a disabled rule keeps validating after its property leaves the schema")
+	pt := ProviderType{Schema: ProviderSchema{Provider: json.RawMessage(`{"type":"object","properties":{}}`)}}
+	require.ErrorContains(t, pt.ValidateSyncRule(rule), "unknown provider property")
+	require.ErrorContains(t, ProviderType{}.ValidateSyncRule(rule), "schema is not synchronized")
+
+	for _, invalid := range []SyncRule{
+		{Path: "../devices.json", NamePath: "/name"},
+		{Path: "devices.json", NamePath: ""},
+		{Path: "devices.json", NamePath: "/name", Fields: []FieldBinding{{Path: "/ip"}}},
+		{Path: "devices.json", NamePath: "/name", Fields: []FieldBinding{{FieldName: "host", Path: "ip"}}},
+	} {
+		require.Error(t, invalid.Validate(), "%+v", invalid)
+	}
+}
+
+func TestSyncRuleUnescapesPointerTokensInOrder(t *testing.T) {
+	t.Parallel()
+	rule := SyncRule{NamePath: "/a~01b"}
+	name, err := rule.RecordName(map[string]any{"a~1b": "switch", "a/b": "wrong"})
+	require.NoError(t, err)
+	require.Equal(t, "switch", name)
+}

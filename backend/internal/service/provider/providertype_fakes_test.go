@@ -388,7 +388,7 @@ func (f fakeInfraRepo) Delete(ctx context.Context, id int64) error {
 }
 
 func (f fakeInfraRepo) LockForUpdate(ctx context.Context, id int64) error {
-	return nil
+	panic("LockForUpdate not implemented")
 }
 
 func (f fakeInfraRepo) ApplyDataSourceRefCountDelta(

@@ -185,6 +185,14 @@ func (r *ProviderRepository) UpdateSyncValues(ctx context.Context, id int64, val
 	return tag.RowsAffected() != 0, err
 }
 
+func (r *ProviderRepository) ClearManagedBySync(ctx context.Context, providerTypeID int64) error {
+	_, err := r.db.getExec().Exec(ctx, `
+		UPDATE providers SET managed_by_sync = FALSE, updated_at = DEFAULT
+		WHERE provider_type_id = $1 AND managed_by_sync`, providerTypeID,
+	)
+	return err
+}
+
 func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	return r.getDeletePreview(ctx, id, false)
 }

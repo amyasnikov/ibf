@@ -170,7 +170,7 @@ func (c *catalog) addProviderSyncOperations(s *provider.SyncService) {
 	const route = "/infras/{id}/providersync"
 	c.add("infras.get_provider_sync", http.MethodGet, route, callerByID(s.GetConfig), "providers", "inventory")
 	c.add("infras.update_provider_sync", http.MethodPatch, route,
-		audited(update("provider sync configuration updated", s.PatchConfig)), "providers", "inventory")
+		audited(update("provider sync configuration updated", s.UpdateConfig)), "providers", "inventory")
 	c.addWithGrant(user.GrantWorkflows, "infras.sync_providers", http.MethodPost, route,
 		audited(withIDAndBody(s.Schedule)), "providers", "inventory")
 }

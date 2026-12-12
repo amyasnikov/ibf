@@ -207,9 +207,6 @@ func (s *InfraScopeService) Delete(ctx context.Context, caller user.User, id int
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), item.Obj.Infra.ID); err != nil {
-			return err
-		}
 		if err := joblock.RejectInfraScopeLocked(ctx, uow.InfraScopeRepo(), uow.JobRepo(), id); err != nil {
 			return err
 		}
@@ -422,13 +419,14 @@ func (s *InfraScopeService) ScheduleDoImport(
 	return res, e
 }
 
+// scheduleScopeJob locks the parent infra row before the scope, which serializes it with provider sync scheduling.
 func scheduleScopeJob(
 	ctx context.Context,
 	uow InfraScopeUoW,
 	infraID int64,
 	input joblock.ScheduleInput,
 ) (domainjob.Job, error) {
-	if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), infraID); err != nil {
+	if err := joblock.LockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), infraID); err != nil {
 		return domainjob.Job{}, err
 	}
 	return joblock.Schedule(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), uow.JobRepo(), uow.JobRunner(), input)

@@ -40,6 +40,7 @@ type ProviderRepository interface {
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
 	Update(ctx context.Context, p provider.Provider, fields ...ProviderField) error
 	UpdateSyncValues(ctx context.Context, id int64, values map[string]any) (changed bool, err error)
+	ClearManagedBySync(ctx context.Context, providerTypeID int64) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	GetSyncDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error

@@ -165,20 +165,60 @@ func (r *TeamRepository) GetDeletePreview(ctx context.Context, id int64) (meta.D
 	); err != nil {
 		return meta.DeletePreviewImpact{}, err
 	}
-	if err := appendDeletePreviewEntity(
-		ctx, r.db, &preventingDeletion, meta.EntityTypeInfra,
-		`SELECT i.id, i.name FROM infras i
-		 WHERE i.team_id = $1 OR i.provider_sync_data_source_id IN (SELECT id FROM data_sources WHERE team_id = $1)
-		 ORDER BY i.name, i.id`, id,
-	); err != nil {
-		return meta.DeletePreviewImpact{}, err
-	}
 
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	queries := []struct {
 		entity meta.EntityType
 		query  string
 	}{
+		{
+			entity: meta.EntityTypeInfra,
+			query: `SELECT id, name
+			 FROM infras
+			 WHERE team_id = $1
+			 ORDER BY name, id`,
+		},
+		{
+			entity: meta.EntityTypeInfraScope,
+			query: `SELECT it.id, it.name
+			 FROM infra_scopes it
+			 INNER JOIN infras i ON i.id = it.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY it.name, it.id`,
+		},
+		{
+			entity: meta.EntityTypeProviderType,
+			query: `SELECT pt.id, pt.name
+			 FROM provider_types pt
+			 INNER JOIN infras i ON i.id = pt.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY pt.name, pt.id`,
+		},
+		{
+			entity: meta.EntityTypeProvider,
+			query: `SELECT p.id, p.name
+			 FROM providers p
+			 INNER JOIN infras i ON i.id = p.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY p.name, p.id`,
+		},
+		{
+			entity: meta.EntityTypeBlockTemplate,
+			query: `SELECT bt.id, bt.name
+			 FROM block_templates bt
+			 INNER JOIN infras i ON i.id = bt.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY bt.name, bt.id`,
+		},
+		{
+			entity: meta.EntityTypeBlock,
+			query: `SELECT b.id, b.name
+			 FROM blocks b
+			 INNER JOIN infra_scopes it ON it.id = b.scope_id
+			 INNER JOIN infras i ON i.id = it.infra_id
+			 WHERE i.team_id = $1
+			 ORDER BY b.name, b.id`,
+		},
 		{
 			entity: meta.EntityTypeDataSource,
 			query: `SELECT id, name

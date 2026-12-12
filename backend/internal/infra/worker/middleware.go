@@ -21,6 +21,9 @@ type contextKey string
 
 const keeperContextKey contextKey = "keeper"
 
+// finishTimeout bounds recording the job result after its context is done, for example after cancellation.
+const finishTimeout = 10 * time.Second
+
 // Wraps job execution with Job DB object. Inserts job keeper into context.
 type JobKeepMiddleware struct {
 	river.MiddlewareDefaults
@@ -58,62 +61,15 @@ func (m *JobKeepMiddleware) work(
 ) error {
 	jobID := m.extractJobID(job)
 	dbJob, err := m.startJob(ctx, jobID)
+	if jobID == 0 {
+		return err
+	}
 	keeper := &jobs.JobKeeper{}
-	if jobs.Workflow(job.Kind).HoldsInfraWorkLock() && jobID != 0 {
-		if err == nil {
-			workCtx := context.WithValue(ctx, keeperContextKey, keeper)
-			err = doInner(jobs.ContextWithJobID(workCtx, dbJob.ID))
-		}
-		return m.finishInfraWork(ctx, jobID, keeper, err)
+	if err == nil {
+		workCtx := context.WithValue(ctx, keeperContextKey, keeper)
+		err = doInner(jobs.ContextWithJobID(workCtx, dbJob.ID))
 	}
-	if err != nil {
-		return err
-	}
-	ctx = context.WithValue(ctx, keeperContextKey, keeper)
-	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
-	return m.finishJob(ctx, dbJob.ID, keeper, doInner(ctx))
-}
-
-func (m *JobKeepMiddleware) finishInfraWork(
-	ctx context.Context,
-	jobID int64,
-	keeper *jobs.JobKeeper,
-	jobErr error,
-) error {
-	cancelled := errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) ||
-		errors.Is(jobErr, river.ErrJobCancelledRemotely)
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	err := m.withUoWTX(cleanupCtx, func(db JobUoW) error {
-		jb, err := db.JobRepo().GetByID(cleanupCtx, jobID)
-		if err != nil {
-			return err
-		}
-		cancelled = cancelled || jb.Status == jobs.JobStatusCancelled
-		if !jb.Terminated() {
-			switch {
-			case cancelled:
-				jb.Logs = append(jb.Logs, keeper.Logs()...)
-				jb.Cancel()
-				err = m.persistFinishedJob(cleanupCtx, db, jb, keeper)
-			case jobErr != nil:
-				err = m.failJob(cleanupCtx, db, jb, keeper, jobErr)
-			default:
-				err = m.completeJob(cleanupCtx, db, jb, keeper)
-			}
-			if err != nil {
-				return err
-			}
-		}
-		return servicejobs.ReleaseInfraWorkLock(cleanupCtx, db, jb)
-	})
-	if err != nil {
-		return err
-	}
-	if cancelled {
-		return river.ErrJobCancelledRemotely
-	}
-	return jobErr
+	return m.finishJob(ctx, jobID, keeper, err)
 }
 
 func (m *JobKeepMiddleware) startJob(ctx context.Context, jobID int64) (dbJob jobs.Job, err error) {
@@ -124,31 +80,57 @@ func (m *JobKeepMiddleware) startJob(ctx context.Context, jobID int64) (dbJob jo
 	return dbJob, err
 }
 
+// finishJob records the job result and releases the job's entity lock in one transaction, so the lock is held for
+// as long as the job is active, including while a cancelled worker is still returning.
 func (m *JobKeepMiddleware) finishJob(
 	ctx context.Context,
 	jobID int64,
 	keeper *jobs.JobKeeper,
 	jobErr error,
 ) error {
-	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return river.ErrJobCancelledRemotely
-	}
-	if err := m.withUoWTX(ctx, func(db JobUoW) error {
-		dbJob, err := db.JobRepo().GetByID(ctx, jobID)
+	cancelled := errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) ||
+		errors.Is(jobErr, river.ErrJobCancelledRemotely)
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	if err := m.withUoWTX(finishCtx, func(db JobUoW) error {
+		dbJob, err := db.JobRepo().GetByID(finishCtx, jobID)
 		if err != nil {
 			return err
 		}
-		if dbJob.Status == jobs.JobStatusCancelled {
-			return river.ErrJobCancelledRemotely
+		cancelled = cancelled || dbJob.Status == jobs.JobStatusCancelled
+		if err := m.recordResult(finishCtx, db, dbJob, keeper, cancelled, jobErr); err != nil {
+			return err
 		}
-		if jobErr != nil {
-			return m.failJob(ctx, db, dbJob, keeper, jobErr)
-		}
-		return m.completeJob(ctx, db, dbJob, keeper)
+		return servicejobs.ReleaseJobLock(finishCtx, db, dbJob)
 	}); err != nil {
 		return err
 	}
+	if cancelled {
+		return river.ErrJobCancelledRemotely
+	}
 	return jobErr
+}
+
+func (m *JobKeepMiddleware) recordResult(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	keeper *jobs.JobKeeper,
+	cancelled bool,
+	jobErr error,
+) error {
+	switch {
+	case dbJob.Terminated():
+		return nil
+	case cancelled:
+		dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
+		dbJob.Cancel()
+		return m.persistFinishedJob(ctx, db, dbJob, keeper)
+	case jobErr != nil:
+		return m.failJob(ctx, db, dbJob, keeper, jobErr)
+	default:
+		return m.completeJob(ctx, db, dbJob, keeper)
+	}
 }
 
 func (m *JobKeepMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64) (jobs.Job, error) {

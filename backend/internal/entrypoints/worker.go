@@ -84,10 +84,10 @@ func (c WorkerConfig) buildWorkers(pool *pgxpool.Pool) *river.Workers {
 	river.AddWorker(workers, worker.NewCalcImportWorker(applyService))
 	river.AddWorker(workers, worker.NewDoImportWorker(applyService))
 	river.AddWorker(workers, c.buildProviderTypeSchemaSyncWorker(pool, adapterFactory.WithAdapter))
-	withProviderSyncUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
+	withProviderSyncUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.SyncRunUoW {
 		return db.NewPgUoW(conn)
 	})
-	river.AddWorker(workers, worker.NewProviderSyncWorker(svcprovider.NewSyncService(withProviderSyncUoW, nil)))
+	river.AddWorker(workers, worker.NewProviderSyncWorker(svcprovider.NewSyncRunService(withProviderSyncUoW)))
 	return workers
 }
 

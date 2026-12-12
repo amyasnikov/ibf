@@ -8,46 +8,37 @@ import (
 	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
-type lockReleaser func(context.Context, JobUoW) error
-
-func ReleaseInfraWorkLock(ctx context.Context, uow InfraWorkLockUoW, jb domainjob.Job) error {
-	var args struct {
-		InfraID int64 `json:"infra_id"`
-		ScopeID int64 `json:"scope_id"`
-	}
-	if err := jb.UnmarshalArgs(&args); err != nil {
-		return fmt.Errorf("unmarshal job arguments: %w", err)
-	}
-	if jb.Workflow == domainjob.WorkflowProviderSync {
-		_, err := uow.InfraRepo().ClearLockedByJobID(ctx, args.InfraID, jb.ID)
+// ReleaseJobLock clears the entity lock that the job holds. It does nothing when the job no longer holds the lock or
+// its workflow locks no entity.
+func ReleaseJobLock(ctx context.Context, uow JobLockUoW, jb domainjob.Job) error {
+	locker, entityID, err := jobLockTarget(uow, jb)
+	if err != nil || locker == nil {
 		return err
 	}
-	return joblock.Release(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), args.ScopeID, jb.ID)
+	return joblock.Release(ctx, locker, entityID, jb.ID)
 }
 
-func entityReleaser(job domainjob.Job) (lockReleaser, error) {
-	if job.Workflow.HoldsInfraWorkLock() {
-		return func(ctx context.Context, uow JobUoW) error {
-			return ReleaseInfraWorkLock(ctx, uow, job)
-		}, nil
-	}
+func jobLockTarget(uow JobLockUoW, jb domainjob.Job) (joblock.Locker, int64, error) {
 	var args struct {
 		DataSourceID   int64 `json:"data_source_id"`
 		ProviderTypeID int64 `json:"provider_type_id"`
+		InfraID        int64 `json:"infra_id"`
+		ScopeID        int64 `json:"scope_id"`
 	}
-	if err := job.UnmarshalArgs(&args); err != nil {
-		return nil, fmt.Errorf("unmarshal job arguments: %w", err)
+	if err := jb.UnmarshalArgs(&args); err != nil {
+		return nil, 0, fmt.Errorf("unmarshal job arguments: %w", err)
 	}
-	switch job.Workflow {
+	switch jb.Workflow {
 	case domainjob.WorkflowDSSync:
-		return func(ctx context.Context, uow JobUoW) error {
-			return joblock.Release(ctx, joblock.DataSourceLocker(uow.DataSourceRepo()), args.DataSourceID, job.ID)
-		}, nil
+		return joblock.DataSourceLocker(uow.DataSourceRepo()), args.DataSourceID, nil
 	case domainjob.WorkflowProviderTypeSchemaSync:
-		return func(ctx context.Context, uow JobUoW) error {
-			return joblock.Release(ctx, joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), args.ProviderTypeID, job.ID)
-		}, nil
+		return joblock.ProviderTypeLocker(uow.ProviderTypeRepo()), args.ProviderTypeID, nil
+	case domainjob.WorkflowProviderSync:
+		return joblock.InfraLocker(uow.InfraRepo()), args.InfraID, nil
+	case domainjob.WorkflowCalcDiff, domainjob.WorkflowApplyPlanned,
+		domainjob.WorkflowCalcImport, domainjob.WorkflowDoImport:
+		return joblock.InfraScopeLocker(uow.InfraScopeRepo()), args.ScopeID, nil
 	default:
-		return nil, fmt.Errorf("cannot cancel unknown job workflow: %s", job.Workflow)
+		return nil, 0, nil
 	}
 }

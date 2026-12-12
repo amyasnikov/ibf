@@ -190,30 +190,159 @@ func TestJobLogMiddlewareDoesNotOverwriteCancellationDuringWork(t *testing.T) {
 	}, repo.updates)
 }
 
-type fakeMiddlewareJobUoW struct {
-	jobRepo   repository.JobRepository
-	infraRepo repository.InfraRepository
-	scopeRepo repository.InfraScopeRepository
+func TestJobLogMiddlewareReleasesLockWhenFinishingJob(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		workflow  domainjob.Workflow
+		arguments string
+		released  []releasedLock
+	}{
+		{domainjob.WorkflowDSSync, `{"data_source_id":11}`, []releasedLock{{"data_source", 11, 55}}},
+		{domainjob.WorkflowProviderTypeSchemaSync, `{"provider_type_id":12}`, []releasedLock{{"provider_type", 12, 55}}},
+		{domainjob.WorkflowProviderSync, `{"infra_id":13}`, []releasedLock{{"infra", 13, 55}}},
+		{domainjob.WorkflowApplyPlanned, `{"scope_id":14}`, []releasedLock{{"scope", 14, 55}}},
+		{"sample", `{"message":"hello"}`, nil},
+	} {
+		t.Run(string(test.workflow), func(t *testing.T) {
+			t.Parallel()
+			repo := &fakeMiddlewareJobRepo{jb: domainjob.Job{
+				ID: 55, Workflow: test.workflow, Arguments: []byte(test.arguments), Status: domainjob.JobStatusPending,
+			}}
+			locks := &fakeMiddlewareLocks{}
+			m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+				return fn(fakeMiddlewareJobUoW{jobRepo: repo, locks: locks})
+			})
+
+			err := m.Work(
+				context.Background(),
+				&rivertype.JobRow{Kind: string(test.workflow), EncodedArgs: []byte(`{"job_id":55}`)},
+				func(context.Context) error {
+					assert.Empty(t, locks.released, "the lock must be held while the job runs")
+					return nil
+				},
+			)
+
+			assert.NoError(t, err)
+			assert.Equal(t, domainjob.JobStatusCompleted, repo.jb.Status)
+			assert.Equal(t, test.released, locks.released)
+		})
+	}
 }
 
-func (f fakeMiddlewareJobUoW) Begin(ctx context.Context) error       { return nil }
-func (f fakeMiddlewareJobUoW) Commit(ctx context.Context) error      { return nil }
-func (f fakeMiddlewareJobUoW) Rollback(ctx context.Context) error    { return nil }
-func (f fakeMiddlewareJobUoW) JobRepo() repository.JobRepository     { return f.jobRepo }
-func (f fakeMiddlewareJobUoW) InfraRepo() repository.InfraRepository { return f.infraRepo }
+func TestJobLogMiddlewareCancelsRunningJobAfterWorkerReturns(t *testing.T) {
+	t.Parallel()
+
+	repo := &fakeMiddlewareJobRepo{jb: domainjob.Job{
+		ID: 55, Workflow: domainjob.WorkflowProviderSync, Arguments: []byte(`{"infra_id":13}`),
+		Status: domainjob.JobStatusPending,
+	}}
+	locks := &fakeMiddlewareLocks{}
+	m := NewJobLogMiddleware(func(ctx context.Context, fn func(JobUoW) error) error {
+		return fn(fakeMiddlewareJobUoW{jobRepo: repo, locks: locks})
+	})
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+
+	err := m.Work(
+		ctx,
+		&rivertype.JobRow{Kind: string(domainjob.WorkflowProviderSync), EncodedArgs: []byte(`{"job_id":55}`)},
+		func(ctx context.Context) error {
+			cancel(river.ErrJobCancelledRemotely)
+			<-ctx.Done()
+			assert.Empty(t, locks.released, "a cancelled job keeps its lock until the worker returns")
+			return ctx.Err()
+		},
+	)
+
+	assert.ErrorIs(t, err, river.ErrJobCancelledRemotely)
+	assert.Equal(t, domainjob.JobStatusCancelled, repo.jb.Status)
+	assert.NotNil(t, repo.jb.FinishedAt)
+	assert.Equal(t, []releasedLock{{"infra", 13, 55}}, locks.released)
+}
+
+type releasedLock struct {
+	entity   string
+	entityID int64
+	jobID    int64
+}
+
+type fakeMiddlewareLocks struct {
+	released []releasedLock
+}
+
+func (f *fakeMiddlewareLocks) clear(entity string, entityID, jobID int64) (bool, error) {
+	f.released = append(f.released, releasedLock{entity: entity, entityID: entityID, jobID: jobID})
+	return true, nil
+}
+
+type fakeMiddlewareJobUoW struct {
+	jobRepo repository.JobRepository
+	locks   *fakeMiddlewareLocks
+}
+
+func (f fakeMiddlewareJobUoW) Begin(ctx context.Context) error    { return nil }
+func (f fakeMiddlewareJobUoW) Commit(ctx context.Context) error   { return nil }
+func (f fakeMiddlewareJobUoW) Rollback(ctx context.Context) error { return nil }
+func (f fakeMiddlewareJobUoW) JobRepo() repository.JobRepository  { return f.jobRepo }
+
+func (f fakeMiddlewareJobUoW) DataSourceRepo() repository.DataSourceRepository {
+	return fakeMiddlewareDataSourceRepo{locks: f.lockLog()}
+}
+
+func (f fakeMiddlewareJobUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
+	return fakeMiddlewareProviderTypeRepo{locks: f.lockLog()}
+}
+
+func (f fakeMiddlewareJobUoW) InfraRepo() repository.InfraRepository {
+	return fakeMiddlewareInfraRepo{locks: f.lockLog()}
+}
+
 func (f fakeMiddlewareJobUoW) InfraScopeRepo() repository.InfraScopeRepository {
-	if f.scopeRepo == nil {
-		return fakeMiddlewareScopeRepo{}
+	return fakeMiddlewareScopeRepo{locks: f.lockLog()}
+}
+
+func (f fakeMiddlewareJobUoW) lockLog() *fakeMiddlewareLocks {
+	if f.locks == nil {
+		return &fakeMiddlewareLocks{}
 	}
-	return f.scopeRepo
+	return f.locks
+}
+
+type fakeMiddlewareDataSourceRepo struct {
+	repository.DataSourceRepository
+	locks *fakeMiddlewareLocks
+}
+
+func (f fakeMiddlewareDataSourceRepo) ClearLockedByJobID(_ context.Context, id, jobID int64) (bool, error) {
+	return f.locks.clear("data_source", id, jobID)
+}
+
+type fakeMiddlewareProviderTypeRepo struct {
+	repository.ProviderTypeRepository
+	locks *fakeMiddlewareLocks
+}
+
+func (f fakeMiddlewareProviderTypeRepo) ClearLockedByJobID(_ context.Context, id, jobID int64) (bool, error) {
+	return f.locks.clear("provider_type", id, jobID)
+}
+
+type fakeMiddlewareInfraRepo struct {
+	repository.InfraRepository
+	locks *fakeMiddlewareLocks
+}
+
+func (f fakeMiddlewareInfraRepo) ClearLockedByJobID(_ context.Context, id, jobID int64) (bool, error) {
+	return f.locks.clear("infra", id, jobID)
 }
 
 type fakeMiddlewareScopeRepo struct {
 	repository.InfraScopeRepository
+	locks *fakeMiddlewareLocks
 }
 
-func (fakeMiddlewareScopeRepo) ClearLockedByJobID(context.Context, int64, int64) (bool, error) {
-	return true, nil
+func (f fakeMiddlewareScopeRepo) ClearLockedByJobID(_ context.Context, id, jobID int64) (bool, error) {
+	return f.locks.clear("scope", id, jobID)
 }
 
 type fakeMiddlewareJobRepo struct {

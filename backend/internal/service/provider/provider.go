@@ -155,7 +155,9 @@ func (s *ProviderService) Update(
 		}
 		infraID := item.GetLink("Infra").ID
 		if request.ManagedBySync != nil {
-			if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), infraID); err != nil {
+			// A running provider sync reads the managed flags before it locks individual providers.
+			infraLocker := joblock.InfraLocker(uow.InfraRepo())
+			if err := joblock.LockAvailable(ctx, infraLocker, uow.JobRepo(), infraID); err != nil {
 				return err
 			}
 		}
@@ -181,25 +183,30 @@ func (s *ProviderService) Update(
 	})
 }
 
+// updateProvider applies the request. Sync owns the values of a managed provider, so values can change only together
+// with or after clearing managed_by_sync.
 func updateProvider(current domainprovider.Provider, request ProviderUpdateRequest) (
 	domainprovider.Provider, []repository.ProviderField, error,
 ) {
 	p := current
 	var changes []repository.ProviderField
-	if request.Values != nil {
-		if err := p.UpdateValues(*request.Values); err != nil {
-			return p, nil, err
-		}
-		if !reflect.DeepEqual(p.Values, current.Values) {
-			changes = append(changes, repository.ProviderFieldValues)
-		}
-	}
 	if request.ManagedBySync != nil && *request.ManagedBySync != p.ManagedBySync {
 		if *request.ManagedBySync && p.Type.SyncRule == nil {
 			return p, nil, meta.NewEntityValErrorField("Provider", "managed_by_sync", "provider type has no sync rule")
 		}
 		p.ManagedBySync = *request.ManagedBySync
 		changes = append(changes, repository.ProviderFieldManagedBySync)
+	}
+	if request.Values != nil {
+		if p.ManagedBySync {
+			return p, nil, meta.NewEntityValErrorField("Provider", "values", "cannot change while managed by sync")
+		}
+		if err := p.UpdateValues(*request.Values); err != nil {
+			return p, nil, err
+		}
+		if !reflect.DeepEqual(p.Values, current.Values) {
+			changes = append(changes, repository.ProviderFieldValues)
+		}
 	}
 	if len(changes) == 0 {
 		return p, nil, meta.NewEntityValErrorGeneral("Provider", "no changes to update")

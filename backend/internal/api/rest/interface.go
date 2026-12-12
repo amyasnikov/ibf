@@ -224,7 +224,7 @@ type providerService interface {
 
 type providerSyncService interface {
 	GetConfig(context.Context, user.User, int64) (providersvc.SyncConfig, error)
-	PatchConfig(context.Context, user.User, int64, providersvc.SyncConfigPatch) error
+	UpdateConfig(context.Context, user.User, int64, providersvc.SyncConfigUpdate) error
 	Schedule(context.Context, user.User, int64, providersvc.SyncRequest) (jobs.Job, error)
 }
 

@@ -311,10 +311,13 @@ func (c WebServerConfig) addProviderSync(
 	riverClient *river.Client[pgx.Tx],
 	authorizer *authz.Authorizer,
 ) *svcprovider.SyncService {
-	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
+	withUoW := db.WithPgUoW(pool, false, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
+		return db.NewPgUoW(conn)
+	})
+	withUoWTX := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) svcprovider.SyncUoW {
 		return db.NewPgUoWWithJobRunner(conn, riverClient)
 	})
-	svc := svcprovider.NewSyncService(withUoW, authorizer)
+	svc := svcprovider.NewSyncService(withUoW, withUoWTX, authorizer)
 	rest.NewProviderSyncController(svc).Register(r)
 	return svc
 }

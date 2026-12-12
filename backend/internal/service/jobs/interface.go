@@ -11,15 +11,16 @@ import (
 
 type JobUoW interface {
 	service.BaseUoW
-	InfraWorkLockUoW
+	JobLockUoW
 	JobRepo() repository.JobRepository
 	PermissionRepo() repository.PermissionRepository
-	DataSourceRepo() repository.DataSourceRepository
-	ProviderTypeRepo() repository.ProviderTypeRepository
 	JobCanceller() jobrunner.JobCanceller
 }
 
-type InfraWorkLockUoW interface {
+// JobLockUoW gives access to every entity a job can lock.
+type JobLockUoW interface {
+	DataSourceRepo() repository.DataSourceRepository
+	ProviderTypeRepo() repository.ProviderTypeRepository
 	InfraRepo() repository.InfraRepository
 	InfraScopeRepo() repository.InfraScopeRepository
 }

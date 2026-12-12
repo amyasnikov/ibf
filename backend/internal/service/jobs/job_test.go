@@ -304,6 +304,15 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 			},
 		},
 		{
+			name:      "provider sync",
+			workflow:  domainjob.WorkflowProviderSync,
+			arguments: `{"infra_id":17}`,
+			entityID:  17,
+			setRepo: func(uow *fakeJobUoW, clear func(context.Context, int64, int64) (bool, error)) {
+				uow.infraRepo = fakeInfraRepo{clearFunc: clear}
+			},
+		},
+		{
 			name:      "scope calc diff",
 			workflow:  domainjob.WorkflowCalcDiff,
 			arguments: `{"scope_id":13}`,
@@ -378,6 +387,40 @@ func TestJobService_CancelReleasesWorkflowLock(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+}
+
+func TestJobService_CancelOfRunningJobLeavesLockToWorker(t *testing.T) {
+	t.Parallel()
+
+	item := domainjob.Job{
+		ID:         10,
+		Workflow:   domainjob.WorkflowApplyPlanned,
+		Status:     domainjob.JobStatusRunning,
+		Arguments:  []byte(`{"scope_id":14}`),
+		StartedBy:  meta.Link{ID: 5},
+		OwnerTeams: []int64{7},
+	}
+	cancelled := false
+	uow := fakeJobUoW{
+		jobRepo: fakeJobRepo{getByIDFunc: func(context.Context, int64) (domainjob.Job, error) { return item, nil }},
+		permissionRepo: fakeJobPermissionRepo{isUserInTeamsFunc: func(context.Context, int64, ...int64) (bool, error) {
+			return true, nil
+		}},
+		jobCanceller: fakeJobCanceller{awaitWorker: true, cancelFunc: func(context.Context, int64) error {
+			cancelled = true
+			return nil
+		}},
+		infraScopeRepo: fakeInfraScopeRepo{clearFunc: func(context.Context, int64, int64) (bool, error) {
+			t.Fatal("the worker releases the lock of a running job")
+			return false, nil
+		}},
+	}
+	svc := NewJobService(fakeWithJobUoW(uow, nil), fakeWithJobUoW(uow, nil), authz.NewAuthorizer(false))
+
+	err := svc.Cancel(context.Background(), user.User{ID: item.StartedBy.ID}, item.ID)
+
+	assert.NoError(t, err)
+	assert.True(t, cancelled)
 }
 
 func TestJobService_CancelRejectsUnauthorizedAndTerminalJobs(t *testing.T) {

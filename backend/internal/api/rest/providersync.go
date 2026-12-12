@@ -48,7 +48,7 @@ func (ctrl *ProviderSyncController) get(r gin.IRouter) {
 // @Accept json
 // @Produce json
 // @Param id path int true "Infra ID"
-// @Param request body provider.SyncConfigPatch true "Provider sync configuration patch"
+// @Param request body provider.SyncConfigUpdate true "Provider sync configuration changes"
 // @Success 200 {object} MessageResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
@@ -56,11 +56,11 @@ func (ctrl *ProviderSyncController) get(r gin.IRouter) {
 // @Router /infras/{id}/providersync [patch]
 func (ctrl *ProviderSyncController) patch(r gin.IRouter) {
 	r.PATCH("/infras/:id/providersync", handlerWithId(func(c *gin.Context, caller user.User, id int64) error {
-		var request provider.SyncConfigPatch
+		var request provider.SyncConfigUpdate
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		if err := ctrl.svc.PatchConfig(c.Request.Context(), caller, id, request); err != nil {
+		if err := ctrl.svc.UpdateConfig(c.Request.Context(), caller, id, request); err != nil {
 			return err
 		}
 		c.JSON(http.StatusOK, MessageResponse{Message: "provider sync configuration updated"})

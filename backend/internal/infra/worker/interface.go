@@ -16,11 +16,7 @@ type syncService interface {
 }
 
 type providerTypeSchemaSyncService interface {
-	SyncProviderTypeSchema(
-		ctx context.Context,
-		logger portslogger.Logger,
-		providerTypeID int64,
-	) error
+	SyncProviderTypeSchema(ctx context.Context, providerTypeID int64) error
 }
 
 type providerSyncService interface {
@@ -46,7 +42,7 @@ type baseUoW interface {
 
 type JobUoW interface {
 	baseUoW
-	jobs.InfraWorkLockUoW
+	jobs.JobLockUoW
 	JobRepo() repository.JobRepository
 }
 

@@ -23,8 +23,8 @@ type fakeInfraRepo struct {
 	lockForUpdateFunc    func(ctx context.Context, id int64) error
 }
 
-func (f fakeInfraRepo) FindLockedScope(context.Context, int64) (int64, meta.Link, error) {
-	return 0, meta.EmptyLink, nil
+func (f fakeInfraRepo) LockForSchedule(context.Context, int64) (*int64, error) {
+	return nil, nil
 }
 
 func (f fakeInfraRepo) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {

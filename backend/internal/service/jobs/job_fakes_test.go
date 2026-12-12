@@ -168,6 +168,15 @@ func (f fakeProviderTypeRepo) ClearLockedByJobID(ctx context.Context, id, jobID 
 	return f.clearFunc(ctx, id, jobID)
 }
 
+type fakeInfraRepo struct {
+	repository.InfraRepository
+	clearFunc func(ctx context.Context, id, jobID int64) (bool, error)
+}
+
+func (f fakeInfraRepo) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	return f.clearFunc(ctx, id, jobID)
+}
+
 type fakeInfraScopeRepo struct {
 	repository.InfraScopeRepository
 	clearFunc func(ctx context.Context, id, jobID int64) (bool, error)

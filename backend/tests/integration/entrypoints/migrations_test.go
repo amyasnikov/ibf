@@ -27,7 +27,6 @@ func (s *MigrationSuite) TestStatusRunsSuccessfully() {
 func (s *MigrationSuite) TestProviderSyncMigrationRoundTrip() {
 	cfg := entrypoints.MigrationConfig{Command: entrypoints.CommandDown, DbString: s.DBURL}
 	s.Require().NoError(cfg.Migrate(s.Ctx))
-	s.checkInfraTeamDeleteAction("c")
 	_, err := s.Pool.Exec(s.Ctx, `
 		INSERT INTO teams (id, short_name, full_name) VALUES (10, 'NET', 'Network');
 		INSERT INTO infras (id, team_id, name) VALUES (11, 10, 'devices');
@@ -37,19 +36,9 @@ func (s *MigrationSuite) TestProviderSyncMigrationRoundTrip() {
 
 	cfg.Command = entrypoints.CommandUp
 	s.Require().NoError(cfg.Migrate(s.Ctx))
-	s.checkInfraTeamDeleteAction("r")
 	var managed bool
 	s.Require().NoError(s.Pool.QueryRow(s.Ctx, "SELECT managed_by_sync FROM providers WHERE id = 13").Scan(&managed))
 	s.False(managed)
-}
-
-func (s *MigrationSuite) checkInfraTeamDeleteAction(want string) {
-	var action string
-	s.Require().NoError(s.Pool.QueryRow(s.Ctx, `
-		SELECT confdeltype::text FROM pg_constraint
-		WHERE conname = 'infras_team_id_fkey' AND conrelid = 'infras'::regclass
-	`).Scan(&action))
-	s.Equal(want, action)
 }
 
 func TestMigrationSuite(t *testing.T) {

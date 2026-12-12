@@ -246,8 +246,7 @@ Team create payloads accept `allow_create_infra` (defaults to `false`); list and
 Team PATCH accepts `allow_create_infra`, including `false`; omission preserves the current value.
 New LDAP-synchronized teams also default to `false`. Only superusers can create, update, or delete teams.
 Team membership writes use `{"users": [1, 2]}`.
-Delete returns `409 deletion_blocked` while a team owns any infrastructure or its data sources are referenced by
-block templates or provider sync. The delete preview lists the blocking infrastructure and templates.
+Delete returns `409 Conflict` if the team deletion would delete a data source used by a block template.
 
 ```
 GET    /api/teams                              # list all teams
@@ -368,6 +367,7 @@ no metadata entry. Nested paths use JSON Pointer escaping and array indices; ord
 top-level object inherit its origin without duplicate entries.
 Update patches `values` and `managed_by_sync`. Omitted local secrets are preserved, supplied secrets are replaced, and
 explicit `null` clears the local secret. Clearing an override can therefore expose a provider-type default again.
+`values` cannot change while the provider is managed by sync, unless the same request sets `managed_by_sync` to false.
 A provider cannot be deleted while it is recorded in the IaC state of a scope (a resource of that scope still uses
 it): its delete preview lists such scopes under `preventing_deletion` and `DELETE` returns `409`
 (`deletion_blocked`). Destroy the resources by applying the scope without the blocks using the provider first.
@@ -385,7 +385,7 @@ DELETE /api/providers/:id                      # delete provider
 
 ### Provider sync
 
-Infra owners use one endpoint to read the shared source and rules, edit them, or enqueue a job.
+Infra owners use one endpoint to read the shared source and rules, change them, or enqueue a job.
 
 ```text
 GET    /api/infras/:id/providersync
@@ -394,14 +394,15 @@ POST   /api/infras/:id/providersync
 ```
 
 GET returns `data_source`, `rules`, and `locked_by_job`. Rule entries include a `provider_type` link.
-PATCH accepts a `data_source` ID, rule patches in `upsert_rules`, and provider type IDs in `remove_rules`.
-Send just the rules and fields to change. A supplied `fields` array replaces that rule's bindings.
-New rules default to disabled. The source must belong to the infra's owner team.
+PATCH accepts `data_source` and `rules`; an omitted key keeps its value. `data_source` takes an ID or `null`, and the
+source must belong to the infra's owner team. Rules require a source. A supplied `rules` array replaces all rules:
+a provider type missing from it loses its rule, and its providers stop being managed by sync. Each rule supplies
+`provider_type`, `enabled`, `path`, `name_path`, and `fields`. PATCH returns `409` while a provider sync job runs.
 
 ```json
 {
   "data_source": 42,
-  "upsert_rules": [{
+  "rules": [{
     "provider_type": 17,
     "enabled": true,
     "path": "devices.json",
@@ -412,10 +413,9 @@ New rules default to disabled. The source must belong to the infra's owner team.
 ```
 
 The file contains a JSON array of records. A rule reads names and field values through JSON Pointers.
-Provider types need a stored schema. Each required property needs a binding or a valid provider-type
-default. A source change requires detaching any managed providers in the infra. A rule's file can be
-changed or the rule removed once its type has no managed providers. Send `data_source: null` after
-removing all rules, or include their removal in the same PATCH.
+Saving a new or changed enabled rule requires a stored schema, and each required property needs a binding or a
+valid provider-type default. A disabled rule is a draft: it is checked only for its path, pointers, and unique field
+names, so a rule can always be disabled. Sync validates enabled rules again when it runs.
 
 POST accepts an optional `provider_type_ids` list. Omitting it selects all enabled rules. Use the job
 response to follow the sync. Results in `output.provider_types` include counts, conflicts, retained
@@ -424,9 +424,12 @@ Each successful type reconciles by provider name. It skips collisions with manua
 types. It deletes missing managed providers only when they have no block, scope default, or saved
 state reference. An empty array is a valid inventory.
 
+Provider sync and scope jobs (diff, apply, and import) of one infra never run at the same time. POST returns `409`
+while a scope job holds a lock, and scope jobs return `409` while a provider sync runs.
+
 Provider responses expose `managed_by_sync`. Owners can set it in either direction through provider PATCH.
-Setting it to true requires a rule for that type. Sync replaces a managed provider's local values from
-the file. Saving rule configuration and running sync are separate requests.
+Setting it to true requires a rule for that type. Sync owns a managed provider's local values and replaces them
+from the file. Saving rule configuration and running sync are separate requests.
 
 
 ## Block Templates

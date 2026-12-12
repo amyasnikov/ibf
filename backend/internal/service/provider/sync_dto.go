@@ -18,18 +18,41 @@ type SyncRuleEntry struct {
 	provider.SyncRule
 }
 
-type SyncConfigPatch struct {
-	DataSource  service.OptionalInt64 `json:"data_source" swaggertype:"integer" extensions:"x-nullable"`
-	UpsertRules []SyncRulePatch       `json:"upsert_rules"`
-	RemoveRules []int64               `json:"remove_rules"`
+// SyncConfigUpdate changes the supplied keys of the provider sync configuration. A supplied rules list replaces
+// all rules: provider types missing from it lose their rule.
+type SyncConfigUpdate struct {
+	DataSource service.OptionalInt64 `json:"data_source" swaggertype:"integer" extensions:"x-nullable"`
+	Rules      *[]SyncRuleRequest    `json:"rules"`
 }
 
-type SyncRulePatch struct {
-	ProviderTypeID int64                    `json:"provider_type" binding:"required,gt=0"`
-	Enabled        *bool                    `json:"enabled"`
-	Path           *string                  `json:"path"`
-	NamePath       *string                  `json:"name_path"`
-	Fields         *[]provider.FieldBinding `json:"fields"`
+type SyncRuleRequest struct {
+	ProviderTypeID int64 `json:"provider_type"`
+	provider.SyncRule
+}
+
+// ruleMap returns the supplied rules by provider type ID, or nil when the request keeps the current rules.
+func (r SyncConfigUpdate) ruleMap() (map[int64]provider.SyncRule, error) {
+	if !r.DataSource.IsSet() && r.Rules == nil {
+		return nil, meta.NewEntityValErrorGeneral("Provider sync", "no changes to update")
+	}
+	if r.Rules == nil {
+		return nil, nil
+	}
+	rules := make(map[int64]provider.SyncRule, len(*r.Rules))
+	for _, rule := range *r.Rules {
+		if _, duplicate := rules[rule.ProviderTypeID]; duplicate || rule.ProviderTypeID <= 0 {
+			return nil, meta.NewEntityValErrorField(
+				"Provider sync",
+				"rules",
+				"provider type IDs must be positive and unique",
+			)
+		}
+		if rule.Fields == nil {
+			rule.Fields = []provider.FieldBinding{}
+		}
+		rules[rule.ProviderTypeID] = rule.SyncRule
+	}
+	return rules, nil
 }
 
 type SyncRequest struct {

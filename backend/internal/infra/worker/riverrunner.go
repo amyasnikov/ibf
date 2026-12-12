@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -101,22 +102,22 @@ func (r *RiverRunner) CancelJob(ctx context.Context, jobID int64) (bool, error) 
 	}
 	var riverJobID int64
 	var status job.JobStatus
-	var workflow job.Workflow
 	if err := tx.QueryRow(
 		ctx,
-		"SELECT river_job_id, status, workflow FROM jobs WHERE id = $1 FOR UPDATE",
+		"SELECT river_job_id, status FROM jobs WHERE id = $1 FOR UPDATE",
 		jobID,
-	).Scan(&riverJobID, &status, &workflow); err != nil {
+	).Scan(&riverJobID, &status); err != nil {
 		return false, err
 	}
 	if status != job.JobStatusPending && status != job.JobStatusRunning {
 		return false, meta.NewConflictError("job is no longer pending or running")
 	}
 	riverJob, err := r.client.JobCancelTx(ctx, tx, riverJobID)
-	if err != nil {
+	// River removes finalized jobs after a retention period; such a job has no worker left to wait for.
+	if err != nil && !errors.Is(err, river.ErrNotFound) {
 		return false, err
 	}
-	if workflow.HoldsInfraWorkLock() && riverJob.State == rivertype.JobStateRunning {
+	if err == nil && riverJob.State == rivertype.JobStateRunning {
 		return true, nil
 	}
 	_, err = tx.Exec(

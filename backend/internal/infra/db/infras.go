@@ -304,6 +304,10 @@ func (r *InfraRepository) FindLockedScope(ctx context.Context, infraID int64) (i
 	return scopeID, job, err
 }
 
+func (r *InfraRepository) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+	return lockedByJobIDForUpdate(ctx, r.db, "infras", id)
+}
+
 func (r *InfraRepository) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
 	return setEntityLockedByJobID(ctx, r.db, "infras", id, jobID)
 }

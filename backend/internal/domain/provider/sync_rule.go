@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-openapi/jsonpointer"
-
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 	"github.com/amyasnikov/ibf/internal/utils"
 )
+
+const syncRuleEntity = "Provider sync rule"
 
 type SyncRule struct {
 	Enabled  bool           `json:"enabled"`
@@ -27,19 +27,46 @@ type FieldBinding struct {
 	Path      string `json:"path"`
 }
 
-var recordPathPattern = regexp.MustCompile(`^(/([^~/]|~[01])*)+$`)
+var (
+	recordPointerPattern = regexp.MustCompile(`^(/([^~/]|~[01])*)+$`)
+	pointerUnescaper     = strings.NewReplacer("~1", "/", "~0", "~")
+)
 
+// Validate checks the parts of a rule that do not depend on the provider schema. A rule that passed them once keeps
+// passing them, so a stored rule can always be disabled.
+func (r SyncRule) Validate() error {
+	if r.Path == "" || len(r.Path) > 255 || path.IsAbs(r.Path) || path.Clean(r.Path) != r.Path ||
+		r.Path == "." || r.Path == ".." || strings.HasPrefix(r.Path, "../") {
+		return meta.NewEntityValErrorField(syncRuleEntity, "path", "must be a normalized path within the data source")
+	}
+	if _, ok := recordPointerTokens(r.NamePath); !ok {
+		return meta.NewEntityValErrorField(syncRuleEntity, "name_path", "must be a non-root JSON Pointer")
+	}
+	bound := make(map[string]bool, len(r.Fields))
+	for index, binding := range r.Fields {
+		field := fmt.Sprintf("fields[%d]", index)
+		_, validPath := recordPointerTokens(binding.Path)
+		switch {
+		case binding.FieldName == "":
+			return meta.NewEntityValErrorField(syncRuleEntity, field+".field_name", "must not be empty")
+		case bound[binding.FieldName]:
+			return meta.NewEntityValErrorField(syncRuleEntity, field+".field_name", "duplicate binding")
+		case !validPath:
+			return meta.NewEntityValErrorField(syncRuleEntity, field+".path", "must be a non-root JSON Pointer")
+		}
+		bound[binding.FieldName] = true
+	}
+	return nil
+}
+
+// ValidateSyncRule checks a rule against the provider type's current schema and defaults: every binding targets a
+// schema property, and every required property has a binding or a valid default.
 func (p ProviderType) ValidateSyncRule(rule SyncRule) error {
-	const entity = "Provider sync rule"
+	if err := rule.Validate(); err != nil {
+		return err
+	}
 	if p.Schema.IsEmpty() {
-		return meta.NewEntityValErrorGeneral(entity, "provider schema is not synchronized")
-	}
-	if rule.Path == "" || len(rule.Path) > 255 || path.IsAbs(rule.Path) || path.Clean(rule.Path) != rule.Path ||
-		rule.Path == "." || rule.Path == ".." || strings.HasPrefix(rule.Path, "../") {
-		return meta.NewEntityValErrorField(entity, "path", "must be a normalized path within the data source")
-	}
-	if !recordPathPattern.MatchString(rule.NamePath) {
-		return meta.NewEntityValErrorField(entity, "name_path", "must be a non-root JSON Pointer")
+		return meta.NewEntityValErrorGeneral(syncRuleEntity, "provider schema is not synchronized")
 	}
 	var schema struct {
 		Properties map[string]json.RawMessage `json:"properties"`
@@ -50,14 +77,9 @@ func (p ProviderType) ValidateSyncRule(rule SyncRule) error {
 	}
 	bound := make(map[string]bool, len(rule.Fields))
 	for index, binding := range rule.Fields {
-		field := fmt.Sprintf("fields[%d]", index)
-		switch {
-		case schema.Properties[binding.FieldName] == nil:
-			return meta.NewEntityValErrorField(entity, field+".field_name", "unknown provider property")
-		case bound[binding.FieldName]:
-			return meta.NewEntityValErrorField(entity, field+".field_name", "duplicate binding")
-		case !recordPathPattern.MatchString(binding.Path):
-			return meta.NewEntityValErrorField(entity, field+".path", "must be a non-root JSON Pointer")
+		if schema.Properties[binding.FieldName] == nil {
+			field := fmt.Sprintf("fields[%d].field_name", index)
+			return meta.NewEntityValErrorField(syncRuleEntity, field, "unknown provider property")
 		}
 		bound[binding.FieldName] = true
 	}
@@ -87,7 +109,7 @@ func validateRequiredBindings(
 				continue
 			}
 		}
-		return meta.NewEntityValErrorField("Provider sync rule", "fields", fmt.Sprintf("%q requires a binding", field))
+		return meta.NewEntityValErrorField(syncRuleEntity, "fields", fmt.Sprintf("%q requires a binding", field))
 	}
 	return nil
 }
@@ -116,13 +138,27 @@ func (r SyncRule) RecordValues(record map[string]any) (map[string]any, error) {
 	return values, nil
 }
 
+// recordPointerTokens parses a non-root JSON Pointer into its unescaped reference tokens.
+func recordPointerTokens(location string) ([]string, bool) {
+	if !recordPointerPattern.MatchString(location) {
+		return nil, false
+	}
+	tokens := strings.Split(location[1:], "/")
+	for i, token := range tokens {
+		tokens[i] = pointerUnescaper.Replace(token)
+	}
+	return tokens, true
+}
+
+// recordValue resolves a pointer within a decoded JSON record. A present null resolves to nil, while a missing
+// member resolves to false. The walk is hand-written because go-openapi/jsonpointer panics on a path through null.
 func recordValue(record map[string]any, location string) (any, bool) {
-	pointer, err := jsonpointer.New(location)
-	if err != nil {
+	tokens, ok := recordPointerTokens(location)
+	if !ok {
 		return nil, false
 	}
 	var value any = record
-	for _, token := range pointer.DecodedTokens() {
+	for _, token := range tokens {
 		switch container := value.(type) {
 		case map[string]any:
 			var found bool

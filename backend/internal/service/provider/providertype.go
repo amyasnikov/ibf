@@ -283,9 +283,6 @@ func (s *ProviderTypeService) Delete(ctx context.Context, caller user.User, id i
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		if _, err := joblock.LockAvailableInfra(ctx, uow.InfraRepo(), item.GetLink("Infra").ID); err != nil {
-			return err
-		}
 		preview, err := service.GetDeletePreview(ctx, uow.ProviderTypeRepo(), item.Obj)
 		if err != nil {
 			return err

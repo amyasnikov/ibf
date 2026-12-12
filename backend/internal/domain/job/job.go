@@ -32,15 +32,6 @@ const (
 
 type LogLevel string
 
-func (w Workflow) HoldsInfraWorkLock() bool {
-	switch w {
-	case WorkflowProviderSync, WorkflowCalcDiff, WorkflowApplyPlanned, WorkflowCalcImport, WorkflowDoImport:
-		return true
-	default:
-		return false
-	}
-}
-
 const (
 	LogLevelInfo    LogLevel = "info"
 	LogLevelWarning LogLevel = "warning"

@@ -5,7 +5,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/amyasnikov/ibf/internal/domain/job"
 	svcprovider "github.com/amyasnikov/ibf/internal/service/provider"
 )
 
@@ -26,6 +25,5 @@ func (w *ProviderTypeSchemaSyncWorker) Work(
 	ctx context.Context,
 	jb *river.Job[svcprovider.ProviderTypeSchemaSyncArgs],
 ) error {
-	keeper := ctx.Value(keeperContextKey).(*job.JobKeeper)
-	return w.syncService.SyncProviderTypeSchema(ctx, keeper, jb.Args.ProviderTypeID)
+	return w.syncService.SyncProviderTypeSchema(ctx, jb.Args.ProviderTypeID)
 }

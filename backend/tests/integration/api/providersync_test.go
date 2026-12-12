@@ -28,14 +28,12 @@ import (
 
 const syncConfigPath = "/api/infras/1/providersync"
 
-const syncSetup = `{
-	"data_source":1,
-	"upsert_rules":[
-		{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name",
-		 "fields":[{"field_name":"host","path":"/address"}]},
-		{"provider_type":2,"enabled":true,"path":"other.json","name_path":"/name"}
-	]
-}`
+const (
+	deviceRule = `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name",
+		"fields":[{"field_name":"host","path":"/address"}]}`
+	otherRule = `{"provider_type":2,"enabled":true,"path":"other.json","name_path":"/name"}`
+	syncSetup = `{"data_source":1,"rules":[` + deviceRule + `,` + otherRule + `]}`
+)
 
 type ProviderSyncAPISuite struct {
 	helpers.APISuite
@@ -64,43 +62,63 @@ func (s *ProviderSyncAPISuite) SetupTest() {
 		VALUES (91, 1, 'site-a', 'a'), (92, 1, 'site-b', 'b');`)
 }
 
-func (s *ProviderSyncAPISuite) TestConfigIsAtomicAndSupportsIndividualRuleChanges() {
-	invalid := `{"data_source":1,"upsert_rules":[{"provider_type":1,"path":"network.json","name_path":"/name"}]}`
+func (s *ProviderSyncAPISuite) TestConfigValidatesEnabledRulesAtomically() {
+	unbound := `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name"}`
 	s.Contains(
-		s.request(http.MethodPatch, syncConfigPath, invalid, http.StatusUnprocessableEntity),
+		s.request(
+			http.MethodPatch,
+			syncConfigPath,
+			`{"data_source":1,"rules":[`+unbound+`]}`,
+			http.StatusUnprocessableEntity,
+		),
 		"requires a binding",
 	)
 	s.Contains(s.request(http.MethodGet, syncConfigPath, "", http.StatusOK), `"data_source":null`)
+	s.request(http.MethodPatch, syncConfigPath, `{}`, http.StatusUnprocessableEntity)
 	s.request(http.MethodPatch, syncConfigPath, `{"data_source":2}`, http.StatusUnprocessableEntity)
-	s.request(http.MethodPatch, syncConfigPath, syncSetup, http.StatusOK)
-	s.request(
-		http.MethodPatch,
-		syncConfigPath,
-		`{"upsert_rules":[{"provider_type":3,"path":"network.json","name_path":"/name"}]}`,
-		http.StatusUnprocessableEntity,
+	s.Contains(
+		s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+deviceRule+`]}`, http.StatusUnprocessableEntity),
+		"required while rules are configured",
 	)
-	s.request(http.MethodPatch, syncConfigPath, `{"upsert_rules":[{"provider_type":1,"enabled":false}]}`, http.StatusOK)
+	s.request(http.MethodPatch, syncConfigPath, syncSetup, http.StatusOK)
+	unknown := `{"provider_type":99,"path":"network.json","name_path":"/name"}`
+	s.Contains(
+		s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+unknown+`]}`, http.StatusUnprocessableEntity),
+		"must belong to this infra",
+	)
+
+	unsynced := `{"provider_type":3,"enabled":%t,"path":"network.json","name_path":"/name"}`
+	rules := func(unsyncedEnabled bool) string {
+		return `{"rules":[` + deviceRule + `,` + otherRule + `,` + fmt.Sprintf(unsynced, unsyncedEnabled) + `]}`
+	}
+	s.request(http.MethodPatch, syncConfigPath, rules(true), http.StatusUnprocessableEntity)
+	s.request(http.MethodPatch, syncConfigPath, rules(false), http.StatusOK)
+
+	// A rule that became invalid stays enabled until it is edited, and can always be disabled.
+	s.exec(`UPDATE provider_types SET default_values = '{}' WHERE id = 1`)
+	disabled := strings.Replace(deviceRule, `"enabled":true`, `"enabled":false`, 1)
+	s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+disabled+`,`+otherRule+`]}`, http.StatusOK)
 	var config provider.SyncConfig
 	s.Require().NoError(json.Unmarshal([]byte(s.request(http.MethodGet, syncConfigPath, "", http.StatusOK)), &config))
 	s.Equal(int64(1), config.DataSource.ID)
-	s.Require().Len(config.Rules, 2)
+	s.Require().Len(config.Rules, 2, "the rules list replaces all rules")
 	s.False(config.Rules[0].Enabled)
 	s.Equal("/name", config.Rules[0].NamePath)
 	s.Equal("host", config.Rules[0].Fields[0].FieldName)
 	s.True(config.Rules[1].Enabled)
 	s.request(http.MethodPost, syncConfigPath, `{"provider_type_ids":[1]}`, http.StatusUnprocessableEntity)
 	s.request(http.MethodPost, syncConfigPath, `{"provider_type_ids":[]}`, http.StatusUnprocessableEntity)
+
 	s.Contains(s.request(http.MethodGet, "/api/datasources/1/delete-preview", "", http.StatusOK), `"can_delete":false`)
 	s.request(http.MethodDelete, "/api/datasources/1", "", http.StatusConflict)
-	s.request(http.MethodPatch, syncConfigPath, `{"remove_rules":[1,2],"data_source":null}`, http.StatusOK)
+	s.request(http.MethodPatch, syncConfigPath, `{"rules":[],"data_source":null}`, http.StatusOK)
 	s.Contains(s.request(http.MethodGet, "/api/datasources/1/delete-preview", "", http.StatusOK), `"can_delete":true`)
 }
 
 func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences() {
-	s.request(http.MethodPatch, syncConfigPath, syncSetup, http.StatusOK)
-	s.request(http.MethodPatch, syncConfigPath, `{"upsert_rules":[{
-		"provider_type":1,"fields":[{"field_name":"host","path":"/address"},{"field_name":"port","path":"/port"}]
-	}]}`, http.StatusOK)
+	portRule := `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name",
+		"fields":[{"field_name":"host","path":"/address"},{"field_name":"port","path":"/port"}]}`
+	s.request(http.MethodPatch, syncConfigPath, `{"data_source":1,"rules":[`+portRule+`,`+otherRule+`]}`, http.StatusOK)
 	s.exec(`
 		INSERT INTO providers (id, infra_id, provider_type_id, name, values, managed_by_sync) VALUES
 		  (91, 1, 1, 'retire-me', '{}', true), (92, 1, 1, 'keep', '{"host":"old"}', true),
@@ -142,7 +160,7 @@ func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences()
 	s.Contains(s.request(http.MethodGet, "/api/providers/92", "", http.StatusOK), `"host":"new"`)
 	s.request(http.MethodGet, "/api/providers/91", "", http.StatusNotFound)
 	s.request(http.MethodGet, "/api/providers/98", "", http.StatusOK)
-	s.request(http.MethodPatch, syncConfigPath, `{"remove_rules":[1]}`, http.StatusUnprocessableEntity)
+	s.request(http.MethodPatch, "/api/providers/93", `{"values":{"host":"manual"}}`, http.StatusUnprocessableEntity)
 
 	repeat := s.waitForSync(s.schedule(`{"provider_type_ids":[1]}`))
 	s.Require().Len(repeat.ProviderTypes, 1)
@@ -157,6 +175,11 @@ func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences()
 	s.Equal(2, empty.ProviderTypes[0].Deleted)
 	s.Contains(s.request(http.MethodGet, "/api/providers/92", "", http.StatusOK), `"managed_by_sync":false`)
 	s.request(http.MethodGet, "/api/providers/96", "", http.StatusNotFound)
+
+	// Removing a rule releases the providers of its type from sync.
+	s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+otherRule+`]}`, http.StatusOK)
+	s.Contains(s.request(http.MethodGet, "/api/providers/93", "", http.StatusOK), `"managed_by_sync":false`)
+	s.Contains(s.request(http.MethodGet, "/api/providers/98", "", http.StatusOK), `"managed_by_sync":true`)
 }
 
 func (s *ProviderSyncAPISuite) TestScopeAndInfraLocksExcludeEachOther() {
@@ -171,10 +194,18 @@ func (s *ProviderSyncAPISuite) TestScopeAndInfraLocksExcludeEachOther() {
 	s.NotZero(id)
 	s.exec(`INSERT INTO infra_scopes (id, infra_id, name, deduplicator) VALUES (93, 1, 'site-c', 'c')`)
 	s.Contains(s.request(http.MethodPost, "/api/scopes/93/calcdiff", "", http.StatusConflict), "entity_locked")
-	s.request(http.MethodPatch, syncConfigPath, `{"remove_rules":[1]}`, http.StatusConflict)
-	s.request(http.MethodDelete, "/api/infras/1", "", http.StatusConflict)
+	s.request(http.MethodPatch, syncConfigPath, `{"rules":[]}`, http.StatusConflict)
 	s.request(http.MethodPost, "/api/jobs/3/cancel", "", http.StatusOK)
 	s.request(http.MethodPost, "/api/scopes/93/calcdiff", "", http.StatusOK)
+}
+
+func (s *ProviderSyncAPISuite) TestSyncSourceStaysInInfraTeam() {
+	s.request(http.MethodPatch, syncConfigPath, `{"data_source":1}`, http.StatusOK)
+	_, err := s.Pool.Exec(s.Ctx, `UPDATE infras SET team_id = 2 WHERE id = 1`)
+	s.Require().ErrorContains(err, "infras_provider_sync_data_source_fkey")
+
+	s.request(http.MethodDelete, "/api/teams/1", "", http.StatusNoContent)
+	s.request(http.MethodGet, "/api/infras/1", "", http.StatusNotFound)
 }
 
 func (s *ProviderSyncAPISuite) TestConcurrentScopeAndSyncScheduling() {
