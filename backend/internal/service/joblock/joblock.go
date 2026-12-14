@@ -33,7 +33,7 @@ func Schedule(
 	runner portsjobrunner.JobRunner,
 	input ScheduleInput,
 ) (job.Job, error) {
-	if err := LockAvailable(ctx, locker, jobs, input.EntityID); err != nil {
+	if err := JobLockAvailable(ctx, locker, jobs, input.EntityID); err != nil {
 		return job.Job{}, err
 	}
 	jb, err := runner.RunJob(ctx, input.StartedBy, input.OwnerTeams, input.Args)
@@ -46,8 +46,9 @@ func Schedule(
 	return jb, nil
 }
 
-// LockAvailable locks the entity row until the transaction ends and rejects the entity while a job holds its lock.
-func LockAvailable(ctx context.Context, locker Locker, jobs repository.JobRepository, entityID int64) error {
+// JobLockAvailable db-locks the entity row until the transaction ends
+// and raises an error if the entity is already job-locked
+func JobLockAvailable(ctx context.Context, locker Locker, jobs repository.JobRepository, entityID int64) error {
 	lockedByJob, err := locker.LockForSchedule(ctx, entityID)
 	if err != nil || lockedByJob == nil {
 		return err

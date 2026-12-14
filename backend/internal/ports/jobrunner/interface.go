@@ -18,8 +18,8 @@ type JobRunner interface {
 
 type JobCanceller interface {
 	// CancelJob cancels a pending job at once. For a running job it only requests cancellation and returns
-	// awaitWorker: the worker finishes the job and releases its entity lock when it returns.
-	CancelJob(ctx context.Context, jobID int64) (awaitWorker bool, err error)
+	// workerOwnsCleanup: the worker finishes the job and releases its entity lock when it returns.
+	CancelJob(ctx context.Context, jobID int64) (workerOwnsCleanup bool, err error)
 }
 
 type JobGovernor interface {

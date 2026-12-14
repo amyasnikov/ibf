@@ -133,8 +133,8 @@ func (u fakeJobUoW) JobCanceller() jobrunner.JobCanceller {
 }
 
 type fakeJobCanceller struct {
-	cancelFunc  func(ctx context.Context, id int64) error
-	awaitWorker bool
+	cancelFunc        func(ctx context.Context, id int64) error
+	workerOwnsCleanup bool
 }
 
 type fakeJobPermissionRepo struct {
@@ -188,7 +188,7 @@ func (f fakeInfraScopeRepo) ClearLockedByJobID(ctx context.Context, id, jobID in
 
 func (f fakeJobCanceller) CancelJob(ctx context.Context, id int64) (bool, error) {
 	if f.cancelFunc != nil {
-		return f.awaitWorker, f.cancelFunc(ctx, id)
+		return f.workerOwnsCleanup, f.cancelFunc(ctx, id)
 	}
 	panic("CancelJob not implemented")
 }

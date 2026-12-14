@@ -26,7 +26,7 @@ func NewSyncRunService(withUoWTX withSyncRunUoW) *SyncRunService {
 	return &SyncRunService{withUoWTX: withUoWTX}
 }
 
-func (s *SyncRunService) Run(ctx context.Context, keeper *job.JobKeeper, args SyncArgs) error {
+func (s *SyncRunService) SyncProviders(ctx context.Context, keeper *job.JobKeeper, args SyncArgs) error {
 	var types []domainprovider.ProviderType
 	if err := s.withUoWTX(ctx, func(uow SyncRunUoW) error {
 		if _, err := ownedSyncInfra(ctx, uow, args.InfraID); err != nil {
@@ -111,9 +111,9 @@ func syncProviderType(ctx context.Context, uow SyncRunUoW, infraID, typeID int64
 	if err := pt.ValidateSyncRule(*pt.SyncRule); err != nil {
 		return err
 	}
-	file, err := uow.DataFileRepo().GetByDataSourceAndPath(ctx, i.ProviderSyncDataSource.ID, pt.SyncRule.Path)
+	file, err := uow.DataFileRepo().GetByDataSourceAndPath(ctx, i.ProviderSyncDataSource.ID, pt.SyncRule.File)
 	if errors.Is(err, repository.ErrNotFound) {
-		return inventoryError(fmt.Sprintf("inventory file %q does not exist", pt.SyncRule.Path))
+		return inventoryError(fmt.Sprintf("inventory file %q does not exist", pt.SyncRule.File))
 	}
 	if err != nil {
 		return err
@@ -208,10 +208,7 @@ func inventoryProviders(
 			result.Conflicts = append(result.Conflicts, name)
 			continue
 		}
-		values, err := pt.SyncRule.RecordValues(record)
-		if err != nil {
-			return nil, nil, inventoryError(fmt.Sprintf("record %d: %s", index, err))
-		}
+		values := pt.SyncRule.RecordValues(record)
 		p := domainprovider.Provider{Name: name, Type: pt, Values: values, ManagedBySync: true}
 		if err := p.Validate(); err != nil {
 			return nil, nil, invalidInventoryProvider(index, err)

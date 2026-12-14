@@ -148,7 +148,7 @@ func (s *SyncService) ownedInfra(
 // lockAvailableInfra locks the infra row until the transaction ends and rejects it while a provider sync runs.
 // Scope schedulers take the same row lock before they lock a scope.
 func lockAvailableInfra(ctx context.Context, uow SyncUoW, id int64) (domaininfra.Infra, error) {
-	if err := joblock.LockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), id); err != nil {
+	if err := joblock.JobLockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), id); err != nil {
 		return domaininfra.Infra{}, err
 	}
 	item, err := uow.InfraRepo().GetByID(ctx, id)

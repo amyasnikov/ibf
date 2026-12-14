@@ -406,7 +406,7 @@ func TestJobService_CancelOfRunningJobLeavesLockToWorker(t *testing.T) {
 		permissionRepo: fakeJobPermissionRepo{isUserInTeamsFunc: func(context.Context, int64, ...int64) (bool, error) {
 			return true, nil
 		}},
-		jobCanceller: fakeJobCanceller{awaitWorker: true, cancelFunc: func(context.Context, int64) error {
+		jobCanceller: fakeJobCanceller{workerOwnsCleanup: true, cancelFunc: func(context.Context, int64) error {
 			cancelled = true
 			return nil
 		}},

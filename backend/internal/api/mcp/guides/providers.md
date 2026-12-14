@@ -54,8 +54,10 @@ Metadata is exception-only and uses JSON Pointer paths, including escaped path s
 Presence of secret metadata means the secret is defined. Nested objects, arrays, dynamic properties, and
 wildcard overrides use the same path conventions.
 
-## Sync providers from an inventory file
+## Sync providers from a data file
 
+Providers for a particular infra can be synced from a data source. Each provider type selects its own data file
+(it must be JSON array of objects) to sync provider instances from.
 Use `infras.get_provider_sync` to read the shared source and rules. Use `infras.update_provider_sync` to select
 an owner-team data source or to change rules. A supplied `rules` list replaces all rules, so send every rule to keep;
 omit `rules` to change only the source. Each rule selects a file containing a JSON array, a `name_path` JSON

@@ -426,7 +426,7 @@ func scheduleScopeJob(
 	infraID int64,
 	input joblock.ScheduleInput,
 ) (domainjob.Job, error) {
-	if err := joblock.LockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), infraID); err != nil {
+	if err := joblock.JobLockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), infraID); err != nil {
 		return domainjob.Job{}, err
 	}
 	return joblock.Schedule(ctx, joblock.InfraScopeLocker(uow.InfraScopeRepo()), uow.JobRepo(), uow.JobRunner(), input)

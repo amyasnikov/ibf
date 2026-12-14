@@ -157,7 +157,7 @@ func (s *ProviderService) Update(
 		if request.ManagedBySync != nil {
 			// A running provider sync reads the managed flags before it locks individual providers.
 			infraLocker := joblock.InfraLocker(uow.InfraRepo())
-			if err := joblock.LockAvailable(ctx, infraLocker, uow.JobRepo(), infraID); err != nil {
+			if err := joblock.JobLockAvailable(ctx, infraLocker, uow.JobRepo(), infraID); err != nil {
 				return err
 			}
 		}

@@ -10,7 +10,7 @@ require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/go-git/go-git/v5 v5.19.2
 	github.com/go-ldap/ldap/v3 v3.4.12
-	github.com/go-openapi/jsonpointer v0.19.6
+	github.com/go-openapi/jsonpointer v1.0.4
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/gosimple/slug v1.15.0
 	github.com/hashicorp/terraform-exec v0.26.0

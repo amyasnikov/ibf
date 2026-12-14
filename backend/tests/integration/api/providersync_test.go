@@ -29,9 +29,9 @@ import (
 const syncConfigPath = "/api/infras/1/providersync"
 
 const (
-	deviceRule = `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name",
+	deviceRule = `{"provider_type":1,"enabled":true,"file":"network.json","name_path":"/name",
 		"fields":[{"field_name":"host","path":"/address"}]}`
-	otherRule = `{"provider_type":2,"enabled":true,"path":"other.json","name_path":"/name"}`
+	otherRule = `{"provider_type":2,"enabled":true,"file":"other.json","name_path":"/name"}`
 	syncSetup = `{"data_source":1,"rules":[` + deviceRule + `,` + otherRule + `]}`
 )
 
@@ -52,7 +52,7 @@ func (s *ProviderSyncAPISuite) SetupTest() {
 		VALUES (1, 1, 'inventory', 'local'), (2, 2, 'foreign-inventory', 'local');
 		INSERT INTO provider_types (id, infra_id, name, link, version, schema, default_values)
 		VALUES (1, 1, 'device', 'example/device', '1',
-		        '{"provider":{"type":"object","properties":{"host":{"type":"string"},"port":{"type":"number"}},"required":["host","port"]}}',
+		        '{"provider":{"type":"object","properties":{"host":{"type":"string"},"port":{"type":"number"},"location":{"type":"string"}},"required":["host","port"]}}',
 		        '{"port":443}'),
 		       (2, 1, 'other', 'example/other', '1', '{"provider":{"type":"object"}}', '{}'),
 		       (3, 1, 'unsynced', 'example/unsynced', '1', '{}', '{}');
@@ -63,7 +63,7 @@ func (s *ProviderSyncAPISuite) SetupTest() {
 }
 
 func (s *ProviderSyncAPISuite) TestConfigValidatesEnabledRulesAtomically() {
-	unbound := `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name"}`
+	unbound := `{"provider_type":1,"enabled":true,"file":"network.json","name_path":"/name"}`
 	s.Contains(
 		s.request(
 			http.MethodPatch,
@@ -81,13 +81,13 @@ func (s *ProviderSyncAPISuite) TestConfigValidatesEnabledRulesAtomically() {
 		"required while rules are configured",
 	)
 	s.request(http.MethodPatch, syncConfigPath, syncSetup, http.StatusOK)
-	unknown := `{"provider_type":99,"path":"network.json","name_path":"/name"}`
+	unknown := `{"provider_type":99,"file":"network.json","name_path":"/name"}`
 	s.Contains(
 		s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+unknown+`]}`, http.StatusUnprocessableEntity),
 		"must belong to this infra",
 	)
 
-	unsynced := `{"provider_type":3,"enabled":%t,"path":"network.json","name_path":"/name"}`
+	unsynced := `{"provider_type":3,"enabled":%t,"file":"network.json","name_path":"/name"}`
 	rules := func(unsyncedEnabled bool) string {
 		return `{"rules":[` + deviceRule + `,` + otherRule + `,` + fmt.Sprintf(unsynced, unsyncedEnabled) + `]}`
 	}
@@ -116,8 +116,9 @@ func (s *ProviderSyncAPISuite) TestConfigValidatesEnabledRulesAtomically() {
 }
 
 func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences() {
-	portRule := `{"provider_type":1,"enabled":true,"path":"network.json","name_path":"/name",
-		"fields":[{"field_name":"host","path":"/address"},{"field_name":"port","path":"/port"}]}`
+	portRule := `{"provider_type":1,"enabled":true,"file":"network.json","name_path":"/name",
+		"fields":[{"field_name":"host","path":"/address"},{"field_name":"port","path":"/port"},
+		{"field_name":"location","path":"/location"}]}`
 	s.request(http.MethodPatch, syncConfigPath, `{"data_source":1,"rules":[`+portRule+`,`+otherRule+`]}`, http.StatusOK)
 	s.exec(`
 		INSERT INTO providers (id, infra_id, provider_type_id, name, values, managed_by_sync) VALUES

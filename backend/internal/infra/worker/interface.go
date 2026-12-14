@@ -20,7 +20,7 @@ type providerTypeSchemaSyncService interface {
 }
 
 type providerSyncService interface {
-	Run(context.Context, *domainjob.JobKeeper, svcprovider.SyncArgs) error
+	SyncProviders(context.Context, *domainjob.JobKeeper, svcprovider.SyncArgs) error
 }
 
 type scopeApplyService interface {

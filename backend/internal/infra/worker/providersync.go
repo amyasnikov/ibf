@@ -20,5 +20,5 @@ func NewProviderSyncWorker(service providerSyncService) *ProviderSyncWorker {
 
 func (w *ProviderSyncWorker) Work(ctx context.Context, jb *river.Job[svcprovider.SyncArgs]) error {
 	keeper := ctx.Value(keeperContextKey).(*domainjob.JobKeeper)
-	return w.service.Run(ctx, keeper, jb.Args)
+	return w.service.SyncProviders(ctx, keeper, jb.Args)
 }

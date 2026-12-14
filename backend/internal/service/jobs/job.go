@@ -104,8 +104,8 @@ func (s *JobService) Cancel(ctx context.Context, caller user.User, id int64) err
 			return meta.NewConflictError("job is not pending or running")
 		}
 		// A running worker finishes the job and releases its lock when it returns.
-		awaitWorker, err := uow.JobCanceller().CancelJob(ctx, item.ID)
-		if err != nil || awaitWorker {
+		workerOwnsCleanup, err := uow.JobCanceller().CancelJob(ctx, item.ID)
+		if err != nil || workerOwnsCleanup {
 			return err
 		}
 		return ReleaseJobLock(ctx, uow, item)

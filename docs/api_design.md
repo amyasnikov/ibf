@@ -397,7 +397,7 @@ GET returns `data_source`, `rules`, and `locked_by_job`. Rule entries include a 
 PATCH accepts `data_source` and `rules`; an omitted key keeps its value. `data_source` takes an ID or `null`, and the
 source must belong to the infra's owner team. Rules require a source. A supplied `rules` array replaces all rules:
 a provider type missing from it loses its rule, and its providers stop being managed by sync. Each rule supplies
-`provider_type`, `enabled`, `path`, `name_path`, and `fields`. PATCH returns `409` while a provider sync job runs.
+`provider_type`, `enabled`, `file`, `name_path`, and `fields`. PATCH returns `409` while a provider sync job runs.
 
 ```json
 {
@@ -405,17 +405,19 @@ a provider type missing from it loses its rule, and its providers stop being man
   "rules": [{
     "provider_type": 17,
     "enabled": true,
-    "path": "devices.json",
+    "file": "devices.json",
     "name_path": "/name",
     "fields": [{"field_name": "host", "path": "/address"}]
   }]
 }
 ```
 
-The file contains a JSON array of records. A rule reads names and field values through JSON Pointers.
+The file contains a JSON array of records. A rule reads names and field values through JSON Pointers. A missing field
+value is omitted from the provider's local values; schema validation then accepts it if the property is optional or
+has a default, and rejects it if the property is required without a default. An explicit `null` remains a value.
 Saving a new or changed enabled rule requires a stored schema, and each required property needs a binding or a
-valid provider-type default. A disabled rule is a draft: it is checked only for its path, pointers, and unique field
-names, so a rule can always be disabled. Sync validates enabled rules again when it runs.
+provider-type default. A disabled rule is a draft: it is checked only for its file, pointers, and unique field names,
+so a rule can always be disabled. Sync validates enabled rules again when it runs.
 
 POST accepts an optional `provider_type_ids` list. Omitting it selects all enabled rules. Use the job
 response to follow the sync. Results in `output.provider_types` include counts, conflicts, retained
