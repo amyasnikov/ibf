@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"reflect"
 
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
@@ -185,10 +184,9 @@ func (s *ProviderService) Update(
 
 // updateProvider applies the request. Sync owns the values of a managed provider, so values can change only together
 // with or after clearing managed_by_sync.
-func updateProvider(current domainprovider.Provider, request ProviderUpdateRequest) (
+func updateProvider(p domainprovider.Provider, request ProviderUpdateRequest) (
 	domainprovider.Provider, []repository.ProviderField, error,
 ) {
-	p := current
 	var changes []repository.ProviderField
 	if request.ManagedBySync != nil && *request.ManagedBySync != p.ManagedBySync {
 		if *request.ManagedBySync && p.Type.SyncRule == nil {
@@ -201,10 +199,11 @@ func updateProvider(current domainprovider.Provider, request ProviderUpdateReque
 		if p.ManagedBySync {
 			return p, nil, meta.NewEntityValErrorField("Provider", "values", "cannot change while managed by sync")
 		}
-		if err := p.UpdateValues(*request.Values); err != nil {
+		valuesChanged, err := p.UpdateValues(*request.Values)
+		if err != nil {
 			return p, nil, err
 		}
-		if !reflect.DeepEqual(p.Values, current.Values) {
+		if valuesChanged {
 			changes = append(changes, repository.ProviderFieldValues)
 		}
 	}

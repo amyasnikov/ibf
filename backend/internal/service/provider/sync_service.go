@@ -28,13 +28,13 @@ func NewSyncService(withReadUoW, withWriteUoW withSyncUoW, authorizer infraOwner
 	return &SyncService{withUoW: withReadUoW, withUoWTX: withWriteUoW, authorizer: authorizer}
 }
 
-func (s *SyncService) GetConfig(ctx context.Context, caller user.User, id int64) (config SyncConfig, err error) {
+func (s *SyncService) GetConfig(ctx context.Context, caller user.User, infraID int64) (config SyncConfig, err error) {
 	err = s.withUoW(ctx, func(uow SyncUoW) error {
-		i, err := s.ownedInfra(ctx, uow, caller, id)
+		i, err := s.ownedInfra(ctx, uow, caller, infraID)
 		if err != nil {
 			return err
 		}
-		types, err := listSyncTypes(ctx, uow.ProviderTypeRepo(), id)
+		types, err := listSyncTypes(ctx, uow.ProviderTypeRepo(), infraID)
 		if err != nil {
 			return err
 		}
@@ -51,62 +51,70 @@ func (s *SyncService) GetConfig(ctx context.Context, caller user.User, id int64)
 
 // UpdateConfig changes the data source and replaces the rules when the request supplies them. A removed rule stops
 // sync from managing the providers of its type.
-func (s *SyncService) UpdateConfig(ctx context.Context, caller user.User, id int64, request SyncConfigUpdate) error {
+func (s *SyncService) UpdateConfig(
+	ctx context.Context,
+	caller user.User,
+	infraID int64,
+	request SyncConfigUpdate,
+) error {
 	return s.withUoWTX(ctx, func(uow SyncUoW) error {
-		if _, err := s.ownedInfra(ctx, uow, caller, id); err != nil {
+		if _, err := s.ownedInfra(ctx, uow, caller, infraID); err != nil {
 			return err
+		}
+		if !request.DataSource.IsSet() && request.Rules == nil {
+			return meta.NewEntityValErrorGeneral("Provider sync", "no changes to update")
 		}
 		rules, err := request.ruleMap()
 		if err != nil {
 			return err
 		}
-		current, err := lockAvailableInfra(ctx, uow, id)
+		currentInfra, err := lockAvailableInfra(ctx, uow, infraID)
 		if err != nil {
 			return err
 		}
-		types, err := listSyncTypes(ctx, uow.ProviderTypeRepo(), id)
+		types, err := listSyncTypes(ctx, uow.ProviderTypeRepo(), infraID)
 		if err != nil {
 			return err
 		}
-		next, err := nextSyncSource(ctx, uow.DataSourceRepo(), current, request.DataSource)
+		updatedInfra, err := applySyncSourceUpdate(ctx, uow.DataSourceRepo(), currentInfra, request.DataSource)
 		if err != nil {
 			return err
 		}
-		if next.ProviderSyncDataSource.IsEmpty() && hasSyncRules(types, rules) {
+		if updatedInfra.ProviderSyncDataSource.IsEmpty() && hasSyncRules(types, rules) {
 			return meta.NewEntityValErrorField("Provider sync", "data_source", "required while rules are configured")
 		}
-		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, serviceaudit.InfraPlacement(current))
+		recorder := serviceaudit.NewRecorder(uow.AuditRepo(), caller, serviceaudit.InfraPlacement(currentInfra))
 		if err := saveSyncRules(ctx, uow, recorder, types, rules); err != nil {
 			return err
 		}
-		if next.ProviderSyncDataSource.ID == current.ProviderSyncDataSource.ID {
+		if updatedInfra.ProviderSyncDataSource.ID == currentInfra.ProviderSyncDataSource.ID {
 			return nil
 		}
-		if err := uow.InfraRepo().Update(ctx, next, repository.InfraFieldProviderSyncDataSource); err != nil {
+		if err := uow.InfraRepo().Update(ctx, updatedInfra, repository.InfraFieldProviderSyncDataSource); err != nil {
 			return err
 		}
-		return recorder.Updated(ctx, current, next)
+		return recorder.Updated(ctx, currentInfra, updatedInfra)
 	})
 }
 
 func (s *SyncService) Schedule(
 	ctx context.Context,
 	caller user.User,
-	id int64,
+	infraID int64,
 	request SyncRequest,
 ) (result jobs.Job, err error) {
 	err = s.withUoWTX(ctx, func(uow SyncUoW) error {
-		if _, err := s.ownedInfra(ctx, uow, caller, id); err != nil {
+		if _, err := s.ownedInfra(ctx, uow, caller, infraID); err != nil {
 			return err
 		}
-		i, err := lockAvailableInfra(ctx, uow, id)
+		i, err := lockAvailableInfra(ctx, uow, infraID)
 		if err != nil {
 			return err
 		}
-		if err := joblock.RejectLockedScopes(ctx, uow.InfraRepo(), id); err != nil {
+		if err := joblock.RejectLockedScopes(ctx, uow.InfraRepo(), infraID); err != nil {
 			return err
 		}
-		if _, err := selectedSyncTypes(ctx, uow.ProviderTypeRepo(), id, request.ProviderTypeIDs); err != nil {
+		if _, err := selectedSyncTypes(ctx, uow.ProviderTypeRepo(), infraID, request.ProviderTypeIDs); err != nil {
 			return err
 		}
 		if i.ProviderSyncDataSource.IsEmpty() {
@@ -114,10 +122,10 @@ func (s *SyncService) Schedule(
 		}
 		started, err := joblock.Schedule(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), uow.JobRunner(),
 			joblock.ScheduleInput{
-				EntityID:   id,
+				EntityID:   infraID,
 				StartedBy:  caller.AsLink(),
 				OwnerTeams: []int64{i.Team.ID},
-				Args:       &SyncArgs{InfraID: id, ProviderTypeIDs: request.ProviderTypeIDs},
+				Args:       &SyncArgs{InfraID: infraID, ProviderTypeIDs: request.ProviderTypeIDs},
 			})
 		if err != nil {
 			return err
@@ -136,9 +144,9 @@ func (s *SyncService) ownedInfra(
 	ctx context.Context,
 	uow SyncUoW,
 	caller user.User,
-	id int64,
+	infraID int64,
 ) (domaininfra.Infra, error) {
-	item, err := uow.InfraRepo().GetByID(ctx, id)
+	item, err := uow.InfraRepo().GetByID(ctx, infraID)
 	if err != nil {
 		return domaininfra.Infra{}, err
 	}
@@ -147,31 +155,36 @@ func (s *SyncService) ownedInfra(
 
 // lockAvailableInfra locks the infra row until the transaction ends and rejects it while a provider sync runs.
 // Scope schedulers take the same row lock before they lock a scope.
-func lockAvailableInfra(ctx context.Context, uow SyncUoW, id int64) (domaininfra.Infra, error) {
-	if err := joblock.JobLockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), id); err != nil {
+func lockAvailableInfra(ctx context.Context, uow SyncUoW, infraID int64) (domaininfra.Infra, error) {
+	if err := joblock.JobLockAvailable(ctx, joblock.InfraLocker(uow.InfraRepo()), uow.JobRepo(), infraID); err != nil {
 		return domaininfra.Infra{}, err
 	}
-	item, err := uow.InfraRepo().GetByID(ctx, id)
+	item, err := uow.InfraRepo().GetByID(ctx, infraID)
 	return item.Obj, err
 }
 
-func nextSyncSource(
+// applySyncSourceUpdate returns a copy of the infra with the requested sync data source: an absent field keeps the
+// current source, null clears it, and an ID sets a data source owned by the infra's team.
+func applySyncSourceUpdate(
 	ctx context.Context,
 	repo repository.DataSourceRepository,
-	i domaininfra.Infra,
+	currentInfra domaininfra.Infra,
 	source service.OptionalInt64,
 ) (domaininfra.Infra, error) {
-	next := i
-	if !source.IsSet() {
-		return next, nil
+	updatedInfra := currentInfra
+	switch sourceID := source.ValuePtr(); {
+	case !source.IsSet():
+		return currentInfra, nil
+	case sourceID == nil:
+		updatedInfra.ProviderSyncDataSource = meta.EmptyLink
+	default:
+		link, err := ownedSyncSource(ctx, repo, currentInfra.Team.ID, *sourceID)
+		if err != nil {
+			return domaininfra.Infra{}, err
+		}
+		updatedInfra.ProviderSyncDataSource = link
 	}
-	next.ProviderSyncDataSource = meta.EmptyLink
-	if source.ValuePtr() == nil {
-		return next, nil
-	}
-	link, err := ownedSyncSource(ctx, repo, i.Team.ID, *source.ValuePtr())
-	next.ProviderSyncDataSource = link
-	return next, err
+	return updatedInfra, nil
 }
 
 // hasSyncRules reports whether rules remain configured: the supplied rules, or the stored ones when rules is nil.
@@ -234,16 +247,16 @@ func saveSyncRule(
 	if err != nil {
 		return err
 	}
-	current := item.Obj
-	if reflect.DeepEqual(current.SyncRule, rule) {
+	currentType := item.Obj
+	if reflect.DeepEqual(currentType.SyncRule, rule) {
 		return nil
 	}
-	next := current
-	next.SyncRule = rule
-	if err := validateStoredSyncRule(next); err != nil {
+	updatedType := currentType
+	updatedType.SyncRule = rule
+	if err := validateStoredSyncRule(updatedType); err != nil {
 		return err
 	}
-	if err := uow.ProviderTypeRepo().Update(ctx, next, repository.ProviderTypeFieldSyncRule); err != nil {
+	if err := uow.ProviderTypeRepo().Update(ctx, updatedType, repository.ProviderTypeFieldSyncRule); err != nil {
 		return err
 	}
 	if rule == nil {
@@ -251,7 +264,7 @@ func saveSyncRule(
 			return err
 		}
 	}
-	return recorder.Updated(ctx, current, next)
+	return recorder.Updated(ctx, currentType, updatedType)
 }
 
 // validateStoredSyncRule fully validates an enabled rule. A disabled rule is a draft: it is checked only for parts

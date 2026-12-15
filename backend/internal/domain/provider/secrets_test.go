@@ -165,13 +165,14 @@ func TestProviderUpdateValuesPreservesOmittedSecrets(t *testing.T) {
 		"secret_list":["one","two"]
 	}`)
 
-	err := p.UpdateValues(testProviderValues(`{
+	changed, err := p.UpdateValues(testProviderValues(`{
 		"region":"new",
 		"credentials":{"username":"bob"},
 		"endpoints":[{"name":"updated-first"},{"name":"updated-second"}],
 		"accounts":{"prod":{"name":"updated-production"},"dev":{"name":"development"}}
 	}`))
 	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.JSONEq(t, `{
 		"region":"new",
 		"token":"root-secret",
@@ -199,12 +200,13 @@ func TestProviderUpdateValuesReplacesAndClearsSecrets(t *testing.T) {
 		"secret_list":["old"]
 	}`)
 
-	err := p.UpdateValues(testProviderValues(`{
+	changed, err := p.UpdateValues(testProviderValues(`{
 		"token":"new",
 		"credentials":{"username":"alice","password":null},
 		"secret_list":null
 	}`))
 	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.JSONEq(t, `{"token":"new","credentials":{"username":"alice"}}`, providerValuesJSON(p.Values))
 }
 
@@ -213,8 +215,9 @@ func TestProviderUpdateValuesReplacesListWhenLengthChanges(t *testing.T) {
 
 	p := secretProvider(`{"endpoints":[{"name":"first","key":"one"},{"name":"second","key":"two"}]}`)
 
-	err := p.UpdateValues(testProviderValues(`{"endpoints":[{"name":"only"}]}`))
+	changed, err := p.UpdateValues(testProviderValues(`{"endpoints":[{"name":"only"}]}`))
 	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.JSONEq(t, `{"endpoints":[{"name":"only"}]}`, providerValuesJSON(p.Values))
 }
 
@@ -230,7 +233,9 @@ func TestProviderUpdateValuesClearingRequiredSecretFailsValidation(t *testing.T)
 		"required":["token"]
 	}`)
 
-	require.NoError(t, p.UpdateValues(testProviderValues(`{"token":null}`)))
+	changed, err := p.UpdateValues(testProviderValues(`{"token":null}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.Error(t, p.Validate())
 }
 
@@ -243,16 +248,252 @@ func TestProviderSecretMethodsRejectMalformedSchema(t *testing.T) {
 	assert.ErrorContains(t, err, "expected object")
 	_, err = p.GetDefinedSecrets()
 	assert.ErrorContains(t, err, "expected object")
-	err = p.UpdateValues(map[string]any{})
+	changed, err := p.UpdateValues(map[string]any{})
 	assert.ErrorContains(t, err, "expected object")
+	assert.False(t, changed)
 }
 
 func TestProviderUpdateValuesWithoutSchemaReplacesDocument(t *testing.T) {
 	t.Parallel()
 
 	p := Provider{Values: testProviderValues(`{"old":true}`)}
-	require.NoError(t, p.UpdateValues(testProviderValues(`{"new":true}`)))
+	changed, err := p.UpdateValues(testProviderValues(`{"new":true}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.JSONEq(t, `{"new":true}`, providerValuesJSON(p.Values))
+}
+
+const storedSecretValues = `{
+	"region":"eu",
+	"token":"root-secret",
+	"credentials":{"username":"alice","password":"password"},
+	"endpoints":[{"name":"first","key":"one"}],
+	"accounts":{"prod":{"name":"production","token":"prod-secret"}},
+	"secret_map":{"first":"hidden"}
+}`
+
+func TestProviderUpdateValuesReportsChange(t *testing.T) {
+	t.Parallel()
+
+	// Secrets are never shown to clients, so a request containing a secret at any depth is a change
+	// even when its value equals the stored one. Without secrets only non-secret values are compared.
+	tests := []struct {
+		name    string
+		request string
+		changed bool
+	}{
+		{
+			name: "same non-secret values, secrets omitted",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: false,
+		},
+		{
+			name: "top-level value changed",
+			request: `{
+				"region":"us",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "nested value changed",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"bob"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "value omitted",
+			request: `{
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "list item removed",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "map entry added",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"},"dev":{"name":"development"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "top-level secret with the same value",
+			request: `{
+				"region":"eu",
+				"token":"root-secret",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "top-level secret cleared",
+			request: `{
+				"region":"eu",
+				"token":null,
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "secret object as a whole",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}},
+				"secret_map":{"first":"hidden"}
+			}`,
+			changed: true,
+		},
+		{
+			name: "secret inside an object",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice","password":"password"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "secret inside a list item",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first","key":"one"}],
+				"accounts":{"prod":{"name":"production"}}
+			}`,
+			changed: true,
+		},
+		{
+			name: "secret inside a map value",
+			request: `{
+				"region":"eu",
+				"credentials":{"username":"alice"},
+				"endpoints":[{"name":"first"}],
+				"accounts":{"prod":{"name":"production","token":"prod-secret"}}
+			}`,
+			changed: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			p := secretProvider(storedSecretValues)
+			changed, err := p.UpdateValues(testProviderValues(tt.request))
+			require.NoError(t, err)
+			assert.Equal(t, tt.changed, changed)
+		})
+	}
+}
+
+func TestProviderUpdateValuesWithoutChangeKeepsProviderValues(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(storedSecretValues)
+
+	changed, err := p.UpdateValues(testProviderValues(`{
+		"region":"eu",
+		"credentials":{"username":"alice"},
+		"endpoints":[{"name":"first"}],
+		"accounts":{"prod":{"name":"production"}}
+	}`))
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Equal(t, testProviderValues(storedSecretValues), p.Values)
+}
+
+func TestProviderUpdateValuesAppliesSecretOnlyChange(t *testing.T) {
+	t.Parallel()
+
+	p := secretProvider(storedSecretValues)
+
+	// every non-secret value is the stored one, only secrets (nested ones included) are rotated
+	changed, err := p.UpdateValues(testProviderValues(`{
+		"region":"eu",
+		"credentials":{"username":"alice","password":"new-password"},
+		"endpoints":[{"name":"first","key":"new-key"}],
+		"accounts":{"prod":{"name":"production","token":"new-prod-secret"}}
+	}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.JSONEq(t, `{
+		"region":"eu",
+		"token":"root-secret",
+		"credentials":{"username":"alice","password":"new-password"},
+		"endpoints":[{"name":"first","key":"new-key"}],
+		"accounts":{"prod":{"name":"production","token":"new-prod-secret"}},
+		"secret_map":{"first":"hidden"}
+	}`, providerValuesJSON(p.Values))
+}
+
+func TestProviderUpdateValuesWithoutSchemaReportsChange(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{Values: testProviderValues(`{"old":true}`)}
+
+	changed, err := p.UpdateValues(testProviderValues(`{"old":true}`))
+	require.NoError(t, err)
+	assert.False(t, changed)
+
+	changed, err = p.UpdateValues(testProviderValues(`{"old":false}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
+}
+
+func TestProviderUpdateValuesDetectsSecretOverrides(t *testing.T) {
+	t.Parallel()
+
+	p := Provider{
+		Values: testProviderValues(`{"credentials":{"username":"alice","password":"password"}}`),
+		Type: ProviderType{
+			Schema: ProviderSchema{Provider: json.RawMessage(`{
+				"type":"object",
+				"properties":{"credentials":{"type":"object","properties":{
+					"username":{"type":"string"},"password":{"type":"string"}
+				}}}
+			}`)},
+			SecretOverrides: []string{"/credentials/password"},
+		},
+	}
+
+	changed, err := p.UpdateValues(testProviderValues(`{"credentials":{"username":"alice"}}`))
+	require.NoError(t, err)
+	assert.False(t, changed)
+
+	changed, err = p.UpdateValues(testProviderValues(`{"credentials":{"username":"alice","password":"password"}}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
 }
 
 func TestProviderSecretOverridesRedactAndPreserveValues(t *testing.T) {
@@ -309,12 +550,14 @@ func TestProviderSecretOverridesRedactAndPreserveValues(t *testing.T) {
 		"/token",
 	}, defined)
 
-	require.NoError(t, p.UpdateValues(testProviderValues(`{
+	changed, err := p.UpdateValues(testProviderValues(`{
 		"region":"new",
 		"credentials":{"username":"bob"},
 		"endpoints":[{"name":"updated"}],
 		"accounts":{"prod":{"name":"updated"}}
-	}`)))
+	}`))
+	require.NoError(t, err)
+	assert.True(t, changed)
 	assert.JSONEq(t, `{
 		"region":"new",
 		"token":"root-secret",

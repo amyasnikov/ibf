@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,27 @@ func (p Provider) GetSafeValues() (map[string]any, error) {
 
 func (p Provider) GetSafeEffectiveValues() (map[string]any, error) {
 	return redactProviderValues(p.Type, p.EffectiveValues())
+}
+
+// safeValuesChanged reports whether submitting values changes the provider values: values contain schema-marked
+// secrets at any depth (even unchanged ones, clients cannot see them to compare) or non-secret values differ.
+func (p Provider) safeValuesChanged(values map[string]any) (bool, error) {
+	secrets, err := secretValues(p.Type, values, "")
+	if err != nil {
+		return false, err
+	}
+	if len(secrets) > 0 {
+		return true, nil
+	}
+	submitted, err := redactProviderValues(p.Type, values)
+	if err != nil {
+		return false, err
+	}
+	current, err := p.GetSafeValues()
+	if err != nil {
+		return false, err
+	}
+	return !reflect.DeepEqual(current, submitted), nil
 }
 
 func (p ProviderType) GetSafeDefaultValues() (map[string]any, error) {
@@ -133,12 +155,22 @@ func secretValues(pt ProviderType, values map[string]any, prefix string) (map[st
 }
 
 // UpdateValues replaces provider values while preserving omitted local schema-marked secrets.
-func (p *Provider) UpdateValues(newValues map[string]any) error {
-	values, err := mergeUpdatedValues(p.Type, p.Values, newValues)
-	if err == nil {
-		p.Values = values
+// It returns true if non-secret values changed or newValues contains secrets (even with the same values);
+// otherwise the provider is left untouched.
+func (p *Provider) UpdateValues(newValues map[string]any) (bool, error) {
+	valuesChanged, err := p.safeValuesChanged(newValues)
+	if err != nil {
+		return false, err
 	}
-	return err
+	if !valuesChanged {
+		return false, nil
+	}
+	values, err := mergeUpdatedValues(p.Type, p.Values, newValues)
+	if err != nil {
+		return false, err
+	}
+	p.Values = values
+	return true, nil
 }
 
 func (p *ProviderType) UpdateDefaultValues(newValues map[string]any) error {

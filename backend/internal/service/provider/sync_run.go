@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 
+	mapset "github.com/deckarep/golang-set/v2"
+
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
 	"github.com/amyasnikov/ibf/internal/domain/job"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
@@ -27,12 +29,16 @@ func NewSyncRunService(withUoWTX withSyncRunUoW) *SyncRunService {
 }
 
 func (s *SyncRunService) SyncProviders(ctx context.Context, keeper *job.JobKeeper, args SyncArgs) error {
-	var types []domainprovider.ProviderType
+	// The job lock keeps the infra and its sync data source unchanged until the job ends, so read them once.
+	var (
+		infra domaininfra.Infra
+		types []domainprovider.ProviderType
+	)
 	if err := s.withUoWTX(ctx, func(uow SyncRunUoW) error {
-		if _, err := ownedSyncInfra(ctx, uow, args.InfraID); err != nil {
+		var err error
+		if infra, err = ownedSyncInfra(ctx, uow, args.InfraID); err != nil {
 			return err
 		}
-		var err error
 		types, err = selectedSyncTypes(ctx, uow.ProviderTypeRepo(), args.InfraID, args.ProviderTypeIDs)
 		return err
 	}); err != nil {
@@ -46,7 +52,7 @@ func (s *SyncRunService) SyncProviders(ctx context.Context, keeper *job.JobKeepe
 		pt := &types[i]
 		result := SyncTypeResult{ProviderType: pt.AsLink()}
 		err := s.withUoWTX(ctx, func(uow SyncRunUoW) error {
-			return syncProviderType(ctx, uow, args.InfraID, pt.ID, &result)
+			return syncProviderType(ctx, uow, infra, pt.ID, &result)
 		})
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -92,11 +98,13 @@ func syncTypeError(keeper *job.JobKeeper, typeID int64, err error) string {
 	return "provider sync could not process the type"
 }
 
-func syncProviderType(ctx context.Context, uow SyncRunUoW, infraID, typeID int64, result *SyncTypeResult) error {
-	i, err := ownedSyncInfra(ctx, uow, infraID)
-	if err != nil {
-		return err
-	}
+func syncProviderType(
+	ctx context.Context,
+	uow SyncRunUoW,
+	infra domaininfra.Infra,
+	typeID int64,
+	result *SyncTypeResult,
+) error {
 	if _, err := uow.ProviderTypeRepo().LockForSchedule(ctx, typeID); err != nil {
 		return err
 	}
@@ -111,18 +119,26 @@ func syncProviderType(ctx context.Context, uow SyncRunUoW, infraID, typeID int64
 	if err := pt.ValidateSyncRule(*pt.SyncRule); err != nil {
 		return err
 	}
-	file, err := uow.DataFileRepo().GetByDataSourceAndPath(ctx, i.ProviderSyncDataSource.ID, pt.SyncRule.File)
+	file, err := uow.DataFileRepo().GetByDataSourceAndPath(ctx, infra.ProviderSyncDataSource.ID, pt.SyncRule.File)
 	if errors.Is(err, repository.ErrNotFound) {
 		return inventoryError(fmt.Sprintf("inventory file %q does not exist", pt.SyncRule.File))
 	}
 	if err != nil {
 		return err
 	}
-	providers, err := uow.ProviderRepo().GetList(ctx, repository.WithInfraID(infraID), repository.WithOrder("id"))
+	providers, err := uow.ProviderRepo().GetList(ctx, repository.WithInfraID(infra.ID), repository.WithOrder("id"))
 	if err != nil {
 		return err
 	}
-	return reconcileInventory(ctx, uow.ProviderRepo(), infraID, pt, file.Obj.Data, meta.NoMeta(providers.Items), result)
+	return reconcileInventory(
+		ctx,
+		uow.ProviderRepo(),
+		infra.ID,
+		pt,
+		file.Obj.Data,
+		meta.NoMeta(providers.Items),
+		result,
+	)
 }
 
 func reconcileInventory(
@@ -134,43 +150,40 @@ func reconcileInventory(
 	providers []domainprovider.Provider,
 	result *SyncTypeResult,
 ) error {
-	existing := make(map[string]*domainprovider.Provider, len(providers))
-	for i := range providers {
-		p := &providers[i]
-		existing[p.Name] = p
-	}
-	desired, names, err := inventoryProviders(ctx, pt, data, existing, result)
+	desired, err := inventoryProviders(ctx, pt, data, providers, result)
 	if err != nil {
 		return err
 	}
-	// Inserts can acquire an infra foreign-key lock. Do them before locking existing providers.
+	// An insert takes a key-share lock on the infra row, and block template writes hold that row lock while they
+	// reference providers. Insert before locking any existing provider, or the two can deadlock.
+	updates := make(map[int64]map[string]any, len(desired))
 	for i := range desired {
 		p := &desired[i]
-		if _, present := existing[p.Name]; !present {
-			if _, err := repo.Create(ctx, infraID, *p); err != nil {
-				if _, duplicate := errors.AsType[meta.DuplicateFieldError](err); duplicate {
-					result.Conflicts = append(result.Conflicts, p.Name)
-					continue
-				}
-				return err
-			}
-			result.Created++
+		if p.ID != 0 {
+			updates[p.ID] = p.Values
+			continue
 		}
-	}
-	for i := range desired {
-		p := &desired[i]
-		if previous, present := existing[p.Name]; present {
-			if err := updateSyncedProvider(ctx, repo, previous.ID, p.Values, result); err != nil {
-				return err
+		if _, err := repo.Create(ctx, infraID, *p); err != nil {
+			if _, duplicate := errors.AsType[meta.DuplicateFieldError](err); duplicate {
+				result.Conflicts = append(result.Conflicts, p.Name)
+				continue
 			}
+			return err
 		}
+		result.Created++
 	}
 	for i := range providers {
 		p := &providers[i]
-		if p.Type.ID == pt.ID && p.ManagedBySync && !names[p.Name] {
-			if err := removeMissingProvider(ctx, repo, *p, result); err != nil {
-				return err
-			}
+		if p.Type.ID != pt.ID || !p.ManagedBySync {
+			continue
+		}
+		if values, listed := updates[p.ID]; listed {
+			err = updateSyncedProvider(ctx, repo, p.ID, values, result)
+		} else {
+			err = removeMissingProvider(ctx, repo, *p, result)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil
@@ -180,42 +193,49 @@ func inventoryProviders(
 	ctx context.Context,
 	pt domainprovider.ProviderType,
 	data []byte,
-	existing map[string]*domainprovider.Provider,
+	providers []domainprovider.Provider,
 	result *SyncTypeResult,
-) ([]domainprovider.Provider, map[string]bool, error) {
+) ([]domainprovider.Provider, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var records []map[string]any
 	if err := decoder.Decode(&records); err != nil || records == nil ||
 		!errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
-		return nil, nil, inventoryError("inventory must be a JSON array of objects")
+		return nil, inventoryError("inventory must be a JSON array of objects")
+	}
+	existing := make(map[string]*domainprovider.Provider, len(providers))
+	for i := range providers {
+		existing[providers[i].Name] = &providers[i]
 	}
 	desired := make([]domainprovider.Provider, 0, len(records))
-	names := make(map[string]bool, len(records))
+	names := mapset.NewSetWithSize[string](len(records))
 	for index, record := range records {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		name, err := pt.SyncRule.RecordName(record)
 		if err != nil {
-			return nil, nil, inventoryError(fmt.Sprintf("record %d: %s", index, err))
+			return nil, inventoryError(fmt.Sprintf("record %d: %s", index, err))
 		}
-		if names[name] {
-			return nil, nil, inventoryError(fmt.Sprintf("record %d has a duplicate provider name", index))
+		if !names.Add(name) {
+			return nil, inventoryError(fmt.Sprintf("record %d has a duplicate provider name", index))
 		}
-		names[name] = true
-		if prev, exists := existing[name]; exists && (prev.Type.ID != pt.ID || !prev.ManagedBySync) {
+		prev, exists := existing[name]
+		if exists && (prev.Type.ID != pt.ID || !prev.ManagedBySync) {
 			result.Conflicts = append(result.Conflicts, name)
 			continue
 		}
 		values := pt.SyncRule.RecordValues(record)
 		p := domainprovider.Provider{Name: name, Type: pt, Values: values, ManagedBySync: true}
 		if err := p.Validate(); err != nil {
-			return nil, nil, invalidInventoryProvider(index, err)
+			return nil, invalidInventoryProvider(index, err)
+		}
+		if exists {
+			p.ID = prev.ID
 		}
 		desired = append(desired, p)
 	}
-	return desired, names, nil
+	return desired, nil
 }
 
 func invalidInventoryProvider(index int, err error) inventoryError {

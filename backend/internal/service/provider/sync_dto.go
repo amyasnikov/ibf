@@ -32,9 +32,6 @@ type SyncRuleRequest struct {
 
 // ruleMap returns the supplied rules by provider type ID, or nil when the request keeps the current rules.
 func (r SyncConfigUpdate) ruleMap() (map[int64]provider.SyncRule, error) {
-	if !r.DataSource.IsSet() && r.Rules == nil {
-		return nil, meta.NewEntityValErrorGeneral("Provider sync", "no changes to update")
-	}
 	if r.Rules == nil {
 		return nil, nil
 	}
