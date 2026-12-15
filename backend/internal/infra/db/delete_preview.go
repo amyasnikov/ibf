@@ -3,6 +3,8 @@ package db
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
@@ -66,4 +68,18 @@ func deletePreviewLinks(
 		return nil, err
 	}
 	return links, nil
+}
+
+// collectLinksByID reads rows of (ID, link ID, link name) and groups the links by the ID, keeping the row order.
+func collectLinksByID(rows pgx.Rows) (map[int64][]meta.Link, error) {
+	var (
+		id   int64
+		link meta.Link
+	)
+	links := map[int64][]meta.Link{}
+	_, err := pgx.ForEachRow(rows, []any{&id, &link.ID, &link.Name}, func() error {
+		links[id] = append(links[id], link)
+		return nil
+	})
+	return links, err
 }

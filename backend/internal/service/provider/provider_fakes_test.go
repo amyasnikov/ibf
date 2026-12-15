@@ -143,3 +143,63 @@ func fakeWithProviderUoW(uow ProviderUoW, err error) withProviderUoW {
 		return fn(uow)
 	}
 }
+
+// fakeSyncProviderRepo answers the bulk calls of a provider sync from its fields and records what it was asked.
+type fakeSyncProviderRepo struct {
+	repository.ProviderRepository
+	created  mapset.Set[string]
+	locked   mapset.Set[int64]
+	changed  int
+	previews map[int64]meta.DeletePreviewImpact
+
+	calls        []string
+	createdNames []string
+	lockedIDs    []int64
+	updatedIDs   []int64
+	previewedIDs []int64
+	deletedIDs   []int64
+}
+
+func (f *fakeSyncProviderRepo) BulkCreate(
+	_ context.Context,
+	_ int64,
+	providers []domainprovider.Provider,
+) (mapset.Set[string], error) {
+	f.calls = append(f.calls, "BulkCreate")
+	for i := range providers {
+		f.createdNames = append(f.createdNames, providers[i].Name)
+	}
+	return f.created, nil
+}
+
+func (f *fakeSyncProviderRepo) LockManagedBySync(_ context.Context, _ int64, ids []int64) (mapset.Set[int64], error) {
+	f.calls = append(f.calls, "LockManagedBySync")
+	f.lockedIDs = ids
+	return f.locked, nil
+}
+
+func (f *fakeSyncProviderRepo) BulkUpdateSyncValues(
+	_ context.Context,
+	providers []domainprovider.Provider,
+) (int, error) {
+	f.calls = append(f.calls, "BulkUpdateSyncValues")
+	for i := range providers {
+		f.updatedIDs = append(f.updatedIDs, providers[i].ID)
+	}
+	return f.changed, nil
+}
+
+func (f *fakeSyncProviderRepo) GetSyncDeletePreviews(
+	_ context.Context,
+	ids []int64,
+) (map[int64]meta.DeletePreviewImpact, error) {
+	f.calls = append(f.calls, "GetSyncDeletePreviews")
+	f.previewedIDs = ids
+	return f.previews, nil
+}
+
+func (f *fakeSyncProviderRepo) BulkDelete(_ context.Context, ids []int64) error {
+	f.calls = append(f.calls, "BulkDelete")
+	f.deletedIDs = ids
+	return nil
+}

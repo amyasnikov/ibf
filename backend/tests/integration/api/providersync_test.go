@@ -138,16 +138,7 @@ func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences()
 		{"name":"manual"},{"name":"other"}]`,
 	)
 	s.file("other.json", "null")
-	ctx, cancel := context.WithCancel(s.Ctx)
-	defer cancel()
-	stopped := make(chan error, 1)
-	go func() {
-		stopped <- (entrypoints.WorkerConfig{DBString: s.DBURL, MaxParallel: 2}).Run(ctx)
-	}()
-	defer func() {
-		cancel()
-		s.NoError(<-stopped)
-	}()
+	defer s.runWorker()()
 
 	first := s.waitForSync(s.schedule(""))
 	s.Require().Len(first.ProviderTypes, 2)
@@ -181,6 +172,46 @@ func (s *ProviderSyncAPISuite) TestSyncReconcilesEachTypeAndProtectsReferences()
 	s.request(http.MethodPatch, syncConfigPath, `{"rules":[`+otherRule+`]}`, http.StatusOK)
 	s.Contains(s.request(http.MethodGet, "/api/providers/93", "", http.StatusOK), `"managed_by_sync":false`)
 	s.Contains(s.request(http.MethodGet, "/api/providers/98", "", http.StatusOK), `"managed_by_sync":true`)
+}
+
+func (s *ProviderSyncAPISuite) TestSyncReconcilesInventoryLargerThanABatch() {
+	s.request(http.MethodPatch, syncConfigPath, `{"data_source":1,"rules":[`+deviceRule+`]}`, http.StatusOK)
+	s.exec(`
+		INSERT INTO providers (infra_id, provider_type_id, name, values, managed_by_sync)
+		SELECT 1, 1, 'dev-' || i, jsonb_build_object('host', 'host-' || i), true
+		FROM generate_series(1, 1200) AS i;
+		UPDATE infra_scopes SET default_provider_id = (SELECT id FROM providers WHERE name = 'dev-1150')
+		WHERE id = 91;`)
+	records := make([]map[string]string, 0, 2300)
+	for i := 1; i <= 1100; i++ {
+		host := fmt.Sprintf("host-%d", i)
+		if i <= 600 {
+			host = "changed-" + host
+		}
+		records = append(records, map[string]string{"name": fmt.Sprintf("dev-%d", i), "address": host})
+	}
+	for i := 1; i <= 1200; i++ {
+		records = append(records, map[string]string{"name": fmt.Sprintf("new-%d", i), "address": "192.0.2.1"})
+	}
+	inventory, err := json.Marshal(records)
+	s.Require().NoError(err)
+	s.file("network.json", string(inventory))
+	defer s.runWorker()()
+
+	result := s.waitForSync(s.schedule(`{"provider_type_ids":[1]}`))
+	s.Require().Len(result.ProviderTypes, 1)
+	r := result.ProviderTypes[0]
+	s.Empty(r.Error)
+	s.Equal(1200, r.Created)
+	s.Equal(600, r.Updated)
+	s.Equal(500, r.Unchanged)
+	s.Equal(99, r.Deleted)
+	s.Empty(r.Conflicts)
+	s.Require().Len(r.Retained, 1)
+	s.Equal("dev-1150", r.Retained[0].Provider.Name)
+	var count int
+	s.Require().NoError(s.Pool.QueryRow(s.Ctx, "SELECT count(*) FROM providers WHERE infra_id = 1").Scan(&count))
+	s.Equal(2301, count)
 }
 
 func (s *ProviderSyncAPISuite) TestScopeAndInfraLocksExcludeEachOther() {
@@ -298,6 +329,19 @@ func (s *ProviderSyncAPISuite) await(signal <-chan struct{}) {
 	case <-signal:
 	case <-time.After(5 * time.Second):
 		s.Require().FailNow("timed out waiting for the worker")
+	}
+}
+
+// runWorker runs a job worker until the returned function stops it.
+func (s *ProviderSyncAPISuite) runWorker() (stop func()) {
+	ctx, cancel := context.WithCancel(s.Ctx)
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- (entrypoints.WorkerConfig{DBString: s.DBURL, MaxParallel: 2}).Run(ctx)
+	}()
+	return func() {
+		cancel()
+		s.NoError(<-stopped)
 	}
 }
 

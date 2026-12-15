@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	mapset "github.com/deckarep/golang-set/v2"
 
@@ -156,37 +157,69 @@ func reconcileInventory(
 	}
 	// An insert takes a key-share lock on the infra row, and block template writes hold that row lock while they
 	// reference providers. Insert before locking any existing provider, or the two can deadlock.
-	updates := make(map[int64]map[string]any, len(desired))
-	for i := range desired {
-		p := &desired[i]
-		if p.ID != 0 {
-			updates[p.ID] = p.Values
-			continue
+	listed, err := createInventoryProviders(ctx, repo, infraID, desired, result)
+	if err != nil {
+		return err
+	}
+	var managed []domainprovider.Provider
+	for i := range providers {
+		if providers[i].Type.ID == pt.ID && providers[i].ManagedBySync {
+			managed = append(managed, providers[i])
 		}
-		if _, err := repo.Create(ctx, infraID, *p); err != nil {
-			if _, duplicate := errors.AsType[meta.DuplicateFieldError](err); duplicate {
-				result.Conflicts = append(result.Conflicts, p.Name)
-				continue
-			}
-			return err
+	}
+	// A provider deleted or released from sync since the list was read is not locked, and sync leaves it alone.
+	locked, err := repo.LockManagedBySync(ctx, pt.ID, providerIDs(managed))
+	if err != nil {
+		return err
+	}
+	listedIDs := mapset.NewSetWithSize[int64](len(listed))
+	updates := make([]domainprovider.Provider, 0, len(listed))
+	for i := range listed {
+		listedIDs.Add(listed[i].ID)
+		if locked.Contains(listed[i].ID) {
+			updates = append(updates, listed[i])
+		}
+	}
+	changed, err := repo.BulkUpdateSyncValues(ctx, updates)
+	if err != nil {
+		return err
+	}
+	result.Updated, result.Unchanged = changed, len(updates)-changed
+	missing := slices.DeleteFunc(managed, func(p domainprovider.Provider) bool {
+		return listedIDs.Contains(p.ID) || !locked.Contains(p.ID)
+	})
+	return removeMissingProviders(ctx, repo, missing, result)
+}
+
+// createInventoryProviders inserts the providers new to the infra and returns the listed providers that exist.
+func createInventoryProviders(
+	ctx context.Context,
+	repo repository.ProviderRepository,
+	infraID int64,
+	desired []domainprovider.Provider,
+	result *SyncTypeResult,
+) ([]domainprovider.Provider, error) {
+	var added, listed []domainprovider.Provider
+	for i := range desired {
+		if desired[i].ID == 0 {
+			added = append(added, desired[i])
+		} else {
+			listed = append(listed, desired[i])
+		}
+	}
+	created, err := repo.BulkCreate(ctx, infraID, added)
+	if err != nil {
+		return nil, err
+	}
+	for i := range added {
+		// another transaction took the name after the provider list was read
+		if !created.Contains(added[i].Name) {
+			result.Conflicts = append(result.Conflicts, added[i].Name)
+			continue
 		}
 		result.Created++
 	}
-	for i := range providers {
-		p := &providers[i]
-		if p.Type.ID != pt.ID || !p.ManagedBySync {
-			continue
-		}
-		if values, listed := updates[p.ID]; listed {
-			err = updateSyncedProvider(ctx, repo, p.ID, values, result)
-		} else {
-			err = removeMissingProvider(ctx, repo, *p, result)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return listed, nil
 }
 
 func inventoryProviders(
@@ -251,55 +284,41 @@ func invalidInventoryProvider(index int, err error) inventoryError {
 	return inventoryError(fmt.Sprintf("record %d has invalid provider values", index))
 }
 
-func updateSyncedProvider(
+// removeMissingProviders deletes the locked providers the inventory no longer lists, except those still in use. The
+// lock keeps new references, such as a scope default, away until the transaction ends.
+func removeMissingProviders(
 	ctx context.Context,
 	repo repository.ProviderRepository,
-	id int64,
-	values map[string]any,
+	missing []domainprovider.Provider,
 	result *SyncTypeResult,
 ) error {
-	if err := repo.LockForUpdate(ctx, id); err != nil {
-		return err
-	}
-	changed, err := repo.UpdateSyncValues(ctx, id, values)
+	previews, err := repo.GetSyncDeletePreviews(ctx, providerIDs(missing))
 	if err != nil {
 		return err
 	}
-	if changed {
-		result.Updated++
-	} else {
-		result.Unchanged++
+	deletable := make([]int64, 0, len(missing))
+	for i := range missing {
+		p := &missing[i]
+		if preview, blocked := previews[p.ID]; blocked {
+			result.Retained = append(
+				result.Retained,
+				SyncRetained{Provider: p.AsLink(), Blockers: preview.PreventingDeletion.Entities},
+			)
+			continue
+		}
+		deletable = append(deletable, p.ID)
 	}
+	if err := repo.BulkDelete(ctx, deletable); err != nil {
+		return err
+	}
+	result.Deleted = len(deletable)
 	return nil
 }
 
-func removeMissingProvider(
-	ctx context.Context,
-	repo repository.ProviderRepository,
-	p domainprovider.Provider,
-	result *SyncTypeResult,
-) error {
-	// Scope defaults can change during sync. Lock the target before reading its references.
-	if err := repo.LockForUpdate(ctx, p.ID); err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil
-		}
-		return err
+func providerIDs(providers []domainprovider.Provider) []int64 {
+	ids := make([]int64, len(providers))
+	for i := range providers {
+		ids[i] = providers[i].ID
 	}
-	impact, err := repo.GetSyncDeletePreview(ctx, p.ID)
-	if err != nil {
-		return err
-	}
-	if impact.PreventingDeletion.Total != 0 {
-		result.Retained = append(
-			result.Retained,
-			SyncRetained{Provider: p.AsLink(), Blockers: impact.PreventingDeletion.Entities},
-		)
-		return nil
-	}
-	if err := repo.Delete(ctx, p.ID); err != nil {
-		return err
-	}
-	result.Deleted++
-	return nil
+	return ids
 }

@@ -38,12 +38,25 @@ type ProviderRepository interface {
 	GetByID(ctx context.Context, id int64) (meta.WithMeta[provider.Provider], error)
 	LockForUpdate(ctx context.Context, id int64) error
 	Create(ctx context.Context, infraID int64, p provider.Provider) (meta.WithMeta[provider.Provider], error)
+	// BulkCreate skips providers whose name the infra already has and returns the names it inserted.
+	BulkCreate(
+		ctx context.Context,
+		infraID int64,
+		providers []provider.Provider,
+	) (created mapset.Set[string], err error)
+	// LockManagedBySync locks the given providers that are of the type and managed by sync, in ID order, and returns
+	// the IDs it locked.
+	LockManagedBySync(ctx context.Context, providerTypeID int64, ids []int64) (mapset.Set[int64], error)
 	Update(ctx context.Context, p provider.Provider, fields ...ProviderField) error
-	UpdateSyncValues(ctx context.Context, id int64, values map[string]any) (changed bool, err error)
+	// BulkUpdateSyncValues writes the values of the given providers and returns how many of them changed.
+	BulkUpdateSyncValues(ctx context.Context, providers []provider.Provider) (changed int, err error)
 	ClearManagedBySync(ctx context.Context, providerTypeID int64) error
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
-	GetSyncDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
+	// GetSyncDeletePreviews returns the delete impact of each provider that sync cannot delete. Unlike a manual
+	// delete, sync does not delete a scope default. A provider that nothing blocks has no entry.
+	GetSyncDeletePreviews(ctx context.Context, ids []int64) (map[int64]meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
+	BulkDelete(ctx context.Context, ids []int64) error
 	Exist(
 		ctx context.Context,
 		IDs mapset.Set[int64],
