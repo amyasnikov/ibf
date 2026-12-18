@@ -229,24 +229,21 @@ func (r *ProviderRepository) LockManagedBySync(
 	providerTypeID int64,
 	ids []int64,
 ) (mapset.Set[int64], error) {
-	locked := mapset.NewSetWithSize[int64](len(ids))
-	for batch := range slices.Chunk(slices.Sorted(slices.Values(ids)), providerBatchSize) {
-		rows, err := r.db.getExec().Query(ctx, `
-			SELECT id FROM providers
-			WHERE id = ANY($1) AND provider_type_id = $2 AND managed_by_sync
-			ORDER BY id
-			FOR UPDATE`, batch, providerTypeID,
-		)
-		if err != nil {
-			return nil, err
-		}
-		lockedIDs, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
-			return nil, err
-		}
-		locked.Append(lockedIDs...)
+	// Row locks live in the rows themselves, so one statement can lock any number of them.
+	rows, err := r.db.getExec().Query(ctx, `
+		SELECT id FROM providers
+		WHERE id = ANY($1) AND provider_type_id = $2 AND managed_by_sync
+		ORDER BY id
+		FOR UPDATE`, ids, providerTypeID,
+	)
+	if err != nil {
+		return nil, err
 	}
-	return locked, nil
+	locked, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, err
+	}
+	return mapset.NewSet(locked...), nil
 }
 
 func (r *ProviderRepository) BulkUpdateSyncValues(ctx context.Context, providers []provider.Provider) (int, error) {
