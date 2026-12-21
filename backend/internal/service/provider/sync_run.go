@@ -17,6 +17,7 @@ import (
 	domainprovider "github.com/amyasnikov/ibf/internal/domain/provider"
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 	"github.com/amyasnikov/ibf/internal/service/joblock"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 // SyncRunService runs provider sync jobs. Each provider type is reconciled and committed on its own, and a failed
@@ -316,9 +317,7 @@ func removeMissingProviders(
 }
 
 func providerIDs(providers []domainprovider.Provider) []int64 {
-	ids := make([]int64, len(providers))
-	for i := range providers {
-		ids[i] = providers[i].ID
-	}
-	return ids
+	return utils.ConvertSlice(providers, func(p domainprovider.Provider) (int64, bool) {
+		return p.ID, true
+	})
 }

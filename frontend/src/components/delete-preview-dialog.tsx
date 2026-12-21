@@ -9,7 +9,8 @@ import { getBlock, scopeKeys } from '../features/scopes/api';
 import { ApiErrorBanner } from './api-error-banner';
 import { Modal } from './modal';
 
-function DeletePreviewItemLink({
+// Links a deletion blocker; a block link first resolves the block's scope.
+export function DeletePreviewItemLink({
   entity,
   id,
   label,
@@ -18,7 +19,7 @@ function DeletePreviewItemLink({
   entity: string | undefined;
   id: number | undefined;
   label: string;
-  onNavigate: () => void;
+  onNavigate?: () => void;
 }) {
   const block = useQuery({
     queryKey: scopeKeys.block(id ?? 0),

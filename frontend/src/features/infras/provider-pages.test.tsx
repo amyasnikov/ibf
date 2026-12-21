@@ -98,6 +98,8 @@ let root: Root;
 let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
+let providerResponse: Record<string, unknown>;
+let syncRules: { provider_type: { id: number; name: string } }[];
 
 beforeEach(() => {
   (
@@ -108,6 +110,8 @@ beforeEach(() => {
   root = createRoot(container);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(currentUserQueryKey, { id: 1, is_superuser: true });
+  providerResponse = provider;
+  syncRules = [];
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? 'GET';
@@ -129,7 +133,12 @@ beforeEach(() => {
       return Promise.resolve(Response.json(providerType));
     }
     if (path === '/api/providers/8') {
-      return Promise.resolve(Response.json(provider));
+      return Promise.resolve(Response.json(providerResponse));
+    }
+    if (path === '/api/infras/3/providersync') {
+      return Promise.resolve(
+        Response.json({ data_source: { id: 4 }, rules: syncRules }),
+      );
     }
     if (path.includes('/providertypes')) {
       return Promise.resolve(
@@ -158,6 +167,7 @@ afterEach(async () => {
   client.clear();
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function render(path: string) {
@@ -291,7 +301,7 @@ it('lists the current provider type from a counted tab with no type filter', asy
   const headers = [...container.querySelectorAll('th')].map(
     (heading) => heading.textContent,
   );
-  expect(headers).toEqual(['Name', 'Provider type', 'Updated']);
+  expect(headers).toEqual(['Name', 'Provider type', 'Managed by', 'Updated']);
 
   change('input[name="q"]', 'main');
   await act(async () => button('Search')?.click());
@@ -562,4 +572,76 @@ it('creates a provider with explicit overrides but no inherited values', async (
     String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
   );
   expect(body.values).toEqual({ region: 'us-west-2' });
+});
+
+it('releases a managed provider from sync when its values are edited', async () => {
+  providerResponse = { ...provider, managed_by_sync: true };
+  await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(container.textContent).toContain('Provider sync');
+
+  await act(async () => button('Edit')?.click());
+  expect(container.textContent).toContain(
+    'Saving changes releases it from sync',
+  );
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ values: { endpoint: 'local' }, managed_by_sync: false });
+});
+
+it('releases a managed provider from sync after confirmation', async () => {
+  providerResponse = { ...provider, managed_by_sync: true };
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await render('/providers/8');
+  await vi.waitFor(() =>
+    expect(button('Release from sync')?.disabled).toBe(false),
+  );
+  await act(async () => button('Release from sync')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ managed_by_sync: false });
+  expect(request('/api/infras/3/providersync', 'GET')).toBeUndefined();
+});
+
+it('hands a manual provider to sync only when its type has a rule', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await render('/providers/8');
+  await vi.waitFor(() =>
+    expect(request('/api/infras/3/providersync', 'GET')).toBeDefined(),
+  );
+  await vi.waitFor(() =>
+    expect(button('Manage by sync')?.title).toBe(
+      'Configure a sync rule for this provider type first.',
+    ),
+  );
+  expect(button('Manage by sync')?.disabled).toBe(true);
+  expect(container.textContent).toContain('Manual');
+
+  syncRules = [{ provider_type: { id: 5, name: 'aws' } }];
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['infras', 3, 'provider-sync'],
+    });
+  });
+  await vi.waitFor(() =>
+    expect(button('Manage by sync')?.disabled).toBe(false),
+  );
+  await act(async () => button('Manage by sync')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ managed_by_sync: true });
 });

@@ -152,6 +152,7 @@ stable and implementation-ready.
 | `/infras/:infraId/block-templates` | Infra block templates |
 | `/infras/:infraId/provider-types` | Infra provider types |
 | `/infras/:infraId/providers` | Infra providers |
+| `/infras/:infraId/provider-sync` | Infra provider sync source, rules, and runs |
 | `/infras/:infraId/settings` | Infra settings |
 | `/infras/:infraId/changelog` | Infra audit entries |
 | `/block-templates/:id/changelog` | Block template audit entries |
@@ -570,6 +571,7 @@ Infra detail uses tabs:
 - Block Templates
 - Provider Types
 - Providers
+- Provider Sync (infra owner team and superusers)
 - Settings
 - Changelog (infra owner team and superusers)
 
@@ -579,6 +581,7 @@ Routes:
 - `/infras/:infraId/block-templates`
 - `/infras/:infraId/provider-types`
 - `/infras/:infraId/providers`
+- `/infras/:infraId/provider-sync`
 - `/infras/:infraId/settings`
 - `/infras/:infraId/changelog`
 
@@ -899,6 +902,7 @@ Columns:
 
 - Name
 - Provider Type
+- Managed by: a **Sync** badge for providers managed by provider sync, otherwise Manual
 
 Create/edit fields:
 
@@ -927,6 +931,53 @@ Create/edit fields:
 The provider detail values panel uses the same schema-based layout in read-only mode and shows one effective
 configuration. It identifies inherited origins and shows whether each visible secret, or any nested secret, is defined
 without disclosing its value.
+
+The provider detail summary shows whether provider sync manages the provider. Infra owners switch management from the
+header after a confirmation: **Release from sync** stops sync from updating or deleting a managed provider, and
+**Manage by sync** hands a manual provider to sync. The latter is disabled with a tooltip until the provider type has a
+sync rule. Editing a managed provider shows a notice that saving releases it from sync; the save sends
+`managed_by_sync: false` with the values.
+
+### Provider Sync
+
+Route: `/infras/:infraId/provider-sync`
+
+API:
+
+- `GET /api/infras/:id/providersync`
+- `PATCH /api/infras/:id/providersync`
+- `POST /api/infras/:id/providersync`
+
+The tab is disabled for users outside the infra owner team, and the route shows a restriction notice. Superusers have
+access.
+
+Inventory source panel:
+
+- Shows the configured data source and the number of enabled rules.
+- Edit selects a data source of the infra owner team or clears it. Clearing fails while rules remain.
+
+Rules panel:
+
+- Lists every provider type of the infra with its rule state (Enabled, Disabled, or Not configured), inventory file,
+  name path, and number of bound fields.
+- Row actions configure or edit the rule, sync only that type, and remove the rule after a confirmation that its
+  providers stop being managed by sync. Configuring is disabled until an inventory source is set, and syncing a type
+  needs an enabled rule.
+- The rule editor opens under its row. Fields: Enabled, inventory file, name path, and repeatable field bindings of a
+  provider field and a record JSON Pointer. The inventory file uses the searchable data-file picker of the validator
+  file section, over the inventory source. Editing a rule preselects its saved file; if the source no longer has it, a
+  notice says so and saving without another pick keeps the saved path. Provider fields come from the
+  synced schema and mark required properties; without a schema they are free text and a notice explains that enabled
+  rules need one. A new rule starts with bindings for required properties that have no provider-type default. A hint
+  lists required properties still lacking a binding or default.
+- Saving sends every rule, because `rules` replaces the full list. Validation errors appear beside the rule's file,
+  name path, and binding inputs.
+
+The header **Sync providers** action starts a job for all enabled rules. It is disabled without a source or an enabled
+rule. Editing and syncing are disabled while a provider sync job runs; active job progress and cancellation appear as a
+separate content row. When the job ends, a results panel lists per provider type the created, updated, unchanged, and
+deleted counts, its error, skipped name conflicts linked to the matching providers, and retained providers with links
+to the scopes or blocks that still use them.
 
 ## Jobs
 
@@ -977,6 +1028,7 @@ Workflows:
 
 - `datasource_sync`
 - `provider_type_schema_sync`
+- `provider_sync`
 - `calc_diff`
 - `apply`
 
@@ -1112,10 +1164,11 @@ API: `GET /api/teams/:teamId/auditentries?context_infra=:infraId`, where the tea
 - Uses the audit list panel with the infra source. The tab is disabled for users outside the owner team, and the
   route shows a restriction notice, matching the team route's permission. Superusers have access.
 - The list holds entries whose context is the infra or belongs to it: the infra, its scopes, blocks, block
-  templates, providers, and provider types, plus planned-apply, import, and provider type schema sync runs.
+  templates, providers, and provider types, plus planned-apply, import, provider type schema sync, and provider sync
+  runs.
 - All columns stay: the Context column tells infra-level entries from scope-level ones. Object types offer those
-  entities only, and workflows offer `apply_planned`, `do_import`, and `provider_type_schema_sync`. The context
-  filters are hidden because the route fixes the context infra.
+  entities only, and workflows offer `apply_planned`, `do_import`, `provider_type_schema_sync`, and
+  `provider_sync`. The context filters are hidden because the route fixes the context infra.
 - Opening an entry keeps the changelog, with its filters, as the detail page's breadcrumb parent.
 
 ### Block Changelog

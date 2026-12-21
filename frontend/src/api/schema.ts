@@ -4903,15 +4903,15 @@ export interface components {
         "github_com_amyasnikov_ibf_internal_service_provider.SyncRuleEntry": {
             enabled?: boolean;
             fields?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding"][];
+            file?: string;
             name_path?: string;
-            path?: string;
             provider_type?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_meta.Link"];
         };
         "github_com_amyasnikov_ibf_internal_service_provider.SyncRuleRequest": {
             enabled?: boolean;
             fields?: components["schemas"]["github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding"][];
+            file?: string;
             name_path?: string;
-            path?: string;
             provider_type?: number;
         };
         "github_com_amyasnikov_ibf_internal_service_savedfilter.CreateRequest": {

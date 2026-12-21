@@ -12,6 +12,9 @@ import { useIsInfraOwner } from './hooks';
 export const INFRA_CHANGELOG_DENIED =
   'Only the infra owner team can read the changelog';
 
+export const PROVIDER_SYNC_DENIED =
+  'Only the infra owner team can configure provider sync';
+
 export function InfraChrome({
   infra,
   section,
@@ -54,6 +57,12 @@ export function InfraChrome({
           { label: 'Block Templates', to: `${base}/block-templates` },
           { label: 'Provider Types', to: `${base}/provider-types` },
           { label: 'Providers', to: `${base}/providers` },
+          {
+            label: 'Provider Sync',
+            to: `${base}/provider-sync`,
+            disabled: !owner,
+            title: owner ? undefined : PROVIDER_SYNC_DENIED,
+          },
           { label: 'Settings', to: `${base}/settings` },
           changelogTab(`${base}/changelog`, owner, INFRA_CHANGELOG_DENIED),
         ]}

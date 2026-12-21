@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plug, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import {
+  Link2,
+  Pencil,
+  Plug,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Unlink,
+  X,
+} from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { getApiFieldError } from '../../api/client';
@@ -30,6 +40,7 @@ import {
   createProviderType,
   getInfra,
   getProvider,
+  getProviderSync,
   getProviderType,
   infraKeys,
   listProviders,
@@ -789,7 +800,10 @@ function ProviderEditor({
         const form = new FormData(event.currentTarget);
         onSubmit(
           initial
-            ? { values }
+            ? {
+                values,
+                ...(initial.managed_by_sync ? { managed_by_sync: false } : {}),
+              }
             : {
                 name: String(form.get('name') ?? ''),
                 provider_type: providerTypeId ?? 0,
@@ -865,6 +879,11 @@ function ProviderEditor({
           />
         </label>
       </div>
+      {initial?.managed_by_sync ? (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          {MANAGED_EDIT_NOTICE}
+        </p>
+      ) : null}
       <section aria-labelledby="provider-values-heading">
         <h3
           className="mb-3 text-sm font-semibold text-slate-900"
@@ -941,6 +960,8 @@ function ProviderEditor({
 }
 
 const CREATE_PROVIDER_OWNER_ONLY = 'Only the infra owner can create providers.';
+const MANAGED_EDIT_NOTICE =
+  'Provider sync manages this provider. Saving changes releases it from sync, so later syncs neither update nor delete it.';
 
 function useProviderCreation() {
   const [creating, setCreating] = useState<{ fixedProviderTypeId?: number }>();
@@ -1142,6 +1163,16 @@ function ProvidersPanel({
                   ),
               },
               {
+                key: 'managed',
+                label: 'Managed by',
+                render: (provider) =>
+                  provider.managed_by_sync ? (
+                    <StatusBadge tone="info">Sync</StatusBadge>
+                  ) : (
+                    <span className="text-slate-600">Manual</span>
+                  ),
+              },
+              {
                 key: 'updated',
                 label: 'Updated',
                 sortKey: 'updated_at',
@@ -1214,19 +1245,46 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
     retry: false,
   });
   const providerSchema = providerConfigSchema(providerType.data?.schema);
+  const managed = Boolean(provider.managed_by_sync);
+  // Only owners read the sync rules, which decide whether sync can take over.
+  const syncConfig = useQuery({
+    queryKey: infraKeys.providerSync(infraId),
+    queryFn: () => getProviderSync(infraId),
+    enabled: owner && infraId > 0 && !managed,
+    retry: false,
+  });
+  const invalidateProvider = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: infraKeys.provider(provider.id ?? 0),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ['infras', infraId, 'providers'],
+    });
+  };
   const update = useMutation({
     mutationFn: (payload: ProviderUpdate) =>
       updateProvider(provider.id ?? 0, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: infraKeys.provider(provider.id ?? 0),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ['infras', infraId, 'providers'],
-      });
+      await invalidateProvider();
       setEditing(false);
     },
   });
+  const setManaged = useMutation({
+    mutationFn: (next: boolean) =>
+      updateProvider(provider.id ?? 0, { managed_by_sync: next }),
+    onSuccess: invalidateProvider,
+  });
+  const hasSyncRule = syncConfig.data?.rules?.some(
+    (rule) => rule.provider_type?.id === providerTypeId,
+  );
+  const manageBlocked = !owner
+    ? 'Only the infra owner can change sync management.'
+    : editing
+      ? 'Finish or cancel editing first.'
+      : !managed && hasSyncRule === false
+        ? 'Configure a sync rule for this provider type first.'
+        : undefined;
+  const name = displayName(provider.name);
 
   return (
     <>
@@ -1264,6 +1322,30 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
               {editing ? 'Cancel edit' : 'Edit'}
             </button>
             <button
+              className="icn-button-secondary"
+              disabled={Boolean(manageBlocked) || setManaged.isPending}
+              onClick={() => {
+                const message = managed
+                  ? `Release ${name} from provider sync? Sync stops updating or deleting it, and it keeps its current values.`
+                  : `Let provider sync manage ${name}? The next sync replaces its values from the inventory file, or deletes it when the file no longer lists it.`;
+                if (window.confirm(message)) setManaged.mutate(!managed);
+              }}
+              title={
+                manageBlocked ??
+                (managed
+                  ? 'Stop provider sync from managing this provider.'
+                  : 'Let provider sync manage this provider.')
+              }
+              type="button"
+            >
+              {managed ? (
+                <Unlink aria-hidden="true" className="size-4" />
+              ) : (
+                <Link2 aria-hidden="true" className="size-4" />
+              )}
+              {managed ? 'Release from sync' : 'Manage by sync'}
+            </button>
+            <button
               className="icn-button-danger"
               disabled={!owner}
               onClick={() => setDeleteOpen(true)}
@@ -1296,6 +1378,7 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
       />
       <PageContent>
         {infra.error ? <ApiErrorBanner error={infra.error} /> : null}
+        {setManaged.error ? <ApiErrorBanner error={setManaged.error} /> : null}
         {editing ? (
           <Panel title="Edit provider">
             <ProviderEditor
@@ -1331,6 +1414,19 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
                       </Link>
                     ) : (
                       '—'
+                    ),
+                  },
+                  {
+                    label: 'Managed by',
+                    value: managed ? (
+                      <Link
+                        className="icn-link"
+                        to={`/infras/${infraId}/provider-sync`}
+                      >
+                        Provider sync
+                      </Link>
+                    ) : (
+                      'Manual'
                     ),
                   },
                   { label: 'Provider ID', value: provider.id },

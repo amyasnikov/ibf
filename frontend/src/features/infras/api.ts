@@ -19,6 +19,9 @@ import type {
   Job,
   Provider,
   ProviderList,
+  ProviderSyncConfig,
+  ProviderSyncRequest,
+  ProviderSyncUpdate,
   ProviderType,
   ProviderTypeBrief,
   ProviderTypeCreate,
@@ -91,6 +94,9 @@ export const infraKeys = {
   providers: (id: number, params: ListParams & { provider_type?: number }) =>
     ['infras', id, 'providers', params] as const,
   provider: (id: number) => ['providers', id] as const,
+  providerSync: (id: number) => ['infras', id, 'provider-sync'] as const,
+  allProviderTypes: (id: number) =>
+    ['infras', id, 'provider-types', 'all'] as const,
   dataSources: (teamId: number) => ['teams', teamId, 'data-sources'] as const,
   teams: ['teams', 'selectors'] as const,
 };
@@ -226,6 +232,32 @@ export function syncProviderType(id: number): Promise<Job> {
   return postJson(`/providertypes/${id}/schemasync`);
 }
 
+export function listAllProviderTypes(
+  infraId: number,
+): Promise<ProviderTypeBrief[]> {
+  return allItems<ProviderTypeBrief>(`/infras/${infraId}/providertypes`, {
+    sort: 'name',
+  });
+}
+
+export function getProviderSync(infraId: number): Promise<ProviderSyncConfig> {
+  return apiRequest(`/infras/${infraId}/providersync`);
+}
+
+export function updateProviderSync(
+  infraId: number,
+  payload: ProviderSyncUpdate,
+): Promise<void> {
+  return patchJson(`/infras/${infraId}/providersync`, payload);
+}
+
+export function runProviderSync(
+  infraId: number,
+  payload: ProviderSyncRequest = {},
+): Promise<Job> {
+  return postJson(`/infras/${infraId}/providersync`, payload);
+}
+
 export function listProviders(
   infraId: number,
   params: ListParams & { provider_type?: number },
@@ -296,6 +328,19 @@ export function listDataFiles(
   return apiRequest(withQuery(`/datasources/${dataSourceId}/files`, params), {
     signal,
   });
+}
+
+export async function findDataFileByPath(
+  dataSourceId: number,
+  path: string,
+  signal?: AbortSignal,
+): Promise<DataFile | null> {
+  const result = await listDataFiles(
+    dataSourceId,
+    { page: 1, size: 1, q: '', sort: 'path', path },
+    signal,
+  );
+  return result.items?.[0] ?? null;
 }
 
 export function createDataFile(

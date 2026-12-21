@@ -39,6 +39,7 @@ import { useTrackedJob } from './use-tracked-job';
 const workflows = [
   'datasource_sync',
   'provider_type_schema_sync',
+  'provider_sync',
   'calc_diff',
   'apply_planned',
   'calc_import',

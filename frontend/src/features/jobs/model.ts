@@ -34,11 +34,16 @@ export function jobActivityLabel(job: Job): string {
   if (job.workflow === 'do_import') return 'Importing resources…';
   if (job.workflow === 'datasource_sync') return 'Syncing data source…';
   if (job.workflow === 'provider_type_schema_sync') return 'Syncing schema…';
+  if (job.workflow === 'provider_sync') return 'Syncing providers…';
   return jobLabel(job.workflow);
 }
 
 export function jobCancellationMessage(job: Job): string {
-  return job.workflow === 'apply_planned' || job.workflow === 'do_import'
-    ? 'Cancel this job? Infrastructure changes already made will not be rolled back.'
-    : 'Cancel this job?';
+  if (job.workflow === 'apply_planned' || job.workflow === 'do_import') {
+    return 'Cancel this job? Infrastructure changes already made will not be rolled back.';
+  }
+  if (job.workflow === 'provider_sync') {
+    return 'Cancel this job? Provider types already synced keep their changes.';
+  }
+  return 'Cancel this job?';
 }
