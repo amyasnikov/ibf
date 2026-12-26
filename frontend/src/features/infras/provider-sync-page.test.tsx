@@ -270,12 +270,21 @@ it('restricts provider sync to the infra owner team', async () => {
     expect(container.textContent).toContain('Provider sync is restricted'),
   );
   expect(requests('GET')).toHaveLength(0);
-  const tab = container.querySelector('[aria-disabled="true"]');
-  expect(tab?.textContent).toBe('Provider Sync');
+  const tab = container.querySelector(
+    'nav[aria-label="Provider sections"] [aria-disabled="true"]',
+  );
+  expect(tab?.textContent).toBe('Sync');
 });
 
 it('lists every provider type with its rule state', async () => {
   await loaded();
+  expect(
+    container
+      .querySelector(
+        'nav[aria-label="Provider sections"] a[href="/infras/3/provider-sync"]',
+      )
+      ?.getAttribute('aria-current'),
+  ).toBe('page');
   const rows = [...container.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('td')].slice(0, 5).map((cell) => cell.textContent),
   );

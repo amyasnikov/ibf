@@ -133,7 +133,7 @@ Open **Home → Provide**, then choose **Create Infra**.
 In Terraform a provider is like a driver in the operating system - it lets the engine communicate with and manage a specific external service or system.
 A **provider type** identifies a Terraform provider and its version. A **provider** is a configured instance of provider type which points to a particular external service (DNS server with the address 1.2.3.4, AWS cloud in the region us-west-2 and with the secret key 1234ABCD, etc)
 
-Open the infrastructure's **Provider Types** tab and choose **Create Provider Type**.
+Open the infrastructure's **Providers → Provider Types** subtab and choose **Create Provider Type**.
 
 | Setting | Value |
 | --- | --- |

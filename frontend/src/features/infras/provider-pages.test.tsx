@@ -99,6 +99,8 @@ let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 let providerResponse: Record<string, unknown>;
+let providerTypesResponse: Record<string, unknown>;
+let providersResponse: Record<string, unknown>;
 let syncRules: { provider_type: { id: number; name: string } }[];
 
 beforeEach(() => {
@@ -111,6 +113,15 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(currentUserQueryKey, { id: 1, is_superuser: true });
   providerResponse = provider;
+  providerTypesResponse = {
+    items: [
+      providerType,
+      { ...providerType, id: 6, name: 'unused', provider_count: 0 },
+    ],
+    total: 2,
+    last_page: true,
+  };
+  providersResponse = { items: [provider], total: 1, last_page: true };
   syncRules = [];
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
@@ -141,21 +152,10 @@ beforeEach(() => {
       );
     }
     if (path.includes('/providertypes')) {
-      return Promise.resolve(
-        Response.json({
-          items: [
-            providerType,
-            { ...providerType, id: 6, name: 'unused', provider_count: 0 },
-          ],
-          total: 2,
-          last_page: true,
-        }),
-      );
+      return Promise.resolve(Response.json(providerTypesResponse));
     }
     if (path.includes('/providers')) {
-      return Promise.resolve(
-        Response.json({ items: [provider], total: 1, last_page: true }),
-      );
+      return Promise.resolve(Response.json(providersResponse));
     }
     return Promise.resolve(Response.json({ items: [], total: 0 }));
   });
@@ -234,6 +234,122 @@ function request(path: string, method: string) {
       String(input) === path && (init?.method ?? 'GET') === method,
   );
 }
+
+it.each(['/infras/3/providers', '/infras/3/provider-types'])(
+  'groups %s under the Providers tab',
+  async (path) => {
+    await render(path);
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('nav[aria-label="Provider sections"]'),
+      ).not.toBeNull(),
+    );
+
+    const infraTabs = container.querySelector(
+      'nav[aria-label="Infra sections"]',
+    )!;
+    const providerTabs = container.querySelector(
+      'nav[aria-label="Provider sections"]',
+    )!;
+    expect(
+      [...infraTabs.querySelectorAll('a')].map((tab) => tab.textContent),
+    ).toEqual([
+      'Overview',
+      'Scopes',
+      'Block Templates',
+      'Providers',
+      'Settings',
+      'Changelog',
+    ]);
+    expect(
+      [...providerTabs.querySelectorAll('a')].map((tab) => tab.textContent),
+    ).toEqual(['Providers', 'Provider Types', 'Sync']);
+    expect(
+      infraTabs
+        .querySelector('a[href="/infras/3/providers"]')
+        ?.className.includes('border-blue-600'),
+    ).toBe(true);
+    expect(
+      providerTabs
+        .querySelector(`a[href="${path}"]`)
+        ?.getAttribute('aria-current'),
+    ).toBe('page');
+  },
+);
+
+it('opens provider type creation from the prerequisite on an empty default providers list', async () => {
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  providersResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  const action = () =>
+    container.querySelector<HTMLAnchorElement>(
+      'a[href="/infras/3/provider-types?create=true"]',
+    );
+  await vi.waitFor(() => expect(action()).not.toBeNull());
+  expect(
+    container.querySelector('section[aria-label="Prerequisites"]')?.textContent,
+  ).toContain('Create a provider type before creating a provider.');
+  expect(container.textContent).not.toContain('No providers found');
+
+  await act(async () => action()?.click());
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('#create-provider-type-form'),
+    ).not.toBeNull(),
+  );
+});
+
+it('does not show the provider type prerequisite when providers exist', async () => {
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  await vi.waitFor(() => expect(container.textContent).toContain('aws-main'));
+  expect(
+    container.querySelector('section[aria-label="Prerequisites"]'),
+  ).toBeNull();
+});
+
+it.each([
+  ['/infras/3/providers', false],
+  ['/infras/3/providers?q=missing', true],
+])(
+  'shows the ordinary empty state at %s when provider types exist or filters apply',
+  async (path, emptyTypes) => {
+    providersResponse = { items: [], total: 0, last_page: true };
+    if (emptyTypes) {
+      providerTypesResponse = { items: [], total: 0, last_page: true };
+    }
+    await render(path);
+
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('No providers found'),
+    );
+    expect(
+      container.querySelector('section[aria-label="Prerequisites"]'),
+    ).toBeNull();
+  },
+);
+
+it('disables the prerequisite action for users outside the infra owner team', async () => {
+  client.setQueryData(currentUserQueryKey, {
+    id: 1,
+    is_superuser: false,
+    teams: [{ id: 2 }],
+  });
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  providersResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('section[aria-label="Prerequisites"]'),
+    ).not.toBeNull(),
+  );
+  const action = button('Create Provider Type');
+  expect(action?.disabled).toBe(true);
+  expect(action?.title).toBe('Only the infra owner can create provider types.');
+});
 
 it('keeps default values out of provider type creation', async () => {
   await render('/infras/3/provider-types');

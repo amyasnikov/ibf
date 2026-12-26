@@ -565,15 +565,20 @@ Each checklist item links to the relevant tab/screen.
 
 ### Infra Child Tabs
 
-Infra detail uses tabs:
+Infra detail uses primary tabs:
 
+- Overview
 - Scopes
 - Block Templates
-- Provider Types
 - Providers
-- Provider Sync (infra owner team and superusers)
 - Settings
 - Changelog (infra owner team and superusers)
+
+Providers contains secondary tabs:
+
+- Providers
+- Provider Types
+- Sync (infra owner team and superusers)
 
 Routes:
 
@@ -897,6 +902,11 @@ API:
 
 - `GET /api/infras/:id/providers`
 - `POST /api/infras/:id/providers`
+
+When the unfiltered Providers list and the Provider Types list are both empty, a reusable **Prerequisites** state
+replaces the ordinary empty state. It explains that a provider type is required and links **Create Provider Type** to
+`/infras/:infraId/provider-types?create=true`, which opens the creation form. The action is disabled outside the
+infra owner team.
 
 Columns:
 

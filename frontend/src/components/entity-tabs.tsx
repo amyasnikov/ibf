@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 export type EntityTab = {
   label: string;
   to: string;
+  active?: boolean;
   count?: number;
   disabled?: boolean;
   title?: string;
@@ -57,7 +58,7 @@ export function EntityTabs({
             aria-label={countLabel}
             className={({ isActive }) =>
               `inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition ${
-                isActive
+                isActive || tab.active
                   ? 'border-blue-600 text-blue-700'
                   : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
               }`
