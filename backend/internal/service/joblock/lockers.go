@@ -42,6 +42,10 @@ func ProviderTypeLocker(repo repository.ProviderTypeRepository) Locker {
 	return locker{repo: repo, entityType: meta.EntityTypeProviderType}
 }
 
+func InfraLocker(repo repository.InfraRepository) Locker {
+	return locker{repo: repo, entityType: meta.EntityTypeInfra}
+}
+
 func InfraScopeLocker(repo repository.InfraScopeRepository) Locker {
 	return locker{repo: repo, entityType: meta.EntityTypeInfraScope}
 }

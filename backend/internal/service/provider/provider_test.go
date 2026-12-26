@@ -370,6 +370,116 @@ func TestProviderService_UpdateRejectsNoChanges(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
+func secretsProviderType() domainprovider.ProviderType {
+	pt := testProviderType()
+	pt.Schema = domainprovider.ProviderSchema{Provider: json.RawMessage(`{
+		"type":"object",
+		"properties":{
+			"region":{"type":"string"},
+			"token":{"type":"string","x-secret":true},
+			"credentials":{"type":"object","properties":{
+				"username":{"type":"string"},
+				"password":{"type":"string","x-secret":true}
+			}}
+		}
+	}`)}
+	return pt
+}
+
+const storedProviderValues = `{
+	"region":"eu",
+	"token":"secret",
+	"credentials":{"username":"alice","password":"old-password"}
+}`
+
+func TestProviderService_UpdateRejectsUnchangedValues(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	updateCalled := false
+	svc := newProviderService(
+		fakeProviderRepo{
+			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+				return meta.NewMeta(domainprovider.Provider{
+					ID: id, Name: "aws-main", Type: secretsProviderType(),
+					Values: testServiceProviderValues(storedProviderValues),
+				}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+			},
+			updateFunc: func(context.Context, domainprovider.Provider, ...repository.ProviderField) error {
+				updateCalled = true
+				return nil
+			},
+		},
+		fakeProviderTypeRepo{},
+	)
+
+	// stored secrets are omitted and every other value equals the stored one
+	values := testServiceProviderValues(`{"region":"eu","credentials":{"username":"alice"}}`)
+	err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
+	assert.False(t, updateCalled)
+}
+
+func TestProviderService_UpdateTreatsSecretsAsChange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		request  string
+		expected string
+	}{
+		{
+			name:    "top-level secret with the stored value",
+			request: `{"region":"eu","token":"secret","credentials":{"username":"alice"}}`,
+			expected: `{
+				"region":"eu","token":"secret","credentials":{"username":"alice","password":"old-password"}
+			}`,
+		},
+		{
+			name:    "nested secret rotated",
+			request: `{"region":"eu","credentials":{"username":"alice","password":"new-password"}}`,
+			expected: `{
+				"region":"eu","token":"secret","credentials":{"username":"alice","password":"new-password"}
+			}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			now := time.Now().UTC()
+			var updated domainprovider.Provider
+			var updatedFields []repository.ProviderField
+			svc := newProviderService(
+				fakeProviderRepo{
+					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error) {
+						return meta.NewMeta(domainprovider.Provider{
+							ID: id, Name: "aws-main", Type: secretsProviderType(),
+							Values: testServiceProviderValues(storedProviderValues),
+						}, now, now, meta.RelatedField{FieldName: "Infra", ID: 3}), nil
+					},
+					updateFunc: func(
+						_ context.Context, p domainprovider.Provider, fields ...repository.ProviderField,
+					) error {
+						updated = p
+						updatedFields = fields
+						return nil
+					},
+				},
+				fakeProviderTypeRepo{},
+			)
+
+			values := testServiceProviderValues(tt.request)
+			err := svc.Update(ctx, providerCaller, 10, ProviderUpdateRequest{Values: &values})
+			assert.NoError(t, err)
+			assert.Equal(t, []repository.ProviderField{repository.ProviderFieldValues}, updatedFields)
+			assert.JSONEq(t, tt.expected, serviceProviderValuesJSON(updated.Values))
+		})
+	}
+}
+
 func TestProviderService_UpdateValidatesValuesAgainstSchema(t *testing.T) {
 	t.Parallel()
 
@@ -486,4 +596,56 @@ func TestProviderServiceCreateDefaultsSatisfyRequiredValues(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, map[string]any{}, created.Values)
+}
+
+func TestUpdateProviderKeepsSyncOwnedValues(t *testing.T) {
+	t.Parallel()
+
+	managed := domainprovider.Provider{
+		ID: 1, Name: "switch", ManagedBySync: true, Values: map[string]any{"host": "a"},
+		Type: domainprovider.ProviderType{ID: 2, SyncRule: &domainprovider.SyncRule{}},
+	}
+	values := map[string]any{"host": "b"}
+	no, yes := false, true
+
+	_, _, err := updateProvider(managed, ProviderUpdateRequest{Values: &values})
+	assert.ErrorContains(t, err, "cannot change while managed by sync")
+
+	p, changes, err := updateProvider(managed, ProviderUpdateRequest{Values: &values, ManagedBySync: &no})
+	assert.NoError(t, err)
+	assert.False(t, p.ManagedBySync)
+	assert.Equal(t, "b", p.Values["host"])
+	assert.Equal(t, []repository.ProviderField{
+		repository.ProviderFieldManagedBySync, repository.ProviderFieldValues,
+	}, changes)
+
+	manual := managed
+	manual.ManagedBySync = false
+	_, _, err = updateProvider(manual, ProviderUpdateRequest{Values: &values, ManagedBySync: &yes})
+	assert.ErrorContains(t, err, "cannot change while managed by sync")
+
+	manual.Type.SyncRule = nil
+	_, _, err = updateProvider(manual, ProviderUpdateRequest{ManagedBySync: &yes})
+	assert.ErrorContains(t, err, "no sync rule")
+}
+
+func TestUpdateProviderSkipsUnchangedValues(t *testing.T) {
+	t.Parallel()
+
+	managed := domainprovider.Provider{
+		ID: 1, Name: "switch", ManagedBySync: true, Values: map[string]any{"host": "a"},
+		Type: domainprovider.ProviderType{ID: 2, SyncRule: &domainprovider.SyncRule{}},
+	}
+	same := map[string]any{"host": "a"}
+	no := false
+
+	p, changes, err := updateProvider(managed, ProviderUpdateRequest{Values: &same, ManagedBySync: &no})
+	assert.NoError(t, err)
+	assert.False(t, p.ManagedBySync)
+	assert.Equal(t, []repository.ProviderField{repository.ProviderFieldManagedBySync}, changes)
+
+	manual := managed
+	manual.ManagedBySync = false
+	_, _, err = updateProvider(manual, ProviderUpdateRequest{Values: &same})
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }

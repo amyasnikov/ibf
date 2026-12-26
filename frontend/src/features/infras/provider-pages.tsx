@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plug, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 
 import { getApiFieldError } from '../../api/client';
 import type { Provider, ProviderTypeCreate } from '../../api/types';
@@ -17,6 +22,7 @@ import { EntityRefLink } from '../../components/entity-link';
 import { displayName, formatDate } from '../../components/format';
 import { DetailGrid, PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
+import { Prerequisites } from '../../components/prerequisites';
 import {
   Pagination,
   SearchForm,
@@ -30,6 +36,7 @@ import {
   createProviderType,
   getInfra,
   getProvider,
+  getProviderSync,
   getProviderType,
   infraKeys,
   listProviders,
@@ -68,7 +75,7 @@ function routeId(value: string | undefined): number {
 
 export function InfraProviderTypesPage() {
   const infraId = routeId(useParams().infraId);
-  const [creating, setCreating] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const providerCreation = useProviderCreation();
   const listState = useListParams('-created_at');
   const queryClient = useQueryClient();
@@ -79,6 +86,18 @@ export function InfraProviderTypesPage() {
     enabled: infraId > 0,
   });
   const owner = useIsInfraOwner(infra.data);
+  const creating = searchParams.get('create') === 'true' && owner;
+  const setCreating = (open: boolean) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (open) next.set('create', 'true');
+        else next.delete('create');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const providerTypes = useQuery({
     queryKey: infraKeys.providerTypes(infraId, listState.params),
     queryFn: () => listProviderTypes(infraId, listState.params),
@@ -743,6 +762,7 @@ function ProviderEditor({
   formId = 'provider-form',
   onValidityChange,
   submitting,
+  syncDisabledReason,
   error,
   onCancel,
   onSubmit,
@@ -753,6 +773,7 @@ function ProviderEditor({
   formId?: string;
   onValidityChange?: (valid: boolean) => void;
   submitting: boolean;
+  syncDisabledReason?: string;
   error?: unknown;
   onCancel: () => void;
   onSubmit: (payload: ProviderCreate | ProviderUpdate) => void;
@@ -761,6 +782,9 @@ function ProviderEditor({
     localProviderValues(initial?.effective_values, initial?.value_meta),
   );
   const [valid, setValid] = useState(false);
+  const [managedBySync, setManagedBySync] = useState(
+    Boolean(initial?.managed_by_sync),
+  );
   const [providerTypeId, setProviderTypeId] = useState(
     initial?.provider_type?.id ?? fixedProviderTypeId,
   );
@@ -789,7 +813,12 @@ function ProviderEditor({
         const form = new FormData(event.currentTarget);
         onSubmit(
           initial
-            ? { values }
+            ? {
+                values,
+                ...(managedBySync !== Boolean(initial.managed_by_sync)
+                  ? { managed_by_sync: managedBySync }
+                  : {}),
+              }
             : {
                 name: String(form.get('name') ?? ''),
                 provider_type: providerTypeId ?? 0,
@@ -865,6 +894,42 @@ function ProviderEditor({
           />
         </label>
       </div>
+      {initial ? (
+        <div>
+          <label className="flex items-center gap-2">
+            <input
+              aria-describedby={`${formId}-sync-help`}
+              checked={managedBySync}
+              className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              disabled={!initial.managed_by_sync && Boolean(syncDisabledReason)}
+              name="managed_by_sync"
+              onChange={(event) =>
+                setManagedBySync(event.currentTarget.checked)
+              }
+              title={!initial.managed_by_sync ? syncDisabledReason : undefined}
+              type="checkbox"
+            />
+            <span className="text-sm font-medium text-slate-800">
+              Manage by provider sync
+            </span>
+          </label>
+          <p
+            className="ml-6 mt-1 text-sm text-slate-600"
+            id={`${formId}-sync-help`}
+          >
+            {MANAGED_BY_SYNC_HINT} (see{' '}
+            <Link
+              className="icn-link"
+              rel="noreferrer"
+              target="_blank"
+              to={`/infras/${infraId}/provider-sync`}
+            >
+              rules
+            </Link>
+            ).
+          </p>
+        </div>
+      ) : null}
       <section aria-labelledby="provider-values-heading">
         <h3
           className="mb-3 text-sm font-semibold text-slate-900"
@@ -941,6 +1006,8 @@ function ProviderEditor({
 }
 
 const CREATE_PROVIDER_OWNER_ONLY = 'Only the infra owner can create providers.';
+const MANAGED_BY_SYNC_HINT =
+  'Keep this provider synced with an external source';
 
 function useProviderCreation() {
   const [creating, setCreating] = useState<{ fixedProviderTypeId?: number }>();
@@ -1021,9 +1088,11 @@ function useProviderCreation() {
 function ProvidersPanel({
   infraId,
   fixedProviderTypeId,
+  canCreateProviderType = false,
 }: {
   infraId: number;
   fixedProviderTypeId?: number;
+  canCreateProviderType?: boolean;
 }) {
   const listState = useListParams('name');
   const selectedTypeId = routeId(listState.value('provider_type'));
@@ -1044,6 +1113,25 @@ function ProvidersPanel({
     enabled: infraId > 0,
     retry: false,
   });
+  const defaultList =
+    fixedProviderTypeId === undefined && !params.q && !params.provider_type;
+  const emptyProviders = providers.data
+    ? (providers.data.total ?? providers.data.items?.length ?? 0) === 0
+    : false;
+  const prerequisiteParams = { page: 1, size: 1, q: '', sort: 'name' };
+  const providerTypes = useQuery({
+    queryKey: infraKeys.providerTypes(infraId, prerequisiteParams),
+    queryFn: () => listProviderTypes(infraId, prerequisiteParams),
+    enabled: infraId > 0 && defaultList && emptyProviders,
+    retry: false,
+  });
+  const checkingPrerequisites =
+    defaultList && emptyProviders && providerTypes.isPending;
+  const showPrerequisites =
+    defaultList &&
+    emptyProviders &&
+    Boolean(providerTypes.data) &&
+    (providerTypes.data?.total ?? providerTypes.data?.items?.length ?? 0) === 0;
 
   return (
     <Panel>
@@ -1111,57 +1199,112 @@ function ProvidersPanel({
           />
         </div>
       ) : null}
-      {providers.data ? (
-        <>
-          <ServerTable
-            columns={[
+      {providerTypes.error ? (
+        <div className="p-5">
+          <ApiErrorBanner
+            error={providerTypes.error}
+            onRetry={() => void providerTypes.refetch()}
+          />
+        </div>
+      ) : null}
+      {checkingPrerequisites ? (
+        <p className="p-5 text-sm text-slate-600" role="status">
+          Checking prerequisites…
+        </p>
+      ) : null}
+      {providers.data && !checkingPrerequisites ? (
+        showPrerequisites ? (
+          <Prerequisites
+            items={[
               {
-                key: 'name',
-                label: 'Name',
-                sortKey: 'name',
-                render: (provider) => (
-                  <Link className="icn-link" to={`/providers/${provider.id}`}>
-                    {displayName(provider.name)}
+                id: 'provider-type',
+                satisfied: !showPrerequisites,
+                description:
+                  'Create a provider type before creating a provider.',
+                action: canCreateProviderType ? (
+                  <Link
+                    className="icn-button-primary"
+                    to={`/infras/${infraId}/provider-types?create=true`}
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                    Create Provider Type
                   </Link>
+                ) : (
+                  <button
+                    className="icn-button-primary"
+                    disabled
+                    title="Only the infra owner can create provider types."
+                    type="button"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                    Create Provider Type
+                  </button>
                 ),
               },
-              {
-                key: 'type',
-                label: 'Provider type',
-                sortKey: 'provider_type',
-                render: (provider) =>
-                  provider.provider_type?.id ? (
-                    <Link
-                      className="icn-link"
-                      to={`/provider-types/${provider.provider_type.id}`}
-                    >
-                      {displayName(provider.provider_type.name)}
-                    </Link>
-                  ) : (
-                    '—'
-                  ),
-              },
-              {
-                key: 'updated',
-                label: 'Updated',
-                sortKey: 'updated_at',
-                render: (provider) => formatDate(provider.updated_at),
-              },
             ]}
-            emptyDescription="Create a provider to supply values to block templates and scopes."
-            emptyTitle="No providers found"
-            items={providers.data.items ?? []}
-            onSort={listState.setSort}
-            rowKey={(provider) => provider.id ?? provider.name ?? ''}
-            sort={listState.params.sort}
           />
-          <Pagination
-            lastPage={Boolean(providers.data.last_page)}
-            onPage={listState.setPage}
-            page={listState.params.page}
-            total={providers.data.total}
-          />
-        </>
+        ) : (
+          <>
+            <ServerTable
+              columns={[
+                {
+                  key: 'name',
+                  label: 'Name',
+                  sortKey: 'name',
+                  render: (provider) => (
+                    <Link className="icn-link" to={`/providers/${provider.id}`}>
+                      {displayName(provider.name)}
+                    </Link>
+                  ),
+                },
+                {
+                  key: 'type',
+                  label: 'Provider type',
+                  sortKey: 'provider_type',
+                  render: (provider) =>
+                    provider.provider_type?.id ? (
+                      <Link
+                        className="icn-link"
+                        to={`/provider-types/${provider.provider_type.id}`}
+                      >
+                        {displayName(provider.provider_type.name)}
+                      </Link>
+                    ) : (
+                      '—'
+                    ),
+                },
+                {
+                  key: 'managed',
+                  label: 'Managed by',
+                  render: (provider) =>
+                    provider.managed_by_sync ? (
+                      <StatusBadge tone="info">Sync</StatusBadge>
+                    ) : (
+                      <span className="text-slate-600">Manual</span>
+                    ),
+                },
+                {
+                  key: 'updated',
+                  label: 'Updated',
+                  sortKey: 'updated_at',
+                  render: (provider) => formatDate(provider.updated_at),
+                },
+              ]}
+              emptyDescription="Create a provider to supply values to block templates and scopes."
+              emptyTitle="No providers found"
+              items={providers.data.items ?? []}
+              onSort={listState.setSort}
+              rowKey={(provider) => provider.id ?? provider.name ?? ''}
+              sort={listState.params.sort}
+            />
+            <Pagination
+              lastPage={Boolean(providers.data.last_page)}
+              onPage={listState.setPage}
+              page={listState.params.page}
+              total={providers.data.total}
+            />
+          </>
+        )
       ) : null}
     </Panel>
   );
@@ -1188,7 +1331,7 @@ export function InfraProvidersPage() {
   return (
     <InfraChrome actions={button(owner)} infra={infra.data} section="Providers">
       {panel(infraId)}
-      <ProvidersPanel infraId={infraId} />
+      <ProvidersPanel canCreateProviderType={owner} infraId={infraId} />
     </InfraChrome>
   );
 }
@@ -1214,19 +1357,37 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
     retry: false,
   });
   const providerSchema = providerConfigSchema(providerType.data?.schema);
+  const managed = Boolean(provider.managed_by_sync);
+  // Only owners read the sync rules, which decide whether sync can take over.
+  const syncConfig = useQuery({
+    queryKey: infraKeys.providerSync(infraId),
+    queryFn: () => getProviderSync(infraId),
+    enabled: owner && infraId > 0 && editing && !managed,
+    retry: false,
+  });
+  const invalidateProvider = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: infraKeys.provider(provider.id ?? 0),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ['infras', infraId, 'providers'],
+    });
+  };
   const update = useMutation({
     mutationFn: (payload: ProviderUpdate) =>
       updateProvider(provider.id ?? 0, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: infraKeys.provider(provider.id ?? 0),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ['infras', infraId, 'providers'],
-      });
+      await invalidateProvider();
       setEditing(false);
     },
   });
+  const hasSyncRule = syncConfig.data?.rules?.some(
+    (rule) => rule.provider_type?.id === providerTypeId,
+  );
+  const syncDisabledReason =
+    !managed && hasSyncRule === false
+      ? 'No sync rule for this provider type.'
+      : undefined;
 
   return (
     <>
@@ -1307,6 +1468,7 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
               onSubmit={(payload) => update.mutate(payload as ProviderUpdate)}
               onValidityChange={setEditValid}
               submitting={update.isPending}
+              syncDisabledReason={syncDisabledReason}
             />
           </Panel>
         ) : (
@@ -1331,6 +1493,19 @@ function ProviderDetailLoaded({ provider }: { provider: Provider }) {
                       </Link>
                     ) : (
                       '—'
+                    ),
+                  },
+                  {
+                    label: 'Managed by',
+                    value: managed ? (
+                      <Link
+                        className="icn-link"
+                        to={`/infras/${infraId}/provider-sync`}
+                      >
+                        Provider sync
+                      </Link>
+                    ) : (
+                      'Manual'
                     ),
                   },
                   { label: 'Provider ID', value: provider.id },

@@ -580,7 +580,6 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 			now := time.Now().UTC()
 			var updatedPT domainprovider.ProviderType
 			var updatedPTFields []repository.ProviderTypeField
-			var clearedEntityID, clearedJobID int64
 			svc := newSchemaSyncService(
 				fakeProviderTypeRepo{
 					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
@@ -600,11 +599,6 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 						updatedPTFields = fields
 						return nil
 					},
-					clearLockedByJobIDFunc: func(_ context.Context, entityID, jobID int64) (bool, error) {
-						clearedEntityID = entityID
-						clearedJobID = jobID
-						return true, nil
-					},
 				},
 				fakeInfraRepo{
 					getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
@@ -620,16 +614,11 @@ func TestProviderTypeSchemaSyncService_SyncsSchemaSuccessfully(t *testing.T) {
 					},
 				},
 			)
-			logger := &fakeLogger{}
-
-			err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+			err := svc.SyncProviderTypeSchema(ctx, 5)
 			assert.NoError(t, err)
 			assert.JSONEq(t, `{"filled":true}`, string(updatedPT.Schema.Provider))
 			assert.Equal(t, []string{"/secret_key"}, updatedPT.SecretOverrides)
 			assert.Equal(t, []repository.ProviderTypeField{repository.ProviderTypeFieldSchema}, updatedPTFields)
-			assert.Equal(t, int64(5), clearedEntityID)
-			assert.Equal(t, providerSchemaSyncJobID, clearedJobID)
-			assert.Empty(t, logger.errors)
 		})
 	}
 }
@@ -639,7 +628,6 @@ func TestProviderTypeSchemaSyncService_RejectsUnsupportedInfra(t *testing.T) {
 
 	ctx := providerSchemaSyncContext()
 	now := time.Now().UTC()
-	var cleared bool
 	svc := newSchemaSyncService(
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
@@ -649,10 +637,6 @@ func TestProviderTypeSchemaSyncService_RejectsUnsupportedInfra(t *testing.T) {
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
 				), nil
-			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				cleared = true
-				return true, nil
 			},
 		},
 		fakeInfraRepo{
@@ -664,36 +648,25 @@ func TestProviderTypeSchemaSyncService_RejectsUnsupportedInfra(t *testing.T) {
 		},
 		fakeTerraformProviderSchemaFiller{},
 	)
-	logger := &fakeLogger{}
-
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	err := svc.SyncProviderTypeSchema(ctx, 5)
 	assert.ErrorContains(t, err, "only terraform and opentofu are supported")
-	assert.True(t, cleared, "lock must still be released")
 }
 
 func TestProviderTypeSchemaSyncService_PropagatesGetByIDError(t *testing.T) {
 	t.Parallel()
 
 	ctx := providerSchemaSyncContext()
-	var cleared bool
 	svc := newSchemaSyncService(
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
 				return meta.WithMeta[domainprovider.ProviderType]{}, errors.New("provider type not found")
 			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				cleared = true
-				return true, nil
-			},
 		},
 		fakeInfraRepo{},
 		fakeTerraformProviderSchemaFiller{},
 	)
-	logger := &fakeLogger{}
-
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	err := svc.SyncProviderTypeSchema(ctx, 5)
 	assert.ErrorContains(t, err, "provider type not found")
-	assert.True(t, cleared, "lock must still be released")
 }
 
 func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
@@ -701,7 +674,6 @@ func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
 
 	ctx := providerSchemaSyncContext()
 	now := time.Now().UTC()
-	var cleared bool
 	svc := newSchemaSyncService(
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
@@ -711,10 +683,6 @@ func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
 				), nil
-			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				cleared = true
-				return true, nil
 			},
 		},
 		fakeInfraRepo{
@@ -724,11 +692,8 @@ func TestProviderTypeSchemaSyncService_PropagatesInfraRepoError(t *testing.T) {
 		},
 		fakeTerraformProviderSchemaFiller{},
 	)
-	logger := &fakeLogger{}
-
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	err := svc.SyncProviderTypeSchema(ctx, 5)
 	assert.ErrorContains(t, err, "infra not found")
-	assert.True(t, cleared, "lock must still be released")
 }
 
 func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
@@ -736,7 +701,6 @@ func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
 
 	ctx := providerSchemaSyncContext()
 	now := time.Now().UTC()
-	var cleared bool
 	svc := newSchemaSyncService(
 		fakeProviderTypeRepo{
 			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
@@ -746,10 +710,6 @@ func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
 				}, now, now,
 					meta.RelatedField{FieldName: "Infra", ID: 3},
 				), nil
-			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				cleared = true
-				return true, nil
 			},
 		},
 		fakeInfraRepo{
@@ -765,54 +725,8 @@ func TestProviderTypeSchemaSyncService_PropagatesFillSchemaError(t *testing.T) {
 			},
 		},
 	)
-	logger := &fakeLogger{}
-
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
+	err := svc.SyncProviderTypeSchema(ctx, 5)
 	assert.ErrorContains(t, err, "schema fetch failed")
-	assert.True(t, cleared, "lock must still be released")
-}
-
-func TestProviderTypeSchemaSyncService_LogsCompleteSyncingError(t *testing.T) {
-	t.Parallel()
-
-	ctx := providerSchemaSyncContext()
-	now := time.Now().UTC()
-	svc := newSchemaSyncService(
-		fakeProviderTypeRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.ProviderType], error) {
-				return meta.NewMeta(domainprovider.ProviderType{
-					ID: id, Name: "aws", Link: "hashicorp/aws", Version: "1.2.3",
-					LockedByJob: meta.Link{ID: providerSchemaSyncJobID},
-				}, now, now,
-					meta.RelatedField{FieldName: "Infra", ID: 3},
-				), nil
-			},
-			updateFunc: func(ctx context.Context, pt domainprovider.ProviderType, fields ...repository.ProviderTypeField) error {
-				return nil
-			},
-			clearLockedByJobIDFunc: func(context.Context, int64, int64) (bool, error) {
-				return false, errors.New("db connection lost")
-			},
-		},
-		fakeInfraRepo{
-			getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[domaininfra.Infra], error) {
-				return meta.NewMeta(domaininfra.Infra{
-					ID: id, Name: "core", Type: domaininfra.InfraTypeTerraform,
-				}, now, now), nil
-			},
-		},
-		fakeTerraformProviderSchemaFiller{
-			fillProviderSchemaFunc: func(ctx context.Context, pt *domainprovider.ProviderType) error {
-				return nil
-			},
-		},
-	)
-	logger := &fakeLogger{}
-
-	err := svc.SyncProviderTypeSchema(ctx, logger, 5)
-	assert.NoError(t, err, "sync itself succeeded, only completeSyncing failed")
-	require.Len(t, logger.errors, 1)
-	assert.Contains(t, logger.errors[0], "failed to release provider type lock")
 }
 
 func assertEntityLockedError(t *testing.T, err error) {

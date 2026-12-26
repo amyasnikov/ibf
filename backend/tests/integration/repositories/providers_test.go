@@ -4,7 +4,9 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -291,6 +293,137 @@ func (s *ProviderRepositorySuite) TestExist() {
 		s.True(scoped.Contains(created.Obj.ID))
 		s.False(scoped.Contains(other.Obj.ID))
 	})
+}
+
+func (s *ProviderRepositorySuite) TestBulkCreateSkipsTakenNames() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		_, err := repo.Create(ctx, s.infraID, newProvider("p-1500", s.providerTypeID))
+		s.Require().NoError(err)
+		providers := make([]provider.Provider, 1500)
+		for i := range providers {
+			providers[i] = newProvider(fmt.Sprintf("p-%d", i+1), s.providerTypeID)
+			providers[i].Values = map[string]any{"index": i + 1}
+			providers[i].ManagedBySync = true
+		}
+
+		created, err := repo.BulkCreate(ctx, s.infraID, providers)
+		s.Require().NoError(err)
+		s.Equal(1499, created.Cardinality())
+		s.False(created.Contains("p-1500"), "the second batch skips the taken name")
+		count, err := repo.Count(ctx, repository.WithInfraID(s.infraID))
+		s.Require().NoError(err)
+		s.Equal(1500, count)
+		var (
+			managed bool
+			values  string
+		)
+		s.Require().NoError(s.Pool.QueryRow(
+			s.Ctx,
+			"SELECT managed_by_sync, values::text FROM providers WHERE name = 'p-1001'",
+		).Scan(&managed, &values))
+		s.True(managed)
+		s.JSONEq(`{"index":1001}`, values)
+	})
+}
+
+func (s *ProviderRepositorySuite) TestLockManagedBySyncSkipsOtherProviders() {
+	ctx := context.Background()
+	otherTypeID := s.createProviderType("google", "hashicorp/google", "6.0.0")
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		managed := s.createSyncedProvider(ctx, repo, "managed", s.providerTypeID, nil)
+		manual, err := repo.Create(ctx, s.infraID, newProvider("manual", s.providerTypeID))
+		s.Require().NoError(err)
+		foreign := s.createSyncedProvider(ctx, repo, "foreign", otherTypeID, nil)
+
+		locked, err := repo.LockManagedBySync(ctx, s.providerTypeID, []int64{foreign, manual.Obj.ID, managed, 999})
+		s.Require().NoError(err)
+		s.Equal(mapSet(managed), locked)
+	})
+}
+
+func (s *ProviderRepositorySuite) TestBulkUpdateSyncValuesCountsChanges() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		same := s.createSyncedProvider(ctx, repo, "same", s.providerTypeID, map[string]any{"port": 443})
+		changed := s.createSyncedProvider(ctx, repo, "changed", s.providerTypeID, map[string]any{"port": 80})
+
+		count, err := repo.BulkUpdateSyncValues(ctx, []provider.Provider{
+			{ID: same, Values: map[string]any{"port": json.Number("4.43e2")}},
+			{ID: changed, Values: map[string]any{"port": 8080}},
+		})
+		s.Require().NoError(err)
+		s.Equal(1, count, "an equal number in another notation is no change")
+		got, err := repo.GetByID(ctx, changed)
+		s.Require().NoError(err)
+		s.Equal(map[string]any{"port": json.Number("8080")}, got.Obj.Values)
+	})
+}
+
+func (s *ProviderRepositorySuite) TestGetSyncDeletePreviewsGroupsBlockersByProvider() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		scoped := s.createSyncedProvider(ctx, repo, "scoped", s.providerTypeID, nil)
+		used := s.createSyncedProvider(ctx, repo, "used", s.providerTypeID, nil)
+		unused := s.createSyncedProvider(ctx, repo, "unused", s.providerTypeID, nil)
+		zeta, alpha := s.createScope("zeta", "zt"), s.createScope("alpha", "al")
+		s.addStateProvider(zeta, scoped)
+		s.addStateProvider(alpha, scoped)
+		_, err := s.Pool.Exec(s.Ctx, "UPDATE infra_scopes SET default_provider_id = $1 WHERE id = $2", scoped, zeta)
+		s.Require().NoError(err)
+		template := s.createBlockTemplate(ctx, "database", []domblock.Field{
+			domblock.ProviderField{
+				BaseField:      domblock.BaseField{Name: "provider", Mode: domblock.FieldModeOptional},
+				ProviderTypeID: s.providerTypeID,
+				ProviderAlias:  "aws",
+			},
+		})
+		blockID := s.createBlock(ctx, "database", template, map[string]any{"provider": used})
+
+		previews, err := repo.GetSyncDeletePreviews(ctx, []int64{scoped, used, unused})
+		s.Require().NoError(err)
+		s.Len(previews, 2)
+		s.NotContains(previews, unused)
+		s.Equal(2, previews[scoped].PreventingDeletion.Total, "a default and a state entry of one scope count once")
+		scopes, ok := previewEntity(previews[scoped].PreventingDeletion, meta.EntityTypeInfraScope)
+		s.Require().True(ok)
+		s.Equal([]int64{alpha, zeta}, previewLinkIDs(scopes))
+		blocks, ok := previewEntity(previews[used].PreventingDeletion, meta.EntityTypeBlock)
+		s.Require().True(ok)
+		s.Equal([]int64{blockID}, previewLinkIDs(blocks))
+	})
+}
+
+func (s *ProviderRepositorySuite) TestBulkDelete() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.ProviderRepository) {
+		first := s.createSyncedProvider(ctx, repo, "first", s.providerTypeID, nil)
+		second := s.createSyncedProvider(ctx, repo, "second", s.providerTypeID, nil)
+		stateful := s.createSyncedProvider(ctx, repo, "stateful", s.providerTypeID, nil)
+		s.addStateProvider(s.scopeID, stateful)
+
+		s.Require().NoError(repo.BulkDelete(ctx, []int64{first, second}))
+		left, err := repo.Exist(ctx, mapSet(first, second, stateful))
+		s.Require().NoError(err)
+		s.Equal(mapSet(stateful), left)
+		requireDeletionBlocked(s.T(), repo.BulkDelete(ctx, []int64{stateful}))
+		s.Require().ErrorIs(repo.BulkDelete(ctx, []int64{999}), repository.ErrNotFound)
+	})
+}
+
+func (s *ProviderRepositorySuite) createSyncedProvider(
+	ctx context.Context,
+	repo repository.ProviderRepository,
+	name string,
+	providerTypeID int64,
+	values map[string]any,
+) int64 {
+	p := newProvider(name, providerTypeID)
+	p.Values = values
+	p.ManagedBySync = true
+	created, err := repo.Create(ctx, s.infraID, p)
+	s.Require().NoError(err)
+	return created.Obj.ID
 }
 
 func (s *ProviderRepositorySuite) withRepo(ctx context.Context, fn func(repo repository.ProviderRepository)) {

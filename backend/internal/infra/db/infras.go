@@ -60,13 +60,17 @@ func (r *InfraRepository) GetList(
 			"i.created_at",
 			"i.updated_at",
 			psql.Raw("COUNT(it.id) AS scope_count"),
+			"i.provider_sync_data_source_id", "ds.name", "i.locked_by_job_id", "lj.workflow",
 		),
 		sm.From("infras AS i"),
 		sm.InnerJoin("teams AS t").On(psql.Quote("i", "team_id").EQ(psql.Quote("t", "id"))),
 		sm.LeftJoin("infra_scopes AS it").On(psql.Quote("it", "infra_id").EQ(psql.Quote("i", "id"))),
+		sm.LeftJoin("data_sources AS ds").
+			On(psql.Quote("i", "provider_sync_data_source_id").EQ(psql.Quote("ds", "id"))),
+		sm.LeftJoin("jobs AS lj").On(psql.Quote("i", "locked_by_job_id").EQ(psql.Quote("lj", "id"))),
 		sm.GroupBy(
 			psql.Raw(
-				"i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at",
+				"i.id, t.short_name, ds.name, lj.workflow",
 			),
 		),
 	)
@@ -111,12 +115,15 @@ func applyInfraTeamAccess(q pgSelectQuery, spec repository.QuerySpec) {
 
 func (r *InfraRepository) GetByID(ctx context.Context, id int64) (meta.WithMeta[infra.Infra], error) {
 	row := r.db.getExec().QueryRow(ctx,
-		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS scope_count
+		`SELECT i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at, COUNT(it.id) AS scope_count,
+		        i.provider_sync_data_source_id, ds.name, i.locked_by_job_id, lj.workflow
 		 FROM infras i
 		 INNER JOIN teams t ON i.team_id = t.id
 		 LEFT JOIN infra_scopes it ON it.infra_id = i.id
+		 LEFT JOIN data_sources ds ON ds.id = i.provider_sync_data_source_id
+		 LEFT JOIN jobs lj ON lj.id = i.locked_by_job_id
 		 WHERE i.id = $1
-		 GROUP BY i.id, i.team_id, t.short_name, i.name, i.description, i.executable, i.type, i.dedup_length, i.created_at, i.updated_at`, id,
+		 GROUP BY i.id, t.short_name, ds.name, lj.workflow`, id,
 	)
 	return scanInfra(row)
 }
@@ -251,6 +258,8 @@ func (r *InfraRepository) LockForUpdate(ctx context.Context, id int64) error {
 func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 	var i infra.Infra
 	var createdAt, updatedAt time.Time
+	var sourceID, lockedByID *int64
+	var sourceName, lockedWorkflow *string
 	scopeCount := meta.Counter{Name: "InfraScope", Count: 0}
 	if err := row.Scan(
 		&i.ID,
@@ -264,18 +273,47 @@ func scanInfra(row scannable) (meta.WithMeta[infra.Infra], error) {
 		&createdAt,
 		&updatedAt,
 		&scopeCount.Count,
+		&sourceID, &sourceName, &lockedByID, &lockedWorkflow,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return meta.WithMeta[infra.Infra]{}, repository.ErrNotFound
 		}
 		return meta.WithMeta[infra.Infra]{}, err
 	}
+	i.ProviderSyncDataSource = lockedByLink(sourceID, sourceName)
+	i.LockedByJob = lockedByLink(lockedByID, lockedWorkflow)
 	return meta.NewMeta(
 		i,
 		createdAt,
 		updatedAt,
 		scopeCount,
 	), nil
+}
+
+func (r *InfraRepository) FindLockedScope(ctx context.Context, infraID int64) (int64, meta.Link, error) {
+	var scopeID int64
+	var job meta.Link
+	err := r.db.getExec().QueryRow(ctx, `
+		SELECT s.id, j.id, j.workflow FROM infra_scopes s
+		JOIN jobs j ON s.locked_by_job_id = j.id
+		WHERE s.infra_id = $1 ORDER BY s.id LIMIT 1`, infraID,
+	).Scan(&scopeID, &job.ID, &job.Name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, meta.EmptyLink, nil
+	}
+	return scopeID, job, err
+}
+
+func (r *InfraRepository) LockForSchedule(ctx context.Context, id int64) (*int64, error) {
+	return lockedByJobIDForUpdate(ctx, r.db, "infras", id)
+}
+
+func (r *InfraRepository) SetLockedByJobID(ctx context.Context, id, jobID int64) error {
+	return setEntityLockedByJobID(ctx, r.db, "infras", id, jobID)
+}
+
+func (r *InfraRepository) ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error) {
+	return clearEntityLockedByJobID(ctx, r.db, "infras", id, jobID)
 }
 
 func mapInfraDuplicate(err error, i infra.Infra) error {

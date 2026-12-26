@@ -372,6 +372,13 @@ func (r *DataSourceRepository) GetDeletePreview(ctx context.Context, id int64) (
 		return meta.DeletePreviewImpact{}, err
 	}
 
+	if err := appendDeletePreviewEntity(
+		ctx, r.db, &preventingDeletion, meta.EntityTypeInfra,
+		`SELECT id, name FROM infras WHERE provider_sync_data_source_id = $1 ORDER BY name, id`, id,
+	); err != nil {
+		return meta.DeletePreviewImpact{}, err
+	}
+
 	cascadeDeleted := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
 		ctx,

@@ -98,6 +98,10 @@ let root: Root;
 let container: HTMLDivElement;
 let client: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
+let providerResponse: Record<string, unknown>;
+let providerTypesResponse: Record<string, unknown>;
+let providersResponse: Record<string, unknown>;
+let syncRules: { provider_type: { id: number; name: string } }[];
 
 beforeEach(() => {
   (
@@ -108,6 +112,17 @@ beforeEach(() => {
   root = createRoot(container);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(currentUserQueryKey, { id: 1, is_superuser: true });
+  providerResponse = provider;
+  providerTypesResponse = {
+    items: [
+      providerType,
+      { ...providerType, id: 6, name: 'unused', provider_count: 0 },
+    ],
+    total: 2,
+    last_page: true,
+  };
+  providersResponse = { items: [provider], total: 1, last_page: true };
+  syncRules = [];
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? 'GET';
@@ -129,24 +144,18 @@ beforeEach(() => {
       return Promise.resolve(Response.json(providerType));
     }
     if (path === '/api/providers/8') {
-      return Promise.resolve(Response.json(provider));
+      return Promise.resolve(Response.json(providerResponse));
+    }
+    if (path === '/api/infras/3/providersync') {
+      return Promise.resolve(
+        Response.json({ data_source: { id: 4 }, rules: syncRules }),
+      );
     }
     if (path.includes('/providertypes')) {
-      return Promise.resolve(
-        Response.json({
-          items: [
-            providerType,
-            { ...providerType, id: 6, name: 'unused', provider_count: 0 },
-          ],
-          total: 2,
-          last_page: true,
-        }),
-      );
+      return Promise.resolve(Response.json(providerTypesResponse));
     }
     if (path.includes('/providers')) {
-      return Promise.resolve(
-        Response.json({ items: [provider], total: 1, last_page: true }),
-      );
+      return Promise.resolve(Response.json(providersResponse));
     }
     return Promise.resolve(Response.json({ items: [], total: 0 }));
   });
@@ -158,6 +167,7 @@ afterEach(async () => {
   client.clear();
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function render(path: string) {
@@ -199,6 +209,12 @@ function button(label: string) {
   );
 }
 
+function syncCheckbox() {
+  return container.querySelector<HTMLInputElement>(
+    'input[name="managed_by_sync"]',
+  )!;
+}
+
 function change(selector: string, value: string) {
   const control = container.querySelector<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -218,6 +234,122 @@ function request(path: string, method: string) {
       String(input) === path && (init?.method ?? 'GET') === method,
   );
 }
+
+it.each(['/infras/3/providers', '/infras/3/provider-types'])(
+  'groups %s under the Providers tab',
+  async (path) => {
+    await render(path);
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('nav[aria-label="Provider sections"]'),
+      ).not.toBeNull(),
+    );
+
+    const infraTabs = container.querySelector(
+      'nav[aria-label="Infra sections"]',
+    )!;
+    const providerTabs = container.querySelector(
+      'nav[aria-label="Provider sections"]',
+    )!;
+    expect(
+      [...infraTabs.querySelectorAll('a')].map((tab) => tab.textContent),
+    ).toEqual([
+      'Overview',
+      'Scopes',
+      'Block Templates',
+      'Providers',
+      'Settings',
+      'Changelog',
+    ]);
+    expect(
+      [...providerTabs.querySelectorAll('a')].map((tab) => tab.textContent),
+    ).toEqual(['Providers', 'Provider Types', 'Sync']);
+    expect(
+      infraTabs
+        .querySelector('a[href="/infras/3/providers"]')
+        ?.className.includes('border-blue-600'),
+    ).toBe(true);
+    expect(
+      providerTabs
+        .querySelector(`a[href="${path}"]`)
+        ?.getAttribute('aria-current'),
+    ).toBe('page');
+  },
+);
+
+it('opens provider type creation from the prerequisite on an empty default providers list', async () => {
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  providersResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  const action = () =>
+    container.querySelector<HTMLAnchorElement>(
+      'a[href="/infras/3/provider-types?create=true"]',
+    );
+  await vi.waitFor(() => expect(action()).not.toBeNull());
+  expect(
+    container.querySelector('section[aria-label="Prerequisites"]')?.textContent,
+  ).toContain('Create a provider type before creating a provider.');
+  expect(container.textContent).not.toContain('No providers found');
+
+  await act(async () => action()?.click());
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('#create-provider-type-form'),
+    ).not.toBeNull(),
+  );
+});
+
+it('does not show the provider type prerequisite when providers exist', async () => {
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  await vi.waitFor(() => expect(container.textContent).toContain('aws-main'));
+  expect(
+    container.querySelector('section[aria-label="Prerequisites"]'),
+  ).toBeNull();
+});
+
+it.each([
+  ['/infras/3/providers', false],
+  ['/infras/3/providers?q=missing', true],
+])(
+  'shows the ordinary empty state at %s when provider types exist or filters apply',
+  async (path, emptyTypes) => {
+    providersResponse = { items: [], total: 0, last_page: true };
+    if (emptyTypes) {
+      providerTypesResponse = { items: [], total: 0, last_page: true };
+    }
+    await render(path);
+
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('No providers found'),
+    );
+    expect(
+      container.querySelector('section[aria-label="Prerequisites"]'),
+    ).toBeNull();
+  },
+);
+
+it('disables the prerequisite action for users outside the infra owner team', async () => {
+  client.setQueryData(currentUserQueryKey, {
+    id: 1,
+    is_superuser: false,
+    teams: [{ id: 2 }],
+  });
+  providerTypesResponse = { items: [], total: 0, last_page: true };
+  providersResponse = { items: [], total: 0, last_page: true };
+  await render('/infras/3/providers');
+
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('section[aria-label="Prerequisites"]'),
+    ).not.toBeNull(),
+  );
+  const action = button('Create Provider Type');
+  expect(action?.disabled).toBe(true);
+  expect(action?.title).toBe('Only the infra owner can create provider types.');
+});
 
 it('keeps default values out of provider type creation', async () => {
   await render('/infras/3/provider-types');
@@ -291,7 +423,7 @@ it('lists the current provider type from a counted tab with no type filter', asy
   const headers = [...container.querySelectorAll('th')].map(
     (heading) => heading.textContent,
   );
-  expect(headers).toEqual(['Name', 'Provider type', 'Updated']);
+  expect(headers).toEqual(['Name', 'Provider type', 'Managed by', 'Updated']);
 
   change('input[name="q"]', 'main');
   await act(async () => button('Search')?.click());
@@ -562,4 +694,85 @@ it('creates a provider with explicit overrides but no inherited values', async (
     String(request('/api/infras/3/providers', 'POST')?.[1]?.body),
   );
   expect(body.values).toEqual({ region: 'us-west-2' });
+});
+
+it('keeps a managed provider under sync when its values are edited', async () => {
+  providerResponse = { ...provider, managed_by_sync: true };
+  await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(container.textContent).toContain('Provider sync');
+  expect(button('Release from sync')).toBeUndefined();
+
+  await act(async () => button('Edit')?.click());
+  expect(syncCheckbox().checked).toBe(true);
+  expect(container.textContent).toContain(
+    'Keep this provider synced with an external source (see rules).',
+  );
+  const rulesLink = container.querySelector<HTMLAnchorElement>(
+    'a[href="/infras/3/provider-sync"]',
+  );
+  expect(rulesLink?.textContent).toBe('rules');
+  expect(rulesLink?.target).toBe('_blank');
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ values: { endpoint: 'local' } });
+});
+
+it('releases a managed provider from sync by clearing the checkbox', async () => {
+  providerResponse = { ...provider, managed_by_sync: true };
+  await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  await act(async () => button('Edit')?.click());
+  await act(async () => syncCheckbox().click());
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ values: { endpoint: 'local' }, managed_by_sync: false });
+  expect(request('/api/infras/3/providersync', 'GET')).toBeUndefined();
+});
+
+it('hands a manual provider to sync only when its type has a rule', async () => {
+  await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(button('Manage by sync')).toBeUndefined();
+  expect(request('/api/infras/3/providersync', 'GET')).toBeUndefined();
+
+  await act(async () => button('Edit')?.click());
+  expect(syncCheckbox().checked).toBe(false);
+  await vi.waitFor(() =>
+    expect(request('/api/infras/3/providersync', 'GET')).toBeDefined(),
+  );
+  await vi.waitFor(() =>
+    expect(syncCheckbox().title).toBe('No sync rule for this provider type.'),
+  );
+  expect(syncCheckbox().disabled).toBe(true);
+
+  syncRules = [{ provider_type: { id: 5, name: 'aws' } }];
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['infras', 3, 'provider-sync'],
+    });
+  });
+  await vi.waitFor(() => expect(syncCheckbox().disabled).toBe(false));
+  await act(async () => syncCheckbox().click());
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ values: { endpoint: 'local' }, managed_by_sync: true });
 });

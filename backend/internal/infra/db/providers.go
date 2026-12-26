@@ -7,12 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
 	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stephenafamo/bob"
 	"github.com/stephenafamo/bob/dialect/psql"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
@@ -22,12 +22,32 @@ import (
 	"github.com/amyasnikov/ibf/internal/ports/repository"
 )
 
+// providerBatchSize is the most providers one bulk statement handles.
+const providerBatchSize = 1000
+
+// syncDeleteScopeBlockersSelect lists the scopes that keep providers $1 through their state or as their default.
+const syncDeleteScopeBlockersSelect = `SELECT ref.provider_id, s.id, s.name
+ FROM (
+     SELECT provider_id, scope_id FROM infra_scope_providers WHERE provider_id = ANY($1)
+     UNION
+     SELECT default_provider_id, id FROM infra_scopes WHERE default_provider_id = ANY($1)
+ ) AS ref
+ INNER JOIN infra_scopes s ON s.id = ref.scope_id
+ ORDER BY s.name, s.id`
+
+// syncDeleteBlockBlockersSelect lists the blocks of relation type $1 that use providers $2.
+const syncDeleteBlockBlockersSelect = `SELECT dr.dst_provider_id, b.id, b.name
+ FROM dynamic_relations dr
+ INNER JOIN blocks b ON b.id = dr.src_block_id
+ WHERE dr.type = $1 AND dr.dst_provider_id = ANY($2)
+ ORDER BY b.name, b.id`
+
 type ProviderRepository struct {
 	db *connProxy
 }
 
-const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.values, pt.default_values, p.created_at, p.updated_at,
-        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id
+const providerDetailSelect = `SELECT p.id, p.infra_id, i.name, p.name, p.managed_by_sync, p.values, pt.default_values, p.created_at, p.updated_at,
+        pt.id, pt.name, pt.link, pt.version, pt.schema, pt.secret_overrides, pt.locked_by_job_id, pt.sync_rule
  FROM providers p
  INNER JOIN provider_types pt ON p.provider_type_id = pt.id
  INNER JOIN infras i ON p.infra_id = i.id`
@@ -62,6 +82,7 @@ func (r *ProviderRepository) GetList(
 			"p.infra_id",
 			"i.name",
 			"p.name",
+			"p.managed_by_sync",
 			"p.created_at",
 			"p.updated_at",
 			"pt.id",
@@ -125,18 +146,20 @@ func (r *ProviderRepository) Create(
 	}
 	row := r.db.getExec().QueryRow(
 		ctx,
-		`INSERT INTO providers (infra_id, provider_type_id, name, values)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO providers (infra_id, provider_type_id, name, values, managed_by_sync)
+		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (infra_id, name) DO NOTHING
 		 RETURNING id, created_at, updated_at`,
 		infraID,
 		p.Type.ID,
 		p.Name,
 		encodedValues,
+		p.ManagedBySync,
 	)
 	var result meta.WithMeta[provider.Provider]
 	if err := row.Scan(&p.ID, &result.CreatedAt, &result.UpdatedAt); err != nil {
-		if dupErr := mapProviderDuplicate(err, p, infraID); dupErr != nil {
-			return result, dupErr
+		if errors.Is(err, pgx.ErrNoRows) {
+			return result, duplicateProviderName(p, infraID)
 		}
 		return result, err
 	}
@@ -171,6 +194,86 @@ func (r *ProviderRepository) Update(
 	return nil
 }
 
+func (r *ProviderRepository) BulkCreate(
+	ctx context.Context,
+	infraID int64,
+	providers []provider.Provider,
+) (mapset.Set[string], error) {
+	created := mapset.NewSetWithSize[string](len(providers))
+	for batch := range slices.Chunk(providers, providerBatchSize) {
+		data, err := bulkProviderData(batch)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := r.db.getExec().Query(ctx, `
+			INSERT INTO providers (infra_id, provider_type_id, name, values, managed_by_sync)
+			SELECT $1, input.type_id, input.name, input.vals, input.managed
+			FROM jsonb_to_recordset($2::jsonb) AS input(type_id bigint, name text, vals jsonb, managed boolean)
+			ON CONFLICT (infra_id, name) DO NOTHING
+			RETURNING name`, infraID, data,
+		)
+		if err != nil {
+			return nil, err
+		}
+		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+		created.Append(names...)
+	}
+	return created, nil
+}
+
+func (r *ProviderRepository) LockManagedBySync(
+	ctx context.Context,
+	providerTypeID int64,
+	ids []int64,
+) (mapset.Set[int64], error) {
+	// Row locks live in the rows themselves, so one statement can lock any number of them.
+	rows, err := r.db.getExec().Query(ctx, `
+		SELECT id FROM providers
+		WHERE id = ANY($1) AND provider_type_id = $2 AND managed_by_sync
+		ORDER BY id
+		FOR UPDATE`, ids, providerTypeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	locked, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, err
+	}
+	return mapset.NewSet(locked...), nil
+}
+
+func (r *ProviderRepository) BulkUpdateSyncValues(ctx context.Context, providers []provider.Provider) (int, error) {
+	var changed int
+	for batch := range slices.Chunk(providers, providerBatchSize) {
+		data, err := bulkProviderData(batch)
+		if err != nil {
+			return 0, err
+		}
+		tag, err := r.db.getExec().Exec(ctx, `
+			UPDATE providers AS p SET values = input.vals, updated_at = DEFAULT
+			FROM jsonb_to_recordset($1::jsonb) AS input(id bigint, vals jsonb)
+			WHERE p.id = input.id AND p.values IS DISTINCT FROM input.vals`, data,
+		)
+		if err != nil {
+			return 0, err
+		}
+		changed += int(tag.RowsAffected())
+	}
+	return changed, nil
+}
+
+func (r *ProviderRepository) ClearManagedBySync(ctx context.Context, providerTypeID int64) error {
+	_, err := r.db.getExec().Exec(ctx, `
+		UPDATE providers SET managed_by_sync = FALSE, updated_at = DEFAULT
+		WHERE provider_type_id = $1 AND managed_by_sync`, providerTypeID,
+	)
+	return err
+}
+
 func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error) {
 	preventingDeletion := []meta.DeletePreviewEntity{}
 	if err := appendDeletePreviewEntity(
@@ -178,10 +281,8 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 		r.db,
 		&preventingDeletion,
 		meta.EntityTypeInfraScope,
-		`SELECT s.id, s.name
-		 FROM infra_scope_providers isp
-		 INNER JOIN infra_scopes s ON s.id = isp.scope_id
-		 WHERE isp.provider_id = $1
+		`SELECT s.id, s.name FROM infra_scopes s
+		 WHERE s.id IN (SELECT scope_id FROM infra_scope_providers WHERE provider_id = $1)
 		 ORDER BY s.name, s.id`,
 		id,
 	); err != nil {
@@ -206,7 +307,62 @@ func (r *ProviderRepository) GetDeletePreview(ctx context.Context, id int64) (me
 	return meta.NewDeletePreviewImpact(preventingDeletion, nil), nil
 }
 
+func (r *ProviderRepository) GetSyncDeletePreviews(
+	ctx context.Context,
+	ids []int64,
+) (map[int64]meta.DeletePreviewImpact, error) {
+	blockers := map[int64][]meta.DeletePreviewEntity{}
+	for batch := range slices.Chunk(ids, providerBatchSize) {
+		rows, err := r.db.getExec().Query(ctx, syncDeleteScopeBlockersSelect, batch)
+		if err != nil {
+			return nil, err
+		}
+		scopes, err := collectLinksByID(rows)
+		if err != nil {
+			return nil, err
+		}
+		rows, err = r.db.getExec().Query(ctx, syncDeleteBlockBlockersSelect, dynamicRelationBlockProvider, batch)
+		if err != nil {
+			return nil, err
+		}
+		blocks, err := collectLinksByID(rows)
+		if err != nil {
+			return nil, err
+		}
+		for id, links := range scopes {
+			blockers[id] = append(
+				blockers[id],
+				meta.DeletePreviewEntity{Entity: meta.EntityTypeInfraScope, Items: links},
+			)
+		}
+		for id, links := range blocks {
+			blockers[id] = append(blockers[id], meta.DeletePreviewEntity{Entity: meta.EntityTypeBlock, Items: links})
+		}
+	}
+	previews := make(map[int64]meta.DeletePreviewImpact, len(blockers))
+	for id, entities := range blockers {
+		previews[id] = meta.NewDeletePreviewImpact(entities, nil)
+	}
+	return previews, nil
+}
+
+func (r *ProviderRepository) LockForUpdate(ctx context.Context, id int64) error {
+	var lockedID int64
+	err := r.db.getExec().QueryRow(ctx, "SELECT id FROM providers WHERE id = $1 FOR UPDATE", id).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return repository.ErrNotFound
+	}
+	return err
+}
+
 func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
+	return r.BulkDelete(ctx, []int64{id})
+}
+
+func (r *ProviderRepository) BulkDelete(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	// report usage by a scope state or a block on the delete itself rather than at commit
 	if _, err := r.db.getExec().
 		Exec(ctx, `SET CONSTRAINTS
@@ -215,15 +371,17 @@ func (r *ProviderRepository) Delete(ctx context.Context, id int64) error {
 			IMMEDIATE`); err != nil {
 		return err
 	}
-	cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM providers WHERE id = $1", id)
-	if err != nil {
-		if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
-			return deletionBlockedErr
+	for batch := range slices.Chunk(ids, providerBatchSize) {
+		cmdTag, err := r.db.getExec().Exec(ctx, "DELETE FROM providers WHERE id = ANY($1)", batch)
+		if err != nil {
+			if deletionBlockedErr := mapDeletionBlocked(err); deletionBlockedErr != nil {
+				return deletionBlockedErr
+			}
+			return err
 		}
-		return err
-	}
-	if cmdTag.RowsAffected() == 0 {
-		return repository.ErrNotFound
+		if cmdTag.RowsAffected() != int64(len(batch)) {
+			return repository.ErrNotFound
+		}
 	}
 	return nil
 }
@@ -253,6 +411,7 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 		&infraID,
 		&infraName,
 		&p.Name,
+		&p.ManagedBySync,
 	}
 	if includeDetails {
 		fields = append(fields, &valuesJSON, &defaultsJSON)
@@ -271,6 +430,7 @@ func scanProvider(row scannable, includeDetails bool) (meta.WithMeta[provider.Pr
 			&schemaJSON,
 			&p.Type.SecretOverrides,
 			&lockedBy,
+			&p.Type.SyncRule,
 		)
 	}
 	if err := row.Scan(fields...); err != nil {
@@ -310,6 +470,28 @@ func valuesBytes(value json.RawMessage) []byte {
 	return value
 }
 
+// bulkProviderRow is a provider in the JSON that bulk statements read with jsonb_to_recordset.
+type bulkProviderRow struct {
+	ID      int64           `json:"id"`
+	TypeID  int64           `json:"type_id"`
+	Name    string          `json:"name"`
+	Values  json.RawMessage `json:"vals"`
+	Managed bool            `json:"managed"`
+}
+
+func bulkProviderData(providers []provider.Provider) ([]byte, error) {
+	rows := make([]bulkProviderRow, len(providers))
+	for i := range providers {
+		p := &providers[i]
+		values, err := providerValuesBytes(p.Values)
+		if err != nil {
+			return nil, err
+		}
+		rows[i] = bulkProviderRow{ID: p.ID, TypeID: p.Type.ID, Name: p.Name, Values: values, Managed: p.ManagedBySync}
+	}
+	return json.Marshal(rows)
+}
+
 func providerValuesBytes(values map[string]any) ([]byte, error) {
 	if values == nil {
 		values = map[string]any{}
@@ -340,16 +522,9 @@ func decodeValueObject(data []byte, field string) (map[string]any, error) {
 	return values, nil
 }
 
-func mapProviderDuplicate(err error, p provider.Provider, infraID int64) error {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
-		return nil
-	}
-	if pgErr.ConstraintName == "providers_infra_name_uniq" {
-		return meta.NewDuplicateFieldError("Provider", map[string]string{
-			"InfraID": strconv.FormatInt(infraID, 10),
-			"Name":    p.Name,
-		})
-	}
-	return nil
+func duplicateProviderName(p provider.Provider, infraID int64) error {
+	return meta.NewDuplicateFieldError("Provider", map[string]string{
+		"InfraID": strconv.FormatInt(infraID, 10),
+		"Name":    p.Name,
+	})
 }

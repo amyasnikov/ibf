@@ -11,6 +11,7 @@ export {
   InfraSettingsPage,
   InfraScopesPage,
 } from './infra-pages';
+export { InfraProviderSyncPage } from './provider-sync-page';
 export { BlockTemplateBlocksPage } from './template-blocks-page';
 export {
   BlockTemplateDetailPage,

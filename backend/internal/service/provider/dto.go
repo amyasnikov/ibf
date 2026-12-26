@@ -103,17 +103,20 @@ type ProviderCreateResponse struct {
 }
 
 type ProviderUpdateRequest struct {
-	Values *map[string]any `json:"values" swaggertype:"object"`
+	Values        *map[string]any `json:"values" swaggertype:"object"`
+	ManagedBySync *bool           `json:"managed_by_sync"`
 }
 
 func (r *ProviderUpdateRequest) UnmarshalJSON(data []byte) error {
 	payload := struct {
-		Values json.RawMessage `json:"values"`
+		Values        json.RawMessage `json:"values"`
+		ManagedBySync *bool           `json:"managed_by_sync"`
 	}{}
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return err
 	}
 	r.Values = nil
+	r.ManagedBySync = payload.ManagedBySync
 	if payload.Values != nil {
 		values, err := decodeProviderValues(payload.Values, "values")
 		if err != nil {
@@ -156,12 +159,13 @@ func providerValuesError(field, requirement string) error {
 }
 
 type ProviderBrief struct {
-	ID           int64     `json:"id"`
-	Infra        meta.Link `json:"infra"`
-	ProviderType meta.Link `json:"provider_type"`
-	Name         string    `json:"name"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID            int64     `json:"id"`
+	Infra         meta.Link `json:"infra"`
+	ProviderType  meta.Link `json:"provider_type"`
+	Name          string    `json:"name"`
+	ManagedBySync bool      `json:"managed_by_sync"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 type Provider struct {

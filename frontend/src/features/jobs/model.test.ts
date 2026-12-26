@@ -23,6 +23,12 @@ describe('job model', () => {
     );
   });
 
+  it('warns that cancelling provider sync keeps finished provider types', () => {
+    expect(jobCancellationMessage({ workflow: 'provider_sync' })).toContain(
+      'already synced keep their changes',
+    );
+  });
+
   it('uses workflow-specific active labels', () => {
     expect(
       jobActivityLabel({ status: 'running', workflow: 'apply_planned' }),
@@ -39,5 +45,8 @@ describe('job model', () => {
         workflow: 'provider_type_schema_sync',
       }),
     ).toBe('Syncing schema…');
+    expect(
+      jobActivityLabel({ status: 'running', workflow: 'provider_sync' }),
+    ).toBe('Syncing providers…');
   });
 });

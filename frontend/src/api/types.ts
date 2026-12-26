@@ -135,6 +135,20 @@ export type ProviderUpdate = Omit<
   Schema<'github_com_amyasnikov_ibf_internal_service_provider.ProviderUpdateRequest'>,
   'values'
 > & { values?: unknown };
+export type ProviderSyncConfig =
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.SyncConfig'>;
+export type ProviderSyncRule =
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.SyncRuleEntry'>;
+export type ProviderSyncRuleRequest =
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.SyncRuleRequest'>;
+export type ProviderSyncFieldBinding =
+  Schema<'github_com_amyasnikov_ibf_internal_domain_provider.FieldBinding'>;
+export type ProviderSyncUpdate = Omit<
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.SyncConfigUpdate'>,
+  'data_source'
+> & { data_source?: number | null };
+export type ProviderSyncRequest =
+  Schema<'github_com_amyasnikov_ibf_internal_service_provider.SyncRequest'>;
 
 export type DataSource =
   Schema<'github_com_amyasnikov_ibf_internal_service_data.DataSource'>;

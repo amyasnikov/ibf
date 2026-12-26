@@ -26,6 +26,7 @@ type Services struct {
 	BlockTemplates *block.BlockTemplateService
 	Providers      *provider.ProviderService
 	ProviderTypes  *provider.ProviderTypeService
+	ProviderSync   *provider.SyncService
 	DataSources    *data.DataSourceService
 	DataFiles      *data.DataFileService
 	SavedFilters   *savedfilter.Service

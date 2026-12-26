@@ -212,25 +212,11 @@ func (s *ApplyService) withOwnedScope(
 	ctx context.Context,
 	scopeID int64,
 	fn func(domaininfra.FullInfraScope) error,
-) (err error) {
+) error {
 	jobID := domainjob.JobIDFromContext(ctx)
 	if jobID == 0 {
 		return joblock.ErrLockNotOwned
 	}
-	defer func() {
-		releaseErr := s.withUoWTX(ctx, func(uow InfraScopeUoW) error {
-			return joblock.Release(
-				ctx,
-				joblock.InfraScopeLocker(uow.InfraScopeRepo()),
-				scopeID,
-				jobID,
-			)
-		})
-		if err == nil {
-			err = releaseErr
-		}
-	}()
-
 	var scope domaininfra.FullInfraScope
 	loadErr := s.withUoW(ctx, func(uow InfraScopeUoW) error {
 		got, getErr := uow.InfraScopeRepo().GetFullByID(ctx, scopeID)

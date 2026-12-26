@@ -45,7 +45,10 @@ func buildAuditSource() string {
 	var objectNames, objectJoins strings.Builder
 	for i, t := range auditObjectTables {
 		alias := fmt.Sprintf("o%d", i)
-		objectNames.WriteString(alias + "." + t.nameColumn + ", ")
+		objectNames.WriteString(alias)
+		objectNames.WriteString(".")
+		objectNames.WriteString(t.nameColumn)
+		objectNames.WriteString(", ")
 		fmt.Fprintf(&objectJoins, "\n\tLEFT JOIN %s %s ON a.object_type = '%s' AND %s.id = a.object_id",
 			t.table, alias, t.entityType, alias)
 	}

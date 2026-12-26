@@ -27,6 +27,7 @@ import {
   InfraCreatePage,
   InfraListPage,
   InfraOverviewPage,
+  InfraProviderSyncPage,
   InfraProvidersPage,
   InfraProviderTypesPage,
   InfraSettingsPage,
@@ -101,6 +102,10 @@ export const router = createBrowserRouter([
         element: <InfraProviderTypesPage />,
       },
       { path: 'infras/:infraId/providers', element: <InfraProvidersPage /> },
+      {
+        path: 'infras/:infraId/provider-sync',
+        element: <InfraProviderSyncPage />,
+      },
       { path: 'infras/:infraId/settings', element: <InfraSettingsPage /> },
       { path: 'infras/:infraId/changelog', element: <InfraChangelogPage /> },
       {

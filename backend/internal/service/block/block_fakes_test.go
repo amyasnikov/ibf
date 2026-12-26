@@ -144,6 +144,7 @@ func (f fakeBlockRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type fakeProviderRepo struct {
+	repository.ProviderRepository
 	existFunc         func(ctx context.Context, ids mapset.Set[int64]) (mapset.Set[int64], error)
 	existWithOptsFunc func(ctx context.Context, ids mapset.Set[int64], opts ...repository.QueryOption) (mapset.Set[int64], error)
 }

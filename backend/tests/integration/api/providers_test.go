@@ -171,6 +171,58 @@ func (s *ProviderAPISuite) TestUpdateProviderValuesPreservesSecret() {
 	s.JSONEq(`{"region":"new","token":"secret"}`, string(storedValues))
 }
 
+func (s *ProviderAPISuite) TestUpdateProviderSecretOnlyChangeIsSaved() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(
+		ctx,
+		"my-provider",
+		json.RawMessage(`{"region":"old","token":"secret"}`),
+	)
+
+	patch := func(raw string) {
+		values := json.RawMessage(raw)
+		resp := s.http.patchJSON(
+			fmt.Sprintf("/api/providers/%d", id),
+			providerUpdateRequest{Values: &values},
+		)
+		defer resp.Body.Close()
+		s.Equal(http.StatusOK, resp.StatusCode)
+	}
+	// only the secret differs from the stored values
+	patch(`{"region":"old","token":"rotated"}`)
+	// a secret counts as a change even when its value is the same
+	patch(`{"region":"old","token":"rotated"}`)
+
+	stored := s.fetchStoredProvider(ctx, id)
+	storedValues, err := json.Marshal(stored.Values)
+	s.Require().NoError(err)
+	s.JSONEq(`{"region":"old","token":"rotated"}`, string(storedValues))
+}
+
+func (s *ProviderAPISuite) TestUpdateProviderUnchangedValuesRejected() {
+	ctx := context.Background()
+	id := s.createProviderViaRepo(
+		ctx,
+		"my-provider",
+		json.RawMessage(`{"region":"old","token":"secret"}`),
+	)
+
+	// the stored secret is omitted, the other values are the same
+	values := json.RawMessage(`{"region":"old"}`)
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/providers/%d", id),
+		providerUpdateRequest{Values: &values},
+	)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertProviderError(resp, "validation")
+	stored := s.fetchStoredProvider(ctx, id)
+	storedValues, err := json.Marshal(stored.Values)
+	s.Require().NoError(err)
+	s.JSONEq(`{"region":"old","token":"secret"}`, string(storedValues))
+}
+
 func (s *ProviderAPISuite) TestUpdateProviderValidationFailed() {
 	ctx := context.Background()
 	id := s.createProviderViaRepo(ctx, "my-provider", json.RawMessage(`{}`))

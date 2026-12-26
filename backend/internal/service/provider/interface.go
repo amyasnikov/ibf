@@ -29,9 +29,25 @@ type ProviderUoW interface {
 	ProviderRepo() repository.ProviderRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
+	JobRepo() repository.JobRepository
 }
 
 type withProviderUoW func(context.Context, func(ProviderUoW) error) error
+
+type SyncUoW interface {
+	ProviderUoW
+	DataSourceRepo() repository.DataSourceRepository
+	JobRunner() jobrunner.JobRunner
+}
+
+type withSyncUoW func(context.Context, func(SyncUoW) error) error
+
+type SyncRunUoW interface {
+	ProviderUoW
+	DataFileRepo() repository.DataFileRepository
+}
+
+type withSyncRunUoW func(context.Context, func(SyncRunUoW) error) error
 
 type infraOwnerAuthorizer interface {
 	RequireOwner(

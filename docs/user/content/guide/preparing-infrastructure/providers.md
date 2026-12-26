@@ -50,9 +50,12 @@ the same top-level key; if both values are objects, the provider object replaces
 
 ## Create a configured provider
 
-In the infrastructure's **Provider Types** tab, select the plug-and-plus **Create provider** icon in the row for the
-type you want. The form opens with that type selected. Enter a name and fill in the configuration fields exposed by the
-schema. Provider names follow the same lowercase naming rule as provider types.
+If neither providers nor provider types exist, the default **Providers** tab shows a **Prerequisites** message. Choose
+**Create Provider Type** there to open the provider-type creation form.
+
+In the infrastructure's **Providers → Provider Types** subtab, select the plug-and-plus **Create provider** icon in the
+row for the type you want. The form opens with that type selected. Enter a name and fill in the configuration fields
+exposed by the schema. Provider names follow the same lowercase naming rule as provider types.
 
 Values supplied by the provider type appear with a **Provider type** badge. Leave them unchanged to inherit the
 default; the provider stores only values you explicitly enter. Change an inherited value to create an override, or

@@ -12,6 +12,9 @@ import { useIsInfraOwner } from './hooks';
 export const INFRA_CHANGELOG_DENIED =
   'Only the infra owner team can read the changelog';
 
+export const PROVIDER_SYNC_DENIED =
+  'Only the infra owner team can configure provider sync';
+
 export function InfraChrome({
   infra,
   section,
@@ -25,6 +28,11 @@ export function InfraChrome({
 }) {
   const owner = useIsInfraOwner(infra);
   const base = `/infras/${infra.id}`;
+  const providerSection = [
+    'Providers',
+    'Provider Types',
+    'Provider sync',
+  ].includes(section);
   return (
     <>
       <PageHeader
@@ -52,12 +60,30 @@ export function InfraChrome({
           { label: 'Overview', to: `${base}/overview` },
           { label: 'Scopes', to: `${base}/scopes` },
           { label: 'Block Templates', to: `${base}/block-templates` },
-          { label: 'Provider Types', to: `${base}/provider-types` },
-          { label: 'Providers', to: `${base}/providers` },
+          {
+            label: 'Providers',
+            to: `${base}/providers`,
+            active: providerSection,
+          },
           { label: 'Settings', to: `${base}/settings` },
           changelogTab(`${base}/changelog`, owner, INFRA_CHANGELOG_DENIED),
         ]}
       />
+      {providerSection ? (
+        <EntityTabs
+          label="Provider sections"
+          tabs={[
+            { label: 'Providers', to: `${base}/providers`, end: true },
+            { label: 'Provider Types', to: `${base}/provider-types` },
+            {
+              label: 'Sync',
+              to: `${base}/provider-sync`,
+              disabled: !owner,
+              title: owner ? undefined : PROVIDER_SYNC_DENIED,
+            },
+          ]}
+        />
+      ) : null}
       <PageContent>{children}</PageContent>
     </>
   );

@@ -18,6 +18,10 @@ type InfraRepository interface {
 	GetDeletePreview(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
 	Delete(ctx context.Context, id int64) error
 	LockForUpdate(ctx context.Context, id int64) error
+	LockForSchedule(ctx context.Context, id int64) (*int64, error)
+	FindLockedScope(ctx context.Context, infraID int64) (scopeID int64, lockedBy meta.Link, err error)
+	SetLockedByJobID(ctx context.Context, id, jobID int64) error
+	ClearLockedByJobID(ctx context.Context, id, jobID int64) (bool, error)
 	ApplyDataSourceRefCountDelta(ctx context.Context, infraID int64, oldRefs, newRefs []int64) error
 }
 

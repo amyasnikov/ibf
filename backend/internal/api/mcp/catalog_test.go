@@ -33,6 +33,7 @@ func restRouteGrants() map[string]user.Grant {
 	rest.NewTeamController(nil).Register(routes)
 	rest.NewSettingsController(nil).Register(routes)
 	rest.NewInfraController(nil).Register(routes)
+	rest.NewProviderSyncController(nil).Register(routes)
 	rest.NewInfraScopeController(nil).Register(routes)
 	rest.NewBlockController(nil).Register(routes)
 	rest.NewBlockTemplateController(nil).Register(routes)

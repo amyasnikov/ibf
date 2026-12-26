@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"log/slog"
 
@@ -13,11 +14,15 @@ import (
 
 	jobs "github.com/amyasnikov/ibf/internal/domain/job"
 	"github.com/amyasnikov/ibf/internal/ports/repository"
+	servicejobs "github.com/amyasnikov/ibf/internal/service/jobs"
 )
 
 type contextKey string
 
 const keeperContextKey contextKey = "keeper"
+
+// finishTimeout bounds recording the job result after its context is done, for example after cancellation.
+const finishTimeout = 10 * time.Second
 
 // Wraps job execution with Job DB object. Inserts job keeper into context.
 type JobKeepMiddleware struct {
@@ -54,14 +59,17 @@ func (m *JobKeepMiddleware) work(
 	job *rivertype.JobRow,
 	doInner func(ctx context.Context) error,
 ) error {
-	dbJob, err := m.startJob(ctx, m.extractJobID(job))
-	if err != nil {
+	jobID := m.extractJobID(job)
+	dbJob, err := m.startJob(ctx, jobID)
+	if jobID == 0 {
 		return err
 	}
 	keeper := &jobs.JobKeeper{}
-	ctx = context.WithValue(ctx, keeperContextKey, keeper)
-	ctx = jobs.ContextWithJobID(ctx, dbJob.ID)
-	return m.finishJob(ctx, dbJob.ID, keeper, doInner(ctx))
+	if err == nil {
+		workCtx := context.WithValue(ctx, keeperContextKey, keeper)
+		err = doInner(jobs.ContextWithJobID(workCtx, dbJob.ID))
+	}
+	return m.finishJob(ctx, jobID, keeper, err)
 }
 
 func (m *JobKeepMiddleware) startJob(ctx context.Context, jobID int64) (dbJob jobs.Job, err error) {
@@ -72,31 +80,57 @@ func (m *JobKeepMiddleware) startJob(ctx context.Context, jobID int64) (dbJob jo
 	return dbJob, err
 }
 
+// finishJob records the job result and releases the job's entity lock in one transaction, so the lock is held for
+// as long as the job is active, including while a cancelled worker is still returning.
 func (m *JobKeepMiddleware) finishJob(
 	ctx context.Context,
 	jobID int64,
 	keeper *jobs.JobKeeper,
 	jobErr error,
 ) error {
-	if errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) {
-		return river.ErrJobCancelledRemotely
-	}
-	if err := m.withUoWTX(ctx, func(db JobUoW) error {
-		dbJob, err := db.JobRepo().GetByID(ctx, jobID)
+	cancelled := errors.Is(context.Cause(ctx), river.ErrJobCancelledRemotely) ||
+		errors.Is(jobErr, river.ErrJobCancelledRemotely)
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	if err := m.withUoWTX(finishCtx, func(db JobUoW) error {
+		dbJob, err := db.JobRepo().GetByID(finishCtx, jobID)
 		if err != nil {
 			return err
 		}
-		if dbJob.Status == jobs.JobStatusCancelled {
-			return river.ErrJobCancelledRemotely
+		cancelled = cancelled || dbJob.Status == jobs.JobStatusCancelled
+		if err := m.recordResult(finishCtx, db, dbJob, keeper, cancelled, jobErr); err != nil {
+			return err
 		}
-		if jobErr != nil {
-			return m.failJob(ctx, db, dbJob, keeper, jobErr)
-		}
-		return m.completeJob(ctx, db, dbJob, keeper)
+		return servicejobs.ReleaseJobLock(finishCtx, db, dbJob)
 	}); err != nil {
 		return err
 	}
+	if cancelled {
+		return river.ErrJobCancelledRemotely
+	}
 	return jobErr
+}
+
+func (m *JobKeepMiddleware) recordResult(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	keeper *jobs.JobKeeper,
+	cancelled bool,
+	jobErr error,
+) error {
+	switch {
+	case dbJob.Terminated():
+		return nil
+	case cancelled:
+		dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
+		dbJob.Cancel()
+		return m.persistFinishedJob(ctx, db, dbJob, keeper)
+	case jobErr != nil:
+		return m.failJob(ctx, db, dbJob, keeper, jobErr)
+	default:
+		return m.completeJob(ctx, db, dbJob, keeper)
+	}
 }
 
 func (m *JobKeepMiddleware) ensureJob(ctx context.Context, db JobUoW, jobID int64) (jobs.Job, error) {
@@ -139,22 +173,7 @@ func (m *JobKeepMiddleware) failJob(
 ) error {
 	dbJob.Logs = append(dbJob.Logs, keeper.Logs()...)
 	dbJob.Fail(cause.Error())
-	out, err := json.Marshal(keeper.Output())
-	if err != nil {
-		return fmt.Errorf("cannot marshal job output: %w", err)
-	}
-	dbJob.Output = out
-	if err := db.JobRepo().Update(
-		ctx,
-		dbJob,
-		repository.JobFieldStatus,
-		repository.JobFieldLogs,
-		repository.JobFieldFinishedAt,
-		repository.JobFieldOutput,
-	); err != nil {
-		return err
-	}
-	return nil
+	return m.persistFinishedJob(ctx, db, dbJob, keeper)
 }
 
 func (m *JobKeepMiddleware) completeJob(
@@ -169,6 +188,15 @@ func (m *JobKeepMiddleware) completeJob(
 	} else {
 		dbJob.Complete()
 	}
+	return m.persistFinishedJob(ctx, db, dbJob, keeper)
+}
+
+func (m *JobKeepMiddleware) persistFinishedJob(
+	ctx context.Context,
+	db JobUoW,
+	dbJob jobs.Job,
+	keeper *jobs.JobKeeper,
+) error {
 	out, err := json.Marshal(keeper.Output())
 	if err != nil {
 		return fmt.Errorf("cannot marshal job output: %w", err)

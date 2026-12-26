@@ -20,6 +20,7 @@ export const auditWorkflows = [
   'apply_planned',
   'do_import',
   'provider_type_schema_sync',
+  'provider_sync',
   'datasource_sync',
 ] as const;
 
@@ -95,7 +96,12 @@ export function auditSourceOptions(source: AuditSource): AuditSourceOptions {
         objectTypes: auditObjectTypes.filter(
           (type) => type !== 'data_source' && type !== 'data_file',
         ),
-        workflows: ['apply_planned', 'do_import', 'provider_type_schema_sync'],
+        workflows: [
+          'apply_planned',
+          'do_import',
+          'provider_type_schema_sync',
+          'provider_sync',
+        ],
       };
     case 'datasource':
       // Data source lists hold the source's own changes, its manual file

@@ -25,6 +25,7 @@ type ProviderType struct {
 	DefaultValues   map[string]any
 	SecretOverrides []string
 	LockedByJob     meta.Link
+	SyncRule        *SyncRule
 }
 
 func (p ProviderType) GetID() int64             { return p.ID }
@@ -51,12 +52,14 @@ func (p ProviderType) Snapshot() (any, error) {
 		Version         string         `json:"version"`
 		DefaultValues   map[string]any `json:"default_values"`
 		SecretOverrides []string       `json:"secret_overrides"`
+		SyncRule        *SyncRule      `json:"sync_rule,omitempty"`
 	}{
 		Name:            p.Name,
 		Link:            p.Link,
 		Version:         p.Version,
 		DefaultValues:   defaults,
 		SecretOverrides: p.SecretOverrides,
+		SyncRule:        p.SyncRule,
 	}, nil
 }
 
