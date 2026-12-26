@@ -15,6 +15,7 @@ type fakeProviderRepo struct {
 	countFunc            func(ctx context.Context, opts ...repository.QueryOption) (int, error)
 	getListFunc          func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[domainprovider.Provider], error)
 	getByIDFunc          func(ctx context.Context, id int64) (meta.WithMeta[domainprovider.Provider], error)
+	getMissingValuesFunc func(ctx context.Context, typeID int64, keys []string, limit int) ([]meta.Link, error)
 	createFunc           func(ctx context.Context, infraID int64, p domainprovider.Provider) (meta.WithMeta[domainprovider.Provider], error)
 	updateFunc           func(ctx context.Context, p domainprovider.Provider, fields ...repository.ProviderField) error
 	getDeletePreviewFunc func(ctx context.Context, id int64) (meta.DeletePreviewImpact, error)
@@ -58,6 +59,18 @@ func (f fakeProviderRepo) GetByID(
 		return f.getByIDFunc(ctx, id)
 	}
 	panic("GetByID not implemented")
+}
+
+func (f fakeProviderRepo) GetProvidersMissingValues(
+	ctx context.Context,
+	typeID int64,
+	keys []string,
+	limit int,
+) ([]meta.Link, error) {
+	if f.getMissingValuesFunc != nil {
+		return f.getMissingValuesFunc(ctx, typeID, keys, limit)
+	}
+	return []meta.Link{}, nil
 }
 
 func (f fakeProviderRepo) Create(

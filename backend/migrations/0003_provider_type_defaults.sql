@@ -16,7 +16,12 @@ ALTER TABLE infras
 ALTER TABLE providers
     ADD COLUMN managed_by_sync BOOLEAN NOT NULL DEFAULT FALSE;
 
+CREATE INDEX providers_provider_type_id_idx
+    ON providers (provider_type_id);
+
 -- +goose Down
+DROP INDEX providers_provider_type_id_idx;
+
 ALTER TABLE providers
     DROP COLUMN managed_by_sync;
 

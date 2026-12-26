@@ -386,6 +386,15 @@ func (s *ProviderTypeAPISuite) createProviderTypeViaRepo(
 }
 
 func (s *ProviderTypeAPISuite) createProviderViaRepo(ctx context.Context, name string, providerTypeID int64) {
+	s.createProviderWithValuesViaRepo(ctx, name, providerTypeID, map[string]any{})
+}
+
+func (s *ProviderTypeAPISuite) createProviderWithValuesViaRepo(
+	ctx context.Context,
+	name string,
+	providerTypeID int64,
+	values map[string]any,
+) {
 	conn, err := s.Pool.Acquire(ctx)
 	s.Require().NoError(err)
 	defer conn.Release()
@@ -393,7 +402,7 @@ func (s *ProviderTypeAPISuite) createProviderViaRepo(ctx context.Context, name s
 	uow := db.NewPgUoW(conn)
 	_, err = uow.ProviderRepo().Create(ctx, s.infraID, provider.Provider{
 		Name:   name,
-		Values: map[string]any{},
+		Values: values,
 		Type:   provider.ProviderType{ID: providerTypeID},
 	})
 	s.Require().NoError(err)
@@ -496,6 +505,65 @@ func (s *ProviderTypeAPISuite) TestUpdateDefaultValuesOnly() {
 	var jobCount int
 	s.Require().NoError(s.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM jobs").Scan(&jobCount))
 	s.Zero(jobCount)
+}
+
+func (s *ProviderTypeAPISuite) TestUpdateDefaultValuesValidatesDependents() {
+	ctx := context.Background()
+	createType := func(name, version string, rule *provider.SyncRule) int64 {
+		return s.createProviderTypeViaRepo(ctx, provider.ProviderType{
+			Name: name, Link: "hashicorp/aws", Version: version,
+			Schema: provider.ProviderSchema{Provider: json.RawMessage(`{
+				"type":"object",
+				"properties":{"region":{"type":"string"}},
+				"required":["region"]
+			}`)},
+			DefaultValues: map[string]any{"region": "eu-central-1"},
+			SyncRule:      rule,
+		})
+	}
+	defaults := json.RawMessage(`{}`)
+
+	inheritedID := createType("aws-inherited", "1.2.3", nil)
+	s.createProviderViaRepo(ctx, "aws-inherited", inheritedID)
+	resp := s.http.patchJSON(
+		fmt.Sprintf("/api/providertypes/%d", inheritedID),
+		providerTypeUpdateRequest{DefaultValues: &defaults},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	var errResp struct {
+		Extra struct {
+			FieldErrors []struct {
+				FieldName    string `json:"field_name"`
+				ErrorMessage string `json:"error_message"`
+			} `json:"field_errors"`
+		} `json:"extra"`
+	}
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&errResp))
+	s.Require().Len(errResp.Extra.FieldErrors, 1)
+	s.Equal("default_values", errResp.Extra.FieldErrors[0].FieldName)
+	s.Contains(errResp.Extra.FieldErrors[0].ErrorMessage, "aws-inherited")
+	s.JSONEq(`{"region":"eu-central-1"}`, string(s.fetchProviderType(inheritedID).DefaultValues))
+
+	overriddenID := createType("aws-overridden", "1.2.4", nil)
+	s.createProviderWithValuesViaRepo(ctx, "aws-overridden", overriddenID, map[string]any{"region": "us-east-1"})
+	resp = s.http.patchJSON(
+		fmt.Sprintf("/api/providertypes/%d", overriddenID),
+		providerTypeUpdateRequest{DefaultValues: &defaults},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	syncID := createType("aws-sync", "1.2.5", &provider.SyncRule{
+		Enabled: true, File: "providers.json", NamePath: "/name",
+	})
+	resp = s.http.patchJSON(
+		fmt.Sprintf("/api/providertypes/%d", syncID),
+		providerTypeUpdateRequest{DefaultValues: &defaults},
+	)
+	defer resp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
 }
 
 func (s *ProviderTypeAPISuite) TestUpdateDefaultValuesRejectsNonObject() {

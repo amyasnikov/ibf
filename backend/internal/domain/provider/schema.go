@@ -29,6 +29,27 @@ func (s ProviderSchema) ValidateProvider(data json.RawMessage) ([]meta.SchemaErr
 	return utils.ValidateAgainstSchema(s.Provider, data)
 }
 
+func (p ProviderType) RemovedRequiredDefaults(previousDefaults map[string]any) ([]string, error) {
+	if p.Schema.IsEmpty() {
+		return nil, nil
+	}
+	var schema struct {
+		Required []string `json:"required"`
+	}
+	if err := json.Unmarshal(p.Schema.Provider, &schema); err != nil {
+		return nil, err
+	}
+	removed := []string{}
+	for _, field := range schema.Required {
+		_, wasDefault := previousDefaults[field]
+		_, remainsDefault := p.DefaultValues[field]
+		if wasDefault && !remainsDefault {
+			removed = append(removed, field)
+		}
+	}
+	return removed, nil
+}
+
 // EffectiveSchema returns a copy of the provider schema with secret overrides applied.
 func (p ProviderType) EffectiveSchema() (ProviderSchema, error) {
 	if p.effectiveSchema.IsEmpty() {

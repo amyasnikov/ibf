@@ -325,6 +325,8 @@ overrides. Set `name` and `link` at creation. A PATCH with no effective changes 
 `default_values` must be a JSON object and requires a usable synced provider schema. Supplied fields must conform to
 that schema. Top-level required fields are checked when creating or updating each provider's effective configuration.
 Omitted secrets are preserved, supplied secrets are replaced, and explicit `null` clears a default secret.
+Removing a default for a required field is rejected while any provider lacks a local value for that field or an
+enabled sync rule lacks its binding.
 `schema` is read-only in the API. Lock state is exposed as `locked_by_job` (see
 [ADR 0001](adr/0001-entity-job-locking.md)).
 Schema refresh is triggered implicitly after create and after a real version

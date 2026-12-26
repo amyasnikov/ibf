@@ -100,6 +100,10 @@ func (s *ProviderService) Create(
 			return err
 		}
 
+		typeLocker := joblock.ProviderTypeLocker(uow.ProviderTypeRepo())
+		if err := joblock.JobLockAvailable(ctx, typeLocker, uow.JobRepo(), request.ProviderTypeID); err != nil {
+			return err
+		}
 		pt, err := uow.ProviderTypeRepo().GetByID(ctx, request.ProviderTypeID)
 		if err != nil {
 			return err
@@ -157,6 +161,12 @@ func (s *ProviderService) Update(
 			// A running provider sync reads the managed flags before it locks individual providers.
 			infraLocker := joblock.InfraLocker(uow.InfraRepo())
 			if err := joblock.JobLockAvailable(ctx, infraLocker, uow.JobRepo(), infraID); err != nil {
+				return err
+			}
+		}
+		if request.Values != nil {
+			typeLocker := joblock.ProviderTypeLocker(uow.ProviderTypeRepo())
+			if err := joblock.JobLockAvailable(ctx, typeLocker, uow.JobRepo(), item.Obj.Type.ID); err != nil {
 				return err
 			}
 		}

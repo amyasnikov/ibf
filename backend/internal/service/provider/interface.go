@@ -13,6 +13,7 @@ import (
 type ProviderTypeUoW interface {
 	service.BaseUoW
 	AuditRepo() repository.AuditRepository
+	ProviderRepo() repository.ProviderRepository
 	ProviderTypeRepo() repository.ProviderTypeRepository
 	PermissionRepo() repository.PermissionRepository
 	InfraRepo() repository.InfraRepository
