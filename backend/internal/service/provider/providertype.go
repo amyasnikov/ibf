@@ -17,6 +17,7 @@ import (
 	serviceaudit "github.com/amyasnikov/ibf/internal/service/audit"
 	"github.com/amyasnikov/ibf/internal/service/joblock"
 	"github.com/amyasnikov/ibf/internal/service/jobs"
+	"github.com/amyasnikov/ibf/internal/utils"
 )
 
 type ProviderTypeService struct {
@@ -242,10 +243,9 @@ func validateDefaultValuesUpdate(
 			return err
 		}
 		if len(affected) > 0 {
-			names := make([]string, len(affected))
-			for i := range affected {
-				names[i] = affected[i].Name
-			}
+			names := utils.ConvertSlice(affected, func(l meta.Link) (string, bool) {
+				return l.Name, true
+			})
 			return meta.NewEntityValErrorField("Provider Type", "default_values", fmt.Sprintf(
 				"removing required defaults %q would invalidate providers including %s",
 				removed,
