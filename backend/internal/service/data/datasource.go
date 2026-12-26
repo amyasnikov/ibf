@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"strings"
 
 	"github.com/amyasnikov/ibf/internal/domain/datasource"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
@@ -148,12 +149,9 @@ func (s *DataSourceService) Update(
 			changes = append(changes, repository.DataSourceFieldName)
 		}
 		if ds.Obj.Type != datasource.DataSourceTypeLocal {
-			typeValuesChanged := false
-			for k, v := range request.TypeValues {
-				if _, ok := ds.Obj.TypeValues[k]; ok {
-					ds.Obj.TypeValues[k] = v
-					typeValuesChanged = true
-				}
+			typeValuesChanged, err := applyDataSourceTypeValuesUpdate(&ds.Obj, request.TypeValues)
+			if err != nil {
+				return err
 			}
 			if typeValuesChanged {
 				changes = append(changes, repository.DataSourceFieldTypeValues)
@@ -171,6 +169,88 @@ func (s *DataSourceService) Update(
 		at := serviceaudit.DataSourcePlacement(ds.Obj, ds.GetLink("Team"))
 		return serviceaudit.NewRecorder(uow.AuditRepo(), caller, at).Updated(ctx, before, ds.Obj)
 	})
+}
+
+func applyDataSourceTypeValuesUpdate(
+	ds *datasource.GenericDataSource,
+	updates map[string]any,
+) (bool, error) {
+	if ds.Type == datasource.DataSourceTypeREST {
+		if headers, exists := updates["headers"]; exists {
+			resolved, err := resolveRESTHeaderSecrets(*ds, headers)
+			if err != nil {
+				return false, err
+			}
+			updates = maps.Clone(updates)
+			updates["headers"] = resolved
+		}
+	}
+	changed := false
+	for key, value := range updates {
+		if _, exists := ds.TypeValues[key]; exists {
+			ds.TypeValues[key] = value
+			changed = true
+		}
+	}
+	return changed, nil
+}
+
+func resolveRESTHeaderSecrets(ds datasource.GenericDataSource, raw any) (any, error) {
+	headers, ok := raw.([]any)
+	if !ok {
+		return raw, nil
+	}
+	current, err := ds.AsRESTDataSource()
+	if err != nil {
+		return nil, err
+	}
+	existing := map[string]datasource.RESTHeader{}
+	for _, header := range current.Headers {
+		if header.Secret {
+			existing[strings.ToLower(header.Name)] = header
+		}
+	}
+	resolved := make([]any, len(headers))
+	for i, rawHeader := range headers {
+		header, ok := rawHeader.(map[string]any)
+		if !ok {
+			resolved[i] = rawHeader
+			continue
+		}
+		header = maps.Clone(header)
+		resolved[i] = header
+		if err := retainRESTHeaderValue(header, existing, i); err != nil {
+			return nil, err
+		}
+	}
+	return resolved, nil
+}
+
+func retainRESTHeaderValue(
+	header map[string]any,
+	existing map[string]datasource.RESTHeader,
+	index int,
+) error {
+	if _, supplied := header["value"]; supplied {
+		return nil
+	}
+	secret := false
+	if rawSecret, exists := header["secret"]; exists {
+		value, ok := rawSecret.(bool)
+		if !ok {
+			return nil
+		}
+		secret = value
+	}
+	name, _ := header["name"].(string)
+	current, exists := existing[strings.ToLower(name)]
+	if secret && exists {
+		header["value"] = current.Value
+		return nil
+	}
+	return meta.NewEntityValErrorField(
+		"Data Source", fmt.Sprintf("type_values.headers[%d].value", index), "is required",
+	)
 }
 
 func (s *DataSourceService) Delete(ctx context.Context, caller user.User, id int64) error {
@@ -274,10 +354,8 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 }
 
 func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
-	typeValues := maps.Clone(item.Obj.TypeValues)
-	delete(typeValues, "password")
 	return DataSource{
 		DataSourceBrief: mapDataSourceBrief(item),
-		TypeValues:      typeValues,
+		TypeValues:      item.Obj.PublicTypeValues(),
 	}
 }

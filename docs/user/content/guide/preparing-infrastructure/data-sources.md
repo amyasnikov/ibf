@@ -8,8 +8,9 @@ weight: 2
 A data source stores the module and validator files used by block templates. It belongs to a team. Templates can use
 module and validator files from different data sources, but they must belong to the infrastructure's owning team.
 
-The two source types are **Local**, whose files you edit in InfraBuffet, and **Git**, whose files are imported from a
-repository. Jobs use the stored files; a Git commit does not affect a job until the source is synchronized.
+The three source types are **Local**, whose files you edit in InfraBuffet, **Git**, whose files are imported from a
+repository, and **REST**, whose JSON files are fetched from HTTP endpoints. Jobs use the stored files; a Git commit or
+REST API change does not affect a job until the source is synchronized.
 
 ## Create a data source
 
@@ -26,7 +27,8 @@ characters. You can create, edit, and delete local files.
 ### Git
 
 Configure an HTTP or HTTPS repository URL, a branch, optional username/password credentials, and include patterns.
-SSH URLs are not supported. A repository access token can occupy the password field when the Git server accepts that authentication method.
+SSH URLs are not supported. A repository access token can occupy the password field when the Git server accepts that
+authentication method.
 
 Include patterns match repository-relative paths. For example:
 
@@ -42,6 +44,53 @@ will not match files.
 Run **Sync** and wait for its job to finish. Synchronization creates or updates included files and removes stored files
 that disappeared or no longer match. Inspect the imported file list before configuring a template. Git files are
 read-only in InfraBuffet; edit them in Git and synchronize again.
+
+### REST
+
+A REST source issues GET requests to multiple endpoints on one absolute HTTP or HTTPS `base_url`. Each endpoint has a
+relative `path` and a local `file` path. File paths are normalized and must be unique and stay inside the source.
+Headers are shared by every endpoint; `Accept: application/json` is added when no `Accept` header is configured.
+
+```json
+{
+  "base_url": "https://netbox.example.com",
+  "headers": [
+    {"name": "Authorization", "value": "Token secret", "secret": true},
+    {"name": "Accept", "value": "application/json"}
+  ],
+  "endpoints": [
+    {
+      "path": "/api/dcim/devices/?limit=100",
+      "file": "netbox/devices.json",
+      "jq": ".results",
+      "pagination": {"query_param": "offset", "start_from": 0, "increment_by": 100}
+    },
+    {
+      "path": "/api/dcim/sites/",
+      "file": "netbox/sites.json",
+      "jq": ".results"
+    }
+  ]
+}
+```
+
+Header names must be unique case-insensitively. Set `secret` independently on each header; it defaults to `false`.
+Secret values are omitted from data-source GET responses and audit snapshots. When sending a redacted configuration
+back in a PATCH, an existing secret header can omit `value` to retain its stored value. A new secret header and every
+non-secret header must include `value`. An explicitly empty string replaces the stored value with an empty string.
+Omitting `headers` preserves the complete list; supplying it replaces the complete list.
+
+Every response must contain exactly one JSON value. An optional `jq` expression transforms that value and must produce
+exactly one result. Without pagination, the resulting value can have any JSON type and is stored as compact JSON.
+With pagination, every filtered page must be an array. The source stores the concatenation of all non-empty pages and
+stops at the first empty array. `start_from` must be 0 or 1, and `increment_by` must be positive. The dynamic
+`query_param` replaces a parameter with the same name in the endpoint path; static parameters such as `limit=100`
+remain in place. An endpoint may fetch at most 1000 pages, and a non-empty 1000th page fails the sync.
+
+Run **Sync** to create or update one read-only file per endpoint. Supplying `endpoints` in a PATCH replaces the whole
+list; omitting it preserves the list. Removed endpoints have their stored files deleted on the next successful sync,
+and an empty endpoint list removes all files belonging to the REST source. A failed fetch or transformation leaves
+the previously stored files unchanged.
 
 ## Organize module paths
 

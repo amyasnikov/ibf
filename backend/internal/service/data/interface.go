@@ -55,3 +55,7 @@ type withDataFileUoW func(context.Context, func(DataFileUoW) error) error
 type gitCloner interface {
 	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error
 }
+
+type restFetcher interface {
+	Fetch(ctx context.Context, ds *datasource.RESTDataSource) ([]datasource.DataFile, error)
+}

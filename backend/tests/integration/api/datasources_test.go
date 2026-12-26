@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -161,6 +163,87 @@ func (s *DataSourceAPISuite) TestSyncDataSourceHappyPath() {
 	s.Equal(http.StatusOK, syncResp.StatusCode)
 
 	s.waitForDataFiles(ctx, created.ID, 40*time.Second)
+}
+
+func (s *DataSourceAPISuite) TestRESTDataSourceSyncAndEndpointDeletion() {
+	ctx := context.Background()
+	var deviceRequests atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.Equal("Token integration-secret", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/devices":
+			deviceRequests.Add(1)
+			s.Equal("100", r.URL.Query().Get("limit"))
+			if r.URL.Query().Get("page") == "1" {
+				_, _ = fmt.Fprint(w, `{"results":[{"id":1},{"id":2}]}`)
+				return
+			}
+			s.Equal("2", r.URL.Query().Get("page"))
+			_, _ = fmt.Fprint(w, `{"results":[]}`)
+		case "/api/sites":
+			_, _ = fmt.Fprint(w, `{"results":[{"name":"site-a"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	cancel := s.startWorker()
+	defer func() {
+		cancel()
+		time.Sleep(500 * time.Millisecond)
+	}()
+
+	devicesEndpoint := map[string]any{
+		"path": "/api/devices?limit=100",
+		"file": "netbox/devices.json",
+		"jq":   ".results",
+		"pagination": map[string]any{
+			"query_param": "page", "start_from": 1, "increment_by": 1,
+		},
+	}
+	body := dataSourceCreateRequest{
+		Name: "netbox-rest",
+		Type: "rest",
+		TypeValues: map[string]any{
+			"base_url": server.URL,
+			"headers": []any{map[string]any{
+				"name": "Authorization", "value": "Token integration-secret", "secret": true,
+			}},
+			"endpoints": []any{
+				devicesEndpoint,
+				map[string]any{"path": "/api/sites", "file": "netbox/sites.json", "jq": ".results"},
+			},
+		},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), body)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created dataSourceCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+
+	syncResp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/sync", created.ID), nil)
+	defer syncResp.Body.Close()
+	s.Require().Equal(http.StatusOK, syncResp.StatusCode)
+	s.waitForDataFileCount(ctx, created.ID, 2, 40*time.Second)
+	s.waitForDataSourceUnlock(ctx, created.ID, 10*time.Second)
+	files := s.dataFileContents(ctx, created.ID)
+	s.JSONEq(`[{"id":1},{"id":2}]`, files["netbox/devices.json"])
+	s.JSONEq(`[{"name":"site-a"}]`, files["netbox/sites.json"])
+	s.Equal(int64(2), deviceRequests.Load())
+
+	patchResp := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", created.ID), dataSourceUpdateRequest{
+		TypeValues: map[string]any{"endpoints": []any{devicesEndpoint}},
+	})
+	defer patchResp.Body.Close()
+	s.Require().Equal(http.StatusOK, patchResp.StatusCode)
+	secondSyncResp := s.http.postJSON(fmt.Sprintf("/api/datasources/%d/sync", created.ID), nil)
+	defer secondSyncResp.Body.Close()
+	s.Require().Equal(http.StatusOK, secondSyncResp.StatusCode)
+	s.waitForDataFileCount(ctx, created.ID, 1, 40*time.Second)
+	files = s.dataFileContents(ctx, created.ID)
+	s.JSONEq(`[{"id":1},{"id":2}]`, files["netbox/devices.json"])
+	s.NotContains(files, "netbox/sites.json")
 }
 
 func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
@@ -491,6 +574,55 @@ func (s *DataSourceAPISuite) waitForDataFiles(
 		time.Sleep(250 * time.Millisecond)
 	}
 	s.Require().Fail("data files were not synced in time")
+}
+
+func (s *DataSourceAPISuite) waitForDataFileCount(
+	ctx context.Context,
+	dsID int64,
+	expected int,
+	timeout time.Duration,
+) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if s.countDataFiles(ctx, dsID) == expected {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	s.Require().Fail("data files did not reach the expected count in time")
+}
+
+func (s *DataSourceAPISuite) waitForDataSourceUnlock(ctx context.Context, dsID int64, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, err := s.Pool.Acquire(ctx)
+		s.Require().NoError(err)
+		uow := db.NewPgUoW(conn)
+		source, err := uow.DataSourceRepo().GetByID(ctx, dsID)
+		conn.Release()
+		s.Require().NoError(err)
+		if source.Obj.LockedByJob.IsEmpty() {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s.Require().Fail("data source remained locked")
+}
+
+func (s *DataSourceAPISuite) dataFileContents(ctx context.Context, dsID int64) map[string]string {
+	conn, err := s.Pool.Acquire(ctx)
+	s.Require().NoError(err)
+	defer conn.Release()
+	uow := db.NewPgUoW(conn)
+	list, err := uow.DataFileRepo().GetList(ctx, repository.WithDataSourceID(dsID))
+	s.Require().NoError(err)
+	files := map[string]string{}
+	for _, item := range list.Items {
+		file := item.Obj
+		s.Require().NoError(uow.DataFileRepo().FillContents(ctx, &file))
+		files[file.Path] = string(file.Data)
+	}
+	return files
 }
 
 func (s *DataSourceAPISuite) countDataFiles(ctx context.Context, dsID int64) int {

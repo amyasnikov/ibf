@@ -14,23 +14,31 @@ import (
 	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
-type GitSyncService struct {
+type SyncService struct {
 	withUoWTX withDataFileUoW
 	tmpDir    string
 	cloner    gitCloner
+	rest      *RESTSyncService
 	batchSize int
 }
 
-func NewGitSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *GitSyncService {
-	return &GitSyncService{
+type GitSyncService = SyncService
+
+func NewSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *SyncService {
+	return &SyncService{
 		withUoWTX: withUoWTX,
 		tmpDir:    tmpDir,
 		batchSize: batchSize,
 		cloner:    GoGitCloner{},
+		rest:      NewRESTSyncService(batchSize),
 	}
 }
 
-func (s *GitSyncService) Sync(
+func NewGitSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *SyncService {
+	return NewSyncService(withUoWTX, tmpDir, batchSize)
+}
+
+func (s *SyncService) Sync(
 	ctx context.Context,
 	logger portslogger.Logger,
 	datasourceId int64,
@@ -51,21 +59,23 @@ func (s *GitSyncService) Sync(
 		if err := joblock.AssertOwned(lockedByJob, jobID); err != nil {
 			return err
 		}
-		return s.sync(ctx, logger, datasourceId, db)
+		switch dsMeta.Obj.Type {
+		case datasource.DataSourceTypeGit:
+			return s.syncGit(ctx, logger, dsMeta.Obj, db)
+		case datasource.DataSourceTypeREST:
+			return s.rest.sync(ctx, logger, dsMeta.Obj, db)
+		default:
+			return fmt.Errorf("unsupported syncable data source type %q", dsMeta.Obj.Type)
+		}
 	})
 }
 
-func (s *GitSyncService) sync(
+func (s *SyncService) syncGit(
 	ctx context.Context,
 	logger portslogger.Logger,
-	datasourceId int64,
+	ds datasource.GenericDataSource,
 	db DataFileUoW,
 ) error {
-	dsMeta, err := db.DataSourceRepo().GetByID(ctx, datasourceId)
-	if err != nil {
-		return err
-	}
-	ds := dsMeta.Obj
 	gitDS, err := ds.AsGitDataSource()
 	if err != nil {
 		return err
@@ -129,7 +139,7 @@ func (s *GitSyncService) sync(
 	}
 	if err := s.updateDB(
 		ctx,
-		datasourceId,
+		gitDS.ID,
 		cloneDir,
 		newFiles,
 		filesToUpdate,
@@ -147,7 +157,7 @@ func (s *GitSyncService) sync(
 	return nil
 }
 
-func (s *GitSyncService) createFiles(
+func (s *SyncService) createFiles(
 	ctx context.Context,
 	datasourceId int64,
 	cloneDir string,
@@ -176,7 +186,7 @@ func (s *GitSyncService) createFiles(
 	return nil
 }
 
-func (s *GitSyncService) updateFiles(
+func (s *SyncService) updateFiles(
 	ctx context.Context,
 	cloneDir string,
 	filesToUpdate []datasource.DataFile,
@@ -204,7 +214,7 @@ func (s *GitSyncService) updateFiles(
 	return nil
 }
 
-func (s *GitSyncService) updateDB(
+func (s *SyncService) updateDB(
 	ctx context.Context,
 	datasourceId int64,
 	cloneDir string,
