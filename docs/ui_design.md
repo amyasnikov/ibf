@@ -932,11 +932,11 @@ The provider detail values panel uses the same schema-based layout in read-only 
 configuration. It identifies inherited origins and shows whether each visible secret, or any nested secret, is defined
 without disclosing its value.
 
-The provider detail summary shows whether provider sync manages the provider. Infra owners switch management from the
-header after a confirmation: **Release from sync** stops sync from updating or deleting a managed provider, and
-**Manage by sync** hands a manual provider to sync. The latter is disabled with a tooltip until the provider type has a
-sync rule. Editing a managed provider shows a notice that saving releases it from sync; the save sends
-`managed_by_sync: false` with the values.
+The provider detail summary shows whether provider sync manages the provider. Infra owners switch management with a
+**Manage by provider sync** checkbox in the edit form. It is checked for managed providers and unchecked for manual
+providers. Brief help text links to the provider sync rules. The checkbox is disabled until the provider type has a
+sync rule. Saving applies sync
+management changes together with any value changes.
 
 ### Provider Sync
 

@@ -209,6 +209,12 @@ function button(label: string) {
   );
 }
 
+function syncCheckbox() {
+  return container.querySelector<HTMLInputElement>(
+    'input[name="managed_by_sync"]',
+  )!;
+}
+
 function change(selector: string, value: string) {
   const control = container.querySelector<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -574,16 +580,40 @@ it('creates a provider with explicit overrides but no inherited values', async (
   expect(body.values).toEqual({ region: 'us-west-2' });
 });
 
-it('releases a managed provider from sync when its values are edited', async () => {
+it('keeps a managed provider under sync when its values are edited', async () => {
   providerResponse = { ...provider, managed_by_sync: true };
   await render('/providers/8');
   await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
   expect(container.textContent).toContain('Provider sync');
+  expect(button('Release from sync')).toBeUndefined();
 
   await act(async () => button('Edit')?.click());
+  expect(syncCheckbox().checked).toBe(true);
   expect(container.textContent).toContain(
-    'Saving changes releases it from sync',
+    'Keep this provider synced with an external source (see rules).',
   );
+  const rulesLink = container.querySelector<HTMLAnchorElement>(
+    'a[href="/infras/3/provider-sync"]',
+  );
+  expect(rulesLink?.textContent).toBe('rules');
+  expect(rulesLink?.target).toBe('_blank');
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
+
+  await vi.waitFor(() =>
+    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
+  );
+  expect(
+    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
+  ).toEqual({ values: { endpoint: 'local' } });
+});
+
+it('releases a managed provider from sync by clearing the checkbox', async () => {
+  providerResponse = { ...provider, managed_by_sync: true };
+  await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  await act(async () => button('Edit')?.click());
+  await act(async () => syncCheckbox().click());
   await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
   await act(async () => button('Save provider')?.click());
 
@@ -593,39 +623,24 @@ it('releases a managed provider from sync when its values are edited', async () 
   expect(
     JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
   ).toEqual({ values: { endpoint: 'local' }, managed_by_sync: false });
-});
-
-it('releases a managed provider from sync after confirmation', async () => {
-  providerResponse = { ...provider, managed_by_sync: true };
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
-  await render('/providers/8');
-  await vi.waitFor(() =>
-    expect(button('Release from sync')?.disabled).toBe(false),
-  );
-  await act(async () => button('Release from sync')?.click());
-
-  await vi.waitFor(() =>
-    expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
-  );
-  expect(
-    JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
-  ).toEqual({ managed_by_sync: false });
   expect(request('/api/infras/3/providersync', 'GET')).toBeUndefined();
 });
 
 it('hands a manual provider to sync only when its type has a rule', async () => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   await render('/providers/8');
+  await vi.waitFor(() => expect(button('Edit')?.disabled).toBe(false));
+  expect(button('Manage by sync')).toBeUndefined();
+  expect(request('/api/infras/3/providersync', 'GET')).toBeUndefined();
+
+  await act(async () => button('Edit')?.click());
+  expect(syncCheckbox().checked).toBe(false);
   await vi.waitFor(() =>
     expect(request('/api/infras/3/providersync', 'GET')).toBeDefined(),
   );
   await vi.waitFor(() =>
-    expect(button('Manage by sync')?.title).toBe(
-      'Configure a sync rule for this provider type first.',
-    ),
+    expect(syncCheckbox().title).toBe('No sync rule for this provider type.'),
   );
-  expect(button('Manage by sync')?.disabled).toBe(true);
-  expect(container.textContent).toContain('Manual');
+  expect(syncCheckbox().disabled).toBe(true);
 
   syncRules = [{ provider_type: { id: 5, name: 'aws' } }];
   await act(async () => {
@@ -633,15 +648,15 @@ it('hands a manual provider to sync only when its type has a rule', async () => 
       queryKey: ['infras', 3, 'provider-sync'],
     });
   });
-  await vi.waitFor(() =>
-    expect(button('Manage by sync')?.disabled).toBe(false),
-  );
-  await act(async () => button('Manage by sync')?.click());
+  await vi.waitFor(() => expect(syncCheckbox().disabled).toBe(false));
+  await act(async () => syncCheckbox().click());
+  await vi.waitFor(() => expect(button('Save provider')?.disabled).toBe(false));
+  await act(async () => button('Save provider')?.click());
 
   await vi.waitFor(() =>
     expect(request('/api/providers/8', 'PATCH')).toBeDefined(),
   );
   expect(
     JSON.parse(String(request('/api/providers/8', 'PATCH')?.[1]?.body)),
-  ).toEqual({ managed_by_sync: true });
+  ).toEqual({ values: { endpoint: 'local' }, managed_by_sync: true });
 });
