@@ -132,6 +132,38 @@ func (r *ProviderRepository) GetByID(
 	return scanProvider(row, true)
 }
 
+func (r *ProviderRepository) GetProvidersMissingValues(
+	ctx context.Context,
+	providerTypeID int64,
+	valueKeys []string,
+	limit int,
+) ([]meta.Link, error) {
+	rows, err := r.db.getExec().Query(ctx, `
+		SELECT p.id, p.name
+		FROM providers p
+		WHERE p.provider_type_id = $1
+		  AND EXISTS (
+		      SELECT 1 FROM unnest($2::text[]) AS required(field)
+		      WHERE NOT (p.values ? required.field)
+		  )
+		ORDER BY p.id
+		LIMIT $3`, providerTypeID, valueKeys, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	links := []meta.Link{}
+	for rows.Next() {
+		var link meta.Link
+		if err := rows.Scan(&link.ID, &link.Name); err != nil {
+			return nil, err
+		}
+		links = append(links, link)
+	}
+	return links, rows.Err()
+}
+
 func (r *ProviderRepository) Create(
 	ctx context.Context,
 	infraID int64,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 
 	domaininfra "github.com/amyasnikov/ibf/internal/domain/infra"
 	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
@@ -171,6 +172,14 @@ func (s *ProviderTypeService) Update(
 		if err := s.authorizer.RequireOwner(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
+		typeLocker := joblock.ProviderTypeLocker(uow.ProviderTypeRepo())
+		if err := joblock.JobLockAvailable(ctx, typeLocker, uow.JobRepo(), id); err != nil {
+			return err
+		}
+		item, err = uow.ProviderTypeRepo().GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
 
 		pt := item.Obj
 		changes := []repository.ProviderTypeField{}
@@ -186,6 +195,9 @@ func (s *ProviderTypeService) Update(
 			}
 			if !reflect.DeepEqual(pt.DefaultValues, item.Obj.DefaultValues) {
 				changes = append(changes, repository.ProviderTypeFieldDefaultValues)
+				if err := validateDefaultValuesUpdate(ctx, uow, item.Obj, pt); err != nil {
+					return err
+				}
 			}
 		}
 		if request.SecretOverrides != nil &&
@@ -213,6 +225,35 @@ func (s *ProviderTypeService) Update(
 		}
 		return recorder.Updated(ctx, item.Obj, pt)
 	})
+}
+
+func validateDefaultValuesUpdate(
+	ctx context.Context,
+	uow ProviderTypeUoW,
+	current, updated domainprovider.ProviderType,
+) error {
+	removed, err := updated.RemovedRequiredDefaults(current.DefaultValues)
+	if err != nil {
+		return err
+	}
+	if len(removed) > 0 {
+		affected, err := uow.ProviderRepo().GetProvidersMissingValues(ctx, updated.ID, removed, 5)
+		if err != nil {
+			return err
+		}
+		if len(affected) > 0 {
+			names := make([]string, len(affected))
+			for i := range affected {
+				names[i] = affected[i].Name
+			}
+			return meta.NewEntityValErrorField("Provider Type", "default_values", fmt.Sprintf(
+				"removing required defaults %q would invalidate providers including %s",
+				removed,
+				strings.Join(names, ", "),
+			))
+		}
+	}
+	return validateStoredSyncRule(updated)
 }
 
 func (s *ProviderTypeService) ScheduleSchemaSync(

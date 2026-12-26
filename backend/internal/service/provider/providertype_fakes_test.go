@@ -180,6 +180,7 @@ func (f fakeJobRepo) Delete(context.Context, int64) error {
 }
 
 type fakeProviderTypeUoW struct {
+	providerRepo     repository.ProviderRepository
 	providerTypeRepo repository.ProviderTypeRepository
 	permissionRepo   repository.PermissionRepository
 	infraRepo        repository.InfraRepository
@@ -208,6 +209,10 @@ func (u fakeProviderTypeUoW) AuditRepo() repository.AuditRepository {
 func (u fakeProviderTypeUoW) Begin(ctx context.Context) error    { return nil }
 func (u fakeProviderTypeUoW) Commit(ctx context.Context) error   { return nil }
 func (u fakeProviderTypeUoW) Rollback(ctx context.Context) error { return nil }
+
+func (u fakeProviderTypeUoW) ProviderRepo() repository.ProviderRepository {
+	return u.providerRepo
+}
 
 func (u fakeProviderTypeUoW) ProviderTypeRepo() repository.ProviderTypeRepository {
 	return u.providerTypeRepo
