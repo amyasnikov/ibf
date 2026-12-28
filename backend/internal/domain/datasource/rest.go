@@ -50,11 +50,33 @@ var restEndpointKeys = map[string]struct{}{"path": {}, "file": {}, "jq": {}, "pa
 var restPaginationKeys = map[string]struct{}{"query_param": {}, "start_from": {}, "increment_by": {}}
 
 func (d RESTDataSource) TypeValues() map[string]any {
+	return d.renderTypeValues(false)
+}
+
+// PublicTypeValues renders type values without values of secret headers.
+func (d RESTDataSource) PublicTypeValues() map[string]any {
+	return d.renderTypeValues(true)
+}
+
+// SecretValues maps JSON Pointers of secret header values to their values.
+func (d RESTDataSource) SecretValues() map[string]any {
+	secrets := map[string]any{}
+	for i, header := range d.Headers {
+		if header.Secret {
+			secrets[fmt.Sprintf("/type_values/headers/%d/value", i)] = header.Value
+		}
+	}
+	return secrets
+}
+
+func (d RESTDataSource) renderTypeValues(redactSecrets bool) map[string]any {
 	headers := make([]any, len(d.Headers))
 	for i, header := range d.Headers {
-		headers[i] = map[string]any{
-			"name": header.Name, "value": header.Value, "secret": header.Secret,
+		entry := map[string]any{"name": header.Name, "secret": header.Secret}
+		if !redactSecrets || !header.Secret {
+			entry["value"] = header.Value
 		}
+		headers[i] = entry
 	}
 	endpoints := make([]any, len(d.Endpoints))
 	for i, endpoint := range d.Endpoints {

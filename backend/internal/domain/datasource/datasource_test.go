@@ -344,16 +344,27 @@ func TestGenericDataSourceSnapshotOmitsSecrets(t *testing.T) {
 		Name: "repo",
 		Type: DataSourceTypeGit,
 		TypeValues: map[string]any{
-			"url":      "https://example.com/repo.git",
-			"password": "hunter2",
+			"url":              "https://example.com/repo.git",
+			"branch":           "main",
+			"username":         "",
+			"password":         "hunter2",
+			"include_patterns": []any{},
 		},
 	}
 	snapshot, err := ds.Snapshot()
 	require.NoError(t, err)
 	data, err := json.Marshal(snapshot)
 	require.NoError(t, err)
-	require.JSONEq(t,
-		`{"name":"repo","type":"git","type_values":{"url":"https://example.com/repo.git"}}`, string(data))
+	require.JSONEq(t, `{
+		"name": "repo",
+		"type": "git",
+		"type_values": {
+			"url": "https://example.com/repo.git",
+			"branch": "main",
+			"username": "",
+			"include_patterns": []
+		}
+	}`, string(data))
 	require.Equal(t, "hunter2", ds.TypeValues["password"])
 	secrets, err := ds.SecretValues()
 	require.NoError(t, err)
@@ -373,7 +384,9 @@ func TestGenericDataSourceSnapshotLocal(t *testing.T) {
 }
 
 func TestGenericDataSourceSecretValuesSkipsEmpty(t *testing.T) {
-	ds := GenericDataSource{Type: DataSourceTypeGit, TypeValues: map[string]any{"password": ""}}
+	ds := GenericDataSource{Type: DataSourceTypeGit, TypeValues: map[string]any{
+		"url": "https://example.com/repo.git", "branch": "main", "password": "",
+	}}
 	secrets, err := ds.SecretValues()
 	require.NoError(t, err)
 	require.Empty(t, secrets)

@@ -124,6 +124,7 @@ func TestDataSourceService_GetByID(t *testing.T) {
 			Type: datasource.DataSourceTypeGit,
 			TypeValues: map[string]any{
 				"url":      "https://example.com/repo.git",
+				"branch":   "main",
 				"password": "secret",
 			},
 		},

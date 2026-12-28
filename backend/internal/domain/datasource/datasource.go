@@ -65,6 +65,22 @@ func (d *GitDataSource) TypeValues() map[string]any {
 	}
 }
 
+// PublicTypeValues renders type values without the password.
+func (d *GitDataSource) PublicTypeValues() map[string]any {
+	typeValues := d.TypeValues()
+	delete(typeValues, "password")
+	return typeValues
+}
+
+// SecretValues maps the JSON Pointer of the password to its value.
+func (d *GitDataSource) SecretValues() map[string]any {
+	secrets := map[string]any{}
+	if d.Password != "" {
+		secrets["/type_values/password"] = d.Password
+	}
+	return secrets
+}
+
 func (d *GitDataSource) validateURL() error {
 	if err := meta.ValidateFieldLength("url", d.URL, 1, 255); err != nil {
 		return err
