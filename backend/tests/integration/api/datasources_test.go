@@ -199,16 +199,18 @@ func (s *DataSourceAPISuite) TestRESTDataSourceSyncAndEndpointDeletion() {
 		"file": "netbox/devices.json",
 		"jq":   ".results",
 		"pagination": map[string]any{
-			"query_param": "page", "start_from": 1, "increment_by": 1,
+			"query_param": "page", "start_from": 1, "increment_by": 1, "unknown": "drop",
 		},
+		"unknown": "drop",
 	}
 	body := dataSourceCreateRequest{
 		Name: "netbox-rest",
 		Type: "rest",
 		TypeValues: map[string]any{
 			"base_url": server.URL,
+			"unknown":  "drop",
 			"headers": []any{map[string]any{
-				"name": "Authorization", "value": "Token integration-secret", "secret": true,
+				"name": "Authorization", "value": "Token integration-secret", "secret": true, "unknown": "drop",
 			}},
 			"endpoints": []any{
 				devicesEndpoint,

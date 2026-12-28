@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/itchyny/gojq"
@@ -38,16 +38,6 @@ type RESTDataSource struct {
 	Headers   []RESTHeader
 	Endpoints []RESTEndpoint
 }
-
-var restTypeValueKeys = map[string]struct{}{
-	"base_url":  {},
-	"headers":   {},
-	"endpoints": {},
-}
-
-var restHeaderKeys = map[string]struct{}{"name": {}, "value": {}, "secret": {}}
-var restEndpointKeys = map[string]struct{}{"path": {}, "file": {}, "jq": {}, "pagination": {}}
-var restPaginationKeys = map[string]struct{}{"query_param": {}, "start_from": {}, "increment_by": {}}
 
 func (d RESTDataSource) TypeValues() map[string]any {
 	return d.renderTypeValues(false)
@@ -87,8 +77,8 @@ func (d RESTDataSource) renderTypeValues(redactSecrets bool) map[string]any {
 		if endpoint.Pagination != nil {
 			value["pagination"] = map[string]any{
 				"query_param":  endpoint.Pagination.QueryParam,
-				"start_from":   endpoint.Pagination.StartFrom,
-				"increment_by": endpoint.Pagination.IncrementBy,
+				"start_from":   json.Number(strconv.Itoa(endpoint.Pagination.StartFrom)),
+				"increment_by": json.Number(strconv.Itoa(endpoint.Pagination.IncrementBy)),
 			}
 		}
 		endpoints[i] = value
@@ -203,9 +193,6 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 	if d.Type != DataSourceTypeREST {
 		return RESTDataSource{}, fmt.Errorf("data source type is %v, not %v", d.Type, DataSourceTypeREST)
 	}
-	if err := rejectUnknownFields(d.TypeValues, restTypeValueKeys, "type_values"); err != nil {
-		return RESTDataSource{}, err
-	}
 	errs := meta.NewEntityValidationError("Data Source")
 	baseURL, err := d.getStringRequired("base_url")
 	errs.AddError(err)
@@ -243,7 +230,7 @@ func parseRESTHeaders(raw any) ([]RESTHeader, error) {
 }
 
 func parseRESTHeader(raw any, field string) (RESTHeader, error) {
-	object, err := parseRESTObject(raw, field, restHeaderKeys)
+	object, err := parseRESTObject(raw, field)
 	if err != nil {
 		return RESTHeader{}, err
 	}
@@ -251,7 +238,7 @@ func parseRESTHeader(raw any, field string) (RESTHeader, error) {
 	if err != nil {
 		return RESTHeader{}, err
 	}
-	value, err := requiredRESTStringAllowEmpty(object, "value", field)
+	value, err := requiredRESTString(object, "value", field)
 	if err != nil {
 		return RESTHeader{}, err
 	}
@@ -284,7 +271,7 @@ func parseRESTEndpoints(raw any) ([]RESTEndpoint, error) {
 }
 
 func parseRESTEndpoint(raw any, field string) (RESTEndpoint, error) {
-	object, err := parseRESTObject(raw, field, restEndpointKeys)
+	object, err := parseRESTObject(raw, field)
 	if err != nil {
 		return RESTEndpoint{}, err
 	}
@@ -315,7 +302,7 @@ func parseRESTEndpoint(raw any, field string) (RESTEndpoint, error) {
 }
 
 func parseRESTPagination(raw any, field string) (RESTPagination, error) {
-	object, err := parseRESTObject(raw, field, restPaginationKeys)
+	object, err := parseRESTObject(raw, field)
 	if err != nil {
 		return RESTPagination{}, err
 	}
@@ -334,35 +321,15 @@ func parseRESTPagination(raw any, field string) (RESTPagination, error) {
 	return RESTPagination{QueryParam: queryParam, StartFrom: startFrom, IncrementBy: incrementBy}, nil
 }
 
-func parseRESTObject(raw any, field string, allowed map[string]struct{}) (map[string]any, error) {
+func parseRESTObject(raw any, field string) (map[string]any, error) {
 	object, ok := raw.(map[string]any)
 	if !ok {
 		return nil, meta.NewFieldError(field, "must be an object")
 	}
-	if err := rejectUnknownFields(object, allowed, field); err != nil {
-		return nil, err
-	}
 	return object, nil
 }
 
-func rejectUnknownFields(object map[string]any, allowed map[string]struct{}, field string) error {
-	for key := range object {
-		if _, ok := allowed[key]; !ok {
-			return meta.NewFieldError(field+"."+key, "field is not allowed")
-		}
-	}
-	return nil
-}
-
 func requiredRESTString(object map[string]any, key, field string) (string, error) {
-	value, err := requiredRESTStringAllowEmpty(object, key, field)
-	if err == nil && value == "" {
-		return "", meta.NewFieldError(field+"."+key, "is required")
-	}
-	return value, err
-}
-
-func requiredRESTStringAllowEmpty(object map[string]any, key, field string) (string, error) {
 	raw, exists := object[key]
 	if !exists {
 		return "", meta.NewFieldError(field+"."+key, "is required")
@@ -379,26 +346,13 @@ func requiredRESTInt(object map[string]any, key, field string) (int, error) {
 	if !exists {
 		return 0, meta.NewFieldError(field+"."+key, "is required")
 	}
-	value, ok := restInt(raw)
+	number, ok := raw.(json.Number)
 	if !ok {
 		return 0, meta.NewFieldError(field+"."+key, "must be an integer")
 	}
-	return value, nil
-}
-
-func restInt(raw any) (int, bool) {
-	switch value := raw.(type) {
-	case int:
-		return value, true
-	case int64:
-		return int(value), int64(int(value)) == value
-	case float64:
-		integer := int(value)
-		return integer, value == float64(integer) && !math.IsInf(value, 0) && !math.IsNaN(value)
-	case json.Number:
-		integer, err := value.Int64()
-		return int(integer), err == nil && int64(int(integer)) == integer
-	default:
-		return 0, false
+	value, err := number.Int64()
+	if err != nil || int64(int(value)) != value {
+		return 0, meta.NewFieldError(field+"."+key, "must be an integer")
 	}
+	return int(value), nil
 }

@@ -35,6 +35,17 @@ func serviceRESTSource() datasource.GenericDataSource {
 	}
 }
 
+func TestDataSourceRequestsUseJSONNumbers(t *testing.T) {
+	t.Parallel()
+	var create DataSourceCreateRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"type_values":{"number":1}}`), &create))
+	assert.Equal(t, json.Number("1"), create.TypeValues["number"])
+
+	var update DataSourceUpdateRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"type_values":{"number":1}}`), &update))
+	assert.Equal(t, json.Number("1"), update.TypeValues["number"])
+}
+
 func TestDataSourceServiceRESTRedactsGetAndAudit(t *testing.T) {
 	t.Parallel()
 	now := time.Now()

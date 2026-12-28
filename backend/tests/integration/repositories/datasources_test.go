@@ -4,6 +4,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -129,7 +130,7 @@ func (s *DataSourceRepositorySuite) TestRESTJSONBRoundTrip() {
 					"file": "netbox/devices.json",
 					"jq":   ".results",
 					"pagination": map[string]any{
-						"query_param": "offset", "start_from": 0, "increment_by": 100,
+						"query_param": "offset", "start_from": json.Number("0"), "increment_by": json.Number("100"),
 					},
 				}},
 			},

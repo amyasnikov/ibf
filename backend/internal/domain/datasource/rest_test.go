@@ -1,6 +1,7 @@
 package datasource
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -23,7 +24,7 @@ func validRESTTypeValues() map[string]any {
 				"file": "netbox/devices.json",
 				"jq":   ".results",
 				"pagination": map[string]any{
-					"query_param": "offset", "start_from": 0, "increment_by": 100,
+					"query_param": "offset", "start_from": json.Number("0"), "increment_by": json.Number("100"),
 				},
 			},
 		},
@@ -60,7 +61,11 @@ func TestGenericDataSourceValidateREST(t *testing.T) {
 	values := ds.TypeValues
 	headers := values["headers"].([]any)
 	assert.Equal(t, false, headers[1].(map[string]any)["secret"])
-	assert.Equal(t, 0, values["endpoints"].([]any)[0].(map[string]any)["pagination"].(map[string]any)["start_from"])
+	assert.Equal(
+		t,
+		json.Number("0"),
+		values["endpoints"].([]any)[0].(map[string]any)["pagination"].(map[string]any)["start_from"],
+	)
 }
 
 func TestGenericDataSourceValidateRESTEmptyEndpoints(t *testing.T) {
@@ -155,11 +160,6 @@ func TestGenericDataSourceValidateRESTHeaders(t *testing.T) {
 	}{
 		{name: "not array", headers: "Authorization", want: "must be an array"},
 		{name: "item not object", headers: []any{"Authorization"}, want: "must be an object"},
-		{
-			name:    "unknown field",
-			headers: []any{map[string]any{"name": "A", "value": "b", "other": true}},
-			want:    "other",
-		},
 		{name: "missing name", headers: []any{map[string]any{"value": "b"}}, want: "name"},
 		{name: "empty name", headers: []any{map[string]any{"name": "", "value": "b"}}, want: "name"},
 		{name: "non-string name", headers: []any{map[string]any{"name": 1, "value": "b"}}, want: "must be a string"},
@@ -192,7 +192,6 @@ func TestGenericDataSourceValidateRESTEndpointFields(t *testing.T) {
 		mutate func(map[string]any)
 		want   string
 	}{
-		{name: "unknown field", mutate: func(e map[string]any) { e["unknown"] = true }, want: "unknown"},
 		{name: "missing file", mutate: func(e map[string]any) { delete(e, "file") }, want: "file"},
 		{name: "non-string file", mutate: func(e map[string]any) { e["file"] = 1 }, want: "file"},
 		{name: "non-string JQ", mutate: func(e map[string]any) { e["jq"] = 1 }, want: "jq"},
@@ -208,6 +207,27 @@ func TestGenericDataSourceValidateRESTEndpointFields(t *testing.T) {
 	}
 }
 
+func TestGenericDataSourceValidateRESTDropsUnknownFields(t *testing.T) {
+	t.Parallel()
+	ds := validGenericRESTDataSource()
+	ds.TypeValues["unknown"] = "drop"
+	header := ds.TypeValues["headers"].([]any)[0].(map[string]any)
+	header["unknown"] = "drop"
+	endpoint := ds.TypeValues["endpoints"].([]any)[0].(map[string]any)
+	endpoint["unknown"] = "drop"
+	pagination := endpoint["pagination"].(map[string]any)
+	pagination["unknown"] = "drop"
+
+	require.NoError(t, ds.Validate())
+	assert.NotContains(t, ds.TypeValues, "unknown")
+	headers := ds.TypeValues["headers"].([]any)
+	assert.NotContains(t, headers[0].(map[string]any), "unknown")
+	endpoints := ds.TypeValues["endpoints"].([]any)
+	assert.NotContains(t, endpoints[0].(map[string]any), "unknown")
+	pagination = endpoints[0].(map[string]any)["pagination"].(map[string]any)
+	assert.NotContains(t, pagination, "unknown")
+}
+
 func TestGenericDataSourceValidateRESTPagination(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -216,22 +236,41 @@ func TestGenericDataSourceValidateRESTPagination(t *testing.T) {
 		want   string
 	}{
 		{name: "not object", mutate: func(p map[string]any) {}, want: ""},
-		{name: "unknown field", mutate: func(p map[string]any) { p["other"] = 1 }, want: "other"},
 		{name: "missing query param", mutate: func(p map[string]any) { delete(p, "query_param") }, want: "query_param"},
 		{name: "empty query param", mutate: func(p map[string]any) { p["query_param"] = "" }, want: "query_param"},
 		{name: "non-string query param", mutate: func(p map[string]any) { p["query_param"] = 1 }, want: "query_param"},
 		{name: "missing start", mutate: func(p map[string]any) { delete(p, "start_from") }, want: "start_from"},
-		{name: "negative start", mutate: func(p map[string]any) { p["start_from"] = -1 }, want: "must be 0 or 1"},
-		{name: "start above one", mutate: func(p map[string]any) { p["start_from"] = 2 }, want: "must be 0 or 1"},
-		{name: "fractional start", mutate: func(p map[string]any) { p["start_from"] = 1.5 }, want: "integer"},
-		{name: "missing increment", mutate: func(p map[string]any) { delete(p, "increment_by") }, want: "increment_by"},
-		{name: "zero increment", mutate: func(p map[string]any) { p["increment_by"] = 0 }, want: "positive integer"},
 		{
-			name:   "negative increment",
-			mutate: func(p map[string]any) { p["increment_by"] = -1 },
+			name:   "negative start",
+			mutate: func(p map[string]any) { p["start_from"] = json.Number("-1") },
+			want:   "must be 0 or 1",
+		},
+		{
+			name:   "start above one",
+			mutate: func(p map[string]any) { p["start_from"] = json.Number("2") },
+			want:   "must be 0 or 1",
+		},
+		{
+			name:   "fractional start",
+			mutate: func(p map[string]any) { p["start_from"] = json.Number("1.5") },
+			want:   "integer",
+		},
+		{name: "missing increment", mutate: func(p map[string]any) { delete(p, "increment_by") }, want: "increment_by"},
+		{
+			name:   "zero increment",
+			mutate: func(p map[string]any) { p["increment_by"] = json.Number("0") },
 			want:   "positive integer",
 		},
-		{name: "fractional increment", mutate: func(p map[string]any) { p["increment_by"] = 1.5 }, want: "integer"},
+		{
+			name:   "negative increment",
+			mutate: func(p map[string]any) { p["increment_by"] = json.Number("-1") },
+			want:   "positive integer",
+		},
+		{
+			name:   "fractional increment",
+			mutate: func(p map[string]any) { p["increment_by"] = json.Number("1.5") },
+			want:   "integer",
+		},
 		{name: "string increment", mutate: func(p map[string]any) { p["increment_by"] = "100" }, want: "integer"},
 	}
 	for _, test := range tests {
@@ -255,7 +294,9 @@ func TestGenericDataSourceValidateRESTPaginationFromRepositoryJSON(t *testing.T)
 	data, err := json.Marshal(validRESTTypeValues())
 	require.NoError(t, err)
 	var values map[string]any
-	require.NoError(t, json.Unmarshal(data, &values))
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	require.NoError(t, decoder.Decode(&values))
 	ds := GenericDataSource{Name: "netbox", Type: DataSourceTypeREST, TypeValues: values}
 	assert.NoError(t, ds.Validate())
 }
