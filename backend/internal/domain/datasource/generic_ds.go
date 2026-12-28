@@ -32,6 +32,32 @@ func (d GenericDataSource) CheckIfSyncable() error {
 	return nil
 }
 
+// asSpecificDataSource parses type values into the concrete data source of the declared type.
+func (d GenericDataSource) asSpecificDataSource() (specificDataSource, error) {
+	switch d.Type {
+	case DataSourceTypeLocal:
+		ds, err := d.AsLocalDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	case DataSourceTypeGit:
+		ds, err := d.AsGitDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	case DataSourceTypeREST:
+		ds, err := d.AsRESTDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	default:
+		return nil, fmt.Errorf("invalid datasource type %q", d.Type)
+	}
+}
+
 var gitTypeValueKeys = map[string]struct{}{
 	"url":              {},
 	"branch":           {},
@@ -59,46 +85,20 @@ func (d GenericDataSource) Snapshot() (any, error) {
 
 // PublicTypeValues returns type values without secret values.
 func (d GenericDataSource) PublicTypeValues() (map[string]any, error) {
-	switch d.Type {
-	case DataSourceTypeREST:
-		rest, err := d.AsRESTDataSource()
-		if err != nil {
-			return nil, err
-		}
-		return rest.PublicTypeValues(), nil
-	case DataSourceTypeGit:
-		git, err := d.AsGitDataSource()
-		if err != nil {
-			return nil, err
-		}
-		return git.PublicTypeValues(), nil
-	case DataSourceTypeLocal:
-		return map[string]any{}, nil
-	default:
-		return nil, fmt.Errorf("invalid datasource type %q", d.Type)
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return nil, err
 	}
+	return ds.PublicTypeValues(), nil
 }
 
 // SecretValues maps JSON Pointers of present secret type values to their values.
 func (d GenericDataSource) SecretValues() (map[string]any, error) {
-	switch d.Type {
-	case DataSourceTypeREST:
-		rest, err := d.AsRESTDataSource()
-		if err != nil {
-			return nil, err
-		}
-		return rest.SecretValues(), nil
-	case DataSourceTypeGit:
-		git, err := d.AsGitDataSource()
-		if err != nil {
-			return nil, err
-		}
-		return git.SecretValues(), nil
-	case DataSourceTypeLocal:
-		return map[string]any{}, nil
-	default:
-		return nil, fmt.Errorf("invalid datasource type %q", d.Type)
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return nil, err
 	}
+	return ds.SecretValues(), nil
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }
@@ -134,42 +134,15 @@ func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 }
 
 func (d *GenericDataSource) Validate() error {
-	switch d.Type {
-	case DataSourceTypeLocal:
-		local, err := d.AsLocalDataSource()
-		if err != nil {
-			return err
-		}
-		err = local.Validate()
-		if err != nil {
-			return err
-		}
-		d.TypeValues = local.TypeValues()
-		return nil
-	case DataSourceTypeGit:
-		git, err := d.AsGitDataSource()
-		if err != nil {
-			return err
-		}
-		err = git.Validate()
-		if err != nil {
-			return err
-		}
-		d.TypeValues = git.TypeValues()
-		return nil
-	case DataSourceTypeREST:
-		rest, err := d.AsRESTDataSource()
-		if err != nil {
-			return err
-		}
-		if err := rest.Validate(); err != nil {
-			return err
-		}
-		d.TypeValues = rest.TypeValues()
-		return nil
-	default:
-		return fmt.Errorf("invalid datasource type %q", d.Type)
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return err
 	}
+	if err := ds.Validate(); err != nil {
+		return err
+	}
+	d.TypeValues = ds.TypeValues()
+	return nil
 }
 
 func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {

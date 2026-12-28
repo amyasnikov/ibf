@@ -22,6 +22,16 @@ func (d LocalDataSource) TypeValues() map[string]any {
 	return map[string]any{}
 }
 
+// PublicTypeValues renders type values without secrets. Local data sources have no type values.
+func (d LocalDataSource) PublicTypeValues() map[string]any {
+	return map[string]any{}
+}
+
+// SecretValues maps JSON Pointers of secret type values to their values. Local data sources have no secrets.
+func (d LocalDataSource) SecretValues() map[string]any {
+	return map[string]any{}
+}
+
 func (d LocalDataSource) validateName() error {
 	if err := meta.ValidateFieldLength("name", d.Name, 1, 255); err != nil {
 		return err
