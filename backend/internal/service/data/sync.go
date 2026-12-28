@@ -14,7 +14,7 @@ import (
 	"github.com/amyasnikov/ibf/internal/service/joblock"
 )
 
-type SyncService struct {
+type DataSourceSyncService struct {
 	withUoWTX withDataFileUoW
 	tmpDir    string
 	cloner    gitCloner
@@ -22,10 +22,8 @@ type SyncService struct {
 	batchSize int
 }
 
-type GitSyncService = SyncService
-
-func NewSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *SyncService {
-	return &SyncService{
+func NewDataSourceSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *DataSourceSyncService {
+	return &DataSourceSyncService{
 		withUoWTX: withUoWTX,
 		tmpDir:    tmpDir,
 		batchSize: batchSize,
@@ -34,11 +32,7 @@ func NewSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *Sy
 	}
 }
 
-func NewGitSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *SyncService {
-	return NewSyncService(withUoWTX, tmpDir, batchSize)
-}
-
-func (s *SyncService) Sync(
+func (s *DataSourceSyncService) Sync(
 	ctx context.Context,
 	logger portslogger.Logger,
 	datasourceId int64,
@@ -70,7 +64,7 @@ func (s *SyncService) Sync(
 	})
 }
 
-func (s *SyncService) syncGit(
+func (s *DataSourceSyncService) syncGit(
 	ctx context.Context,
 	logger portslogger.Logger,
 	ds datasource.GenericDataSource,
@@ -157,7 +151,7 @@ func (s *SyncService) syncGit(
 	return nil
 }
 
-func (s *SyncService) createFiles(
+func (s *DataSourceSyncService) createFiles(
 	ctx context.Context,
 	datasourceId int64,
 	cloneDir string,
@@ -186,7 +180,7 @@ func (s *SyncService) createFiles(
 	return nil
 }
 
-func (s *SyncService) updateFiles(
+func (s *DataSourceSyncService) updateFiles(
 	ctx context.Context,
 	cloneDir string,
 	filesToUpdate []datasource.DataFile,
@@ -214,7 +208,7 @@ func (s *SyncService) updateFiles(
 	return nil
 }
 
-func (s *SyncService) updateDB(
+func (s *DataSourceSyncService) updateDB(
 	ctx context.Context,
 	datasourceId int64,
 	cloneDir string,

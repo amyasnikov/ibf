@@ -360,9 +360,9 @@ func newRESTSyncTestService(
 	files repository.DataFileRepository,
 	sources repository.DataSourceRepository,
 	batchSize int,
-) *SyncService {
+) *DataSourceSyncService {
 	uow := fakeDataFileUoW{dataFileRepo: files, dataSourceRepo: sources}
-	return &SyncService{
+	return &DataSourceSyncService{
 		withUoWTX: fakeWithDataFileUoW(uow, nil),
 		rest:      &RESTSyncService{fetcher: HTTPRESTFetcher{}, batchSize: batchSize},
 	}
