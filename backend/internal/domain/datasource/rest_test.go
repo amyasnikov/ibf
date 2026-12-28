@@ -3,6 +3,7 @@ package datasource
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -159,7 +160,7 @@ func TestGenericDataSourceValidateRESTHeaders(t *testing.T) {
 		want    string
 	}{
 		{name: "not array", headers: "Authorization", want: "must be an array"},
-		{name: "item not object", headers: []any{"Authorization"}, want: "must be an object"},
+		{name: "item not object", headers: []any{"Authorization"}, want: "headers[0]"},
 		{name: "missing name", headers: []any{map[string]any{"value": "b"}}, want: "name"},
 		{name: "empty name", headers: []any{map[string]any{"name": "", "value": "b"}}, want: "name"},
 		{name: "non-string name", headers: []any{map[string]any{"name": 1, "value": "b"}}, want: "must be a string"},
@@ -228,6 +229,19 @@ func TestGenericDataSourceValidateRESTDropsUnknownFields(t *testing.T) {
 	assert.NotContains(t, pagination, "unknown")
 }
 
+func TestGenericDataSourceRESTDecodeErrorField(t *testing.T) {
+	t.Parallel()
+	ds := validGenericRESTDataSource()
+	pagination := ds.TypeValues["endpoints"].([]any)[0].(map[string]any)["pagination"]
+	pagination.(map[string]any)["increment_by"] = "100"
+
+	validationErr, ok := errors.AsType[meta.EntityValidationError](ds.Validate())
+	require.True(t, ok)
+	assert.Equal(t, []meta.FieldError{
+		meta.NewFieldError("type_values.endpoints[0].pagination.increment_by", "must be an integer"),
+	}, validationErr.FieldErrors)
+}
+
 func TestGenericDataSourceValidateRESTPagination(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -271,7 +285,11 @@ func TestGenericDataSourceValidateRESTPagination(t *testing.T) {
 			mutate: func(p map[string]any) { p["increment_by"] = json.Number("1.5") },
 			want:   "integer",
 		},
-		{name: "string increment", mutate: func(p map[string]any) { p["increment_by"] = "100" }, want: "integer"},
+		{
+			name:   "string increment",
+			mutate: func(p map[string]any) { p["increment_by"] = "100" },
+			want:   "integer",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -280,7 +298,7 @@ func TestGenericDataSourceValidateRESTPagination(t *testing.T) {
 			pagination := ds.TypeValues["endpoints"].([]any)[0].(map[string]any)["pagination"]
 			if test.name == "not object" {
 				ds.TypeValues["endpoints"].([]any)[0].(map[string]any)["pagination"] = "page"
-				meta.AssertValidationErrorContains(t, ds.Validate(), "must be an object")
+				meta.AssertValidationErrorContains(t, ds.Validate(), "endpoints[0].pagination")
 				return
 			}
 			test.mutate(pagination.(map[string]any))

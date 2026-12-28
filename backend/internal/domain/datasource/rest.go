@@ -5,38 +5,40 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/itchyny/gojq"
 
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
 type RESTHeader struct {
-	Name   string
-	Value  string
-	Secret bool
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+	Secret bool   `json:"secret"`
 }
 
 type RESTPagination struct {
-	QueryParam  string
-	StartFrom   int
-	IncrementBy int
+	QueryParam  string `json:"query_param"`
+	StartFrom   int    `json:"start_from"`
+	IncrementBy int    `json:"increment_by"`
 }
 
 type RESTEndpoint struct {
-	Path       string
-	File       string
-	JQ         string
-	Pagination *RESTPagination
+	Path       string          `json:"path"`
+	File       string          `json:"file"`
+	JQ         string          `json:"jq"`
+	Pagination *RESTPagination `json:"pagination"`
 }
 
 type RESTDataSource struct {
-	LocalDataSource
-	BaseURL   string
-	Headers   []RESTHeader
-	Endpoints []RESTEndpoint
+	LocalDataSource `json:"-"`
+	BaseURL         string         `json:"base_url"`
+	Headers         []RESTHeader   `json:"headers"`
+	Endpoints       []RESTEndpoint `json:"endpoints"`
 }
 
 func (d RESTDataSource) TypeValues() map[string]any {
@@ -193,166 +195,92 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 	if d.Type != DataSourceTypeREST {
 		return RESTDataSource{}, fmt.Errorf("data source type is %v, not %v", d.Type, DataSourceTypeREST)
 	}
-	errs := meta.NewEntityValidationError("Data Source")
-	baseURL, err := d.getStringRequired("base_url")
-	errs.AddError(err)
-	headers, err := parseRESTHeaders(d.TypeValues["headers"])
-	errs.AddError(err)
-	endpoints, err := parseRESTEndpoints(d.TypeValues["endpoints"])
-	errs.AddError(err)
-	if err := errs.Err(); err != nil {
+	values := RESTDataSource{LocalDataSource: LocalDataSource{ID: d.ID, Name: d.Name}}
+	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		DecodeHook: decodeRESTJSONNumber,
+		TagName:    "json",
+		Result:     &values,
+		MatchName:  func(mapKey, fieldName string) bool { return mapKey == fieldName },
+	})
+	if err != nil {
 		return RESTDataSource{}, err
 	}
-	return RESTDataSource{
-		LocalDataSource: LocalDataSource{ID: d.ID, Name: d.Name},
-		BaseURL:         baseURL, Headers: headers, Endpoints: endpoints,
-	}, nil
-}
-
-func parseRESTHeaders(raw any) ([]RESTHeader, error) {
-	if raw == nil {
-		return []RESTHeader{}, nil
+	if err := decoder.Decode(d.TypeValues); err != nil {
+		return RESTDataSource{}, restDecodeError(err)
 	}
-	items, ok := raw.([]any)
-	if !ok {
-		return nil, meta.NewFieldError("type_values.headers", "must be an array")
+	if values.Endpoints == nil {
+		return RESTDataSource{}, meta.NewEntityValErrorField("Data Source", "type_values.endpoints", "is required")
 	}
-	headers := make([]RESTHeader, len(items))
-	for i, item := range items {
-		field := fmt.Sprintf("type_values.headers[%d]", i)
-		header, err := parseRESTHeader(item, field)
-		if err != nil {
-			return nil, err
-		}
-		headers[i] = header
-	}
-	return headers, nil
-}
-
-func parseRESTHeader(raw any, field string) (RESTHeader, error) {
-	object, err := parseRESTObject(raw, field)
-	if err != nil {
-		return RESTHeader{}, err
-	}
-	name, err := requiredRESTString(object, "name", field)
-	if err != nil {
-		return RESTHeader{}, err
-	}
-	value, err := requiredRESTString(object, "value", field)
-	if err != nil {
-		return RESTHeader{}, err
-	}
-	secret := false
-	if rawSecret, exists := object["secret"]; exists {
-		var ok bool
-		secret, ok = rawSecret.(bool)
-		if !ok {
-			return RESTHeader{}, meta.NewFieldError(field+".secret", "must be a boolean")
+	headers, _ := d.TypeValues["headers"].([]any)
+	for i, raw := range headers {
+		header := raw.(map[string]any)
+		if value, exists := header["value"]; !exists || value == nil {
+			field := fmt.Sprintf("type_values.headers[%d].value", i)
+			return RESTDataSource{}, meta.NewEntityValErrorField("Data Source", field, "is required")
 		}
 	}
-	return RESTHeader{Name: name, Value: value, Secret: secret}, nil
-}
-
-func parseRESTEndpoints(raw any) ([]RESTEndpoint, error) {
-	items, ok := raw.([]any)
-	if !ok {
-		return nil, meta.NewFieldError("type_values.endpoints", "is required and must be an array")
-	}
-	endpoints := make([]RESTEndpoint, len(items))
-	for i, item := range items {
-		field := fmt.Sprintf("type_values.endpoints[%d]", i)
-		endpoint, err := parseRESTEndpoint(item, field)
-		if err != nil {
-			return nil, err
+	for i, raw := range d.TypeValues["endpoints"].([]any) {
+		endpoint := raw.(map[string]any)
+		rawPagination, exists := endpoint["pagination"]
+		if !exists || rawPagination == nil {
+			continue
 		}
-		endpoints[i] = endpoint
-	}
-	return endpoints, nil
-}
-
-func parseRESTEndpoint(raw any, field string) (RESTEndpoint, error) {
-	object, err := parseRESTObject(raw, field)
-	if err != nil {
-		return RESTEndpoint{}, err
-	}
-	path, err := requiredRESTString(object, "path", field)
-	if err != nil {
-		return RESTEndpoint{}, err
-	}
-	file, err := requiredRESTString(object, "file", field)
-	if err != nil {
-		return RESTEndpoint{}, err
-	}
-	endpoint := RESTEndpoint{Path: path, File: file}
-	if rawJQ, exists := object["jq"]; exists {
-		jq, ok := rawJQ.(string)
-		if !ok {
-			return RESTEndpoint{}, meta.NewFieldError(field+".jq", "must be a string")
+		pagination := rawPagination.(map[string]any)
+		if startFrom, exists := pagination["start_from"]; !exists || startFrom == nil {
+			field := fmt.Sprintf("type_values.endpoints[%d].pagination.start_from", i)
+			return RESTDataSource{}, meta.NewEntityValErrorField("Data Source", field, "is required")
 		}
-		endpoint.JQ = jq
 	}
-	if rawPagination, exists := object["pagination"]; exists {
-		pagination, err := parseRESTPagination(rawPagination, field+".pagination")
-		if err != nil {
-			return RESTEndpoint{}, err
-		}
-		endpoint.Pagination = &pagination
-	}
-	return endpoint, nil
+	return values, nil
 }
 
-func parseRESTPagination(raw any, field string) (RESTPagination, error) {
-	object, err := parseRESTObject(raw, field)
-	if err != nil {
-		return RESTPagination{}, err
-	}
-	queryParam, err := requiredRESTString(object, "query_param", field)
-	if err != nil {
-		return RESTPagination{}, err
-	}
-	startFrom, err := requiredRESTInt(object, "start_from", field)
-	if err != nil {
-		return RESTPagination{}, err
-	}
-	incrementBy, err := requiredRESTInt(object, "increment_by", field)
-	if err != nil {
-		return RESTPagination{}, err
-	}
-	return RESTPagination{QueryParam: queryParam, StartFrom: startFrom, IncrementBy: incrementBy}, nil
-}
-
-func parseRESTObject(raw any, field string) (map[string]any, error) {
-	object, ok := raw.(map[string]any)
+func restDecodeError(err error) error {
+	decodeErr, ok := errors.AsType[*mapstructure.DecodeError](err)
 	if !ok {
-		return nil, meta.NewFieldError(field, "must be an object")
+		return meta.NewEntityValErrorField("Data Source", "type_values", err.Error())
 	}
-	return object, nil
+	message := decodeErr.Unwrap().Error()
+	var expected reflect.Value
+	if typeErr, ok := errors.AsType[*mapstructure.UnconvertibleTypeError](decodeErr); ok {
+		expected = typeErr.Expected
+	}
+	if parseErr, ok := errors.AsType[*mapstructure.ParseError](decodeErr); ok {
+		expected = parseErr.Expected
+	}
+	if expected.IsValid() {
+		message = restTypeErrorMessage(expected.Kind(), message)
+	}
+	field := "type_values"
+	if decodeErr.Name() != "" {
+		field += "." + decodeErr.Name()
+	}
+	return meta.NewEntityValErrorField("Data Source", field, message)
 }
 
-func requiredRESTString(object map[string]any, key, field string) (string, error) {
-	raw, exists := object[key]
-	if !exists {
-		return "", meta.NewFieldError(field+"."+key, "is required")
+func restTypeErrorMessage(kind reflect.Kind, fallback string) string {
+	switch kind {
+	case reflect.String:
+		return "must be a string"
+	case reflect.Int:
+		return "must be an integer"
+	case reflect.Bool:
+		return "must be a boolean"
+	case reflect.Slice, reflect.Array:
+		return "must be an array"
+	case reflect.Map, reflect.Struct:
+		return "must be an object"
+	default:
+		return fallback
 	}
-	value, ok := raw.(string)
-	if !ok {
-		return "", meta.NewFieldError(field+"."+key, "must be a string")
-	}
-	return value, nil
 }
 
-func requiredRESTInt(object map[string]any, key, field string) (int, error) {
-	raw, exists := object[key]
-	if !exists {
-		return 0, meta.NewFieldError(field+"."+key, "is required")
+func decodeRESTJSONNumber(from, to reflect.Type, value any) (any, error) {
+	if from != reflect.TypeFor[json.Number]() || to.Kind() != reflect.Int {
+		return value, nil
 	}
-	number, ok := raw.(json.Number)
-	if !ok {
-		return 0, meta.NewFieldError(field+"."+key, "must be an integer")
+	integer, err := value.(json.Number).Int64()
+	if err != nil || int64(int(integer)) != integer {
+		return nil, errors.New("must be an integer")
 	}
-	value, err := number.Int64()
-	if err != nil || int64(int(value)) != value {
-		return 0, meta.NewFieldError(field+"."+key, "must be an integer")
-	}
-	return int(value), nil
+	return int(integer), nil
 }
