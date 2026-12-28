@@ -101,6 +101,20 @@ func (d GenericDataSource) SecretValues() (map[string]any, error) {
 	return ds.SecretValues(), nil
 }
 
+// UpdateTypeValues updates submitted fields while preserving omitted values and secrets.
+func (d *GenericDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return false, err
+	}
+	changed, err := ds.UpdateTypeValues(updates)
+	if err != nil {
+		return false, err
+	}
+	d.TypeValues = ds.TypeValues()
+	return changed, nil
+}
+
 func (d GenericDataSource) GetID() int64             { return d.ID }
 func (d GenericDataSource) GetName() string          { return d.Name }
 func (d GenericDataSource) GetType() meta.EntityType { return meta.EntityTypeDataSource }

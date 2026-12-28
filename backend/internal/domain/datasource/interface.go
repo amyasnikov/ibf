@@ -8,6 +8,7 @@ type CodeValidator interface {
 type specificDataSource interface {
 	Validate() error
 	TypeValues() map[string]any
+	UpdateTypeValues(updates map[string]any) (bool, error)
 	PublicTypeValues() map[string]any
 	SecretValues() map[string]any
 }

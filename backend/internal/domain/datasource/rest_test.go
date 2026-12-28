@@ -186,6 +186,69 @@ func TestGenericDataSourceValidateRESTHeaders(t *testing.T) {
 	}
 }
 
+func TestGenericDataSourceUpdateTypeValuesMergesRESTHeaders(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		headers    []any
+		wantSecret string
+		wantErr    string
+	}{
+		{
+			name: "retain existing secret case-insensitively",
+			headers: []any{
+				map[string]any{"name": "authorization", "secret": true},
+				map[string]any{"name": "Accept", "value": "application/yaml"},
+			},
+			wantSecret: "Token secret",
+		},
+		{
+			name: "explicit empty secret",
+			headers: []any{
+				map[string]any{"name": "Authorization", "value": "", "secret": true},
+			},
+			wantSecret: "",
+		},
+		{
+			name: "explicit null secret",
+			headers: []any{
+				map[string]any{"name": "Authorization", "value": nil, "secret": true},
+			},
+			wantErr: "headers[0].value",
+		},
+		{
+			name:    "new secret without value",
+			headers: []any{map[string]any{"name": "X-New", "secret": true}},
+			wantErr: "headers[0].value",
+		},
+		{
+			name:    "non-secret without value",
+			headers: []any{map[string]any{"name": "X-New"}},
+			wantErr: "headers[0].value",
+		},
+		{
+			name:    "existing non-secret cannot become secret without value",
+			headers: []any{map[string]any{"name": "Accept", "secret": true}},
+			wantErr: "headers[0].value",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			ds := validGenericRESTDataSource()
+			changed, err := ds.UpdateTypeValues(map[string]any{"headers": test.headers})
+			if test.wantErr != "" {
+				meta.AssertValidationErrorContains(t, err, test.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.True(t, changed)
+			headers := ds.TypeValues["headers"].([]any)
+			assert.Equal(t, test.wantSecret, headers[0].(map[string]any)["value"])
+		})
+	}
+}
+
 func TestGenericDataSourceValidateRESTEndpointFields(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

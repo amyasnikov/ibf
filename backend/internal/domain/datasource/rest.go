@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"strconv"
@@ -45,6 +46,26 @@ func (d RESTDataSource) TypeValues() map[string]any {
 	return d.renderTypeValues(false)
 }
 
+func (d *RESTDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
+	if rawHeaders, exists := updates["headers"]; exists {
+		if headers, ok := rawHeaders.([]any); ok {
+			merged, err := d.MergeHeaders(headers)
+			if err != nil {
+				return false, err
+			}
+			updates = maps.Clone(updates)
+			updates["headers"] = merged
+		}
+	}
+	values, changed := mergeTypeValues(d.TypeValues(), updates)
+	updated, err := parseRESTDataSource(d.LocalDataSource, values)
+	if err != nil {
+		return false, err
+	}
+	*d = updated
+	return changed, nil
+}
+
 // PublicTypeValues renders type values without values of secret headers.
 func (d RESTDataSource) PublicTypeValues() map[string]any {
 	return d.renderTypeValues(true)
@@ -59,6 +80,57 @@ func (d RESTDataSource) SecretValues() map[string]any {
 		}
 	}
 	return secrets
+}
+
+// HeadersMap returns headers keyed by their lower-case names.
+func (d RESTDataSource) HeadersMap() map[string]RESTHeader {
+	headers := make(map[string]RESTHeader, len(d.Headers))
+	for _, header := range d.Headers {
+		headers[strings.ToLower(header.Name)] = header
+	}
+	return headers
+}
+
+// MergeHeaders preserves values omitted from submitted secret headers.
+func (d RESTDataSource) MergeHeaders(headers []any) ([]any, error) {
+	existing := d.HeadersMap()
+	merged := make([]any, len(headers))
+	for i, raw := range headers {
+		header, ok := raw.(map[string]any)
+		if !ok {
+			merged[i] = raw
+			continue
+		}
+		header = maps.Clone(header)
+		merged[i] = header
+		if err := mergeHeaderSecret(header, existing, i); err != nil {
+			return nil, err
+		}
+	}
+	return merged, nil
+}
+
+func mergeHeaderSecret(header map[string]any, existing map[string]RESTHeader, index int) error {
+	if _, supplied := header["value"]; supplied {
+		return nil
+	}
+	secret := false
+	if rawSecret, exists := header["secret"]; exists {
+		value, ok := rawSecret.(bool)
+		if !ok {
+			return nil
+		}
+		secret = value
+	}
+	name, _ := header["name"].(string)
+	current, exists := existing[strings.ToLower(name)]
+	if secret && exists && current.Secret {
+		header["value"] = current.Value
+		return nil
+	}
+	return meta.NewEntityValErrorField(
+		"Data Source", fmt.Sprintf("type_values.headers[%d].value", index), "is required",
+	)
 }
 
 func (d RESTDataSource) renderTypeValues(redactSecrets bool) map[string]any {
@@ -195,7 +267,12 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 	if d.Type != DataSourceTypeREST {
 		return RESTDataSource{}, fmt.Errorf("data source type is %v, not %v", d.Type, DataSourceTypeREST)
 	}
-	values := RESTDataSource{LocalDataSource: LocalDataSource{ID: d.ID, Name: d.Name}}
+	local := LocalDataSource{ID: d.ID, Name: d.Name}
+	return parseRESTDataSource(local, d.TypeValues)
+}
+
+func parseRESTDataSource(local LocalDataSource, typeValues map[string]any) (RESTDataSource, error) {
+	values := RESTDataSource{LocalDataSource: local}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook: decodeRESTJSONNumber,
 		TagName:    "json",
@@ -205,13 +282,13 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 	if err != nil {
 		return RESTDataSource{}, err
 	}
-	if err := decoder.Decode(d.TypeValues); err != nil {
-		return RESTDataSource{}, restDecodeError(err)
+	if err := decoder.Decode(typeValues); err != nil {
+		return RESTDataSource{}, dataSourceDecodeError(err)
 	}
 	if values.Endpoints == nil {
 		return RESTDataSource{}, meta.NewEntityValErrorField("Data Source", "type_values.endpoints", "is required")
 	}
-	headers, _ := d.TypeValues["headers"].([]any)
+	headers, _ := typeValues["headers"].([]any)
 	for i, raw := range headers {
 		header := raw.(map[string]any)
 		if value, exists := header["value"]; !exists || value == nil {
@@ -219,7 +296,7 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 			return RESTDataSource{}, meta.NewEntityValErrorField("Data Source", field, "is required")
 		}
 	}
-	for i, raw := range d.TypeValues["endpoints"].([]any) {
+	for i, raw := range typeValues["endpoints"].([]any) {
 		endpoint := raw.(map[string]any)
 		rawPagination, exists := endpoint["pagination"]
 		if !exists || rawPagination == nil {
@@ -234,7 +311,7 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 	return values, nil
 }
 
-func restDecodeError(err error) error {
+func dataSourceDecodeError(err error) error {
 	decodeErr, ok := errors.AsType[*mapstructure.DecodeError](err)
 	if !ok {
 		return meta.NewEntityValErrorField("Data Source", "type_values", err.Error())
@@ -248,7 +325,7 @@ func restDecodeError(err error) error {
 		expected = parseErr.Expected
 	}
 	if expected.IsValid() {
-		message = restTypeErrorMessage(expected.Kind(), message)
+		message = dataSourceTypeErrorMessage(expected.Kind(), message)
 	}
 	field := "type_values"
 	if decodeErr.Name() != "" {
@@ -257,7 +334,7 @@ func restDecodeError(err error) error {
 	return meta.NewEntityValErrorField("Data Source", field, message)
 }
 
-func restTypeErrorMessage(kind reflect.Kind, fallback string) string {
+func dataSourceTypeErrorMessage(kind reflect.Kind, fallback string) string {
 	switch kind {
 	case reflect.String:
 		return "must be a string"

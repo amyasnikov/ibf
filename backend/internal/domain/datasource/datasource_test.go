@@ -286,6 +286,24 @@ func TestGenericDataSourceValidateGit(t *testing.T) {
 	assert.Equal(t, "main", ds.TypeValues["branch"])
 }
 
+func TestGenericDataSourceUpdateTypeValuesGit(t *testing.T) {
+	t.Parallel()
+	ds := newValidGenericGitDataSource()
+	ds.TypeValues["username"] = "bot"
+	ds.TypeValues["password"] = "secret"
+
+	changed, err := ds.UpdateTypeValues(map[string]any{
+		"branch":  "develop",
+		"unknown": "ignored",
+	})
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, "develop", ds.TypeValues["branch"])
+	assert.Equal(t, "secret", ds.TypeValues["password"])
+	assert.Equal(t, "https://example.com/org/repo.git", ds.TypeValues["url"])
+	assert.NotContains(t, ds.TypeValues, "unknown")
+}
+
 func TestGenericDataSourceInvalidType(t *testing.T) {
 	t.Parallel()
 
