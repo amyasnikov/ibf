@@ -162,9 +162,10 @@ func TestDataSourceSyncService_Sync_RollbackOnError(t *testing.T) {
 			}
 			return uow.Commit(ctx)
 		},
-		tmpDir:    "tmp",
+		fetchers: map[datasource.DataSourceType]fileFetcher{
+			datasource.DataSourceTypeGit: gitFileFetcher{cloner: fakeGitCloner{}, tmpDir: "tmp"},
+		},
 		batchSize: 1,
-		cloner:    fakeGitCloner{},
 	}
 
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
@@ -243,6 +244,8 @@ func TestDataSourceSyncService_Sync_ReturnsCloneError(t *testing.T) {
 }
 
 func TestDataSourceSyncService_Sync_ReturnsGetBriefError(t *testing.T) {
+	setTempWorkingDir(t)
+	mkDir(t, "tmp/repo")
 	expected := errors.New("get brief error")
 	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
 	dsMeta := lockedDataSourceMeta(ds)
@@ -692,6 +695,54 @@ func TestDataSourceSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 	assert.Empty(t, deleted)
 }
 
+func TestDataSourceSyncServiceUpdateDBLoadsOnlyCreatedAndUpdatedFiles(t *testing.T) {
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "same.tf", []byte("same")),
+		dataFileWithChecksum(2, "change.tf", []byte("old")),
+		dataFileWithChecksum(3, "gone.tf", []byte("gone")),
+	}
+	loaded := []string{}
+	remoteFile := func(file datasource.DataFile) fetchedFile {
+		return fetchedFile{
+			path:     file.Path,
+			checksum: file.Checksum,
+			load: func(context.Context) (datasource.DataFile, error) {
+				loaded = append(loaded, file.Path)
+				return file, nil
+			},
+		}
+	}
+	fetched := []fetchedFile{
+		remoteFile(dataFileWithChecksum(0, "same.tf", []byte("same"))),
+		remoteFile(dataFileWithChecksum(0, "change.tf", []byte("new"))),
+		remoteFile(dataFileWithChecksum(0, "new.tf", []byte("new"))),
+	}
+	created, updated, deleted := reconcileFiles(existing, fetched)
+	var createdFiles, updatedFiles []datasource.DataFile
+	repo := fakeDataFileRepo{
+		bulkCreateFunc: func(_ context.Context, _ int64, files []datasource.DataFile) error {
+			createdFiles = append(createdFiles, files...)
+			return nil
+		},
+		bulkUpdateFunc: func(_ context.Context, files []datasource.DataFile) error {
+			updatedFiles = append(updatedFiles, files...)
+			return nil
+		},
+		bulkDeleteFunc: func(_ context.Context, ids []int64) error {
+			assert.Equal(t, []int64{3}, ids)
+			return nil
+		},
+	}
+	service := DataSourceSyncService{batchSize: 2}
+
+	require.NoError(t, service.updateDB(context.Background(), 1, created, updated, deleted, repo))
+	assert.Equal(t, []string{"new.tf", "change.tf"}, loaded)
+	require.Len(t, createdFiles, 1)
+	assert.Zero(t, createdFiles[0].ID)
+	require.Len(t, updatedFiles, 1)
+	assert.Equal(t, int64(2), updatedFiles[0].ID)
+}
+
 func newDataSourceSyncService(
 	dataFileRepo repository.DataFileRepository,
 	dataSourceRepo repository.DataSourceRepository,
@@ -707,9 +758,10 @@ func newDataSourceSyncService(
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			return fn(uow)
 		},
-		tmpDir:    tmpDir,
+		fetchers: map[datasource.DataSourceType]fileFetcher{
+			datasource.DataSourceTypeGit: gitFileFetcher{cloner: cloner, tmpDir: tmpDir},
+		},
 		batchSize: batchSize,
-		cloner:    cloner,
 	}
 }
 

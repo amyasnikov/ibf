@@ -148,6 +148,22 @@ func (d *DataFile) HasChanged(dir string) (bool, error) {
 	return true, nil
 }
 
+func (d *DataFile) CalculateChecksumFrom(dir string) error {
+	if err := d.validatePath(); err != nil {
+		return err
+	}
+	filePath := filepath.Join(dir, d.Path)
+	if !fileExists(filePath) {
+		return errors.New("file does not exist")
+	}
+	checksum, err := md5File(filePath)
+	if err != nil {
+		return err
+	}
+	d.Checksum = checksum
+	return nil
+}
+
 func (d *DataFile) ReadFrom(dir string) error {
 	if err := d.validatePath(); err != nil {
 		return err

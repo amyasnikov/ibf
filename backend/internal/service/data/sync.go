@@ -3,8 +3,6 @@ package data
 import (
 	"context"
 	"fmt"
-	"io/fs"
-	"path/filepath"
 
 	"github.com/amyasnikov/ibf/internal/domain/datasource"
 	domainjob "github.com/amyasnikov/ibf/internal/domain/job"
@@ -16,19 +14,24 @@ import (
 
 type DataSourceSyncService struct {
 	withUoWTX withDataFileUoW
-	tmpDir    string
-	cloner    gitCloner
-	rest      *RESTSyncService
+	fetchers  map[datasource.DataSourceType]fileFetcher
 	batchSize int
 }
 
 func NewDataSourceSyncService(withUoWTX withDataFileUoW, tmpDir string, batchSize int) *DataSourceSyncService {
+	if batchSize <= 0 {
+		batchSize = 1
+	}
 	return &DataSourceSyncService{
 		withUoWTX: withUoWTX,
-		tmpDir:    tmpDir,
+		fetchers: map[datasource.DataSourceType]fileFetcher{
+			datasource.DataSourceTypeGit: gitFileFetcher{
+				cloner: GoGitCloner{},
+				tmpDir: tmpDir,
+			},
+			datasource.DataSourceTypeREST: restFileFetcher{fetcher: HTTPRESTFetcher{}},
+		},
 		batchSize: batchSize,
-		cloner:    GoGitCloner{},
-		rest:      NewRESTSyncService(batchSize),
 	}
 }
 
@@ -46,185 +49,127 @@ func (s *DataSourceSyncService) Sync(
 		if err != nil {
 			return err
 		}
-		lockedByJob := dsMeta.Obj.LockedByJob
-		if dsMeta.Obj.IsLocal() {
+		source := dsMeta.Obj
+		if source.IsLocal() {
 			return meta.NewEntityValErrorGeneral("Data Source", "local data sources cannot be synced")
 		}
-		if err := joblock.AssertOwned(lockedByJob, jobID); err != nil {
+		if err := joblock.AssertOwned(source.LockedByJob, jobID); err != nil {
 			return err
 		}
-		switch dsMeta.Obj.Type {
-		case datasource.DataSourceTypeGit:
-			return s.syncGit(ctx, logger, dsMeta.Obj, db)
-		case datasource.DataSourceTypeREST:
-			return s.rest.sync(ctx, logger, dsMeta.Obj, db)
-		default:
-			return fmt.Errorf("unsupported syncable data source type %q", dsMeta.Obj.Type)
+		fetcher, exists := s.fetchers[source.Type]
+		if !exists {
+			return fmt.Errorf("unsupported syncable data source type %q", source.Type)
 		}
+		return s.syncFiles(ctx, logger, source, fetcher, db)
 	})
 }
 
-func (s *DataSourceSyncService) syncGit(
+func (s *DataSourceSyncService) syncFiles(
 	ctx context.Context,
 	logger portslogger.Logger,
-	ds datasource.GenericDataSource,
+	source datasource.GenericDataSource,
+	fetcher fileFetcher,
 	db DataFileUoW,
 ) error {
-	gitDS, err := ds.AsGitDataSource()
+	fetched, err := fetcher.Fetch(ctx, source)
 	if err != nil {
 		return err
 	}
-	dataFileRepo := db.DataFileRepo()
-	cloneDir := filepath.Join(s.tmpDir, gitDS.Name)
-	if err := s.cloner.CloneTo(ctx, &gitDS, cloneDir); err != nil {
-		return err
-	}
-	list, err := dataFileRepo.GetList(ctx, repository.WithDataSourceID(gitDS.ID))
+	repo := db.DataFileRepo()
+	list, err := repo.GetList(ctx, repository.WithDataSourceID(source.ID))
 	if err != nil {
 		return err
 	}
-	fileMap := filemap(meta.NoMeta(list.Items), "")
-	newFiles := []string{}
-	filesToUpdate := []datasource.DataFile{}
-	filesToDelete := []int64{}
-	err = filepath.WalkDir(cloneDir, func(path string, d fs.DirEntry, e error) error {
-		if e != nil {
-			return e
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == ".git" {
-			return filepath.SkipDir
-		}
-		if d.IsDir() {
-			return nil
-		}
-		relPath, err := filepath.Rel(cloneDir, path)
-		if err != nil {
-			return err
-		}
-		shouldInclude := gitDS.ShouldInclude(relPath)
-		f, fileExists := fileMap[relPath]
-		delete(fileMap, relPath)
-		if !fileExists && shouldInclude {
-			newFiles = append(newFiles, relPath)
-			return nil
-		} else if fileExists && !shouldInclude {
-			filesToDelete = append(filesToDelete, f.ID)
-			return nil
-		} else if !fileExists && !shouldInclude {
-			return nil
-		}
-		changed, err := f.HasChanged(cloneDir)
-		if err != nil {
-			return err
-		}
-		if changed {
-			filesToUpdate = append(filesToUpdate, f)
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("failed to walk clone dir: %w", err)
-	}
-	for _, f := range fileMap {
-		filesToDelete = append(filesToDelete, f.ID)
-	}
-	if err := s.updateDB(
-		ctx,
-		gitDS.ID,
-		cloneDir,
-		newFiles,
-		filesToUpdate,
-		filesToDelete,
-		dataFileRepo,
-	); err != nil {
+	created, updated, deleted := reconcileFiles(meta.NoMeta(list.Items), fetched)
+	if err := s.updateDB(ctx, source.ID, created, updated, deleted, repo); err != nil {
 		return err
 	}
 	logger.LogInfo(
 		"Sync completed",
-		"new_files", len(newFiles),
-		"updated_files", len(filesToUpdate),
-		"deleted_files", len(filesToDelete),
+		"new_files", len(created),
+		"updated_files", len(updated),
+		"deleted_files", len(deleted),
 	)
 	return nil
 }
 
-func (s *DataSourceSyncService) createFiles(
-	ctx context.Context,
-	datasourceId int64,
-	cloneDir string,
-	newFiles []string,
-	repo repository.DataFileRepository,
-) error {
-	datafiles := make([]datasource.DataFile, 0, s.batchSize)
-	for _, f := range newFiles {
-		df := datasource.DataFile{
-			Path: f,
-		}
-		if err := df.ReadFrom(cloneDir); err != nil {
-			return err
-		}
-		datafiles = append(datafiles, df)
-		if len(datafiles) >= s.batchSize {
-			if err := repo.BulkCreate(ctx, datasourceId, datafiles); err != nil {
-				return err
-			}
-			datafiles = make([]datasource.DataFile, 0, s.batchSize)
-		}
-	}
-	if len(datafiles) > 0 {
-		return repo.BulkCreate(ctx, datasourceId, datafiles)
-	}
-	return nil
+type fetchedFile struct {
+	id       int64
+	path     string
+	checksum string
+	load     func(context.Context) (datasource.DataFile, error)
 }
 
-func (s *DataSourceSyncService) updateFiles(
-	ctx context.Context,
-	cloneDir string,
-	filesToUpdate []datasource.DataFile,
-	repo repository.DataFileRepository,
-) error {
-	for i := range filesToUpdate {
-		if err := filesToUpdate[i].ReadFrom(cloneDir); err != nil {
-			return err
+func reconcileFiles(
+	existing []datasource.DataFile,
+	fetched []fetchedFile,
+) (created, updated []fetchedFile, deleted []int64) {
+	existingByPath := make(map[string]datasource.DataFile, len(existing))
+	for _, file := range existing {
+		existingByPath[file.Path] = file
+	}
+	fetchedPaths := make(map[string]struct{}, len(fetched))
+	for _, file := range fetched {
+		fetchedPaths[file.path] = struct{}{}
+		current, exists := existingByPath[file.path]
+		if !exists {
+			created = append(created, file)
+			continue
 		}
-		if s.batchSize == 1 || i%s.batchSize == s.batchSize-1 {
-			if err := repo.BulkUpdate(ctx, filesToUpdate[i-s.batchSize+1:i+1]); err != nil {
-				return err
-			}
+		if current.Checksum != file.checksum {
+			file.id = current.ID
+			updated = append(updated, file)
 		}
 	}
-	leftoverCount := len(filesToUpdate) % s.batchSize
-	if leftoverCount > 0 {
-		if err := repo.BulkUpdate(
-			ctx,
-			filesToUpdate[len(filesToUpdate)-leftoverCount:],
-		); err != nil {
-			return err
+	for _, file := range existing {
+		if _, exists := fetchedPaths[file.Path]; !exists {
+			deleted = append(deleted, file.ID)
 		}
 	}
-	return nil
+	return created, updated, deleted
 }
 
 func (s *DataSourceSyncService) updateDB(
 	ctx context.Context,
 	datasourceId int64,
-	cloneDir string,
-	newFiles []string,
-	filesToUpdate []datasource.DataFile,
-	filesToDelete []int64,
+	created []fetchedFile,
+	updated []fetchedFile,
+	deleted []int64,
 	repo repository.DataFileRepository,
 ) error {
-	if err := s.createFiles(ctx, datasourceId, cloneDir, newFiles, repo); err != nil {
+	if err := s.writeFiles(ctx, created, func(ctx context.Context, files []datasource.DataFile) error {
+		return repo.BulkCreate(ctx, datasourceId, files)
+	}); err != nil {
 		return err
 	}
-	if err := s.updateFiles(ctx, cloneDir, filesToUpdate, repo); err != nil {
+	if err := s.writeFiles(ctx, updated, repo.BulkUpdate); err != nil {
 		return err
 	}
-	if err := repo.BulkDelete(ctx, filesToDelete); err != nil {
-		return err
+	return repo.BulkDelete(ctx, deleted)
+}
+
+func (s *DataSourceSyncService) writeFiles(
+	ctx context.Context,
+	fetched []fetchedFile,
+	write func(context.Context, []datasource.DataFile) error,
+) error {
+	for start := 0; start < len(fetched); start += s.batchSize {
+		end := min(start+s.batchSize, len(fetched))
+		files := make([]datasource.DataFile, 0, end-start)
+		for _, fetchedFile := range fetched[start:end] {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			file, err := fetchedFile.load(ctx)
+			if err != nil {
+				return err
+			}
+			file.ID = fetchedFile.id
+			files = append(files, file)
+		}
+		if err := write(ctx, files); err != nil {
+			return err
+		}
 	}
 	return nil
 }

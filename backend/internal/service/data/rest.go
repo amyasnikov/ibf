@@ -16,6 +16,42 @@ import (
 
 const maxRESTPages = 1000
 
+type restFileFetcher struct {
+	fetcher restFetcher
+}
+
+func (f restFileFetcher) Fetch(
+	ctx context.Context,
+	source datasource.GenericDataSource,
+) ([]fetchedFile, error) {
+	restSource, err := source.AsRESTDataSource()
+	if err != nil {
+		return nil, err
+	}
+	files, err := f.fetcher.Fetch(ctx, &restSource)
+	if err != nil {
+		return nil, err
+	}
+	fetched := make([]fetchedFile, len(files))
+	for i, file := range files {
+		fetched[i] = newRESTFetchedFile(file)
+	}
+	return fetched, nil
+}
+
+func newRESTFetchedFile(file datasource.DataFile) fetchedFile {
+	return fetchedFile{
+		path:     file.Path,
+		checksum: file.Checksum,
+		load: func(ctx context.Context) (datasource.DataFile, error) {
+			if err := ctx.Err(); err != nil {
+				return datasource.DataFile{}, err
+			}
+			return file, nil
+		},
+	}
+}
+
 type HTTPRESTFetcher struct {
 	Client *http.Client
 }
