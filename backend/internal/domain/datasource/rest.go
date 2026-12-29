@@ -37,6 +37,24 @@ type RESTEndpoint struct {
 	Pagination *RESTPagination `json:"pagination"`
 }
 
+func (e RESTEndpoint) URL(baseURL string, pageValue *int) (string, error) {
+	base, err := url.Parse(baseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse base URL: %w", err)
+	}
+	reference, err := url.Parse(e.Path)
+	if err != nil {
+		return "", fmt.Errorf("parse endpoint path: %w", err)
+	}
+	resolved := base.ResolveReference(reference)
+	if pageValue != nil {
+		query := resolved.Query()
+		query.Set(e.Pagination.QueryParam, strconv.Itoa(*pageValue))
+		resolved.RawQuery = query.Encode()
+	}
+	return resolved.String(), nil
+}
+
 type RESTDataSource struct {
 	LocalDataSource `json:"-"`
 	BaseURL         string         `json:"base_url"`

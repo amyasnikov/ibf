@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"strconv"
 	"sync"
 
 	"github.com/itchyny/gojq"
@@ -152,7 +150,7 @@ func (f HTTPRESTFetcher) fetchValue(
 	query *gojq.Query,
 	pageValue *int,
 ) (any, error) {
-	requestURL, err := restEndpointURL(ds.BaseURL, endpoint, pageValue)
+	requestURL, err := endpoint.URL(ds.BaseURL, pageValue)
 	if err != nil {
 		return nil, err
 	}
@@ -189,24 +187,6 @@ func (f HTTPRESTFetcher) fetchValue(
 		}
 	}
 	return value, nil
-}
-
-func restEndpointURL(baseURL string, endpoint datasource.RESTEndpoint, pageValue *int) (string, error) {
-	base, err := url.Parse(baseURL)
-	if err != nil {
-		return "", fmt.Errorf("parse base URL: %w", err)
-	}
-	reference, err := url.Parse(endpoint.Path)
-	if err != nil {
-		return "", fmt.Errorf("parse endpoint path: %w", err)
-	}
-	resolved := base.ResolveReference(reference)
-	if pageValue != nil {
-		query := resolved.Query()
-		query.Set(endpoint.Pagination.QueryParam, strconv.Itoa(*pageValue))
-		resolved.RawQuery = query.Encode()
-	}
-	return resolved.String(), nil
 }
 
 func decodeRESTJSON(reader io.Reader) (any, error) {
