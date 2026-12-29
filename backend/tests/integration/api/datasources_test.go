@@ -248,6 +248,51 @@ func (s *DataSourceAPISuite) TestRESTDataSourceSyncAndEndpointDeletion() {
 	s.NotContains(files, "netbox/sites.json")
 }
 
+func (s *DataSourceAPISuite) TestRESTDataSourceMaxParallelValidationAndDefault() {
+	invalidCreate := dataSourceCreateRequest{
+		Name: "invalid-rest",
+		Type: "rest",
+		TypeValues: map[string]any{
+			"base_url":     "https://api.example.com",
+			"max_parallel": 0,
+			"endpoints":    []any{},
+		},
+	}
+	resp := s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), invalidCreate)
+	defer resp.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, resp.StatusCode)
+	s.assertError(resp, "validation")
+
+	validCreate := invalidCreate
+	validCreate.Name = "valid-rest"
+	validCreate.TypeValues = map[string]any{
+		"base_url":  "https://api.example.com",
+		"endpoints": []any{},
+	}
+	resp = s.http.postJSON(fmt.Sprintf("/api/teams/%d/datasources", s.teamID), validCreate)
+	defer resp.Body.Close()
+	s.Require().Equal(http.StatusCreated, resp.StatusCode)
+	var created dataSourceCreateResponse
+	s.Require().NoError(json.NewDecoder(resp.Body).Decode(&created))
+	got := s.fetchDataSource(created.ID)
+	s.Equal(float64(datasource.DefaultRESTMaxParallel), got.TypeValues["max_parallel"])
+
+	invalidUpdate := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", created.ID), dataSourceUpdateRequest{
+		TypeValues: map[string]any{"max_parallel": 0},
+	})
+	defer invalidUpdate.Body.Close()
+	s.Equal(http.StatusUnprocessableEntity, invalidUpdate.StatusCode)
+	s.assertError(invalidUpdate, "validation")
+
+	validUpdate := s.http.patchJSON(fmt.Sprintf("/api/datasources/%d", created.ID), dataSourceUpdateRequest{
+		TypeValues: map[string]any{"max_parallel": 2},
+	})
+	defer validUpdate.Body.Close()
+	s.Require().Equal(http.StatusOK, validUpdate.StatusCode)
+	got = s.fetchDataSource(created.ID)
+	s.Equal(float64(2), got.TypeValues["max_parallel"])
+}
+
 func (s *DataSourceAPISuite) TestUpdateDataSourceValidationFailed() {
 	ctx := context.Background()
 	dsID := s.createDataSourceViaRepo(ctx, "ds-one", datasource.DataSourceTypeLocal)

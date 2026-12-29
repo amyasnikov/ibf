@@ -93,13 +93,6 @@ func (s *DataSourceSyncService) syncFiles(
 	return nil
 }
 
-type fetchedFile struct {
-	id       int64
-	path     string
-	checksum string
-	load     func(context.Context) (datasource.DataFile, error)
-}
-
 func reconcileFiles(
 	existing []datasource.DataFile,
 	fetched []fetchedFile,

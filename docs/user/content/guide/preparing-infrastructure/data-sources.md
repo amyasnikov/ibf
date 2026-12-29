@@ -47,53 +47,44 @@ read-only in InfraBuffet; edit them in Git and synchronize again.
 
 ### REST
 
-A REST source issues GET requests to multiple endpoints on one absolute HTTP or HTTPS `base_url`. Each endpoint has a
-relative `path` and a local `file` path. File paths are normalized and must be unique and stay inside the source.
-Headers are shared by every endpoint; `Accept: application/json` is added when no `Accept` header is configured.
-Endpoints are fetched concurrently, up to `max_parallel` at a time. This setting defaults to 5 and must be at least 1.
-Pages within each endpoint are still fetched sequentially.
+Use a REST data source to store JSON responses as `.json` files. It's especially useful for:
 
-```json
-{
-  "base_url": "https://netbox.example.com",
-  "max_parallel": 5,
-  "headers": [
-    {"name": "Authorization", "value": "Token secret", "secret": true},
-    {"name": "Accept", "value": "application/json"}
-  ],
-  "endpoints": [
-    {
-      "path": "/api/dcim/devices/?limit=100",
-      "file": "netbox/devices.json",
-      "jq": ".results",
-      "pagination": {"query_param": "offset", "start_from": 0, "increment_by": 100}
-    },
-    {
-      "path": "/api/dcim/sites/",
-      "file": "netbox/sites.json",
-      "jq": ".results"
-    }
-  ]
-}
-```
+* Providers synchronization with an external source.
+* Functional validation based on data fetched from external systems.
 
-Header names must be unique case-insensitively. Set `secret` independently on each header; it defaults to `false`.
-Secret values are omitted from data-source GET responses and audit snapshots. When sending a redacted configuration
-back in a PATCH, an existing secret header can omit `value` to retain its stored value. A new secret header and every
-non-secret header must include `value`. An explicitly empty string replaces the stored value with an empty string.
-Omitting `headers` preserves the complete list; supplying it replaces the complete list.
+Configure these settings:
 
-Every response must contain exactly one JSON value. An optional `jq` expression transforms that value and must produce
-exactly one result. Without pagination, the resulting value can have any JSON type and is stored as compact JSON.
-With pagination, every filtered page must be an array. The source stores the concatenation of all non-empty pages and
-stops at the first empty array. `start_from` must be 0 or 1, and `increment_by` must be positive. The dynamic
-`query_param` replaces a parameter with the same name in the endpoint path; static parameters such as `limit=100`
-remain in place. An endpoint may fetch at most 1000 pages, and a non-empty 1000th page fails the sync.
+| Setting | Meaning |
+| --- | --- |
+| Base URL | Absolute HTTP or HTTPS URL shared by every endpoint. |
+| Headers | Optional headers sent with every request. Header names must be unique regardless of capitalization. |
+| Parallel requests | Maximum number of endpoints fetched at once; defaults to 5. |
+| Endpoints | The remote paths to fetch and the local files in which to store their responses. |
 
-Run **Sync** to create or update one read-only file per endpoint. Supplying `endpoints` in a PATCH replaces the whole
-list; omitting it preserves the list. Removed endpoints have their stored files deleted on the next successful sync,
-and an empty endpoint list removes all files belonging to the REST source. A failed fetch or transformation leaves
-the previously stored files unchanged.
+Mark a header as secret when it contains a token or other credential. Secret values stay hidden in the source details
+and change history. InfraBuffet sends `Accept: application/json` unless you configure a different `Accept` header.
+
+Configure each endpoint with:
+
+| Setting | Meaning |
+| --- | --- |
+| Path | Path relative to the base URL, including any fixed query parameters. |
+| File path | Unique path of the JSON file to create in the data source. |
+| jq filter | Optional [JQ](https://jqlang.org/) expression that selects or transforms the response. |
+| Pagination | Optional query parameter, starting value, and increment used to fetch successive pages. |
+
+For example, use `https://netbox.example.com` as the base URL and add an endpoint with path
+`/api/dcim/devices/?limit=100`, file path `netbox/devices.json`, and jq filter `.results`. The resulting file contains
+the device list rather than the complete response object.
+
+Every response must contain one JSON value, and the jq filter must produce exactly one result. For a paginated
+endpoint, each filtered page must be an array. InfraBuffet combines the arrays and stops at the first empty page.
+The starting value must be 0 or 1, and the increment must be positive. The pagination parameter replaces a parameter
+with the same name in the endpoint path; fixed parameters such as `limit=100` remain in place.
+
+Run **Sync** and wait for its job to finish. A successful synchronization creates or updates one read-only file per
+endpoint and removes files belonging to deleted endpoints. A failed fetch or transformation leaves the previously
+stored files unchanged.
 
 ## Organize module paths
 

@@ -70,11 +70,7 @@ func (f HTTPRESTFetcher) Fetch(
 	var workers sync.WaitGroup
 	var firstErr error
 	var errOnce sync.Once
-	maxParallel := ds.MaxParallel
-	if maxParallel == 0 {
-		maxParallel = datasource.DefaultRESTMaxParallel
-	}
-	for range min(max(maxParallel, 1), len(ds.Endpoints)) {
+	for range min(ds.MaxParallel, len(ds.Endpoints)) {
 		workers.Go(func() {
 			for {
 				select {

@@ -2,9 +2,11 @@ package data
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"time"
 
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
 	"github.com/amyasnikov/ibf/internal/domain/job"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
@@ -95,4 +97,11 @@ type DataFileUpdateRequest struct {
 	Path             *string `json:"path"`
 	Data             *string `json:"data"`
 	ValidateContents string  `json:"validate_contents"`
+}
+
+type fetchedFile struct {
+	id       int64
+	path     string
+	checksum string
+	load     func(context.Context) (datasource.DataFile, error)
 }

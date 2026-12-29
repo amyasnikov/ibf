@@ -389,6 +389,7 @@ func restFetcherSource(baseURL string, endpoints ...datasource.RESTEndpoint) dat
 	return datasource.RESTDataSource{
 		LocalDataSource: datasource.LocalDataSource{ID: 1, Name: "rest"},
 		BaseURL:         baseURL,
+		MaxParallel:     datasource.DefaultRESTMaxParallel,
 		Headers:         []datasource.RESTHeader{},
 		Endpoints:       endpoints,
 	}
