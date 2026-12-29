@@ -141,9 +141,13 @@ async function renderPanel(
 
 it('selects a saved tab, then moves search edits to a shareable Custom view', async () => {
   await renderPanel();
-  const tab = [
-    ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-  ].find((item) => item.textContent === 'New blocks')!;
+  const tab = await vi.waitFor(() => {
+    const element = [
+      ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ].find((item) => item.textContent === 'New blocks');
+    expect(element).toBeDefined();
+    return element!;
+  });
   await act(async () => tab.click());
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
