@@ -93,6 +93,75 @@ func TestHTTPRESTFetcherNonPaginatedJSONAndCustomAccept(t *testing.T) {
 	assert.Equal(t, `{"name":"site","value":12345678901234567890}`, string(files[0].Data))
 }
 
+func TestHTTPRESTFetcherMaxParallel(t *testing.T) {
+	t.Parallel()
+	const (
+		maxParallel   = 2
+		endpointCount = 6
+	)
+	var calls atomic.Int64
+	started := make(chan string, endpointCount)
+	release := make(chan struct{})
+	released := false
+	defer func() {
+		if !released {
+			close(release)
+		}
+	}()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		started <- r.URL.Path
+		<-release
+		fmt.Fprintf(w, `{"path":%q}`, r.URL.Path)
+	}))
+	defer server.Close()
+	endpoints := make([]datasource.RESTEndpoint, endpointCount)
+	for i := range endpoints {
+		endpoints[i] = datasource.RESTEndpoint{
+			Path: fmt.Sprintf("/items/%d", i),
+			File: fmt.Sprintf("items/%d.json", i),
+		}
+	}
+	ds := restFetcherSource(server.URL, endpoints...)
+	ds.MaxParallel = maxParallel
+	type fetchResult struct {
+		files []datasource.DataFile
+		err   error
+	}
+	done := make(chan fetchResult, 1)
+	go func() {
+		files, err := (HTTPRESTFetcher{}).Fetch(context.Background(), &ds)
+		done <- fetchResult{files: files, err: err}
+	}()
+	for range maxParallel {
+		select {
+		case <-started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("endpoints were not fetched in parallel")
+		}
+	}
+	select {
+	case path := <-started:
+		t.Fatalf("endpoint %s exceeded max_parallel", path)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	released = true
+	var result fetchResult
+	select {
+	case result = <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("fetch did not finish")
+	}
+	require.NoError(t, result.err)
+	require.Len(t, result.files, endpointCount)
+	assert.Equal(t, int64(endpointCount), calls.Load())
+	for i, file := range result.files {
+		assert.Equal(t, fmt.Sprintf("items/%d.json", i), file.Path)
+		assert.JSONEq(t, fmt.Sprintf(`{"path":"/items/%d"}`, i), string(file.Data))
+	}
+}
+
 func TestHTTPRESTFetcherEmptyFirstPage(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

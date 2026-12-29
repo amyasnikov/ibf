@@ -304,6 +304,35 @@ func TestGenericDataSourceUpdateTypeValuesGit(t *testing.T) {
 	assert.NotContains(t, ds.TypeValues, "unknown")
 }
 
+func TestGenericDataSourceUpdateTypeValuesGitChangeDetection(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		updates map[string]any
+		want    bool
+	}{
+		{name: "same branch", updates: map[string]any{"branch": "main"}, want: false},
+		{
+			name:    "same include patterns from JSON",
+			updates: map[string]any{"include_patterns": []any{"**/*.txt"}},
+			want:    false,
+		},
+		{name: "explicit same password", updates: map[string]any{"password": "secret"}, want: true},
+		{name: "unknown field", updates: map[string]any{"unknown": "value"}, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			ds := newValidGenericGitDataSource()
+			ds.TypeValues["username"] = "bot"
+			ds.TypeValues["password"] = "secret"
+			changed, err := ds.UpdateTypeValues(test.updates)
+			require.NoError(t, err)
+			assert.Equal(t, test.want, changed)
+		})
+	}
+}
+
 func TestGenericDataSourceInvalidType(t *testing.T) {
 	t.Parallel()
 

@@ -2,6 +2,7 @@ package datasource
 
 import (
 	"maps"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -38,16 +39,14 @@ func (d LocalDataSource) SecretValues() map[string]any {
 	return map[string]any{}
 }
 
-func mergeTypeValues(current, updates map[string]any) (map[string]any, bool) {
+func mergeTypeValues(current, updates map[string]any) map[string]any {
 	merged := maps.Clone(current)
-	changed := false
 	for key, value := range updates {
 		if _, exists := current[key]; exists {
 			merged[key] = value
-			changed = true
 		}
 	}
-	return merged, changed
+	return merged
 }
 
 func (d LocalDataSource) validateName() error {
@@ -94,7 +93,8 @@ func (d *GitDataSource) TypeValues() map[string]any {
 }
 
 func (d *GitDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
-	values, changed := mergeTypeValues(d.TypeValues(), updates)
+	current := d.TypeValues()
+	values := mergeTypeValues(current, updates)
 	updated := GitDataSource{LocalDataSource: d.LocalDataSource}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		TagName:   "json",
@@ -107,8 +107,12 @@ func (d *GitDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
 	if err := decoder.Decode(values); err != nil {
 		return false, dataSourceDecodeError(err)
 	}
+	_, secretSubmitted := updates["password"]
+	if !secretSubmitted && reflect.DeepEqual(current, updated.TypeValues()) {
+		return false, nil
+	}
 	*d = updated
-	return changed, nil
+	return true, nil
 }
 
 // PublicTypeValues renders type values without the password.

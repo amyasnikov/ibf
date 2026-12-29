@@ -16,6 +16,8 @@ import (
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
 
+const DefaultRESTMaxParallel = 5
+
 type RESTHeader struct {
 	Name   string `json:"name"`
 	Value  string `json:"value"`
@@ -38,6 +40,7 @@ type RESTEndpoint struct {
 type RESTDataSource struct {
 	LocalDataSource `json:"-"`
 	BaseURL         string         `json:"base_url"`
+	MaxParallel     int            `json:"max_parallel"`
 	Headers         []RESTHeader   `json:"headers"`
 	Endpoints       []RESTEndpoint `json:"endpoints"`
 }
@@ -47,8 +50,10 @@ func (d RESTDataSource) TypeValues() map[string]any {
 }
 
 func (d *RESTDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
+	secretSubmitted := false
 	if rawHeaders, exists := updates["headers"]; exists {
 		if headers, ok := rawHeaders.([]any); ok {
+			secretSubmitted = hasExplicitSecretValue(headers)
 			merged, err := d.MergeHeaders(headers)
 			if err != nil {
 				return false, err
@@ -57,13 +62,17 @@ func (d *RESTDataSource) UpdateTypeValues(updates map[string]any) (bool, error) 
 			updates["headers"] = merged
 		}
 	}
-	values, changed := mergeTypeValues(d.TypeValues(), updates)
+	current := d.TypeValues()
+	values := mergeTypeValues(current, updates)
 	updated, err := parseRESTDataSource(d.LocalDataSource, values)
 	if err != nil {
 		return false, err
 	}
+	if !secretSubmitted && reflect.DeepEqual(current, updated.TypeValues()) {
+		return false, nil
+	}
 	*d = updated
-	return changed, nil
+	return true, nil
 }
 
 // PublicTypeValues renders type values without values of secret headers.
@@ -108,6 +117,21 @@ func (d RESTDataSource) MergeHeaders(headers []any) ([]any, error) {
 		}
 	}
 	return merged, nil
+}
+
+func hasExplicitSecretValue(headers []any) bool {
+	for _, raw := range headers {
+		header, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		secret, _ := header["secret"].(bool)
+		_, supplied := header["value"]
+		if secret && supplied {
+			return true
+		}
+	}
+	return false
 }
 
 func mergeHeaderSecret(header map[string]any, existing map[string]RESTHeader, index int) error {
@@ -157,13 +181,21 @@ func (d RESTDataSource) renderTypeValues(redactSecrets bool) map[string]any {
 		}
 		endpoints[i] = value
 	}
-	return map[string]any{"base_url": d.BaseURL, "headers": headers, "endpoints": endpoints}
+	return map[string]any{
+		"base_url":     d.BaseURL,
+		"max_parallel": json.Number(strconv.Itoa(d.MaxParallel)),
+		"headers":      headers,
+		"endpoints":    endpoints,
+	}
 }
 
 func (d *RESTDataSource) Validate() error {
 	errs := meta.NewEntityValidationError("Data Source")
 	errs.AddError(d.validateName())
 	errs.AddError(d.validateBaseURL())
+	if d.MaxParallel < 1 {
+		errs.AddError(meta.NewFieldError("type_values.max_parallel", "must be at least 1"))
+	}
 	d.validateHeaders(&errs)
 	d.validateEndpoints(&errs)
 	return errs.Err()
@@ -272,7 +304,7 @@ func (d GenericDataSource) AsRESTDataSource() (RESTDataSource, error) {
 }
 
 func parseRESTDataSource(local LocalDataSource, typeValues map[string]any) (RESTDataSource, error) {
-	values := RESTDataSource{LocalDataSource: local}
+	values := RESTDataSource{LocalDataSource: local, MaxParallel: DefaultRESTMaxParallel}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook: decodeRESTJSONNumber,
 		TagName:    "json",

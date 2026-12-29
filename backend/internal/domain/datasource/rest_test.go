@@ -52,6 +52,7 @@ func TestGenericDataSourceValidateREST(t *testing.T) {
 	rest, err := ds.AsRESTDataSource()
 	require.NoError(t, err)
 	assert.Equal(t, "https://netbox.example.com/api/", rest.BaseURL)
+	assert.Equal(t, DefaultRESTMaxParallel, rest.MaxParallel)
 	assert.Equal(t, []RESTHeader{
 		{Name: "Authorization", Value: "Token secret", Secret: true},
 		{Name: "Accept", Value: "application/json"},
@@ -60,6 +61,7 @@ func TestGenericDataSourceValidateREST(t *testing.T) {
 	assert.Equal(t, RESTPagination{QueryParam: "offset", StartFrom: 0, IncrementBy: 100}, *rest.Endpoints[0].Pagination)
 
 	values := ds.TypeValues
+	assert.Equal(t, json.Number("5"), values["max_parallel"])
 	headers := values["headers"].([]any)
 	assert.Equal(t, false, headers[1].(map[string]any)["secret"])
 	assert.Equal(
@@ -67,6 +69,36 @@ func TestGenericDataSourceValidateREST(t *testing.T) {
 		json.Number("0"),
 		values["endpoints"].([]any)[0].(map[string]any)["pagination"].(map[string]any)["start_from"],
 	)
+}
+
+func TestGenericDataSourceValidateRESTMaxParallel(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{name: "minimum", value: json.Number("1")},
+		{name: "zero", value: json.Number("0"), want: "at least 1"},
+		{name: "negative", value: json.Number("-1"), want: "at least 1"},
+		{name: "fractional", value: json.Number("1.5"), want: "integer"},
+		{name: "string", value: "5", want: "integer"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			ds := validGenericRESTDataSource()
+			ds.TypeValues["max_parallel"] = test.value
+			err := ds.Validate()
+			if test.want == "" {
+				require.NoError(t, err)
+				assert.Equal(t, json.Number("1"), ds.TypeValues["max_parallel"])
+				return
+			}
+			meta.AssertValidationErrorContains(t, err, "type_values.max_parallel")
+			meta.AssertValidationErrorContains(t, err, test.want)
+		})
+	}
 }
 
 func TestGenericDataSourceValidateRESTEmptyEndpoints(t *testing.T) {
@@ -245,6 +277,41 @@ func TestGenericDataSourceUpdateTypeValuesMergesRESTHeaders(t *testing.T) {
 			assert.True(t, changed)
 			headers := ds.TypeValues["headers"].([]any)
 			assert.Equal(t, test.wantSecret, headers[0].(map[string]any)["value"])
+		})
+	}
+}
+
+func TestGenericDataSourceUpdateTypeValuesRESTChangeDetection(t *testing.T) {
+	t.Parallel()
+	unchangedHeaders := []any{
+		map[string]any{"name": "Authorization", "secret": true},
+		map[string]any{"name": "Accept", "value": "application/json"},
+	}
+	explicitSecretHeaders := []any{
+		map[string]any{"name": "Authorization", "value": "Token secret", "secret": true},
+		map[string]any{"name": "Accept", "value": "application/json"},
+	}
+	tests := []struct {
+		name    string
+		updates map[string]any
+		want    bool
+	}{
+		{name: "same base URL", updates: map[string]any{"base_url": "https://netbox.example.com/api/"}, want: false},
+		{name: "same max parallel", updates: map[string]any{"max_parallel": json.Number("5")}, want: false},
+		{
+			name:    "unchanged headers with retained secret",
+			updates: map[string]any{"headers": unchangedHeaders},
+			want:    false,
+		},
+		{name: "explicit same secret", updates: map[string]any{"headers": explicitSecretHeaders}, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			ds := validGenericRESTDataSource()
+			changed, err := ds.UpdateTypeValues(test.updates)
+			require.NoError(t, err)
+			assert.Equal(t, test.want, changed)
 		})
 	}
 }

@@ -50,10 +50,13 @@ read-only in InfraBuffet; edit them in Git and synchronize again.
 A REST source issues GET requests to multiple endpoints on one absolute HTTP or HTTPS `base_url`. Each endpoint has a
 relative `path` and a local `file` path. File paths are normalized and must be unique and stay inside the source.
 Headers are shared by every endpoint; `Accept: application/json` is added when no `Accept` header is configured.
+Endpoints are fetched concurrently, up to `max_parallel` at a time. This setting defaults to 5 and must be at least 1.
+Pages within each endpoint are still fetched sequentially.
 
 ```json
 {
   "base_url": "https://netbox.example.com",
+  "max_parallel": 5,
   "headers": [
     {"name": "Authorization", "value": "Token secret", "secret": true},
     {"name": "Accept", "value": "application/json"}

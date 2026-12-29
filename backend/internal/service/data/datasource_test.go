@@ -458,6 +458,36 @@ func TestDataSourceService_UpdateRejectsNoChanges(t *testing.T) {
 	meta.AssertValidationErrorContains(t, err, "no changes to update")
 }
 
+func TestDataSourceService_UpdateRejectsUnchangedTypeValues(t *testing.T) {
+	t.Parallel()
+
+	repo := fakeDataSourceRepo{
+		getByIDFunc: func(ctx context.Context, id int64) (meta.WithMeta[datasource.GenericDataSource], error) {
+			ds := datasource.GenericDataSource{
+				ID:   id,
+				Name: "git",
+				Type: datasource.DataSourceTypeGit,
+				TypeValues: map[string]any{
+					"url":    "https://example.com/repo.git",
+					"branch": "main",
+				},
+			}
+			return meta.NewMeta(ds, time.Now(), time.Now()), nil
+		},
+	}
+	uow := fakeDataSourceUoW{dataSourceRepo: repo}
+	service := NewDataSourceService(
+		fakeWithDataSourceUoW(uow, nil),
+		fakeWithDataSourceUoW(uow, nil),
+		authz.NewAuthorizer(false),
+	)
+
+	err := service.Update(context.Background(), superuserCaller, 1, DataSourceUpdateRequest{
+		TypeValues: map[string]any{"branch": "main"},
+	})
+	meta.AssertValidationErrorContains(t, err, "no changes to update")
+}
+
 func TestDataSourceService_UpdateIgnoresUnknownTypeValues(t *testing.T) {
 	t.Parallel()
 

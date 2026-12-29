@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync"
 
 	"github.com/itchyny/gojq"
 
@@ -25,13 +26,58 @@ func (f HTTPRESTFetcher) Fetch(
 	ctx context.Context,
 	ds *datasource.RESTDataSource,
 ) ([]datasource.DataFile, error) {
-	files := make([]datasource.DataFile, 0, len(ds.Endpoints))
-	for _, endpoint := range ds.Endpoints {
-		file, err := f.fetchEndpoint(ctx, ds, endpoint)
-		if err != nil {
-			return nil, fmt.Errorf("REST endpoint %q: %w", endpoint.Path, err)
+	if len(ds.Endpoints) == 0 {
+		return []datasource.DataFile{}, nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	files := make([]datasource.DataFile, len(ds.Endpoints))
+	jobs := make(chan int)
+	var workers sync.WaitGroup
+	var firstErr error
+	var errOnce sync.Once
+	maxParallel := ds.MaxParallel
+	if maxParallel == 0 {
+		maxParallel = datasource.DefaultRESTMaxParallel
+	}
+	for range min(max(maxParallel, 1), len(ds.Endpoints)) {
+		workers.Go(func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case index, ok := <-jobs:
+					if !ok {
+						return
+					}
+					file, err := f.fetchEndpoint(ctx, ds, ds.Endpoints[index])
+					if err != nil {
+						errOnce.Do(func() {
+							firstErr = fmt.Errorf("REST endpoint %q: %w", ds.Endpoints[index].Path, err)
+							cancel()
+						})
+						return
+					}
+					files[index] = file
+				}
+			}
+		})
+	}
+sendJobs:
+	for i := range ds.Endpoints {
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			break sendJobs
 		}
-		files = append(files, file)
+	}
+	close(jobs)
+	workers.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return files, nil
 }
