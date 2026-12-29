@@ -1,8 +1,12 @@
 package data
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"time"
 
+	"github.com/amyasnikov/ibf/internal/domain/datasource"
 	"github.com/amyasnikov/ibf/internal/domain/job"
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
@@ -20,10 +24,19 @@ func (a *SyncArgs) SetJobID(id int64) {
 	a.JobID = id
 }
 
+type dataSourceTypeValues map[string]any
+
+func (v *dataSourceTypeValues) UnmarshalJSON(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	type plain dataSourceTypeValues
+	return decoder.Decode((*plain)(v))
+}
+
 type DataSourceCreateRequest struct {
-	Name       string         `json:"name"        binding:"required"`
-	Type       string         `json:"type"        binding:"required"`
-	TypeValues map[string]any `json:"type_values"`
+	Name       string               `json:"name"        binding:"required"`
+	Type       string               `json:"type"        binding:"required"`
+	TypeValues dataSourceTypeValues `json:"type_values"`
 }
 
 type DataSourceCreateResponse struct {
@@ -33,8 +46,8 @@ type DataSourceCreateResponse struct {
 }
 
 type DataSourceUpdateRequest struct {
-	Name       *string        `json:"name"`
-	TypeValues map[string]any `json:"type_values"`
+	Name       *string              `json:"name"`
+	TypeValues dataSourceTypeValues `json:"type_values"`
 }
 
 type DataSourceBrief struct {
@@ -84,4 +97,11 @@ type DataFileUpdateRequest struct {
 	Path             *string `json:"path"`
 	Data             *string `json:"data"`
 	ValidateContents string  `json:"validate_contents"`
+}
+
+type fetchedFile struct {
+	id       int64
+	path     string
+	checksum string
+	load     func(context.Context) (datasource.DataFile, error)
 }

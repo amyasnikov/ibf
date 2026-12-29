@@ -157,6 +157,11 @@ func TestDataFileWriteDownAndReadFrom(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, df.Checksum, readBack.Checksum)
 
+	checksumOnly := DataFile{Path: relPath}
+	require.NoError(t, checksumOnly.CalculateChecksumFrom(dir))
+	assert.Equal(t, df.Checksum, checksumOnly.Checksum)
+	assert.Nil(t, checksumOnly.Data)
+
 	missing := DataFile{Path: "missing.txt"}
 	err = missing.ReadFrom(dir)
 	assert.ErrorContains(t, err, "file does not exist")

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -415,7 +416,9 @@ func parseTypeValues(typeValuesJSON []byte) (map[string]any, error) {
 		return map[string]any{}, nil
 	}
 	var m map[string]any
-	if err := json.Unmarshal(typeValuesJSON, &m); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(typeValuesJSON))
+	decoder.UseNumber()
+	if err := decoder.Decode(&m); err != nil {
 		return nil, err
 	}
 	if m == nil {

@@ -2,7 +2,6 @@ package datasource
 
 import (
 	"fmt"
-	"maps"
 
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
@@ -33,6 +32,32 @@ func (d GenericDataSource) CheckIfSyncable() error {
 	return nil
 }
 
+// asSpecificDataSource parses type values into the concrete data source of the declared type.
+func (d GenericDataSource) asSpecificDataSource() (specificDataSource, error) {
+	switch d.Type {
+	case DataSourceTypeLocal:
+		ds, err := d.AsLocalDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	case DataSourceTypeGit:
+		ds, err := d.AsGitDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	case DataSourceTypeREST:
+		ds, err := d.AsRESTDataSource()
+		if err != nil {
+			return nil, err
+		}
+		return &ds, nil
+	default:
+		return nil, fmt.Errorf("invalid datasource type %q", d.Type)
+	}
+}
+
 var gitTypeValueKeys = map[string]struct{}{
 	"url":              {},
 	"branch":           {},
@@ -41,17 +66,11 @@ var gitTypeValueKeys = map[string]struct{}{
 	"include_patterns": {},
 }
 
-// secretTypeValueKeys lists the type values that must never leave the service in plain form.
-var secretTypeValueKeys = []string{"password"}
-
 // Snapshot returns the audit representation of the data source without secret type values.
 func (d GenericDataSource) Snapshot() (any, error) {
-	typeValues := maps.Clone(d.TypeValues)
-	for _, key := range secretTypeValueKeys {
-		delete(typeValues, key)
-	}
-	if typeValues == nil {
-		typeValues = map[string]any{}
+	typeValues, err := d.PublicTypeValues()
+	if err != nil {
+		return nil, err
 	}
 	return struct {
 		Name       string         `json:"name"`
@@ -64,15 +83,36 @@ func (d GenericDataSource) Snapshot() (any, error) {
 	}, nil
 }
 
-// SecretValues maps JSON Pointers of non-empty secret type values to their values.
-func (d GenericDataSource) SecretValues() (map[string]any, error) {
-	secrets := map[string]any{}
-	for _, key := range secretTypeValueKeys {
-		if value := d.TypeValues[key]; value != nil && value != "" {
-			secrets["/type_values/"+key] = value
-		}
+// PublicTypeValues returns type values without secret values.
+func (d GenericDataSource) PublicTypeValues() (map[string]any, error) {
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return nil, err
 	}
-	return secrets, nil
+	return ds.PublicTypeValues(), nil
+}
+
+// SecretValues maps JSON Pointers of present secret type values to their values.
+func (d GenericDataSource) SecretValues() (map[string]any, error) {
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return nil, err
+	}
+	return ds.SecretValues(), nil
+}
+
+// UpdateTypeValues updates submitted fields while preserving omitted values and secrets.
+func (d *GenericDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return false, err
+	}
+	changed, err := ds.UpdateTypeValues(updates)
+	if err != nil {
+		return false, err
+	}
+	d.TypeValues = ds.TypeValues()
+	return changed, nil
 }
 
 func (d GenericDataSource) GetID() int64             { return d.ID }
@@ -108,32 +148,15 @@ func (d GenericDataSource) AsLocalDataSource() (LocalDataSource, error) {
 }
 
 func (d *GenericDataSource) Validate() error {
-	switch d.Type {
-	case DataSourceTypeLocal:
-		local, err := d.AsLocalDataSource()
-		if err != nil {
-			return err
-		}
-		err = local.Validate()
-		if err != nil {
-			return err
-		}
-		d.TypeValues = local.TypeValues()
-		return nil
-	case DataSourceTypeGit:
-		git, err := d.AsGitDataSource()
-		if err != nil {
-			return err
-		}
-		err = git.Validate()
-		if err != nil {
-			return err
-		}
-		d.TypeValues = git.TypeValues()
-		return nil
-	default:
-		return fmt.Errorf("invalid datasource type %q", d.Type)
+	ds, err := d.asSpecificDataSource()
+	if err != nil {
+		return err
 	}
+	if err := ds.Validate(); err != nil {
+		return err
+	}
+	d.TypeValues = ds.TypeValues()
+	return nil
 }
 
 func (d GenericDataSource) AsGitDataSource() (GitDataSource, error) {

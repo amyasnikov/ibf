@@ -9,11 +9,12 @@ type DataSourceType string
 const (
 	DataSourceTypeLocal DataSourceType = "local"
 	DataSourceTypeGit   DataSourceType = "git"
+	DataSourceTypeREST  DataSourceType = "rest"
 )
 
 func (t DataSourceType) IsValid() bool {
 	switch t {
-	case DataSourceTypeLocal, DataSourceTypeGit:
+	case DataSourceTypeLocal, DataSourceTypeGit, DataSourceTypeREST:
 		return true
 	default:
 		return false

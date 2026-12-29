@@ -28,7 +28,7 @@ func lockedDataSourceMeta(ds datasource.GenericDataSource) meta.WithMeta[datasou
 	return meta.NewMeta(ds, time.Time{}, time.Time{})
 }
 
-func TestGitSyncService_Sync_HappyPath(t *testing.T) {
+func TestDataSourceSyncService_Sync_HappyPath(t *testing.T) {
 	setTempWorkingDir(t)
 
 	writeFile(t, "keep.tf", []byte("keep"))
@@ -95,7 +95,7 @@ func TestGitSyncService_Sync_HappyPath(t *testing.T) {
 	}
 
 	logger := &fakeLogger{}
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, cloner, 2, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, cloner, 2, ".")
 
 	err := service.Sync(syncTestContext(), logger, 1)
 
@@ -116,9 +116,9 @@ func TestGitSyncService_Sync_HappyPath(t *testing.T) {
 	assert.Equal(t, 1, logger.infoCalls)
 }
 
-func TestGitSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
 	expected := errors.New("uow error")
-	service := &GitSyncService{
+	service := &DataSourceSyncService{
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			return expected
 		},
@@ -129,7 +129,7 @@ func TestGitSyncService_Sync_ReturnsWithUoWError(t *testing.T) {
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
+func TestDataSourceSyncService_Sync_RollbackOnError(t *testing.T) {
 	expected := errors.New("get by id error")
 	syncBeginCalls := 0
 	syncCommitCalls := 0
@@ -147,7 +147,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	}
 
 	callCount := 0
-	service := &GitSyncService{
+	service := &DataSourceSyncService{
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			callCount++
 			uow.beginFunc = func(ctx context.Context) error { syncBeginCalls++; return nil }
@@ -162,9 +162,10 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 			}
 			return uow.Commit(ctx)
 		},
-		tmpDir:    "tmp",
+		fetchers: map[datasource.DataSourceType]fileFetcher{
+			datasource.DataSourceTypeGit: gitFileFetcher{cloner: fakeGitCloner{}, tmpDir: "tmp"},
+		},
 		batchSize: 1,
-		cloner:    fakeGitCloner{},
 	}
 
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
@@ -176,7 +177,7 @@ func TestGitSyncService_Sync_RollbackOnError(t *testing.T) {
 	require.Equal(t, 1, callCount) // the worker middleware releases the lock
 }
 
-func TestGitSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
+func TestDataSourceSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
 	ds := datasource.GenericDataSource{
 		ID:   1,
 		Name: "local-one",
@@ -196,7 +197,7 @@ func TestGitSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
 			return nil
 		},
 	}
-	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, cloner, 1, "tmp")
+	service := newDataSourceSyncService(fakeDataFileRepo{}, dataSourceRepo, cloner, 1, "tmp")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	var validation interface{ ErrorKind() meta.ErrorKind }
@@ -204,7 +205,7 @@ func TestGitSyncService_Sync_RejectsLocalDataSource(t *testing.T) {
 	assert.Equal(t, meta.ErrorKindValidation, validation.ErrorKind())
 }
 
-func TestGitSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
 	expected := errors.New("get by id error")
 
 	dataSourceRepo := fakeDataSourceRepo{
@@ -213,13 +214,13 @@ func TestGitSyncService_Sync_ReturnsGetByIDError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
+	service := newDataSourceSyncService(fakeDataFileRepo{}, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ReturnsCloneError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsCloneError(t *testing.T) {
 	expected := errors.New("clone error")
 	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
 	dsMeta := lockedDataSourceMeta(ds)
@@ -236,13 +237,15 @@ func TestGitSyncService_Sync_ReturnsCloneError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(fakeDataFileRepo{}, dataSourceRepo, cloner, 1, "tmp")
+	service := newDataSourceSyncService(fakeDataFileRepo{}, dataSourceRepo, cloner, 1, "tmp")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ReturnsGetBriefError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsGetBriefError(t *testing.T) {
+	setTempWorkingDir(t)
+	mkDir(t, "tmp/repo")
 	expected := errors.New("get brief error")
 	ds := gitGenericDataSource(1, "repo", []string{"*.tf"})
 	dsMeta := lockedDataSourceMeta(ds)
@@ -259,13 +262,13 @@ func TestGitSyncService_Sync_ReturnsGetBriefError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, "tmp")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ReturnsBulkCreateError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsBulkCreateError(t *testing.T) {
 	setTempWorkingDir(t)
 
 	writeFile(t, "new.tf", []byte("new"))
@@ -288,13 +291,13 @@ func TestGitSyncService_Sync_ReturnsBulkCreateError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ReturnsBulkUpdateError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsBulkUpdateError(t *testing.T) {
 	setTempWorkingDir(t)
 
 	writeFile(t, "change.tf", []byte("new"))
@@ -325,13 +328,13 @@ func TestGitSyncService_Sync_ReturnsBulkUpdateError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
+func TestDataSourceSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 	setTempWorkingDir(t)
 
 	ds := gitGenericDataSource(1, "", []string{"*.tf"})
@@ -361,13 +364,13 @@ func TestGitSyncService_Sync_ReturnsBulkDeleteError(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 1, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	assert.ErrorIs(t, err, expected)
 }
 
-func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
+func TestDataSourceSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -410,7 +413,7 @@ func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
@@ -430,7 +433,7 @@ func TestGitSyncService_Sync_UpdateReadsNewContent(t *testing.T) {
 	assert.NotEmpty(t, b.Checksum)
 }
 
-func TestGitSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
+func TestDataSourceSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -477,7 +480,7 @@ func TestGitSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 2, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 2, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
@@ -485,7 +488,7 @@ func TestGitSyncService_Sync_UpdateBatchingWithLeftover(t *testing.T) {
 	assert.Equal(t, []int{2, 1}, updateBatchSizes)
 }
 
-func TestGitSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
+func TestDataSourceSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -528,7 +531,7 @@ func TestGitSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
@@ -537,7 +540,7 @@ func TestGitSyncService_Sync_SkipsUnchangedFiles(t *testing.T) {
 	assert.Equal(t, int64(1), updated[0].ID)
 }
 
-func TestGitSyncService_Sync_DeletesFilesNotOnDisk(t *testing.T) {
+func TestDataSourceSyncService_Sync_DeletesFilesNotOnDisk(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -580,14 +583,14 @@ func TestGitSyncService_Sync_DeletesFilesNotOnDisk(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []int64{2, 3}, deleted)
 }
 
-func TestGitSyncService_Sync_DeletesExcludedExistingFiles(t *testing.T) {
+func TestDataSourceSyncService_Sync_DeletesExcludedExistingFiles(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -632,14 +635,14 @@ func TestGitSyncService_Sync_DeletesExcludedExistingFiles(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []int64{2, 3}, deleted)
 }
 
-func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
+func TestDataSourceSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 	setTempWorkingDir(t)
 	mkDir(t, "repo")
 
@@ -684,7 +687,7 @@ func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 		},
 	}
 
-	service := newGitSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
+	service := newDataSourceSyncService(dataFileRepo, dataSourceRepo, fakeGitCloner{}, 10, ".")
 	err := service.Sync(syncTestContext(), &fakeLogger{}, 1)
 
 	require.NoError(t, err)
@@ -692,24 +695,73 @@ func TestGitSyncService_Sync_NoDeletesWhenAllFilesMatch(t *testing.T) {
 	assert.Empty(t, deleted)
 }
 
-func newGitSyncService(
+func TestDataSourceSyncServiceUpdateDBLoadsOnlyCreatedAndUpdatedFiles(t *testing.T) {
+	existing := []datasource.DataFile{
+		dataFileWithChecksum(1, "same.tf", []byte("same")),
+		dataFileWithChecksum(2, "change.tf", []byte("old")),
+		dataFileWithChecksum(3, "gone.tf", []byte("gone")),
+	}
+	loaded := []string{}
+	remoteFile := func(file datasource.DataFile) fetchedFile {
+		return fetchedFile{
+			path:     file.Path,
+			checksum: file.Checksum,
+			load: func(context.Context) (datasource.DataFile, error) {
+				loaded = append(loaded, file.Path)
+				return file, nil
+			},
+		}
+	}
+	fetched := []fetchedFile{
+		remoteFile(dataFileWithChecksum(0, "same.tf", []byte("same"))),
+		remoteFile(dataFileWithChecksum(0, "change.tf", []byte("new"))),
+		remoteFile(dataFileWithChecksum(0, "new.tf", []byte("new"))),
+	}
+	created, updated, deleted := reconcileFiles(existing, fetched)
+	var createdFiles, updatedFiles []datasource.DataFile
+	repo := fakeDataFileRepo{
+		bulkCreateFunc: func(_ context.Context, _ int64, files []datasource.DataFile) error {
+			createdFiles = append(createdFiles, files...)
+			return nil
+		},
+		bulkUpdateFunc: func(_ context.Context, files []datasource.DataFile) error {
+			updatedFiles = append(updatedFiles, files...)
+			return nil
+		},
+		bulkDeleteFunc: func(_ context.Context, ids []int64) error {
+			assert.Equal(t, []int64{3}, ids)
+			return nil
+		},
+	}
+	service := DataSourceSyncService{batchSize: 2}
+
+	require.NoError(t, service.updateDB(context.Background(), 1, created, updated, deleted, repo))
+	assert.Equal(t, []string{"new.tf", "change.tf"}, loaded)
+	require.Len(t, createdFiles, 1)
+	assert.Zero(t, createdFiles[0].ID)
+	require.Len(t, updatedFiles, 1)
+	assert.Equal(t, int64(2), updatedFiles[0].ID)
+}
+
+func newDataSourceSyncService(
 	dataFileRepo repository.DataFileRepository,
 	dataSourceRepo repository.DataSourceRepository,
 	cloner gitCloner,
 	batchSize int,
 	tmpDir string,
-) *GitSyncService {
+) *DataSourceSyncService {
 	uow := fakeDataFileUoW{
 		dataFileRepo:   dataFileRepo,
 		dataSourceRepo: dataSourceRepo,
 	}
-	return &GitSyncService{
+	return &DataSourceSyncService{
 		withUoWTX: func(ctx context.Context, fn func(DataFileUoW) error) error {
 			return fn(uow)
 		},
-		tmpDir:    tmpDir,
+		fetchers: map[datasource.DataSourceType]fileFetcher{
+			datasource.DataSourceTypeGit: gitFileFetcher{cloner: cloner, tmpDir: tmpDir},
+		},
 		batchSize: batchSize,
-		cloner:    cloner,
 	}
 }
 

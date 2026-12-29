@@ -4,6 +4,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -109,6 +110,49 @@ func (s *DataSourceRepositorySuite) TestCreate() {
 		s.False(created.CreatedAt.IsZero())
 		s.False(created.UpdatedAt.IsZero())
 		s.Equal("ds-one", created.Obj.Name)
+	})
+}
+
+func (s *DataSourceRepositorySuite) TestRESTJSONBRoundTrip() {
+	ctx := context.Background()
+	s.withRepo(ctx, func(repo repository.DataSourceRepository) {
+		source := datasource.GenericDataSource{
+			Name: "netbox",
+			Type: datasource.DataSourceTypeREST,
+			TypeValues: map[string]any{
+				"base_url": "https://netbox.example.com",
+				"headers": []any{
+					map[string]any{"name": "Authorization", "value": "Token secret", "secret": true},
+					map[string]any{"name": "X-Public", "value": "visible"},
+				},
+				"endpoints": []any{map[string]any{
+					"path": "/api/dcim/devices/?limit=100",
+					"file": "netbox/devices.json",
+					"jq":   ".results",
+					"pagination": map[string]any{
+						"query_param": "offset", "start_from": json.Number("0"), "increment_by": json.Number("100"),
+					},
+				}},
+			},
+		}
+		s.Require().NoError(source.Validate())
+		created, err := repo.Create(ctx, s.teamID, source)
+		s.Require().NoError(err)
+
+		stored, err := repo.GetByID(ctx, created.Obj.ID)
+		s.Require().NoError(err)
+		rest, err := stored.Obj.AsRESTDataSource()
+		s.Require().NoError(err)
+		s.Equal("https://netbox.example.com", rest.BaseURL)
+		s.Equal([]datasource.RESTHeader{
+			{Name: "Authorization", Value: "Token secret", Secret: true},
+			{Name: "X-Public", Value: "visible"},
+		}, rest.Headers)
+		s.Require().Len(rest.Endpoints, 1)
+		s.Equal(".results", rest.Endpoints[0].JQ)
+		s.Equal(datasource.RESTPagination{
+			QueryParam: "offset", StartFrom: 0, IncrementBy: 100,
+		}, *rest.Endpoints[0].Pagination)
 	})
 }
 

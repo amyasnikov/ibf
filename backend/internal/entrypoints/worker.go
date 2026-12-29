@@ -95,7 +95,7 @@ func (c WorkerConfig) buildSyncWorker(pool *pgxpool.Pool) *worker.SyncWorker {
 	withUoW := db.WithPgUoW(pool, true, func(conn *pgxpool.Conn) data.DataFileUoW {
 		return db.NewPgUoW(conn)
 	})
-	svc := data.NewGitSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
+	svc := data.NewDataSourceSyncService(withUoW, c.SyncConfig.TmpDir, c.SyncConfig.FileBatchSize)
 	return worker.NewSyncWorker(svc)
 }
 

@@ -1,10 +1,13 @@
 package datasource
 
 import (
+	"maps"
+	"reflect"
 	"regexp"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/go-viper/mapstructure/v2"
 
 	"github.com/amyasnikov/ibf/internal/domain/meta"
 )
@@ -20,6 +23,30 @@ type LocalDataSource struct {
 
 func (d LocalDataSource) TypeValues() map[string]any {
 	return map[string]any{}
+}
+
+func (*LocalDataSource) UpdateTypeValues(map[string]any) (bool, error) {
+	return false, nil
+}
+
+// PublicTypeValues renders type values without secrets. Local data sources have no type values.
+func (d LocalDataSource) PublicTypeValues() map[string]any {
+	return map[string]any{}
+}
+
+// SecretValues maps JSON Pointers of secret type values to their values. Local data sources have no secrets.
+func (d LocalDataSource) SecretValues() map[string]any {
+	return map[string]any{}
+}
+
+func mergeTypeValues(current, updates map[string]any) map[string]any {
+	merged := maps.Clone(current)
+	for key, value := range updates {
+		if _, exists := current[key]; exists {
+			merged[key] = value
+		}
+	}
+	return merged
 }
 
 func (d LocalDataSource) validateName() error {
@@ -48,11 +75,11 @@ func (d *LocalDataSource) Validate() error {
 
 type GitDataSource struct {
 	LocalDataSource
-	URL             string
-	Branch          string
-	Username        string
-	Password        string
-	IncludePatterns []string
+	URL             string   `json:"url"`
+	Branch          string   `json:"branch"`
+	Username        string   `json:"username"`
+	Password        string   `json:"password"`
+	IncludePatterns []string `json:"include_patterns"`
 }
 
 func (d *GitDataSource) TypeValues() map[string]any {
@@ -63,6 +90,45 @@ func (d *GitDataSource) TypeValues() map[string]any {
 		"password":         d.Password,
 		"include_patterns": d.IncludePatterns,
 	}
+}
+
+func (d *GitDataSource) UpdateTypeValues(updates map[string]any) (bool, error) {
+	current := d.TypeValues()
+	values := mergeTypeValues(current, updates)
+	updated := GitDataSource{LocalDataSource: d.LocalDataSource}
+	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		TagName:   "json",
+		Result:    &updated,
+		MatchName: func(mapKey, fieldName string) bool { return mapKey == fieldName },
+	})
+	if err != nil {
+		return false, err
+	}
+	if err := decoder.Decode(values); err != nil {
+		return false, dataSourceDecodeError(err)
+	}
+	_, secretSubmitted := updates["password"]
+	if !secretSubmitted && reflect.DeepEqual(current, updated.TypeValues()) {
+		return false, nil
+	}
+	*d = updated
+	return true, nil
+}
+
+// PublicTypeValues renders type values without the password.
+func (d *GitDataSource) PublicTypeValues() map[string]any {
+	typeValues := d.TypeValues()
+	delete(typeValues, "password")
+	return typeValues
+}
+
+// SecretValues maps the JSON Pointer of the password to its value.
+func (d *GitDataSource) SecretValues() map[string]any {
+	secrets := map[string]any{}
+	if d.Password != "" {
+		secrets["/type_values/password"] = d.Password
+	}
+	return secrets
 }
 
 func (d *GitDataSource) validateURL() error {

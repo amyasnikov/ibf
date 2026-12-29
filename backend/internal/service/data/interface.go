@@ -39,8 +39,7 @@ type infraOwnerAuthorizer interface {
 	) error
 }
 
-// DataFileUoW is the unit of work for data file operations.
-// It also serves as the UoW for git sync operations (merged from the former dataservice.UoW).
+// DataFileUoW is the unit of work for data file operations and data source synchronization.
 type DataFileUoW interface {
 	service.BaseUoW
 	DataFileRepo() repository.DataFileRepository
@@ -54,4 +53,12 @@ type withDataFileUoW func(context.Context, func(DataFileUoW) error) error
 
 type gitCloner interface {
 	CloneTo(ctx context.Context, ds *datasource.GitDataSource, dir string) error
+}
+
+type restFetcher interface {
+	Fetch(ctx context.Context, ds *datasource.RESTDataSource) ([]datasource.DataFile, error)
+}
+
+type fileFetcher interface {
+	Fetch(ctx context.Context, ds datasource.GenericDataSource) ([]fetchedFile, error)
 }

@@ -78,7 +78,11 @@ func (s *DataSourceService) GetByID(ctx context.Context, caller user.User, id in
 		if err := s.authorizer.RequireAnyConsumer(ctx, uow.PermissionRepo(), caller, item.Obj); err != nil {
 			return err
 		}
-		res = mapDataSource(item)
+		mapped, err := mapDataSource(item)
+		if err != nil {
+			return err
+		}
+		res = mapped
 		return nil
 	})
 	return res, e
@@ -148,12 +152,9 @@ func (s *DataSourceService) Update(
 			changes = append(changes, repository.DataSourceFieldName)
 		}
 		if ds.Obj.Type != datasource.DataSourceTypeLocal {
-			typeValuesChanged := false
-			for k, v := range request.TypeValues {
-				if _, ok := ds.Obj.TypeValues[k]; ok {
-					ds.Obj.TypeValues[k] = v
-					typeValuesChanged = true
-				}
+			typeValuesChanged, err := ds.Obj.UpdateTypeValues(request.TypeValues)
+			if err != nil {
+				return err
 			}
 			if typeValuesChanged {
 				changes = append(changes, repository.DataSourceFieldTypeValues)
@@ -273,11 +274,13 @@ func (s *DataSourceService) ScheduleSync(ctx context.Context, caller user.User, 
 	return res, e
 }
 
-func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) DataSource {
-	typeValues := maps.Clone(item.Obj.TypeValues)
-	delete(typeValues, "password")
+func mapDataSource(item meta.WithMeta[datasource.GenericDataSource]) (DataSource, error) {
+	typeValues, err := item.Obj.PublicTypeValues()
+	if err != nil {
+		return DataSource{}, err
+	}
 	return DataSource{
 		DataSourceBrief: mapDataSourceBrief(item),
 		TypeValues:      typeValues,
-	}
+	}, nil
 }
