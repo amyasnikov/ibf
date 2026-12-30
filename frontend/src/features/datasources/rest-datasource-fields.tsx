@@ -86,7 +86,7 @@ export function RESTDataSourceFields({
             onChange={(event) =>
               onChange({ ...value, baseUrl: event.target.value })
             }
-            placeholder="https://netbox.example.com"
+            placeholder="https://source-of-truth.example.com"
             required
             type="url"
             value={value.baseUrl}
@@ -444,7 +444,7 @@ export function RESTDataSourceFields({
                             file: event.target.value,
                           })
                         }
-                        placeholder="netbox/devices.json"
+                        placeholder="devices.json"
                         required
                         value={endpoint.file}
                       />

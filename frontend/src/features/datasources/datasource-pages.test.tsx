@@ -301,7 +301,7 @@ it('creates a REST source on the inline create page without a modal', async () =
     '/devices?limit=100',
   );
   change(
-    document.querySelector('input[placeholder="netbox/devices.json"]'),
+    document.querySelector('input[placeholder="devices.json"]'),
     'devices.json',
   );
   change(document.querySelector('input[placeholder=".results"]'), '.results');

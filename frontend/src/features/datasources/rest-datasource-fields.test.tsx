@@ -101,7 +101,7 @@ it('adds and removes headers and endpoints and preserves values across secret to
     '/devices',
   );
   change(
-    container.querySelector('input[placeholder="netbox/devices.json"]'),
+    container.querySelector('input[placeholder="devices.json"]'),
     'devices.json',
   );
   const paginationToggle = [...container.querySelectorAll('label')]
