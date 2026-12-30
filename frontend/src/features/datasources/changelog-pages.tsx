@@ -72,7 +72,11 @@ export function DataSourceChangelogPage() {
         metadata={<DataSourceMetadata source={source.data} />}
         title={name}
       />
-      <DataSourceTabs canRead={canManage} dataSourceId={dataSourceId} />
+      <DataSourceTabs
+        canRead={canManage}
+        dataSourceId={dataSourceId}
+        type={source.data.type}
+      />
       <PageContent>
         <ChangelogPanel
           backLabel={`${name} changelog`}
@@ -124,7 +128,7 @@ export function DataFileChangelogPage() {
   }
   const title = file.data.path ?? `File #${fileId}`;
   const teamId = source.data?.team?.id;
-  // Git files change only through syncs, which are recorded on the data source.
+  // Synchronized files change only through syncs, which are recorded on the data source.
   const local = source.data?.type === 'local';
 
   return (
@@ -158,8 +162,8 @@ export function DataFileChangelogPage() {
           />
         ) : source.data && !local ? (
           <p role="alert">
-            Git files have no changelog. Their changes are recorded as syncs in
-            the data source changelog.
+            Synchronized files have no changelog. Their changes are recorded as
+            syncs in the data source changelog.
           </p>
         ) : (
           <ChangelogPanel

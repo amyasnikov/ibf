@@ -15,8 +15,10 @@ import {
   DataFileChangelogPage,
   DataFilePage,
   DataSourceChangelogPage,
+  DataSourceCreatePage,
   DataSourceFilesPage,
   DataSourceListPage,
+  DataSourceSettingsPage,
 } from '../features/datasources';
 import {
   BlockTemplateBlocksPage,
@@ -138,9 +140,18 @@ export const router = createBrowserRouter([
         element: <ProviderChangelogPage />,
       },
       { path: 'datasources', element: <DataSourceListPage /> },
+      { path: 'datasources/new', element: <DataSourceCreatePage /> },
+      {
+        path: 'datasources/:dataSourceId',
+        element: <Navigate replace to="files" />,
+      },
       {
         path: 'datasources/:dataSourceId/files',
         element: <DataSourceFilesPage />,
+      },
+      {
+        path: 'datasources/:dataSourceId/settings',
+        element: <DataSourceSettingsPage />,
       },
       {
         path: 'datasources/:dataSourceId/changelog',

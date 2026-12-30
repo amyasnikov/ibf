@@ -11,7 +11,11 @@ import { PageHeader } from '../../components/page-header';
 import { CodeEditor } from '../../components/structured-editor';
 import { dataSourceKeys, getDataSource, getFile, updateFile } from './api';
 import { useDataSourceAccess } from './hooks';
-import { DATA_SOURCE_OWNER_ONLY_TOOLTIP, dataSourceRoleTone } from './model';
+import {
+  DATA_SOURCE_OWNER_ONLY_TOOLTIP,
+  dataSourceRoleTone,
+  dataSourceTypeLabel,
+} from './model';
 import { DataFileTabs } from './shared';
 
 function fileIdFrom(value: string | undefined): number {
@@ -45,7 +49,7 @@ export function DataFilePage() {
     ? undefined
     : consumerReadOnly
       ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-      : 'Git files change through sync.';
+      : 'Synchronized files change through source sync.';
   const mutation = useMutation({
     mutationFn: () => updateFile(fileId, { path, data }),
     onSuccess: async () => {
@@ -133,7 +137,7 @@ export function DataFilePage() {
               ? 'View the path and contents of this local file. Only the owning team can edit it.'
               : local
                 ? 'Edit the path and text contents stored in this local source.'
-                : 'This Git-backed file is read-only and changes through source sync.'
+                : `This ${dataSourceTypeLabel(source.data?.type)}-backed file is read-only and changes through source sync.`
           }
           metadata={
             file.data ? (

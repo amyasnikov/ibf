@@ -101,6 +101,31 @@ it('lists data source entries through the owner team route narrowed to the conte
   expect(activeTab()).toBe('Changelog');
 });
 
+it.each([
+  ['local', ['Files', 'Changelog']],
+  ['git', ['Files', 'Settings', 'Changelog']],
+  ['rest', ['Files', 'Settings', 'Changelog']],
+])(
+  'renders the expected data source tabs for a %s source',
+  async (type, expected) => {
+    sourceType = type;
+    await render('/datasources/7/changelog');
+    await vi.waitFor(() =>
+      expect(
+        container.querySelectorAll('nav[aria-label="Data source sections"] > *')
+          .length,
+      ).toBe(expected.length),
+    );
+    expect(
+      Array.from(
+        container.querySelectorAll(
+          'nav[aria-label="Data source sections"] > *',
+        ),
+      ).map((item) => item.textContent),
+    ).toEqual(expected);
+  },
+);
+
 it('lists data file entries through the owner team route narrowed to the object', async () => {
   await render('/files/5/changelog');
   await vi.waitFor(() =>
@@ -135,17 +160,22 @@ it.each(['/datasources/7/changelog', '/files/5/changelog'])(
   },
 );
 
-it('shows no data file changelog for Git sources', async () => {
-  sourceType = 'git';
-  await render('/files/5/changelog');
-  await vi.waitFor(() =>
-    expect(container.textContent).toContain('Git files have no changelog.'),
-  );
-  expect(
-    container.querySelector('nav[aria-label="Data file sections"]'),
-  ).toBeNull();
-  expect(fetchMock).not.toHaveBeenCalledWith(
-    expect.stringContaining('/auditentries'),
-    expect.anything(),
-  );
-});
+it.each(['git', 'rest'])(
+  'shows no data file changelog for %s sources',
+  async (type) => {
+    sourceType = type;
+    await render('/files/5/changelog');
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain(
+        'Synchronized files have no changelog.',
+      ),
+    );
+    expect(
+      container.querySelector('nav[aria-label="Data file sections"]'),
+    ).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/auditentries'),
+      expect.anything(),
+    );
+  },
+);
