@@ -856,8 +856,14 @@ API:
 UI:
 
 - Path field.
-- Text editor with monospace font and line numbers.
-- JavaScript syntax highlighting when opened as validator code.
+- For files the user cannot edit (REST and Git files, and local files for non-editors):
+  - When contents parse as a JSON object or array (detected from content, independent of file name or source type),
+    show a formatted viewer with a `JSON` / `YAML` toggle, `JSON` selected by default, 2-space indented JSON,
+    syntax highlighting, line numbers, and code folding. YAML is converted only when first selected.
+  - Otherwise show the existing read-only text editor; JavaScript syntax highlighting when opened as validator code
+    (`?language=javascript` or `.js` path takes precedence over JSON formatting).
+  - Viewing never changes the stored file contents.
+- For editable local files, keep the text editor for path and contents editing unchanged.
 - Save writes `path` and/or `data`.
 
 Keep the editor simple. No full IDE behavior in MVP.

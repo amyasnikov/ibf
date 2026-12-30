@@ -141,8 +141,14 @@ test('REST data source create, sync, edit, and validation', async ({
     ).toBeDisabled();
 
     await devicesLink.click();
-    await expect(page.locator('.cm-content')).toContainText('"id":1');
-    await expect(page.locator('.cm-content')).toContainText('"id":2');
+    await expect(page.locator('.cm-content')).toContainText('"id": 1');
+    await expect(page.locator('.cm-content')).toContainText('"id": 2');
+    await expect(page.getByRole('button', { name: /^json$/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByRole('button', { name: /^yaml$/i }).click();
+    await expect(page.locator('.cm-content')).toContainText('id: 1');
     await expect(
       page.getByRole('button', { name: 'Save', exact: true }),
     ).toBeDisabled();

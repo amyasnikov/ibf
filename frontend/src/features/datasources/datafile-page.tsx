@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save, Trash2 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -17,6 +17,8 @@ import {
   dataSourceTypeLabel,
 } from './model';
 import { DataFileTabs } from './shared';
+import { parseJsonViewData } from './json-file-view';
+import { JsonFileViewer } from './json-file-viewer';
 
 function fileIdFrom(value: string | undefined): number {
   const parsed = Number(value);
@@ -78,6 +80,17 @@ export function DataFilePage() {
   }
 
   const local = source.data?.type === 'local';
+  const javascriptMode =
+    search.get('language') === 'javascript' || path.endsWith('.js');
+  const fileData = file.data?.data ?? '';
+  const sourceType = source.data?.type;
+  const jsonViewData = useMemo(
+    () =>
+      sourceType !== undefined && !canEditFiles && !javascriptMode
+        ? parseJsonViewData(fileData)
+        : undefined,
+    [canEditFiles, fileData, javascriptMode, sourceType],
+  );
 
   if (!fileId) {
     return (
@@ -86,9 +99,6 @@ export function DataFilePage() {
       </PageContent>
     );
   }
-
-  const javascriptMode =
-    search.get('language') === 'javascript' || path.endsWith('.js');
 
   return (
     <>
@@ -188,16 +198,24 @@ export function DataFilePage() {
                     value={path}
                   />
                 </label>
-                <CodeEditor
-                  disabled={!canEditFiles || mutation.isPending}
-                  javascriptMode={javascriptMode}
-                  label="File contents"
-                  onChange={(value) => {
-                    setData(value);
-                    setDirty(true);
-                  }}
-                  value={data}
-                />
+                {jsonViewData !== undefined ? (
+                  <JsonFileViewer
+                    key={fileId}
+                    label="File contents"
+                    value={jsonViewData}
+                  />
+                ) : (
+                  <CodeEditor
+                    disabled={!canEditFiles || mutation.isPending}
+                    javascriptMode={javascriptMode}
+                    label="File contents"
+                    onChange={(value) => {
+                      setData(value);
+                      setDirty(true);
+                    }}
+                    value={data}
+                  />
+                )}
               </div>
             </Panel>
           ) : null}
