@@ -13,17 +13,12 @@ import { DataSourceFormFields } from './datasource-form-fields';
 import { useDataSourceAccess } from './hooks';
 import {
   DATA_SOURCE_OWNER_ONLY_TOOLTIP,
-  buildDataSourceTypeValues,
+  buildDataSourceUpdate,
   dataSourceRoleTone,
-  dataSourceTypeValuesEqual,
+  positiveInt,
 } from './model';
 import { restDataSourceDraft, type RESTDataSourceDraft } from './rest';
 import { DataSourceMetadata, DataSourceTabs } from './shared';
-
-function routeId(value: string | undefined): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
-}
 
 function DataSourceSettingsForm({
   editing,
@@ -49,26 +44,13 @@ function DataSourceSettingsForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isPending) return;
-    const data = new FormData(event.currentTarget);
-    const name = String(data.get('name') ?? '').trim();
-    const payload: DataSourceUpdate = {};
-    if (name !== (source.name ?? '')) payload.name = name;
-    if (source.type !== 'local') {
-      const typeValues = buildDataSourceTypeValues(
-        source.type ?? '',
-        data,
-        restDraft,
-        true,
-      );
-      if (!dataSourceTypeValuesEqual(source, typeValues)) {
-        payload.type_values = typeValues;
-      }
-    }
-    if (Object.keys(payload).length === 0) {
-      onCancel();
-      return;
-    }
-    onSave(payload);
+    const payload = buildDataSourceUpdate(
+      source,
+      new FormData(event.currentTarget),
+      restDraft,
+    );
+    if (payload) onSave(payload);
+    else onCancel();
   }
 
   return (
@@ -117,7 +99,7 @@ function DataSourceSettingsForm({
 }
 
 export function DataSourceSettingsPage() {
-  const dataSourceId = routeId(useParams().dataSourceId);
+  const dataSourceId = positiveInt(useParams().dataSourceId, 0);
   const location = useLocation();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(() =>

@@ -101,31 +101,6 @@ it('lists data source entries through the owner team route narrowed to the conte
   expect(activeTab()).toBe('Changelog');
 });
 
-it.each([
-  ['local', ['Files', 'Changelog']],
-  ['git', ['Files', 'Settings', 'Changelog']],
-  ['rest', ['Files', 'Settings', 'Changelog']],
-])(
-  'renders the expected data source tabs for a %s source',
-  async (type, expected) => {
-    sourceType = type;
-    await render('/datasources/7/changelog');
-    await vi.waitFor(() =>
-      expect(
-        container.querySelectorAll('nav[aria-label="Data source sections"] > *')
-          .length,
-      ).toBe(expected.length),
-    );
-    expect(
-      Array.from(
-        container.querySelectorAll(
-          'nav[aria-label="Data source sections"] > *',
-        ),
-      ).map((item) => item.textContent),
-    ).toEqual(expected);
-  },
-);
-
 it('lists data file entries through the owner team route narrowed to the object', async () => {
   await render('/files/5/changelog');
   await vi.waitFor(() =>

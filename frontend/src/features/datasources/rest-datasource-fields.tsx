@@ -1,35 +1,14 @@
 import { useId } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
-import { getApiFieldError } from '../../api/client';
-import { FormFieldError } from '../../components/form-errors';
-import { RequiredMark } from '../../components/required-mark';
 import { SecretInput } from '../../components/secret-input';
+import { FieldError, fieldErrorProps, TextField } from './field';
 import type {
   RESTEndpointDraft,
   RESTHeaderDraft,
+  RESTPaginationDraft,
   RESTDataSourceDraft,
 } from './rest';
-
-function message(error: unknown, field: string) {
-  return getApiFieldError(error, field);
-}
-
-function FieldError({
-  error,
-  field,
-  id,
-}: {
-  error: unknown;
-  field: string;
-  id: string;
-}) {
-  return <FormFieldError id={`${id}-error`} message={message(error, field)} />;
-}
-
-function describedBy(error: unknown, field: string, id: string) {
-  return message(error, field) ? `${id}-error` : undefined;
-}
 
 export function RESTDataSourceFields({
   disabled = false,
@@ -43,8 +22,6 @@ export function RESTDataSourceFields({
   value: RESTDataSourceDraft;
 }) {
   const idPrefix = useId();
-  const baseUrlId = `${idPrefix}-base-url`;
-  const maxParallelId = `${idPrefix}-max-parallel`;
 
   function patchHeader(id: number, patch: Partial<RESTHeaderDraft>) {
     onChange({
@@ -64,69 +41,63 @@ export function RESTDataSourceFields({
     });
   }
 
+  function addHeader() {
+    onChange({
+      ...value,
+      headers: [
+        ...value.headers,
+        {
+          id: value.nextRowId,
+          name: '',
+          value: '',
+          secret: false,
+          storedSecret: false,
+        },
+      ],
+      nextRowId: value.nextRowId + 1,
+    });
+  }
+
+  function addEndpoint() {
+    onChange({
+      ...value,
+      endpoints: [
+        ...value.endpoints,
+        { id: value.nextRowId, path: '', file: '', jq: '' },
+      ],
+      nextRowId: value.nextRowId + 1,
+    });
+  }
+
   return (
     <div className="space-y-6">
       <fieldset className="grid gap-4 rounded-md border border-slate-200 p-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
         <legend className="px-1 text-sm font-semibold">REST connection</legend>
-        <label className="sm:col-span-1" htmlFor={baseUrlId}>
-          <span className="icn-label">
-            Base URL
-            <RequiredMark />
-          </span>
-          <input
-            aria-describedby={describedBy(
-              error,
-              'type_values.base_url',
-              baseUrlId,
-            )}
-            aria-invalid={Boolean(message(error, 'type_values.base_url'))}
-            className="icn-input"
-            disabled={disabled}
-            id={baseUrlId}
-            onChange={(event) =>
-              onChange({ ...value, baseUrl: event.target.value })
-            }
-            placeholder="https://source-of-truth.example.com"
-            required
-            type="url"
-            value={value.baseUrl}
-          />
-          <FieldError
-            error={error}
-            field="type_values.base_url"
-            id={baseUrlId}
-          />
-        </label>
-        <label htmlFor={maxParallelId}>
-          <span className="icn-label">
-            Parallel requests
-            <RequiredMark />
-          </span>
-          <input
-            aria-describedby={describedBy(
-              error,
-              'type_values.max_parallel',
-              maxParallelId,
-            )}
-            aria-invalid={Boolean(message(error, 'type_values.max_parallel'))}
-            className="icn-input"
-            disabled={disabled}
-            id={maxParallelId}
-            min={1}
-            onChange={(event) =>
-              onChange({ ...value, maxParallel: event.target.value })
-            }
-            required
-            step={1}
-            type="number"
-            value={value.maxParallel}
-          />
-          <FieldError
-            error={error}
-            field="type_values.max_parallel"
-            id={maxParallelId}
-          />
-        </label>
+        <TextField
+          disabled={disabled}
+          error={error}
+          field="type_values.base_url"
+          id={`${idPrefix}-base-url`}
+          label="Base URL"
+          onChange={(baseUrl) => onChange({ ...value, baseUrl })}
+          placeholder="https://source-of-truth.example.com"
+          required
+          type="url"
+          value={value.baseUrl}
+        />
+        <TextField
+          disabled={disabled}
+          error={error}
+          field="type_values.max_parallel"
+          id={`${idPrefix}-max-parallel`}
+          label="Parallel requests"
+          min={1}
+          onChange={(maxParallel) => onChange({ ...value, maxParallel })}
+          required
+          step={1}
+          type="number"
+          value={value.maxParallel}
+        />
         <div className="sm:col-span-2">
           <FieldError
             error={error}
@@ -152,22 +123,7 @@ export function RESTDataSourceFields({
           {disabled ? null : (
             <button
               className="icn-button-secondary shrink-0"
-              onClick={() =>
-                onChange({
-                  ...value,
-                  headers: [
-                    ...value.headers,
-                    {
-                      id: value.nextRowId,
-                      name: '',
-                      value: '',
-                      secret: false,
-                      storedSecret: false,
-                    },
-                  ],
-                  nextRowId: value.nextRowId + 1,
-                })
-              }
+              onClick={addHeader}
               type="button"
             >
               <Plus aria-hidden="true" className="size-4" />
@@ -196,44 +152,27 @@ export function RESTDataSourceFields({
                   key={header.id}
                 >
                   <legend className="sr-only">Header {index + 1}</legend>
-                  <label htmlFor={`${rowId}-name`}>
-                    <span className="icn-label">
-                      Name
-                      <RequiredMark />
-                    </span>
-                    <input
-                      aria-describedby={describedBy(
-                        error,
-                        nameField,
-                        `${rowId}-name`,
-                      )}
-                      aria-invalid={Boolean(message(error, nameField))}
-                      className="icn-input font-mono"
-                      disabled={disabled}
-                      id={`${rowId}-name`}
-                      onChange={(event) =>
-                        patchHeader(header.id, { name: event.target.value })
-                      }
-                      placeholder="Authorization"
-                      required
-                      value={header.name}
-                    />
-                    <FieldError
-                      error={error}
-                      field={nameField}
-                      id={`${rowId}-name`}
-                    />
-                  </label>
+                  <TextField
+                    disabled={disabled}
+                    error={error}
+                    field={nameField}
+                    id={`${rowId}-name`}
+                    label="Name"
+                    mono
+                    onChange={(name) => patchHeader(header.id, { name })}
+                    placeholder="Authorization"
+                    required
+                    value={header.name}
+                  />
                   <label htmlFor={`${rowId}-value`}>
                     <span className="icn-label">Value</span>
                     {header.secret ? (
                       <SecretInput
-                        aria-describedby={describedBy(
+                        {...fieldErrorProps(
                           error,
                           valueField,
                           `${rowId}-value`,
                         )}
-                        aria-invalid={Boolean(message(error, valueField))}
                         autoComplete="new-password"
                         disabled={disabled}
                         id={`${rowId}-value`}
@@ -252,12 +191,11 @@ export function RESTDataSourceFields({
                       />
                     ) : (
                       <input
-                        aria-describedby={describedBy(
+                        {...fieldErrorProps(
                           error,
                           valueField,
                           `${rowId}-value`,
                         )}
-                        aria-invalid={Boolean(message(error, valueField))}
                         className="icn-input font-mono"
                         disabled={disabled}
                         id={`${rowId}-value`}
@@ -329,21 +267,7 @@ export function RESTDataSourceFields({
           {disabled ? null : (
             <button
               className="icn-button-secondary shrink-0"
-              onClick={() =>
-                onChange({
-                  ...value,
-                  endpoints: [
-                    ...value.endpoints,
-                    {
-                      id: value.nextRowId,
-                      path: '',
-                      file: '',
-                      jq: '',
-                    },
-                  ],
-                  nextRowId: value.nextRowId + 1,
-                })
-              }
+              onClick={addEndpoint}
               type="button"
             >
               <Plus aria-hidden="true" className="size-4" />
@@ -365,6 +289,7 @@ export function RESTDataSourceFields({
             {value.endpoints.map((endpoint, index) => {
               const cardId = `${idPrefix}-endpoint-${endpoint.id}`;
               const prefix = `type_values.endpoints[${index}]`;
+              const pagination = endpoint.pagination;
               return (
                 <fieldset
                   className="space-y-4 rounded-md border border-slate-200 p-4"
@@ -394,100 +319,53 @@ export function RESTDataSourceFields({
                     </div>
                   )}
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <label htmlFor={`${cardId}-path`}>
-                      <span className="icn-label">
-                        Relative path
-                        <RequiredMark />
-                      </span>
-                      <input
-                        aria-describedby={describedBy(
-                          error,
-                          `${prefix}.path`,
-                          `${cardId}-path`,
-                        )}
-                        aria-invalid={Boolean(message(error, `${prefix}.path`))}
-                        className="icn-input font-mono"
-                        disabled={disabled}
-                        id={`${cardId}-path`}
-                        onChange={(event) =>
-                          patchEndpoint(endpoint.id, {
-                            path: event.target.value,
-                          })
-                        }
-                        placeholder="/api/devices?limit=100"
-                        required
-                        value={endpoint.path}
-                      />
-                      <FieldError
-                        error={error}
-                        field={`${prefix}.path`}
-                        id={`${cardId}-path`}
-                      />
-                    </label>
-                    <label htmlFor={`${cardId}-file`}>
-                      <span className="icn-label">
-                        Output file path
-                        <RequiredMark />
-                      </span>
-                      <input
-                        aria-describedby={describedBy(
-                          error,
-                          `${prefix}.file`,
-                          `${cardId}-file`,
-                        )}
-                        aria-invalid={Boolean(message(error, `${prefix}.file`))}
-                        className="icn-input font-mono"
-                        disabled={disabled}
-                        id={`${cardId}-file`}
-                        onChange={(event) =>
-                          patchEndpoint(endpoint.id, {
-                            file: event.target.value,
-                          })
-                        }
-                        placeholder="devices.json"
-                        required
-                        value={endpoint.file}
-                      />
-                      <FieldError
-                        error={error}
-                        field={`${prefix}.file`}
-                        id={`${cardId}-file`}
-                      />
-                    </label>
-                  </div>
-                  <label htmlFor={`${cardId}-jq`}>
-                    <span className="icn-label">
-                      JQ filter{' '}
-                      <span className="font-normal text-slate-500">
-                        (optional)
-                      </span>
-                    </span>
-                    <input
-                      aria-describedby={describedBy(
-                        error,
-                        `${prefix}.jq`,
-                        `${cardId}-jq`,
-                      )}
-                      aria-invalid={Boolean(message(error, `${prefix}.jq`))}
-                      className="icn-input font-mono"
+                    <TextField
                       disabled={disabled}
-                      id={`${cardId}-jq`}
-                      onChange={(event) =>
-                        patchEndpoint(endpoint.id, { jq: event.target.value })
-                      }
-                      placeholder=".results"
-                      value={endpoint.jq}
-                    />
-                    <FieldError
                       error={error}
-                      field={`${prefix}.jq`}
-                      id={`${cardId}-jq`}
+                      field={`${prefix}.path`}
+                      id={`${cardId}-path`}
+                      label="Relative path"
+                      mono
+                      onChange={(path) => patchEndpoint(endpoint.id, { path })}
+                      placeholder="/api/devices?limit=100"
+                      required
+                      value={endpoint.path}
                     />
-                  </label>
+                    <TextField
+                      disabled={disabled}
+                      error={error}
+                      field={`${prefix}.file`}
+                      id={`${cardId}-file`}
+                      label="Output file path"
+                      mono
+                      onChange={(file) => patchEndpoint(endpoint.id, { file })}
+                      placeholder="devices.json"
+                      required
+                      value={endpoint.file}
+                    />
+                  </div>
+                  <TextField
+                    disabled={disabled}
+                    error={error}
+                    field={`${prefix}.jq`}
+                    id={`${cardId}-jq`}
+                    label={
+                      <>
+                        JQ filter{' '}
+                        <span className="font-normal text-slate-500">
+                          (optional)
+                        </span>
+                      </>
+                    }
+                    mono
+                    onChange={(jq) => patchEndpoint(endpoint.id, { jq })}
+                    placeholder=".results"
+                    value={endpoint.jq}
+                  />
                   <div className="border-t border-slate-200 pt-3">
                     <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                       <input
-                        checked={Boolean(endpoint.pagination)}
+                        checked={Boolean(pagination)}
                         disabled={disabled}
                         onChange={(event) =>
                           patchEndpoint(endpoint.id, {
@@ -508,120 +386,19 @@ export function RESTDataSourceFields({
                       Fetch successive pages until the filtered result is an
                       empty array.
                     </p>
-                    {endpoint.pagination ? (
-                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <label htmlFor={`${cardId}-query-param`}>
-                          <span className="icn-label">
-                            Query parameter
-                            <RequiredMark />
-                          </span>
-                          <input
-                            aria-describedby={describedBy(
-                              error,
-                              `${prefix}.pagination.query_param`,
-                              `${cardId}-query-param`,
-                            )}
-                            aria-invalid={Boolean(
-                              message(
-                                error,
-                                `${prefix}.pagination.query_param`,
-                              ),
-                            )}
-                            className="icn-input font-mono"
-                            disabled={disabled}
-                            id={`${cardId}-query-param`}
-                            onChange={(event) =>
-                              patchEndpoint(endpoint.id, {
-                                pagination: {
-                                  ...endpoint.pagination!,
-                                  queryParam: event.target.value,
-                                },
-                              })
-                            }
-                            placeholder="page"
-                            required
-                            value={endpoint.pagination.queryParam}
-                          />
-                          <FieldError
-                            error={error}
-                            field={`${prefix}.pagination.query_param`}
-                            id={`${cardId}-query-param`}
-                          />
-                        </label>
-                        <label htmlFor={`${cardId}-start-from`}>
-                          <span className="icn-label">Start from</span>
-                          <select
-                            aria-describedby={describedBy(
-                              error,
-                              `${prefix}.pagination.start_from`,
-                              `${cardId}-start-from`,
-                            )}
-                            aria-invalid={Boolean(
-                              message(error, `${prefix}.pagination.start_from`),
-                            )}
-                            className="icn-input"
-                            disabled={disabled}
-                            id={`${cardId}-start-from`}
-                            onChange={(event) =>
-                              patchEndpoint(endpoint.id, {
-                                pagination: {
-                                  ...endpoint.pagination!,
-                                  startFrom: event.target.value,
-                                },
-                              })
-                            }
-                            value={endpoint.pagination.startFrom}
-                          >
-                            <option value="0">0</option>
-                            <option value="1">1</option>
-                          </select>
-                          <FieldError
-                            error={error}
-                            field={`${prefix}.pagination.start_from`}
-                            id={`${cardId}-start-from`}
-                          />
-                        </label>
-                        <label htmlFor={`${cardId}-increment-by`}>
-                          <span className="icn-label">
-                            Increment by
-                            <RequiredMark />
-                          </span>
-                          <input
-                            aria-describedby={describedBy(
-                              error,
-                              `${prefix}.pagination.increment_by`,
-                              `${cardId}-increment-by`,
-                            )}
-                            aria-invalid={Boolean(
-                              message(
-                                error,
-                                `${prefix}.pagination.increment_by`,
-                              ),
-                            )}
-                            className="icn-input"
-                            disabled={disabled}
-                            id={`${cardId}-increment-by`}
-                            min={1}
-                            onChange={(event) =>
-                              patchEndpoint(endpoint.id, {
-                                pagination: {
-                                  ...endpoint.pagination!,
-                                  incrementBy: event.target.value,
-                                },
-                              })
-                            }
-                            required
-                            step={1}
-                            type="number"
-                            value={endpoint.pagination.incrementBy}
-                          />
-                          <FieldError
-                            error={error}
-                            field={`${prefix}.pagination.increment_by`}
-                            id={`${cardId}-increment-by`}
-                          />
-                        </label>
-                      </div>
+                    {pagination ? (
+                      <PaginationFields
+                        disabled={disabled}
+                        error={error}
+                        fieldPrefix={`${prefix}.pagination`}
+                        idPrefix={cardId}
+                        onChange={(patch) =>
+                          patchEndpoint(endpoint.id, {
+                            pagination: { ...pagination, ...patch },
+                          })
+                        }
+                        value={pagination}
+                      />
                     ) : null}
                   </div>
                 </fieldset>
@@ -630,6 +407,69 @@ export function RESTDataSourceFields({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function PaginationFields({
+  disabled,
+  error,
+  fieldPrefix,
+  idPrefix,
+  onChange,
+  value,
+}: {
+  disabled: boolean;
+  error?: unknown;
+  fieldPrefix: string;
+  idPrefix: string;
+  onChange: (patch: Partial<RESTPaginationDraft>) => void;
+  value: RESTPaginationDraft;
+}) {
+  const startFromId = `${idPrefix}-start-from`;
+  const startFromField = `${fieldPrefix}.start_from`;
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <TextField
+        disabled={disabled}
+        error={error}
+        field={`${fieldPrefix}.query_param`}
+        id={`${idPrefix}-query-param`}
+        label="Query parameter"
+        mono
+        onChange={(queryParam) => onChange({ queryParam })}
+        placeholder="page"
+        required
+        value={value.queryParam}
+      />
+      <label htmlFor={startFromId}>
+        <span className="icn-label">Start from</span>
+        <select
+          {...fieldErrorProps(error, startFromField, startFromId)}
+          className="icn-input"
+          disabled={disabled}
+          id={startFromId}
+          onChange={(event) => onChange({ startFrom: event.target.value })}
+          value={value.startFrom}
+        >
+          <option value="0">0</option>
+          <option value="1">1</option>
+        </select>
+        <FieldError error={error} field={startFromField} id={startFromId} />
+      </label>
+      <TextField
+        disabled={disabled}
+        error={error}
+        field={`${fieldPrefix}.increment_by`}
+        id={`${idPrefix}-increment-by`}
+        label="Increment by"
+        min={1}
+        onChange={(incrementBy) => onChange({ incrementBy })}
+        required
+        step={1}
+        type="number"
+        value={value.incrementBy}
+      />
     </div>
   );
 }

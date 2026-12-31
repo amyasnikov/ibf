@@ -39,6 +39,7 @@ import {
   dataSourceRoleTone,
   dataSourceTypeLabel,
   isSynchronizedDataSource,
+  positiveInt,
 } from './model';
 import {
   createFile,
@@ -49,11 +50,6 @@ import {
   listTeams,
   syncDataSource,
 } from './api';
-
-function positiveInt(value: string | undefined, fallback = 1): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
 
 function sourceTypeTone(type: string | undefined) {
   return isSynchronizedDataSource(type)

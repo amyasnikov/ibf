@@ -28,10 +28,14 @@ export type RESTDataSourceDraft = {
   nextRowId: number;
 };
 
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+export function stringValue(values: Record<string, unknown>, key: string) {
+  return typeof values[key] === 'string' ? values[key] : '';
 }
 
 function text(value: unknown): string {

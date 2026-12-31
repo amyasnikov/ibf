@@ -859,7 +859,7 @@ UI:
 - For files the user cannot edit (REST and Git files, and local files for non-editors):
   - When contents parse as a JSON object or array (detected from content, independent of file name or source type),
     show a formatted viewer with a `JSON` / `YAML` toggle, `JSON` selected by default, 2-space indented JSON,
-    syntax highlighting, line numbers, and code folding. YAML is converted only when first selected.
+    syntax highlighting, line numbers, and code folding. YAML is converted when selected.
   - Otherwise show the existing read-only text editor; JavaScript syntax highlighting when opened as validator code
     (`?language=javascript` or `.js` path takes precedence over JSON formatting).
   - Viewing never changes the stored file contents.

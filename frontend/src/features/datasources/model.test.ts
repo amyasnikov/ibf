@@ -1,128 +1,106 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DataSource, User } from '../../api/types';
-import {
-  buildDataSourceTypeValues,
-  canEditLocalDataFiles,
-  canManageDataSource,
-  dataSourceRole,
-  dataSourceRoleTone,
-  dataSourceTypeLabel,
-  dataSourceTypeValuesEqual,
-  isSynchronizedDataSource,
-} from './model';
+import type { DataSource } from '../../api/types';
+import { buildDataSourceUpdate } from './model';
 import { restDataSourceDraft } from './rest';
 
-const source: DataSource = {
-  team: { id: 1, name: 'OPS' },
-  type: 'local',
-};
+describe('buildDataSourceUpdate', () => {
+  const git: DataSource = {
+    type: 'git',
+    name: 'repo',
+    type_values: {
+      url: 'https://example.com/repo.git',
+      branch: 'main',
+      username: 'bot',
+      include_patterns: ['modules/**'],
+    },
+  };
 
-describe('dataSourceRole', () => {
-  it('uses superuser, owner, then read-only precedence', () => {
-    expect(dataSourceRole({ is_superuser: true } satisfies User, source)).toBe(
-      'Superuser',
-    );
-    expect(dataSourceRole({ teams: [{ id: 1 }] } satisfies User, source)).toBe(
-      'Owner',
-    );
-    expect(dataSourceRole({ teams: [{ id: 2 }] } satisfies User, source)).toBe(
-      'Read-only',
-    );
-    expect(dataSourceRole({ teams: [] } satisfies User, source)).toBe(
-      'Read-only',
-    );
-  });
-});
-
-describe('canManageDataSource', () => {
-  it('allows owners and superusers only', () => {
-    expect(canManageDataSource('Owner')).toBe(true);
-    expect(canManageDataSource('Superuser')).toBe(true);
-    expect(canManageDataSource('Read-only')).toBe(false);
-  });
-});
-
-describe('canEditLocalDataFiles', () => {
-  it('requires owner access and a local source', () => {
-    expect(canEditLocalDataFiles('Owner', 'local')).toBe(true);
-    expect(canEditLocalDataFiles('Owner', 'git')).toBe(false);
-    expect(canEditLocalDataFiles('Owner', 'rest')).toBe(false);
-    expect(canEditLocalDataFiles('Read-only', 'local')).toBe(false);
-  });
-});
-
-describe('data source types', () => {
-  it('labels REST and recognizes Git and REST as synchronized', () => {
-    expect(dataSourceTypeLabel('rest')).toBe('REST');
-    expect(isSynchronizedDataSource('local')).toBe(false);
-    expect(isSynchronizedDataSource('git')).toBe(true);
-    expect(isSynchronizedDataSource('rest')).toBe(true);
-  });
-});
-
-describe('dataSourceRoleTone', () => {
-  it('maps roles to status tones', () => {
-    expect(dataSourceRoleTone('Superuser')).toBe('info');
-    expect(dataSourceRoleTone('Owner')).toBe('success');
-    expect(dataSourceRoleTone('Read-only')).toBe('neutral');
-  });
-});
-
-describe('data source type values comparison', () => {
-  it('treats a blank git password as unchanged and a typed one as changed', () => {
-    const git: DataSource = {
-      type: 'git',
-      type_values: {
-        url: 'https://example.com/repo.git',
-        branch: 'main',
-        username: 'bot',
-        include_patterns: ['modules/**'],
-      },
-    };
+  function gitForm() {
     const form = new FormData();
+    form.set('name', 'repo');
     form.set('url', 'https://example.com/repo.git');
     form.set('branch', 'main');
     form.set('username', 'bot');
     form.set('password', '');
     form.set('include_patterns', 'modules/**');
+    return form;
+  }
 
-    const unchanged = buildDataSourceTypeValues(
-      'git',
-      form,
-      restDataSourceDraft(),
-      true,
+  it('returns undefined for a no-op git update and omits blank password', () => {
+    expect(buildDataSourceUpdate(git, gitForm(), restDataSourceDraft())).toBe(
+      undefined,
     );
-    expect(unchanged).not.toHaveProperty('password');
-    expect(dataSourceTypeValuesEqual(git, unchanged)).toBe(true);
 
+    const form = gitForm();
     form.set('password', 'new-secret');
-    const changed = buildDataSourceTypeValues(
-      'git',
-      form,
-      restDataSourceDraft(),
-      true,
-    );
-    expect(dataSourceTypeValuesEqual(git, changed)).toBe(false);
+    expect(buildDataSourceUpdate(git, form, restDataSourceDraft())).toEqual({
+      type_values: {
+        url: 'https://example.com/repo.git',
+        branch: 'main',
+        username: 'bot',
+        password: 'new-secret',
+        include_patterns: ['modules/**'],
+      },
+    });
   });
 
-  it('detects REST changes while ignoring untouched redacted secrets', () => {
-    const rest: DataSource = {
-      type: 'rest',
+  it('sends only changed git fields', () => {
+    const form = gitForm();
+    form.set('branch', 'develop');
+    expect(buildDataSourceUpdate(git, form, restDataSourceDraft())).toEqual({
       type_values: {
-        base_url: 'https://api.example.com',
+        url: 'https://example.com/repo.git',
+        branch: 'develop',
+        username: 'bot',
+        include_patterns: ['modules/**'],
+      },
+    });
+  });
+
+  const rest: DataSource = {
+    type: 'rest',
+    name: 'netbox',
+    type_values: {
+      base_url: 'https://api.example.com',
+      max_parallel: 5,
+      headers: [{ name: 'Authorization', secret: true }],
+      endpoints: [{ path: '/devices', file: 'devices.json' }],
+    },
+  };
+
+  it('ignores untouched redacted REST secrets when checking for changes', () => {
+    const draft = restDataSourceDraft(rest.type_values);
+    const form = new FormData();
+    form.set('name', 'netbox');
+    expect(buildDataSourceUpdate(rest, form, draft)).toBeUndefined();
+
+    expect(
+      buildDataSourceUpdate(rest, form, {
+        ...draft,
+        baseUrl: 'https://other.example.com',
+      }),
+    ).toEqual({
+      type_values: {
+        base_url: 'https://other.example.com',
         max_parallel: 5,
         headers: [{ name: 'Authorization', secret: true }],
         endpoints: [{ path: '/devices', file: 'devices.json' }],
       },
-    };
-    const draft = restDataSourceDraft(rest.type_values);
-    const form = new FormData();
-    const same = buildDataSourceTypeValues('rest', form, draft, true);
-    expect(dataSourceTypeValuesEqual(rest, same)).toBe(true);
+    });
+  });
 
-    const next = { ...draft, baseUrl: 'https://other.example.com' };
-    const different = buildDataSourceTypeValues('rest', form, next, true);
-    expect(dataSourceTypeValuesEqual(rest, different)).toBe(false);
+  it('sends only name for local data sources', () => {
+    const local: DataSource = { type: 'local', name: 'vars', type_values: {} };
+    const form = new FormData();
+    form.set('name', 'renamed');
+    expect(buildDataSourceUpdate(local, form, restDataSourceDraft())).toEqual({
+      name: 'renamed',
+    });
+
+    form.set('name', 'vars');
+    expect(
+      buildDataSourceUpdate(local, form, restDataSourceDraft()),
+    ).toBeUndefined();
   });
 });

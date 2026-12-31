@@ -1,22 +1,14 @@
-import { getApiFieldError } from '../../api/client';
 import type { DataSource } from '../../api/types';
-import type { EntityPickerProps } from '../../components/entity-picker';
-import { EntityPicker } from '../../components/entity-picker';
-import { FormFieldError } from '../../components/form-errors';
-import { RequiredMark } from '../../components/required-mark';
+import {
+  EntityPicker,
+  type EntityPickerProps,
+} from '../../components/entity-picker';
 import { SecretInput } from '../../components/secret-input';
+import { RequiredMark } from '../../components/required-mark';
+import { TextField } from './field';
+import { record, stringValue } from './rest';
 import { RESTDataSourceFields } from './rest-datasource-fields';
 import type { RESTDataSourceDraft } from './rest';
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function stringValue(values: Record<string, unknown>, key: string): string {
-  return typeof values[key] === 'string' ? values[key] : '';
-}
 
 function patternsValue(values: Record<string, unknown>): string {
   const patterns = values.include_patterns;
@@ -50,33 +42,20 @@ export function DataSourceFormFields({
 }) {
   const selectedType = source?.type ?? type;
   const values = record(source?.type_values);
-  const nameError = getApiFieldError(error, 'name');
 
   return (
     <div className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-2">
-        <label>
-          <span className="icn-label">
-            Name
-            <RequiredMark />
-          </span>
-          <input
-            aria-describedby={
-              selectedType === 'rest' && nameError
-                ? 'data-source-name-error'
-                : undefined
-            }
-            aria-invalid={selectedType === 'rest' && Boolean(nameError)}
-            className="icn-input"
-            defaultValue={source?.name}
-            disabled={disabled}
-            name="name"
-            required
-          />
-          {selectedType === 'rest' ? (
-            <FormFieldError id="data-source-name-error" message={nameError} />
-          ) : null}
-        </label>
+        <TextField
+          defaultValue={source?.name}
+          disabled={disabled}
+          error={selectedType === 'rest' ? error : undefined}
+          field="name"
+          id="data-source-name"
+          label="Name"
+          name="name"
+          required
+        />
         {teamPicker ? (
           <label htmlFor="data-source-team">
             <span className="icn-label">
@@ -125,45 +104,36 @@ export function DataSourceFormFields({
       {selectedType === 'git' ? (
         <fieldset className="space-y-4 rounded-md border border-slate-200 p-4">
           <legend className="px-1 text-sm font-semibold">Git connection</legend>
-          <label>
-            <span className="icn-label">
-              Repository URL
-              <RequiredMark />
-            </span>
-            <input
-              className="icn-input"
-              defaultValue={stringValue(values, 'url')}
-              disabled={disabled}
-              name="url"
-              placeholder="https://example.com/team/repository.git"
-              required
-              type="url"
-            />
-          </label>
-          <label>
-            <span className="icn-label">
-              Branch
-              <RequiredMark />
-            </span>
-            <input
-              className="icn-input"
-              defaultValue={stringValue(values, 'branch')}
-              disabled={disabled}
-              name="branch"
-              required
-            />
-          </label>
+          <TextField
+            defaultValue={stringValue(values, 'url')}
+            disabled={disabled}
+            field="url"
+            id="data-source-url"
+            label="Repository URL"
+            name="url"
+            placeholder="https://example.com/team/repository.git"
+            required
+            type="url"
+          />
+          <TextField
+            defaultValue={stringValue(values, 'branch')}
+            disabled={disabled}
+            field="branch"
+            id="data-source-branch"
+            label="Branch"
+            name="branch"
+            required
+          />
           <div className="grid gap-4 sm:grid-cols-2">
-            <label>
-              <span className="icn-label">Username</span>
-              <input
-                autoComplete="username"
-                className="icn-input"
-                defaultValue={stringValue(values, 'username')}
-                disabled={disabled}
-                name="username"
-              />
-            </label>
+            <TextField
+              autoComplete="username"
+              defaultValue={stringValue(values, 'username')}
+              disabled={disabled}
+              field="username"
+              id="data-source-username"
+              label="Username"
+              name="username"
+            />
             <label>
               <span className="icn-label">Password</span>
               <SecretInput

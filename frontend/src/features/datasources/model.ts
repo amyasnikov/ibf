@@ -1,10 +1,22 @@
-import type { DataSource, DataSourceBrief, User } from '../../api/types';
+import type {
+  DataSource,
+  DataSourceBrief,
+  DataSourceUpdate,
+  User,
+} from '../../api/types';
 import type { StatusTone } from '../../components/status-badge';
 import {
+  record,
   restDataSourceDraft,
   restDataSourceTypeValues,
+  stringValue,
   type RESTDataSourceDraft,
 } from './rest';
+
+export function positiveInt(value: string | undefined, fallback = 1): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 export type DataSourceRole = 'Superuser' | 'Owner' | 'Read-only';
 
@@ -60,16 +72,6 @@ export function dataSourceRoleTone(role: DataSourceRole): StatusTone {
   return 'neutral';
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function stringValue(values: Record<string, unknown>, key: string): string {
-  return typeof values[key] === 'string' ? values[key] : '';
-}
-
 export function buildDataSourceTypeValues(
   type: string,
   data: FormData,
@@ -96,7 +98,7 @@ export function buildDataSourceTypeValues(
   return {};
 }
 
-export function dataSourceTypeValuesEqual(
+function dataSourceTypeValuesEqual(
   source: DataSource,
   next: Record<string, unknown>,
 ): boolean {
@@ -122,4 +124,26 @@ export function dataSourceTypeValuesEqual(
     return JSON.stringify(current) === JSON.stringify(next);
   }
   return true;
+}
+
+export function buildDataSourceUpdate(
+  source: DataSource,
+  data: FormData,
+  restDraft: RESTDataSourceDraft,
+): DataSourceUpdate | undefined {
+  const payload: DataSourceUpdate = {};
+  const name = String(data.get('name') ?? '').trim();
+  if (name !== (source.name ?? '')) payload.name = name;
+  if (source.type && source.type !== 'local') {
+    const typeValues = buildDataSourceTypeValues(
+      source.type,
+      data,
+      restDraft,
+      true,
+    );
+    if (!dataSourceTypeValuesEqual(source, typeValues)) {
+      payload.type_values = typeValues;
+    }
+  }
+  return Object.keys(payload).length > 0 ? payload : undefined;
 }

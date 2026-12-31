@@ -15,18 +15,14 @@ import {
   DATA_SOURCE_OWNER_ONLY_TOOLTIP,
   dataSourceRoleTone,
   dataSourceTypeLabel,
+  positiveInt,
 } from './model';
 import { DataFileTabs } from './shared';
 import { parseJsonViewData } from './json-file-view';
 import { JsonFileViewer } from './json-file-viewer';
 
-function fileIdFrom(value: string | undefined): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
-}
-
 export function DataFilePage() {
-  const fileId = fileIdFrom(useParams().fileId);
+  const fileId = positiveInt(useParams().fileId, 0);
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

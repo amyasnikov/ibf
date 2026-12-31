@@ -19,28 +19,15 @@ export function JsonFileViewer({
   maxHeight?: string;
 }) {
   const [format, setFormat] = useState<Format>('json');
-  const [yamlCache, setYamlCache] = useState<{
-    source: unknown;
-    text: string;
-  } | null>(null);
   const jsonText = useMemo(() => formatJsonForView(value), [value]);
+  const yamlText = useMemo(
+    () => (format === 'yaml' ? formatYamlForView(value) : ''),
+    [format, value],
+  );
   const extensions = useMemo(
     () => [format === 'json' ? json() : yaml()],
     [format],
   );
-  const text =
-    format === 'json'
-      ? jsonText
-      : yamlCache && yamlCache.source === value
-        ? yamlCache.text
-        : '';
-
-  function selectFormat(next: Format) {
-    if (next === 'yaml' && yamlCache?.source !== value) {
-      setYamlCache({ source: value, text: formatYamlForView(value) });
-    }
-    setFormat(next);
-  }
 
   return (
     <div>
@@ -56,7 +43,7 @@ export function JsonFileViewer({
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
               key={option}
-              onClick={() => selectFormat(option)}
+              onClick={() => setFormat(option)}
               type="button"
             >
               {option}
@@ -72,7 +59,7 @@ export function JsonFileViewer({
           extensions={extensions}
           maxHeight={maxHeight}
           minHeight={minHeight}
-          value={text}
+          value={format === 'json' ? jsonText : yamlText}
         />
       </div>
     </div>
