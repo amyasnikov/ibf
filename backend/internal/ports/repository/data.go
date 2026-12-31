@@ -77,3 +77,9 @@ func WithTeamID(id int64) QueryOption {
 		})
 	}
 }
+
+func WithDataSourceReadAccess(userID int64) QueryOption {
+	return func(qs *QuerySpec) {
+		qs.ComplexFilters.DataSourceReadAccess = &teamAccess{UserID: userID}
+	}
+}

@@ -23,6 +23,7 @@ type DataSourceUoW interface {
 type withDataSourceUoW func(context.Context, func(DataSourceUoW) error) error
 
 type infraOwnerAuthorizer interface {
+	Bypass(caller user.User) bool
 	RequireOwner(
 		ctx context.Context,
 		repo repository.PermissionRepository,

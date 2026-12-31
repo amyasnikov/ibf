@@ -33,6 +33,13 @@ func disabledAuthorizer() *Authorizer {
 
 // --- RequireSuperuser ---
 
+func TestBypass(t *testing.T) {
+	t.Parallel()
+	assert.True(t, disabledAuthorizer().Bypass(regularUser(1)))
+	assert.True(t, enabledAuthorizer().Bypass(superuser()))
+	assert.False(t, enabledAuthorizer().Bypass(regularUser(1)))
+}
+
 func TestRequireSuperuser_Allowed(t *testing.T) {
 	t.Parallel()
 	err := enabledAuthorizer().RequireSuperuser(context.Background(), superuser())

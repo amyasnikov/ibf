@@ -37,7 +37,11 @@ const navigation: { label: string; items: NavigationItem[] }[] = [
     label: 'Provide',
     items: [
       { label: 'Infras', to: '/infras?mine=true', icon: Building2 },
-      { label: 'Data Sources', to: '/datasources', icon: Database },
+      {
+        label: 'Data Sources',
+        to: '/datasources?mine=true',
+        icon: Database,
+      },
     ],
   },
   {

@@ -286,12 +286,16 @@ DELETE /api/infras/:id                         # delete infra
 ## Data Sources
 
 Dependent on Team.
-Create responses include the owning team as `team`.
+Create takes the owning team ID as `team` in the request body and returns it as a link `team` in the response.
 Delete returns `409 Conflict` if a block template uses the data source as its IaC or validator source.
+List returns data sources readable by the caller and uses the standard `{total, last_page, items}` response.
+It accepts `page`, `size`, `q`, `sort`, `name`, `type`, `team` (owner team ID filter), and `mine`.
+`mine=true` restricts results to data sources owned by the caller's teams, including for superusers.
+`mine=false` or omitting `mine` adds no ownership filter. `team` and `mine` combine as filters on the readable set.
 
 ```
-GET    /api/teams/:id/datasources              # list data sources for a team
-POST   /api/teams/:id/datasources              # create data source in a team
+GET    /api/datasources                        # list data sources readable by the caller
+POST   /api/datasources                        # create data source (owner team ID in `team`)
 GET    /api/datasources/:id                    # read data source
 PATCH  /api/datasources/:id                    # update data source
 GET    /api/datasources/:id/delete-preview     # preview deletion impact

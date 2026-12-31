@@ -282,14 +282,23 @@ func (s *JobQSet) QueryOptions() ([]repository.QueryOption, error) {
 
 type DataSourceQSet struct {
 	baseQSet
-	Sort string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at type -type id -id"`
-	Name string `form:"name"`
-	Type string `form:"type"`
+	Sort   string `form:"sort" binding:"omitempty,oneof=name -name created_at -created_at updated_at -updated_at type -type id -id"`
+	Name   string `form:"name"`
+	Type   string `form:"type"`
+	TeamID int64  `form:"team" field:"team_id"`
+	Mine   bool   `form:"mine" field:"-"`
 }
 
 func (s *DataSourceQSet) QueryOptions() ([]repository.QueryOption, error) {
 	s.searchFields = []string{"name"}
-	return parseAndExtract(s, nil)
+	opts, err := parseAndExtract(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.Mine {
+		opts = append(opts, repository.WithTeamAccess(s.caller.ID))
+	}
+	return opts, nil
 }
 
 type DataFileQSet struct {

@@ -309,6 +309,7 @@ func TestQSetMineUsesCaller(t *testing.T) {
 	}{
 		{"infras", &InfraQSet{}},
 		{"scopes", &InfraScopeQSet{}},
+		{"datasources", &DataSourceQSet{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.qset.SetCaller(user.User{ID: 42})
@@ -318,6 +319,20 @@ func TestQSetMineUsesCaller(t *testing.T) {
 				t.Fatalf("mine: %#v", spec)
 			}
 		})
+	}
+}
+
+func TestDataSourceQSetTeamFilter(t *testing.T) {
+	qset := &DataSourceQSet{}
+	spec := querySpec(t, qset, map[string]any{"team": 15, "mine": false})
+	if !reflect.DeepEqual(
+		spec.Filters,
+		[]repository.Filter{{Field: "team_id", Op: repository.OpEq, Value: int64(15)}},
+	) {
+		t.Fatalf("team filter: %#v", spec.Filters)
+	}
+	if spec.ComplexFilters.TeamAccess != nil {
+		t.Fatalf("mine=false must not add TeamAccess: %#v", spec.ComplexFilters.TeamAccess)
 	}
 }
 

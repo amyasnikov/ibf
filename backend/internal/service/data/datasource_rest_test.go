@@ -65,8 +65,8 @@ func TestDataSourceServiceRESTRedactsGetAndAudit(t *testing.T) {
 	service := NewDataSourceService(
 		fakeWithDataSourceUoW(uow, nil), fakeWithDataSourceUoW(uow, nil), authz.NewAuthorizer(false),
 	)
-	_, err := service.Create(context.Background(), superuserCaller, testTeamID, DataSourceCreateRequest{
-		Name: "rest-source", Type: "rest", TypeValues: serviceRESTTypeValues(),
+	_, err := service.Create(context.Background(), superuserCaller, DataSourceCreateRequest{
+		TeamID: testTeamID, Name: "rest-source", Type: "rest", TypeValues: serviceRESTTypeValues(),
 	})
 	require.NoError(t, err)
 	require.Len(t, entries, 1)

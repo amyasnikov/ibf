@@ -17,6 +17,10 @@ func NewAuthorizer(disabled bool) *Authorizer {
 	return &Authorizer{disabled: disabled}
 }
 
+func (a *Authorizer) Bypass(caller user.User) bool {
+	return a.disabled || caller.IsSuperuser
+}
+
 func ScopeAccessTeams(
 	ctx context.Context,
 	repo repository.PermissionRepository,

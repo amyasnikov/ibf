@@ -49,7 +49,11 @@ All entity REST routes are protected by authentication middleware unless auth is
   to return scopes owned by or granted to the caller's teams. This team-relative filter also applies to
   superusers.
 
-- Data sources: list for a team requires the caller to be a superuser or a member of the team that owns the data source. Get-by-id requires the caller to be a superuser, a member of the team that owns the data source, or a member of any team granted access to any scope in an infra that references the data source via `infra_data_sources`.
+- Data sources: global list returns data sources readable by the caller — owned by the caller's teams or shared
+  via consumer scopes (the same rule as get-by-id). `mine=true` restricts the list to data sources owned by the
+  caller's teams and applies to superusers too; `team` filters by owner team ID within the visible results.
+  Get-by-id requires the caller to be a superuser, a member of the team that owns the data source, or a member
+  of any team granted access to any scope in an infra that references the data source via `infra_data_sources`.
 
 - Data files: list for a data source and get-by-id require the caller to be a superuser, a member of the team that owns the parent data source, or a member of any team granted access to any scope in an infra that references the parent data source via `infra_data_sources`.
 

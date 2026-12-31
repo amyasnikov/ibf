@@ -73,7 +73,7 @@ func TestDataSourceService_List(t *testing.T) {
 
 	qset := &queryparams.DataSourceQSet{}
 	qset.Update(map[string]any{"page": 3, "size": 50})
-	res, err := service.List(ctx, superuserCaller, 10, qset)
+	res, err := service.List(ctx, superuserCaller, qset)
 	assert.NoError(t, err)
 	assert.Equal(t, len(items), res.Total)
 	assert.True(t, res.LastPage) // page 3 * size 50 >= total 2
@@ -87,6 +87,57 @@ func TestDataSourceService_List(t *testing.T) {
 		assert.Equal(t, int64(2), res.Items[1].ID)
 		assert.Equal(t, "git", res.Items[1].Type)
 		assert.Equal(t, 5, res.Items[1].DataFileCount)
+	}
+}
+
+func TestDataSourceService_ListAppliesReadAccessUnlessBypass(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	cases := []struct {
+		name       string
+		authorizer infraOwnerAuthorizer
+		caller     user.User
+		wantRead   bool
+	}{
+		{"regular user filtered", fakeDataAuthorizer{bypass: false}, user.User{ID: 7}, true},
+		{"superuser bypasses", authz.NewAuthorizer(false), user.User{ID: 7, IsSuperuser: true}, false},
+		{"disabled auth bypasses", authz.NewAuthorizer(true), user.User{ID: 7}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var seenCountSpec, seenListSpec repository.QuerySpec
+			repo := fakeDataSourceRepo{
+				countFunc: func(ctx context.Context, opts ...repository.QueryOption) (int, error) {
+					seenCountSpec = repository.NewQuerySpec(opts...)
+					return 0, nil
+				},
+				getListFunc: func(ctx context.Context, opts ...repository.QueryOption) ([]meta.WithMeta[datasource.GenericDataSource], error) {
+					seenListSpec = repository.NewQuerySpec(opts...)
+					return nil, nil
+				},
+			}
+			uow := fakeDataSourceUoW{dataSourceRepo: repo}
+			svc := NewDataSourceService(
+				fakeWithDataSourceUoW(uow, nil),
+				fakeWithDataSourceUoW(uow, nil),
+				tc.authorizer,
+			)
+			qset := &queryparams.DataSourceQSet{}
+			qset.SetCaller(tc.caller)
+			qset.Update(map[string]any{"page": 1, "size": 10})
+
+			_, err := svc.List(ctx, tc.caller, qset)
+			require.NoError(t, err)
+			for _, spec := range []repository.QuerySpec{seenCountSpec, seenListSpec} {
+				if tc.wantRead {
+					require.NotNil(t, spec.ComplexFilters.DataSourceReadAccess)
+					assert.Equal(t, tc.caller.ID, spec.ComplexFilters.DataSourceReadAccess.UserID)
+				} else {
+					assert.Nil(t, spec.ComplexFilters.DataSourceReadAccess)
+				}
+			}
+		})
 	}
 }
 
@@ -108,7 +159,7 @@ func TestDataSourceService_ListPropagatesError(t *testing.T) {
 
 	qset := &queryparams.DataSourceQSet{}
 	qset.Update(map[string]any{"page": 1, "size": 10})
-	_, err := service.List(ctx, superuserCaller, 10, qset)
+	_, err := service.List(ctx, superuserCaller, qset)
 	assert.ErrorContains(t, err, "count failed")
 }
 
@@ -192,9 +243,10 @@ func TestDataSourceService_Create(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	res, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
-		Name: "local-source",
-		Type: "local",
+	res, err := service.Create(ctx, superuserCaller, DataSourceCreateRequest{
+		TeamID: 10,
+		Name:   "local-source",
+		Type:   "local",
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, int64(21), res.ID)
@@ -223,9 +275,10 @@ func TestDataSourceService_CreateRecordsAuditWithoutPassword(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.Create(context.Background(), superuserCaller, testTeamID, DataSourceCreateRequest{
-		Name: "git-one",
-		Type: "git",
+	_, err := service.Create(context.Background(), superuserCaller, DataSourceCreateRequest{
+		TeamID: testTeamID,
+		Name:   "git-one",
+		Type:   "git",
 		TypeValues: map[string]any{
 			"url": "https://example.com/repo.git", "branch": "main", "username": "bot", "password": "hunter2",
 		},
@@ -296,9 +349,10 @@ func TestDataSourceService_CreateRejectsInvalidType(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
-		Name: "bad",
-		Type: "unknown",
+	_, err := service.Create(ctx, superuserCaller, DataSourceCreateRequest{
+		TeamID: 10,
+		Name:   "bad",
+		Type:   "unknown",
 	})
 	meta.AssertValidationErrorContains(t, err, "invalid datasource type")
 }
@@ -314,9 +368,10 @@ func TestDataSourceService_CreateRejectsUnknownTypeValues(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
-		Name: "git-source",
-		Type: "git",
+	_, err := service.Create(ctx, superuserCaller, DataSourceCreateRequest{
+		TeamID: 10,
+		Name:   "git-source",
+		Type:   "git",
 		TypeValues: map[string]any{
 			"url":     "https://example.com/repo.git",
 			"branch":  "main",
@@ -337,9 +392,10 @@ func TestDataSourceService_CreateRejectsInvalidTypeValue(t *testing.T) {
 		authz.NewAuthorizer(false),
 	)
 
-	_, err := service.Create(ctx, superuserCaller, 10, DataSourceCreateRequest{
-		Name: "git-source",
-		Type: "git",
+	_, err := service.Create(ctx, superuserCaller, DataSourceCreateRequest{
+		TeamID: 10,
+		Name:   "git-source",
+		Type:   "git",
 		TypeValues: map[string]any{
 			"url":    123,
 			"branch": "main",

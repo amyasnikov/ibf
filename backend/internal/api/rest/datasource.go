@@ -20,27 +20,28 @@ func NewDataSourceController(svc dataSourceService) *DataSourceController {
 	}
 }
 
-// list lists data sources for a team.
+// list lists data sources readable by the caller.
 //
 // @Summary List data sources
 // @Tags datasources
 // @Produce json
-// @Param id path int true "Team ID"
 // @Param page query int false "Page number"
 // @Param size query int false "Page size"
 // @Param q query string false "Search query"
 // @Param sort query string false "Sort field"
 // @Param name query string false "Name filter"
 // @Param type query string false "Type filter"
+// @Param mine query bool false "Only data sources owned by the caller's teams"
+// @Param team query int false "Owning team ID filter"
 // @Success 200 {object} DataSourceListResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Security BearerAuth
-// @Router /teams/{id}/datasources [get]
+// @Router /datasources [get]
 func (ctrl *DataSourceController) list(r gin.IRouter) {
-	r.GET("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
+	r.GET("/datasources", handler(func(c *gin.Context, caller user.User) error {
 		qset := extractQSet(c, caller, &queryparams.DataSourceQSet{})
-		items, err := ctrl.svc.List(c.Request.Context(), caller, teamID, qset)
+		items, err := ctrl.svc.List(c.Request.Context(), caller, qset)
 		if err != nil {
 			return err
 		}
@@ -71,26 +72,25 @@ func (ctrl *DataSourceController) getByID(r gin.IRouter) {
 	}))
 }
 
-// create creates a data source.
+// create creates a data source in the owning team given in the request body.
 //
 // @Summary Create data source
 // @Tags datasources
 // @Accept json
 // @Produce json
-// @Param id path int true "Team ID"
 // @Param request body data.DataSourceCreateRequest true "Data source"
 // @Success 201 {object} data.DataSourceCreateResponse
 // @Failure default {object} ApiError
 // @Security CookieAuth
 // @Security BearerAuth
-// @Router /teams/{id}/datasources [post]
+// @Router /datasources [post]
 func (ctrl *DataSourceController) create(r gin.IRouter) {
-	r.POST("/teams/:id/datasources", handlerWithId(func(c *gin.Context, caller user.User, teamID int64) error {
+	r.POST("/datasources", handler(func(c *gin.Context, caller user.User) error {
 		var request data.DataSourceCreateRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
 			return err
 		}
-		item, err := ctrl.svc.Create(c.Request.Context(), caller, teamID, request)
+		item, err := ctrl.svc.Create(c.Request.Context(), caller, request)
 		if err != nil {
 			return err
 		}

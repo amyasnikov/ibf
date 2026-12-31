@@ -673,6 +673,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List data sources */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page number */
+                    page?: number;
+                    /** @description Page size */
+                    size?: number;
+                    /** @description Search query */
+                    q?: string;
+                    /** @description Sort field */
+                    sort?: string;
+                    /** @description Name filter */
+                    name?: string;
+                    /** @description Type filter */
+                    type?: string;
+                    /** @description Only data sources owned by the caller's teams */
+                    mine?: boolean;
+                    /** @description Owning team ID filter */
+                    team?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.DataSourceListResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create data source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Data source */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateResponse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api_rest.ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasources/{id}": {
         parameters: {
             query?: never;
@@ -3613,102 +3707,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/teams/{id}/datasources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List data sources */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Page number */
-                    page?: number;
-                    /** @description Page size */
-                    size?: number;
-                    /** @description Search query */
-                    q?: string;
-                    /** @description Sort field */
-                    sort?: string;
-                    /** @description Name filter */
-                    name?: string;
-                    /** @description Type filter */
-                    type?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description Team ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.DataSourceListResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create data source */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Team ID */
-                    id: number;
-                };
-                cookie?: never;
-            };
-            /** @description Data source */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never> | components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateResponse"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["api_rest.ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/teams/{id}/delete-preview": {
         parameters: {
             query?: never;
@@ -4673,10 +4671,9 @@ export interface components {
         };
         "github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateRequest": {
             name: string;
+            team: number;
             type: string;
-            type_values?: {
-                [key: string]: unknown;
-            };
+            type_values?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.dataSourceTypeValues"];
         };
         "github_com_amyasnikov_ibf_internal_service_data.DataSourceCreateResponse": {
             id?: number;
@@ -4685,9 +4682,10 @@ export interface components {
         };
         "github_com_amyasnikov_ibf_internal_service_data.DataSourceUpdateRequest": {
             name?: string;
-            type_values?: {
-                [key: string]: unknown;
-            };
+            type_values?: components["schemas"]["github_com_amyasnikov_ibf_internal_service_data.dataSourceTypeValues"];
+        };
+        "github_com_amyasnikov_ibf_internal_service_data.dataSourceTypeValues": {
+            [key: string]: unknown;
         };
         "github_com_amyasnikov_ibf_internal_service_infra.ImportResource": {
             id: string;

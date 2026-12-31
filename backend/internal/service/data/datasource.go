@@ -37,23 +37,16 @@ func NewDataSourceService(
 func (s *DataSourceService) List(
 	ctx context.Context,
 	caller user.User,
-	teamID int64,
 	qset repository.QueryOptionSet,
 ) (res service.ListContainer[DataSourceBrief], e error) {
 	opts, err := qset.QueryOptions()
 	if err != nil {
 		return res, err
 	}
-	opts = append(opts, repository.WithTeamID(teamID))
+	if !s.authorizer.Bypass(caller) {
+		opts = append(opts, repository.WithDataSourceReadAccess(caller.ID))
+	}
 	e = s.withUoW(ctx, func(uow DataSourceUoW) error {
-		if err := s.authorizer.RequireOwner(
-			ctx,
-			uow.PermissionRepo(),
-			caller,
-			team.Team{ID: teamID},
-		); err != nil {
-			return err
-		}
 		count, err := uow.DataSourceRepo().Count(ctx, opts...)
 		if err != nil {
 			return err
@@ -91,7 +84,6 @@ func (s *DataSourceService) GetByID(ctx context.Context, caller user.User, id in
 func (s *DataSourceService) Create(
 	ctx context.Context,
 	caller user.User,
-	teamID int64,
 	request DataSourceCreateRequest,
 ) (res DataSourceCreateResponse, e error) {
 	e = s.withUoWTX(ctx, func(uow DataSourceUoW) error {
@@ -99,7 +91,7 @@ func (s *DataSourceService) Create(
 			ctx,
 			uow.PermissionRepo(),
 			caller,
-			team.Team{ID: teamID},
+			team.Team{ID: request.TeamID},
 		); err != nil {
 			return err
 		}
@@ -115,7 +107,7 @@ func (s *DataSourceService) Create(
 		if err := ds.Validate(); err != nil {
 			return err
 		}
-		metaDS, err := uow.DataSourceRepo().Create(ctx, teamID, ds)
+		metaDS, err := uow.DataSourceRepo().Create(ctx, request.TeamID, ds)
 		if err != nil {
 			return err
 		}

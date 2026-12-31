@@ -176,7 +176,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"my-datasource\",\n  \"type\": \"local\",\n  \"type_values\": {}\n}"
+              "raw": "{\n  \"team\": 1,\n  \"name\": \"my-datasource\",\n  \"type\": \"local\",\n  \"type_values\": {}\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/datasources",

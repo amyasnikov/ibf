@@ -56,14 +56,12 @@ type dataSourceService interface {
 	List(
 		ctx context.Context,
 		caller user.User,
-		teamID int64,
 		qset repository.QueryOptionSet,
 	) (service.ListContainer[data.DataSourceBrief], error)
 	GetByID(ctx context.Context, caller user.User, id int64) (data.DataSource, error)
 	Create(
 		ctx context.Context,
 		caller user.User,
-		teamID int64,
 		request data.DataSourceCreateRequest,
 	) (data.DataSourceCreateResponse, error)
 	Update(ctx context.Context, caller user.User, id int64, request data.DataSourceUpdateRequest) error
