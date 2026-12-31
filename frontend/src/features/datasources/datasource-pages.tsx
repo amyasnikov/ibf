@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import {
   useMutation,
   useQueries,
@@ -13,21 +13,10 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
-import type {
-  DataFile,
-  DataSource,
-  DataSourceBrief,
-  EntityLink,
-} from '../../api/types';
+import type { DataFile, DataSourceBrief, EntityLink } from '../../api/types';
 import { ApiErrorBanner } from '../../components/api-error-banner';
 import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { EntityRefLink } from '../../components/entity-link';
-import {
-  ENTITY_PICKER_PAGE_SIZE,
-  EntityPicker,
-  toEntityPage,
-  type EntityPickerProps,
-} from '../../components/entity-picker';
 import { formatDate } from '../../components/format';
 import { Modal } from '../../components/modal';
 import { EmptyState, PageContent, Panel } from '../../components/page';
@@ -48,311 +37,31 @@ import {
   canManageDataSource,
   dataSourceRole,
   dataSourceRoleTone,
+  dataSourceTypeLabel,
+  isSynchronizedDataSource,
+  positiveInt,
 } from './model';
 import {
-  createDataSource,
   createFile,
   dataSourceKeys,
   getDataSource,
   listDataSources,
   listFiles,
-  listTeamOptions,
   listTeams,
   syncDataSource,
-  updateDataSource,
 } from './api';
-import { SecretInput } from '../../components/secret-input';
-
-function positiveInt(value: string | undefined, fallback = 1): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function stringValue(values: Record<string, unknown>, key: string): string {
-  return typeof values[key] === 'string' ? values[key] : '';
-}
-
-function patternsValue(values: Record<string, unknown>): string {
-  const patterns = values.include_patterns;
-  return Array.isArray(patterns)
-    ? patterns
-        .filter((item): item is string => typeof item === 'string')
-        .join('\n')
-    : '';
-}
 
 function sourceTypeTone(type: string | undefined) {
-  return type === 'git' ? ('info' as const) : ('neutral' as const);
-}
-
-function DataSourceForm({
-  open,
-  source,
-  teams,
-  useRemoteTeams,
-  onClose,
-}: {
-  open: boolean;
-  source?: DataSource;
-  teams: EntityLink[];
-  useRemoteTeams: boolean;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [type, setType] = useState(source?.type ?? 'local');
-  const [teamId, setTeamId] = useState<number>();
-  const values = record(source?.type_values);
-  const teamPicker: EntityPickerProps = useRemoteTeams
-    ? {
-        queryKey: ['teams', 'data-source-owner'],
-        loadOptions: async (query, page, signal) =>
-          toEntityPage(
-            await listTeamOptions(
-              {
-                page,
-                size: ENTITY_PICKER_PAGE_SIZE,
-                q: query,
-                sort: 'short_name',
-              },
-              signal,
-            ),
-            (team) => ({
-              value: team.id!,
-              label: `${team.short_name} — ${team.full_name}`,
-            }),
-          ),
-      }
-    : {
-        options: teams.flatMap((team) =>
-          team.id
-            ? [{ value: team.id, label: team.name || `Team #${team.id}` }]
-            : [],
-        ),
-      };
-  const mutation = useMutation({
-    mutationFn: async ({
-      teamId,
-      name,
-      type: nextType,
-      typeValues,
-    }: {
-      teamId: number;
-      name: string;
-      type: string;
-      typeValues: Record<string, unknown>;
-    }) => {
-      if (source?.id) {
-        await updateDataSource(source.id, {
-          name,
-          type_values: typeValues,
-        });
-        return undefined;
-      }
-      return createDataSource(teamId, {
-        name,
-        type: nextType,
-        type_values: typeValues,
-      });
-    },
-    onSuccess: async (created) => {
-      await queryClient.invalidateQueries({ queryKey: dataSourceKeys.all });
-      if (source?.id) {
-        await queryClient.invalidateQueries({
-          queryKey: dataSourceKeys.detail(source.id),
-        });
-      }
-      onClose();
-      if (created?.id) navigate(`/datasources/${created.id}/files`);
-    },
-  });
-
-  useEffect(() => {
-    if (open) setType(source?.type ?? 'local');
-  }, [open, source?.type]);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    if (mutation.isPending || (!source?.id && !teamId)) return;
-    const nextType = source?.type ?? String(data.get('type'));
-    const password = String(data.get('password') ?? '');
-    const typeValues =
-      nextType === 'git'
-        ? {
-            url: String(data.get('url') ?? '').trim(),
-            branch: String(data.get('branch') ?? '').trim(),
-            username: String(data.get('username') ?? '').trim(),
-            // On edit, omit an empty password so the existing secret is kept.
-            ...(source && password === '' ? {} : { password }),
-            include_patterns: String(data.get('include_patterns') ?? '')
-              .split('\n')
-              .map((item) => item.trim())
-              .filter(Boolean),
-          }
-        : {};
-    mutation.mutate({
-      teamId: source?.team?.id ?? teamId ?? 0,
-      name: String(data.get('name') ?? '').trim(),
-      type: nextType,
-      typeValues,
-    });
-  }
-
-  return (
-    <Modal
-      description={
-        source
-          ? 'Update the source name and connection settings.'
-          : 'Create a local source or connect a Git repository.'
-      }
-      onClose={onClose}
-      open={open}
-      title={source ? 'Edit data source' : 'Create data source'}
-    >
-      <form noValidate onSubmit={submit}>
-        <div className="space-y-4 p-5">
-          {mutation.error ? <ApiErrorBanner error={mutation.error} /> : null}
-          {!source ? (
-            <label htmlFor="data-source-team">
-              <span className="icn-label">Owning team</span>
-              <EntityPicker
-                {...teamPicker}
-                id="data-source-team"
-                name="team"
-                onValueChange={setTeamId}
-                placeholder="Select a team"
-                required
-              />
-            </label>
-          ) : null}
-          <label>
-            <span className="icn-label">Name</span>
-            <input
-              className="icn-input"
-              defaultValue={source?.name}
-              name="name"
-              required
-            />
-          </label>
-          <label>
-            <span className="icn-label">Type</span>
-            <select
-              className="icn-input"
-              disabled={Boolean(source)}
-              name="type"
-              onChange={(event) => setType(event.target.value)}
-              value={type}
-            >
-              <option value="local">Local</option>
-              <option value="git">Git</option>
-            </select>
-          </label>
-          {type === 'git' ? (
-            <fieldset className="space-y-4 rounded-md border border-slate-200 p-4">
-              <legend className="px-1 text-sm font-semibold">
-                Git connection
-              </legend>
-              <label>
-                <span className="icn-label">Repository URL</span>
-                <input
-                  className="icn-input"
-                  defaultValue={stringValue(values, 'url')}
-                  name="url"
-                  placeholder="https://example.com/team/repository.git"
-                  required
-                  type="url"
-                />
-              </label>
-              <label>
-                <span className="icn-label">Branch</span>
-                <input
-                  className="icn-input"
-                  defaultValue={stringValue(values, 'branch')}
-                  name="branch"
-                  required
-                />
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label>
-                  <span className="icn-label">Username</span>
-                  <input
-                    autoComplete="username"
-                    className="icn-input"
-                    defaultValue={stringValue(values, 'username')}
-                    name="username"
-                  />
-                </label>
-                <label>
-                  <span className="icn-label">Password</span>
-                  <SecretInput
-                    autoComplete="new-password"
-                    name="password"
-                    placeholder={
-                      source
-                        ? 'Leave blank to keep current password'
-                        : undefined
-                    }
-                    revealLabel="password"
-                  />
-                </label>
-              </div>
-              <label>
-                <span className="icn-label">Include patterns</span>
-                <textarea
-                  className="icn-input min-h-24 font-mono"
-                  defaultValue={patternsValue(values)}
-                  name="include_patterns"
-                  placeholder="modules/**\nvalidators/**"
-                  required
-                />
-                <span className="mt-1 block text-xs text-slate-500">
-                  One glob pattern per line.
-                </span>
-              </label>
-            </fieldset>
-          ) : null}
-        </div>
-        <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
-          <button
-            className="icn-button-secondary"
-            onClick={onClose}
-            type="button"
-          >
-            Cancel
-          </button>
-          <button
-            className="icn-button-primary"
-            disabled={mutation.isPending || (!source?.id && !teamId)}
-            type="submit"
-          >
-            {mutation.isPending ? 'Saving…' : 'Save'}
-          </button>
-        </footer>
-      </form>
-    </Modal>
-  );
+  return isSynchronizedDataSource(type)
+    ? ('info' as const)
+    : ('neutral' as const);
 }
 
 export function DataSourceListPage() {
   const currentUser = useCurrentUser();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<DataSource>();
   const [deleting, setDeleting] = useState<DataSourceBrief>();
-  const fetchDetail = useMutation({
-    mutationFn: getDataSource,
-    onSuccess: (source) => {
-      setEditing(source);
-      setFormOpen(true);
-    },
-  });
   const allTeams = useQuery({
     queryKey: ['teams', 'data-source-access'],
     queryFn: listTeams,
@@ -443,7 +152,7 @@ export function DataSourceListPage() {
       sortKey: 'type',
       render: (source) => (
         <StatusBadge tone={sourceTypeTone(source.type)}>
-          {source.type ?? 'unknown'}
+          {dataSourceTypeLabel(source.type)}
         </StatusBadge>
       ),
     },
@@ -486,12 +195,13 @@ export function DataSourceListPage() {
             <button
               aria-label={`Edit ${source.name}`}
               className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-950 disabled:text-slate-300"
-              disabled={
-                !canManage ||
-                Boolean(source.locked_by_job?.id) ||
-                fetchDetail.isPending
+              disabled={!canManage || Boolean(source.locked_by_job?.id)}
+              onClick={() =>
+                source.id &&
+                navigate(`/datasources/${source.id}/settings`, {
+                  state: { editing: true },
+                })
               }
-              onClick={() => source.id && fetchDetail.mutate(source.id)}
               title={
                 !canManage
                   ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
@@ -529,31 +239,16 @@ export function DataSourceListPage() {
     <>
       <PageHeader
         actions={
-          <button
-            className="icn-button-primary"
-            disabled={teamLinks.length === 0}
-            onClick={() => {
-              setEditing(undefined);
-              setFormOpen(true);
-            }}
-            title={
-              teamLinks.length === 0
-                ? 'You do not have an owning team.'
-                : undefined
-            }
-            type="button"
-          >
+          <Link className="icn-button-primary" to="/datasources/new">
             <Plus aria-hidden="true" className="size-4" />
             Create data source
-          </button>
+          </Link>
         }
-        description="Manage team-owned local files and synchronized Git repositories."
+        description="Manage team-owned local files and synchronized Git and REST sources."
         title="Data Sources"
       />
       <PageContent>
-        {(firstError ?? fetchDetail.error) ? (
-          <ApiErrorBanner error={firstError ?? fetchDetail.error} />
-        ) : null}
+        {firstError ? <ApiErrorBanner error={firstError} /> : null}
         <Panel>
           <SearchForm
             onSearch={(value) => updateParams({ q: value, page: 1 })}
@@ -658,14 +353,6 @@ export function DataSourceListPage() {
           ) : null}
         </Panel>
       </PageContent>
-      <DataSourceForm
-        key={`${editing?.id ?? 'create'}-${formOpen ? 'open' : 'closed'}`}
-        onClose={() => setFormOpen(false)}
-        open={formOpen}
-        source={editing}
-        teams={teamLinks}
-        useRemoteTeams={Boolean(currentUser.data?.is_superuser)}
-      />
       {deleting?.id ? (
         <DeletePreviewDialog
           invalidate={[dataSourceKeys.all]}
@@ -759,11 +446,10 @@ function CreateFileForm({
 export function DataSourceFilesPage() {
   const dataSourceId = positiveInt(useParams().dataSourceId, 0);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number>();
-  const currentUser = useCurrentUser();
   const source = useQuery({
     queryKey: dataSourceKeys.detail(dataSourceId),
     queryFn: () => getDataSource(dataSourceId),
@@ -795,7 +481,7 @@ export function DataSourceFilesPage() {
     enabled: dataSourceId > 0,
   });
   const local = source.data?.type === 'local';
-  const gitReadOnly = source.data?.type === 'git';
+  const synchronizedReadOnly = isSynchronizedDataSource(source.data?.type);
   const consumerReadOnly = local && !canEditFiles;
   const syncing = sync.isPending || tracked.isActive;
   const locked = Boolean(source.data?.locked_by_job?.id) || syncing;
@@ -853,7 +539,7 @@ export function DataSourceFilesPage() {
                 ? 'A sync job is running.'
                 : consumerReadOnly
                   ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-                  : 'Git files change through sync.'
+                  : 'Synchronized files change through source sync.'
           }
           type="button"
         >
@@ -879,7 +565,11 @@ export function DataSourceFilesPage() {
             <button
               className="icn-button-secondary"
               disabled={!canManage || !source.data || locked}
-              onClick={() => setEditOpen(true)}
+              onClick={() =>
+                navigate(`/datasources/${dataSourceId}/settings`, {
+                  state: { editing: true },
+                })
+              }
               title={
                 !canManage
                   ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
@@ -887,24 +577,26 @@ export function DataSourceFilesPage() {
                     ? 'A sync job is running.'
                     : source.data?.type === 'git'
                       ? 'Edit repository settings'
-                      : 'Edit data source'
+                      : source.data?.type === 'rest'
+                        ? 'Edit REST settings'
+                        : 'Edit data source'
               }
               type="button"
             >
               <Pencil aria-hidden="true" className="size-4" />
               Edit
             </button>
-            {source.data?.type === 'git' ? (
+            {isSynchronizedDataSource(source.data?.type) ? (
               <button
                 className="icn-button-job"
-                disabled={!canManage || !source.data.syncable || syncing}
+                disabled={!canManage || !source.data?.syncable || syncing}
                 onClick={() => sync.mutate()}
                 title={
                   !canManage
                     ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
                     : syncing
                       ? 'A sync job is already running.'
-                      : 'Fetch files from Git.'
+                      : `Fetch files from ${dataSourceTypeLabel(source.data?.type)}.`
                 }
                 type="button"
               >
@@ -929,7 +621,7 @@ export function DataSourceFilesPage() {
                     ? 'A sync job is running.'
                     : consumerReadOnly
                       ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-                      : 'Git files change through sync.'
+                      : 'Synchronized files change through source sync.'
               }
               type="button"
             >
@@ -953,8 +645,8 @@ export function DataSourceFilesPage() {
         description={
           consumerReadOnly
             ? 'Browse files in this local data source. Only the owning team can add or remove files.'
-            : gitReadOnly
-              ? 'Browse Git-backed files. Use Edit to change repository settings, or Sync to refresh files.'
+            : synchronizedReadOnly
+              ? 'Browse synchronized files. Use Edit to change connection settings, or Sync to refresh files.'
               : 'Browse and edit the files available to infrastructure modules and validators.'
         }
         metadata={
@@ -962,7 +654,11 @@ export function DataSourceFilesPage() {
         }
         title={source.data?.name ?? 'Data source files'}
       />
-      <DataSourceTabs canRead={canManage} dataSourceId={dataSourceId} />
+      <DataSourceTabs
+        canRead={canManage}
+        dataSourceId={dataSourceId}
+        type={source.data?.type}
+      />
       <PageContent>
         {source.error ? <ApiErrorBanner error={source.error} /> : null}
         {sync.error || tracked.error ? (
@@ -981,13 +677,13 @@ export function DataSourceFilesPage() {
             onRetry={() => void files.refetch()}
           />
         ) : null}
-        {gitReadOnly ? (
+        {synchronizedReadOnly ? (
           <p
             className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800"
             id="data-source-files-readonly"
           >
-            Git-backed files are read-only here. Run Sync to update them from
-            the repository.
+            Synchronized files are read-only here. Run Sync to update them from
+            the source.
           </p>
         ) : consumerReadOnly ? (
           <p
@@ -1011,7 +707,7 @@ export function DataSourceFilesPage() {
           ) : (
             <ServerTable
               columns={columns}
-              emptyDescription="Local sources can add files here; Git sources populate through sync."
+              emptyDescription="Local sources can add files here; Git and REST sources populate through sync."
               emptyTitle="No data files"
               items={files.data?.items ?? []}
               onSort={(value) => update({ sort: value, page: 1 })}
@@ -1029,18 +725,6 @@ export function DataSourceFilesPage() {
           ) : null}
         </Panel>
       </PageContent>
-      <DataSourceForm
-        key={`edit-${source.data?.id ?? dataSourceId}-${editOpen ? 'open' : 'closed'}`}
-        onClose={() => setEditOpen(false)}
-        open={editOpen}
-        source={source.data}
-        teams={
-          source.data?.team?.id
-            ? [source.data.team]
-            : (currentUser.data?.teams ?? [])
-        }
-        useRemoteTeams={false}
-      />
       <CreateFileForm
         dataSourceId={dataSourceId}
         onClose={() => setCreateOpen(false)}

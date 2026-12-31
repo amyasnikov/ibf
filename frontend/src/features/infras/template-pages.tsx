@@ -25,6 +25,10 @@ import {
 } from '../../components/server-table';
 import { StructuredEditor } from '../../components/structured-editor';
 import {
+  dataSourceTypeLabel,
+  isSynchronizedDataSource,
+} from '../datasources/model';
+import {
   createBlockTemplate,
   getDataSource,
   getBlockTemplate,
@@ -319,9 +323,10 @@ function TemplateForm({
           {iacFiles.isPending && iacSourceId ? (
             <p className="mt-1 text-xs text-slate-500">Loading module paths…</p>
           ) : null}
-          {iacSource.data?.type === 'git' ? (
+          {isSynchronizedDataSource(iacSource.data?.type) ? (
             <p className="mt-1 text-xs text-slate-500">
-              Git module directories come from synchronized files.
+              {dataSourceTypeLabel(iacSource.data?.type)} module directories
+              come from synchronized files.
             </p>
           ) : null}
         </div>
@@ -376,7 +381,8 @@ function TemplateForm({
               selectedFileId={selectedValidatorFileId}
               sourceType={
                 validatorSource.data?.type === 'local' ||
-                validatorSource.data?.type === 'git'
+                validatorSource.data?.type === 'git' ||
+                validatorSource.data?.type === 'rest'
                   ? validatorSource.data.type
                   : undefined
               }

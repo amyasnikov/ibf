@@ -12,6 +12,10 @@ import {
 import { CodeEditor } from '../../components/structured-editor';
 import { getFile } from '../datasources/api';
 import {
+  dataSourceTypeLabel,
+  isSynchronizedDataSource,
+} from '../datasources/model';
+import {
   createValidatorDataFile,
   listDataFiles,
   listTeamDataSourceOptions,
@@ -40,7 +44,7 @@ type ValidatorFileSectionProps = {
   selectedFileId?: number;
   path: string;
   onFileSelect: (fileId: number | undefined, path: string) => void;
-  sourceType?: 'local' | 'git';
+  sourceType?: 'local' | 'git' | 'rest';
 };
 
 function EditorActions({
@@ -321,9 +325,10 @@ export function ValidatorFileSection({
               </button>
             ) : null}
 
-            {sourceType === 'git' ? (
+            {isSynchronizedDataSource(sourceType) ? (
               <p className="text-xs text-slate-500">
-                Git validator files come from sync.
+                {dataSourceTypeLabel(sourceType)} validator files come from
+                sync.
               </p>
             ) : null}
 

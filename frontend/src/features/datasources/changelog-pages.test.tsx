@@ -135,17 +135,22 @@ it.each(['/datasources/7/changelog', '/files/5/changelog'])(
   },
 );
 
-it('shows no data file changelog for Git sources', async () => {
-  sourceType = 'git';
-  await render('/files/5/changelog');
-  await vi.waitFor(() =>
-    expect(container.textContent).toContain('Git files have no changelog.'),
-  );
-  expect(
-    container.querySelector('nav[aria-label="Data file sections"]'),
-  ).toBeNull();
-  expect(fetchMock).not.toHaveBeenCalledWith(
-    expect.stringContaining('/auditentries'),
-    expect.anything(),
-  );
-});
+it.each(['git', 'rest'])(
+  'shows no data file changelog for %s sources',
+  async (type) => {
+    sourceType = type;
+    await render('/files/5/changelog');
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain(
+        'Synchronized files have no changelog.',
+      ),
+    );
+    expect(
+      container.querySelector('nav[aria-label="Data file sections"]'),
+    ).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/auditentries'),
+      expect.anything(),
+    );
+  },
+);

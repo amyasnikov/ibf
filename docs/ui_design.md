@@ -164,7 +164,9 @@ stable and implementation-ready.
 | `/provider-types/:providerTypeId/providers` | Providers using a provider type |
 | `/providers/:providerId` | Provider detail |
 | `/datasources` | Data source list across current user's teams |
+| `/datasources/new` | Inline data source create form |
 | `/datasources/:dataSourceId/files` | Data source files |
+| `/datasources/:dataSourceId/settings` | Data source settings view and inline edit |
 | `/datasources/:dataSourceId/changelog` | Data source audit entries |
 | `/files/:fileId` | Data file editor |
 | `/files/:fileId/changelog` | Data file audit entries |
@@ -726,7 +728,7 @@ Validator:
     `validate_contents: js_validate`. Saving the block template is a separate
     step (show a short disclaimer).
   - Switching the selected file or data source discards unsaved inline edits.
-- Git data sources: file picker, sync helper text, and locked preview only.
+- Git and REST data sources: file picker, sync helper text, and locked preview only.
 - User context YAML/JSON editor below the validator file panel, YAML by default.
   Keep this section visually secondary to the validator file configuration.
 - Full file editor page remains available from the preview link for advanced
@@ -760,15 +762,26 @@ Types:
 
 - `local`
 - `git`
+- `rest`
 
-Create/edit fields:
+Create and edit forms are inline forms on pages, not modals. Create lives at `/datasources/new` and follows the
+infra create layout: a `PageHeader` with `Data Sources` / `Create` breadcrumbs and a single `Panel` form. The list
+header **Create data source** link navigates there.
+
+Create/edit fields (required labels show a red asterisk via `RequiredMark` with `aria-hidden="true"`, matching
+other forms):
 
 - Name
-- Type
+- Owning team (create only; read-only on settings)
+- Type (selected on create, fixed and disabled after create)
 - For local: no type values
 - For git: URL, branch, username, password, include patterns
+- For REST: base URL, parallel request limit, headers, and endpoints. Headers have a name, value, and secret flag.
+  Endpoints have a relative path, output file path, optional JQ filter, and optional pagination query parameter,
+  starting value, and increment. Secret header values stay masked; an untouched blank value preserves the saved
+  secret on edit.
 
-After create, navigate to the new data source's files page. Edit stays on the list.
+After create, navigate to the new data source's files page. Edit happens on `/datasources/:dataSourceId/settings`.
 
 Git validation expectations:
 
@@ -780,6 +793,7 @@ Git validation expectations:
 Actions:
 
 - Open files
+- Edit settings inline (owners only, disabled while a sync job is running)
 - Delete through delete preview
 
 ### Data Source Files
@@ -802,11 +816,33 @@ Local data source:
 - Edit file enabled.
 - Delete file requires confirmation without a preview request.
 
-Git data source:
+Git and REST data sources:
 
 - File creation/edit/delete disabled with tooltip.
 - Sync is the way files change. The detail header owns the violet sync action,
   and active job progress appears as a separate content row.
+
+### Data Source Settings
+
+Route: `/datasources/:dataSourceId/settings`
+
+API:
+
+- `GET /api/datasources/:id`
+- `PATCH /api/datasources/:id`
+
+- Displays the current settings in read mode by default in a single `Data source settings` panel: owning team,
+  name, fixed type, and Git or REST connection settings. Secret values stay masked and are never loaded into
+  inputs. REST Add/Remove header and endpoint buttons appear only while editing.
+- The panel header **Edit** button enables fields inline for owners and shows **Cancel** and **Save settings** at
+  the bottom of the form. Users outside the owning team see disabled fields and a disabled **Edit** button with
+  the owner-only tooltip. **Edit** is also disabled while a sync job is running.
+- **Save settings** sends only changed fields (`name` and/or `type_values`) to `PATCH /api/datasources/:id`. When
+  nothing changed, it exits edit mode without a request because the API rejects no-op updates. On success, detail
+  and list queries are invalidated, edit mode closes, and `Settings saved.` is shown.
+- **Cancel** discards unsaved edits and returns to read mode.
+- The list row edit action and the files header **Edit** button navigate to this route directly in edit mode.
+  Opening it from the Settings tab shows read mode first.
 
 ### Data File Editor
 
@@ -820,8 +856,14 @@ API:
 UI:
 
 - Path field.
-- Text editor with monospace font and line numbers.
-- JavaScript syntax highlighting when opened as validator code.
+- For files the user cannot edit (REST and Git files, and local files for non-editors):
+  - When contents parse as a JSON object or array (detected from content, independent of file name or source type),
+    show a formatted viewer with a `JSON` / `YAML` toggle, `JSON` selected by default, 2-space indented JSON,
+    syntax highlighting, line numbers, and code folding. YAML is converted when selected.
+  - Otherwise show the existing read-only text editor; JavaScript syntax highlighting when opened as validator code
+    (`?language=javascript` or `.js` path takes precedence over JSON formatting).
+  - Viewing never changes the stored file contents.
+- For editable local files, keep the text editor for path and contents editing unchanged.
 - Save writes `path` and/or `data`.
 
 Keep the editor simple. No full IDE behavior in MVP.
@@ -1137,7 +1179,8 @@ the entity type is `block_template`, `provider_type`, or `provider`.
 
 ### Data Source Changelog
 
-Data source pages have two tabs: Files and Changelog.
+Local data source pages have two tabs: Files and Changelog. Git and REST data source pages have three tabs:
+Files, Settings, and Changelog.
 
 Route: `/datasources/:dataSourceId/changelog`.
 
@@ -1154,8 +1197,9 @@ owning team.
 
 ### Data File Changelog
 
-Data file pages of local data sources have two tabs: File and Changelog. Git file pages have no tabs, because Git
-files change only through syncs, which the data source changelog records; their changelog route shows a notice.
+Data file pages of local data sources have two tabs: File and Changelog. Git and REST file pages have no tabs,
+because synchronized files change only through syncs, which the data source changelog records; their changelog
+route shows a notice.
 
 Route: `/files/:fileId/changelog`.
 

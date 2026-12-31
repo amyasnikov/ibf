@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save, Trash2 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -11,16 +11,18 @@ import { PageHeader } from '../../components/page-header';
 import { CodeEditor } from '../../components/structured-editor';
 import { dataSourceKeys, getDataSource, getFile, updateFile } from './api';
 import { useDataSourceAccess } from './hooks';
-import { DATA_SOURCE_OWNER_ONLY_TOOLTIP, dataSourceRoleTone } from './model';
+import {
+  DATA_SOURCE_OWNER_ONLY_TOOLTIP,
+  dataSourceRoleTone,
+  dataSourceTypeLabel,
+  positiveInt,
+} from './model';
 import { DataFileTabs } from './shared';
-
-function fileIdFrom(value: string | undefined): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
-}
+import { parseJsonViewData } from './json-file-view';
+import { JsonFileViewer } from './json-file-viewer';
 
 export function DataFilePage() {
-  const fileId = fileIdFrom(useParams().fileId);
+  const fileId = positiveInt(useParams().fileId, 0);
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -45,7 +47,7 @@ export function DataFilePage() {
     ? undefined
     : consumerReadOnly
       ? DATA_SOURCE_OWNER_ONLY_TOOLTIP
-      : 'Git files change through sync.';
+      : 'Synchronized files change through source sync.';
   const mutation = useMutation({
     mutationFn: () => updateFile(fileId, { path, data }),
     onSuccess: async () => {
@@ -74,6 +76,17 @@ export function DataFilePage() {
   }
 
   const local = source.data?.type === 'local';
+  const javascriptMode =
+    search.get('language') === 'javascript' || path.endsWith('.js');
+  const fileData = file.data?.data ?? '';
+  const sourceType = source.data?.type;
+  const jsonViewData = useMemo(
+    () =>
+      sourceType !== undefined && !canEditFiles && !javascriptMode
+        ? parseJsonViewData(fileData)
+        : undefined,
+    [canEditFiles, fileData, javascriptMode, sourceType],
+  );
 
   if (!fileId) {
     return (
@@ -82,9 +95,6 @@ export function DataFilePage() {
       </PageContent>
     );
   }
-
-  const javascriptMode =
-    search.get('language') === 'javascript' || path.endsWith('.js');
 
   return (
     <>
@@ -133,7 +143,7 @@ export function DataFilePage() {
               ? 'View the path and contents of this local file. Only the owning team can edit it.'
               : local
                 ? 'Edit the path and text contents stored in this local source.'
-                : 'This Git-backed file is read-only and changes through source sync.'
+                : `This ${dataSourceTypeLabel(source.data?.type)}-backed file is read-only and changes through source sync.`
           }
           metadata={
             file.data ? (
@@ -184,16 +194,24 @@ export function DataFilePage() {
                     value={path}
                   />
                 </label>
-                <CodeEditor
-                  disabled={!canEditFiles || mutation.isPending}
-                  javascriptMode={javascriptMode}
-                  label="File contents"
-                  onChange={(value) => {
-                    setData(value);
-                    setDirty(true);
-                  }}
-                  value={data}
-                />
+                {jsonViewData !== undefined ? (
+                  <JsonFileViewer
+                    key={fileId}
+                    label="File contents"
+                    value={jsonViewData}
+                  />
+                ) : (
+                  <CodeEditor
+                    disabled={!canEditFiles || mutation.isPending}
+                    javascriptMode={javascriptMode}
+                    label="File contents"
+                    onChange={(value) => {
+                      setData(value);
+                      setDirty(true);
+                    }}
+                    value={data}
+                  />
+                )}
               </div>
             </Panel>
           ) : null}

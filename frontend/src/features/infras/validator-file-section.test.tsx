@@ -175,16 +175,22 @@ describe('ValidatorFileSection', () => {
     ).not.toBeNull();
   });
 
-  it('hides local file actions for git data sources', () => {
-    renderSection({ sourceType: 'git' });
+  it.each(['git', 'rest'] as const)(
+    'hides local file actions for %s data sources',
+    (sourceType) => {
+      renderSection({ sourceType });
 
-    expect(
-      container.querySelector('[aria-label="Create validator file"]'),
-    ).toBeNull();
-    expect(
-      container.querySelector('[aria-label="Edit validator file"]'),
-    ).toBeNull();
-  });
+      expect(
+        container.querySelector('[aria-label="Create validator file"]'),
+      ).toBeNull();
+      expect(
+        container.querySelector('[aria-label="Edit validator file"]'),
+      ).toBeNull();
+      expect(container.textContent).toContain(
+        `${sourceType === 'rest' ? 'REST' : 'Git'} validator files come from sync.`,
+      );
+    },
+  );
 
   it('shows inline create editor with save and cancel', () => {
     renderSection({ sourceType: 'local' });
