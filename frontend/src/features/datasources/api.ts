@@ -12,10 +12,19 @@ import type {
   TeamList,
 } from '../../api/types';
 
+export type DataSourceListParams = {
+  page: number;
+  size: number;
+  q?: string;
+  sort?: string;
+  mine?: boolean;
+  team?: number;
+};
+
 export const dataSourceKeys = {
   all: ['data-sources'] as const,
-  team: (teamId: number, query: string) =>
-    ['data-sources', 'team', teamId, query] as const,
+  list: (params: DataSourceListParams) =>
+    ['data-sources', 'list', params] as const,
   detail: (id: number) => ['data-sources', id] as const,
   files: (id: number, query: string) =>
     ['data-sources', id, 'files', query] as const,
@@ -49,12 +58,12 @@ async function listAllTeams(): Promise<TeamList> {
 }
 
 export function listDataSources(
-  teamId: number,
-  values: Record<string, string | number | undefined>,
+  params: DataSourceListParams,
+  signal?: AbortSignal,
 ): Promise<DataSourceList> {
-  return apiRequest<DataSourceList>(
-    withQuery(`/teams/${teamId}/datasources`, values),
-  );
+  return apiRequest<DataSourceList>(withQuery('/datasources', params), {
+    signal,
+  });
 }
 
 export function getDataSource(id: number): Promise<DataSource> {
@@ -62,10 +71,9 @@ export function getDataSource(id: number): Promise<DataSource> {
 }
 
 export function createDataSource(
-  teamId: number,
   request: DataSourceCreate,
 ): Promise<{ id?: number }> {
-  return postJson(`/teams/${teamId}/datasources`, request);
+  return postJson('/datasources', request);
 }
 
 export function updateDataSource(

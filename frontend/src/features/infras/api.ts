@@ -291,9 +291,16 @@ export function listTeamDataSourceOptions(
   params: ListParams,
   signal?: AbortSignal,
 ): Promise<DataSourceList> {
-  return apiRequest(withQuery(`/teams/${teamId}/datasources`, params), {
-    signal,
-  });
+  return apiRequest(
+    withQuery('/datasources', {
+      page: params.page,
+      size: params.size,
+      q: params.q,
+      sort: params.sort,
+      team: teamId,
+    }),
+    { signal },
+  );
 }
 
 export function getDataSource(id: number): Promise<DataSource> {

@@ -75,6 +75,7 @@ func TestDataSourceService_DeletePreview(t *testing.T) {
 }
 
 type fakeDataAuthorizer struct {
+	bypass           bool
 	requireOwnerFunc func(
 		ctx context.Context,
 		repo repository.PermissionRepository,
@@ -89,6 +90,10 @@ type fakeDataAuthorizer struct {
 		entity authz.Entity,
 		opts ...authz.AuthorizerOption,
 	) error
+}
+
+func (f fakeDataAuthorizer) Bypass(user.User) bool {
+	return f.bypass
 }
 
 func (f fakeDataAuthorizer) RequireOwner(

@@ -63,7 +63,8 @@ export function DataSourceCreatePage() {
       sourceType: string;
       typeValues: Record<string, unknown>;
     }) =>
-      createDataSource(ownerTeamId, {
+      createDataSource({
+        team: ownerTeamId,
         name,
         type: sourceType,
         type_values: typeValues,

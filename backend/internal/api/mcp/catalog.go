@@ -255,10 +255,10 @@ func (c *catalog) addProviderOperations(s *provider.ProviderService, types *prov
 }
 
 func (c *catalog) addDataOperations(sources *data.DataSourceService, files *data.DataFileService) {
-	c.add("datasources.list", http.MethodGet, "/teams/{id}/datasources",
-		scopedList(func() *queryparams.DataSourceQSet { return &queryparams.DataSourceQSet{} }, sources.List))
+	c.add("datasources.list", http.MethodGet, "/datasources",
+		callerList(func() *queryparams.DataSourceQSet { return &queryparams.DataSourceQSet{} }, sources.List))
 	c.add("datasources.get", http.MethodGet, "/datasources/{id}", callerByID(sources.GetByID))
-	c.add("datasources.create", http.MethodPost, "/teams/{id}/datasources", audited(withIDAndBody(sources.Create)))
+	c.add("datasources.create", http.MethodPost, "/datasources", audited(withBody(sources.Create)))
 	c.add(
 		"datasources.update",
 		http.MethodPatch,

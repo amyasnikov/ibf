@@ -34,6 +34,7 @@ func (v *dataSourceTypeValues) UnmarshalJSON(data []byte) error {
 }
 
 type DataSourceCreateRequest struct {
+	TeamID     int64                `json:"team"        binding:"required,gt=0"`
 	Name       string               `json:"name"        binding:"required"`
 	Type       string               `json:"type"        binding:"required"`
 	TypeValues dataSourceTypeValues `json:"type_values"`

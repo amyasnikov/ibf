@@ -9,7 +9,8 @@ type blockValues struct {
 }
 
 type complexFilters struct {
-	TeamAccess   *teamAccess
-	BlockValues  *blockValues
-	AuditObjects []AuditObject
+	TeamAccess           *teamAccess
+	DataSourceReadAccess *teamAccess
+	BlockValues          *blockValues
+	AuditObjects         []AuditObject
 }

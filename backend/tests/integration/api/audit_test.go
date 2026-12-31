@@ -393,8 +393,8 @@ func (s *AuditAPISuite) TestProviderTypeCUDOmitsSchema() {
 }
 
 func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
-	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/teams/%d/datasources", s.ownerTeamID),
-		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, "/api/datasources",
+		map[string]any{"team": s.ownerTeamID, "name": "repo", "type": "git", "type_values": map[string]any{
 			"url": "https://example.com/repo.git", "branch": "main", "username": "bot", "password": "first-private",
 		}}))
 	objectPath := fmt.Sprintf("/data_source/%d", dsID)
@@ -439,8 +439,8 @@ func (s *AuditAPISuite) TestDataSourceCUDHidesPassword() {
 }
 
 func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
-	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/teams/%d/datasources", s.ownerTeamID),
-		map[string]any{"name": "files", "type": "local"}))
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, "/api/datasources",
+		map[string]any{"team": s.ownerTeamID, "name": "files", "type": "local"}))
 	fileID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/datasources/%d/files", dsID),
 		map[string]any{"path": "a.txt", "data": "first-private"}))
 	objectPath := fmt.Sprintf("/data_file/%d", fileID)
@@ -483,13 +483,13 @@ func (s *AuditAPISuite) TestDataFileCUDRecordsContentsChangesWithoutContents() {
 }
 
 func (s *AuditAPISuite) TestDataSourceContextFilter() {
-	gitID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/teams/%d/datasources", s.ownerTeamID),
-		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+	gitID := s.createdID(s.PostJSONWithClient(s.owner, "/api/datasources",
+		map[string]any{"team": s.ownerTeamID, "name": "repo", "type": "git", "type_values": map[string]any{
 			"url": "https://example.com/repo.git", "branch": "main",
 		}}))
 	s.createdJob(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/datasources/%d/sync", gitID), nil))
-	localID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/teams/%d/datasources", s.ownerTeamID),
-		map[string]any{"name": "files", "type": "local"}))
+	localID := s.createdID(s.PostJSONWithClient(s.owner, "/api/datasources",
+		map[string]any{"team": s.ownerTeamID, "name": "files", "type": "local"}))
 	fileID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/datasources/%d/files", localID),
 		map[string]any{"path": "a.txt", "data": "x"}))
 	s.check(s.PatchJSONWithClient(s.owner, fmt.Sprintf("/api/files/%d", fileID), map[string]any{"data": "y"}),
@@ -512,8 +512,8 @@ func (s *AuditAPISuite) TestDataSourceContextFilter() {
 }
 
 func (s *AuditAPISuite) TestSyncRequestsRecordExecution() {
-	dsID := s.createdID(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/teams/%d/datasources", s.ownerTeamID),
-		map[string]any{"name": "repo", "type": "git", "type_values": map[string]any{
+	dsID := s.createdID(s.PostJSONWithClient(s.owner, "/api/datasources",
+		map[string]any{"team": s.ownerTeamID, "name": "repo", "type": "git", "type_values": map[string]any{
 			"url": "https://example.com/repo.git", "branch": "main",
 		}}))
 	dsSync := s.createdJob(s.PostJSONWithClient(s.owner, fmt.Sprintf("/api/datasources/%d/sync", dsID), nil))

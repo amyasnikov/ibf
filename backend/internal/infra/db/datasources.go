@@ -24,6 +24,28 @@ type DataSourceRepository struct {
 	db *connProxy
 }
 
+func applyDataSourceAccess(q pgSelectQuery, spec repository.QuerySpec) {
+	if spec.ComplexFilters.TeamAccess != nil {
+		q.Apply(sm.Where(psql.Raw(
+			`ds.team_id IN (SELECT team_id FROM team_users WHERE user_id = ?)`,
+			spec.ComplexFilters.TeamAccess.UserID,
+		)))
+	}
+	if spec.ComplexFilters.DataSourceReadAccess != nil {
+		q.Apply(sm.Where(psql.Raw(
+			`(ds.team_id IN (SELECT team_id FROM team_users WHERE user_id = ?)
+				OR EXISTS (
+					SELECT 1 FROM infra_data_sources ids
+					JOIN infra_scopes it ON it.infra_id = ids.infra_id
+					WHERE ids.data_source_id = ds.id
+						AND it.granted_to IN (SELECT team_id FROM team_users WHERE user_id = ?)
+				))`,
+			spec.ComplexFilters.DataSourceReadAccess.UserID,
+			spec.ComplexFilters.DataSourceReadAccess.UserID,
+		)))
+	}
+}
+
 func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.QueryOption) (int, error) {
 	spec := repository.NewQuerySpec(opts...)
 	q := psql.Select(
@@ -31,6 +53,7 @@ func (r *DataSourceRepository) Count(ctx context.Context, opts ...repository.Que
 		sm.From(psql.Raw("data_sources AS ds")),
 	)
 	applyFiltersAndSearch(q, spec, "ds")
+	applyDataSourceAccess(q, spec)
 	query, args, err := bob.Build(ctx, q)
 	if err != nil {
 		return 0, err
@@ -78,6 +101,7 @@ func (r *DataSourceRepository) GetList(
 		),
 	)
 	applyFiltersAndSearch(q, spec, "ds")
+	applyDataSourceAccess(q, spec)
 	applyOrder(q, spec.OrderBy, "-created_at", "ds")
 	applyPagination(q, spec.Page, spec.PageSize)
 	query, args, err := bob.Build(ctx, q)

@@ -742,12 +742,15 @@ Route: `/datasources`
 
 API:
 
-- `GET /api/teams/:id/datasources`
-- `POST /api/teams/:id/datasources`
+- `GET /api/datasources`
+- `POST /api/datasources`
 
-Because the API lists data sources by team, the frontend route aggregates data
-sources across current user teams. If the user has multiple teams, group rows by
-team and ask for owning team on create.
+The sidebar links to `/datasources?mine=true`, and the list defaults to the
+"Only my data sources" checkbox checked. Unchecking it sends `mine=false` and
+shows all data sources readable by the user (including consumer-shared ones).
+Picking a specific team in the team filter unchecks "Only my data sources" and
+sends `team=<id>`; checking it again clears `team`. Results use one flat
+server-paginated table. Ask for owning team on create.
 
 Columns:
 
@@ -1494,9 +1497,6 @@ Current API constraints to respect:
 
 - There is no explicit capabilities endpoint. The UI should infer obvious roles
   from user teams and entity links, but API authorization remains final.
-- Data sources are listed per team. The UI can aggregate across the current
-  user's teams, but a top-level data source list endpoint would simplify this
-  later.
 - Block relation selects may need better backend filtering for large
   scopes. Current MVP can fetch scope blocks and client-filter by
   block template.

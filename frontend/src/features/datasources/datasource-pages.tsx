@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   Link,
@@ -19,7 +14,7 @@ import { DeletePreviewDialog } from '../../components/delete-preview-dialog';
 import { EntityRefLink } from '../../components/entity-link';
 import { formatDate } from '../../components/format';
 import { Modal } from '../../components/modal';
-import { EmptyState, PageContent, Panel } from '../../components/page';
+import { PageContent, Panel } from '../../components/page';
 import { PageHeader } from '../../components/page-header';
 import {
   Pagination,
@@ -80,51 +75,31 @@ export function DataSourceListPage() {
   const sort = params.get('sort') ?? '-created_at';
   const page = positiveInt(params.get('page') ?? undefined);
   const size = positiveInt(params.get('size') ?? undefined, 50);
-  const requestedTeamId = positiveInt(params.get('team') ?? undefined, 0);
-  const selectedTeam = teamLinks.find((team) => team.id === requestedTeamId);
-  const accessLoading =
-    currentUser.isPending ||
-    (Boolean(currentUser.data?.is_superuser) && allTeams.isPending);
-  const inaccessibleTeam =
-    !accessLoading && requestedTeamId > 0 && !selectedTeam;
-  const queriedTeams = inaccessibleTeam
-    ? []
-    : selectedTeam
-      ? [selectedTeam]
-      : teamLinks;
-  const paged = Boolean(selectedTeam) || queriedTeams.length <= 1;
-  const queryPage = paged ? page : 1;
-  const sourceQueries = useQueries({
-    queries: queriedTeams
-      .filter((team) => team.id)
-      .map((team) => ({
-        queryKey: dataSourceKeys.team(
-          team.id!,
-          `${queryPage}|${size}|${q}|${sort}`,
-        ),
-        queryFn: () =>
-          listDataSources(team.id!, { page: queryPage, size, q, sort }),
-        refetchInterval: (query: {
-          state: { data?: { items?: DataSourceBrief[] } };
-        }) =>
-          query.state.data?.items?.some((source) =>
-            Boolean(source.locked_by_job?.id),
-          )
-            ? 2000
-            : false,
-      })),
+  const mine = params.get('mine') !== 'false';
+  const teamId = positiveInt(params.get('team') ?? undefined, 0);
+  const listParams = {
+    page,
+    size,
+    q,
+    sort,
+    mine,
+    team: teamId || undefined,
+  };
+  const sourcesQuery = useQuery({
+    queryKey: dataSourceKeys.list(listParams),
+    queryFn: ({ signal }) => listDataSources(listParams, signal),
+    refetchInterval: (query) =>
+      query.state.data?.items?.some((source) =>
+        Boolean(source.locked_by_job?.id),
+      )
+        ? 2000
+        : false,
   });
-  const groups = queriedTeams.map((team, index) => ({
-    team,
-    query: sourceQueries[index],
-    items: sourceQueries[index]?.data?.items ?? [],
-  }));
-  const sources = groups.flatMap((group) => group.items);
+  const sources = sourcesQuery.data?.items ?? [];
   const firstError =
-    (currentUser.data?.is_superuser ? allTeams.error : undefined) ??
-    sourceQueries.find((query) => query.error)?.error;
-  const loading =
-    accessLoading || sourceQueries.some((query) => query.isPending);
+    sourcesQuery.error ??
+    (currentUser.data?.is_superuser ? allTeams.error : undefined);
+  const loading = sourcesQuery.isPending;
 
   function updateParams(values: Record<string, string | number | undefined>) {
     const next = new URLSearchParams(params);
@@ -259,18 +234,19 @@ export function DataSourceListPage() {
               <select
                 aria-label="Filter by team"
                 className="icn-input min-w-40"
-                onChange={(event) =>
-                  updateParams({ team: event.target.value, page: 1 })
-                }
-                value={
-                  inaccessibleTeam ? requestedTeamId : (selectedTeam?.id ?? '')
-                }
+                onChange={(event) => {
+                  const nextTeam = event.target.value;
+                  updateParams(
+                    nextTeam
+                      ? { team: nextTeam, mine: 'false', page: 1 }
+                      : { team: undefined, page: 1 },
+                  );
+                }}
+                value={teamId || ''}
               >
                 <option value="">All accessible teams</option>
-                {inaccessibleTeam ? (
-                  <option disabled value={requestedTeamId}>
-                    Team #{requestedTeamId} is not accessible
-                  </option>
+                {teamId > 0 && !teamLinks.some((team) => team.id === teamId) ? (
+                  <option value={teamId}>Team #{teamId}</option>
                 ) : null}
                 {teamLinks.map((team) => (
                   <option key={team.id} value={team.id}>
@@ -278,6 +254,22 @@ export function DataSourceListPage() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
+              <input
+                checked={mine}
+                className="size-4 rounded border-slate-300"
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  updateParams(
+                    checked
+                      ? { mine: 'true', team: undefined, page: 1 }
+                      : { mine: 'false', page: 1 },
+                  );
+                }}
+                type="checkbox"
+              />
+              Only my data sources
             </label>
             <label>
               <span className="sr-only">Page size</span>
@@ -291,66 +283,37 @@ export function DataSourceListPage() {
               >
                 {[25, 50, 100, 200].map((option) => (
                   <option key={option} value={option}>
-                    {option} per team
+                    {option}
                   </option>
                 ))}
               </select>
             </label>
           </SearchForm>
-          {inaccessibleTeam ? (
-            <EmptyState
-              description="Choose one of your accessible teams or clear the team filter."
-              title="Team data sources are not accessible"
-            />
-          ) : loading ? (
+          {loading ? (
             <p className="p-6 text-sm text-slate-600" role="status">
               Loading data sources…
             </p>
-          ) : sources.length === 0 ? (
-            <ServerTable
-              columns={columns}
-              emptyDescription="Create a source to store infrastructure modules and validators."
-              emptyTitle="No data sources"
-              items={sources}
-              onSort={(value) => updateParams({ sort: value, page: 1 })}
-              rowKey={(source) => source.id!}
-              sort={sort}
-            />
           ) : (
-            <div className="divide-y divide-slate-200">
-              {groups
-                .filter((group) => group.items.length > 0)
-                .map((group) => (
-                  <section key={group.team.id}>
-                    {!paged ? (
-                      <h2 className="bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900">
-                        {group.team.name || `Team #${group.team.id}`}
-                      </h2>
-                    ) : null}
-                    <ServerTable
-                      columns={columns}
-                      items={group.items}
-                      onSort={(value) => updateParams({ sort: value, page: 1 })}
-                      rowKey={(source) => source.id!}
-                      sort={sort}
-                    />
-                  </section>
-                ))}
-            </div>
+            <>
+              <ServerTable
+                columns={columns}
+                emptyDescription="Create a source to store infrastructure modules and validators."
+                emptyTitle="No data sources"
+                items={sources}
+                onSort={(value) => updateParams({ sort: value, page: 1 })}
+                rowKey={(source) => source.id!}
+                sort={sort}
+              />
+              {sourcesQuery.data ? (
+                <Pagination
+                  lastPage={sourcesQuery.data.last_page ?? true}
+                  onPage={(nextPage) => updateParams({ page: nextPage })}
+                  page={page}
+                  total={sourcesQuery.data.total ?? 0}
+                />
+              ) : null}
+            </>
           )}
-          {!loading && paged && groups[0]?.query.data ? (
-            <Pagination
-              lastPage={groups[0].query.data.last_page ?? true}
-              onPage={(nextPage) => updateParams({ page: nextPage })}
-              page={page}
-              total={groups[0].query.data.total}
-            />
-          ) : !loading && sources.length > 0 ? (
-            <p className="border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
-              Showing the first {size} matching sources per team. Select one
-              team to page through all of its results.
-            </p>
-          ) : null}
         </Panel>
       </PageContent>
       {deleting?.id ? (
